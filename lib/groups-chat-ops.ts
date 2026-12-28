@@ -39,3 +39,13 @@ export async function removeChatAs(ws: string, actor: Actor, id: string): Promis
   if (ok) await recordAudit(ws, { chatId: id, chatName: chat.name, actorId: actor.id, actorKind: actor.kind, action: 'deleted', detail: { kind: chat.kind } });
   return ok;
 }
+
+/** "Vaciar chat" con quién lo hizo (lib/groups-clear.ts). null si el chat no existe. */
+export async function clearChatAs(ws: string, actor: Actor, id: string, opts: { keepStarred?: boolean } = {}): Promise<{ removed: number } | null> {
+  const chat = await getChat(ws, id);
+  if (!chat) return null;
+  const { clearChat } = await import('./groups-clear');
+  const out = await clearChat(ws, id, opts);
+  if (out) await recordAudit(ws, { chatId: id, chatName: chat.name, actorId: actor.id, actorKind: actor.kind, action: 'cleared', detail: { count: out.removed, keepStarred: Boolean(opts.keepStarred) } });
+  return out;
+}

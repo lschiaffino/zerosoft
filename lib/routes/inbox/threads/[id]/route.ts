@@ -26,6 +26,7 @@ import { cardPhones, dmPerson, refreshDmPictureSoon, refreshPicturesSoon } from 
 import { inboxScope } from '@/lib/inbox/wa-names';
 import { versionTag, versioned } from '@/lib/inbox/revisions';
 import { purgeThreads, removeThreads } from '@/lib/inbox/removed';
+import { clearThreads } from '@/lib/inbox/clear';
 import { InboxError } from '@/lib/inbox/types';
 import { SAME_CHAT_ACTIONS, inboxLineRefs, inboxSiblingsByKey, threadKey, withInboxSameChatIds } from '@/lib/inbox/same-chat';
 import { getDb } from '@/lib/db';
@@ -182,7 +183,7 @@ async function buildDetail(owner: string, ws: string, key: ThreadKey, lines: Cha
   };
 }
 
-/** Acción (Hecho, posponer, fijar…), borrador, notas o nombre. */
+/** Acción (Hecho, posponer, fijar…), borrador, notas, nombre o vaciar el chat. */
 export async function PATCH(req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   return withOwnerWs(async (owner, { ws }) => {
@@ -190,6 +191,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
     if ('draft' in body) await saveDraft(owner, id, body.draft);
     else if ('notes' in body) await saveNotes(owner, id, body.notes);
     else if ('title' in body) await renameThread(owner, id, body.title);
+    // Vaciar chat: el mismo chat en otras cuentas también (la bandeja lo muestra una vez).
+    else if ('clear' in body) await clearThreads(owner, await withInboxSameChatIds(owner, [id]), { keepStarred: body.keepStarred === true });
     else {
       await getThread(owner, id);
       // El mismo chat en otras cuentas: leer, Hecho, archivar, posponer y silenciar valen para todas (la bandeja lo

@@ -3668,19 +3668,25 @@
     "title": "Docs: Reorder table rows and columns by dragging",
     "description": "Notion tables show a handle on each row and column that you drag to reorder, and also offers duplicate and clear from the same menu (https://www.notion.com/help/tables). Our tables can insert and delete rows and columns at the active cell, but moving a row means retyping it. First scope: Alt+Arrow up and down moves the active row and Alt+Arrow left and right the column, with a duplicate row action next to delete.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-2300-docs-table-drag"
   },
   {
     "title": "Docs: Color table rows, columns and cells",
     "description": "Notion lets you set a background or text color on a table row, column or cell from its handle menu (https://www.notion.com/help/tables). Our table cells have no color; the block-level color in lib/docs-schema.ts applies to the whole table only. Colors flag status in checklists and comparisons. First scope: a per-row background color from the same palette as DOCS_BLOCK_COLORS, stored as row_colors on the block and rendered in the editor and on published pages.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-1200-docs-table-colors"
   },
   {
     "title": "Docs: Convert a simple table to a database",
     "description": "Notion has a 'Turn into database' action on a simple table that keeps the cells as rows and the header as property names (https://www.notion.com/help/tables). Docs has simple tables (components/docs/DocsTableBlock.tsx) and database blocks (components/docs/DocsDatabaseBlock.tsx) but no way to go from one to the other, so a table that outgrows itself has to be retyped. First scope: a button in the table bar that creates a database block with text properties from the first row and a row per remaining row.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-27-2330-docs-table-to-database"
   },
   {
     "title": "Docs: Paste spreadsheet cells into a table and fill the grid",

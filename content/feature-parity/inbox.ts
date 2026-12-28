@@ -758,6 +758,13 @@ const parity: ProductParity = {
         'Com a conversa aberta, uma reação do WhatsApp aparece na mensagem assim que chega, sem recarregar (pelo canal ao vivo que a lista de conversas usa), e uma removida pelo celular some do mesmo jeito. Um clique nas reações mostra quem reagiu e com o quê (foto, nome, número) e remove a sua, como no WhatsApp; esse quadro e a folha do celular seguem os cinco visuais (vidro no Líquido, janela quadrada no Retrô). "Digitando" aparece quando o WhatsApp envia a presença do contato, como no WhatsApp Web. O mesmo no Lines. Testado com o provedor falso',
       ],
     }),
+    row('wa-clear-chat', 'whatsapp', ['Clear chat', 'Vaciar chat', 'Limpar conversa'], 'have', {
+      detail: [
+        'In the menu of a WhatsApp chat, its right click menu and More, like WhatsApp: deletes the messages here and leaves the chat in the inbox, read, with Keep starred messages on by default. Only here: your phone and the other person keep them, because a linked device cannot clear a chat on WhatsApp through the gateway. Tested with the fake provider',
+        'En el menú de un chat de WhatsApp, el clic derecho y Más, como WhatsApp: borra los mensajes acá y deja el chat en la bandeja, leído, con Conservar mensajes destacados marcado. Solo acá: tu teléfono y la otra persona los siguen teniendo, porque un dispositivo vinculado no puede vaciar un chat de WhatsApp por el gateway. Probado con el proveedor falso',
+        'No menu de uma conversa do WhatsApp, no clique direito e em Mais, como no WhatsApp: apaga as mensagens aqui e deixa a conversa na caixa, lida, com Manter mensagens favoritas marcado. Só aqui: o seu celular e a outra pessoa continuam com elas, porque um aparelho vinculado não consegue limpar uma conversa do WhatsApp pelo gateway. Testado com o provedor falso',
+      ],
+    }),
     row('wa-export-chat', 'whatsapp', ['Export chat', 'Exportar chat', 'Exportar conversa'], 'have', {
       detail: [
         'In the chat menu, like WhatsApp: the whole chat as a .txt in the WhatsApp format ("[19/12/26, 14:05:33] Name: text"), in your language and time zone, with mentions by name and files as "<attached: name>" (without the files themselves). The same in Lines',

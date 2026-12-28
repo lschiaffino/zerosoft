@@ -59,7 +59,8 @@
       "fleet": "See and answer your coding agents, PRs and deploys",
       "time": "Track hours by project and see what you can bill",
       "crew": "Run coding agents in parallel, each in its own VM and branch",
-      "relay": "Send WhatsApp from your code with an API, webhooks and a log"
+      "relay": "Send WhatsApp from your code with an API, webhooks and a log",
+      "browser": "A private Mac browser with an agent that asks first"
     },
     "building": "Coming soon",
     "downloadMac": "Download for Mac",
@@ -370,6 +371,9 @@
     },
     "relay": {
       "desc": "A messaging API on top of your Lines numbers: send WhatsApp messages from your code, get the events on your webhooks and check every delivery in the log."
+    },
+    "browser": {
+      "desc": "A native Mac browser in development: your history and address bar suggestions stay on your Mac, trackers are blocked, and the agent treats every page as untrusted data."
     }
   },
   "model": {
@@ -685,6 +689,9 @@
       },
       "analytics": {
         "line": "Questions, SQL and dashboards over your data."
+      },
+      "browser": {
+        "line": "A private Mac browser with an agent that asks before it acts."
       }
     },
     "stack": {

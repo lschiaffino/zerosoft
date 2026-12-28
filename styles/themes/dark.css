@@ -124,6 +124,10 @@
   --c-relay-ink: #f783ac;
   --c-relay: #f783ac;
   --c-relay-on: #111111;
+  /* Browser: el violeta base pierde contraste sobre el fondo oscuro. */
+  --c-browser-ink: #c4a1ee;
+  --c-browser: #c4a1ee;
+  --c-browser-on: #111111;
   --c-sign-ink: #ffb3b3;
   --c-sign: #ffb3b3;
   --c-sign-on: #111111;
@@ -277,6 +281,10 @@
   --c-relay-ink: #f783ac;
   --c-relay: #f783ac;
   --c-relay-on: #111111;
+  /* Browser: el violeta base pierde contraste sobre el fondo oscuro. */
+  --c-browser-ink: #c4a1ee;
+  --c-browser: #c4a1ee;
+  --c-browser-on: #111111;
   --c-sign-ink: #ffb3b3;
   --c-sign: #ffb3b3;
   --c-sign-on: #111111;
@@ -330,6 +338,7 @@
   :root:not([data-theme='light']) .card-time { --on-accent: #111111; }
   :root:not([data-theme='light']) .card-crew { --on-accent: #111111; }
   :root:not([data-theme='light']) .card-relay { --on-accent: #111111; }
+  :root:not([data-theme='light']) .card-browser { --on-accent: #111111; }
   :root:not([data-theme='light']) .card-sign { --on-accent: #111111; }
 }
 :root[data-theme='dark'] .card-talk { --on-accent: #111111; }
@@ -343,4 +352,5 @@
 :root[data-theme='dark'] .card-time { --on-accent: #111111; }
 :root[data-theme='dark'] .card-crew { --on-accent: #111111; }
 :root[data-theme='dark'] .card-relay { --on-accent: #111111; }
+:root[data-theme='dark'] .card-browser { --on-accent: #111111; }
 :root[data-theme='dark'] .card-sign { --on-accent: #111111; }
