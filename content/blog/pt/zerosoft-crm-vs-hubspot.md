@@ -53,7 +53,7 @@ O HubSpot é uma plataforma de marketing, vendas, atendimento e conteúdo com um
 
 ## Preços, sem números inventados
 
-O HubSpot tem um CRM gratuito e hubs pagos vendidos por plano e por assento, com alguns produtos cobrando também por contatos de marketing. Os detalhes mudam com frequência; confira a página de preços deles.
+O HubSpot tem um CRM gratuito e hubs pagos vendidos por plano e por assento, com alguns produtos cobrando também por contatos de marketing. Os detalhes mudam com frequência; confira a página de preços deles. Se você está entre HubSpot e Zoho, comparamos [planos, limites e exportação dos dois](/blog/zoho-crm-vs-hubspot).
 
 Hospedar o zerosoft CRM custa $0, com todos os recursos do núcleo, sob AGPLv3. No zerosoft Cloud há um plano grátis para começar e depois você paga pelo uso do workspace (emails, armazenamento). Não cobramos por assento nem por contato.
 

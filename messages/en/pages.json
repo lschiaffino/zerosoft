@@ -214,8 +214,8 @@
     },
     "crm": {
       "meta": {
-        "title": "CRM: open-source contacts, deals and pipelines",
-        "description": "Contacts, companies, pipelines, Gmail email sequences, forms, quotes and reports. An open-source HubSpot alternative that runs on your server."
+        "title": "CRM: open-source contact management, deals and pipelines",
+        "description": "Contact management for customers, suppliers and partners, with companies, pipelines, Gmail sequences, quotes and reports. Open source, on your server."
       },
       "hero": {
         "tag": "Customers & sales",
@@ -4966,6 +4966,10 @@
         ],
         "readingTitle": "Further reading",
         "reading": [
+          {
+            "href": "/blog/zoho-crm-vs-hubspot",
+            "label": "Zoho CRM vs HubSpot: the differences and which to pick"
+          },
           {
             "href": "/blog/zerosoft-crm-vs-hubspot",
             "label": "zerosoft CRM vs HubSpot: what each does today"

@@ -4967,6 +4967,10 @@
         "readingTitle": "Para leer después",
         "reading": [
           {
+            "href": "/blog/zoho-crm-vs-hubspot",
+            "label": "Zoho CRM vs HubSpot: diferencias y cuál elegir"
+          },
+          {
             "href": "/blog/zerosoft-crm-vs-hubspot",
             "label": "CRM vs. HubSpot: qué hace cada uno hoy"
           },
