@@ -30,6 +30,12 @@
 .cw-row-title { font-weight: 600; overflow-wrap: anywhere; }
 .cw-row-meta { color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; min-width: 0; }
 .cw-row-side { display: grid; justify-items: end; gap: 4px; text-align: right; }
+.cw-row:has(> .cw-row-archive) { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 8px; }
+.cw-row-archive { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius-1, 3px); background: none; color: var(--muted); cursor: pointer; opacity: 0.55; }
+.cw-row:hover .cw-row-archive, .cw-row-archive:focus-visible { opacity: 1; }
+.cw-row-archive:hover { background: var(--ui-hover); color: var(--ink); }
+.cw-row-archive:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (hover: none) { .cw-row-archive { opacity: 1; } }
 .cw-stat { font-family: var(--font-data); font-size: 0.8125rem; white-space: nowrap; }
 .cw-add { color: var(--ok-ink); }
 .cw-del { color: var(--bad-ink); }

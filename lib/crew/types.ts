@@ -159,6 +159,8 @@ export interface TaskDto {
   group: TaskGroupDto | null;
   /** Con qué clave del modelo arrancó la última ronda. */
   keySource: KeySource;
+  /** Cuándo quien la creó la archivó (null = en la lista). Sale de Todas/Activas/Terminadas y va a Archivadas. */
+  archivedAt: string | null;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
