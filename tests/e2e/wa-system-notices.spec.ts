@@ -188,7 +188,8 @@ test('Lines: los avisos en el grupo y en el 1:1, sin no leídos, y "Cambiar dura
   const errors = watchErrors(page);
   const s = await linesSetup(request);
   try {
-    expect(s.dmUnread).toBe(1);
+    // El mensaje y la llamada perdida (Lines la guarda como llamada y la cuenta, como WhatsApp); los avisos no suman.
+    expect(s.dmUnread).toBe(2);
     await page.goto(`/en/app/lines/inbox/${s.dmId}`, { waitUntil: 'networkidle' });
     const thread = page.locator('.wa-thread');
     // Lines guarda la llamada perdida en vivo como llamada (su propia línea), no como aviso: queda el stub.
