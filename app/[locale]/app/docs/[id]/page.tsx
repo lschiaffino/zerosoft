@@ -40,6 +40,7 @@ import DocsSidebar from '@/components/docs/DocsSidebar';
 import { sidebarSlice } from '@/lib/docs-sidebar';
 import DocsEditorClient from '@/components/docs/DocsEditorClient';
 import DocsReadOnlyView from '@/components/docs/DocsReadOnlyView';
+import { readerTrail } from '@/lib/docs-reader-trail';
 import DocsPageIcon from '@/components/docs/DocsPageIcon';
 import { verifiedSiteHost } from '@/lib/docs-site';
 import '@/styles/help.css';
@@ -190,6 +191,7 @@ export default async function DocsPageEditor(
             people={dbPeople}
             allowExport={allowExport}
             coedit={coedit}
+            trail={readerTrail(ancestors, page, titles, locale, t('untitled'))}
           />
         ) : (
           <>

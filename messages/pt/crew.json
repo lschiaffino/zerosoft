@@ -268,7 +268,13 @@
     "pending": "{n, plural, one {# nota no diff vai com seu próximo pedido.} other {# notas no diff vão com seu próximo pedido.}}",
     "write": "Escrever o pedido",
     "discard": "Descartar notas",
-    "hint": "Deixe notas em linhas do diff: elas vão para o agente com seu próximo pedido, e dá para mandar sem texto."
+    "hint": "Deixe notas em linhas do diff: elas vão para o agente com seu próximo pedido, e dá para mandar sem texto.",
+    "range": "Linhas {from} a {to}",
+    "line": "Linha {line}",
+    "growUp": "Incluir a linha de cima",
+    "growDown": "Incluir a linha de baixo",
+    "single": "Só uma linha",
+    "shift": "Shift + clique em outro + para anotar várias linhas."
   },
   "keys": {
     "title": "Chaves do modelo",
@@ -477,7 +483,10 @@
       "tooLarge": "Este arquivo é grande demais para abrir aqui ({size}). Use uma aba de terminal.",
       "unsaved": "Você tem alterações não salvas em {file}. Descartar?",
       "editor": "Conteúdo de {file}",
-      "loading": "Carregando…"
+      "loading": "Carregando…",
+      "pdfError": "Não foi possível desenhar este PDF. Baixe para abrir.",
+      "pdfPage": "Página {n} de {total}",
+      "download": "Baixar"
     }
   },
   "notify": {

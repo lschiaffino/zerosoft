@@ -70,7 +70,7 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   un pedido, avisa en vez de cortarlas. Mientras no salen son un borrador de ese navegador (`localStorage` por tarea y
   ronda): cero escrituras en la base hasta el seguimiento, que ya escribía una. Quien la ve compartida no ve el +.
   Diferencia con Orca: Orca guarda las notas en el workspace y se le pueden mandar al agente que sigue vivo; acá
-  viajan con una ronda nueva. Falta: notas sobre un rango de líneas y verlas en otro dispositivo antes de mandarlas.
+  viajan con una ronda nueva. Falta: verlas en otro dispositivo antes de mandarlas (los rangos llegaron el 2026-12-26).
 
 - **2026-12-18 · Uso y tope de gasto** (desde la rutina de Track). Cada ronda guarda su costo en `crew_usage`; la
   tarea muestra lo que costó, los ajustes el gasto del mes, y dueñas y admins ponen un tope mensual que frena tareas
@@ -307,6 +307,15 @@ en la API (relativo, sin `..`, sin `.git/`) y otra vez en la VM, que resuelve en
 archivo cae fuera del repo. Solo se puede guardar un archivo que ya existe y no es un enlace. Base: cero escrituras.
 Falta: resaltado de sintaxis, crear y renombrar archivos, PDFs.
 
+### 2026-12-27: PDFs en la pestaña Archivos
+
+Como el visor de Orca, un `.pdf` del repo abre en la pestaña Archivos con todas sus páginas, una abajo de la otra, y
+un botón Descargar. La VM lo manda en base64 solo si tiene la cabecera `%PDF-` en el primer KB (si no, es binario y no
+sale nada) y hasta 3 MB, para que la respuesta quede debajo del tope de 4,5 MB de una función. El navegador lo dibuja
+con pdf.js en canvas (el mismo paquete que usa Sign): sin capa de texto ni anotaciones, sin XFA y sin ejecutar el
+JavaScript del archivo; nada de `<object>` ni `<embed>` (la app tiene `object-src 'none'`). Las páginas se dibujan al
+acercarse a la vista. Base: cero escrituras. Falta: zoom y buscar texto dentro del PDF.
+
 ### 2026-12-25: la vista previa pasa a ser privada
 
 La dirección `*.vercel.run` de la VM ya no llega nunca al navegador, y lo único que la VM publica es un portero
@@ -324,11 +333,25 @@ local, solo HTTP. Límite en memoria por instancia (3000 pedidos por minuto por 
 cero escrituras por pedido. El dev server ya no necesita `--host 0.0.0.0` (el portero entra por localhost). Falta:
 compartir la vista previa con alguien del equipo, modo diseño y que el agente levante el dev server solo.
 
+### 2026-12-26: notas sobre un rango de líneas del diff
+
+Como un comentario de revisión de varias líneas en GitHub. En Cambios (de una tarea o de un workspace), una nota puede
+abarcar líneas seguidas del mismo bloque: Shift + clic en el + de otra línea arma el rango desde la primera que
+tocaste, y dentro de la nota "Sumar la línea de arriba", "Sumar la línea de abajo" y "Solo una línea" lo cambian sin
+teclado (en el teléfono, botones de 40 px). Hasta 30 líneas por nota; las elegidas se marcan con el gris de selección
+en la columna de números y la nota queda debajo de la última. La nota guarda la última línea (su identidad, como antes) y `from` con
+la primera; el código viaja con su marca (`+`, `-` o espacio) línea por línea. Al agente le llega
+`README.md, from added line 4 to added line 7:` con cada línea citada. El servidor vuelve a validar el rango
+(`cleanNotes`: un comienzo inválido o igual al final deja una nota común) y lo recorta. Base: cero escrituras (siguen
+siendo un borrador del navegador hasta el seguimiento). De paso: la miga de arriba decía "Workspaces" en la página de
+una tarea; ahora dice "Tareas". Falta: arrastrar el + para elegir el rango.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
    sesión de Claude Code (`--resume`) para que recuerde su razonamiento.
-2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17). Pendiente: rangos de líneas.
+2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17) y ~~rangos de líneas~~ (2026-12-26).
+   Pendiente: elegir el rango arrastrando.
 3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Pendiente: dispararlo solo al
    fallar un check y esconder los hilos resueltos.
 4. ~~Arrancar una tarea desde un issue de GitHub o de Track~~ (Track desde el 2026-12-15, GitHub el 2026-12-20,
@@ -343,10 +366,6 @@ compartir la vista previa con alguien del equipo, modo diseño y que el agente l
    clave propia del workspace.
 8. ~~Terminal interactiva~~ (hecho el 2026-12-19, con workspaces) y ~~vista de chat de la sesión~~ (2026-12-25).
    ~~Diffs de cada edición dentro del chat y retomar sesiones viejas~~ (2026-12-26).
-9. ~~Vista previa del dev server~~ (hecho el 2026-12-25, con link público mientras está prendida). Pendiente: proxy
-   autenticado y modo diseño.
-
-   Pendiente: diffs de cada edición dentro del chat.
 9. ~~Vista previa del dev server~~ (hecho el 2026-12-25) y ~~privada, por un proxy con la sesión~~ (2026-12-25).
    Pendiente: compartirla con alguien del equipo y modo diseño.
 10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
@@ -355,4 +374,5 @@ compartir la vista previa con alguien del equipo, modo diseño y que el agente l
     paralelo, con vista del grupo). Pendiente: juntar los resultados en un PR y repartir workspaces.
 12. ~~Uso y costo por tarea y límites por workspace~~ (hecho el 2026-12-18). Pendiente: minutos de VM.
 13. **Bots desde Talk, Slack o GitHub** (pedir una tarea mencionando a Crew).
-14. ~~Editar archivos a mano en una pestaña de editor, vista previa de imágenes y Markdown~~ (2026-12-26); falta CLI y app del teléfono (los paneles divididos se hicieron el 2026-12-19).
+14. ~~Editar archivos a mano en una pestaña de editor, vista previa de imágenes y Markdown~~ (2026-12-26) y ~~PDFs~~
+    (2026-12-27); falta CLI y app del teléfono (los paneles divididos se hicieron el 2026-12-19).

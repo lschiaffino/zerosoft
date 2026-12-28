@@ -550,6 +550,7 @@ export default async function AppLayout(
                 { href: '/app/calls/analytics', label: tCalls('nav.analytics') },
                 { href: '/app/crew', label: tCrew('nav.workspaces') },
                 { href: '/app/crew/tasks', label: tCrew('nav.tasks') },
+                { href: '/app/crew/t', label: tCrew('nav.tasks') },
                 { href: '/app/relay', label: tRelay('nav.overview') },
                 { href: '/app/relay/keys', label: tRelay('nav.keys') },
                 { href: '/app/relay/playground', label: tRelay('nav.playground') },

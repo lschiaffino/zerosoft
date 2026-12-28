@@ -97,6 +97,7 @@
 .dbv-toc-l2 { padding-left: 18px; }
 .dbv-toc-l3 { padding-left: 36px; }
 .dbv-breadcrumb ol { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; font-size: 0.875rem; }
+.dbv-breadcrumb li { min-width: 0; overflow-wrap: anywhere; }
 .dbv-breadcrumb li + li::before { content: '/'; margin-right: 6px; color: var(--brand-gray-3); }
 .dbv-embed iframe { display: block; width: 100%; border: 1px solid var(--line); }
 

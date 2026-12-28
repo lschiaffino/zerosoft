@@ -65,6 +65,7 @@ import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon
 import { MessageMenu, type MenuItem } from './ThreadParts';
 import type { ImportStatus } from '@/lib/groups-import';
 import LinesImportNotices from './LinesImportNotices';
+import LineDroppedBanner, { type DroppedLine } from './LineDroppedBanner';
 import DailyBrief, { useDailyBrief } from './DailyBrief';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { EMPTY_FOLDERS, FOLDERS_CHANGED, FolderSelect, LineBadge, LineDot, LineSelector, MoveToFolderModal, lineGroupOf, notifyFoldersChanged, type LineFoldersResponse, type LineGroupOption, type LineOption } from './LineFolders';
@@ -191,13 +192,7 @@ interface InboxCtx {
 }
 const Ctx = createContext<InboxCtx>({ rows: [], refresh: () => {}, openChat: null });
 
-interface DroppedNumber {
-  id: string;
-  name: string;
-  phone: string;
-  status: string;
-  qr: boolean;
-}
+type DroppedNumber = DroppedLine;
 interface DelayedNumber {
   id: string;
   name: string;
@@ -2149,15 +2144,16 @@ export default function InboxShell({
           )}
           {/* Con una línea elegida, solo sus avisos: los de otra línea no son de esta vista. */}
           {dropped.filter((n) => inLine(n.id) && !importsClosed.includes(`drop:${n.id}`)).map((n) => (
-            <div key={n.id} className="wa-import is-bad wa-dropped" role="alert">
-              <span>{t('wa.lineDropped', { name: lineText({ name: n.name, phone: n.phone, status: 'connected' }) || t('wa.line') })}</span>
-              <Link className="btn btn-secondary btn-sm" href={`/app/lines/settings?tab=numbers&reconnect=${n.id}`}>
-                {n.qr ? t('wa.rescan') : t('wa.reconnect')}
-              </Link>
-              <button type="button" className="wa-icon-btn wa-import-close" onClick={() => closeImport(`drop:${n.id}`)} aria-label={t('common.close')} title={t('common.close')}>
-                <Close size={16} />
-              </button>
-            </div>
+            <LineDroppedBanner
+              key={n.id}
+              line={n}
+              onClose={() => closeImport(`drop:${n.id}`)}
+              onMoved={() => {
+                refresh();
+                router.refresh();
+              }}
+              toast={showToast}
+            />
           ))}
           {/* Una línea conectada que recibe en tandas atrasadas y no se curó sola (lib/wa-delivery-delay.ts). */}
           {delayed.filter((n) => inLine(n.id) && !importsClosed.includes(`late:${n.id}`)).map((n) => (

@@ -86,13 +86,18 @@ test('crear un workspace, hablarle al agente, ver los cambios con notas y abrir 
   const changes = view(page, id).getByTestId('crew-changes');
   await expect(changes.getByTestId('crew-changes-summary')).toHaveText('1 changed file');
   await expect(changes.getByTestId('crew-diff')).toBeVisible();
+  // Una nota sobre dos líneas (la primera y la de abajo): el pedido dice dónde empieza y dónde termina.
   await changes.getByTestId('crew-note-add').first().click();
+  await changes.getByTestId('crew-note-grow-down').click();
+  await expect(changes.getByTestId('crew-note-lines')).toHaveAttribute('data-to', '2');
   await changes.getByTestId('crew-note-input').fill('Say how to run the tests');
   await changes.getByTestId('crew-note-save').click();
+  await expect(changes.getByTestId('crew-note')).toHaveAttribute('data-from', '1');
   await changes.getByTestId('crew-notes-send').click();
   // Vuelve a la pestaña del agente con las notas pegadas como un solo pedido.
   await expect(agent).toBeVisible();
   await expect(agent).toContainText('Address these review notes', { timeout: 15_000 });
+  await expect(agent).toContainText('from line 1 to line 2');
   await expect(changes.getByTestId('crew-notes-send')).toHaveCount(0);
 
   // Pull request: abrirlo desde el servidor con el GitHub de Fleet.
@@ -482,7 +487,7 @@ test('chat: la conversación del agente como mensajes, escribirle desde el chat 
   expect((await page.request.get(`/api/crew/workspaces/${id}/chat?session=../etc`)).status()).toBe(400);
 });
 
-test('archivos: la lista del repo, editar y guardar, vista previa de Markdown e imágenes; sin pisar lo del agente', async ({ page }) => {
+test('archivos: la lista del repo, editar y guardar, vista previa de Markdown, imágenes y PDFs; sin pisar lo del agente', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
   const id = await createWs(page.request, `Files ${uid()}`);
@@ -525,6 +530,22 @@ test('archivos: la lista del repo, editar y guardar, vista previa de Markdown e 
   await files.getByTestId('crew-files-filter').fill('logo');
   await items.first().click();
   await expect(files.getByTestId('crew-files-image')).toHaveAttribute('src', /^data:image\/png;base64,/, { timeout: 20_000 });
+
+  // Un PDF se dibuja con pdf.js, una página por canvas, y se puede descargar.
+  await files.getByTestId('crew-files-filter').fill('guide.pdf');
+  await items.first().click();
+  const pdf = files.getByTestId('crew-files-pdf');
+  await expect(pdf).toHaveAttribute('data-pages', '2', { timeout: 60_000 });
+  await expect(pdf.locator('[data-testid="crew-files-pdf-canvas"][data-drawn="true"]').first()).toBeVisible({ timeout: 30_000 });
+  await expect(files.getByTestId('crew-files-download')).toHaveAttribute('download', 'guide.pdf');
+  // Un archivo que se llama .pdf pero no lo es no se manda ni se dibuja.
+  await files.getByTestId('crew-files-filter').fill('fake.pdf');
+  await items.first().click();
+  await expect(files.getByTestId('crew-files-path')).toHaveText('docs/fake.pdf', { timeout: 20_000 });
+  await expect(files.getByTestId('crew-files-pdf')).toHaveCount(0);
+  await files.getByTestId('crew-files-filter').fill('guide.pdf');
+  await items.first().click();
+  await expect(pdf).toHaveAttribute('data-pages', '2', { timeout: 20_000 });
 
   // En el teléfono: el archivo o la lista, sin scroll lateral; Todos los archivos vuelve a la lista.
   await page.setViewportSize({ width: 390, height: 800 });

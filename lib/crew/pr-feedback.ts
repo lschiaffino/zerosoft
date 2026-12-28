@@ -10,6 +10,7 @@
  * FLEET_FAKE=1 y un token "fake…": respuestas de mentira, sin red (e2e y modo offline).
  */
 import { fleetFake } from '../fleet/http';
+import { THREADS_QUERY, parseReviewThreads } from '../track-pr-review-core';
 import { CrewError, FEEDBACK_LIMITS, cleanJobLog, clip, type PrCheck, type PrComment, type PrFeedback } from './types';
 
 const API = 'https://api.github.com';
@@ -78,14 +79,17 @@ function authorOf(c: Json): string {
 /**
  * Los comentarios del PR, los más nuevos primero: en líneas del código (`/pulls/{n}/comments`), reviews con texto
  * (`/pulls/{n}/reviews`) y la conversación (`/issues/{n}/comments`). Las respuestas en un hilo de línea van como
- * comentarios sueltos del mismo archivo.
+ * comentarios sueltos del mismo archivo. Los de un hilo que ya se resolvió en GitHub (`resolved`: el id del primer
+ * comentario de cada hilo resuelto) no van: ya se atendieron y el agente los volvería a tocar.
  */
-export function parseComments(inline: unknown, reviews: unknown, conversation: unknown): PrComment[] {
+export function parseComments(inline: unknown, reviews: unknown, conversation: unknown, resolved: ReadonlySet<number> = new Set()): PrComment[] {
   const out: PrComment[] = [];
   for (const c of arr(inline).map(obj)) {
     const id = num(c.id);
     const body = str(c.body).trim();
     if (id === null || !body) continue;
+    const root = num(c.in_reply_to_id) ?? id;
+    if (resolved.has(root)) continue;
     out.push({
       id: `inline:${id}`,
       kind: 'inline',
@@ -112,6 +116,13 @@ export function parseComments(inline: unknown, reviews: unknown, conversation: u
   return out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)).slice(0, FEEDBACK_LIMITS.comments);
 }
 
+/** Los hilos de comentarios en líneas ya resueltos, por el id de su primer comentario (respuesta de THREADS_QUERY). */
+export function resolvedThreadRoots(body: unknown): Set<number> {
+  const out = new Set<number>();
+  for (const [root, state] of Object.entries(parseReviewThreads(body))) if (state.resolved) out.add(Number(root));
+  return out;
+}
+
 function headers(token: string): Record<string, string> {
   return {
     authorization: `Bearer ${token}`,
@@ -128,6 +139,23 @@ async function get(token: string, path: string): Promise<unknown> {
   if (res.status === 404) throw new CrewError('pr_not_found', 404);
   if (!res.ok) throw new CrewError('github_error', 502);
   return res.json();
+}
+
+/** Qué hilos del PR están resueltos (solo existe en GraphQL). Si no se puede leer, ninguno: se muestran todos. */
+async function resolvedThreads(token: string, repo: string, number: number): Promise<Set<number>> {
+  const [owner, name] = repo.split('/');
+  try {
+    const res = await fetch(`${API}/graphql`, {
+      method: 'POST',
+      headers: { ...headers(token), 'content-type': 'application/json' },
+      body: JSON.stringify({ query: THREADS_QUERY, variables: { owner, name, number } }),
+      signal: AbortSignal.timeout(15_000),
+      cache: 'no-store',
+    });
+    return res.ok ? resolvedThreadRoots(await res.json()) : new Set();
+  } catch {
+    return new Set();
+  }
 }
 
 /** El final del log de un job (GitHub responde con una redirección a un texto plano). '' si no se puede leer. */
@@ -166,10 +194,17 @@ function fakeFeedback(): PrFeedback {
         log: 'FAIL tests/sum.test.ts > adds two numbers\nAssertionError: expected 4 to be 3\n  at tests/sum.test.ts:4:20\nTests  1 failed | 11 passed',
       },
     ],
-    comments: [
-      { id: 'inline:7001', kind: 'inline', author: 'reviewer', path: 'src/sum.ts', line: 2, body: 'This should reuse the shared add() helper.', url: 'https://github.com/acme/web/pull/101#discussion_r7001', createdAt: '2026-12-01T10:05:00Z' },
-      { id: 'comment:7002', kind: 'comment', author: 'reviewer', path: '', line: null, body: 'Please add a test for negative numbers too.', url: 'https://github.com/acme/web/pull/101#issuecomment-7002', createdAt: '2026-12-01T10:00:00Z' },
-    ],
+    // Un hilo resuelto (7003 y su respuesta 7004) que no tiene que aparecer.
+    comments: parseComments(
+      [
+        { id: 7001, user: { login: 'reviewer' }, path: 'src/sum.ts', line: 2, body: 'This should reuse the shared add() helper.', html_url: 'https://github.com/acme/web/pull/101#discussion_r7001', created_at: '2026-12-01T10:05:00Z' },
+        { id: 7003, user: { login: 'reviewer' }, path: 'src/sum.ts', line: 5, body: 'Rename tmp to total.', html_url: 'https://github.com/acme/web/pull/101#discussion_r7003', created_at: '2026-12-01T09:50:00Z' },
+        { id: 7004, in_reply_to_id: 7003, user: { login: 'reviewer' }, path: 'src/sum.ts', line: 5, body: 'Done, thanks.', html_url: 'https://github.com/acme/web/pull/101#discussion_r7004', created_at: '2026-12-01T09:55:00Z' },
+      ],
+      [],
+      [{ id: 7002, user: { login: 'reviewer' }, body: 'Please add a test for negative numbers too.', html_url: 'https://github.com/acme/web/pull/101#issuecomment-7002', created_at: '2026-12-01T10:00:00Z' }],
+      new Set([7003]),
+    ),
     unavailable: [],
   };
 }
@@ -204,13 +239,14 @@ export async function readPrFeedback(token: string, repo: string, number: number
   })();
 
   const comments = (async (): Promise<PrComment[]> => {
-    const [inline, reviews, conversation] = await Promise.all([
+    const [inline, reviews, conversation, resolved] = await Promise.all([
       get(token, `${base}/pulls/${number}/comments?sort=created&direction=desc&per_page=100`).catch(() => null),
       get(token, `${base}/pulls/${number}/reviews?per_page=100`).catch(() => null),
       get(token, `${base}/issues/${number}/comments?per_page=100`).catch(() => null),
+      resolvedThreads(token, repo, number),
     ]);
     if (inline === null && reviews === null && conversation === null) unavailable.push('comments');
-    return parseComments(inline, reviews, conversation);
+    return parseComments(inline, reviews, conversation, resolved);
   })();
 
   const [c, m] = await Promise.all([checks, comments]);

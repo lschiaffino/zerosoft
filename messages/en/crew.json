@@ -268,7 +268,13 @@
     "pending": "{n, plural, one {# note on the diff goes with your next request.} other {# notes on the diff go with your next request.}}",
     "write": "Write the request",
     "discard": "Discard notes",
-    "hint": "Add notes on lines of the diff: they go to the agent with your next request, and you can send them without text."
+    "hint": "Add notes on lines of the diff: they go to the agent with your next request, and you can send them without text.",
+    "range": "Lines {from} to {to}",
+    "line": "Line {line}",
+    "growUp": "Add the line above",
+    "growDown": "Add the line below",
+    "single": "Just one line",
+    "shift": "Shift + click another + to note a range of lines."
   },
   "keys": {
     "title": "Model keys",
@@ -477,7 +483,10 @@
       "tooLarge": "This file is too large to open here ({size}). Use a terminal tab.",
       "unsaved": "You have unsaved changes in {file}. Discard them?",
       "editor": "Contents of {file}",
-      "loading": "Loading…"
+      "loading": "Loading…",
+      "pdfError": "This PDF could not be drawn. Download it to open it.",
+      "pdfPage": "Page {n} of {total}",
+      "download": "Download"
     }
   },
   "notify": {

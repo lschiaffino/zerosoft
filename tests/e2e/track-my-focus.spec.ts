@@ -45,7 +45,13 @@ async function seed(request: APIRequestContext) {
 
 /** Deja en la lista solo los issues de esta prueba (el usuario de las pruebas tiene muchos asignados). */
 async function onlyMine(page: Page, tag: string, count: number) {
+  // Primero la lista cargada (y la página hidratada): lo tipeado antes en la búsqueda se perdía y quedaban las 100
+  // filas sin filtrar (falló así en CI).
+  await expect(page.locator('tr[data-issue-row]').first()).toBeVisible();
   await page.getByTestId('track-search').fill(tag);
+  await expect(page.getByTestId('track-search')).toHaveValue(tag);
+  // La consulta de la búsqueda ya respondió (la lista saca aria-busy).
+  await expect(page.locator('[data-track-sort]').first()).not.toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('tr[data-issue-row]')).toHaveCount(count);
 }
 

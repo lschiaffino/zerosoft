@@ -38,6 +38,7 @@ import { useInboxComposerCommands } from '../slash-commands';
 import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent } from '@/lib/ui/chat-sent';
 import { keepFocus } from '@/components/groups/wa/keyboard';
+import { pastedFiles } from '@/components/groups/wa/attachments';
 import { phoneLabel } from './util';
 import UndoSendBar from '@/components/chat-style/UndoSendBar';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
@@ -698,7 +699,7 @@ const WaComposer = forwardRef<
           {...slash.inputProps}
           onPaste={(e) => {
             if (!onPasteFiles || editing) return;
-            const files = [...(e.clipboardData?.files ?? [])];
+            const files = pastedFiles(e.clipboardData);
             if (!files.length) return;
             e.preventDefault();
             onPasteFiles(files);

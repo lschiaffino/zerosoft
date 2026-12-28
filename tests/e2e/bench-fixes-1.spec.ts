@@ -44,6 +44,8 @@ test.describe('Track', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('track-display-panel')).toHaveCount(0);
     await expect(page.locator('[data-track-sort]').first()).toHaveAttribute('data-track-sort', 'newest');
+    // El botón cambia al toque, las filas cuando llega la consulta nueva (aria-busy mientras tanto): recién ahí se crea.
+    await expect(page.locator('[data-track-sort]').first()).not.toHaveAttribute('aria-busy', 'true');
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('c');
     const title = `Nuevo ${uid()}`;

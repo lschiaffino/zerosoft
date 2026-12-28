@@ -15,6 +15,17 @@ import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
 type View = 'all' | 'active' | 'finished';
 const POLL_MS = 4000;
 
+/** Lo que quedó en el diálogo de tarea nueva al cerrarlo sin crear: vuelve al reabrirlo. Solo en memoria de la página. */
+interface NewTaskDraft {
+  repo: string;
+  baseBranch: string;
+  agent: CrewAgent;
+  model: CrewModel;
+  title: string;
+  prompt: string;
+  ghIssue: GhIssuePick | null;
+}
+
 /**
  * Crew: las tareas en paralelo (las tuyas y las compartidas que podés ver), con su estado en vivo, y el formulario
  * para una tarea nueva. Mientras alguna corre, la lista se vuelve a pedir cada pocos segundos con la pestaña visible
@@ -49,6 +60,8 @@ export default function CrewHome({
   const [formOpen, setFormOpen] = useState(false);
   const [issue, setIssue] = useState(fromIssue);
   const [loadError, setLoadError] = useState(false);
+  // Esc por error, Cancelar o un clic afuera no tiran el pedido: queda acá hasta crear la tarea o recargar la página.
+  const [draft, setDraft] = useState<NewTaskDraft | null>(null);
   const canCreate = runner.ready && repos.length > 0;
 
   useEffect(() => setTasks(initialTasks), [initialTasks]);
@@ -178,12 +191,16 @@ export default function CrewHome({
           agents={runner.agents}
           fromIssue={issue}
           canPlan={canPlan}
-          onClose={() => {
+          draft={issue ? null : draft}
+          onClose={(left) => {
             setFormOpen(false);
-            // Cerrar sin crear suelta el issue: "Nueva tarea" después arranca en blanco.
+            // Desde un issue de Track no se guarda nada: cerrar sin crear suelta el issue y "Nueva tarea" vuelve a lo
+            // que había escrito a mano antes.
+            if (!issue) setDraft(left);
             setIssue(null);
           }}
           onCreated={(created) => {
+            setDraft(null);
             setTasks((cur) => [...created.slice().reverse(), ...cur]);
             setFormOpen(false);
             // Un grupo abre su primera parte, que lista todas.
@@ -200,6 +217,7 @@ function NewTaskDialog({
   agents,
   fromIssue,
   canPlan,
+  draft,
   onClose,
   onCreated,
 }: {
@@ -207,23 +225,29 @@ function NewTaskDialog({
   agents: CrewAgent[];
   fromIssue: CrewIssuePrefill | null;
   canPlan: boolean;
-  onClose: () => void;
+  /** El borrador de la vez anterior (nunca junto con un issue de Track). */
+  draft: NewTaskDraft | null;
+  /** Al cerrar sin crear: lo que quedó escrito, o null si no había nada. */
+  onClose: (left: NewTaskDraft | null) => void;
   /** Una tarea, o las partes de un pedido repartido en orden. */
   onCreated: (t: TaskDto[]) => void;
 }) {
   const t = useTranslations('crew');
   const errorText = useErrorText();
-  const [repo, setRepo] = useState(repos[0]?.repo ?? '');
-  const [baseBranch, setBaseBranch] = useState('');
-  const [agent, setAgent] = useState<CrewAgent>(agents[0] ?? 'claude-code');
+  // El texto del borrador vuelve siempre; el resto solo si su repo y su agente siguen en las listas (si no, el issue
+  // o el modelo no aplican).
+  const kept = draft && repos.some((r) => r.repo === draft.repo) && agents.includes(draft.agent) ? draft : null;
+  const [repo, setRepo] = useState(kept?.repo ?? repos[0]?.repo ?? '');
+  const [baseBranch, setBaseBranch] = useState(kept?.baseBranch ?? '');
+  const [agent, setAgent] = useState<CrewAgent>(kept?.agent ?? agents[0] ?? 'claude-code');
   // El modelo (Claude Code) o el nivel de razonamiento (Codex): cambiar de agente vuelve al del agente.
-  const [model, setModel] = useState<CrewModel>('');
-  const [title, setTitle] = useState(fromIssue?.title ?? '');
-  const [prompt, setPrompt] = useState(fromIssue?.prompt ?? '');
+  const [model, setModel] = useState<CrewModel>(kept?.model ?? '');
+  const [title, setTitle] = useState(fromIssue?.title ?? draft?.title ?? '');
+  const [prompt, setPrompt] = useState(fromIssue?.prompt ?? draft?.prompt ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Desde un issue de GitHub del repo elegido: el número viaja con la tarea y el PR lo cierra.
-  const [ghIssue, setGhIssue] = useState<GhIssuePick | null>(null);
+  const [ghIssue, setGhIssue] = useState<GhIssuePick | null>(kept?.ghIssue ?? null);
   const [picker, setPicker] = useState(false);
   const openRef = useRef<HTMLButtonElement>(null);
   // El coordinador: null = sin repartir; una lista = el reparto para revisar antes de arrancar las tareas.
@@ -231,6 +255,9 @@ function NewTaskDialog({
   const [planNote, setPlanNote] = useState('');
   const [planning, setPlanning] = useState(false);
   const planRef = useRef<HTMLDivElement>(null);
+
+  const close = () =>
+    onClose(prompt.trim() || title.trim() || ghIssue ? { repo, baseBranch, agent, model, title, prompt, ghIssue } : null);
 
   const pickIssue = (issue: GhIssuePick) => {
     // Lo que había escrito a mano se reemplaza solo si estaba vacío o venía de otro issue.
@@ -309,7 +336,7 @@ function NewTaskDialog({
   if (plan) {
     const n = plan.filter((p) => p.prompt.trim()).length;
     return (
-      <CrewDialog open title={t('plan.title')} onClose={onClose} testId="crew-new-dialog">
+      <CrewDialog open title={t('plan.title')} onClose={close} testId="crew-new-dialog">
         <form onSubmit={submitPlan}>
           <div className="ui-modal-body ui-fields" ref={planRef} data-testid="crew-plan">
             <p className="ui-help">{t('plan.intro', { repo })}</p>
@@ -382,7 +409,7 @@ function NewTaskDialog({
   }
 
   return (
-    <CrewDialog open title={t('form.title')} onClose={onClose} testId="crew-new-dialog">
+    <CrewDialog open title={t('form.title')} onClose={close} testId="crew-new-dialog">
       <form onSubmit={submit}>
         <div className="ui-modal-body ui-fields">
           {fromIssue && (
@@ -505,7 +532,7 @@ function NewTaskDialog({
               {planning ? t('plan.planning') : t('plan.open')}
             </button>
           )}
-          <button type="button" className="btn" onClick={onClose}>
+          <button type="button" className="btn" onClick={close}>
             {t('form.cancel')}
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy || !prompt.trim() || !repo} data-testid="crew-start">

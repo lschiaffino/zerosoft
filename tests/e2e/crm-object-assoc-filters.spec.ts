@@ -52,7 +52,7 @@ async function seed(request: APIRequestContext, tag: string) {
 
 /** Los nombres que lista la tabla del objeto. */
 async function rowNames(page: Page): Promise<string[]> {
-  const table = page.getByTestId('object-records');
+  const table = page.getByRole('main').getByTestId('object-records');
   await expect(table).toBeVisible(NAV);
   // Solo el enlace del nombre: la celda también trae el avatar con las iniciales.
   return (await table.locator('tbody tr').getByTestId('record-name').allInnerTexts()).map((s) => s.trim()).sort();
@@ -75,7 +75,7 @@ for (const [name, viewport] of [
       await page.goto(base);
       await page.getByTestId('filter-builder-toggle').click();
       await page.getByTestId('filter-builder-add').click();
-      await page.getByTestId('filter-builder-prop').selectOption('assoc.contact.name');
+      await page.getByRole('main').getByTestId('filter-builder-prop').selectOption('assoc.contact.name');
       await page.getByTestId('filter-builder-op').selectOption('contains');
       await page.getByTestId('filter-builder-value').fill(`Ana${tag}`);
       await noHorizontalScroll(page);
@@ -117,7 +117,7 @@ test('el constructor con una regla por asociado se lee en los cinco aspectos, cl
           await page.goto(url);
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
           // Con filtros aplicados el constructor ya está abierto, con su regla.
-          await expect(page.getByTestId('filter-builder-prop')).toHaveValue(`assoc.obj:${s.parts.id}.name`, NAV);
+          await expect(page.getByRole('main').getByTestId('filter-builder-prop')).toHaveValue(`assoc.obj:${s.parts.id}.name`, NAV);
           expect(await rowNames(page)).toEqual([`Truck ${tag}`]);
           await noHorizontalScroll(page);
           await page.screenshot({ path: test.info().outputPath(`object-assoc-filters-${look}-${theme}-${vw}.png`) });
