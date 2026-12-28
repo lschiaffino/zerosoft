@@ -103,7 +103,9 @@ async function phoneFlow(page: Page, baseURL: string, url: string, tag: string) 
 }
 
 test.describe('en el teléfono', () => {
-  test.use({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 } });
+  // Un teléfono con el dedo (sin defaultBrowserType: no se puede cambiar dentro de un describe).
+  const { userAgent, deviceScaleFactor } = devices['Pixel 7'];
+  test.use({ userAgent, deviceScaleFactor, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 
   test('Lines: Enter hace un renglón nuevo y el botón manda', async ({ page, request, baseURL }) => {
     const chat = await linesChat(request);
