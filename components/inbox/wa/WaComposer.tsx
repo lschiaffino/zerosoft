@@ -20,6 +20,7 @@ import { MENTION_ALL } from '@/lib/wa-mention-all';
 import { useEmojiSuggest } from '@/components/groups/wa/useEmojiSuggest';
 import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
+import { enterSends } from '@/components/groups/wa/keyboard';
 import { CalendarCheck, CheckIcon, ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
 import { AvailabilityDialog } from '@/components/groups/wa/lazy-dialogs';
 import { insertBlock } from '@/lib/availability';
@@ -805,7 +806,8 @@ const WaComposer = forwardRef<
               if (!editing) void send(true);
               return;
             }
-            if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing) {
+            // En el teléfono Enter hace un renglón nuevo y se manda con el botón (keyboard.ts enterSends).
+            if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing && enterSends(e)) {
               e.preventDefault();
               void send();
               return;

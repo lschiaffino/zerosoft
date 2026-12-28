@@ -6,6 +6,7 @@ import { filesFrom, type TrayItem } from './attachments';
 import { extensionOf, fileSize, posterFrame } from './format';
 import { ClockIcon, Close, DocIcon, Plus, SendIcon, Smiley } from './icons';
 import ImageEditor from './ImageEditor';
+import { enterSends } from './keyboard';
 import EmojiPicker from './EmojiPicker';
 import MentionTextarea from './MentionTextarea';
 import Avatar from './Avatar';
@@ -559,7 +560,7 @@ export default function AttachPreview({
                 void send('later');
                 return;
               }
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey && enterSends(e)) {
                 e.preventDefault();
                 e.stopPropagation();
                 void send();

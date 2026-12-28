@@ -163,7 +163,7 @@ import { useBackLayer } from './wa/backLayer';
 import { swipeAndHold } from '@/components/inbox/wa/gestures';
 import { NewGroupCard } from './wa/GroupEvent';
 import { adminsOnlyFor, parseEvent } from '@/lib/wa-group-events';
-import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
+import { enterSends, keepFocus, tapClosesKeyboard } from './wa/keyboard';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
 import type { PollDraft } from './wa/PollDialog';
 import type { EventDraft } from '@/lib/wa-event';
@@ -1472,7 +1472,8 @@ export default function ChatThread(props: ThreadProps) {
       if (!editing) void sendAndClose();
       return;
     }
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+    // En el teléfono Enter hace un renglón nuevo y se manda con el botón (keyboard.ts enterSends).
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && enterSends(e)) {
       e.preventDefault();
       if (editing) void saveEdit();
       else void send();
