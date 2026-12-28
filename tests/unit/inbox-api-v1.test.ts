@@ -132,7 +132,7 @@ describe('Inbox: responder por la API v1', () => {
     const fake = (globalThis as unknown as { __groupsFake?: Map<string, { connectedAt: number | null }> }).__groupsFake?.get(`inbox-${account.id}`);
     if (fake) fake.connectedAt = Date.now() - 5000;
     const jid = `549110007${Math.floor(1000 + Math.random() * 8999)}@s.whatsapp.net`;
-    const thread = await upsertThread({ ...account, status: 'connected' }, { externalId: jid, kind: 'dm', title: 'Chat API' });
+    const thread = await upsertThread(account, { externalId: jid, kind: 'dm', title: 'Chat API' });
     await addMessage(thread, { externalId: `in-${thread.id}`, fromMe: false, body: 'hello?', sentAt: new Date(Date.now() - 60_000).toISOString() });
     const rw = (await createApiKey(owner.id, 'rw', owner.id, ['inbox:read', 'inbox:write'])).key;
     const ro = (await createApiKey(owner.id, 'ro', owner.id, ['inbox:read'])).key;
