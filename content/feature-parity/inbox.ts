@@ -282,6 +282,14 @@ const parity: ProductParity = {
         'Como o link curto do WhatsApp Business, por número de WhatsApp conectado em Configurações: um link wa.me com uma mensagem opcional que já aparece escrita (salva no dispositivo), para copiar ou abrir, e um código QR para baixar em PNG. O mesmo no Lines',
       ],
     }),
+    row('wa-catalog', 'writing', ['Product catalog to send in a WhatsApp chat', 'Catálogo de productos para mandar en un chat de WhatsApp', 'Catálogo de produtos para enviar numa conversa do WhatsApp'], 'have', {
+      competitorHas: false,
+      detail: [
+        'Like the WhatsApp Business catalog: in Settings › Catalog you keep your own list of products with name, price, description, link and a photo (up to 4 MB); only you see it. In a WhatsApp chat, Attach › Catalog opens it with a search; the chosen product goes to the attachment preview as its photo, with the name in bold, price, description and link as the caption, ready to review and send (without a photo, that text goes to the field). Lines has the same, shared by the team. It goes out as a photo with a caption, not as a native WhatsApp catalog message',
+        'Como el catálogo de WhatsApp Business: en Ajustes › Catálogo armás tu propia lista de productos con nombre, precio, descripción, link y una foto (hasta 4 MB); la ves solo vos. En un chat de WhatsApp, Adjuntar › Catálogo la abre con búsqueda; el producto elegido va a la vista previa de adjuntos como su foto, con el nombre en negrita, el precio, la descripción y el link como pie, listo para revisar y mandar (sin foto, ese texto va al campo). Lines tiene lo mismo, compartido por el equipo. Sale como foto con pie, no como mensaje de catálogo nativo de WhatsApp',
+        'Como o catálogo do WhatsApp Business: em Configurações › Catálogo você monta sua própria lista de produtos com nome, preço, descrição, link e uma foto (até 4 MB); só você vê. Numa conversa do WhatsApp, Anexar › Catálogo abre a lista com busca; o produto escolhido vai para a prévia de anexos como sua foto, com o nome em negrito, o preço, a descrição e o link como legenda, pronto para revisar e enviar (sem foto, esse texto vai para o campo). O Lines tem o mesmo, compartilhado pela equipe. Sai como foto com legenda, não como mensagem de catálogo nativa do WhatsApp',
+      ],
+    }),
     row('wa-signature', 'writing', ['Sign WhatsApp messages with your name', 'Firmar los mensajes de WhatsApp con tu nombre', 'Assinar as mensagens do WhatsApp com seu nome'], 'have', {
       competitorHas: false,
       detail: [

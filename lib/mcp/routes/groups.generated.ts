@@ -8,6 +8,7 @@ import * as r_groups_availability_4bd541 from "@/app/api/groups/availability/rou
 import * as r_groups_brief_30d29a from "@/app/api/groups/brief/route";
 import * as r_groups_broadcasts_0dfc18 from "@/app/api/groups/broadcasts/route";
 import * as r_groups_broadcasts_id_d14b1c from "@/lib/routes/groups/broadcasts/[id]/route";
+import * as r_groups_catalog_1b7854 from "@/app/api/groups/catalog/route";
 import * as r_groups_chats_19caef from "@/app/api/groups/chats/route";
 import * as r_groups_chats_id_7672de from "@/lib/routes/groups/chats/[id]/route";
 import * as r_groups_chats_id_draft_cd92bc from "@/app/api/groups/chats/[id]/draft/route";
@@ -91,6 +92,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/brief": r_groups_brief_30d29a,
   "/api/groups/broadcasts": r_groups_broadcasts_0dfc18,
   "/api/groups/broadcasts/[id]": r_groups_broadcasts_id_d14b1c,
+  "/api/groups/catalog": r_groups_catalog_1b7854,
   "/api/groups/chats": r_groups_chats_19caef,
   "/api/groups/chats/[id]": r_groups_chats_id_7672de,
   "/api/groups/chats/[id]/draft": r_groups_chats_id_draft_cd92bc,

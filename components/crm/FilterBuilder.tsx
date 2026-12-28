@@ -150,6 +150,7 @@ export default function FilterBuilder({ fields, initial, baseQuery }: FilterBuil
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls="filter-builder-body"
+          data-testid="filter-builder-toggle"
         >
           {t('filters.advanced')}
           {activeCount > 0 && <span className="filter-builder-count mono">{activeCount}</span>}
@@ -180,6 +181,7 @@ export default function FilterBuilder({ fields, initial, baseQuery }: FilterBuil
                         value={row.f}
                         onChange={(e) => updateRow(row._id, { f: e.target.value })}
                         aria-label={t('filters.property')}
+                        data-testid="filter-builder-prop"
                       >
                         {fields.map((f) => (
                           <option key={f.key} value={f.key}>
@@ -192,6 +194,7 @@ export default function FilterBuilder({ fields, initial, baseQuery }: FilterBuil
                         value={row.o}
                         onChange={(e) => updateRow(row._id, { o: e.target.value })}
                         aria-label={t('filters.operator')}
+                        data-testid="filter-builder-op"
                       >
                         {ops.map((op) => (
                           <option key={op} value={op}>
@@ -240,6 +243,7 @@ export default function FilterBuilder({ fields, initial, baseQuery }: FilterBuil
                           onChange={(e) => updateRow(row._id, { v: e.target.value })}
                           placeholder={t('filters.value')}
                           aria-label={t('filters.value')}
+                          data-testid="filter-builder-value"
                         />
                       )}
                       <button
@@ -264,6 +268,7 @@ export default function FilterBuilder({ fields, initial, baseQuery }: FilterBuil
               className="btn btn-ghost btn-small"
               onClick={addRow}
               disabled={fields.length === 0}
+              data-testid="filter-builder-add"
             >
               {t('filters.addRule')}
             </button>
@@ -272,6 +277,7 @@ export default function FilterBuilder({ fields, initial, baseQuery }: FilterBuil
               className="btn btn-solid btn-small"
               onClick={apply}
               disabled={draftCount === 0 && activeCount === 0}
+              data-testid="filter-builder-apply"
             >
               {t('filters.apply')}
             </button>
