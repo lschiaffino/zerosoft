@@ -77,6 +77,7 @@ import { listObjects, objectEntity } from '@/lib/crm-objects';
 import { fieldAccessFor, listFieldPermissions, sessionFieldViewer, visibleFieldDefinitions } from '@/lib/crm-field-perms';
 import AppsPanel from '@/components/crm/AppsPanel';
 import AssociationLabelsPanel from '@/components/crm/AssociationLabelsPanel';
+import { midSentence } from '@/lib/crm-object-text';
 import { LifecycleAutoSetting, PropertyOptionsPanel } from '@/components/crm/PropertyOptionsPanel';
 import { PropertyLabelsPanel } from '@/components/crm/PropertyLabelsPanel';
 import { LABEL_ENTITIES, LABEL_PROPERTIES, listPropertyLabels, type LabelEntity } from '@/lib/crm-property-labels';
@@ -482,9 +483,9 @@ export default async function CrmSettingsPage(props: {
         </FormSection>
         <FormSection title={t('assocLabels.title')} description={t('assocLabels.desc')}>
           <AssociationLabelsPanel
-            initial={assocLabels.map((l) => ({ id: l.id, pair: l.pair, name: l.name }))}
+            initial={assocLabels.map((l) => ({ id: l.id, pair: l.pair, name: l.name, inverse_name: l.inverse_name ?? '' }))}
             canEdit={admin}
-            objects={objects.map((o) => ({ id: o.id, slug: o.slug, plural: o.plural }))}
+            objects={objects.map((o) => ({ id: o.id, slug: o.slug, plural: o.plural, singular: midSentence(o.singular, locale) }))}
           />
         </FormSection>
         <FormSection setting="crm-tags" title={t('settings.tags')} description={t('settings.tagsDesc')}>

@@ -79,7 +79,7 @@ import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, MuteDialog
 import { muteUntil, type MuteChoice } from '@/lib/mute';
 import { ChatDetails, TaskModal, preloadLinesParts } from './lazy-parts';
 import type { GifItem } from './wa/GifPanel';
-import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
+import { MAX_TRAY, filesFrom, hasFiles, pastedFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
 import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa/voice-later';
 import { chatLabel, colorIndex, dayLabel, extensionOf, lastSeenText, linkify, localDayKey, emojiCount, previewUrl } from './wa/format';
 import { phoneLabel } from '@/components/inbox/wa/util';
@@ -163,7 +163,7 @@ import { useBackLayer } from './wa/backLayer';
 import { swipeAndHold } from '@/components/inbox/wa/gestures';
 import { NewGroupCard } from './wa/GroupEvent';
 import { adminsOnlyFor, parseEvent } from '@/lib/wa-group-events';
-import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
+import { enterSends, keepFocus, tapClosesKeyboard } from './wa/keyboard';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
 import type { PollDraft } from './wa/PollDialog';
 import type { EventDraft } from '@/lib/wa-event';
@@ -1472,7 +1472,8 @@ export default function ChatThread(props: ThreadProps) {
       if (!editing) void sendAndClose();
       return;
     }
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+    // En el teléfono Enter hace un renglón nuevo y se manda con el botón (keyboard.ts enterSends).
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && enterSends(e)) {
       e.preventDefault();
       if (editing) void saveEdit();
       else void send();
@@ -3633,7 +3634,7 @@ export default function ChatThread(props: ThreadProps) {
                 {...slash.inputProps}
                 aria-label={editing ? t('thread.editLabel') : mode === 'note' ? t('thread.modeNote') : t('thread.modeReply')}
                 onPaste={(e) => {
-                  const files = filesFrom(e.clipboardData);
+                  const files = pastedFiles(e.clipboardData);
                   if (files.length && mode === 'reply') {
                     e.preventDefault();
                     addFiles(files);
