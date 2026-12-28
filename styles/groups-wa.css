@@ -1898,6 +1898,12 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 @keyframes wa-upbar-run { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 @media (prefers-reduced-motion: reduce) { .wa-upring.is-spinning svg, .wa-upbar.is-spinning i { animation: none; } .wa-upring-bar, .wa-upbar i { transition: none; } }
 
+/* Los modales de la app (<dialog class="ui-modal">) se abren adentro de la bandeja, que usa la letra de WhatsApp
+   (--wa-font): sin esto, las filas de botones (silenciar, fijar, borrar, encuesta, evento...) la heredaban mientras el
+   título y los botones del pie van con la del aspecto. El modal entero va con la del aspecto, como en el resto de la
+   app. La ficha del contacto es de WhatsApp y sigue con la suya. Lines e Inbox. */
+.gr-inbox dialog.ui-modal:not(.wa-contact-sheet) { font-family: var(--sans); }
+
 /* ---------- Info del contacto (components/groups/wa/ContactSheet.tsx) ----------
    La ficha de una persona de un grupo, como en WhatsApp: modal en la
    computadora y pantalla entera en el teléfono. Inbox y Lines. */
