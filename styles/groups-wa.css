@@ -2357,6 +2357,7 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 /* Reportar un mensaje (Lines e Inbox): el texto y la casilla de bloquear o salir, con aire entre los dos. */
 .wa-report-body { display: grid; gap: 12px; }
 .wa-report-body p { margin: 0; }
+.wa-clear-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 
 /* Silenciar notificaciones (components/groups/wa/MuteDialog.tsx, Lines): 8 horas, 1 semana o siempre, como WhatsApp Web. */
 .wa-mute-body { display: grid; gap: 12px; }
