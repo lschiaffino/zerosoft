@@ -61,10 +61,11 @@ import { nameOrPhone } from '@/components/inbox/wa/util';
 import { plainWa } from './wa/rich';
 import { previewKind, withoutPollMark } from './wa/preview-kind';
 import { PREVIEW_KIND_ICON } from './wa/PreviewKindIcon';
-import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
+import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, Lock, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
 import { MessageMenu, type MenuItem } from './ThreadParts';
 import type { ImportStatus } from '@/lib/groups-import';
 import LinesImportNotices from './LinesImportNotices';
+import LineDroppedBanner, { type DroppedLine } from './LineDroppedBanner';
 import DailyBrief, { useDailyBrief } from './DailyBrief';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { EMPTY_FOLDERS, FOLDERS_CHANGED, FolderSelect, LineBadge, LineDot, LineSelector, MoveToFolderModal, lineGroupOf, notifyFoldersChanged, type LineFoldersResponse, type LineGroupOption, type LineOption } from './LineFolders';
@@ -88,7 +89,10 @@ import { linesDraftKey, linesOutbox, unsentLines } from './optimistic';
 import { asDraft } from '@/lib/draft-store';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
 import ClientChat, { preloadChatThread } from './ClientChat';
-import { prefetchChat } from './chat-cache';
+import { forgetChat, prefetchChat } from './chat-cache';
+import ClearChatDialog from './wa/ClearChatDialog';
+import { CLEAR_CHAT_EVENT } from './wa/clear-chat-event';
+import { useChatLock } from '@/components/chat-lock/useChatLock';
 import { titleWithUnread } from '@/lib/wa-message-cue';
 import { useNearEnd } from '@/components/app/useNearEnd';
 import DebouncedInput from '@/components/app/DebouncedInput';
@@ -174,6 +178,8 @@ interface ListData {
   /** Líneas conectadas que reciben en tandas atrasadas y no se curaron solas (lib/wa-delivery-delay.ts). */
   delayed?: DelayedNumber[];
   hubspot?: boolean;
+  /** Chats que bloqueó quien mira (la fila "Chats bloqueados", lib/chat-lock.ts). */
+  locked?: number;
 }
 /** Una lista ya vista (por carpeta, línea, filtros y búsqueda): sus filas, el cursor para seguir y dónde quedó el scroll. */
 interface CachedList {
@@ -191,13 +197,7 @@ interface InboxCtx {
 }
 const Ctx = createContext<InboxCtx>({ rows: [], refresh: () => {}, openChat: null });
 
-interface DroppedNumber {
-  id: string;
-  name: string;
-  phone: string;
-  status: string;
-  qr: boolean;
-}
+type DroppedNumber = DroppedLine;
 interface DelayedNumber {
   id: string;
   name: string;
@@ -307,6 +307,21 @@ export default function InboxShell({
   const locale = useLocale();
   const [imports, setImports] = useState<ImportStatus[]>([]);
   const [archivedView, setArchivedView] = useState(false);
+  // "Chats bloqueados" (como WhatsApp): la carpeta que pide el PIN de la persona (lib/chat-lock.ts).
+  const [lockedView, setLockedView] = useState(false);
+  const [lockedTotal, setLockedTotal] = useState(0);
+  const tl = useTranslations('inboxWa.chatLock');
+  const chatLock = useChatLock('lines', {
+    onOpen: () => {
+      setArchivedView(false);
+      setDeletedView(false);
+      setLockedView(true);
+    },
+    onReset: () => {
+      setLockedView(false);
+      setLockedTotal(0);
+    },
+  });
   const [kanban, setKanban] = useKanbanView(initialKanban);
   const [snoozeFor, setSnoozeFor] = useState<ChatDto | null>(null);
   const laterLabels = useWhenLabels();
@@ -318,6 +333,10 @@ export default function InboxShell({
   const [dropped, setDropped] = useState<DroppedNumber[]>([]);
   const [delayed, setDelayed] = useState<DelayedNumber[]>([]);
   const [hiding, setHiding] = useState<ChatDto | null>(null);
+  // "Vaciar chat" (lib/groups-clear.ts): el chat que se pregunta, y un número que cambia para volver a montar el abierto.
+  const [clearing, setClearing] = useState<{ id: string; name: string } | null>(null);
+  const [clearBusy, setClearBusy] = useState(false);
+  const [clearedTick, setClearedTick] = useState(0);
   // Silenciar: el cuadro de WhatsApp Web (8 horas, 1 semana o siempre) para este chat.
   const [muting, setMuting] = useState<ChatDto | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -551,7 +570,15 @@ export default function InboxShell({
     }
     setCoverOn(on);
   }, [coverLineId]);
-  const covering = Boolean(coverOn && coverOrg && !listId && !folderSel && !archivedView && !deletedView);
+  // La carpeta se cerró sola (venció o se cerró en otra pestaña): la lista de bloqueados da error y se vuelve a la común.
+  useEffect(() => {
+    if (!lockedView || !error) return;
+    void chatLock.refresh().then((st) => {
+      if (st && !st.unlocked) setLockedView(false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lockedView, error]);
+  const covering = Boolean(coverOn && coverOrg && !listId && !folderSel && !archivedView && !deletedView && !lockedView);
   useEffect(() => {
     wasCovering.current = covering;
   }, [covering]);
@@ -611,7 +638,8 @@ export default function InboxShell({
     if (filtersKey) p.set('f', filtersKey);
     // "Hoy" y "esta semana" empiezan a la medianoche de quien mira.
     if (filters.lastMessage || filters.created) p.set('tz', String(-new Date().getTimezoneOffset()));
-    if (deletedView) p.set('hidden', '1');
+    if (lockedView) p.set('locked', '1');
+    else if (deletedView) p.set('hidden', '1');
     else if (archivedView) p.set('archived', '1');
     if (lineGroupOf(line)) p.set('linegroup', lineGroupOf(line));
     else if (line !== 'all') p.set('number', line);
@@ -623,7 +651,7 @@ export default function InboxShell({
     if (debounced) p.set('q', debounced);
     return p.toString();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtersKey, debounced, archivedView, deletedView, line, folderSel, covering, coverLineId, coverActiveFolder]);
+  }, [filtersKey, debounced, archivedView, deletedView, lockedView, line, folderSel, covering, coverLineId, coverActiveFolder]);
   live.current.unreadOnly = filters.unread === 'yes';
   live.current.current = current;
   const switching = loaded && shownKey !== query;
@@ -705,6 +733,7 @@ export default function InboxShell({
       setImports((cur) => (JSON.stringify(cur) === JSON.stringify(data.imports ?? []) ? cur : (data.imports ?? [])));
       if (data.archived) setArchivedInfo((cur) => (cur.total === data.archived!.total && cur.unread === data.archived!.unread ? cur : data.archived!));
       if (typeof data.hidden === 'number') setHiddenTotal(data.hidden);
+      if (typeof data.locked === 'number') setLockedTotal(data.locked);
       setDropped((cur) => (JSON.stringify(cur) === JSON.stringify(data.dropped ?? []) ? cur : (data.dropped ?? [])));
       setDelayed((cur) => (JSON.stringify(cur) === JSON.stringify(data.delayed ?? []) ? cur : (data.delayed ?? [])));
       setHubspotOn(data.hubspot === true);
@@ -1076,6 +1105,35 @@ export default function InboxShell({
     return Boolean(res.data);
   }
 
+  /**
+   * Vaciar chat: los mensajes se borran (los destacados se pueden conservar) y el chat sigue en la lista. Si es el
+   * abierto, se vuelve a montar sin su copia vieja.
+   */
+  async function clearChat(c: { id: string }, keepStarred: boolean) {
+    setClearBusy(true);
+    const res = await api<{ removed: number }>(`/api/groups/chats/${c.id}`, { method: 'POST', body: { action: 'clear', keepStarred } });
+    setClearBusy(false);
+    setClearing(null);
+    if (!res.data) return showToast(errText(res.error), true);
+    forgetChat(c.id);
+    if (c.id === current) {
+      if (serverChat === c.id) setLeftServerChat(c.id);
+      setClearedTick((n) => n + 1);
+    }
+    showToast(t('wa.clearChat.done'));
+    void load(true);
+  }
+
+  // "Vaciar chat" desde el menú ⋯ del chat abierto (ChatThread): la misma pregunta de acá.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; name: string }>).detail;
+      if (d?.id) setClearing({ id: d.id, name: d.name });
+    };
+    window.addEventListener(CLEAR_CHAT_EVENT, on);
+    return () => window.removeEventListener(CLEAR_CHAT_EVENT, on);
+  }, []);
+
   /** Favoritos, como la lista de WhatsApp: sumar o sacar el chat, con Deshacer. */
   async function toggleFavorite(c: ChatDto) {
     const on = !c.favorite;
@@ -1164,6 +1222,30 @@ export default function InboxShell({
     [showToast, t], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  /**
+   * Bloquear (o desbloquear, adentro de "Chats bloqueados") un chat, como WhatsApp: sale de la lista en el acto, se
+   * olvida su copia en la pestaña y, si estaba abierto, se cierra. La primera vez pide poner el PIN.
+   */
+  async function toggleLocked(c: ChatDto) {
+    const on = !lockedView;
+    const ok = on ? await chatLock.lock([c.id]) : await chatLock.unlockChats([c.id]);
+    if (!ok) return;
+    setRows((rs) => rs.filter((r) => r.id !== c.id));
+    setLockedTotal((n) => Math.max(0, n + (on ? 1 : -1)));
+    if (on) {
+      forgetChat(c.id);
+      if (c.id === current) router.push(`/app/lines/inbox${listSuffix}`);
+    }
+    showToast(on ? tl('lockedToast') : tl('unlockedToast'));
+  }
+
+  /** Salir de "Chats bloqueados": la carpeta se cierra (la próxima vez pide el PIN de nuevo). */
+  function leaveLocked() {
+    setLockedView(false);
+    if (current && rowsRef.current.some((r) => r.id === current)) router.push(`/app/lines/inbox${listSuffix}`);
+    void chatLock.relock();
+  }
+
   /** Recuperar un chat eliminado: vuelve a la lista con su historial. */
   function restoreChat(c: ChatDto) {
     void rowAction(c, { hidden: false }).then(() => showToast(t('wa.chatRestored')));
@@ -1196,7 +1278,10 @@ export default function InboxShell({
       { key: 'unread', glyph: c.unread > 0 ? <ReadIcon size={18} /> : <UnreadIcon size={18} />, label: c.unread > 0 ? t('thread.markRead') : t('thread.markUnread'), onSelect: () => void rowAction(c, { read: c.unread > 0 }) },
       { key: 'assign', glyph: <UserPlus size={18} />, label: c.assignedTo === me ? t('wa.unassignMe') : t('wa.assignMe'), onSelect: () => void rowAction(c, { assignedTo: c.assignedTo === me ? null : me }) },
       { key: 'folder', glyph: <FolderIcon size={18} />, label: t('lines.moveToFolder'), onSelect: () => setMoveIds([c.id]) },
-      { key: 'hide', glyph: <Trash size={18} />, label: t('wa.deleteChat'), danger: true, divider: true, onSelect: () => setHiding(c) },
+      { key: 'lock', glyph: <Lock size={18} />, label: lockedView ? tl('unlockChat') : tl('lockChat'), onSelect: () => void toggleLocked(c) },
+      // Vaciar chat (como WhatsApp): borra los mensajes para todo el equipo, así que es de admins (el servidor también lo frena).
+      ...(canExport ? [{ key: 'clear', glyph: <Ban size={18} />, label: t('wa.clearChat.menu'), danger: true, divider: true, onSelect: () => setClearing(c) }] : []),
+      { key: 'hide', glyph: <Trash size={18} />, label: t('wa.deleteChat'), danger: true, divider: !canExport, onSelect: () => setHiding(c) },
     ];
   }
 
@@ -1230,6 +1315,7 @@ export default function InboxShell({
       ...from('close'),
       ...from('assign'),
       ...from('folder'),
+      ...from('lock'),
       {
         key: 'info',
         icon: <InfoIcon size={18} />,
@@ -1242,7 +1328,8 @@ export default function InboxShell({
       },
       // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins (el servidor también lo frena). El CSV, en Detalles.
       ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(c.id)}&${exportQuery(locale)}`) }] : []),
-      ...from('hide', { divider: true }),
+      ...from('clear', { divider: true }),
+      ...from('hide', { divider: !by.clear }),
     ];
   }
 
@@ -1510,7 +1597,7 @@ export default function InboxShell({
   }
   // Fila "Archivados" arriba de la lista (como WhatsApp), solo en la vista común. También con solo eliminados: ahí adentro está "Eliminados".
   const archivedRow =
-    !archivedView && !debounced && !activeList && isEmptyFilters(filters) && (archivedInfo.total > 0 || hiddenTotal > 0) ? (
+    !archivedView && !lockedView && !debounced && !activeList && isEmptyFilters(filters) && (archivedInfo.total > 0 || hiddenTotal > 0) ? (
       <button type="button" className="wa-archived-row" onClick={() => setArchivedView(true)}>
         <span className="wa-archived-icon">
           <ArchiveIcon size={20} />
@@ -1519,7 +1606,18 @@ export default function InboxShell({
         {archivedInfo.unread > 0 && <span className="wa-archived-count">{archivedInfo.unread}</span>}
       </button>
     ) : null;
-  const agentsRowEl = agentsRow && !archivedView && !debounced && !activeList && isEmptyFilters(filters) ? <AgentsRow {...agentsRow} /> : null;
+  // Fila "Chats bloqueados" arriba de todo (como WhatsApp), solo si la persona bloqueó alguno. Abre con el PIN.
+  const lockedRow =
+    !archivedView && !lockedView && !debounced && !activeList && isEmptyFilters(filters) && lockedTotal > 0 ? (
+      <button type="button" className="wa-archived-row wa-locked-row" onClick={() => void chatLock.openFolder()} data-testid="chat-lock-entry">
+        <span className="wa-archived-icon">
+          <Lock size={20} />
+        </span>
+        <span className="wa-archived-label">{tl('folder')}</span>
+        <span className="wa-archived-count wa-locked-count">{lockedTotal}</span>
+      </button>
+    ) : null;
+  const agentsRowEl = agentsRow && !archivedView && !lockedView && !debounced && !activeList && isEmptyFilters(filters) ? <AgentsRow {...agentsRow} /> : null;
   // Lo que guarda una lista: los filtros puestos más la búsqueda.
   const listFilters: SavedListFilters = parseLinesFilters({ ...filters, q: debounced });
   const dirty = activeList ? serializeLinesFilters(listFilters) !== serializeLinesFilters(activeList.filters) : false;
@@ -1700,7 +1798,9 @@ export default function InboxShell({
   }
   const emptyText = debounced
     ? t('inbox.noResults')
-    : deletedView
+    : lockedView
+      ? tl('empty')
+      : deletedView
       ? t('wa.deletedEmpty')
       : archivedView
       ? t('wa.archivedEmpty')
@@ -2149,15 +2249,16 @@ export default function InboxShell({
           )}
           {/* Con una línea elegida, solo sus avisos: los de otra línea no son de esta vista. */}
           {dropped.filter((n) => inLine(n.id) && !importsClosed.includes(`drop:${n.id}`)).map((n) => (
-            <div key={n.id} className="wa-import is-bad wa-dropped" role="alert">
-              <span>{t('wa.lineDropped', { name: lineText({ name: n.name, phone: n.phone, status: 'connected' }) || t('wa.line') })}</span>
-              <Link className="btn btn-secondary btn-sm" href={`/app/lines/settings?tab=numbers&reconnect=${n.id}`}>
-                {n.qr ? t('wa.rescan') : t('wa.reconnect')}
-              </Link>
-              <button type="button" className="wa-icon-btn wa-import-close" onClick={() => closeImport(`drop:${n.id}`)} aria-label={t('common.close')} title={t('common.close')}>
-                <Close size={16} />
-              </button>
-            </div>
+            <LineDroppedBanner
+              key={n.id}
+              line={n}
+              onClose={() => closeImport(`drop:${n.id}`)}
+              onMoved={() => {
+                refresh();
+                router.refresh();
+              }}
+              toast={showToast}
+            />
           ))}
           {/* Una línea conectada que recibe en tandas atrasadas y no se curó sola (lib/wa-delivery-delay.ts). */}
           {delayed.filter((n) => inLine(n.id) && !importsClosed.includes(`late:${n.id}`)).map((n) => (
@@ -2171,7 +2272,19 @@ export default function InboxShell({
               </button>
             </div>
           ))}
-          {archivedView && !deletedView && (
+          {lockedView && (
+            <div className="wa-archived-head wa-locked-head" data-testid="chat-lock-head">
+              <button type="button" className="wa-icon-btn" onClick={leaveLocked} aria-label={tl('relock')} title={tl('relock')} data-testid="chat-lock-back">
+                <ArrowLeft size={22} />
+              </button>
+              <h3>{tl('folder')}</h3>
+              <button type="button" className="btn btn-ghost btn-sm wa-locked-pin" onClick={chatLock.changePin} data-testid="chat-lock-change-pin">
+                {tl('changePin')}
+              </button>
+            </div>
+          )}
+          {lockedView && <p className="wa-deleted-note">{tl('note')}</p>}
+          {archivedView && !deletedView && !lockedView && (
             <div className="wa-archived-head">
               <button
                 type="button"
@@ -2223,6 +2336,7 @@ export default function InboxShell({
             <>
               {briefCard('div', true)}
               {agentsRowEl}
+              {lockedRow}
               {archivedRow}
               <InboxKanban query={query} listRows={rows} current={current} listSuffix={listSuffix} numbers={numbers} people={people} manyLines={manyLines && numbers.length > 1} emptyText={emptyText} />
             </>
@@ -2237,6 +2351,7 @@ export default function InboxShell({
             <>
               {briefCard('div')}
               {agentsRowEl}
+              {lockedRow}
               {archivedRow}
               <p className="gr-list-empty">{emptyText}</p>
             </>
@@ -2244,6 +2359,7 @@ export default function InboxShell({
             <ul ref={rowsBox} className={`gr-rows${visibleSelected.length > 0 || selectMode ? ' is-selecting' : ''}${switching ? ' is-stale' : ''}`} aria-busy={switching || undefined} data-list={shownKey} data-chat-list data-tour="lines-chat-list">
               {briefCard('li')}
               {agentsRowEl && <li>{agentsRowEl}</li>}
+              {lockedRow && <li>{lockedRow}</li>}
               {archivedRow && <li>{archivedRow}</li>}
               {debounced ? (
                 <>
@@ -2274,7 +2390,7 @@ export default function InboxShell({
           )}
         </section>
         {/* El chat de la página (la primera carga o una navegación del servidor) o el abierto desde la lista. */}
-        {serverChatShown ? children : <ClientChat key={current} id={current!} refresh={serverTick} />}
+        {serverChatShown ? children : <ClientChat key={`${current}:${clearedTick}`} id={current!} refresh={serverTick} />}
         <PanelSplitters me={me} hasDetails={!detailsHidden} labels={{ list: t('inbox.resizeList'), details: t('inbox.resizeDetails'), hint: t('inbox.resizeHint') }} />
       </div>
       <FilterPanel
@@ -2323,6 +2439,16 @@ export default function InboxShell({
           if (c) void muteChat(c, choice);
         }}
         onCancel={() => setMuting(null)}
+      />
+      <ClearChatDialog
+        open={!!clearing}
+        name={clearing?.name ?? ''}
+        shared
+        busy={clearBusy}
+        onConfirm={({ keepStarred }) => {
+          if (clearing) void clearChat(clearing, keepStarred);
+        }}
+        onCancel={() => setClearing(null)}
       />
       <ConfirmDialog
         open={!!hiding}
@@ -2413,6 +2539,7 @@ export default function InboxShell({
         />
       )}
       {toast}
+      {chatLock.dialogs}
     </Ctx.Provider>
   );
 }

@@ -268,7 +268,13 @@
     "pending": "{n, plural, one {# nota en el diff va con tu próximo pedido.} other {# notas en el diff van con tu próximo pedido.}}",
     "write": "Escribir el pedido",
     "discard": "Descartar notas",
-    "hint": "Dejá notas en líneas del diff: van al agente con tu próximo pedido, y las podés mandar sin texto."
+    "hint": "Dejá notas en líneas del diff: van al agente con tu próximo pedido, y las podés mandar sin texto.",
+    "range": "Líneas {from} a {to}",
+    "line": "Línea {line}",
+    "growUp": "Sumar la línea de arriba",
+    "growDown": "Sumar la línea de abajo",
+    "single": "Solo una línea",
+    "shift": "Shift + clic en otro + para anotar varias líneas."
   },
   "keys": {
     "title": "Claves del modelo",

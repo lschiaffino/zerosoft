@@ -355,7 +355,7 @@ export async function dataSettingsSignature(viewer: FieldViewer, db: Db = getDb(
     settings.autoCreateCompany,
     forms,
     previews,
-    assoc.map((l) => [l.id, l.pair, l.name]),
+    assoc.map((l) => [l.id, l.pair, l.name, l.inverse_name]),
     tags.map((t) => [t.id, t.name, t.color]),
     ruleKeys,
     teams.map((t) => [t.id, t.name]),

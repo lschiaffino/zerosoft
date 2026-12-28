@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Icon from '@/components/app/icons';
 import type { DocsPage } from '@/lib/docs-types';
 import DocsBlocksView from './DocsBlocksView';
+import type { ReaderTrailItem } from '@/lib/docs-reader-trail';
 import DocsPageIcon from './DocsPageIcon';
 import { DocsStaticCover } from './DocsStaticCover';
 import VersionsPanel from './VersionsPanel';
@@ -75,6 +76,7 @@ export default function DocsReadOnlyView({
   people,
   allowExport = true,
   coedit = true,
+  trail,
 }: {
   /** Exportar habilitado (Ajustes › Seguridad). */
   allowExport?: boolean;
@@ -86,6 +88,8 @@ export default function DocsReadOnlyView({
   people?: Record<string, string>;
   /** Falso cuando el acceso viene solo de estar publicada en el centro de ayuda. */
   showVersions?: boolean;
+  /** Ruta para el bloque breadcrumb (lib/docs-reader-trail.ts): solo lo que quien lee puede ver. */
+  trail?: ReaderTrailItem[];
 }) {
   const t = useTranslations('docs');
   const locale = useLocale();
@@ -142,7 +146,7 @@ export default function DocsReadOnlyView({
             </a>
           </div>
         )}
-        {!live.revoked && <DocsBlocksView blocks={live.blocks} pageId={page.id} people={people} locale={locale} syncedNoAccess={t('editor.synced.noAccess')} className="docs-prose docs-readonly-body" />}
+        {!live.revoked && <DocsBlocksView blocks={live.blocks} pageId={page.id} people={people} locale={locale} trail={trail} syncedNoAccess={t('editor.synced.noAccess')} className="docs-prose docs-readonly-body" />}
       </div>
       <aside className="docs-side" hidden={!versions} aria-label={t('versions.title')}>
         <button

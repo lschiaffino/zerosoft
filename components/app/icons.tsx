@@ -78,6 +78,7 @@ export type IconName =
   | 'fleet'
   | 'crew'
   | 'relay'
+  | 'browser'
   | 'key'
   | 'pullRequest'
   | 'deploy'
@@ -371,6 +372,13 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M4 7h11l-3-3M20 17H9l3 3" />
       <circle cx="18.5" cy="7" r="1.5" />
       <circle cx="5.5" cy="17" r="1.5" />
+    </>
+  ),
+  // Navegador: una ventana con su barra de direcciones.
+  browser: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="1.5" />
+      <path d="M3 9h18M6.5 6.5h.01M9 6.5h.01" />
     </>
   ),
   key: (

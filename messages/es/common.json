@@ -59,7 +59,8 @@
       "fleet": "Mirá y respondé a tus agentes de código, PRs y deploys",
       "time": "Registrá horas por proyecto y mirá cuánto podés facturar",
       "crew": "Corré agentes de código en paralelo, cada uno en su VM y su rama",
-      "relay": "Mandá WhatsApp desde tu código con una API, webhooks y un registro"
+      "relay": "Mandá WhatsApp desde tu código con una API, webhooks y un registro",
+      "browser": "Un navegador privado para Mac con un agente que pregunta antes"
     },
     "building": "Próximamente",
     "downloadMac": "Descargar para Mac",
@@ -370,6 +371,9 @@
     },
     "relay": {
       "desc": "Una API de mensajería sobre tus números de Lines: mandá WhatsApp desde tu código, recibí los eventos en tus webhooks y mirá cada entrega en el registro."
+    },
+    "browser": {
+      "desc": "Un navegador nativo para Mac en desarrollo: tu historial y las sugerencias de la barra de direcciones quedan en tu Mac, los rastreadores se bloquean y el agente trata cada página como datos no confiables."
     }
   },
   "model": {
@@ -685,6 +689,9 @@
       },
       "analytics": {
         "line": "Preguntas, SQL y tableros sobre tus datos."
+      },
+      "browser": {
+        "line": "Un navegador privado para Mac con un agente que pregunta antes de actuar."
       }
     },
     "stack": {

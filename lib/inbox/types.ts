@@ -21,7 +21,7 @@ export type AccountStatus = 'disconnected' | 'pending' | 'qr' | 'connected' | 'e
  * `sent` son los chats donde escribiste, por tu último mensaje (como Enviados de Superhuman y Gmail), en cualquier lugar.
  * `nofolder` ("Sin carpeta") son los chats de la bandeja que no están en ninguna carpeta (ni a mano ni por regla).
  */
-export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'calendar', 'newsletters', 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'done', 'archived', 'nofolder', 'removed'] as const;
+export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'calendar', 'newsletters', 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'done', 'archived', 'nofolder', 'removed', 'locked'] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];
 
 export function isInboxView(v: unknown): v is InboxView {

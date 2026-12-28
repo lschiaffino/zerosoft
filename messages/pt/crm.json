@@ -494,7 +494,11 @@
     "totals": {
       "open": "Negócios abertos",
       "openAmount": "Valor aberto",
-      "forecast": "Previsão ponderada"
+      "forecast": "Previsão ponderada",
+      "count": "Negócios",
+      "amount": "Valor total",
+      "weighted": "Valor ponderado",
+      "won": "Ganho"
     },
     "ageDays": "{days}d de idade",
     "rotting": "Sem atividade em {days} dias",
@@ -6055,7 +6059,33 @@
       "deal_company": "Por exemplo, Revendedor",
       "object": "Por exemplo, Proprietário"
     },
-    "objectPair": "{plural} com qualquer registro"
+    "objectPair": "{plural} com qualquer registro",
+    "inversePlaceholders": {
+      "contact_company": "Opcional, por exemplo, Empresa faturada",
+      "deal_contact": "Opcional, por exemplo, Negócio que decide",
+      "deal_company": "Opcional, por exemplo, Negócio revendido",
+      "object": "Opcional, por exemplo, Veículo próprio"
+    },
+    "sides": {
+      "contact_company": {
+        "name": "Nome para o contato",
+        "inverse": "Nome para a empresa"
+      },
+      "deal_contact": {
+        "name": "Nome para o contato",
+        "inverse": "Nome para o negócio"
+      },
+      "deal_company": {
+        "name": "Nome para a empresa",
+        "inverse": "Nome para o negócio"
+      },
+      "object": {
+        "name": "Nome para o registro associado",
+        "inverse": "Nome para {singular}"
+      }
+    },
+    "sameName": "O mesmo nome",
+    "paired": "Com um segundo nome, cada lado vê o seu, como Chefe de e Se reporta a. Vazio, os dois lados veem o mesmo."
   },
   "createForm": {
     "title": "Formulário de criação",

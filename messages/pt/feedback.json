@@ -44,7 +44,8 @@
       "fleet": "Fleet",
       "time": "Time",
       "crew": "Crew",
-      "relay": "Relay"
+      "relay": "Relay",
+      "browser": "Browser"
     },
     "messageLabel": "Mensagem",
     "placeholder": {

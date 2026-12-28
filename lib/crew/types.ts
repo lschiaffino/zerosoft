@@ -105,6 +105,8 @@ export const LIMITS = {
   note: 1000,
   /** La línea de código que se copia en la nota, en caracteres. */
   noteCode: 200,
+  /** Líneas que puede abarcar una nota sobre un rango (dentro de un mismo bloque del diff). */
+  noteRange: 30,
 } as const;
 
 /** Una ronda anterior de una tarea: el pedido original o un seguimiento, ya terminada. */
@@ -719,6 +721,10 @@ export function parsePatch(patch: string): DiffFile[] {
   let cur: DiffFile | null = null;
   let oldNo = 0;
   let newNo = 0;
+  // Líneas que le quedan al bloque según su cabecera `@@ -a,b +c,d @@`. Mientras queden, "--- x" es una línea borrada
+  // que empezaba con "-- " (SQL, Lua) y no la cabecera del archivo; lo mismo "+++ x" con "++ ".
+  let oldLeft = 0;
+  let newLeft = 0;
   const rows = patch.split('\n');
   for (let i = 0; i < rows.length; i += 1) {
     // Una línea de contexto vacía que algún editor dejó sin su espacio sigue siendo contexto (salvo el final del texto).
@@ -727,17 +733,45 @@ export function parsePatch(patch: string): DiffFile[] {
       const m = /^diff --git a\/(.+?) b\/(.+)$/.exec(raw);
       cur = { path: m?.[2] ?? raw.slice(11), oldPath: m?.[1] ?? '', status: 'modified', binary: false, additions: 0, deletions: 0, lines: [] };
       files.push(cur);
+      oldLeft = 0;
+      newLeft = 0;
       continue;
     }
     if (!cur) continue;
+    if (oldLeft > 0 || newLeft > 0) {
+      if (raw.startsWith('+') && newLeft > 0) {
+        cur.lines.push({ kind: 'add', text: raw.slice(1), oldNo: null, newNo: newNo++ });
+        cur.additions += 1;
+        newLeft -= 1;
+        continue;
+      }
+      if (raw.startsWith('-') && oldLeft > 0) {
+        cur.lines.push({ kind: 'del', text: raw.slice(1), oldNo: oldNo++, newNo: null });
+        cur.deletions += 1;
+        oldLeft -= 1;
+        continue;
+      }
+      if (raw.startsWith(' ') && oldLeft > 0 && newLeft > 0) {
+        cur.lines.push({ kind: 'ctx', text: raw.slice(1), oldNo: oldNo++, newNo: newNo++ });
+        oldLeft -= 1;
+        newLeft -= 1;
+        continue;
+      }
+      if (raw.startsWith('\\')) continue;
+      // Un patch que no cuadra con sus conteos: se sigue con la regla de siempre.
+      oldLeft = 0;
+      newLeft = 0;
+    }
     if (raw.startsWith('new file mode')) cur.status = 'added';
     else if (raw.startsWith('deleted file mode')) cur.status = 'deleted';
     else if (raw.startsWith('rename from ')) cur.status = 'renamed';
     else if (raw.startsWith('Binary files ') || raw.startsWith('GIT binary patch')) cur.binary = true;
     else if (raw.startsWith('@@')) {
-      const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
+      const m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(raw);
       oldNo = m ? Number(m[1]) : 0;
-      newNo = m ? Number(m[2]) : 0;
+      newNo = m ? Number(m[3]) : 0;
+      oldLeft = m ? Number(m[2] ?? 1) : 0;
+      newLeft = m ? Number(m[4] ?? 1) : 0;
       cur.lines.push({ kind: 'hunk', text: raw, oldNo: null, newNo: null });
     } else if (cur.lines.length && !cur.binary) {
       if (raw.startsWith('+') && !raw.startsWith('+++ ')) {
@@ -757,21 +791,37 @@ export function parsePatch(patch: string): DiffFile[] {
 // ---------- Notas en el diff ----------
 
 /**
- * Una nota de quien revisa sobre una línea del diff. Vive en el navegador (borrador) hasta que sale con un seguimiento:
- * ahí se vuelve parte del pedido al agente. Las líneas agregadas y de contexto se cuentan con la numeración nueva; las
- * borradas, con la vieja.
+ * Una nota de quien revisa sobre una línea del diff, o sobre un rango de líneas seguidas del mismo bloque. Vive en el
+ * navegador (borrador) hasta que sale con un seguimiento: ahí se vuelve parte del pedido al agente. Las líneas
+ * agregadas y de contexto se cuentan con la numeración nueva; las borradas, con la vieja.
+ *
+ * `kind` y `line` son la última línea (donde se ve la nota, como en GitHub). Con un rango, `from` es la primera y
+ * `code` trae cada línea con su marca (`+`, `-` o un espacio), una por renglón; sin rango, `code` es la línea sola.
  */
 export interface DiffNote {
   path: string;
-  kind: 'add' | 'del' | 'ctx';
+  kind: DiffNoteKind;
   line: number;
   code: string;
   text: string;
+  from?: { kind: DiffNoteKind; line: number };
 }
 
-/** La identidad de una línea del diff: archivo, lado y número. Una nota por línea. */
+export type DiffNoteKind = 'add' | 'del' | 'ctx';
+
+/** La identidad de una línea del diff: archivo, lado y número. Una nota por línea (la última de su rango). */
 export function noteKey(n: Pick<DiffNote, 'path' | 'kind' | 'line'>): string {
   return `${n.path}\n${n.kind === 'del' ? 'o' : 'n'}${n.line}`;
+}
+
+const noteKind = (k: unknown): DiffNoteKind => (k === 'add' || k === 'del' ? k : 'ctx');
+
+/** Las líneas de código de un rango, con su marca, recortadas: como mucho `noteRange` renglones de `noteCode`. */
+export function rangeCode(lines: ReadonlyArray<{ kind: DiffNoteKind; text: string }>): string {
+  return lines
+    .slice(0, LIMITS.noteRange)
+    .map((l) => `${l.kind === 'add' ? '+' : l.kind === 'del' ? '-' : ' '}${clip(l.text.replace(/\s+$/, ''), LIMITS.noteCode)}`)
+    .join('\n');
 }
 
 /** Las notas que mandó el navegador, limpias: sin vacías, sin repetidas por línea, recortadas y en orden de archivo y línea. */
@@ -782,28 +832,40 @@ export function cleanNotes(raw: readonly DiffNote[] | undefined): DiffNote[] {
     const path = String(n.path ?? '').trim();
     const line = Math.trunc(Number(n.line));
     if (!text || !path || !Number.isFinite(line) || line < 1) continue;
-    const kind = n.kind === 'add' || n.kind === 'del' ? n.kind : 'ctx';
-    const note: DiffNote = { path, kind, line, code: clip(String(n.code ?? '').replace(/\s+$/, ''), LIMITS.noteCode), text };
+    const kind = noteKind(n.kind);
+    const fromLine = Math.trunc(Number(n.from?.line));
+    const from = n.from && Number.isFinite(fromLine) && fromLine >= 1 ? { kind: noteKind(n.from.kind), line: fromLine } : null;
+    // Un rango de una sola línea es una nota común.
+    const isRange = !!from && noteKey({ path, ...from }) !== noteKey({ path, kind, line });
+    const rawCode = String(n.code ?? '');
+    const code = isRange
+      ? rawCode.split('\n').slice(0, LIMITS.noteRange).map((l) => clip(l.replace(/\s+$/, ''), LIMITS.noteCode + 1)).join('\n')
+      : clip(rawCode.split('\n')[0].replace(/\s+$/, ''), LIMITS.noteCode);
+    const note: DiffNote = { path, kind, line, code, text, ...(isRange && from ? { from } : {}) };
     byKey.set(noteKey(note), note);
   }
+  const first = (n: DiffNote) => n.from?.line ?? n.line;
   return [...byKey.values()]
-    .sort((a, b) => (a.path === b.path ? a.line - b.line : a.path < b.path ? -1 : 1))
+    .sort((a, b) => (a.path === b.path ? first(a) - first(b) || a.line - b.line : a.path < b.path ? -1 : 1))
     .slice(0, LIMITS.notes);
 }
 
 /**
  * El pedido de seguimiento con las notas del diff. El texto para el agente va en inglés, como el resto de sus
- * instrucciones; cada nota dice archivo, línea, la línea de código y lo que pidió la persona.
+ * instrucciones; cada nota dice archivo, línea (o rango), el código y lo que pidió la persona.
  */
 export function followUpPrompt(prompt: string, notes: readonly DiffNote[]): string {
   const text = prompt.trim();
   if (!notes.length) return text;
   const lead = text
-    ? 'Also address these review notes on the current diff. Each one points at a line of the changes:'
-    : 'Address these review notes on the current diff. Each one points at a line of the changes:';
+    ? 'Also address these review notes on the current diff. Each one points at a line or a range of lines of the changes:'
+    : 'Address these review notes on the current diff. Each one points at a line or a range of lines of the changes:';
+  const at = (kind: DiffNoteKind, line: number) =>
+    kind === 'del' ? `removed line ${line} (old numbering)` : kind === 'add' ? `added line ${line}` : `line ${line}`;
   const items = notes.map((n, i) => {
-    const where = n.kind === 'del' ? `removed line ${n.line} (old numbering)` : n.kind === 'add' ? `added line ${n.line}` : `line ${n.line}`;
-    const code = n.code.trim() ? [`   > ${n.code}`] : [];
+    const where = n.from ? `from ${at(n.from.kind, n.from.line)} to ${at(n.kind, n.line)}` : at(n.kind, n.line);
+    const lines = n.code.split('\n').filter((l, _, all) => all.length > 1 || l.trim());
+    const code = lines.map((l) => `   > ${l}`);
     return [`${i + 1}. ${n.path}, ${where}:`, ...code, `   ${n.text.replace(/\n/g, '\n   ')}`].join('\n');
   });
   return [...(text ? [text, ''] : []), lead, ...items].join('\n');

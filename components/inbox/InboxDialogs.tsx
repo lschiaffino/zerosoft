@@ -123,11 +123,27 @@ export function MoveDialog({
   );
 }
 
-export type MoreAction = 'unread' | 'pin' | 'mute8h' | 'muteWeek' | 'muteAlways' | 'unmute' | 'clearFollowUp' | 'unsnooze' | 'aiDraft' | 'trash' | 'spam' | 'delete';
+export type MoreAction = 'unread' | 'pin' | 'mute8h' | 'muteWeek' | 'muteAlways' | 'unmute' | 'clearFollowUp' | 'unsnooze' | 'aiDraft' | 'trash' | 'spam' | 'lock' | 'clear' | 'delete';
 
 /** Más acciones del chat: leído, fijar, silenciar, quitar recordatorio, papelera y spam (correo), sacar de Inbox. */
-export function MoreDialog({ open, thread, onClose, onAction, startConfirm = false }: { open: boolean; thread: ThreadDto | null; onClose: () => void; onAction: (a: MoreAction) => void; startConfirm?: boolean }) {
+export function MoreDialog({
+  open,
+  thread,
+  onClose,
+  onAction,
+  startConfirm = false,
+  lockLabel,
+}: {
+  open: boolean;
+  thread: ThreadDto | null;
+  onClose: () => void;
+  onAction: (a: MoreAction) => void;
+  startConfirm?: boolean;
+  /** Bloquear o desbloquear el chat (chats de WhatsApp, lib/chat-lock.ts): el texto del botón; sin él, no aparece. */
+  lockLabel?: string;
+}) {
   const t = useTranslations('inbox.more');
+  const gw = useTranslations('groups.wa');
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
     if (open) setConfirm(startConfirm);
@@ -176,6 +192,21 @@ export function MoreDialog({ open, thread, onClose, onAction, startConfirm = fal
                   </button>
                 </li>
               ))}
+            {lockLabel && (
+              <li>
+                <button type="button" className="ib-pick" onClick={() => onAction('lock')} data-testid="inbox-more-lock">
+                  {lockLabel}
+                </button>
+              </li>
+            )}
+            {/* Vaciar chat, como WhatsApp (lib/inbox/clear.ts): pregunta en su propio diálogo. */}
+            {thread.channel === 'whatsapp' && (
+              <li>
+                <button type="button" className="ib-pick ib-danger" onClick={() => onAction('clear')} data-testid="inbox-more-clear">
+                  {gw('clearChat.menu')}
+                </button>
+              </li>
+            )}
             <li>
               <button type="button" className="ib-pick ib-danger" onClick={() => setConfirm(true)}>
                 {t('delete')}

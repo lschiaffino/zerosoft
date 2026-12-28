@@ -1,6 +1,6 @@
 /**
- * Inbox en la API pública v1 (/api/v1/inbox/…): listar chats e hilos, leer uno con sus mensajes y aplicarle una
- * acción (Hecho, leído, archivar, posponer…). El Inbox es personal: una key ve y toca solo la bandeja de la persona
+ * Inbox en la API pública v1 (/api/v1/inbox/…): listar chats e hilos, leer uno con sus mensajes, aplicarle una
+ * acción (Hecho, leído, archivar, posponer…) y responder: mandar ya, programar o dejar el borrador. El Inbox es personal: una key ve y toca solo la bandeja de la persona
  * que la creó, nunca la de otro miembro del workspace. Las conexiones delegadas (MCP con OAuth) no entran, igual que
  * en las rutas internas (lib/inbox/http.ts).
  */
@@ -9,10 +9,10 @@ import { z } from 'zod';
 import { apiError } from '@/lib/api-auth';
 import { delegatedIdentity } from '@/lib/mcp/identity';
 import { loadInternalSet } from '@/lib/internal-contacts';
-import { getThread, listMessages, listThreadsPage, type ThreadAction } from './core';
+import { createScheduled, getThread, listMessages, listThreadsPage, saveDraft, type ThreadAction } from './core';
 import { SAME_CHAT_ACTIONS, withInboxSameChatIds } from './same-chat';
-import { threadAction } from './send';
-import { INBOX_VIEWS, InboxError, isInboxView, type MessageDto, type ThreadDto } from './types';
+import { sendToThread, threadAction } from './send';
+import { INBOX_VIEWS, InboxError, LIMITS, isInboxView, type MessageDto, type ScheduledDto, type ThreadDto } from './types';
 
 /**
  * La bandeja es de la persona que creó la key (auth.personId) y lo interno, del workspace (auth.user.id). Las rutas
@@ -73,6 +73,8 @@ export function publicMessage(m: MessageDto) {
 function fail(err: unknown): NextResponse {
   if (err instanceof InboxError) {
     if (err.status === 404) return apiError(404, 'not_found', 'Thread not found.');
+    if (err.code === 'not_connected') return apiError(409, 'not_connected', 'The account of this thread is not connected.');
+    if (err.code === 'date_in_past') return apiError(400, 'date_in_past', '"sendAt" must be at least 30 seconds in the future.');
     return apiError(err.status, err.code, err.code);
   }
   throw err;
@@ -82,7 +84,8 @@ function fail(err: unknown): NextResponse {
 export async function listInboxThreadsV1(req: Request, a: InboxApiOwner): Promise<NextResponse> {
   const p = new URL(req.url).searchParams;
   const view = p.get('view') ?? 'inbox';
-  if (!isInboxView(view) || view === 'removed') return apiError(400, 'invalid_view', `view must be one of: ${INBOX_VIEWS.filter((v) => v !== 'removed').join(', ')}.`);
+  // "Chats bloqueados" pide el PIN de la persona en el navegador (lib/chat-lock.ts): por la API no se ven.
+  if (!isInboxView(view) || view === 'removed' || view === 'locked') return apiError(400, 'invalid_view', `view must be one of: ${INBOX_VIEWS.filter((v) => v !== 'removed' && v !== 'locked').join(', ')}.`);
   const limit = Math.min(100, Math.max(1, Number(p.get('limit')) || 50));
   const page = await listThreadsPage(a.owner, {
     view,
@@ -102,7 +105,7 @@ export async function getInboxThreadV1(req: Request, a: InboxApiOwner, id: strin
   try {
     const thread = await getThread(a.owner, id, loadInternalSet(a.ws, { inboxOwner: a.owner }));
     const page = await listMessages(a.owner, id, { before: p.get('before') || undefined, limit: Math.min(100, Math.max(1, Number(p.get('limit')) || 50)) });
-    return NextResponse.json({ data: { ...publicThread(thread), messages: page.messages.map(publicMessage), more: page.more, cursor: page.cursor } });
+    return NextResponse.json({ data: { ...publicThread(thread), draft: thread.draft, messages: page.messages.map(publicMessage), more: page.more, cursor: page.cursor } });
   } catch (err) {
     return fail(err);
   }
@@ -128,6 +131,53 @@ export async function inboxThreadActionV1(req: Request, a: InboxApiOwner, id: st
     const ids = (SAME_CHAT_ACTIONS as readonly string[]).includes(action.action) ? await withInboxSameChatIds(a.owner, [id]) : [id];
     await threadAction(a.owner, ids, action);
     return NextResponse.json({ data: publicThread(await getThread(a.owner, id, loadInternalSet(a.ws, { inboxOwner: a.owner }))) });
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export function publicScheduled(s: ScheduledDto) {
+  return { id: s.id, threadId: s.threadId, body: s.body, sendAt: s.sendAt, status: s.status };
+}
+
+/** Responder por la API: el texto, y `sendAt` para programarlo o `draft` para dejarlo como borrador del chat. */
+export const v1SendSchema = z
+  .object({
+    body: z.string().max(LIMITS.message),
+    sendAt: iso.optional(),
+    draft: z.boolean().optional(),
+    clientId: z
+      .string()
+      .regex(/^[\w-]{8,40}$/)
+      .optional(),
+  })
+  .strict()
+  .refine((b) => !(b.draft && b.sendAt), { message: 'draft and sendAt do not go together' })
+  .refine((b) => b.draft === true || b.body.trim().length > 0, { message: 'body is required' });
+
+/**
+ * POST /api/v1/inbox/threads/:id/messages { body, sendAt?, draft?, clientId? }
+ * - Solo `body`: sale ya por la cuenta del hilo, como desde el campo de respuesta de la pantalla (un correo, como
+ *   respuesta a todos con la firma de la cuenta; un chat de WhatsApp, como mensaje). Devuelve el mensaje mandado.
+ * - `sendAt`: queda en Programados, como Programar envío. Devuelve el programado.
+ * - `draft: true`: queda como borrador del chat (vacío lo borra), en el campo y en Borradores; no sale nada.
+ * `clientId` hace el envío idempotente: el mismo id dos veces sale una sola.
+ */
+export async function inboxThreadSendV1(req: Request, a: InboxApiOwner, id: string): Promise<NextResponse> {
+  const parsed = v1SendSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return apiError(400, 'invalid_input', 'Send { "body": "<text>" }, plus "sendAt": "<ISO date>" to schedule it or "draft": true to leave it as the draft.');
+  const b = parsed.data;
+  try {
+    if (b.draft) {
+      await saveDraft(a.owner, id, b.body);
+      const thread = await getThread(a.owner, id, loadInternalSet(a.ws, { inboxOwner: a.owner }));
+      return NextResponse.json({ data: { ...publicThread(thread), draft: thread.draft } });
+    }
+    if (b.sendAt) return NextResponse.json({ data: publicScheduled(await createScheduled(a.owner, id, b.body, b.sendAt)) }, { status: 201 });
+    await sendToThread(a.owner, id, b.body, b.clientId);
+    const page = await listMessages(a.owner, id, { limit: 20 });
+    const sent = [...page.messages].reverse().find((m) => m.fromMe);
+    return NextResponse.json({ data: sent ? publicMessage(sent) : null }, { status: 201 });
   } catch (err) {
     return fail(err);
   }

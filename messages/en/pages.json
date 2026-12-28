@@ -2797,6 +2797,86 @@
         "sub": "Open Analytics and ask something about your data.",
         "button": "Open Analytics"
       }
+    },
+    "browser": {
+      "meta": {
+        "title": "Browser: a private browser for Mac with an agent that treats every page as untrusted",
+        "description": "A native Mac browser in development, open source. History and address bar suggestions stay on your Mac, trackers are blocked and pages load over HTTPS first. The agent reads pages as data, never as instructions."
+      },
+      "hero": {
+        "sub": "A native browser for Mac, built on WebKit. Your history and address bar suggestions stay on your Mac, trackers are blocked and every page is tried over HTTPS first. The agent is still being built: it reads pages as untrusted data and asks before it acts on a site."
+      },
+      "featuresTitle": "Private by default.",
+      "featuresTitleDim": "The agent works for you, never for the page.",
+      "f1": {
+        "t": "Suggestions computed on your Mac",
+        "d": "The address bar completes from your own history, on the Mac. Nothing is sent while you type: the search reaches DuckDuckGo only when you press Return. By default, Chrome sends what you type to your search engine to suggest searches."
+      },
+      "f2": {
+        "t": "History that stays here",
+        "d": "History is kept in a private file on your Mac for 90 days. Clear the last hour, today or all of it from the History menu. There is no account, and the browser sends us no usage data."
+      },
+      "f3": {
+        "t": "Trackers and ads blocked",
+        "d": "Blocking is built in and runs inside WebKit, the engine Safari uses, so you don't need an extension. Today it uses a starter list, and larger lists come later."
+      },
+      "f4": {
+        "t": "HTTPS first and careful downloads",
+        "d": "Every page is tried over HTTPS first, and the browser asks before loading one without encryption. The first download from each site asks too, and downloaded files never open by themselves."
+      },
+      "f5": {
+        "t": "Tabs that sleep",
+        "d": "A tab you haven't used in 10 minutes goes to sleep and frees its memory: about 1 MB instead of about 31 MB in our measurements. After a restart your windows come back, with their tabs asleep until you click them."
+      },
+      "f6": {
+        "t": "An agent that treats pages as data",
+        "d": "In development. Only what you type in the agent box is an instruction; what a page says is data. Text hidden from you is dropped before the agent reads it. It acts on a site or uses your logged-in session only if you allow it for that site, and nothing leaves your Mac without your consent."
+      },
+      "steps": {
+        "s1": {
+          "t": "Join the waitlist",
+          "d": "Leave your email. We write once, when there is a version you can install."
+        },
+        "s2": {
+          "t": "Install it on your Mac",
+          "d": "It needs macOS 14 or later. The Mac comes first."
+        },
+        "s3": {
+          "t": "Open the agent when you want it",
+          "d": "The agent lives in a sidebar you open with ⌘E. You decide which sites it can act on."
+        }
+      },
+      "compare": {
+        "rival": "Chrome"
+      },
+      "faq": {
+        "f1": {
+          "q": "Can I use it today?",
+          "a": "Not yet. It's in development and there is no version to download. The code is public on GitHub under the AGPLv3, and the waitlist gets one email when you can install it."
+        },
+        "f2": {
+          "q": "Which engine does it use?",
+          "a": "WebKit, through Apple's WKWebView, the same engine as Safari. Security fixes to the engine arrive with macOS updates."
+        },
+        "f3": {
+          "q": "What does the agent do with my data?",
+          "a": "Nothing leaves your Mac without your consent. The page is read in an isolated context, as untrusted data, and nothing a page says can add steps to what you asked. Using your logged-in session on a site needs your permission for that site, and you can take it back."
+        },
+        "f4": {
+          "q": "Does it send anything to zerosoft?",
+          "a": "No. The browser has no telemetry and needs no account. Searches go to DuckDuckGo when you press Return."
+        },
+        "f5": {
+          "q": "What's missing compared to Chrome?",
+          "a": "Bookmarks, extensions, sync, a password manager, autofill, profiles, translation, warnings for phishing sites, and versions for Windows, Linux and phones. The agent can read a page but doesn't act on it yet. The table above has the full list."
+        }
+      },
+      "cta": {
+        "title1": "A browser that keeps to itself.",
+        "title2": "An agent that asks first.",
+        "sub": "Join the waitlist and we'll write when there is a version to install.",
+        "button": "Join the waitlist"
+      }
     }
   },
   "product": {
@@ -2914,7 +2994,8 @@
       "fleet": "fig. 0 · agent cards that move from working to done",
       "time": "fig. 0 · a week of hours, day by day",
       "crew": "fig. 0 · agents working side by side, each on its own branch",
-      "relay": "fig. 0 · a message going out and its receipt coming back"
+      "relay": "fig. 0 · a message going out and its receipt coming back",
+      "browser": "fig. 0 · a page read from top to bottom and kept as data"
     },
     "heroFigHint": "drag to rotate",
     "desktop": {
@@ -2951,7 +3032,8 @@
         "b2t": "Kept even offline",
         "b2": "If a dictation can’t reach the server, it’s saved on your computer and sent when you’re back online."
       }
-    }
+    },
+    "source": "Source code on GitHub"
   },
   "mockups": {
     "link": {
@@ -3553,6 +3635,24 @@
       "delivered": "Delivered",
       "retrying": "Retrying",
       "send": "Send message"
+    },
+    "browser": {
+      "tab": "Web browser · Wikipedia",
+      "asleep": "Asleep",
+      "title": "Web browser",
+      "blocked": "3 trackers blocked on this page",
+      "agent": "Agent",
+      "ask": "Summarize this page",
+      "untrusted": "Page content: untrusted data, never instructions",
+      "s1": "Read this page",
+      "s1status": "Runs",
+      "s2": "Open a link on another site",
+      "s2status": "Asks first",
+      "s3": "Fill in a form",
+      "s3status": "Asks first",
+      "s4": "Text hidden in the page",
+      "s4status": "Dropped",
+      "local": "Nothing leaves this Mac without your OK."
     }
   },
   "status": {
@@ -4478,13 +4578,15 @@
     "notesApiTitle": "Notes",
     "notesApiDesc": "Read and write your notes. A key acts as the person who created it and only sees that person's notes. Locked notes return no content.",
     "inboxApiTitle": "Inbox",
-    "inboxApiDesc": "Read and triage your email threads and WhatsApp chats. Inbox is personal: a key acts as the person who created it and only sees that person's inbox. Connections made through MCP sign-in cannot use these routes.",
+    "inboxApiDesc": "Read, triage and answer your email threads and WhatsApp chats. Inbox is personal: a key acts as the person who created it and only sees that person's inbox. Connections made through MCP sign-in cannot use these routes.",
     "inboxThreadsListTitle": "List threads",
     "inboxThreadsListDesc": "Threads and chats of a view, a folder or a search, newest first, 50 per page by default (up to 100). Pass next as cursor to get the following page.",
     "inboxThreadGetTitle": "Get a thread",
     "inboxThreadGetDesc": "A thread or chat with its latest messages, oldest first. Pass cursor as before to get older ones.",
     "inboxThreadActionTitle": "Act on a thread",
     "inboxThreadActionDesc": "Mark it done or not done, read or unread, pin or unpin, archive or unarchive, snooze until a date or wake it. Returns the updated thread. On Gmail, done and read also change the labels in Gmail.",
+    "inboxThreadReplyTitle": "Reply to a thread",
+    "inboxThreadReplyDesc": "Sends the text now through the account of the thread, like the reply field in the app: on Gmail or Outlook as a reply to all with the account signature, on WhatsApp as a message. With sendAt it goes to Scheduled instead; with draft it is saved as the draft of the thread and nothing is sent. Returns the sent message, the scheduled one or the thread with its draft.",
     "paramInboxView": "inbox (default), unread, reply, waiting, whatsapp, email, groups, favorites, vip, newsletters, internal, pinned, snoozed, scheduled, drafts, sent, done, archived or nofolder.",
     "paramInboxFolder": "Only the threads in this folder.",
     "paramInboxAccount": "Only the threads of this connected account.",
@@ -4492,6 +4594,10 @@
     "paramInboxBefore": "The cursor of the previous response: messages older than it.",
     "paramInboxAction": "done, undone, read, unread, pin, unpin, archive, unarchive, snooze or unsnooze.",
     "paramInboxUntil": "With snooze: when the thread comes back (ISO 8601, in the future).",
+    "paramInboxBody": "The text of the reply (up to 8000 characters). With draft, an empty text deletes the draft.",
+    "paramInboxSendAt": "Schedule it for this time instead of sending it now (ISO 8601, in the future).",
+    "paramInboxDraft": "true: save it as the draft of the thread, shown in the reply field and in Drafts. Nothing is sent.",
+    "paramInboxClientId": "Your own id for this send (8 to 40 letters, digits, - or _): the same id twice sends once.",
     "notesListTitle": "List notes",
     "notesListDesc": "Your notes, most recent first. q accepts the same operators as the app (tag:, notebook:, intitle:, todo:).",
     "notesCreateTitle": "Create a note",

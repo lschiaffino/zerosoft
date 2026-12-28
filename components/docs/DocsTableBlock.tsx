@@ -20,7 +20,8 @@ import {
   wrapLink,
   type DocsMarkTag,
 } from '@/lib/docs-richtext';
-import { htmlRows, plainCellToHtml } from '@/lib/docs-table-cells';
+import { htmlCellToText, htmlRows, plainCellToHtml } from '@/lib/docs-table-cells';
+import { applyRowOrder, isIdentityOrder, tableSortOrder, type TableSortDir } from '@/lib/docs-table-sort';
 import { isPageLinkId, pageLinkHref, pageLinkHtml, type PageLinkCandidate } from '@/lib/docs-page-links';
 import MentionPopover from './MentionPopover';
 import UserMentionPopover, { type DateMentionOption } from './UserMentionPopover';
@@ -360,6 +361,17 @@ export default function DocsTableBlock({
   const act = (patch: Partial<DocsBlock>, focus: [number, number]) => {
     setMenuOpen(false);
     apply(patch, focus);
+  };
+  /** Ordenar por la columna activa (el encabezado queda arriba); la celda activa acompaña a su fila. */
+  const sortBy = (dir: TableSortDir) => {
+    const order = tableSortOrder(rows.map((r) => r.map(htmlCellToText)), ac, dir, header, locale);
+    if (isIdentityOrder(order)) {
+      // Ya estaba ordenada: nada que guardar, el menú se cierra y el foco vuelve a la celda.
+      setMenuOpen(false);
+      focusCell(ar, ac);
+      return;
+    }
+    act({ ...both((m) => applyRowOrder(m, order)) }, [order.indexOf(ar), ac]);
   };
   /** Mover: el menú queda abierto para seguir moviendo, y la celda activa acompaña a la fila o columna. */
   const move = (patch: Partial<DocsBlock>, to: [number, number]) => {
@@ -1258,6 +1270,14 @@ export default function DocsTableBlock({
               </button>
               <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-move-col-right" data-move="" onClick={() => move({ ...both((m) => moveCol(m, ac, ac + 1)), col_widths: moveColWidth(savedWidths, cols, ac, ac + 1) }, [ar, ac + 1])} disabled={ac >= cols - 1}>
                 {t('editor.table.moveColRight')}
+              </button>
+              <div className="docs-menu-divider" role="separator" />
+              {/* Con celdas combinadas no se ordena: una combinación que cruza filas se rompería. */}
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-sort-asc" onClick={() => sortBy('asc')} disabled={merges.length > 0 || rows.length - (header ? 1 : 0) < 2}>
+                {t('editor.table.sortAsc')}
+              </button>
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-sort-desc" onClick={() => sortBy('desc')} disabled={merges.length > 0 || rows.length - (header ? 1 : 0) < 2}>
+                {t('editor.table.sortDesc')}
               </button>
               <div className="docs-menu-divider" role="separator" />
               <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-dup-row" onClick={() => act({ ...both((m) => duplicateRow(m, ar)) }, [ar + 1, ac])} disabled={rows.length >= MAX_ROWS}>

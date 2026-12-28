@@ -494,7 +494,11 @@
     "totals": {
       "open": "Open deals",
       "openAmount": "Open amount",
-      "forecast": "Weighted forecast"
+      "forecast": "Weighted forecast",
+      "count": "Deals",
+      "amount": "Total amount",
+      "weighted": "Weighted amount",
+      "won": "Won"
     },
     "ageDays": "{days}d old",
     "rotting": "No activity in {days} days",
@@ -6055,7 +6059,33 @@
       "deal_company": "For example, Reseller",
       "object": "For example, Owner"
     },
-    "objectPair": "{plural} to any record"
+    "objectPair": "{plural} to any record",
+    "inversePlaceholders": {
+      "contact_company": "Optional, for example, Billed company",
+      "deal_contact": "Optional, for example, Deal they decide",
+      "deal_company": "Optional, for example, Resold deal",
+      "object": "Optional, for example, Owned vehicle"
+    },
+    "sides": {
+      "contact_company": {
+        "name": "Name for the contact",
+        "inverse": "Name for the company"
+      },
+      "deal_contact": {
+        "name": "Name for the contact",
+        "inverse": "Name for the deal"
+      },
+      "deal_company": {
+        "name": "Name for the company",
+        "inverse": "Name for the deal"
+      },
+      "object": {
+        "name": "Name for the associated record",
+        "inverse": "Name for the {singular}"
+      }
+    },
+    "sameName": "Same name",
+    "paired": "Give a label a second name to see a different one from each side, like Manager of and Reports to. Leave it empty to use the same name on both sides."
   },
   "createForm": {
     "title": "Create form",

@@ -353,11 +353,11 @@ export interface TicketFilter {
 const PRIORITY_RANK = `CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END`;
 
 const TICKET_ORDER: Record<NonNullable<TicketFilter['sort']>, string> = {
-  newest: 't.created_at DESC, t.id',
-  oldest: 't.created_at ASC, t.id',
+  newest: 't.created_at DESC, t.rowid DESC',
+  oldest: 't.created_at ASC, t.rowid ASC',
   name: 't.name COLLATE NOCASE ASC, t.id',
   last_activity: 'last_activity_at IS NULL, last_activity_at DESC, t.created_at DESC',
-  priority: `${PRIORITY_RANK}, t.created_at DESC, t.id`,
+  priority: `${PRIORITY_RANK}, t.created_at DESC, t.rowid DESC`,
 };
 
 function ticketWhere(workspaceId: string, f: TicketFilter): { where: string; args: Array<string | number> } {
