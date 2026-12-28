@@ -152,7 +152,7 @@ test('copia caída en el equipo: el aviso dice dónde está conectado el número
   expect((await banner.boundingBox())!.height).toBeLessThanOrEqual(48);
   await shot(page, 'banner-1280');
   await banner.getByRole('button', { name: 'Move it here' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('alertdialog');
   await expect(dialog).toContainText('Personal');
   await dialog.getByRole('button', { name: 'Move it here' }).click();
   await expect(banner).toHaveCount(0, { timeout: 15_000 });
