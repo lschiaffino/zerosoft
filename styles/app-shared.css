@@ -817,7 +817,9 @@ section.ui-section { padding-top: 0; padding-bottom: 0; }
   details > summary { min-height: 40px; padding-block: 10px; box-sizing: border-box; }
   /* El ID de Track (tablet) y el destino de cada link: objetivos de 40px. */
   .track-table-wrap.is-linear .track-col-id a { display: inline-flex; align-items: center; min-width: 40px; min-height: 40px; }
-  .lk-dest { display: inline-flex; align-items: center; min-height: 40px; }
+  /* En bloque, no inline-flex: el texto dentro de un flex no se corta con …, y un destino largo
+     estiraba la fila y daba scroll lateral a 390px. La altura de línea de 40px da el objetivo. */
+  .lk-dest { display: block; min-height: 40px; line-height: 40px; }
 }
 .folder-rail-tip {
   position: fixed; z-index: var(--z-menu, 1000); transform: translateY(-50%); padding: 4px 8px; font-size: 0.75rem; font-weight: 500; white-space: nowrap;
