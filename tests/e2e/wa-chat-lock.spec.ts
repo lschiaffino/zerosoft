@@ -284,7 +284,14 @@ test('the Locked chats row, the PIN, the folder and the lock screen: five looks,
           // La carpeta abierta, con el nombre largo.
           await entry.click();
           await enterPin(page, PIN);
-          await expect(page.getByTestId('chat-lock-head')).toBeVisible({ timeout: 60_000 });
+          const head = page.getByTestId('chat-lock-head');
+          await expect(head).toBeVisible({ timeout: 60_000 });
+          // El mismo encabezado en las dos apps: flecha sola (con su nombre para lectores), el título de la carpeta y "Cambiar PIN".
+          await expect(head.getByRole('heading')).toBeVisible();
+          await expect(page.getByTestId('chat-lock-back')).toHaveAttribute('aria-label', /.+/);
+          expect((await page.getByTestId('chat-lock-back').innerText()).trim()).toBe('');
+          // En el teléfono, el selector de vista de Inbox dice la carpeta abierta (no "Inbox").
+          if (app === 'inbox' && width < 1024) await expect(page.locator('#ib-view-select')).toHaveValue('v:locked');
           await expect(page.locator(app === 'lines' ? `[data-chat-id="${lines}"]` : '[data-chat-row]', { hasText: long })).toBeVisible({ timeout: 60_000 });
           expect(await sideScroll(page)).toBeLessThanOrEqual(1);
           if (SHOTS) await page.screenshot({ path: `${SHOTS}/chat-lock-folder-${app}-${name}.png`, animations: 'disabled' });

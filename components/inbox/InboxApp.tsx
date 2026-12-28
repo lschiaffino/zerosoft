@@ -1882,7 +1882,7 @@ export default function InboxApp(props: {
                 go(kind === 'f' ? { view: 'inbox', folderId: id } : { view: id as InboxView, folderId: null });
               }}
             >
-              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...mailTabs, 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
+              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...mailTabs, 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'archived', ...(view === 'removed' ? ['removed'] : []), ...(view === 'locked' ? ['locked'] : [])] as InboxView[]).map((v) => (
                 <option key={v} value={`v:${v}`}>
                   {t(`views.${v}`)}
                 </option>
@@ -1941,11 +1941,12 @@ export default function InboxApp(props: {
           </button>
         )}
         {view === 'locked' && !folder && (
+          // El mismo encabezado que en Lines (InboxShell): flecha para cerrar la carpeta, su nombre y "Cambiar PIN".
           <div className="ib-locked-head" data-testid="chat-lock-head">
-            <button type="button" className="ib-archived-entry ib-locked-entry" onClick={leaveLocked} data-testid="chat-lock-back">
-              <ArrowLeft size={20} />
-              <span>{tl('relock')}</span>
+            <button type="button" className="wa-icon-btn" onClick={leaveLocked} aria-label={tl('relock')} title={tl('relock')} data-testid="chat-lock-back">
+              <ArrowLeft size={22} />
             </button>
+            <h3 className="ib-locked-title">{tl('folder')}</h3>
             <button type="button" className="btn btn-ghost btn-sm" onClick={chatLock.changePin} data-testid="chat-lock-change-pin">
               {tl('changePin')}
             </button>
