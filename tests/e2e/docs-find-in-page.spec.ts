@@ -84,3 +84,22 @@ test('Docs: la barra de buscar entra a 390 px en oscuro sin scroll lateral', asy
   await bar.getByRole('button', { name: 'Close' }).click();
   await expect(bar).toBeHidden();
 });
+
+test('Docs: Cmd+F también encuentra texto dentro de las celdas de una tabla', async ({ request, page }) => {
+  const doc = (await (await request.post('/api/docs/pages', { data: { title: `Tabla ${uid()}` } })).json()) as { id: string };
+  const body = [
+    { id: 'a', type: 'paragraph', content: 'Intro con cancion' },
+    { id: 'tb', type: 'table', content: '', rows: [['Tema', 'Estado'], ['Canción nueva', 'Listo']] },
+  ];
+  expect((await request.patch(`/api/docs/pages/${doc.id}`, { data: { content: body } })).ok()).toBeTruthy();
+  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+  await editable(page, 'Intro').click();
+  await page.keyboard.press(`${mod}+f`);
+  const input = page.getByTestId('docs-find').getByRole('textbox', { name: 'Find in page' });
+  await input.fill('cancion');
+  await expect(page.getByTestId('docs-find-count')).toHaveText('1/2');
+  await input.press('Enter');
+  await expect(page.getByTestId('docs-find-count')).toHaveText('2/2');
+  await input.fill('listo');
+  await expect(page.getByTestId('docs-find-count')).toHaveText('1/1');
+});

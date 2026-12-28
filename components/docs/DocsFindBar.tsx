@@ -33,10 +33,10 @@ interface Match {
   blockId: string | null;
 }
 
-/** Coincidencias en el título y el texto de cada bloque, en orden de la página. */
+/** Coincidencias en el título, el texto de cada bloque y las celdas de las tablas, en orden de la página. */
 function collect(root: HTMLElement, query: string): Match[] {
   const out: Match[] = [];
-  const fields = root.querySelectorAll<HTMLElement>('.docs-title, .docs-editable');
+  const fields = root.querySelectorAll<HTMLElement>('.docs-title, .docs-editable, .docs-table-cell');
   for (const field of Array.from(fields)) {
     if (out.length >= MAX) break;
     const nodes: Text[] = [];
