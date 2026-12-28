@@ -785,6 +785,19 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .assoc-labels-paired { margin: 0; }
 .assoc-labels-add { display: flex; gap: 8px; flex-wrap: wrap; }
 .assoc-labels-add .input { flex: 1 1 200px; min-width: 0; }
+/* Cada nombre en su celda de la grilla; el título de su lado solo se ve cuando se apilan. */
+.assoc-labels-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.assoc-labels-side { display: none; }
+@media (max-width: 560px) {
+  /* Apilados: los dos nombres de una etiqueta pareada a lo ancho, uno abajo del otro, con el borrar al costado. */
+  .assoc-labels-head { display: none; }
+  .assoc-labels-list { gap: 0; }
+  .assoc-labels-row { grid-template-columns: minmax(0, 1fr) 32px; row-gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .assoc-labels-row:last-child { border-bottom: 1px solid var(--line); }
+  .assoc-labels-field { grid-column: 1; }
+  .assoc-labels-side { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: var(--dim); }
+  .assoc-labels-row > .btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
 
 /* Ajustes: opciones de Lifecycle stage y Lead status (agregar, renombrar, ordenar, archivar). */
 .prop-options { display: flex; flex-direction: column; gap: 22px; min-width: 0; }

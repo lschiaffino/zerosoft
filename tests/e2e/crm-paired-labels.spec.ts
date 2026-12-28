@@ -168,3 +168,40 @@ test('las etiquetas pareadas se leen en los cinco aspectos, claro y oscuro, a 12
     await request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
   }
 });
+
+test('a 390 los dos nombres de una etiqueta pareada larga se apilan a lo ancho; a 1280 van lado a lado', async ({ page, request }) => {
+  test.setTimeout(180_000);
+  const tag = uid();
+  const long = await ok<Label>(
+    request.post('/api/crm/association-labels', {
+      data: { pair: 'deal_contact', name: `Executive sponsor of the renewal ${tag}`, inverseName: `Sponsors the renewal of this deal ${tag}` },
+    }),
+    201,
+  );
+  const box = async (l: Locator) => {
+    const b = await l.boundingBox();
+    expect(b).not.toBeNull();
+    return b!;
+  };
+  for (const vw of [390, 1280]) {
+    await page.setViewportSize({ width: vw, height: vw === 390 ? 844 : 800 });
+    await page.goto('/en/app/crm/settings?tab=data');
+    const row = page.getByTestId('assoc-labels-deal_contact').locator(`[data-testid="assoc-labels-row"][data-id="${long.id}"]`);
+    const name = row.getByTestId('assoc-labels-name');
+    const inverse = row.getByTestId('assoc-labels-inverse');
+    await expect(inverse).toHaveValue(`Sponsors the renewal of this deal ${tag}`, NAV);
+    await row.scrollIntoViewIfNeeded();
+    const [n, i, r] = [await box(name), await box(inverse), await box(row)];
+    if (vw === 390) {
+      // Uno abajo del otro, cada uno con casi todo el ancho de la fila.
+      expect(i.y).toBeGreaterThanOrEqual(n.y + n.height - 1);
+      expect(n.width).toBeGreaterThan(r.width * 0.7);
+      expect(i.width).toBeGreaterThan(r.width * 0.7);
+    } else {
+      expect(Math.abs(i.y - n.y)).toBeLessThan(2);
+      expect(i.x).toBeGreaterThan(n.x + n.width - 1);
+    }
+    await noHorizontalScroll(page);
+    await page.screenshot({ path: test.info().outputPath(`paired-labels-long-${vw}.png`) });
+  }
+});
