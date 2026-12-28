@@ -2280,14 +2280,28 @@ export default function ChatThread(props: ThreadProps) {
     a.remove();
   }
 
-  /** "Borrar para mí": sale del hilo enseguida; si el servidor no lo guarda, vuelve con el error. */
+  /**
+   * "Borrar para mí": sale del hilo enseguida; si el servidor no lo guarda, vuelve con el error. Como WhatsApp, el
+   * aviso trae "Deshacer": el mensaje vuelve a su lugar (y a la barra de fijados, si estaba).
+   */
   async function hideForMe(m: MessageDto) {
     setMessages((all) => all.filter((x) => x.id !== m.id));
     setPinned((all) => all.filter((p) => p.id !== m.id));
     const res = await api<{ ok: boolean }>(`/api/groups/messages/${m.id}`, { body: { action: 'hide' } });
-    if (res.data) return;
-    merge([m]);
-    showToast(errText(res.error), true);
+    if (!res.data) {
+      merge([m]);
+      showToast(errText(res.error), true);
+      return;
+    }
+    showToast(t('wa.deletedForMe'), false, { label: t('wa.undoDelete'), onClick: () => void unhideForMe(m) });
+  }
+
+  async function unhideForMe(m: MessageDto) {
+    const res = await api<MessageDto>(`/api/groups/messages/${m.id}`, { body: { action: 'unhide' } });
+    if (!res.data) return showToast(errText(res.error), true);
+    const back = res.data;
+    merge([back]);
+    setPinned((list) => syncPinned(list, [back]));
   }
 
   async function toggleStar(m: MessageDto) {

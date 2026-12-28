@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectNumber, createNumber, getNumberRowById, ingestEvents, listChats, listMessages } from '@/lib/groups';
-import { hideMessageForMember } from '@/lib/groups-inbox';
+import { hideMessageForMember, unhideMessageForMember } from '@/lib/groups-inbox';
 import { searchChatMessages } from '@/lib/groups-chat-search';
 import { resetFakeProvider } from '@/lib/groups-provider-fake';
 import { makeUser } from './helpers';
@@ -60,10 +60,22 @@ describe('Lines: borrar para mí', () => {
     expect((await searchChatMessages(user.id, other, [chat.id], 'naranja')).hits).toHaveLength(2);
   });
 
+  it('Deshacer lo trae de vuelta para esa persona y devuelve el mensaje', async () => {
+    const { user, chat, messages } = await setup('unhide-me');
+    const target = messages.find((m) => m.body === 'primero naranja')!;
+    await hideMessageForMember(user.id, user.id, target.id);
+    const back = await unhideMessageForMember(user.id, user.id, target.id);
+    expect(back.id).toBe(target.id);
+    expect((await listMessages(user.id, chat.id, { hiddenFor: user.id })).map((m) => m.body)).toEqual(['primero naranja', 'segundo naranja']);
+    // Dos veces no falla.
+    await unhideMessageForMember(user.id, user.id, target.id);
+  });
+
   it('no toca mensajes de otro workspace', async () => {
     const a = await setup('hide-a');
     const b = await setup('hide-b');
     await expect(hideMessageForMember(a.user.id, a.user.id, b.messages[0].id)).rejects.toMatchObject({ status: 404 });
+    await expect(unhideMessageForMember(a.user.id, a.user.id, b.messages[0].id)).rejects.toMatchObject({ status: 404 });
     expect(await listMessages(b.user.id, b.chat.id, { hiddenFor: a.user.id })).toHaveLength(2);
   });
 });

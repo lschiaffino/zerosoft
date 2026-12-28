@@ -2469,6 +2469,8 @@
     "deleteSelectedForMe": "Desaparecen de este chat para vos. Las demás personas del chat los siguen teniendo.",
     "deleteSelectedForAll": "Se borran en WhatsApp para todas las personas del chat.",
     "deleteSelectedDone": "{n, plural, one {# mensaje borrado} other {# mensajes borrados}}",
+    "deletedForMe": "Mensaje borrado para vos",
+    "undoDelete": "Deshacer",
     "newSticker": "Sticker nuevo",
     "dictate": "Dictar",
     "cameraCapture": {

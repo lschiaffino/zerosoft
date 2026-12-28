@@ -159,7 +159,8 @@ const WaConversation = forwardRef<
     onSendLater: (text: string, mentions?: WaMentionPick[], withFile?: { file: File; onScheduled: () => void }) => void;
     onScheduledChange: () => void;
     onError: (code: string) => void;
-    onToast: (text: string) => void;
+    /** `undo`: el aviso trae "Deshacer" (también ⌘Z). */
+    onToast: (text: string, opts?: { undo?: () => void }) => void;
     onToggleInfo: () => void;
     onRename: (title: string) => void;
     onRefresh: () => void;
@@ -889,10 +890,28 @@ const WaConversation = forwardRef<
     const list = selectedMsgs();
     setDeletingSel(false);
     setSelecting(null);
-    let ok = 0;
-    for (const m of list) if ((await api(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: 'hide' } })).ok) ok++;
+    await hideForMe(list);
+  };
+  /**
+   * "Borrar para mí" de uno o de los elegidos. Como WhatsApp, el aviso trae "Deshacer": vuelven al chat. Si alguno no
+   * se borró, el aviso lo dice (y no deshace nada: lo que quedó, quedó).
+   */
+  const hideForMe = async (list: MessageDto[]) => {
+    const done: MessageDto[] = [];
+    let error = '';
+    for (const m of list) {
+      const r = await api(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: 'hide' } });
+      if (r.ok) done.push(m);
+      else error ||= r.data.error ?? 'generic';
+    }
     onRefresh();
-    props.onToast(gw('deleteSelectedDone', { n: ok }));
+    if (!done.length) return onError(error || 'generic');
+    const undo = async () => {
+      for (const m of done) await api(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: 'unhide' } });
+      onRefresh();
+    };
+    const text = list.length === 1 ? gw('deletedForMe') : gw('deleteSelectedDone', { n: done.length });
+    props.onToast(text, { undo: () => void undo() });
   };
   const heldMsg = held ? (messages.find((m) => m.id === held.id) ?? null) : null;
   /** En el teléfono, el menú del toque largo también deja elegir varios (si el menú no lo trae ya). */
@@ -1966,7 +1985,7 @@ const WaConversation = forwardRef<
         onForMe={() => {
           const m = deleteAsk?.m;
           setDeleteAsk(null);
-          if (m) void act(m, { action: 'hide' });
+          if (m) void hideForMe([m]);
         }}
         onForEveryone={() => {
           const m = deleteAsk?.m;
