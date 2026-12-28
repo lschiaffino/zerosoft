@@ -131,11 +131,31 @@ export function tableBlockToDatabase(block: DocsBlock, labels: TableToDatabaseLa
 }
 
 /**
+ * Bloques que "Convertir en" puede cambiar sin perder nada: los de texto, el divisor y la subpágina
+ * (su contenido es el link a la página). Imágenes, archivos, links con vista previa, columnas,
+ * bloques sincronizados y los avanzados guardan lo suyo fuera del texto: convertidos, desaparecían.
+ */
+const TURNABLE = new Set<DocsBlockType>([
+  'paragraph',
+  'heading',
+  'bulleted_list_item',
+  'numbered_list_item',
+  'todo',
+  'quote',
+  'code',
+  'toggle',
+  'callout',
+  'divider',
+  'subpage',
+]);
+
+/**
  * "Convertir en" para un bloque: una tabla solo puede pasar a base de datos (cualquier otro tipo
- * perdería las celdas); una base no se convierte (perdería filas y propiedades). El resto, sin cambios.
+ * perdería las celdas); una base, un archivo, un embed o un contenedor no se convierten (como en
+ * Notion, que en esos bloques no ofrece "Convertir en"). Los de texto, sin cambios.
  */
 export function turnIntoOptionsFor<T extends { type: DocsBlockType; linked?: boolean }>(blockType: DocsBlockType, options: T[]): T[] {
   if (blockType === 'table') return options.filter((o) => o.type === 'database' && !o.linked);
-  if (blockType === 'database') return [];
+  if (!TURNABLE.has(blockType)) return [];
   return options;
 }
