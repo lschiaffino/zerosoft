@@ -391,6 +391,7 @@
 }
 .docs-save-status.is-error { color: var(--bad-ink); white-space: normal; }
 .docs-top-btn[aria-pressed='true'] { background: var(--ui-hover); }
+.docs-top-icon { display: none; flex: none; }
 .docs-top-count {
   display: inline-flex;
   align-items: center;
@@ -1851,6 +1852,21 @@ dialog.docs-share { width: min(560px, calc(100vw - 32px)); }
   .docs-save-status { display: none; }
   .docs-save-status.is-error { display: inline-flex; }
   .docs-published { display: none; }
+  /* Barra de la página en el teléfono: botones de 40px para el dedo, y Comentarios como ícono (con la palabra
+     para lectores de pantalla) para que el título de la página no quede en tres letras. */
+  .docs-page-actions { gap: 2px; }
+  .docs-page-actions .btn-sm { min-height: 40px; }
+  .docs-page-actions .btn-icon,
+  .docs-page-actions .docs-top-btn:has(.docs-top-icon) { min-width: 40px; justify-content: center; }
+  .docs-top-icon { display: block; }
+  .docs-top-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
   .docs-breadcrumb-segment:not(:last-child) { display: none; }
   .docs-breadcrumb-segment:last-child::before { content: none; }
   .docs-trash-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; }
