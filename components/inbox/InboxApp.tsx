@@ -23,6 +23,7 @@ import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
 import InboxFirstUp from './InboxFirstUp';
 import { StarredAllButton } from '@/components/groups/wa/StarredAll';
+import ClearChatDialog from '@/components/groups/wa/ClearChatDialog';
 import { MarkAllReadBar } from '@/components/groups/wa/MarkAllRead';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { ArchiveIcon, ArrowLeft, Ban, Bell, Chevron, ClockIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, Lock, MuteIcon, PinIcon, ReadIcon, Search, Trash, UnreadIcon, VipIcon, WindowIcon } from '@/components/groups/wa/icons';
@@ -248,6 +249,9 @@ export default function InboxApp(props: {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [when, setWhen] = useState<{ kind: WhenKind; ids: string[]; text?: string } | null>(null);
   const [moveIds, setMoveIds] = useState<string[] | null>(null);
+  // "Vaciar chat" de WhatsApp (lib/inbox/clear.ts): el chat que se pregunta.
+  const [clearing, setClearing] = useState<{ id: string; name: string } | null>(null);
+  const [clearBusy, setClearBusy] = useState(false);
   const [plan, setPlan] = useState<ScheduleTarget | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   // "Más" abierto desde una fila (deslizar o toque largo): actúa sobre ese chat y no sobre el abierto.
@@ -1199,6 +1203,7 @@ export default function InboxApp(props: {
     const th = (moreFor ? threads.find((x) => x.id === moreFor) : null) ?? detail?.thread ?? current;
     if (!th) return;
     if (a === 'lock') return void toggleLocked(th);
+    if (a === 'clear') return setClearing({ id: th.id, name: chatName(th, w('group')) });
     if (a === 'delete') {
       const r = await api(`/api/inbox/threads/${th.id}`, { method: 'DELETE' });
       if (!r.ok) {
@@ -1587,12 +1592,13 @@ export default function InboxApp(props: {
         { key: 'spam', icon: <Ban size={18} />, label: t('more.spam'), onSelect: () => void binThreads([id], 'spam') },
       );
     }
+    // Vaciar chat, como WhatsApp: solo chats de WhatsApp.
+    if (th.channel === 'whatsapp') items.push({ key: 'clear', icon: <Ban size={18} />, label: gw('clearChat.menu'), danger: true, divider: true, onSelect: () => setClearing({ id, name: chatName(th, w('group')) }) });
     items.push({
       key: 'delete',
       icon: <Trash size={18} />,
       label: t('more.delete'),
       danger: true,
-      divider: th.channel === 'whatsapp',
       onSelect: () => {
         setMoreFor(id);
         setMoreConfirm(true);
@@ -1600,6 +1606,18 @@ export default function InboxApp(props: {
       },
     });
     return items;
+  };
+  /** Vaciar chat: los mensajes se borran acá (los destacados se pueden conservar) y el chat sigue en la bandeja. */
+  const clearChat = async (id: string, keepStarred: boolean) => {
+    setClearBusy(true);
+    const r = await api(`/api/inbox/threads/${id}`, { method: 'PATCH', json: { clear: true, keepStarred } });
+    setClearBusy(false);
+    setClearing(null);
+    if (!r.ok) return toast(errText(r.data.error), { bad: true });
+    detailCache.delete(id);
+    if (openId === id) void loadDetail(id);
+    toast(gw('clearChat.done'));
+    void reloadList();
   };
   const openMoreFor = (id: string) => {
     setMoreFor(id);
@@ -2375,6 +2393,16 @@ export default function InboxApp(props: {
           void reloadState();
           void reloadList();
         }}
+      />
+      <ClearChatDialog
+        open={!!clearing}
+        name={clearing?.name ?? ''}
+        shared={false}
+        busy={clearBusy}
+        onConfirm={({ keepStarred }) => {
+          if (clearing) void clearChat(clearing.id, keepStarred);
+        }}
+        onCancel={() => setClearing(null)}
       />
       {/* El PIN de "Chats bloqueados" (ponerlo, abrir la carpeta, cambiarlo). */}
       {chatLock.dialogs}

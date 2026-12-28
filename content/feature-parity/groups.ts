@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-27',
+  lastReviewed: '2026-12-28',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -324,6 +324,13 @@ const parity: ProductParity = {
         'Type @ in a group and Everyone comes first: it writes @all (@todos in Spanish and Portuguese, both words work) and every member of the group gets notified. Also in photo, video and document captions, scheduled and recurring messages to one group, and in sends to many chats (broadcasts and recurring), where it notifies everyone in each group and is left out of one-on-one chats. Lines connected with the Cloud API have no groups, so the option is not there. Internal notes keep mentioning teammates. Tested with the fake provider; not yet tried with real WhatsApp',
         'Con @ en un grupo aparece primero Todos: escribe @todos (@all en inglés, valen las dos palabras) y le llega el aviso a cada miembro del grupo. También en el pie de fotos, videos y documentos, y en mensajes programados y recurrentes a un solo grupo, y en los envíos a varios chats (masivos y que se repiten), donde avisa a todos en cada grupo y no sale en los chats 1:1. Las líneas conectadas con la Cloud API no tienen grupos, así que ahí no aparece. Las notas internas siguen mencionando al equipo. Probado con el proveedor falso; falta probarlo con WhatsApp real.',
         'Com @ em um grupo aparece primeiro Todos: escreve @todos (@all em inglês, as duas palavras valem) e cada membro do grupo recebe o aviso. Também na legenda de fotos, vídeos e documentos, e em mensagens agendadas e recorrentes para um só grupo, e nos envios para várias conversas (em massa e recorrentes), onde avisa todos em cada grupo e não sai nas conversas individuais. As linhas conectadas pela Cloud API não têm grupos, então ali não aparece. As notas internas continuam mencionando a equipe. Testado com o provedor falso; falta testar com WhatsApp real.',
+      ],
+    }),
+    row('clear-chat', 'inbox', ['Clear chat', 'Vaciar chat', 'Limpar conversa'], 'have', {
+      detail: [
+        'In the row menu, the right click menu and the menu of the open chat, like WhatsApp: deletes the messages and leaves the chat in the list, read, with Keep starred messages on by default; team notes stay. It clears it for the whole team, so it is for admins and goes to the activity log. The phone of the line and the other person keep the messages. Tested with the fake provider',
+        'En el menú de la fila, el clic derecho y el menú del chat abierto, como WhatsApp: borra los mensajes y deja el chat en la lista, leído, con Conservar mensajes destacados marcado; las notas del equipo se quedan. Lo vacía para todo el equipo, así que es de admins y queda en el registro de actividad. El teléfono de la línea y la otra persona siguen teniendo los mensajes. Probado con el proveedor falso',
+        'No menu da linha, no clique direito e no menu da conversa aberta, como no WhatsApp: apaga as mensagens e deixa a conversa na lista, lida, com Manter mensagens favoritas marcado; as notas da equipe ficam. Limpa para toda a equipe, então é de admins e fica no registro de atividade. O celular da linha e a outra pessoa continuam com as mensagens. Testado com o provedor falso',
       ],
     }),
     row('archive', 'inbox', ['Archive chats and an Archived section, delete a chat from the list and restore it from Deleted', 'Archivar chats con la sección Archivados, eliminar un chat de la lista y recuperarlo desde Eliminados', 'Arquivar conversas com a seção Arquivadas, apagar uma conversa da lista e recuperá-la em Apagadas'], 'have', {

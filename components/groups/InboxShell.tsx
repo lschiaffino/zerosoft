@@ -90,6 +90,8 @@ import { asDraft } from '@/lib/draft-store';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
 import ClientChat, { preloadChatThread } from './ClientChat';
 import { forgetChat, prefetchChat } from './chat-cache';
+import ClearChatDialog from './wa/ClearChatDialog';
+import { CLEAR_CHAT_EVENT } from './wa/clear-chat-event';
 import { useChatLock } from '@/components/chat-lock/useChatLock';
 import { titleWithUnread } from '@/lib/wa-message-cue';
 import { useNearEnd } from '@/components/app/useNearEnd';
@@ -331,6 +333,10 @@ export default function InboxShell({
   const [dropped, setDropped] = useState<DroppedNumber[]>([]);
   const [delayed, setDelayed] = useState<DelayedNumber[]>([]);
   const [hiding, setHiding] = useState<ChatDto | null>(null);
+  // "Vaciar chat" (lib/groups-clear.ts): el chat que se pregunta, y un número que cambia para volver a montar el abierto.
+  const [clearing, setClearing] = useState<{ id: string; name: string } | null>(null);
+  const [clearBusy, setClearBusy] = useState(false);
+  const [clearedTick, setClearedTick] = useState(0);
   // Silenciar: el cuadro de WhatsApp Web (8 horas, 1 semana o siempre) para este chat.
   const [muting, setMuting] = useState<ChatDto | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -1099,6 +1105,35 @@ export default function InboxShell({
     return Boolean(res.data);
   }
 
+  /**
+   * Vaciar chat: los mensajes se borran (los destacados se pueden conservar) y el chat sigue en la lista. Si es el
+   * abierto, se vuelve a montar sin su copia vieja.
+   */
+  async function clearChat(c: { id: string }, keepStarred: boolean) {
+    setClearBusy(true);
+    const res = await api<{ removed: number }>(`/api/groups/chats/${c.id}`, { method: 'POST', body: { action: 'clear', keepStarred } });
+    setClearBusy(false);
+    setClearing(null);
+    if (!res.data) return showToast(errText(res.error), true);
+    forgetChat(c.id);
+    if (c.id === current) {
+      if (serverChat === c.id) setLeftServerChat(c.id);
+      setClearedTick((n) => n + 1);
+    }
+    showToast(t('wa.clearChat.done'));
+    void load(true);
+  }
+
+  // "Vaciar chat" desde el menú ⋯ del chat abierto (ChatThread): la misma pregunta de acá.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; name: string }>).detail;
+      if (d?.id) setClearing({ id: d.id, name: d.name });
+    };
+    window.addEventListener(CLEAR_CHAT_EVENT, on);
+    return () => window.removeEventListener(CLEAR_CHAT_EVENT, on);
+  }, []);
+
   /** Favoritos, como la lista de WhatsApp: sumar o sacar el chat, con Deshacer. */
   async function toggleFavorite(c: ChatDto) {
     const on = !c.favorite;
@@ -1244,7 +1279,9 @@ export default function InboxShell({
       { key: 'assign', glyph: <UserPlus size={18} />, label: c.assignedTo === me ? t('wa.unassignMe') : t('wa.assignMe'), onSelect: () => void rowAction(c, { assignedTo: c.assignedTo === me ? null : me }) },
       { key: 'folder', glyph: <FolderIcon size={18} />, label: t('lines.moveToFolder'), onSelect: () => setMoveIds([c.id]) },
       { key: 'lock', glyph: <Lock size={18} />, label: lockedView ? tl('unlockChat') : tl('lockChat'), onSelect: () => void toggleLocked(c) },
-      { key: 'hide', glyph: <Trash size={18} />, label: t('wa.deleteChat'), danger: true, divider: true, onSelect: () => setHiding(c) },
+      // Vaciar chat (como WhatsApp): borra los mensajes para todo el equipo, así que es de admins (el servidor también lo frena).
+      ...(canExport ? [{ key: 'clear', glyph: <Ban size={18} />, label: t('wa.clearChat.menu'), danger: true, divider: true, onSelect: () => setClearing(c) }] : []),
+      { key: 'hide', glyph: <Trash size={18} />, label: t('wa.deleteChat'), danger: true, divider: !canExport, onSelect: () => setHiding(c) },
     ];
   }
 
@@ -1291,7 +1328,8 @@ export default function InboxShell({
       },
       // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins (el servidor también lo frena). El CSV, en Detalles.
       ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(c.id)}&${exportQuery(locale)}`) }] : []),
-      ...from('hide', { divider: true }),
+      ...from('clear', { divider: true }),
+      ...from('hide', { divider: !by.clear }),
     ];
   }
 
@@ -2352,7 +2390,7 @@ export default function InboxShell({
           )}
         </section>
         {/* El chat de la página (la primera carga o una navegación del servidor) o el abierto desde la lista. */}
-        {serverChatShown ? children : <ClientChat key={current} id={current!} refresh={serverTick} />}
+        {serverChatShown ? children : <ClientChat key={`${current}:${clearedTick}`} id={current!} refresh={serverTick} />}
         <PanelSplitters me={me} hasDetails={!detailsHidden} labels={{ list: t('inbox.resizeList'), details: t('inbox.resizeDetails'), hint: t('inbox.resizeHint') }} />
       </div>
       <FilterPanel
@@ -2401,6 +2439,16 @@ export default function InboxShell({
           if (c) void muteChat(c, choice);
         }}
         onCancel={() => setMuting(null)}
+      />
+      <ClearChatDialog
+        open={!!clearing}
+        name={clearing?.name ?? ''}
+        shared
+        busy={clearBusy}
+        onConfirm={({ keepStarred }) => {
+          if (clearing) void clearChat(clearing, keepStarred);
+        }}
+        onCancel={() => setClearing(null)}
       />
       <ConfirmDialog
         open={!!hiding}
