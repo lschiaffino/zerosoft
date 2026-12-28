@@ -24,7 +24,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-27',
+  lastReviewed: '2026-12-28',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -71,6 +71,13 @@ const parity: ProductParity = {
         'Repos with their workspaces, each marked working, waiting for you or done from what its terminals print; bold when something happened while you looked elsewhere',
         'Repos con sus workspaces, cada uno marcado trabajando, te espera o terminó según lo que imprimen sus terminales; en negrita si pasó algo mientras mirabas otro',
         'Repos com seus workspaces, cada um marcado trabalhando, esperando você ou terminou pelo que os terminais imprimem; em negrito se algo aconteceu enquanto você olhava outro',
+      ],
+    }),
+    row('archive', 'tasks', ['Archive finished tasks and workspaces', 'Archivar tareas y workspaces terminados', 'Arquivar tarefas e workspaces terminados'], 'have', {
+      detail: [
+        'From the row or the task page; archived ones leave the list for an Archived view with everything intact. Unarchive or a follow-up brings a task back',
+        'Desde la fila o la página de la tarea; las archivadas salen de la lista y quedan en Archivadas con todo intacto. Desarchivar o un seguimiento trae de vuelta la tarea',
+        'Pela linha ou pela página da tarefa; as arquivadas saem da lista e ficam em Arquivadas com tudo intacto. Desarquivar ou um acompanhamento traz a tarefa de volta',
       ],
     }),
     row('terminal', 'tasks', ["Live terminal output of each agent", 'Salida de la terminal de cada agente en vivo', 'Saída do terminal de cada agente ao vivo'], 'have', {

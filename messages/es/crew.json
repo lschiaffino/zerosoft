@@ -15,8 +15,12 @@
     "view": {
       "all": "Todas",
       "active": "Trabajando",
-      "finished": "Terminadas"
-    }
+      "finished": "Terminadas",
+      "archived": "Archivadas"
+    },
+    "archiveTask": "Archivar {title}",
+    "unarchiveTask": "Desarchivar {title}",
+    "allArchived": "Todas las tareas están archivadas. Las encontrás en Archivadas."
   },
   "status": {
     "queued": "En cola",
@@ -133,7 +137,10 @@
     "trackIssue": "Issue de Track",
     "workspaceKey": "clave del workspace",
     "cost": "Costo",
-    "ghIssue": "Issue de GitHub"
+    "ghIssue": "Issue de GitHub",
+    "archive": "Archivar",
+    "unarchive": "Desarchivar",
+    "archived": "archivada"
   },
   "diff": {
     "truncated": "El diff es demasiado largo para mostrarlo entero: esto es el principio.",
