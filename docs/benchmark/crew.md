@@ -70,7 +70,7 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   un pedido, avisa en vez de cortarlas. Mientras no salen son un borrador de ese navegador (`localStorage` por tarea y
   ronda): cero escrituras en la base hasta el seguimiento, que ya escribía una. Quien la ve compartida no ve el +.
   Diferencia con Orca: Orca guarda las notas en el workspace y se le pueden mandar al agente que sigue vivo; acá
-  viajan con una ronda nueva. Falta: notas sobre un rango de líneas y verlas en otro dispositivo antes de mandarlas.
+  viajan con una ronda nueva. Falta: verlas en otro dispositivo antes de mandarlas (los rangos llegaron el 2026-12-26).
 
 - **2026-12-18 · Uso y tope de gasto** (desde la rutina de Track). Cada ronda guarda su costo en `crew_usage`; la
   tarea muestra lo que costó, los ajustes el gasto del mes, y dueñas y admins ponen un tope mensual que frena tareas
@@ -333,11 +333,25 @@ local, solo HTTP. Límite en memoria por instancia (3000 pedidos por minuto por 
 cero escrituras por pedido. El dev server ya no necesita `--host 0.0.0.0` (el portero entra por localhost). Falta:
 compartir la vista previa con alguien del equipo, modo diseño y que el agente levante el dev server solo.
 
+### 2026-12-26: notas sobre un rango de líneas del diff
+
+Como un comentario de revisión de varias líneas en GitHub. En Cambios (de una tarea o de un workspace), una nota puede
+abarcar líneas seguidas del mismo bloque: Shift + clic en el + de otra línea arma el rango desde la primera que
+tocaste, y dentro de la nota "Sumar la línea de arriba", "Sumar la línea de abajo" y "Solo una línea" lo cambian sin
+teclado (en el teléfono, botones de 40 px). Hasta 30 líneas por nota; las elegidas se marcan con el gris de selección
+en la columna de números y la nota queda debajo de la última. La nota guarda la última línea (su identidad, como antes) y `from` con
+la primera; el código viaja con su marca (`+`, `-` o espacio) línea por línea. Al agente le llega
+`README.md, from added line 4 to added line 7:` con cada línea citada. El servidor vuelve a validar el rango
+(`cleanNotes`: un comienzo inválido o igual al final deja una nota común) y lo recorta. Base: cero escrituras (siguen
+siendo un borrador del navegador hasta el seguimiento). De paso: la miga de arriba decía "Workspaces" en la página de
+una tarea; ahora dice "Tareas". Falta: arrastrar el + para elegir el rango.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
    sesión de Claude Code (`--resume`) para que recuerde su razonamiento.
-2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17). Pendiente: rangos de líneas.
+2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17) y ~~rangos de líneas~~ (2026-12-26).
+   Pendiente: elegir el rango arrastrando.
 3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Pendiente: dispararlo solo al
    fallar un check y esconder los hilos resueltos.
 4. ~~Arrancar una tarea desde un issue de GitHub o de Track~~ (Track desde el 2026-12-15, GitHub el 2026-12-20,
