@@ -36,6 +36,7 @@ import { privateChatMarker } from './crm-chat-privacy';
 import { emailFreeSql, findContactByEmail } from './crm-contact-email';
 import type { CrmContactRow } from './db';
 import { deleteUploads } from './uploads';
+import { forgetLinksTo, pruneRestoredRecordLinks } from './crm-object-link-cleanup';
 import {
   chunks,
   collectRows as collect,
@@ -444,6 +445,8 @@ export async function restoreTrash(
   // El registro no volvió (su deal o su objeto ya no existen): no hay nada que abrir.
   if (!(await db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(entry.record_id))) return { ok: false, reason: 'not_found' };
   await restoreNulls(db, snap.nulls);
+  // Sus vínculos vuelven sin las etiquetas que se borraron ni los registros que ya no están.
+  if (entry.entity === 'object_record') await pruneRestoredRecordLinks(userId, entry.record_id, db);
   for (const id of contacts) await syncContactPrimary(id, db);
   for (const id of deals) await syncDealPrimary(id, db);
   if (entry.entity === 'company') {
@@ -564,8 +567,11 @@ export function snapshotFileUrls(snapshot: string): string[] {
 
 /** Borra las entradas que cumplen `where` y después los archivos de sus adjuntos. */
 async function purgeWhere(db: Db, where: string, args: Array<string | number>): Promise<number> {
-  const rows = (await db.prepare(`SELECT id, snapshot FROM crm_trash WHERE ${where}`).all(...args)) as Array<{
+  const rows = (await db.prepare(`SELECT id, user_id, entity, record_id, snapshot FROM crm_trash WHERE ${where}`).all(...args)) as Array<{
     id: string;
+    user_id: string;
+    entity: string;
+    record_id: string;
     snapshot: string;
   }>;
   if (!rows.length) return 0;
@@ -573,6 +579,8 @@ async function purgeWhere(db: Db, where: string, args: Array<string | number>): 
   for (const part of chunks(rows.map((r) => r.id))) {
     n += (await db.prepare(`DELETE FROM crm_trash WHERE id IN (${part.map(() => '?').join(',')})`).run(...part)).changes;
   }
+  // Los vínculos de registros de objetos propios que esperaban su restauración (lib/crm-object-link-cleanup.ts).
+  await forgetLinksTo(rows, db);
   const urls = rows.flatMap((r) => snapshotFileUrls(r.snapshot));
   if (urls.length) await deleteUploads(urls);
   return n;
