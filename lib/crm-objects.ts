@@ -186,8 +186,8 @@ const RECORD_FIELDS: Record<string, AdvancedFieldDef> = {
 };
 
 const RECORD_ORDER: Record<NonNullable<RecordFilter['sort']>, string> = {
-  newest: 'r.created_at DESC, r.id',
-  oldest: 'r.created_at ASC, r.id',
+  newest: 'r.created_at DESC, r.rowid DESC',
+  oldest: 'r.created_at ASC, r.rowid ASC',
   name: 'r.name COLLATE NOCASE ASC, r.id',
   name_desc: 'r.name COLLATE NOCASE DESC, r.id',
 };

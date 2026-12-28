@@ -193,8 +193,8 @@ export interface LeadFilter {
 }
 
 const LEAD_ORDER: Record<NonNullable<LeadFilter['sort']>, string> = {
-  newest: 'l.created_at DESC, l.id',
-  oldest: 'l.created_at ASC, l.id',
+  newest: 'l.created_at DESC, l.rowid DESC',
+  oldest: 'l.created_at ASC, l.rowid ASC',
   name: 'l.name COLLATE NOCASE ASC, l.id',
   last_activity: `${LEAD_LAST_ACTIVITY} IS NULL, ${LEAD_LAST_ACTIVITY} DESC, l.created_at DESC`,
 };

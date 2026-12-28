@@ -667,14 +667,14 @@ function buildContactWhere(
 }
 
 const CONTACT_ORDER: Record<Exclude<NonNullable<ContactFilter['sort']>, ExtraSort>, string> = {
-  newest: 'c.created_at DESC, c.id',
-  oldest: 'c.created_at ASC, c.id',
+  newest: 'c.created_at DESC, c.rowid DESC',
+  oldest: 'c.created_at ASC, c.rowid ASC',
   name: "c.first_name COLLATE NOCASE ASC, c.last_name COLLATE NOCASE ASC, c.id",
   name_desc: "c.first_name COLLATE NOCASE DESC, c.last_name COLLATE NOCASE DESC, c.id",
   email: "c.email COLLATE NOCASE ASC, c.id",
   email_desc: "c.email COLLATE NOCASE DESC, c.id",
-  score: 'c.score DESC, c.created_at DESC, c.id',
-  score_asc: 'c.score ASC, c.created_at DESC, c.id',
+  score: 'c.score DESC, c.created_at DESC, c.rowid DESC',
+  score_asc: 'c.score ASC, c.created_at DESC, c.rowid DESC',
   ...activityDateOrders('c'),
   // Celular, dirección, provincia, código postal, zona horaria y LinkedIn (columnas de la tabla).
   ...contactPropOrders('c'),
@@ -685,7 +685,7 @@ function contactOrder(f: ContactFilter): string {
   const custom = extraSortOrder('c', f.sort, f.customTypes);
   if (custom) return custom;
   if (f.scoreRules && (f.sort === 'score' || f.sort === 'score_asc')) {
-    return `${visibleScoreSql('c.score', 'c.score_breakdown', f.scoreRules)} ${f.sort === 'score' ? 'DESC' : 'ASC'}, c.created_at DESC, c.id`;
+    return `${visibleScoreSql('c.score', 'c.score_breakdown', f.scoreRules)} ${f.sort === 'score' ? 'DESC' : 'ASC'}, c.created_at DESC, c.rowid DESC`;
   }
   return CONTACT_ORDER[(f.sort ?? 'newest') as keyof typeof CONTACT_ORDER] ?? CONTACT_ORDER.newest;
 }
@@ -1486,12 +1486,12 @@ function companyOrder(f: CompanyFilter): string {
     (f.sort && f.sort in dateOrders
       ? dateOrders[f.sort as ActivityDateSort]
       : f.sort === 'oldest'
-        ? 'co.created_at ASC, co.id'
+        ? 'co.created_at ASC, co.rowid ASC'
         : f.sort === 'name'
           ? 'co.name COLLATE NOCASE ASC, co.id'
           : f.sort === 'name_desc'
             ? 'co.name COLLATE NOCASE DESC, co.id'
-            : 'co.created_at DESC, co.id')
+            : 'co.created_at DESC, co.rowid DESC')
   );
 }
 
@@ -2387,8 +2387,8 @@ function scopedFilterFields(fields: Record<string, AdvancedFieldDef>, scope: Own
 }
 
 const DEAL_ORDER: Record<Exclude<NonNullable<DealFilter['sort']>, ExtraSort>, string> = {
-  newest: 'd.created_at DESC, d.id',
-  oldest: 'd.created_at ASC, d.id',
+  newest: 'd.created_at DESC, d.rowid DESC',
+  oldest: 'd.created_at ASC, d.rowid ASC',
   amount: 'd.amount DESC, d.id',
   amount_asc: 'd.amount ASC, d.id',
   close_date: "d.close_date IS NULL, d.close_date ASC, d.id",
@@ -4225,7 +4225,7 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
          LEFT JOIN crm_ticket_pipelines p ON p.id = s.pipeline_id
          LEFT JOIN users u ON u.id = t.owner_id
          WHERE ${where}
-         ORDER BY t.created_at DESC, t.id
+         ORDER BY t.created_at DESC, t.rowid DESC
          LIMIT ${LIST_DETAIL_CAP}`,
       )
       .all(...args)) as ListTicketRow[];
@@ -4239,7 +4239,7 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
          LEFT JOIN crm_lead_stages s ON s.id = l.stage_id
          LEFT JOIN users u ON u.id = l.owner_id
          WHERE ${where}
-         ORDER BY l.created_at DESC, l.id
+         ORDER BY l.created_at DESC, l.rowid DESC
          LIMIT ${LIST_DETAIL_CAP}`,
       )
       .all(...args)) as ListLeadRow[];
@@ -4255,7 +4255,7 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
             WHERE ct.company_id = co.id${countScope.sql}) AS contact_count
          FROM ${from}
          WHERE ${where}
-         ORDER BY co.created_at DESC, co.id
+         ORDER BY co.created_at DESC, co.rowid DESC
          LIMIT ${LIST_DETAIL_CAP}`,
       )
       .all(...countScope.args, ...args)) as CompanyListRow[];
@@ -4272,7 +4272,7 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
          LEFT JOIN crm_stages s ON s.id = d.stage_id
          LEFT JOIN crm_pipelines p ON p.id = d.pipeline_id
          WHERE ${where}
-         ORDER BY d.created_at DESC, d.id
+         ORDER BY d.created_at DESC, d.rowid DESC
          LIMIT ${LIST_DETAIL_CAP}`,
       )
       .all(...args)) as ListDealRow[];
@@ -4285,7 +4285,7 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
        FROM ${from}
        LEFT JOIN crm_companies co ON co.id = c.company_id
        WHERE ${where}
-       ORDER BY ${list.kind === 'dynamic' ? CONTACT_ORDER.newest : 'c.created_at DESC'}
+       ORDER BY ${list.kind === 'dynamic' ? CONTACT_ORDER.newest : 'c.created_at DESC, c.rowid DESC'}
        LIMIT ${LIST_DETAIL_CAP}`,
     )
     .all(...args)) as ContactListRow[];
