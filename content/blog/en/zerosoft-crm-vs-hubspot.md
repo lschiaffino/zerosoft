@@ -53,7 +53,7 @@ HubSpot is a marketing, sales, service and content platform with a CRM in the mi
 
 ## Pricing
 
-HubSpot sells hubs by tier and by seat, with some products priced by marketing contacts. The numbers change often, so check their pricing page.
+HubSpot sells hubs by tier and by seat, with some products priced by marketing contacts. The numbers change often, so check their pricing page. If you're choosing between HubSpot and Zoho, we compared [their plans, limits and data export](/blog/zoho-crm-vs-hubspot).
 
 zerosoft CRM costs $0 to self-host under AGPLv3, with every core feature. On zerosoft Cloud there's a free tier, then per-workspace usage pricing. Seats are free, and contacts aren't billed.
 
