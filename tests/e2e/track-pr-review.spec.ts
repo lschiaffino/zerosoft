@@ -928,3 +928,42 @@ test('Reviews: la lista de PRs sin issue en los cinco aspectos, claro y oscuro, 
     await page.context().close();
   }
 });
+
+test('un PR con más de 100 comentarios, reviews e hilos: se ven todos y el último se resuelve', async ({ browser, baseURL }, testInfo) => {
+  const page = await freshPage(browser, baseURL!);
+  try {
+    // "busy": el GitHub falso le suma 150 hilos (10000…10149, en la línea 4) y 120 reviews, de a 100 por página.
+    await connectFleet(page.request, `fake-busy-${uid()}`);
+    const { issue } = await issueWithPr(page.request);
+    const runs = [
+      { theme: 'light', size: { width: 1280, height: 860 } },
+      { theme: 'dark', size: { width: 390, height: 844 } },
+    ] as const;
+    for (const { theme, size } of runs) {
+      const where = `${theme} ${size.width}`;
+      await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+      await page.setViewportSize(size);
+      await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+      await page.getByTestId('track-gh-review-open').click();
+      const dialog = page.getByTestId('track-pr-review');
+      await expect(dialog.getByTestId('track-pr-review-item'), where).toHaveCount(121);
+      const row = dialog.locator('[data-testid="track-pr-file"][data-path="src/auth/redirect.ts"] tr[data-line="RIGHT:4"] + tr');
+      await expect(row.getByTestId('track-pr-conv'), where).toHaveCount(151);
+      const last = row.locator('[data-testid="track-pr-conv"][data-root="10149"]');
+      await last.scrollIntoViewIfNeeded();
+      if (theme === 'light') {
+        // El hilo 151 tiene estado (antes solo los primeros 100) y se puede resolver.
+        await expect(last.getByTestId('track-pr-comment'), where).toHaveCount(1);
+        await last.getByTestId('track-pr-resolve').click();
+      }
+      // Al abrir de nuevo sigue resuelto: el estado vino de la segunda página de hilos.
+      await expect(last, where).toHaveAttribute('data-resolved', 'true');
+      expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: SHOTS ? `${SHOTS}/track-pr-busy-${theme}-${size.width}.png` : testInfo.outputPath(`busy-${theme}-${size.width}.png`) });
+      await page.keyboard.press('Escape');
+      await expect(dialog, where).toHaveCount(0);
+    }
+  } finally {
+    await page.context().close();
+  }
+});

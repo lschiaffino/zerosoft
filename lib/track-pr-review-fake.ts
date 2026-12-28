@@ -9,6 +9,10 @@
  * (mergeable_state dirty, y el merge responde 405); con "squashonly" el repo solo permite squash (y un merge de
  * otra forma responde 405, como GitHub); un sha que no es el de la cabeza responde 409.
  *
+ * Paginado como GitHub: las listas REST respetan per_page (30 por defecto, 100 como máximo) y page, con el header
+ * Link (rel="next" y rel="last"); los hilos de GraphQL respetan first y after. Con "busy" en el token el PR tiene
+ * 150 comentarios más (hilos 10000…10149) y 120 reviews más, para probar PRs con más de una página.
+ *
  * Aplicar sugerencias (GET y PUT …/contents/{path}): los archivos de la rama del PR salen del diff; un PUT con el
  * blob sha de ahora guarda el archivo nuevo y mueve la cabeza del PR (otro sha), por token y repo. Un blob sha viejo
  * responde 409, como GitHub.
@@ -191,8 +195,42 @@ function at(min: number): string {
   return new Date(Date.now() - min * 60_000).toISOString();
 }
 
+/** Una lista REST cortada en páginas como GitHub, con el header Link si hay más de una. */
+function page(url: URL, items: Obj[]): Response {
+  const per = Math.min(100, Math.max(1, Number(url.searchParams.get('per_page')) || 30));
+  const n = Math.max(1, Number(url.searchParams.get('page')) || 1);
+  const last = Math.max(1, Math.ceil(items.length / per));
+  const res = json(items.slice((n - 1) * per, n * per));
+  if (last > 1) {
+    const href = (p: number) => {
+      const u = new URL(url);
+      u.searchParams.set('per_page', String(per));
+      u.searchParams.set('page', String(p));
+      return u.toString();
+    };
+    const rels = [...(n < last ? [`<${href(n + 1)}>; rel="next"`] : []), `<${href(last)}>; rel="last"`];
+    res.headers.set('link', rels.join(', '));
+  }
+  return res;
+}
+
+/** Los comentarios de más de un PR con mucho movimiento ("busy" en el token): uno por hilo, en la línea 4. */
+function busyComments(key: string): Obj[] {
+  if (!key.includes('busy')) return [];
+  return Array.from({ length: 150 }, (_, i) => ({
+    id: 10000 + i,
+    user: { login: 'hubot' },
+    path: 'src/auth/redirect.ts',
+    line: 4,
+    side: 'RIGHT',
+    body: `Note ${i + 1}`,
+    created_at: at(200 - i),
+  }));
+}
+
 function commentsOf(key: string): Obj[] {
   return [
+    ...busyComments(key),
     { id: 2, user: { login: 'hubot' }, path: 'src/auth/redirect.ts', line: 4, side: 'RIGHT', body: 'Should /login/reset also go home?', created_at: at(29) },
     { id: 3, user: { login: 'hubot' }, path: 'src/auth/redirect.ts', line: null, side: 'RIGHT', body: 'Outdated comment.', created_at: at(60) },
     ...(submittedComments.get(key) ?? []),
@@ -230,7 +268,12 @@ function fakeGraphql(token: string, init: RequestInit, readonly: boolean): Respo
   const roots = commentsOf(key)
     .filter((c) => !c.in_reply_to_id)
     .map((c) => Number(c.id));
-  return json({ data: { repository: { pullRequest: { reviewThreads: { nodes: roots.map((id) => threadNode(token, !readonly, id)) } } } } });
+  const first = Math.min(100, Math.max(1, Number(variables.first) || 100));
+  const from = typeof variables.after === 'string' ? Number(variables.after.replace(/^c/, '')) || 0 : 0;
+  const nodes = roots.slice(from, from + first).map((id) => threadNode(token, !readonly, id));
+  const hasNextPage = from + first < roots.length;
+  const pageInfo = { hasNextPage, endCursor: hasNextPage ? `c${from + first}` : null };
+  return json({ data: { repository: { pullRequest: { reviewThreads: { pageInfo, nodes } } } } });
 }
 
 /**
@@ -351,7 +394,10 @@ export async function fakePrResponse(url: string, init: RequestInit): Promise<Re
     return json(review);
   }
   if (tail === '/reviews') {
-    return json([{ id: 1, user: { login: 'hubot' }, state: 'COMMENTED', body: 'Looks close. One question on the redirect.', submitted_at: at(30) }, ...(submitted.get(key) ?? [])]);
+    const busy = key.includes('busy')
+      ? Array.from({ length: 120 }, (_, i) => ({ id: 20000 + i, user: { login: 'hubot' }, state: 'COMMENTED', body: `Pass ${i + 1}`, submitted_at: at(400 - i) }))
+      : [];
+    return page(u, [...busy, { id: 1, user: { login: 'hubot' }, state: 'COMMENTED', body: 'Looks close. One question on the redirect.', submitted_at: at(30) }, ...(submitted.get(key) ?? [])]);
   }
-  return json(commentsOf(key));
+  return page(u, commentsOf(key));
 }

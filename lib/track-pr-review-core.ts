@@ -224,11 +224,15 @@ export function parseReviewComments(body: unknown): PrReviewComment[] {
   return out;
 }
 
-/** Los hilos del PR con su estado (los primeros 100, con su primer comentario para cruzarlos con la API REST). */
-export const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+/**
+ * Los hilos del PR con su estado, de a 100 (con su primer comentario para cruzarlos con la API REST). `after` es el
+ * cursor de la página anterior (ver nextThreadsCursor); sin él, la primera.
+ */
+export const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      reviewThreads(first: 100) {
+      reviewThreads(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
         nodes { id isResolved viewerCanResolve viewerCanUnresolve comments(first: 1) { nodes { databaseId } } }
       }
     }
@@ -266,6 +270,25 @@ export function parseReviewThreads(body: unknown): Record<string, PrThreadState>
     if (root && state) out[String(root)] = state;
   }
   return out;
+}
+
+/** Respuesta de THREADS_QUERY → el cursor de la página siguiente de hilos, o null si era la última. */
+export function nextThreadsCursor(body: unknown): string | null {
+  const info = obj(obj(obj(obj(obj(obj(body).data).repository).pullRequest).reviewThreads).pageInfo);
+  return info.hasNextPage === true && typeof info.endCursor === 'string' && info.endCursor ? info.endCursor.slice(0, 200) : null;
+}
+
+/** Hasta cuántas páginas de 100 se leen de cada lista de un PR (comentarios, reviews, hilos): 1000 de cada una. */
+export const MAX_PR_PAGES = 10;
+
+/**
+ * La última página según el header Link de una lista REST de GitHub (rel="last"); 1 si no hay más o si el número no
+ * es creíble. Solo se usa el número: las páginas se piden siempre a la ruta de la API, nunca a la URL que vino.
+ */
+export function lastPageOf(link: string | null): number {
+  const m = /<([^>]+)>;\s*rel="last"/.exec(link ?? '');
+  const n = m ? Number(/[?&]page=(\d{1,6})(?:&|$)/.exec(m[1])?.[1]) : 1;
+  return Number.isInteger(n) && n >= 1 ? n : 1;
 }
 
 /** Respuesta de RESOLVE_MUTATION o UNRESOLVE_MUTATION → el hilo como quedó. */
