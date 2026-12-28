@@ -395,6 +395,8 @@
       "moveRowDown": "Move row down",
       "moveColLeft": "Move column left",
       "moveColRight": "Move column right",
+      "sortAsc": "Sort column A → Z",
+      "sortDesc": "Sort column Z → A",
       "duplicateRow": "Duplicate row",
       "duplicateColumn": "Duplicate column",
       "resizeColumn": "Resize column {col}",

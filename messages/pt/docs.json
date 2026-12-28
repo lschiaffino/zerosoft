@@ -395,6 +395,8 @@
       "moveRowDown": "Mover linha para baixo",
       "moveColLeft": "Mover coluna para a esquerda",
       "moveColRight": "Mover coluna para a direita",
+      "sortAsc": "Ordenar a coluna de A a Z",
+      "sortDesc": "Ordenar a coluna de Z a A",
       "duplicateRow": "Duplicar linha",
       "duplicateColumn": "Duplicar coluna",
       "resizeColumn": "Mudar a largura da coluna {col}",
