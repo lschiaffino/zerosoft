@@ -49,7 +49,8 @@ export async function POST(req: Request, ctx: Ctx) {
         mimetype: file.type,
         filename: file instanceof File ? file.name : 'file',
         size: file.size,
-        caption: String(form.get('caption') ?? ''),
+        // El navegador manda los saltos de línea de un multipart como \r\n: el pie se guarda y sale con \n, como el texto.
+        caption: String(form.get('caption') ?? '').replace(/\r\n?/g, '\n'),
         kind: parseMediaKind(form.get('kind')),
         duration: Number(form.get('duration') ?? 0) || undefined,
         replyTo: String(form.get('replyTo') ?? '') || undefined,

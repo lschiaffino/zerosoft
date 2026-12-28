@@ -6,7 +6,8 @@ import {
   ASSOC_LABEL_PAIRS,
   createAssociationLabel,
   deleteAssociationLabel,
-  isAssocLabelPair,
+  isLabelPair,
+  type LabelPair,
   listAssociationLabels,
   MAX_ASSOC_LABEL_NAME,
   renameAssociationLabel,
@@ -16,7 +17,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const createSchema = z.object({
-  pair: z.enum(ASSOC_LABEL_PAIRS),
+  // contact_company, deal_contact, deal_company u object:<id> (las de un objeto propio).
+  pair: z.union([z.enum(ASSOC_LABEL_PAIRS), z.string().regex(/^object:[A-Za-z0-9-]{1,64}$/)]),
   name: z.string().trim().min(1).max(MAX_ASSOC_LABEL_NAME),
 });
 const renameSchema = z.object({
@@ -24,13 +26,13 @@ const renameSchema = z.object({
   name: z.string().trim().min(1).max(MAX_ASSOC_LABEL_NAME),
 });
 
-/** GET ?pair=contact_company|deal_contact → labels propios del workspace (todos los ven: los usa la ficha). */
+/** GET ?pair=contact_company|deal_contact|deal_company|object:<id> → labels propios del workspace (todos los ven: los usa la ficha). */
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   const raw = req.nextUrl.searchParams.get('pair');
-  if (raw !== null && !isAssocLabelPair(raw)) return crmError(400, 'invalid_input');
-  const pair = isAssocLabelPair(raw) ? raw : undefined;
+  if (raw !== null && !isLabelPair(raw)) return crmError(400, 'invalid_input');
+  const pair = isLabelPair(raw) ? raw : undefined;
   return NextResponse.json({ rows: await listAssociationLabels(user.id, pair) });
 }
 
@@ -41,7 +43,7 @@ export async function POST(req: NextRequest) {
   if (!isWorkspaceAdmin(user)) return crmError(403, 'forbidden');
   const parsed = createSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);
-  const row = await catchRef(createAssociationLabel(user.id, parsed.data.pair, parsed.data.name));
+  const row = await catchRef(createAssociationLabel(user.id, parsed.data.pair as LabelPair, parsed.data.name));
   if (row instanceof CrmRefError) return crmError(400, row.code);
   return NextResponse.json(row, { status: 201 });
 }

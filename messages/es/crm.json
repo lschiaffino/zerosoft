@@ -6052,8 +6052,10 @@
     "placeholders": {
       "contact_company": "Por ejemplo, Contacto de facturación",
       "deal_contact": "Por ejemplo, Decisor",
-      "deal_company": "Por ejemplo, Revendedor"
-    }
+      "deal_company": "Por ejemplo, Revendedor",
+      "object": "Por ejemplo, Dueño"
+    },
+    "objectPair": "{plural} con cualquier registro"
   },
   "createForm": {
     "title": "Formulario de alta",

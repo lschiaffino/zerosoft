@@ -7,28 +7,40 @@ import { useRouter } from '@/i18n/navigation';
 import { RemoveIcon } from './RowTools';
 import { CONTACT_COMPANY_LABELS } from '@/lib/crm-constants';
 
-type Pair = 'contact_company' | 'deal_contact' | 'deal_company';
+type BuiltinPair = 'contact_company' | 'deal_contact' | 'deal_company';
 
 interface Label {
   id: string;
-  pair: Pair;
+  /** Una de las de fábrica o `object:<id>` (las de un objeto propio). */
+  pair: string;
   name: string;
 }
 
-const PAIRS: Pair[] = ['contact_company', 'deal_contact', 'deal_company'];
+const PAIRS: BuiltinPair[] = ['contact_company', 'deal_contact', 'deal_company'];
 
 /**
  * Labels de asociación del workspace (Ajustes › Datos), como en HubSpot:
  * contacto ↔ empresa ("Contacto de facturación"), deal ↔ contacto ("Decisor")
  * y deal ↔ empresa ("Revendedor").
+ * Cada objeto propio tiene su juego, para todas las asociaciones de sus
+ * registros ("Dueño" entre un vehículo y un contacto).
  * Solo owner y admins los crean, renombran y borran; la ficha los ofrece en
  * las tarjetas de asociaciones.
  */
-export default function AssociationLabelsPanel({ initial, canEdit }: { initial: Label[]; canEdit: boolean }) {
+export default function AssociationLabelsPanel({
+  initial,
+  canEdit,
+  objects = [],
+}: {
+  initial: Label[];
+  canEdit: boolean;
+  /** Objetos propios del workspace: una sección por objeto. */
+  objects?: Array<{ id: string; slug: string; plural: string }>;
+}) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [labels, setLabels] = useSyncedState(initial);
-  const [drafts, setDrafts] = useState<Record<Pair, string>>({ contact_company: '', deal_contact: '', deal_company: '' });
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,9 +62,9 @@ export default function AssociationLabelsPanel({ initial, canEdit }: { initial: 
     return res;
   }
 
-  async function add(e: React.FormEvent, pair: Pair) {
+  async function add(e: React.FormEvent, pair: string) {
     e.preventDefault();
-    const name = drafts[pair].trim();
+    const name = (drafts[pair] ?? '').trim();
     if (!name) return;
     const res = await call('POST', '/api/crm/association-labels', { pair, name });
     if (res) {
@@ -76,11 +88,19 @@ export default function AssociationLabelsPanel({ initial, canEdit }: { initial: 
 
   return (
     <div className="assoc-labels" data-testid="assoc-labels">
-      {PAIRS.map((pair) => {
+      {[
+        ...PAIRS.map((pair) => ({ pair: pair as string, key: pair as string, title: t(`assocLabels.pairs.${pair}`), placeholder: t(`assocLabels.placeholders.${pair}`) })),
+        ...objects.map((o) => ({
+          pair: `object:${o.id}`,
+          key: `object-${o.slug}`,
+          title: t('assocLabels.objectPair', { plural: o.plural }),
+          placeholder: t('assocLabels.placeholders.object'),
+        })),
+      ].map(({ pair, key, title, placeholder }) => {
         const rows = labels.filter((l) => l.pair === pair);
         return (
-          <section key={pair} className="assoc-labels-group" data-testid={`assoc-labels-${pair}`}>
-            <h3 className="assoc-labels-title">{t(`assocLabels.pairs.${pair}`)}</h3>
+          <section key={pair} className="assoc-labels-group" data-testid={`assoc-labels-${key}`}>
+            <h3 className="assoc-labels-title">{title}</h3>
             {pair === 'contact_company' && (
               <p className="ui-help">
                 {t('assocLabels.builtin', {
@@ -135,14 +155,14 @@ export default function AssociationLabelsPanel({ initial, canEdit }: { initial: 
               <form className="assoc-labels-add" onSubmit={(e) => void add(e, pair)}>
                 <input
                   className="input"
-                  value={drafts[pair]}
+                  value={drafts[pair] ?? ''}
                   onChange={(e) => setDrafts((d) => ({ ...d, [pair]: e.target.value }))}
-                  placeholder={t(`assocLabels.placeholders.${pair}`)}
-                  aria-label={`${t('assocLabels.name')} (${t(`assocLabels.pairs.${pair}`)})`}
+                  placeholder={placeholder}
+                  aria-label={`${t('assocLabels.name')} (${title})`}
                   maxLength={60}
-                  data-testid={`assoc-labels-input-${pair}`}
+                  data-testid={`assoc-labels-input-${key}`}
                 />
-                <button type="submit" className="btn btn-secondary btn-sm" disabled={busy || !drafts[pair].trim()}>
+                <button type="submit" className="btn btn-secondary btn-sm" disabled={busy || !(drafts[pair] ?? '').trim()}>
                   {t('assocLabels.add')}
                 </button>
               </form>

@@ -17,6 +17,7 @@ import { quoteKind, quoteName } from '../wa-quote';
 import { nextLastReaction } from '../wa-reaction-preview';
 import { safeFetch } from '../safe-fetch';
 import { getDb } from '../db';
+import { urlsIn } from '../wa-url-end';
 import { listAccounts, nowIso, type AccountRow, type ThreadRow } from './core';
 import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from '../wa-presence-write';
 import { InboxError, type MessageReaction, type ParticipantDto, type WaDetailsDto, type WaMessageMeta } from './types';
@@ -643,8 +644,6 @@ export async function inboxPeople(owner: string, accountId: string, keys: string
 
 export type SharedKind = 'media' | 'docs' | 'links' | 'starred';
 
-const URL_RE = /\bhttps?:\/\/[^\s<>"']+/gi;
-
 /** Lo compartido en el chat para el panel de info: fotos y videos, documentos, links o destacados (lo más nuevo primero). */
 export async function sharedContent(owner: string, threadId: string, kind: SharedKind): Promise<
   Array<{ id: string; mediaType: string; mediaName: string; body: string; sentAt: string; fromMe: boolean; senderName: string; senderHandle: string; size?: number; urls?: string[] }>
@@ -696,7 +695,7 @@ export async function sharedContent(owner: string, threadId: string, kind: Share
       senderName: r.sender_name,
       senderHandle: r.sender_handle,
       ...(size ? { size } : {}),
-      ...(kind === 'links' ? { urls: [...new Set(r.body.match(URL_RE) ?? [])].map((u) => u.replace(/[).,;:!?]+$/, '')).slice(0, 5) } : {}),
+      ...(kind === 'links' ? { urls: urlsIn(r.body).slice(0, 5) } : {}),
     };
   });
 }

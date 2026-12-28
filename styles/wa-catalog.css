@@ -1,0 +1,53 @@
+/* ============================================================
+   Catálogo de productos de Lines e Inbox (como el de WhatsApp Business):
+   el panel de Ajustes (components/groups/wa/CatalogPanel.tsx) y Adjuntar ›
+   Catálogo en el chat (CatalogPicker.tsx).
+   ============================================================ */
+
+.wa-catalog { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.wa-catalog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.wa-catalog-h { margin: 0; font-size: 0.9375rem; font-weight: 700; overflow-wrap: anywhere; }
+
+.wa-catalog-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; min-width: 0; border-top: 1px solid var(--line); }
+.wa-catalog-list.is-pick { border-top: 0; max-height: min(52vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
+.wa-catalog-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.wa-catalog-row.is-pick {
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.wa-catalog-row.is-pick:hover { background: var(--ui-hover); }
+.wa-catalog-row.is-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.wa-catalog-thumb { flex: none; display: inline-flex; align-items: center; justify-content: center; object-fit: cover; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); }
+.wa-catalog-thumb.is-empty { color: var(--ink-2); }
+
+.wa-catalog-main { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; }
+.wa-catalog-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-catalog-price { font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.wa-catalog-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.wa-catalog-actions { flex: none; display: inline-flex; gap: 2px; }
+.wa-catalog-confirm { margin: 0; overflow-wrap: anywhere; }
+
+/* En el pie del diálogo, "Editar catálogo" va a la izquierda y Cancelar a la derecha. */
+.wa-catalog-manage { margin-inline-end: auto; }
+
+@media (max-width: 720px) {
+  .wa-catalog-row:not(.is-pick) { flex-wrap: wrap; }
+  .wa-catalog-row:not(.is-pick) .wa-catalog-main { flex-basis: calc(100% - 60px); }
+  .wa-catalog-actions { width: 100%; justify-content: flex-end; }
+}

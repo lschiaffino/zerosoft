@@ -218,7 +218,8 @@ it should be here too.
 - On a pull request CI runs only the e2e of the areas the change touches,
   plus a core set (`scripts/e2e-select.mjs`, map in `scripts/e2e-areas.json`).
   Shared code, or a file the map doesn't know, runs the full suite; content,
-  docs, `desktop/` and Markdown run no e2e. Every push to `main` and a nightly
+  docs, `desktop/`, Markdown and the workflows other than `ci.yml` run no
+  e2e. Every push to `main` and a nightly
   run test everything, and a failure there opens the issue "CI: main is red".
   A new spec needs a home in `scripts/e2e-areas.json`
   (`tests/unit/e2e-select.test.ts` fails otherwise). Parts are split by
