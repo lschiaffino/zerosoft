@@ -192,6 +192,8 @@ const nextConfig = {
         { source: '/store/:handle/sitemap.xml', destination: '/api/shop/public/:handle/sitemap' },
         // sitemap.xml de cada página de empleos de Hiring (lib/hiring/careers.ts).
         { source: '/careers/:handle/sitemap.xml', destination: '/api/hiring/public/:handle/sitemap' },
+        // Lista de puestos para embeber en el sitio de la empresa (lib/hiring/embed.ts).
+        { source: '/careers/:handle/embed.js', destination: '/api/hiring/public/:handle/embed' },
       ],
       afterFiles: [],
       fallback: [],
