@@ -104,7 +104,8 @@ function isOpenStage(stage: BoardStage['stage']): boolean {
 function isTypingTarget(el: EventTarget | null): boolean {
   const node = el as HTMLElement | null;
   if (!node || typeof node.closest !== 'function') return false;
-  return node.isContentEditable || Boolean(node.closest('input, textarea, select, [contenteditable="true"]'));
+  // El <select> "Move to…" de la card no cuenta: ⌘Z no hace nada en un select y el foco queda ahí después de mover.
+  return node.isContentEditable || Boolean(node.closest('input, textarea, [contenteditable="true"]'));
 }
 
 interface PendingMove {
