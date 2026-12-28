@@ -86,6 +86,8 @@ async function phoneFlow(page: Page, baseURL: string, url: string, tag: string) 
     await expect(async () => {
       await input.tap();
       await input.fill(first);
+      // Que no lo pise el borrador que se carga al abrir el chat.
+      await page.waitForTimeout(1_500);
       await expect(input).toHaveValue(first, { timeout: 2_000 });
     }).toPass({ timeout: 120_000 });
     await page.keyboard.press('End');
