@@ -87,6 +87,19 @@ describe('el PIN', () => {
     await expect(verifyPin(u.id, '9999')).resolves.toBeUndefined();
   });
 
+  it('solo los PIN mal cuentan para trabar: el bueno muchas veces no traba, el sexto mal sí', async () => {
+    const u = await makeUser('lock-tries');
+    await setPin(u.id, '2580');
+    for (let i = 0; i < 8; i++) await expect(verifyPin(u.id, '2580')).resolves.toBeUndefined();
+    for (let i = 0; i < 4; i++) await expect(verifyPin(u.id, '0000')).rejects.toMatchObject({ code: 'wrong_pin' });
+    // El bueno entre medio no suma ni resta.
+    await expect(verifyPin(u.id, '2580')).resolves.toBeUndefined();
+    await expect(verifyPin(u.id, '0000')).rejects.toMatchObject({ code: 'wrong_pin' });
+    await expect(verifyPin(u.id, '0000')).rejects.toMatchObject({ code: 'rate_limited' });
+    // Trabado, ni el bueno pasa.
+    await expect(verifyPin(u.id, '2580')).rejects.toMatchObject({ code: 'rate_limited' });
+  });
+
   it('la apertura vale para el token de ese navegador y se cierra', async () => {
     const u = await makeUser('lock-open');
     const { token } = await openUnlock(u.id);

@@ -67,20 +67,42 @@ export async function hasPin(userId: string): Promise<boolean> {
   return Boolean(await pinRow(userId));
 }
 
-/** 5 intentos cada 15 minutos y 20 por día: un PIN de 4 dígitos no se adivina probando. */
-async function checkAttempts(userId: string): Promise<void> {
-  const { rateLimit } = await import('./rate-limit');
-  const short = await rateLimit(`chat-lock:${userId}`, 5, 900);
-  const day = short.ok ? await rateLimit(`chat-lock-day:${userId}`, 20, 86_400) : short;
-  if (!short.ok || !day.ok) throw new ChatLockError('rate_limited', 429);
+/**
+ * 5 PIN mal cada 15 minutos y 20 por día: un PIN de 4 dígitos no se adivina probando. Solo cuentan los que fallan
+ * (como WhatsApp, abrir la carpeta muchas veces con el PIN bueno no traba): cada intento se cuenta antes de comparar,
+ * así varios en paralelo no pasan juntos, y el bueno se devuelve.
+ */
+const ATTEMPTS = [
+  { key: 'chat-lock', limit: 5, windowSec: 900 },
+  { key: 'chat-lock-day', limit: 20, windowSec: 86_400 },
+] as const;
+
+async function countAttempt(userId: string): Promise<() => Promise<void>> {
+  const { rateLimit, refundRateLimit } = await import('./rate-limit');
+  const counted: Array<{ key: string; windowSec: number; r: Awaited<ReturnType<typeof rateLimit>> }> = [];
+  const refund = async () => {
+    for (const c of counted) await refundRateLimit(c.key, c.windowSec, c.r);
+  };
+  for (const a of ATTEMPTS) {
+    const key = `${a.key}:${userId}`;
+    const r = await rateLimit(key, a.limit, a.windowSec);
+    counted.push({ key, windowSec: a.windowSec, r });
+    if (!r.ok) {
+      // Trabado: este pedido no compara nada, así que tampoco suma (si no, esperar no destrabaría el del día).
+      await refund();
+      throw new ChatLockError('rate_limited', 429);
+    }
+  }
+  return refund;
 }
 
-/** Compara el PIN (cuenta como intento). Sin PIN puesto: no_pin. */
+/** Compara el PIN (si falla, cuenta como intento). Sin PIN puesto: no_pin. */
 export async function verifyPin(userId: string, pin: string): Promise<void> {
   const row = await pinRow(userId);
   if (!row) throw new ChatLockError('no_pin', 409);
-  await checkAttempts(userId);
+  const refund = await countAttempt(userId);
   if (!PIN_RE.test(pin) || !(await pinMatches(pin, row.pin_hash))) throw new ChatLockError('wrong_pin', 403);
+  await refund();
 }
 
 /** Pone el PIN. Si ya había uno, hace falta el actual (`current`). */
