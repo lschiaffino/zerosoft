@@ -452,6 +452,10 @@
 .cw-files-md img { max-width: 100%; }
 .cw-files-img { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .cw-files-img img { max-width: 100%; height: auto; image-rendering: auto; border: 1px solid var(--line); background: repeating-conic-gradient(var(--bg-soft) 0% 25%, transparent 0% 50%) 50% / 16px 16px; }
+.cw-files-pdf { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.cw-pdf-page { position: relative; flex: none; max-width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.cw-pdf-canvas { display: block; max-width: 100%; background: #fff; border: 1px solid var(--line); }
+.cw-pdf-num { font-size: 12px; }
 @media (max-width: 700px) {
   .cw-files { grid-template-columns: minmax(0, 1fr); }
   .cw-files-list { border-right: 0; }

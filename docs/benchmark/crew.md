@@ -307,6 +307,15 @@ en la API (relativo, sin `..`, sin `.git/`) y otra vez en la VM, que resuelve en
 archivo cae fuera del repo. Solo se puede guardar un archivo que ya existe y no es un enlace. Base: cero escrituras.
 Falta: resaltado de sintaxis, crear y renombrar archivos, PDFs.
 
+### 2026-12-27: PDFs en la pestaña Archivos
+
+Como el visor de Orca, un `.pdf` del repo abre en la pestaña Archivos con todas sus páginas, una abajo de la otra, y
+un botón Descargar. La VM lo manda en base64 solo si tiene la cabecera `%PDF-` en el primer KB (si no, es binario y no
+sale nada) y hasta 3 MB, para que la respuesta quede debajo del tope de 4,5 MB de una función. El navegador lo dibuja
+con pdf.js en canvas (el mismo paquete que usa Sign): sin capa de texto ni anotaciones, sin XFA y sin ejecutar el
+JavaScript del archivo; nada de `<object>` ni `<embed>` (la app tiene `object-src 'none'`). Las páginas se dibujan al
+acercarse a la vista. Base: cero escrituras. Falta: zoom y buscar texto dentro del PDF.
+
 ### 2026-12-25: la vista previa pasa a ser privada
 
 La dirección `*.vercel.run` de la VM ya no llega nunca al navegador, y lo único que la VM publica es un portero
@@ -343,10 +352,6 @@ compartir la vista previa con alguien del equipo, modo diseño y que el agente l
    clave propia del workspace.
 8. ~~Terminal interactiva~~ (hecho el 2026-12-19, con workspaces) y ~~vista de chat de la sesión~~ (2026-12-25).
    ~~Diffs de cada edición dentro del chat y retomar sesiones viejas~~ (2026-12-26).
-9. ~~Vista previa del dev server~~ (hecho el 2026-12-25, con link público mientras está prendida). Pendiente: proxy
-   autenticado y modo diseño.
-
-   Pendiente: diffs de cada edición dentro del chat.
 9. ~~Vista previa del dev server~~ (hecho el 2026-12-25) y ~~privada, por un proxy con la sesión~~ (2026-12-25).
    Pendiente: compartirla con alguien del equipo y modo diseño.
 10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
@@ -355,4 +360,5 @@ compartir la vista previa con alguien del equipo, modo diseño y que el agente l
     paralelo, con vista del grupo). Pendiente: juntar los resultados en un PR y repartir workspaces.
 12. ~~Uso y costo por tarea y límites por workspace~~ (hecho el 2026-12-18). Pendiente: minutos de VM.
 13. **Bots desde Talk, Slack o GitHub** (pedir una tarea mencionando a Crew).
-14. ~~Editar archivos a mano en una pestaña de editor, vista previa de imágenes y Markdown~~ (2026-12-26); falta CLI y app del teléfono (los paneles divididos se hicieron el 2026-12-19).
+14. ~~Editar archivos a mano en una pestaña de editor, vista previa de imágenes y Markdown~~ (2026-12-26) y ~~PDFs~~
+    (2026-12-27); falta CLI y app del teléfono (los paneles divididos se hicieron el 2026-12-19).
