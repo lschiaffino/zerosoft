@@ -4600,5 +4600,29 @@
     "description": "Canva's Tables element inserts a grid whose rows and columns can be added and resized, with text per cell (https://www.canva.com/help/tables/). Design has a grid of image frames (lib/design-factories.ts makeGrid) but no table, and parity lists charts and tables as missing (content/feature-parity/design.ts). Pricing sheets and schedules are common for small teams. First scope: a table element with 2 to 8 rows and columns, cell text, a header row style and border color, rendered in SVG and in export.",
     "product": "design",
     "kind": "idea"
+  },
+  {
+    "title": "Docs: Search inside database blocks with Cmd+F",
+    "description": "Notion's in-page find (Cmd+F) is listed among its essential shortcuts at https://www.notion.com/help/keyboard-shortcuts. Our find bar in components/docs/DocsFindBar.tsx covers titles, block text and simple table cells, but skips database blocks (components/docs/DocsDatabaseBlock.tsx). A team that keeps a task list as a database inside a page cannot find a row by name without leaving the bar. A first scope is to match the rendered cells of the visible view and show how many rows the current filters hide.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Replace text in the open page from the find bar",
+    "description": "Notion's find box has a Replace option that swaps one match or all of them, as described in https://www.notionapps.com/blog/notion-find-replace-guide. Our find bar (components/docs/DocsFindBar.tsx) only highlights and steps through matches. A team renaming a product or a client across a long page has to retype every occurrence. A first scope is a second input with Replace and Replace all for text blocks, saved through the same path as typing so undo and page history keep working.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Add a match-case option to the find bar",
+    "description": "Notion's find lives under Cmd+F (https://www.notion.com/help/keyboard-shortcuts) and most editors let you turn case sensitivity on. Our find (lib/docs-find.ts) always ignores case and accents. When a page mentions both a company name and a common word, or names that differ only by an accent, a small team cannot narrow the matches. A first scope is an Aa button in the bar that turns the folding off while the bar is open.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Restore a page version from the public API and MCP",
+    "description": "Notion's MCP server added a notion-restore-version tool that returns a page or database to an earlier state (https://developers.notion.com/page/changelog). We keep version history in lib/docs-versions.ts and lib/docs-revisions.ts and restore from the page UI, but app/api/v1/docs and lib/docs-mcp.ts expose no way to list or restore versions. An agent or script that makes a bad edit cannot undo it. A first scope is GET and POST routes for versions under docs:read and docs:write, and a matching MCP tool.",
+    "product": "docs",
+    "kind": "idea"
   }
 ]
