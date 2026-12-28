@@ -14,11 +14,19 @@ import { dbBatch, getDb } from './db';
 import { phoneDigits, type InboundEvent } from './groups-provider';
 import { displayName, lookupContacts } from './wa-contacts';
 import { pokeLive } from './wa-live';
-import { bumpsChat, encodeSysPreview, groupEventId, participantsEvent, personOf, selfMembershipChange, type WaGroupEvent, type WaGroupPerson } from './wa-group-events';
+import { bumpsChat, encodeSysPreview, groupEventId, liveGroupKind, participantsEvent, personOf, selfMembershipChange, showsInPreview, type WaGroupEvent, type WaGroupPerson } from './wa-group-events';
+import type { RawNotice } from './wa-system-notices';
 import { findThread, newId, nowIso, upsertThread, type AccountRow, type ThreadRow } from './inbox/core';
 import type { ChatRow, NumberRow } from './groups';
 
 export type GroupInbound = Extract<InboundEvent, { type: 'participants' } | { type: 'group' }>;
+export type NoticeInbound = Extract<InboundEvent, { type: 'notice' }>;
+
+/** Cómo se guarda un aviso: su id en el chat (si no, groupEventId) y si sube el chat (si no, bumpsChat). */
+export interface NoticeOpts {
+  id?: string;
+  bump?: boolean;
+}
 
 /** El aviso y su hora a partir de lo que mandó el servidor. null si no hay nada que mostrar. */
 export function eventFromInbound(ev: GroupInbound, myPhone: string, now = new Date()): { e: WaGroupEvent; at: string } | null {
@@ -32,7 +40,8 @@ export function eventFromInbound(ev: GroupInbound, myPhone: string, now = new Da
     return { e: { t: 'create', ...(who ? { by: personOf(who, myPhone) } : {}), ...(ev.subject ? { subject: ev.subject } : {}) }, at: nowIso(Number.isFinite(at.getTime()) ? at : now) };
   }
   if (!ev.author) return null;
-  const v = ev.event === 'announce' || ev.event === 'locked' ? (ev.on ? 1 : 0) : ev.event === 'ephemeral' ? Math.max(0, Math.round(ev.seconds ?? 0)) : undefined;
+  const v =
+    ev.event === 'announce' || ev.event === 'locked' ? (ev.on ? 1 : 0) : ev.event === 'ephemeral' ? Math.max(0, Math.round(ev.seconds ?? 0)) : ev.event === 'icon' && ev.removed ? 0 : undefined;
   return { e: { t: ev.event, by: personOf(ev.author, myPhone), ...(ev.subject ? { subject: ev.subject } : {}), ...(v !== undefined ? { v } : {}) }, at: nowIso(now) };
 }
 
@@ -95,11 +104,12 @@ export async function withNames(scope: { app: 'inbox' | 'lines'; accountId: stri
  * 'system', el aviso en meta.sys) y lo que le cambia a la fila de la lista.
  * Repetido (mismo id) no hace nada. Devuelve si entró.
  */
-export async function addInboxGroupEvent(thread: Pick<ThreadRow, 'id' | 'owner_id' | 'external_id'>, e: WaGroupEvent, at: string): Promise<boolean> {
+export async function addInboxGroupEvent(thread: Pick<ThreadRow, 'id' | 'owner_id' | 'external_id'>, e: WaGroupEvent, at: string, opts: NoticeOpts = {}): Promise<boolean> {
   const id = newId('ibm');
   const preview = encodeSysPreview(e);
-  const bump = bumpsChat(e) ? 1 : 0;
-  const newer = '(last_message_at IS NULL OR last_message_at <= ?)';
+  const bump = (opts.bump ?? bumpsChat(e)) ? 1 : 0;
+  // Un aviso que no va en la lista (cifrado, código de seguridad): la condición nunca se cumple.
+  const newer = showsInPreview(e) ? '(last_message_at IS NULL OR last_message_at <= ?)' : '(0 AND ? IS NULL)';
   const now = nowIso();
   const res = await dbBatch([
     {
@@ -107,7 +117,7 @@ export async function addInboxGroupEvent(thread: Pick<ThreadRow, 'id' | 'owner_i
          email_message_id, media_type, media_name, media_ref, reply_to, status, sent_at, created_at, meta, forwarded)
        VALUES (?, ?, ?, ?, ?, '', '', '', '', '', '', '', 'system', '', '', '', '', ?, ?, ?, 0)
        ON CONFLICT DO NOTHING`,
-      args: [id, thread.owner_id, thread.id, groupEventId(e, at, thread.external_id), e.by?.p === 'me' ? 1 : 0, at, now, JSON.stringify({ sys: e })],
+      args: [id, thread.owner_id, thread.id, opts.id ?? groupEventId(e, at, thread.external_id), e.by?.p === 'me' ? 1 : 0, at, now, JSON.stringify({ sys: e })],
     },
     {
       sql: `UPDATE inbox_threads SET
@@ -177,13 +187,13 @@ export async function inboxCreatedFromInfo(account: Pick<AccountRow, 'id' | 'add
 // ---------------------------------------------------------------------------
 
 /** Guarda el aviso en el chat de Lines (direction 'system', author_kind 'wa', el aviso en meta.sys). Devuelve si entró. */
-export async function addLinesGroupEvent(chat: Pick<ChatRow, 'id' | 'user_id' | 'number_id' | 'provider_chat_id'>, e: WaGroupEvent, at: string): Promise<boolean> {
+export async function addLinesGroupEvent(chat: Pick<ChatRow, 'id' | 'user_id' | 'number_id' | 'provider_chat_id'>, e: WaGroupEvent, at: string, opts: NoticeOpts = {}): Promise<boolean> {
   const { insertMessage } = await import('./groups');
   const row = await insertMessage({
     ws: chat.user_id,
     chatId: chat.id,
     numberId: chat.number_id,
-    providerMessageId: groupEventId(e, at, chat.provider_chat_id),
+    providerMessageId: opts.id ?? groupEventId(e, at, chat.provider_chat_id),
     direction: 'system',
     authorKind: 'wa',
     body: '',
@@ -192,11 +202,12 @@ export async function addLinesGroupEvent(chat: Pick<ChatRow, 'id' | 'user_id' | 
     meta: { event: 'wa_group', sys: e },
   });
   if (!row) return false;
-  const bump = bumpsChat(e) ? 1 : 0;
+  const bump = (opts.bump ?? bumpsChat(e)) ? 1 : 0;
+  const newer = showsInPreview(e) ? 'last_message_at IS NULL OR last_message_at <= ?' : '0 AND ? IS NULL';
   await getDb()
     .prepare(
       `UPDATE groups_chats SET
-         last_message_preview = CASE WHEN last_message_at IS NULL OR last_message_at <= ? THEN ? ELSE last_message_preview END,
+         last_message_preview = CASE WHEN ${newer} THEN ? ELSE last_message_preview END,
          last_message_at = CASE WHEN ? = 1 AND (last_message_at IS NULL OR last_message_at < ?) THEN ? ELSE last_message_at END,
          hidden_at = CASE WHEN ? = 1 THEN NULL ELSE hidden_at END,
          updated_at = ?
@@ -248,4 +259,95 @@ export async function linesOwnGroupEvent(chat: Pick<ChatRow, 'id' | 'user_id' | 
   const added = await addLinesGroupEvent(chat, e, at);
   if (added) pokeLive('lines', chat.user_id);
   return added;
+}
+
+// ---------------------------------------------------------------------------
+// Mensajes de sistema de WhatsApp (lib/wa-system-notices.ts), en Inbox y Lines
+// ---------------------------------------------------------------------------
+
+/** Un aviso del servidor → el del chat, con "me" para la cuenta. */
+export function noticeEvent(n: RawNotice, myPhone: string): WaGroupEvent | null {
+  const person = (id: string): WaGroupPerson => (id === 'me' ? { p: 'me' } : personOf(id, myPhone));
+  if (n.t === 'add' || n.t === 'remove' || n.t === 'promote' || n.t === 'demote') {
+    return participantsEvent(n.t, n.who ?? [], n.by === 'me' ? myPhone : (n.by ?? ''), myPhone);
+  }
+  const who = (n.who ?? []).filter(Boolean).map(person).filter((w) => w.p);
+  const by = n.by ? person(n.by) : null;
+  return {
+    t: n.t,
+    ...(by?.p ? { by } : {}),
+    ...(who.length ? { who } : {}),
+    ...(n.subject ? { subject: n.subject } : {}),
+    ...(n.v !== undefined ? { v: n.v } : {}),
+  };
+}
+
+/**
+ * Qué hacer con un aviso que llegó: null si no se guarda; si no, el aviso, su id en el chat, si sube el chat y si
+ * cambia los ajustes. Un aviso de grupo que ya llega en vivo por otro evento se ignora en vivo y, en el historial,
+ * toma el id que habría tenido (no se duplica). El resto usa el id del mensaje de WhatsApp.
+ */
+export function planNotice(ev: Pick<NoticeInbound, 'chatId' | 'providerMessageId' | 'notice' | 'at' | 'history'>, myPhone: string, now = new Date()): { e: WaGroupEvent; at: string; id: string; bump: boolean; settings: boolean } | null {
+  const group = /@g\.us$/.test(ev.chatId);
+  if (group && liveGroupKind(ev.notice.t) && !ev.history) return null;
+  const e = noticeEvent(ev.notice, myPhone);
+  if (!e) return null;
+  const parsed = ev.at ? Date.parse(ev.at) : NaN;
+  const at = nowIso(Number.isFinite(parsed) ? new Date(parsed) : now);
+  const id = group && liveGroupKind(e.t) ? groupEventId(e, at, ev.chatId) : `sys:wa:${ev.providerMessageId}`.slice(0, 280);
+  // Lo del historial nunca sube el chat ni pisa los ajustes de hoy. En vivo: una llamada perdida sube el chat, como en WhatsApp.
+  return { e, at, id, bump: !ev.history && (e.t === 'missedCall' || bumpsChat(e)), settings: !ev.history };
+}
+
+/** ¿Ya hay una llamada en ese chat en ese momento (±2 min)? Una perdida del historial que Lines ya tenía no se repite. */
+async function linesCallNear(chatId: string, at: string): Promise<boolean> {
+  const t = Date.parse(at);
+  const row = await getDb()
+    .prepare("SELECT 1 FROM groups_messages WHERE chat_id = ? AND author_kind = 'call' AND created_at BETWEEN ? AND ? LIMIT 1")
+    .get(chatId, new Date(t - 120_000).toISOString(), new Date(t + 120_000).toISOString());
+  return !!row;
+}
+
+async function inboxCallNear(threadId: string, at: string): Promise<boolean> {
+  const t = Date.parse(at);
+  const row = await getDb()
+    .prepare("SELECT 1 FROM inbox_messages WHERE thread_id = ? AND media_type = 'system' AND json_extract(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.sys.t') = 'missedCall' AND sent_at BETWEEN ? AND ? LIMIT 1")
+    .get(threadId, new Date(t - 120_000).toISOString(), new Date(t + 120_000).toISOString());
+  return !!row;
+}
+
+/** Inbox: guarda un mensaje de sistema de WhatsApp en su chat (que ya tiene que estar). Devuelve si entró. */
+export async function inboxNotice(account: AccountRow, ev: Pick<NoticeInbound, 'chatId' | 'providerMessageId' | 'notice' | 'at' | 'history'>, opts: { create?: boolean } = {}): Promise<boolean> {
+  const plan = planNotice(ev, phoneDigits(account.address));
+  if (!plan) return false;
+  let thread = await findThread(account.id, ev.chatId);
+  if (!thread && opts.create && !/@g\.us$/.test(ev.chatId)) thread = await upsertThread(account, { externalId: ev.chatId, kind: 'dm' });
+  if (!thread) return false;
+  if (plan.e.t === 'missedCall' && ev.history && (await inboxCallNear(thread.id, plan.at))) return false;
+  const e = await withNames({ app: 'inbox', accountId: account.id }, plan.e);
+  const added = await addInboxGroupEvent(thread, e, plan.at, { id: plan.id, bump: plan.bump });
+  if (added && plan.settings) await applyInboxSettings(thread.id, settingsOfEvent(e));
+  if (added) pokeLive('inbox', account.owner_id);
+  return added;
+}
+
+/** Lines: lo mismo en el chat de la línea. */
+export async function linesNotice(number: NumberRow, ev: Pick<NoticeInbound, 'chatId' | 'providerMessageId' | 'notice' | 'at' | 'history'>): Promise<boolean> {
+  const plan = planNotice(ev, phoneDigits(number.phone));
+  if (!plan) return false;
+  const chat = (await getDb().prepare('SELECT * FROM groups_chats WHERE number_id = ? AND provider_chat_id = ?').get(number.id, ev.chatId)) as ChatRow | undefined;
+  if (!chat) return false;
+  if (plan.e.t === 'missedCall' && ev.history && (await linesCallNear(chat.id, plan.at))) return false;
+  const e = await withNames({ app: 'lines', accountId: number.id }, plan.e);
+  const added = await addLinesGroupEvent(chat, e, plan.at, { id: plan.id, bump: plan.bump });
+  if (added && plan.settings) await applyLinesSettings(chat.id, settingsOfEvent(e));
+  if (added) pokeLive('lines', number.user_id);
+  return added;
+}
+
+/** El aviso "Ana fijó un mensaje" de un pin que llegó de WhatsApp (uno por mensaje y minuto). */
+export function pinNotice(ev: Extract<InboundEvent, { type: 'pin' }>): Pick<NoticeInbound, 'chatId' | 'providerMessageId' | 'notice' | 'at'> | null {
+  if (!ev.pinned || !ev.by) return null;
+  const at = ev.at ?? nowIso();
+  return { chatId: ev.chatId, providerMessageId: `pin:${ev.providerMessageId}:${at.slice(0, 16)}`, notice: { t: 'pin', by: ev.by }, at };
 }

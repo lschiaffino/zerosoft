@@ -475,7 +475,8 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
   slice = await routeLidByKnownMessages('inbox', { ...inboxScope(account), ownerId: account.owner_id }, slice).catch(() => resolved);
   // Las respuestas y los cambios a eventos van al final: en el historial, el evento puede venir más adelante en la
   // misma tanda (y si viene en otra, la respuesta lo espera: lib/wa-event-waiting.ts; cambios: lib/wa-event-edit.ts).
-  const late = (e: InboundEvent) => e.type === 'event_response' || e.type === 'event_edit';
+  // Los mensajes de sistema también: su chat puede llegar con un mensaje más adelante en la tanda del historial.
+  const late = (e: InboundEvent) => e.type === 'event_response' || e.type === 'event_edit' || e.type === 'notice';
   if (slice.some(late)) slice = [...slice.filter((e) => !late(e)), ...slice.filter(late)];
   // Mensajes ya guardados: lo que falle después de guardarlos (el nombre del chat) no pide reintento.
   const stored = new Set<string>();
@@ -594,6 +595,23 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           // Fijado o desfijado en WhatsApp (el teléfono o alguien del chat): lo mismo acá.
           const { ingestInboxPin } = await import('./wa-actions');
           await ingestInboxPin(account.id, [e.chatId, botChatFor(account, e.chatId)], e.providerMessageId, e.pinned, e.at, e.durationSec);
+          // Y el aviso en el chat, como en WhatsApp: "Ana fijó un mensaje".
+          const { inboxNotice, pinNotice } = await import('../wa-group-system');
+          const n = pinNotice(e);
+          if (n) await inboxNotice(account, n);
+          break;
+        }
+        case 'notice': {
+          // Un mensaje de sistema de WhatsApp (código de seguridad, mensajes temporales, link de invitación…): lib/wa-group-system.ts.
+          const { inboxNotice } = await import('../wa-group-system');
+          await inboxNotice(account, opts.history ? { ...e, history: true } : e);
+          break;
+        }
+        case 'call': {
+          // Inbox no guarda las llamadas como Lines: una perdida queda como aviso ("Llamada de voz perdida") y sube el chat.
+          if (e.status !== 'missed' || e.direction !== 'in') break;
+          const { inboxNotice } = await import('../wa-group-system');
+          await inboxNotice(account, { chatId: e.chatId, providerMessageId: `call:${e.callId}`, notice: { t: 'missedCall', v: e.isVideo ? 1 : 0 }, at: e.timestamp }, { create: true });
           break;
         }
         case 'revoke':

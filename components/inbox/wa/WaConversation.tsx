@@ -36,6 +36,7 @@ import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, emojiCount }
 import { ArchiveIcon, ArrowDown, ArrowLeft, Ban, Bell, ChatIcon, CheckCircle, Chevron, ClockIcon, CopyIcon, DisplayIcon, Download, FolderIcon, Forwarded, GroupIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, Note, FlagIcon, PencilIcon, PinIcon, Plus, ReadIcon, Retry, Search as SearchIcon, Smiley, Sparkle, StarIcon, Ticks, Trash, UnreadIcon, UserPlus, VipIcon } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../team-tab';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
+import { canEditGroupInfo } from './GroupSettings';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type JumpToDateFn } from '@/components/groups/wa/ChatSearch';
 import { parseDbUtc } from '@/lib/utils';
 import type { MessageHit } from '@/lib/inbox/message-search';
@@ -223,6 +224,7 @@ const WaConversation = forwardRef<
   const readOnly = left || adminsOnly;
   const name = chatName(thread, w('group'));
   const tg = useTranslations('groups.wa.newGroup');
+  const tev = useTranslations('groups.wa.events');
   // El aviso de creación del grupo (para la tarjeta del grupo sin mensajes: quién lo creó).
   const createdEvent = useMemo(() => {
     for (const m of messages) {
@@ -949,6 +951,27 @@ const WaConversation = forwardRef<
     subtitle = groupSubtitle(members, w('you'), wa?.participants.length ? wa.size : 0) || w('clickGroupInfo');
   } else subtitle = w('clickInfo');
 
+  // "Cambiar duración" en el aviso de mensajes temporales de un grupo: abre la info del grupo en el ajuste, solo si
+  // el servidor lo puede cambiar y la cuenta tiene permiso (components/inbox/wa/GroupSettings.tsx).
+  const changeTimer =
+    group && !left && wa?.settings?.canEphemeral && canEditGroupInfo(wa.settings)
+      ? {
+          label: tev('changeTimer'),
+          onSelect: () => {
+            showDetailsTab('info');
+            if (!props.infoOpen) props.onToggleInfo();
+            let tries = 0;
+            const focus = () => {
+              const el = document.querySelector<HTMLElement>('[data-testid="group-ephemeral"]');
+              if (el) {
+                el.scrollIntoView({ block: 'center' });
+                el.focus();
+              } else if (tries++ < 30) requestAnimationFrame(focus);
+            };
+            requestAnimationFrame(focus);
+          },
+        }
+      : undefined;
   // Notas del chat: la pestaña Notas del panel de info (components/inbox/wa/ThreadNotes.tsx).
   const openNotes = () => {
     showDetailsTab('notes');
@@ -1104,7 +1127,7 @@ const WaConversation = forwardRef<
     // Aviso del grupo ("Ana te agregó", "Beto salió"): una línea centrada, sin burbuja ni menú.
     const sys = m.mediaType === 'system' ? parseEvent(m.meta?.sys) : null;
     if (m.mediaType === 'system') {
-      if (sys) days[days.length - 1].items.push(<GroupEventLine key={m.id} e={sys} id={m.id} />);
+      if (sys) days[days.length - 1].items.push(<GroupEventLine key={m.id} e={sys} id={m.id} action={sys.t === 'ephemeral' ? changeTimer : undefined} />);
       prev = null;
       continue;
     }
