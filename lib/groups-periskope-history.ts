@@ -438,6 +438,8 @@ async function importMessagePage(
           userId: null,
           app: 'groups',
           access: 'internal',
+          // Cualquier documento de WhatsApp (lo que no es de la lista queda como application/octet-stream y solo se baja).
+          anyType: true,
         });
         await db.prepare("UPDATE groups_messages SET media_url = ?, media_type = CASE WHEN media_type = '' THEN ? ELSE media_type END WHERE id = ? AND media_url = ''").run(stored, mimetype, p.row.id);
         stats.mediaSaved++;

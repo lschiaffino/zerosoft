@@ -50,15 +50,21 @@ export default async function CallsPage(props: Props) {
   switch (section) {
     case undefined: {
       const scope = await sessionScope(user);
-      const filters = { q: sp.q ?? '', owner: sp.owner ?? '', deal: sp.deal ?? '', from: sp.from ?? '', to: sp.to ?? '', duration: sp.duration ?? '' };
-      const [items, reps, deals] = await Promise.all([
-        listCalls(actor, { q: filters.q, owner: filters.owner || undefined, deal: filters.deal || undefined, from: filters.from || undefined, to: filters.to || undefined, ...durationRange(filters.duration) }, scope),
+      const filters = { q: sp.q ?? '', owner: sp.owner ?? '', deal: sp.deal ?? '', from: sp.from ?? '', to: sp.to ?? '', duration: sp.duration ?? '', tracker: sp.tracker ?? '' };
+      const [items, reps, deals, settings] = await Promise.all([
+        listCalls(
+          actor,
+          { q: filters.q, owner: filters.owner || undefined, deal: filters.deal || undefined, from: filters.from || undefined, to: filters.to || undefined, tracker: filters.tracker || undefined, ...durationRange(filters.duration) },
+          scope,
+        ),
         listReps(actor),
         crmEnabled ? searchDeals(actor, scope, '') : Promise.resolve([]),
+        getSettings(actor.ws),
       ]);
+      const trackers = settings.trackers.map((t) => ({ id: t.id, name: t.name }));
       // El deal filtrado puede no estar entre los recientes: que siga en el selector.
       const dealOptions = filters.deal && !deals.some((d) => d.id === filters.deal) ? [...deals, ...items.filter((c) => c.deal?.id === filters.deal).slice(0, 1).map((c) => c.deal!)] : deals;
-      return <CallsLibrary items={items} reps={reps} deals={dealOptions} filters={filters} botConfigured={botConfigured()} openNew={sp.new === '1'} />;
+      return <CallsLibrary items={items} reps={reps} deals={dealOptions} trackers={trackers} filters={filters} botConfigured={botConfigured()} openNew={sp.new === '1'} />;
     }
     case 'call': {
       if (!id) notFound();

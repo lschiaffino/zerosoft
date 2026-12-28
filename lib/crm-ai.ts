@@ -20,7 +20,8 @@ import { AiError, aiEnabled, assertAiAvailable, assertAiQuota, recordAiUsage, re
 import { getDb, type CrmStageRow, type Db } from './db';
 import { crmAiFakeActive, fakeModel, type FakeStep, type FakeCallInfo } from './crm-ai-fake';
 import { getCompany, getContact, getDeal, listTimeline, type ActivityListRow } from './crm';
-import { canSeeActivity, canSeeEntity, getMemberVisibility, scopeCompanyDetail, scopeContactDetail, scopeDealDetail, type OwnerScope } from './crm-visibility';
+import { anyMemberSeesLess } from './crm-member-access';
+import { canSeeActivity, canSeeEntity, scopeCompanyDetail, scopeContactDetail, scopeDealDetail, type OwnerScope } from './crm-visibility';
 import { scopedCompanyDetail } from './crm-record-scope';
 import { listOptionSets, type OptionProperty } from './crm-property-options';
 
@@ -298,7 +299,11 @@ export async function buildRecordContext(
       co.domain && `domain ${co.domain}`,
       co.industry && `industry ${co.industry}`,
       co.employees != null ? `${co.employees} employees` : '',
-      [co.city, co.country].filter(Boolean).join(', '),
+      co.annual_revenue != null ? `annual revenue ${co.annual_revenue}` : '',
+      co.company_type && `type ${co.company_type}`,
+      // Ciudad, provincia y país; la calle y el código postal no van al modelo.
+      [co.city, co.state, co.country].filter(Boolean).join(', '),
+      co.time_zone && `time zone ${co.time_zone}`,
       co.lifecycle_stage && `lifecycle ${optName('lifecycle', co.lifecycle_stage)}`,
       `created ${day(co.created_at)}`,
     ].filter(Boolean);
@@ -1034,7 +1039,7 @@ export async function aiStepScope(
     | { owner_id: string | null }
     | undefined;
   if (!row) return null;
-  if ((await getMemberVisibility(workspaceId, db)) === 'all') return { scope: null };
+  if (!(await anyMemberSeesLess(workspaceId, db))) return { scope: null };
   return { scope: [row.owner_id ?? workspaceId] };
 }
 

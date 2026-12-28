@@ -11,7 +11,8 @@ import { personCard } from '@/lib/groups-person';
 import { startChat } from '@/lib/groups-new-chat';
 import { systemViewer } from '@/lib/groups-access';
 import { fakeSent, resetFakeProvider } from '@/lib/groups-provider-fake';
-import type { InboundEvent } from '@/lib/groups-provider';
+import type { FetchLike, InboundEvent } from '@/lib/groups-provider';
+import { wahaProvider } from '@/lib/groups-provider-bridge';
 import { makeUser } from './helpers';
 
 beforeEach(() => {
@@ -89,5 +90,27 @@ describe('Lines: bloquear contacto', () => {
     await expect(setChatBlocked(user.id, dm.id, true)).rejects.toMatchObject({ code: 'not_connected' });
     expect((await getChat(user.id, dm.id))?.canBlock).toBeUndefined();
     expect(fakeSent(row.id).filter((s) => s.kind === 'block')).toEqual([]);
+  });
+});
+
+describe('WAHA: bloquear contacto', () => {
+  it('bloquea y desbloquea por /api/contacts; un motor sin el endpoint (501) es "no se puede"', async () => {
+    const calls: Array<{ url: string; method: string; body: unknown }> = [];
+    let status = 201;
+    const f: FetchLike = async (url, init = {}) => {
+      calls.push({ url, method: String(init.method ?? 'GET'), body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined });
+      return new Response(JSON.stringify(status < 300 ? {} : { message: 'not implemented' }), { status, headers: { 'content-type': 'application/json' } });
+    };
+    const p = wahaProvider({ baseUrl: 'https://waha.example.com', apiKey: 'k', session: 'acme' }, { fetch: f });
+    await p.blockContact!(`${ANA}@c.us`, true);
+    await p.blockContact!(`${ANA}@c.us`, false);
+    expect(calls).toEqual([
+      { url: 'https://waha.example.com/api/contacts/block', method: 'POST', body: { contactId: `${ANA}@c.us`, session: 'acme' } },
+      { url: 'https://waha.example.com/api/contacts/unblock', method: 'POST', body: { contactId: `${ANA}@c.us`, session: 'acme' } },
+    ]);
+    status = 501;
+    await expect(p.blockContact!(`${ANA}@c.us`, true)).rejects.toMatchObject({ code: 'unsupported' });
+    status = 500;
+    await expect(p.blockContact!(`${ANA}@c.us`, true)).rejects.toMatchObject({ code: 'provider_error' });
   });
 });

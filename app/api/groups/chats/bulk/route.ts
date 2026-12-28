@@ -9,8 +9,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Acciones en masa sobre chats de la bandeja: { ids, action } con action
- * close, reopen, read, unread, pin, unpin o assign (con assignedTo, null para
- * quitar). Hasta 200 chats; cada uno queda en su historial.
+ * close, reopen, read, unread, pin, unpin, archive, unarchive, assign (con assignedTo, null para
+ * quitar), label_add o label_remove (con labelId, sin tocar las otras etiquetas). Hasta 200 chats; cada uno queda en su historial.
  */
 export async function POST(req: Request) {
   const s = await groupsSession({ write: true });
@@ -37,10 +37,11 @@ export async function POST(req: Request) {
   for (const id of all) if (await canSeeChat(viewer, id)) ids.push(id);
   if (all.length === 0) return groupsError(400, 'no_recipients');
   try {
-    // Cerrar, reabrir y leer valen para el mismo chat en las otras líneas (la bandeja lo muestra una vez).
+    // Cerrar, reabrir, leer y archivar valen para el mismo chat en las otras líneas (la bandeja lo muestra una vez).
     const { withSameChatIds } = await import('@/lib/groups-same-chat');
-    const targets = action === 'close' || action === 'reopen' || action === 'read' ? await withSameChatIds(s.ws, viewer, ids) : ids;
-    const res = await bulkChats(s.ws, s.me, targets, action as BulkAction, b.assignedTo === null ? null : str(b.assignedTo, 100));
+    const shared = action === 'close' || action === 'reopen' || action === 'read' || action === 'archive' || action === 'unarchive';
+    const targets = shared ? await withSameChatIds(s.ws, viewer, ids) : ids;
+    const res = await bulkChats(s.ws, s.me, targets, action as BulkAction, action === 'label_add' || action === 'label_remove' ? str(b.labelId, 100) : b.assignedTo === null ? null : str(b.assignedTo, 100));
     return NextResponse.json({ updated: Math.min(res.updated, ids.length), failed: res.failed + (all.length - ids.length) });
   } catch (err) {
     return handleGroupsError(err);

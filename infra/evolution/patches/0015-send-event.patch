@@ -1,0 +1,197 @@
+diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
+index 64aa1c8..0e49024 100644
+--- a/src/api/controllers/sendMessage.controller.ts
++++ b/src/api/controllers/sendMessage.controller.ts
+@@ -6,6 +6,7 @@ import {
+   SendListDto,
+   SendLocationDto,
+   SendMediaDto,
++  SendEventDto,
+   SendPollDto,
+   SendPtvDto,
+   SendReactionDto,
+@@ -101,6 +102,14 @@ export class SendMessageController {
+     return await this.waMonitor.waInstances[instanceName].pollMessage(data);
+   }
+ 
++  // zerosoft: evento de WhatsApp (solo Baileys).
++  public async sendEvent({ instanceName }: InstanceDto, data: SendEventDto) {
++    if (typeof this.waMonitor.waInstances[instanceName]?.eventMessage !== 'function') {
++      throw new BadRequestException('Events are not available for this instance');
++    }
++    return await this.waMonitor.waInstances[instanceName].eventMessage(data);
++  }
++
+   public async sendStatus({ instanceName }: InstanceDto, data: SendStatusDto, file?: any) {
+     return await this.waMonitor.waInstances[instanceName].statusMessage(data, file);
+   }
+diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
+index f45b3de..66667df 100644
+--- a/src/api/dto/sendMessage.dto.ts
++++ b/src/api/dto/sendMessage.dto.ts
+@@ -80,6 +80,16 @@ export class SendPollDto extends Metadata {
+   messageSecret?: Uint8Array;
+ }
+ 
++// zerosoft: evento de WhatsApp (Baileys `event`). Segundos Unix.
++export class SendEventDto extends Metadata {
++  name: string;
++  description?: string;
++  startTime: number;
++  endTime?: number;
++  location?: { name: string };
++  extraGuestsAllowed?: boolean;
++}
++
+ export type MediaType = 'image' | 'document' | 'video' | 'audio' | 'ptv';
+ 
+ export class SendMediaDto extends Metadata {
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index 1dacd4f..78ea97a 100644
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -45,6 +45,7 @@ import {
+   SendListDto,
+   SendLocationDto,
+   SendMediaDto,
++  SendEventDto,
+   SendPollDto,
+   SendPtvDto,
+   SendReactionDto,
+@@ -2377,6 +2378,7 @@ export class BaileysStartupService extends ChannelStartupService {
+     if (
+       !message['audio'] &&
+       !message['poll'] &&
++      !message['event'] &&
+       !message['sticker'] &&
+       !message['conversation'] &&
+       sender !== 'status@broadcast'
+@@ -2409,7 +2411,7 @@ export class BaileysStartupService extends ChannelStartupService {
+       );
+     }
+ 
+-    if (!message['audio'] && !message['poll'] && !message['sticker'] && sender != 'status@broadcast') {
++    if (!message['audio'] && !message['poll'] && !message['event'] && !message['sticker'] && sender != 'status@broadcast') {
+       return await this.client.sendMessage(
+         sender,
+         {
+@@ -2875,6 +2877,34 @@ export class BaileysStartupService extends ChannelStartupService {
+     );
+   }
+ 
++  // zerosoft: evento de WhatsApp. Baileys arma el eventMessage con su messageSecret (las respuestas de quién va
++  // llegan cifradas con él). Sin link de llamada: Baileys necesita getCallLink, que Evolution no le pasa.
++  public async eventMessage(data: SendEventDto) {
++    if (data.endTime && data.endTime <= data.startTime) {
++      throw new BadRequestException('endTime must be after startTime');
++    }
++    return await this.sendMessageWithTyping(
++      data.number,
++      {
++        event: {
++          name: data.name,
++          description: data.description || undefined,
++          startDate: new Date(data.startTime * 1000),
++          endDate: data.endTime ? new Date(data.endTime * 1000) : undefined,
++          location: data.location?.name ? { name: data.location.name, degreesLatitude: 0, degreesLongitude: 0 } : undefined,
++          extraGuestsAllowed: data.extraGuestsAllowed ?? false,
++        },
++      } as any,
++      {
++        delay: data?.delay,
++        presence: 'composing',
++        quoted: data?.quoted,
++        mentionsEveryOne: data?.mentionsEveryOne,
++        mentioned: data?.mentioned,
++      },
++    );
++  }
++
+   private async formatStatusMessage(status: StatusMessage) {
+     if (!status.type) {
+       throw new BadRequestException('Type is required');
+diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
+index cd073db..71423e3 100644
+--- a/src/api/routes/sendMessage.router.ts
++++ b/src/api/routes/sendMessage.router.ts
+@@ -6,6 +6,7 @@ import {
+   SendListDto,
+   SendLocationDto,
+   SendMediaDto,
++  SendEventDto,
+   SendPollDto,
+   SendPtvDto,
+   SendReactionDto,
+@@ -22,6 +23,7 @@ import {
+   listMessageSchema,
+   locationMessageSchema,
+   mediaMessageSchema,
++  eventMessageSchema,
+   pollMessageSchema,
+   ptvMessageSchema,
+   reactionMessageSchema,
+@@ -162,6 +164,17 @@ export class MessageRouter extends RouterBroker {
+ 
+         return res.status(HttpStatus.CREATED).json(response);
+       })
++      // zerosoft: evento de WhatsApp.
++      .post(this.routerPath('sendEvent'), ...guards, async (req, res) => {
++        const response = await this.dataValidate<SendEventDto>({
++          request: req,
++          schema: eventMessageSchema,
++          ClassRef: SendEventDto,
++          execute: (instance, data) => sendMessageController.sendEvent(instance, data),
++        });
++
++        return res.status(HttpStatus.CREATED).json(response);
++      })
+       .post(this.routerPath('sendList'), ...guards, async (req, res) => {
+         const response = await this.dataValidate<SendListDto>({
+           request: req,
+diff --git a/src/validate/message.schema.ts b/src/validate/message.schema.ts
+index d514c61..925e569 100644
+--- a/src/validate/message.schema.ts
++++ b/src/validate/message.schema.ts
+@@ -340,6 +340,42 @@ export const pollMessageSchema: JSONSchema7 = {
+   required: ['number', 'name', 'selectableCount', 'values'],
+ };
+ 
++// zerosoft: evento de WhatsApp (POST /message/sendEvent).
++export const eventMessageSchema: JSONSchema7 = {
++  $id: v4(),
++  type: 'object',
++  properties: {
++    number: { ...numberDefinition },
++    name: { type: 'string', minLength: 1, maxLength: 300 },
++    description: { type: 'string', maxLength: 2048 },
++    startTime: { type: 'integer', minimum: 946684800, maximum: 4102444800 },
++    endTime: { type: 'integer', minimum: 946684800, maximum: 4102444800 },
++    location: {
++      type: 'object',
++      properties: { name: { type: 'string', minLength: 1, maxLength: 300 } },
++      required: ['name'],
++    },
++    extraGuestsAllowed: { type: 'boolean' },
++    delay: {
++      type: 'integer',
++      description: 'Enter a value in milliseconds',
++    },
++    quoted: { ...quotedOptionsSchema },
++    everyOne: { type: 'boolean', enum: [true, false] },
++    mentioned: {
++      type: 'array',
++      minItems: 1,
++      uniqueItems: true,
++      items: {
++        type: 'string',
++        pattern: '^\\d+',
++        description: '"mentioned" must be an array of numeric strings',
++      },
++    },
++  },
++  required: ['number', 'name', 'startTime'],
++};
++
+ export const listMessageSchema: JSONSchema7 = {
+   $id: v4(),
+   type: 'object',

@@ -1,5 +1,5 @@
 /**
- * CRM, vistas guardadas de los listados (contactos, empresas y deals), como
+ * CRM, vistas guardadas de los listados (contactos, empresas, deals, tareas, reuniones, llamadas y tickets), como
  * las de HubSpot. Puro: lo usan el server, los componentes y los unitarios.
  *
  * Una vista guarda el estado del listado, nunca resultados: los filtros
@@ -18,7 +18,7 @@ import { parseFilterModel, serializeFilterModel, type FilterModel } from './crm-
 import { parseCustomSort } from './crm-list-sort';
 import { serializeQuickFilters } from './crm-quick-filters';
 
-export const VIEW_ENTITIES = ['contacts', 'companies', 'deals', 'tasks'] as const;
+export const VIEW_ENTITIES = ['contacts', 'companies', 'deals', 'tasks', 'meetings', 'calls', 'tickets'] as const;
 export type ViewEntity = (typeof VIEW_ENTITIES)[number];
 
 export function isViewEntity(v: unknown): v is ViewEntity {
@@ -44,8 +44,15 @@ export const VIEW_STATE_KEYS: Record<ViewEntity, readonly string[]> = {
   contacts: ['q', 'lifecycle', 'leadStatus', 'source', 'owner', 'tag', 'createdFrom', 'createdTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
   companies: ['q', 'industry', 'lifecycle', 'owner', 'tag', 'createdFrom', 'createdTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
   deals: ['q', 'stageId', 'priority', 'source', 'owner', 'tag', 'stalled', 'createdFrom', 'createdTo', 'closeFrom', 'closeTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
-  // Tareas (A3): vencimiento, tipo, prioridad, owner, cola, proyecto, texto y orden (lib/crm-tasks-shared.ts).
-  tasks: ['bucket', 'type', 'priority', 'owner', 'queue', 'project', 'q', 'sort', 'cols', 'freeze'],
+  // Tareas (A3): vencimiento, tipo, prioridad, estado, owner, cola, proyecto, texto y orden (lib/crm-tasks-shared.ts).
+  tasks: ['bucket', 'type', 'priority', 'status', 'owner', 'queue', 'project', 'q', 'sort', 'cols', 'freeze'],
+  // Reuniones: fechas, owner, resultado, texto, orden y columnas (lib/crm-meetings-shared.ts). La lista o el calendario no son de la vista.
+  meetings: ['range', 'owner', 'outcome', 'q', 'sort', 'cols', 'freeze'],
+  // Llamadas: fechas, owner, resultado, dirección, canal, texto, orden y columnas (lib/crm-calls-index-shared.ts).
+  calls: ['range', 'owner', 'outcome', 'direction', 'channel', 'q', 'sort', 'cols', 'freeze'],
+  // Tickets: texto, pipeline, estado (abierto o cerrado), etapa, prioridad, owner (`me` = quien mira), lista estática, orden y
+  // columnas (lib/crm-tickets.ts). La tabla o el tablero no son de la vista.
+  tickets: ['q', 'pipeline', 'status', 'stage', 'priority', 'owner', 'list', 'sort', 'cols', 'freeze'],
 };
 
 const CUSTOM_KEY = /^custom_([A-Za-z0-9_-]{1,100})$/;
@@ -93,6 +100,27 @@ export const DEFAULT_VIEWS: Record<ViewEntity, readonly DefaultView[]> = {
     { key: 'overdue', labelKey: 'overdueTasks', query: { bucket: 'overdue' } },
     { key: 'upcoming', labelKey: 'upcomingTasks', query: { bucket: 'upcoming' } },
     { key: 'done', labelKey: 'completedTasks', query: { bucket: 'done' } },
+  ],
+  // Las pestañas de fechas del índice de Reuniones: las próximas primero (como HubSpot).
+  meetings: [
+    { key: 'upcoming', labelKey: 'upcomingMeetings', query: {} },
+    { key: 'today', labelKey: 'meetingsToday', query: { range: 'today' } },
+    { key: 'week', labelKey: 'meetingsThisWeek', query: { range: 'week' } },
+    { key: 'past', labelKey: 'pastMeetings', query: { range: 'past' } },
+    { key: 'all', labelKey: 'allMeetings', query: { range: 'all' } },
+  ],
+  // Las vistas por defecto del índice de Llamadas de HubSpot (todas y las mías), más hoy y esta semana.
+  calls: [
+    { key: 'all', labelKey: 'allCalls', query: {} },
+    { key: 'mine', labelKey: 'myCalls', query: { owner: 'me' } },
+    { key: 'today', labelKey: 'callsToday', query: { range: 'today' } },
+    { key: 'week', labelKey: 'callsThisWeek', query: { range: 'week' } },
+  ],
+  // Las vistas por defecto del índice de Tickets de HubSpot: todos, mis tickets abiertos y los abiertos.
+  tickets: [
+    { key: 'all', labelKey: 'allTickets', query: {} },
+    { key: 'mine', labelKey: 'myOpenTickets', query: { owner: 'me', status: 'open' } },
+    { key: 'open', labelKey: 'openTickets', query: { status: 'open' } },
   ],
 };
 
@@ -233,6 +261,50 @@ export function serializeWidths(widths: Readonly<Record<string, number>>): strin
     if (parts.length >= MAX_COLUMNS) break;
   }
   return parts.join(',');
+}
+
+// ---------- Columnas elegidas en este navegador ----------
+
+/**
+ * Lo que la persona eligió en "Editar columnas" sin una vista guardada activa
+ * (orden, primera fija y anchos). Vive en localStorage y, copiado, en una
+ * cookie con el mismo nombre que la clave, para que el server dibuje la tabla
+ * ya con esas columnas y no con las de siempre hasta que monta el navegador.
+ */
+export interface BrowserColumns {
+  order: string[] | null;
+  freeze: boolean | null;
+  widths: string | null;
+}
+
+export const NO_BROWSER_COLUMNS: BrowserColumns = { order: null, freeze: null, widths: null };
+
+/** Valor de la cookie (sin codificar): `c` columnas, `f` "1"/"0", `w` anchos. */
+export function serializeBrowserColumns(v: BrowserColumns): string {
+  const out: Record<string, string> = {};
+  if (v.order?.length) out.c = serializeColumns(v.order);
+  if (v.freeze !== null) out.f = v.freeze ? '1' : '0';
+  if (v.widths !== null) out.w = serializeWidths(parseWidths(v.widths));
+  return JSON.stringify(out);
+}
+
+/** Lee la cookie: lo que no tiene forma de columnas o anchos se descarta. */
+export function parseBrowserColumns(raw: string | null | undefined): BrowserColumns {
+  if (!raw) return NO_BROWSER_COLUMNS;
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return NO_BROWSER_COLUMNS;
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return NO_BROWSER_COLUMNS;
+  const { c, f, w } = v as Record<string, unknown>;
+  const order = typeof c === 'string' ? parseColumns(c) : [];
+  return {
+    order: order.length ? order : null,
+    freeze: f === '1' ? true : f === '0' ? false : null,
+    widths: typeof w === 'string' ? serializeWidths(parseWidths(w)) : null,
+  };
 }
 
 /**

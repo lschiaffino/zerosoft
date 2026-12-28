@@ -255,6 +255,12 @@ describe('CRM: @menciones', () => {
       await notifyActivityMentions({ activity: { ...note, type: 'call' }, actor: { id: owner.id, name: null, email: owner.email }, people: team }),
     ).toEqual([]);
     expect(activityHref({ ...note, type: 'task' })).toBe(`/app/crm/tasks/${note.id}`);
+    // Una nota de un ticket o de un lead lleva a su ficha (antes caía en la lista de tareas).
+    const loose = { id: 'n1', type: 'note' as const, contact_id: null, company_id: null, deal_id: null };
+    expect(activityHref({ ...loose, ticket_id: 'tk1' })).toBe('/app/crm/tickets/tk1');
+    expect(activityHref({ ...loose, lead_id: 'ld1' })).toBe('/app/crm/leads/ld1');
+    expect(activityHref({ ...loose, ticket_id: 'tk1', contact_id: 'c1' })).toBe('/app/crm/contacts/c1');
+    expect(activityHref(loose)).toBe('/app/crm/tasks');
   });
 
   it('no avisa a quien no puede ver el registro', async () => {

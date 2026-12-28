@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { aiGenerateObject, aiGenerateText } from '../ai';
 import { criteriaFor } from './methodology';
 import { findMentions, transcriptLines } from './metrics';
+import { followUpLang, MAX_BODY, MAX_SUBJECT, plainFollowUp, type FollowUpStyle } from './followup';
 import { CallsError, economyAnalysisModel, nowIso, type CallAnalysis, type CallsSettings, type Speaker, type Utterance } from './types';
 
 export function callsAiFake(): boolean {
@@ -219,4 +220,67 @@ export async function askAcross(opts: { ws: string; question: string; calls: Acr
     timeoutMs: 60_000,
   });
   return res.text.trim();
+}
+
+// ---------- Email de seguimiento ----------
+
+const followUpSchema = z.object({ subject: z.string(), body: z.string() });
+
+/**
+ * Borrador del email de seguimiento para el cliente: sale de la transcripción
+ * y del análisis, en el idioma de la llamada. No se guarda ni se manda: quien
+ * grabó lo edita y lo manda desde su correo.
+ */
+export async function draftFollowUp(opts: {
+  ws: string;
+  title: string;
+  utterances: Utterance[];
+  speakers: Speaker[];
+  analysis: Pick<CallAnalysis, 'summary' | 'nextSteps'> | null;
+  recipientNames: string[];
+  senderName: string;
+  shareUrl: string | null;
+  style: FollowUpStyle;
+  language: string;
+  costTier: CallsSettings['costTier'];
+}): Promise<{ subject: string; body: string }> {
+  if (!opts.utterances.length) throw new CallsError('empty_transcript', 422);
+  const lang = followUpLang(opts.language);
+  if (callsAiFake()) {
+    return plainFollowUp({
+      title: opts.title,
+      analysis: opts.analysis,
+      firstLines: opts.utterances.slice(0, 2).map((u) => u.t),
+      recipientNames: opts.recipientNames,
+      senderName: opts.senderName,
+      shareUrl: opts.shareUrl,
+      style: opts.style,
+      lang,
+    });
+  }
+  const recap = opts.analysis
+    ? `Summary: ${opts.analysis.summary}\nNext steps:\n${opts.analysis.nextSteps.map((n) => `- ${n.text}${n.owner ? ` (owner: ${n.owner})` : ''}${n.due ? ` (due: ${n.due})` : ''}`).join('\n') || '(none)'}`
+    : '(no analysis)';
+  const res = await aiGenerateObject({
+    workspaceId: opts.ws,
+    feature: 'calls_followup',
+    instructions: [
+      'You write the follow-up email a salesperson sends to the customer after a recorded call.',
+      'Work only from the transcript and the recap. Never invent prices, dates, names or commitments that are not there.',
+      `Write in ${LANG[lang]}. Plain text, no markdown, no placeholders in brackets.`,
+      opts.style === 'short'
+        ? 'Style: short. 3 to 5 sentences: thank them, the one or two key points, the next step with its date if one was said.'
+        : 'Style: full recap. Thank them, recap what the customer needs and what was discussed in a short paragraph, then the next steps as a "- " list with owners and dates when said.',
+      `Greet ${opts.recipientNames.length === 1 ? opts.recipientNames[0] : 'the customer'} by first name when you know it. Sign as ${opts.senderName || 'the salesperson'}.`,
+      opts.shareUrl ? `Include this link to the recording on its own line: ${opts.shareUrl}` : 'Do not mention a recording link.',
+      'subject: short and specific to the call, without "Re:".',
+    ].join('\n'),
+    prompt: `Call title: ${opts.title || '(none)'}\n\n${recap}\n\nTranscript:\n${transcriptForModel(opts.utterances, opts.speakers)}`,
+    schema: followUpSchema,
+    schemaName: 'call_followup_email',
+    model: opts.costTier === 'economy' ? economyAnalysisModel() : null,
+    maxOutputTokens: 1500,
+    timeoutMs: 60_000,
+  });
+  return { subject: res.object.subject.trim().slice(0, MAX_SUBJECT), body: res.object.body.trim().slice(0, MAX_BODY) };
 }

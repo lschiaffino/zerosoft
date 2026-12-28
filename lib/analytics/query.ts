@@ -15,6 +15,7 @@ import {
   bucketSql,
   computeFunnel,
   computePaths,
+  pathsDrillPeople,
   computeRetention,
   periodSql,
   periodStartLocal,
@@ -32,10 +33,11 @@ import { fromLocal, offsetMsAt, projectTz, tzShiftSql } from './tz';
 import { checkSql, SQL_MAX_ROWS, wrapSql } from './sql-safe';
 import { runReadOnly, SqlRunError } from './sql-run';
 import { getCohort, loadActions, type ActionMap } from './records';
-import { channelSql, referrerSql, webFiltersSql } from './web-core';
+import { activeHoursGrid, channelSql, conversionRate, outboundSql, referrerSql, webColumnSql, webFiltersSql, type ActiveHourRow } from './web-core';
+import { WEB_SOURCE_FILTER_KEYS, type WebFilter } from './more-types';
 import { groupPropText } from './sql-build';
 import type { ProjectRow } from './projects';
-import { ACTION_PREFIX, funnelWindowMs, PROPERTY_MATHS } from './types';
+import { ACTION_PREFIX, funnelWindowMs, PROPERTY_MATHS, TREND_DRILL_BLOCKED } from './types';
 import { pathWindow } from './funnel-core';
 import { activeInWindow, isWeekend, rolling } from './trend-core';
 import type {
@@ -85,11 +87,17 @@ export class QueryError extends Error {
 const offAt = (p: ProjectRow, at: number) => offsetMsAt(projectTz(p), at);
 const shiftFor = (p: ProjectRow, range: { from: number; to: number }, col = 'e.ts') => tzShiftSql(projectTz(p), range.from, range.to, col);
 
-async function cohortFrag(project: ProjectRow, cohortId: string | null | undefined, now: number): Promise<Frag | null> {
+/**
+ * Condición de cohorte de un insight: la gente de la cohorte o, con `negate`,
+ * todos menos ella. El NOT va sobre COALESCE para que un NULL en la subconsulta
+ * no deje afuera a todos, y los eventos sin persona cuentan como fuera de la cohorte.
+ */
+export async function cohortFrag(project: ProjectRow, cohortId: string | null | undefined, now: number, negate?: boolean | null): Promise<Frag | null> {
   if (!cohortId) return null;
   const c = await getCohort(project.id, cohortId);
   if (!c) throw new QueryError('cohort_not_found');
   const sub = cohortSql(project.id, c.definition, now, c.id);
+  if (negate) return { sql: `NOT COALESCE(${PERSON_KEY} IN (${sub.sql}), 0)`, args: sub.args };
   return { sql: `${PERSON_KEY} IN (${sub.sql})`, args: sub.args };
 }
 
@@ -438,14 +446,14 @@ function seriesExtra(project: ProjectRow, s: TrendsQuery['series'][number], filt
   return andFrag(match, first);
 }
 
-async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: number; to: number }, now: number, bins: BinCache = new Map()): Promise<{ buckets: string[]; series: Array<{ label: string; breakdownValue: string | null; data: number[]; total: number; latest?: boolean }>; usedRollup: boolean }> {
+async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: number; to: number }, now: number, bins: BinCache = new Map()): Promise<{ buckets: string[]; series: Array<{ label: string; index?: number; breakdownValue: string | null; data: number[]; total: number; latest?: boolean }>; usedRollup: boolean }> {
   // Por cohorte: una corrida por cada una, con su nombre como valor.
   if (q.breakdownCohorts?.length) {
     const runs = [];
     for (const id of q.breakdownCohorts) {
       const c = await getCohort(project.id, id);
       if (!c) throw new QueryError('cohort_not_found');
-      const r = await trendOnce(project, { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id }, range, now, bins);
+      const r = await trendOnce(project, { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id, cohortNegate: false }, range, now, bins);
       runs.push(...r.series.map((x) => ({ ...x, breakdownValue: c.name })));
     }
     return { buckets: bucketList(range.from, range.to, q.interval, projectTz(project)), series: runs, usedRollup: false };
@@ -455,10 +463,10 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
   const tz = projectTz(project);
   const buckets = bucketList(range.from, range.to, q.interval, tz);
   const hideWeekends = q.interval === 'day' && Boolean(q.options?.hideWeekends);
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const actions = await loadActions(project.id, q.series.flatMap((s) => [s.event, ...(s.orEvents ?? [])]));
   let usedRollup = false;
-  const out: Array<{ label: string; breakdownValue: string | null; data: number[]; total: number; latest?: boolean }> = [];
+  const out: Array<{ label: string; index?: number; breakdownValue: string | null; data: number[]; total: number; latest?: boolean }> = [];
   for (const [seriesIndex, s] of q.series.entries()) {
     const filters = [...internalFilters(project, q.excludeInternal), ...q.filters, ...s.filters];
     const label = seriesLabel(s.event, s, actions);
@@ -467,7 +475,7 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
       const data = await trendFromRollup(project, s.event, s.math, q.interval, range, buckets);
       if (data) {
         usedRollup = true;
-        out.push({ label, breakdownValue: null, data, total: data.reduce((a, b) => a + b, 0) });
+        out.push({ label, index: seriesIndex, breakdownValue: null, data, total: data.reduce((a, b) => a + b, 0) });
         continue;
       }
     }
@@ -482,15 +490,15 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
     const where = hideWeekends ? andFrag(base, { sql: `CAST(strftime('%w', (e.ts + CAST(? AS INTEGER)${shift}) / 1000, 'unixepoch') AS INTEGER) NOT IN (0, 6)`, args: [off] }) : base;
     const bd = await trendBreakdownFrag(q, where, joins, seriesIndex, bins);
     if (isActive) {
-      for (const b of await activeSeries(project, s, q, extra, filters, cohort, actions, joins, buckets, range, bd)) out.push({ label, breakdownValue: b.value, data: b.data, total: b.total, latest: true });
+      for (const b of await activeSeries(project, s, q, extra, filters, cohort, actions, joins, buckets, range, bd)) out.push({ label, index: seriesIndex, breakdownValue: b.value, data: b.data, total: b.total, latest: true });
       continue;
     }
     if (isPerUser) {
-      for (const b of await perUserSeries(project, s, q, where, joins, buckets, range, bd)) out.push({ label, breakdownValue: b.value, data: b.data, total: b.total });
+      for (const b of await perUserSeries(project, s, q, where, joins, buckets, range, bd)) out.push({ label, index: seriesIndex, breakdownValue: b.value, data: b.data, total: b.total });
       continue;
     }
     if (PERCENTILE_OF[s.math] !== undefined) {
-      for (const b of await percentileSeries(project, s, q, where, joins, buckets, range, bd)) out.push({ label, breakdownValue: b.value, data: b.data, total: b.total });
+      for (const b of await percentileSeries(project, s, q, where, joins, buckets, range, bd)) out.push({ label, index: seriesIndex, breakdownValue: b.value, data: b.data, total: b.total });
       continue;
     }
     const agg = aggSql(s);
@@ -511,7 +519,7 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
             ),
           );
       for (const b of breakdownSeries(rows.map((r) => ({ ...r, count: round2(Number(r.count ?? 0)) })), buckets, q.breakdownLimit ?? 25, summable)) {
-        out.push({ label, breakdownValue: b.value, data: b.data, total: exact ? (exact.get(b.value) ?? 0) : round2(b.total) });
+        out.push({ label, index: seriesIndex, breakdownValue: b.value, data: b.data, total: exact ? (exact.get(b.value) ?? 0) : round2(b.total) });
       }
     } else {
       const rows = (await all(`SELECT ${bucketSql(q.interval, 'e.ts', shift)} AS bucket, ${agg.sql} AS count FROM analytics_events e ${joins} WHERE ${where.sql} GROUP BY 1`, [
@@ -528,7 +536,7 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
           .get(...agg.args, ...where.args)) as { n: number | null } | undefined;
         total = round2(Number(t?.n ?? 0));
       }
-      out.push({ label, breakdownValue: null, data, total });
+      out.push({ label, index: seriesIndex, breakdownValue: null, data, total });
     }
   }
   return { buckets, series: sortBinned(q, out), usedRollup };
@@ -567,7 +575,68 @@ async function trendsFor(project: ProjectRow, q: TrendsQuery, range: { from: num
   return { buckets: cur.buckets, series, usedRollup: cur.usedRollup };
 }
 
+/** Tope de personas que devuelve el detalle de un punto (el que acepta la lista de personas por ids). */
+export const TREND_DRILL_CAP = 200;
+
+/**
+ * Quiénes están detrás de un punto de una tendencia: las mismas condiciones
+ * que la serie (eventos, filtros, cohorte, apertura, sin fines de semana),
+ * acotadas a una cubeta (o a todo el rango) y a un valor de la apertura. Los
+ * de más eventos primero, hasta TREND_DRILL_CAP.
+ */
+async function trendDrill(project: ProjectRow, query: TrendsQuery, now: number): Promise<string[]> {
+  const d = query.drill!;
+  const s = query.series[d.series];
+  if (!s) throw new QueryError('invalid_drill');
+  if (TREND_DRILL_BLOCKED.includes(s.math)) throw new QueryError('drill_unsupported');
+  if (d.value === '$other') throw new QueryError('drill_unsupported');
+  let q = query;
+  let value = d.value;
+  // Por cohorte: el valor es el nombre de la cohorte, que pasa a ser el filtro de cohorte.
+  if (q.breakdownCohorts?.length) {
+    let id: string | null = null;
+    for (const cid of q.breakdownCohorts) {
+      const c = await getCohort(project.id, cid);
+      if (c && c.name === value) {
+        id = c.id;
+        break;
+      }
+    }
+    if (!id) throw new QueryError('cohort_not_found');
+    q = { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id, cohortNegate: false };
+    value = undefined;
+  }
+  const range = resolveRange(q.dateRange, now, projectTz(project));
+  const off = offAt(project, range.from);
+  const shift = shiftFor(project, range);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
+  const actions = await loadActions(project.id, [s.event, ...(s.orEvents ?? [])]);
+  const filters = [...internalFilters(project, q.excludeInternal), ...q.filters, ...s.filters];
+  const withPerson = needsPerson(filters) || q.breakdown?.type === 'person' || Boolean(q.breakdownsMore?.some((b) => b.type === 'person'));
+  const joins = personJoins(withPerson);
+  const extra = seriesExtra(project, s, filters, actions);
+  let where = extra ? andFrag(whereFor(project, range, null, filters, cohort, actions), extra) : whereFor(project, range, s.event, filters, cohort, actions);
+  if (q.interval === 'day' && q.options?.hideWeekends) {
+    where = andFrag(where, { sql: `CAST(strftime('%w', (e.ts + CAST(? AS INTEGER)${shift}) / 1000, 'unixepoch') AS INTEGER) NOT IN (0, 6)`, args: [off] });
+  }
+  // La apertura se arma con el mismo WHERE que el resultado, así los rangos numéricos coinciden.
+  const bd = await trendBreakdownFrag(q, where, joins, d.series, new Map());
+  if (bd && value !== undefined && value !== null) {
+    where = andFrag(where, value === '(none)' ? { sql: `(${bd.sql}) IS NULL`, args: bd.args } : { sql: `(${bd.sql}) = ?`, args: [...bd.args, value] });
+  }
+  if (d.bucket !== null) where = andFrag(where, { sql: `${bucketSql(q.interval, 'e.ts', shift)} = ?`, args: [off, d.bucket] });
+  const rows = (await all(`SELECT ${PERSON_KEY} AS person, COUNT(*) AS n FROM analytics_events e ${joins} WHERE ${where.sql} GROUP BY 1 ORDER BY n DESC, person LIMIT ?`, [
+    ...where.args,
+    TREND_DRILL_CAP,
+  ])) as Array<{ person: string }>;
+  return rows.map((r) => String(r.person));
+}
+
 export async function runTrends(project: ProjectRow, q: TrendsQuery, now = Date.now()): Promise<TrendsResult> {
+  if (q.drill) {
+    // Solo la lista: el gráfico ya está en pantalla.
+    return { kind: 'trends', buckets: [], series: [], usedRollup: false, options: q.options ?? null, drillPersons: await trendDrill(project, q, now) };
+  }
   const tz = projectTz(project);
   const range = resolveRange(q.dateRange, now, tz);
   const bins: BinCache = new Map();
@@ -606,7 +675,7 @@ export async function runTrends(project: ProjectRow, q: TrendsQuery, now = Date.
 
 /** Filas de un embudo (persona, sesión o grupo, ts, qué pasos y exclusiones cumple). La fecha rige en todos los pasos. */
 async function funnelRows(project: ProjectRow, q: FunnelQuery, range: { from: number; to: number }, now: number): Promise<{ list: FunnelRow[]; truncated: boolean; actions: ActionMap; exclusions: Array<{ fromStep: number; toStep: number }> }> {
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const stepEvents = q.steps.map((s) => [s.event, ...(s.orEvents ?? [])]);
   const allStepEvents = new Set(stepEvents.flat());
   const n = q.steps.length;
@@ -787,7 +856,7 @@ export async function runStickiness(project: ProjectRow, q: StickinessQuery, now
   const tz = projectTz(project);
   const range = resolveRange(q.dateRange, now, tz);
   const intervals = Math.max(bucketList(range.from, range.to, q.interval, tz).length, 1);
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const actions = await loadActions(project.id, q.series.map((s) => s.event));
   let truncated = false;
   const series: StickinessResult['series'] = [];
@@ -815,7 +884,7 @@ export async function runLifecycle(project: ProjectRow, q: LifecycleQuery, now =
   const before = bucketBefore(range.from, q.interval, tz);
   const off = offAt(project, before);
   const buckets = bucketList(before, range.to, q.interval, tz);
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const actions = await loadActions(project.id, [q.event]);
   const filters = [...internalFilters(project, q.excludeInternal), ...q.filters, ...q.eventFilters];
   const joins = personJoins(needsPerson(filters));
@@ -845,7 +914,7 @@ export async function runRetention(project: ProjectRow, q: RetentionQuery, now =
   const from = fromLocal(periodStartLocal(firstPeriod, q.period), tz);
   const off = offAt(project, from);
   const shift = shiftFor(project, { from, to: now });
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const filters = [...internalFilters(project, q.excludeInternal), ...q.filters];
   const actions = await loadActions(project.id, [q.startEvent, q.returnEvent]);
   const withPerson = needsPerson(filters) || q.breakdown?.type === 'person';
@@ -931,12 +1000,14 @@ export async function runPaths(project: ProjectRow, q: PathsQuery, now = Date.no
       if (w) windows.set(person, w);
     }
   }
-  const owner = f ? `, ${PERSON_KEY} AS person` : '';
-  const ownerJoin = f ? personJoins(false) : '';
+  // La persona de cada fila: para quedarse con la gente del embudo o para el drill.
+  const withPerson = Boolean(f || q.drill);
+  const owner = withPerson ? `, ${PERSON_KEY} AS person` : '';
+  const ownerJoin = withPerson ? personJoins(false) : '';
   const rows = (await all(
     source === 'all'
       ? `SELECT e.session_id AS session, e.pathname AS path, e.event AS event, e.ts AS ts${owner} FROM analytics_events e ${ownerJoin}
-         WHERE e.project_id = ? AND e.event NOT IN ('$autocapture', '$identify', '$set', '$groupidentify', '$create_alias', '$pageleave', '$feature_flag_called', '$web_vitals') AND e.ts >= ? AND e.ts <= ? AND e.session_id IS NOT NULL
+         WHERE e.project_id = ? AND e.event NOT IN ('$autocapture', '$rageclick', '$identify', '$set', '$groupidentify', '$create_alias', '$pageleave', '$feature_flag_called', '$web_vitals') AND e.ts >= ? AND e.ts <= ? AND e.session_id IS NOT NULL
          ORDER BY e.ts LIMIT ?`
       : `SELECT e.session_id AS session, e.pathname AS path, e.event AS event, e.ts AS ts${owner} FROM analytics_events e ${ownerJoin}
          WHERE e.project_id = ? AND e.event = '$pageview' AND e.ts >= ? AND e.ts <= ? AND e.session_id IS NOT NULL AND e.pathname IS NOT NULL
@@ -953,10 +1024,20 @@ export async function runPaths(project: ProjectRow, q: PathsQuery, now = Date.no
   const clean = pathCleaner({ groups: q.groups, exclude: q.exclude });
   const nodes = kept.map((x) => {
     const raw = String(x.event) === '$pageview' ? String(x.path ?? '') : String(x.event);
-    return { session: String(x.session), path: clean(q.collapseIds && String(x.event) === '$pageview' ? collapsePath(raw) : raw), ts: Number(x.ts) };
+    return {
+      session: String(x.session),
+      path: clean(q.collapseIds && String(x.event) === '$pageview' ? collapsePath(raw) : raw),
+      ts: Number(x.ts),
+      person: x.person == null ? null : String(x.person),
+    };
   });
+  const usable = nodes.filter((n): n is { session: string; path: string; ts: number; person: string | null } => Boolean(n.path));
+  if (q.drill) {
+    const drillPersons = pathsDrillPeople(usable, q.steps, q.startPath || null, q.endPath || null, q.drill);
+    return { kind: 'paths', links: [], topPaths: [], sessions: 0, truncated, drillPersons };
+  }
   const r = computePaths(
-    nodes.filter((n): n is { session: string; path: string; ts: number } => Boolean(n.path)),
+    usable,
     q.steps,
     q.startPath || null,
     30,
@@ -1034,6 +1115,9 @@ export async function runInsight(project: ProjectRow, q: InsightQuery, now = Dat
 
 type Top = Array<{ key: string; visitors: number; views: number }>;
 
+/** Tope del tiempo en una página: lo que dura una visita sin actividad (una pestaña olvidada no suma horas). */
+export const TIME_ON_PAGE_CAP_MS = 30 * 60_000;
+
 export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now()): Promise<WebResult> {
   const tz = projectTz(project);
   const range = resolveRange(q.dateRange, now, tz);
@@ -1042,7 +1126,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
   const interval = range.to - range.from <= 2 * DAY ? 'hour' : 'day';
   const buckets = bucketList(range.from, range.to, interval, tz);
   // Los filtros de fuente valen por visita: la fuente siempre es la de su primera página, aunque esté antes del rango.
-  const isSource = (f: { key: string }) => f.key === 'referrer' || f.key === 'utm' || f.key === 'channel';
+  const isSource = (f: WebFilter) => WEB_SOURCE_FILTER_KEYS.includes(f.key);
   const filter = webFiltersSql((q.filters ?? []).filter((f) => !isSource(f)));
   const sources = (q.filters ?? []).filter(isSource);
   const srcE = webFiltersSql(sources, 'e');
@@ -1056,7 +1140,8 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
          ) w ON a.session_id = w.sid AND a.ts = w.t
          WHERE a.project_id = ? AND a.event = '$pageview' AND ${srcA.sql}) END)`
     : '';
-  const pv = `e.project_id = ? AND e.event = '$pageview' AND e.ts >= ? AND e.ts <= ?${filter.sql ? ` AND ${filter.sql}` : ''}${sourceSql}`;
+  const where = (event: string) => `e.project_id = ? AND e.event = '${event}' AND e.ts >= ? AND e.ts <= ?${filter.sql ? ` AND ${filter.sql}` : ''}${sourceSql}`;
+  const pv = where('$pageview');
   const pvArgs = (r: { from: number; to: number }): Arg[] => [
     project.id,
     r.from,
@@ -1098,6 +1183,14 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       pvArgs(range),
     ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
 
+  /** Primera o última página de cada visita, de analytics_sessions (como entry y end paths de PostHog). */
+  const sessionPaths = (col: 'entry_path' | 'exit_path'): Promise<Top> =>
+    all(
+      `SELECT COALESCE(${col}, '(none)') AS key, COUNT(DISTINCT COALESCE((SELECT m.person_id FROM analytics_person_ids m WHERE m.project_id = analytics_sessions.project_id AND m.distinct_id = analytics_sessions.distinct_id), distinct_id)) AS visitors, COUNT(*) AS views FROM analytics_sessions
+       WHERE project_id = ? AND started_at >= ? AND started_at <= ? AND pageviews > 0${sessionFilter(range).sql} GROUP BY 1 ORDER BY visitors DESC, views DESC LIMIT 10`,
+      [project.id, range.from, range.to, ...sessionFilter(range).args],
+    ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
+
   /**
    * De dónde vino cada visita: lo dice el primer pageview de la sesión. Lo que se navega adentro
    * del sitio no suma otra fuente. Los pageviews sin sesión (de un servidor) cuentan solos.
@@ -1116,7 +1209,66 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       [...pvArgs(range), project.id, project.id, ...pvArgs(range)],
     ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
 
-  const [cur, before, chart, pages, entries, referrers, utmSources, countries, devices, browsers, os, hosts, channels] = await Promise.all([
+  /**
+   * Objetivo de conversión (conversion goals de PostHog): eventos del objetivo en el rango y quiénes
+   * lo hicieron. Con filtros solo cuentan los de visitas que los cumplen. La tasa es la parte de los
+   * visitantes del período que además lo hizo, así que nunca pasa de 1 aunque el evento venga de un servidor.
+   */
+  const goalActions = q.goal ? await loadActions(project.id, [q.goal]) : null;
+  const goalMatch = q.goal ? eventMatch(q.goal, goalActions ?? undefined) : null;
+  const goalStats = async (r: { from: number; to: number }, visitors: number) => {
+    if (!goalMatch) return null;
+    const scoped = filter.sql || sources.length;
+    const scope: Frag = scoped ? { sql: ` AND e.session_id IN (SELECT e.session_id FROM analytics_events e WHERE ${pv} AND e.session_id IS NOT NULL)`, args: pvArgs(r) } : { sql: '', args: [] };
+    const row = (await getDb()
+      .prepare(
+        `SELECT COUNT(*) AS conversions, COUNT(DISTINCT ${PERSON_KEY}) AS people,
+           COUNT(DISTINCT CASE WHEN ${PERSON_KEY} IN (SELECT ${PERSON_KEY} FROM analytics_events e ${join} WHERE ${pv}) THEN ${PERSON_KEY} END) AS converted
+         FROM analytics_events e ${join} WHERE e.project_id = ? AND e.ts >= ? AND e.ts <= ? AND ${goalMatch.sql}${scope.sql}`,
+      )
+      .get(...pvArgs(r), project.id, r.from, r.to, ...goalMatch.args, ...scope.args)) as { conversions: number; people: number; converted: number } | undefined;
+    return {
+      conversions: Number(row?.conversions ?? 0),
+      uniqueConversions: Number(row?.people ?? 0),
+      conversionRate: conversionRate(Number(row?.converted ?? 0), visitors),
+    };
+  };
+
+  /**
+   * Tiempo promedio en cada página (average time on page de PostHog): de un pageview al siguiente de la
+   * misma visita, con tope en TIME_ON_PAGE_CAP_MS. La última página de una visita no tiene siguiente y no
+   * cuenta. Solo para las páginas de la tabla; con filtros, las visitas que los cumplen.
+   */
+  const averageTimeOnPage = async (paths: string[]): Promise<Record<string, number>> => {
+    const known = paths.filter((p) => p !== '(none)');
+    if (!known.length) return {};
+    const rows = await all(
+      `SELECT path, AVG(MIN(next - ts, ${TIME_ON_PAGE_CAP_MS})) AS avg FROM (
+         SELECT e.pathname AS path, e.ts AS ts, LEAD(e.ts) OVER (PARTITION BY e.session_id ORDER BY e.ts, e.id) AS next FROM analytics_events e
+         WHERE e.project_id = ? AND e.event = '$pageview' AND e.session_id IN (SELECT e.session_id FROM analytics_events e WHERE ${pv} AND e.session_id IS NOT NULL)
+       ) WHERE next IS NOT NULL AND ts >= ? AND ts <= ? AND path IN (${known.map(() => '?').join(',')}) GROUP BY path`,
+      [project.id, ...pvArgs(range), range.from, range.to, ...known],
+    );
+    return Object.fromEntries(rows.map((r) => [String(r.path), Math.round(Number(r.avg) / 1000)]));
+  };
+
+  /**
+   * Clics salientes (outbound clicks de PostHog): clics del autocapture en un link a otro dominio.
+   * Los filtros valen como en el resto: la página del clic y la fuente de su visita.
+   */
+  const outbound = (): Promise<Top> =>
+    all(
+      `SELECT url AS key, COUNT(DISTINCT person) AS visitors, COUNT(*) AS views FROM (${outboundSql(
+        `SELECT json_extract(e.properties, '$."$el_href"') AS href, e.host AS site, ${PERSON_KEY} AS person FROM analytics_events e ${join}
+         WHERE ${where('$autocapture')} AND json_extract(e.properties, '$."$event_type"') = 'click' AND json_extract(e.properties, '$."$el_href"') IS NOT NULL`,
+      )}) WHERE outbound = 1 GROUP BY 1 ORDER BY visitors DESC, views DESC, key LIMIT 10`,
+      pvArgs(range),
+    ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
+
+  // Horas activas: día y hora locales del proyecto (con el cambio de hora dentro del rango, como el gráfico).
+  const local = `((e.ts + CAST(? AS INTEGER)${shiftFor(project, range)}) / 1000)`;
+
+  const [cur, before, chart, pages, entries, exits, referrers, utmSources, countries, devices, browsers, os, hosts, channels, utmMediums, utmCampaigns, utmContents, utmTerms, hours, outboundClicks] = await Promise.all([
     stats(range),
     q.compare ? stats(prev) : Promise.resolve(null),
     all(
@@ -1125,11 +1277,8 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       [off, ...pvArgs(range)],
     ),
     top('e.pathname'),
-    all(
-      `SELECT COALESCE(entry_path, '(none)') AS key, COUNT(DISTINCT COALESCE((SELECT m.person_id FROM analytics_person_ids m WHERE m.project_id = analytics_sessions.project_id AND m.distinct_id = analytics_sessions.distinct_id), distinct_id)) AS visitors, COUNT(*) AS views FROM analytics_sessions
-       WHERE project_id = ? AND started_at >= ? AND started_at <= ? AND pageviews > 0${sessionFilter(range).sql} GROUP BY 1 ORDER BY visitors DESC LIMIT 10`,
-      [project.id, range.from, range.to, ...sessionFilter(range).args],
-    ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) }))),
+    sessionPaths('entry_path'),
+    sessionPaths('exit_path'),
     topEntry(referrerSql('e')),
     topEntry('e.utm_source'),
     top('e.country'),
@@ -1138,7 +1287,20 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     top('e.os'),
     top('e.host'),
     topEntry(channelSql('e')),
+    topEntry(webColumnSql('utm_medium')),
+    topEntry(webColumnSql('utm_campaign')),
+    topEntry(webColumnSql('utm_content')),
+    topEntry(webColumnSql('utm_term')),
+    all(
+      `SELECT CAST(strftime('%w', ${local}, 'unixepoch') AS INTEGER) AS dow, CAST(strftime('%H', ${local}, 'unixepoch') AS INTEGER) AS hour,
+         COUNT(DISTINCT ${PERSON_KEY}) AS visitors, COUNT(*) AS views FROM analytics_events e ${join} WHERE ${pv} GROUP BY 1, 2`,
+      [off, off, ...pvArgs(range)],
+    ),
+    outbound(),
   ]);
+  const [goalCur, goalBefore, timeOnPage] = await Promise.all([goalStats(range, cur.visitors), before ? goalStats(prev, before.visitors) : Promise.resolve(null), averageTimeOnPage(pages.map((p) => p.key))]);
+  const goalStat = (k: 'conversions' | 'uniqueConversions' | 'conversionRate') => ({ value: goalCur ? goalCur[k] : 0, previous: goalBefore ? goalBefore[k] : null });
+  const withUtm = (rows: Top) => rows.filter((u) => u.key !== '(none)');
   // Sin pageviews en el período: ¿el proyecto recibió alguno alguna vez? Cambia lo que se le dice a la persona.
   const hasPageviews =
     cur.pageviews > 0 ||
@@ -1157,16 +1319,35 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       avgDurationSec: stat('avgDurationSec'),
     },
     pages,
+    timeOnPage,
     entries,
+    exits,
+    outboundClicks,
     referrers,
-    utmSources: utmSources.filter((u) => u.key !== '(none)'),
+    utmSources: withUtm(utmSources),
     countries,
     devices,
     browsers,
     os,
     hosts,
     channels,
+    utmMediums: withUtm(utmMediums),
+    utmCampaigns: withUtm(utmCampaigns),
+    utmContents: withUtm(utmContents),
+    utmTerms: withUtm(utmTerms),
+    activeHours: activeHoursGrid(hours as unknown as ActiveHourRow[]),
     hasPageviews,
+    ...(q.goal && goalCur
+      ? {
+          goal: {
+            goal: q.goal,
+            label: q.goal.startsWith(ACTION_PREFIX) ? (goalActions?.get(q.goal.slice(ACTION_PREFIX.length))?.name ?? null) : q.goal,
+            conversions: goalStat('conversions'),
+            uniqueConversions: goalStat('uniqueConversions'),
+            conversionRate: goalStat('conversionRate'),
+          },
+        }
+      : {}),
   };
 }
 
@@ -1197,33 +1378,59 @@ export function toLiveEvent(r: Row): LiveEvent {
   };
 }
 
-/** Últimos eventos (o los posteriores al cursor `after`), lo más nuevo primero. */
-export async function liveEvents(
-  project: ProjectRow,
-  opts: { after?: number | null; before?: number | null; event?: string | null; distinctId?: string | null; limit?: number } = {},
-): Promise<LiveEvent[]> {
+export interface LiveEventsOpts {
+  after?: number | null;
+  before?: number | null;
+  event?: string | null;
+  distinctId?: string | null;
+  /** Filtros de propiedades del evento o de la persona (AND), como en los insights. */
+  filters?: ReadonlyArray<Pick<PropertyFilter, 'key' | 'op' | 'value' | 'type'>>;
+  /** Solo eventos desde este instante (ms, inclusive). */
+  since?: number | null;
+  /** Solo eventos hasta este instante (ms, inclusive): saltar a un momento. */
+  until?: number | null;
+  limit?: number;
+}
+
+/** Eventos del proyecto (la pestaña Actividad), lo más nuevo primero, con filtros opcionales. */
+export async function liveEvents(project: ProjectRow, opts: LiveEventsOpts = {}): Promise<LiveEvent[]> {
   const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
-  const parts = ['project_id = ?'];
+  const parts = ['e.project_id = ?'];
   const args: Arg[] = [project.id];
   if (opts.after) {
-    parts.push('id > ?');
+    parts.push('e.id > ?');
     args.push(opts.after);
   }
   if (opts.before) {
-    parts.push('id < ?');
+    parts.push('e.id < ?');
     args.push(opts.before);
   }
   if (opts.event) {
-    parts.push('event = ?');
+    parts.push('e.event = ?');
     args.push(opts.event);
   }
   if (opts.distinctId) {
-    parts.push('distinct_id = ?');
+    parts.push('e.distinct_id = ?');
     args.push(opts.distinctId);
   }
+  if (opts.since != null) {
+    parts.push('e.ts >= ?');
+    args.push(opts.since);
+  }
+  if (opts.until != null) {
+    parts.push('e.ts <= ?');
+    args.push(opts.until);
+  }
+  const filters = opts.filters ?? [];
+  const f = filtersSql(filters);
+  if (f.sql) {
+    parts.push(`(${f.sql})`);
+    args.push(...f.args);
+  }
+  const joins = needsPerson(filters) ? personJoins(true) : '';
   const rows = await all(
-    `SELECT id, event, distinct_id, ts, url, pathname, browser, os, device, country, properties FROM analytics_events
-     WHERE ${parts.join(' AND ')} ORDER BY id DESC LIMIT ?`,
+    `SELECT e.id, e.event, e.distinct_id, e.ts, e.url, e.pathname, e.browser, e.os, e.device, e.country, e.properties FROM analytics_events e ${joins}
+     WHERE ${parts.join(' AND ')} ORDER BY e.id DESC LIMIT ?`,
     [...args, limit],
   );
   return rows.map(toLiveEvent);

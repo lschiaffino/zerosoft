@@ -9,6 +9,7 @@
  */
 import { getDb, type Db } from './db';
 import { hiddenFieldsFor, type FieldViewer } from './crm-field-perms';
+import { recordViewIdFor } from './crm-record-layout';
 import {
   defaultCardLayout,
   defaultPreviewLayout,
@@ -61,11 +62,26 @@ export async function pipelineInWorkspace(workspaceId: string, pipelineId: strin
 
 // ---------- Vista previa ----------
 
-/** Configuración guardada (o la de por defecto), sin claves que ya no existen. Sin filtrar por persona. */
-export async function getPreviewLayout(workspaceId: string, entity: LayoutEntity, db: Db = getDb()): Promise<PreviewLayout> {
-  const raw = await readRow(workspaceId, 'preview', entity, '', db);
-  if (!raw) return defaultPreviewLayout(entity);
-  return sanitizePreviewLayout(entity, raw, await customNames(workspaceId, entity, db));
+/**
+ * Configuración guardada (o la de por defecto), sin claves que ya no existen. Sin filtrar por persona.
+ * `viewId`: la vista previa de una vista de equipo de la ficha (Ajustes › Datos › Ficha de registro);
+ * si esa vista no tiene una propia, la de por defecto.
+ */
+export async function getPreviewLayout(workspaceId: string, entity: LayoutEntity, db: Db = getDb(), viewId = ''): Promise<PreviewLayout> {
+  return (await getPreviewLayoutFor(workspaceId, entity, viewId, db)).layout;
+}
+
+/** Como getPreviewLayout, y si la vista de equipo tiene una vista previa propia (`own`). */
+export async function getPreviewLayoutFor(
+  workspaceId: string,
+  entity: LayoutEntity,
+  viewId: string,
+  db: Db = getDb(),
+): Promise<{ layout: PreviewLayout; own: boolean }> {
+  const team = viewId ? await readRow(workspaceId, 'preview', entity, viewId, db) : null;
+  const raw = team ?? (await readRow(workspaceId, 'preview', entity, '', db));
+  const layout = raw ? sanitizePreviewLayout(entity, raw, await customNames(workspaceId, entity, db)) : defaultPreviewLayout(entity);
+  return { layout, own: !!team };
 }
 
 export async function setPreviewLayout(
@@ -73,16 +89,27 @@ export async function setPreviewLayout(
   entity: LayoutEntity,
   input: { properties?: unknown; sections?: unknown },
   db: Db = getDb(),
+  viewId = '',
 ): Promise<PreviewLayout> {
   const clean = sanitizePreviewLayout(entity, input, await customNames(workspaceId, entity, db));
-  await writeRow(workspaceId, 'preview', entity, '', clean, db);
+  await writeRow(workspaceId, 'preview', entity, viewId, clean, db);
   return clean;
 }
 
-/** La vista previa para esta persona: sin las personalizadas que tiene ocultas. */
+/**
+ * La vista previa para esta persona: la de la vista de equipo que le toca en la ficha (si tiene una
+ * propia) o la de por defecto, sin las personalizadas que tiene ocultas.
+ */
 export async function resolvePreviewLayout(viewer: FieldViewer, entity: LayoutEntity, db: Db = getDb()): Promise<PreviewLayout> {
-  const layout = await getPreviewLayout(viewer.workspaceId, entity, db);
+  const viewId = await recordViewIdFor(viewer, entity, db);
+  const { layout } = await getPreviewLayoutFor(viewer.workspaceId, entity, viewId ?? '', db);
   return withoutHidden(layout, await hiddenFieldsFor(viewer, entity, db));
+}
+
+/** La vista previa de una vista (la de por defecto con `viewId` vacío) como la ve esta persona en Ajustes. */
+export async function previewLayoutFor(viewer: FieldViewer, entity: LayoutEntity, viewId = '', db: Db = getDb()): Promise<{ layout: PreviewLayout; own: boolean }> {
+  const [got, hidden] = await Promise.all([getPreviewLayoutFor(viewer.workspaceId, entity, viewId, db), hiddenFieldsFor(viewer, entity, db)]);
+  return { layout: withoutHidden(got.layout, hidden), own: got.own };
 }
 
 // ---------- Tarjetas del board de deals (por pipeline) ----------

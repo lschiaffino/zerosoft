@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expectQuoteEllipsis, QUOTE_LONG, QUOTE_SHORT } from './helpers/quote-ellipsis';
 
 /**
  * Bandeja de Groups (tanda G1) de punta a punta contra el proveedor falso
@@ -87,6 +88,8 @@ test('mensajes: editar, fijar, reenviar y borrar para todos', async ({ page, req
   await edited.hover();
   await edited.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Pin' }).click();
+  // Cuánto dura (7 días por defecto, como WhatsApp).
+  await page.getByTestId('pin-confirm').click();
   await expect(page.getByRole('region', { name: 'Pinned messages' }).getByText('before 5 pm')).toBeVisible();
 
   // Reenviar a otro chat.
@@ -104,8 +107,8 @@ test('mensajes: editar, fijar, reenviar y borrar para todos', async ({ page, req
   // Borrar para todos (con confirmación): queda marcado y sale de los fijados.
   await edited.hover();
   await edited.getByRole('button', { name: 'More actions' }).click();
-  await page.getByRole('menuitem', { name: 'Delete for everyone' }).click();
-  await page.getByRole('alertdialog', { name: 'Delete for everyone?' }).getByRole('button', { name: 'Delete for everyone' }).click();
+  await page.getByTestId('menu-delete').click();
+  await page.getByTestId('delete-message-dialog').getByTestId('delete-message-for-everyone').click();
   await expect(page.locator('.gr-msg-out.is-deleted').getByText('You deleted this message')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Pinned messages' })).toHaveCount(0);
   await expect(page.locator('.gr-row', { hasText: a })).toContainText('You deleted this message');
@@ -114,6 +117,22 @@ test('mensajes: editar, fijar, reenviar y borrar para todos', async ({ page, req
   await openChat(page, b);
   await expect(page.locator('.gr-msg-out', { hasText: 'before 5 pm' }).getByText('Forwarded')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('cita de un mensaje largo: termina en "…" como WhatsApp Web; una corta queda entera', async ({ page, request }) => {
+  const n = await fakeNumber(request);
+  const tag = uid();
+  const chatId = `1203630${Date.now().toString().slice(-8)}7@g.us`;
+  const base = { type: 'message', chatId, isGroup: true, chatName: `Citas ${tag}`, senderPhone: '15550003001', senderName: 'Caro Test' };
+  await events(request, n, [
+    { ...base, fromMe: false, providerMessageId: `ql-${tag}`, body: QUOTE_LONG },
+    { ...base, fromMe: false, providerMessageId: `qs-${tag}`, body: QUOTE_SHORT },
+    { ...base, fromMe: true, senderPhone: '', senderName: '', providerMessageId: `r1-${tag}`, body: 'Respuesta uno', replyToProviderId: `ql-${tag}` },
+    { ...base, fromMe: true, senderPhone: '', senderName: '', providerMessageId: `r2-${tag}`, body: 'Respuesta dos', replyToProviderId: `qs-${tag}` },
+  ]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openChat(page, `Citas ${tag}`);
+  await expectQuoteEllipsis(page.getByTestId('wa-quote'));
 });
 
 test('notas con @mención, editar y borrar; asignar deja historial', async ({ page, request }) => {
@@ -287,7 +306,10 @@ test('round-robin: equipo y regla en Ajustes, el chat nuevo llega asignado', asy
   await ruleDialog.getByLabel('Number').selectOption(n.id);
   await ruleDialog.getByRole('combobox', { name: 'Team', exact: true }).selectOption({ label: `Support ${tag}` });
   await ruleDialog.getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.gr-mini-list li', { hasText: `Line ${tag}` }).getByText('On')).toBeVisible();
+  // La casilla, no el texto "On": getByText('On') también encontraba la ayuda de la regla cuando el
+  // nombre al azar del número tenía "on" (CI: "Inbox vong9r → Support …", strict mode violation).
+  const ruleRow = page.locator('.gr-mini-list li', { hasText: `Line ${tag}` });
+  await expect(ruleRow.getByRole('checkbox')).toBeChecked();
 
   const who = `Eli${tag}`;
   await inbound(request, n, dm(), 'Hello there', who);
@@ -300,7 +322,11 @@ test('round-robin: equipo y regla en Ajustes, el chat nuevo llega asignado', asy
   // El estado (online / away / offline) vive en el menú de la cuenta (pie del sidebar), con un punto en la foto.
   await page.getByTestId('workspace-switcher').click();
   await expect(page.getByTestId('side-presence-online')).toHaveAttribute('aria-checked', 'true');
+  // El menú marca el estado al toque y lo guarda después: el chat siguiente se manda cuando el servidor ya
+  // lo tiene (si no, a veces llegaba antes y se asignaba igual, CI 2026-12-10).
+  const savedAway = page.waitForResponse((r) => r.url().endsWith('/api/groups/availability') && r.request().method() === 'PUT');
   await page.getByTestId('side-presence-away').click();
+  expect((await savedAway).ok()).toBe(true);
   await expect(page.getByTestId('side-presence-away')).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   const later = `Fran${tag}`;
@@ -308,15 +334,19 @@ test('round-robin: equipo y regla en Ajustes, el chat nuevo llega asignado', asy
   await openChat(page, later);
   await expect(page.getByLabel('Assigned to')).toHaveValue('');
   await page.getByTestId('workspace-switcher').click();
+  const savedOnline = page.waitForResponse((r) => r.url().endsWith('/api/groups/availability') && r.request().method() === 'PUT');
   await page.getByTestId('side-presence-online').click();
+  expect((await savedOnline).ok()).toBe(true);
   await expect(page.getByTestId('side-presence-online')).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   await expect(page.locator('.gr-row', { hasText: later }).locator('.gr-row-assignee')).toHaveText('Demo User', { timeout: 10_000 });
 
   // Apagar la regla para no afectar a otros tests.
   await page.goto('/en/app/lines/settings?tab=assignment');
-  await page.locator('.gr-mini-list li', { hasText: `Line ${tag}` }).getByRole('checkbox').uncheck();
-  await expect(page.locator('.gr-mini-list li', { hasText: `Line ${tag}` }).getByText('Off')).toBeVisible();
+  const ruleOff = page.waitForResponse((r) => /\/api\/groups\/rules\/[^/]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'PATCH');
+  await ruleRow.getByRole('checkbox').uncheck();
+  expect((await ruleOff).ok()).toBe(true);
+  await expect(ruleRow.getByRole('checkbox')).not.toBeChecked();
   expect(errors).toEqual([]);
 });
 

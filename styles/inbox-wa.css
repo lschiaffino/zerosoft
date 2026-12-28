@@ -32,10 +32,16 @@
 .ib-app.gr-inbox .ib-list-head { gap: 8px; padding: 12px var(--wa-pad-x) 8px; border-bottom: 0; }
 .ib-app.gr-inbox .ib-h1 { font-size: var(--wa-fs-title); font-weight: 700; color: var(--wa-text); }
 .ib-app.gr-inbox .ib-search .input {
-  height: var(--wa-search-h); padding-left: 12px; font-size: var(--wa-fs-ui); color: var(--wa-text);
+  height: var(--wa-search-h); padding-left: 40px; font-size: var(--wa-fs-ui); color: var(--wa-text);
   background: var(--wa-search-bg); border: 0; border-radius: 8px;
 }
+/* La lupa dentro del campo, en el mismo lugar que en Lines (.wa-search > svg). */
+.ib-app.gr-inbox .ib-search > svg { position: absolute; left: 11px; top: 50%; z-index: 1; color: var(--wa-icon); transform: translateY(-50%); pointer-events: none; }
 .ib-app.gr-inbox .ib-search .input::placeholder { color: var(--wa-text-2); }
+/* En el teléfono las pestañas son una lista (#ib-view-select), justo debajo del buscador: tenía el fondo de los
+   campos de la app (negro en oscuro) dentro del panel de WhatsApp. Con la cara del buscador (solo el color de fondo:
+   la flecha es una imagen de fondo). */
+.ib-app.gr-inbox .ib-mobile-views .select { color: var(--wa-text); background-color: var(--wa-search-bg); border: 0; border-radius: 8px; }
 .ib-app.gr-inbox .ib-tabs { gap: 6px; margin: 0; padding-bottom: 2px; border: 0; }
 .ib-app.gr-inbox .ib-tabs .ui-tab {
   height: var(--wa-chip-h); padding: 0 10px; font-size: var(--wa-fs-preview); line-height: var(--wa-chip-h); color: var(--wa-text-2);
@@ -76,25 +82,44 @@
 .wa-row-top, .wa-row-bottom { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .wa-row-top { align-items: baseline; }
 .wa-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wa-fs-name); line-height: 20px; color: var(--wa-text); }
-.wa-row-time { flex: none; margin-left: 6px; font-size: var(--wa-fs-meta); color: var(--wa-text-2); font-variant-numeric: tabular-nums; }
-.wa-row-time.is-unread { color: var(--wa-badge); font-weight: 500; }
+.wa-row-time { flex: none; margin-left: 6px; font-size: var(--wa-fs-meta); color: var(--wa-time, var(--wa-text-2)); font-variant-numeric: tabular-nums; }
+.wa-row-time.is-unread { color: var(--wa-time-unread, var(--wa-badge)); font-weight: 500; }
 .wa-row-preview { flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; overflow: hidden; font-size: var(--wa-fs-preview); line-height: 18px; color: var(--wa-text-2); }
 .wa-row-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Quién mandó en un grupo: un nombre largo se corta con "…" y el mensaje siempre se ve (como WhatsApp). */
-.wa-row-sender { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/*
+ * Quién mandó en un grupo: el nombre entero, como en WhatsApp Web ("Ana: hola…"); solo uno de más del 60% se corta con "…",
+ * y el mensaje siempre se ve. No encoge con el mensaje: un mensaje largo lo dejaba en "C…".
+ */
+.wa-row-sender { flex: 0 0 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wa-row-sender + .wa-row-text, .wa-row-sender ~ .wa-row-text { flex: 1 1 auto; min-width: 3em; }
 .wa-row-kind { display: inline-flex; flex: none; color: var(--wa-text-2); }
 .wa-row-typing { color: var(--wa-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wa-row-draft { flex: none; color: var(--wa-primary-ink); font-weight: 500; margin-right: 2px; }
 .wa-row-icons { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--wa-text-2); }
+/* Redondo como en WhatsApp y en Lines (.gr-unread); el estilo de chat zerosoft y el aspecto Retro lo vuelven cuadrado. */
 .wa-unread {
   min-width: 18px; height: 18px; padding: 0 5px; font-size: var(--wa-fs-meta); font-weight: 500; line-height: 18px; text-align: center;
-  color: var(--wa-badge-ink); background: var(--wa-badge); border-radius: var(--radius-1); font-variant-numeric: tabular-nums;
+  color: var(--wa-badge-ink); background: var(--wa-badge); border-radius: 9px; font-variant-numeric: tabular-nums;
 }
 .wa-unread.is-muted { color: var(--wa-panel); background: var(--wa-text-2); }
 .wa-row-preview .ib-tag { flex: none; margin-right: 2px; border-color: var(--wa-border-strong); color: var(--wa-text-2); }
 .wa-row-preview .ib-tag-strong { border-color: var(--wa-primary-ink); color: var(--wa-primary-ink); }
 .wa-row-preview .ib-chan-dot { flex: none; margin-right: 2px; }
+
+/*
+ * La flecha de opciones de la fila al pasar el mouse, como WhatsApp Web y la lista de Lines (.gr-row-menu): abajo a la
+ * derecha; el contador y los íconos le hacen lugar. Con el dedo no está (el toque largo abre el menú).
+ */
+.ib-row-chevron {
+  position: absolute; right: calc(var(--wa-pad-x, 15px) - 5px); bottom: 11px; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; padding: 0; color: var(--wa-text-2, var(--dim)); background: none; border: 0; border-radius: 4px; cursor: pointer;
+  opacity: 0; transition: opacity 0.1s;
+}
+li.ib-item:hover .ib-row-chevron, .ib-row-chevron:focus-visible { opacity: 1; }
+.ib-row-chevron:focus-visible { outline: 2px solid var(--wa-primary, var(--ink)); }
+li.ib-item:hover .wa-row-icons { margin-right: 24px; }
+@media (hover: none) { .ib-row-chevron { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ib-row-chevron { transition: none; } }
 
 /* Deslizar una fila: las acciones y el corrimiento están en chat-gestures.css. */
 .ib-app.gr-inbox .ib-item { overflow: hidden; }
@@ -140,6 +165,15 @@
 /* Campo: la lista de snippets flota arriba. */
 .ib-wa-composer { position: relative; }
 .ib-wa-composer .ib-snippets { bottom: calc(100% + 4px); }
+/* Respuestas rápidas (components/inbox/InstantReplies.tsx) sobre el campo de un chat, con los colores del chat. */
+.ib-wa-composer .ib-wa-quick { margin: 0 12px 6px; }
+.ib-wa-composer .ib-wa-quick .ib-quick-reply {
+  color: var(--wa-text); background: var(--wa-panel); border-color: var(--wa-border); border-radius: 8px; font-size: var(--wa-fs-ui, 0.875rem);
+}
+.ib-wa-composer .ib-wa-quick .ib-quick-reply:hover { background: var(--wa-hover, var(--wa-row-active)); }
+.ib-wa-composer .ib-wa-quick .ib-quick-reply:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
+.ib-wa-composer .ib-wa-quick .ib-quick-skel { background: var(--wa-row-active); border-radius: 8px; }
+.ib-wa-composer .ib-wa-quick .ib-quick-error { color: var(--wa-text-2); }
 .ib-wa-info-body { margin: 0 0 12px; padding: 8px 10px; font-size: 0.875rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-soft); border-radius: var(--radius-1); }
 
 /* ---------- Info del contacto o del grupo (columna de la derecha) ---------- */
@@ -150,10 +184,6 @@
 .ib-wa-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 20px 14px; background: var(--wa-panel); box-shadow: 0 1px 2px rgba(11, 20, 26, 0.06); }
 .ib-wa-card-title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--wa-fs-preview); font-weight: 400; color: var(--wa-text-2); }
 .ib-wa-hero { align-items: center; padding: 24px 20px 18px; text-align: center; }
-.ib-wa-hero-photo { padding: 0; background: none; border: 0; border-radius: 50%; cursor: zoom-in; }
-.ib-wa-hero-photo:disabled { cursor: default; }
-.ib-wa-hero-photo:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 3px; }
-.ib-wa-hero-photo .wa-avatar { max-width: min(176px, 50vw); max-height: min(176px, 50vw); }
 .ib-wa-hero-name { margin: 6px 0 0; font-size: 1.3125rem; line-height: 1.25; color: var(--wa-text); overflow-wrap: anywhere; }
 .ib-wa-hero-sub { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 0; font-size: var(--wa-fs-ui); color: var(--wa-text-2); }
 .ib-wa-badge { display: inline-flex; padding: 1px 6px; font-size: 0.6875rem; font-weight: 500; color: var(--wa-primary-ink); background: var(--wa-chip-on-bg); border-radius: var(--radius-1); }
@@ -163,10 +193,9 @@
 .ib-wa-row.ib-wa-left-note { margin: 0; font-size: var(--wa-fs-preview); color: var(--wa-text-2); cursor: default; }
 /* Nombre y descripción del grupo con su lápiz (components/inbox/wa/GroupInfoEdit.tsx). El lápiz está siempre: nada salta al pasar el mouse. */
 .ib-wa-editable { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
-.ib-wa-hero-name.ib-wa-editable { justify-content: center; align-items: center; max-width: 100%; }
 .ib-wa-editable > span, .ib-wa-editable > .ib-wa-about { min-width: 0; overflow-wrap: anywhere; }
 .ib-wa-editable-block { justify-content: space-between; }
-.ib-wa-edit-btn { --wa-btn: 32px; color: var(--wa-text-2); }
+.ib-wa-edit-btn { --wa-btn: 40px; color: var(--wa-text-2); }
 .ib-wa-add-desc { padding: 0; font: inherit; font-size: var(--wa-fs-ui); color: var(--wa-primary-ink); text-align: start; background: none; border: 0; cursor: pointer; }
 .ib-wa-add-desc:hover { text-decoration: underline; }
 .ib-wa-add-desc:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 2px; }
@@ -177,7 +206,7 @@ textarea.ib-wa-edit-input { resize: vertical; min-height: 88px; }
 .ib-wa-edit-count { flex: none; font-size: var(--wa-fs-small, 0.75rem); color: var(--wa-text-2); font-variant-numeric: tabular-nums; }
 .ib-wa-edit-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ib-wa-edit-actions { display: inline-flex; flex: none; gap: 2px; }
-.ib-wa-edit-actions .wa-icon-btn { --wa-btn: 36px; }
+.ib-wa-edit-actions .wa-icon-btn { --wa-btn: 40px; }
 .ib-wa-edit-actions .is-primary { color: var(--wa-primary); }
 .ib-wa-summary .btn { align-self: flex-start; }
 .ib-wa-summary .ib-wa-card-title { color: var(--wa-primary-ink); }
@@ -256,6 +285,8 @@ textarea.ib-wa-edit-input { resize: vertical; min-height: 88px; }
 @media (max-width: 1023px) {
   .ib-app.gr-inbox, .ib-app.gr-inbox.has-details { grid-template-columns: minmax(0, 1fr); }
   .ib-app.gr-inbox > .gr-splitter { display: none; }
+  /* Un panel por vez: sin el borde de la lista, que quedaba como una raya en el borde derecho de la pantalla. */
+  .ib-app.gr-inbox .ib-list-pane { border-right: 0; }
   .ib-app.gr-inbox .ib-wa-thread .gr-msg { max-width: 85%; }
   /* El panel de info cubre la conversación (como WhatsApp en el teléfono). */
   .ib-wa-details { position: fixed; inset: var(--band-h, 0px) 0 0 0; z-index: 70; width: auto; border-left: 0; box-shadow: none; }
@@ -280,25 +311,6 @@ textarea.ib-wa-edit-input { resize: vertical; min-height: 88px; }
 /* La foto del grupo que se puede cambiar (components/inbox/wa/GroupSettings.tsx): el velo con la cámara está siempre
    en el DOM y aparece con hover o foco, como en WhatsApp Web; sobre una foto va oscuro en los dos modos (como los
    demás velos sobre media de styles/groups-wa.css). */
-.ib-wa-photo-edit { display: flex; justify-content: center; }
-.ib-wa-photo-edit .gr-menu { display: inline-flex; }
-.ib-wa-hero-photo.is-editable { position: relative; display: inline-flex; overflow: hidden; cursor: pointer; }
-.ib-wa-photo-overlay {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px;
-  font-size: 0.75rem; line-height: 1.25; text-transform: uppercase; color: #fff; text-align: center; background: rgba(11, 20, 26, 0.6);
-  border-radius: 50%; opacity: 0; transition: opacity 0.15s ease; pointer-events: none;
-}
-.ib-wa-hero-photo.is-editable:hover .ib-wa-photo-overlay,
-.ib-wa-hero-photo.is-editable:focus-visible .ib-wa-photo-overlay,
-.ib-wa-hero-photo.is-editable[aria-expanded='true'] .ib-wa-photo-overlay { opacity: 1; }
-@media (hover: none) {
-  /* Sin mouse no hay hover: la cámara queda chica abajo, a la vista. */
-  .ib-wa-photo-overlay { inset: auto 0 0; height: 34%; padding: 0 0 10px; justify-content: flex-end; border-radius: 0; opacity: 1; background: linear-gradient(to top, rgba(11, 20, 26, 0.6), transparent); }
-  .ib-wa-photo-overlay > span { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ib-wa-photo-overlay { transition: none; }
-}
 /* Ajustes del grupo: los textos largos bajan de línea (no se cortan) y el selector no empuja el ancho. */
 .ib-wa-row-name.is-wrap { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .ib-wa-group-settings .ib-wa-keep.is-off { cursor: default; }

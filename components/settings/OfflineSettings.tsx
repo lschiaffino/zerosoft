@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import FormSection from '@/components/ui/FormSection';
+import TrackOfflineDownload from '@/components/settings/TrackOfflineDownload';
 import { boardDrafts, docsDrafts, notesPending } from '@/components/app/OfflineStatus';
 import { registerAppServiceWorker } from '@/lib/sw-client';
 import { OFFLINE_APPS, OFFLINE_DAYS, OFFLINE_LIMITS, OFFLINE_SIZES, type OfflineApp, type OfflinePrefs } from '@/lib/offline-prefs';
@@ -213,6 +214,8 @@ export default function OfflineSettings({ owner }: { owner: string }) {
           {status}
         </p>
       </FormSection>
+
+      <TrackOfflineDownload owner={owner} available={prefs.enabled && prefs.apps.track && worker === 'ready'} />
 
       <FormSection setting="offline-storage" title={t('storageTitle')} description={t('storageDesc')}>
         {worker === 'none' ? (

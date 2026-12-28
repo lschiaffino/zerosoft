@@ -23,6 +23,8 @@ export interface InboxSibling {
   rank?: string | null;
   line_name: string;
   line_status: string;
+  /** La versión de la fila (lib/inbox/revisions.ts): la etiqueta del chat abierto junta las de todas sus cuentas. */
+  rev?: number;
 }
 
 type KeyRow = { channel: string; kind: string; handle: string; external_id: string };
@@ -67,7 +69,7 @@ export async function inboxSiblingsByKey(owner: string, rows: KeyRow[], sortExpr
   }
   const found = (await getDb()
     .prepare(
-      `SELECT t.id, t.channel, t.kind, t.handle, t.external_id, t.account_id, t.unread, t.last_message_at, t.pinned_at, ${sortExpr} AS sort_key${rank ? `, ${rank.sql} AS rank` : ''},
+      `SELECT t.id, t.channel, t.kind, t.handle, t.external_id, t.account_id, t.unread, t.last_message_at, t.pinned_at, t.rev, ${sortExpr} AS sort_key${rank ? `, ${rank.sql} AS rank` : ''},
          COALESCE(NULLIF(a.label, ''), a.address) AS line_name, a.status AS line_status
        FROM inbox_threads t JOIN inbox_accounts a ON a.id = t.account_id AND a.owner_id = t.owner_id
        WHERE t.owner_id = ? AND t.channel = 'whatsapp' AND t.removed_at IS NULL AND (${ors.join(' OR ')})`,
@@ -108,16 +110,21 @@ async function keyRows(owner: string, ids: string[]): Promise<Array<KeyRow & { i
  * una ida a la base. Vacío si el chat no existe, no es de la persona o se sacó de Inbox.
  */
 export async function threadWithSiblings<T extends { id: string; account_id: string }>(owner: string, id: string): Promise<T[]> {
+  // Una rama por forma de juntar, cada una por su índice (owner_id + external_id o handle). Con un solo OR, SQLite
+  // recorría todos los chats de la persona.
+  const me = (hint = '') => `FROM inbox_threads t JOIN inbox_threads s${hint} ON s.owner_id = t.owner_id AND s.removed_at IS NULL`;
+  const where = `WHERE t.id = ? AND t.owner_id = ? AND t.removed_at IS NULL`;
+  // El canal y el tipo van como literales: así SQLite puede usar el índice parcial de los 1:1 (same_handle). Los 1:1
+  // sin teléfono (por lid) van por el JID: por el handle vacío serían todos los de lid.
+  const other = (kind: 'group' | 'dm') => `s.id <> t.id AND t.channel = 'whatsapp' AND s.channel = 'whatsapp' AND t.kind = '${kind}' AND s.kind = '${kind}'`;
   return (await getDb()
     .prepare(
-      `SELECT s.* FROM inbox_threads t JOIN inbox_threads s ON s.owner_id = t.owner_id AND s.removed_at IS NULL
-         AND (s.id = t.id OR (t.channel = 'whatsapp' AND s.channel = 'whatsapp' AND s.kind = t.kind
-           AND ((t.kind = 'group' AND s.external_id = t.external_id)
-             OR (t.kind = 'dm' AND t.handle != '' AND s.handle = t.handle)
-             OR (t.kind = 'dm' AND t.handle = '' AND s.handle = '' AND s.external_id = t.external_id))))
-       WHERE t.id = ? AND t.owner_id = ? AND t.removed_at IS NULL`,
+      `SELECT s.* ${me()} AND s.id = t.id ${where}
+       UNION ALL SELECT s.* ${me()} AND ${other('group')} AND s.external_id = t.external_id ${where}
+       UNION ALL SELECT s.* ${me()} AND ${other('dm')} AND t.handle != '' AND s.handle = t.handle ${where}
+       UNION ALL SELECT s.* ${me(' INDEXED BY idx_inbox_threads_same_jid')} AND ${other('dm')} AND t.handle = '' AND s.handle = '' AND s.external_id = t.external_id ${where}`,
     )
-    .all(id, owner)) as unknown as T[];
+    .all(id, owner, id, owner, id, owner, id, owner)) as unknown as T[];
 }
 
 /** Los chats pedidos más sus filas en otras cuentas (sin repetir, los pedidos primero). */

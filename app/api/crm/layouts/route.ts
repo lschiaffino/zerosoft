@@ -5,6 +5,7 @@ import { crmError, forbidden, invalidBody, notFound, unauthorized } from '@/lib/
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import {
   pipelineInWorkspace,
+  previewLayoutFor,
   resetLayout,
   resolveCardLayout,
   resolveLeadCardLayout,
@@ -13,18 +14,35 @@ import {
   setLeadCardLayout,
   setPreviewLayout,
 } from '@/lib/crm-layouts';
-import { isLayoutEntity, LAYOUT_ENTITIES, MAX_PREVIEW_PROPERTIES } from '@/lib/crm-layouts-shared';
+import { isLayoutEntity, isStandardLayoutEntity, MAX_PREVIEW_PROPERTIES, type LayoutEntity } from '@/lib/crm-layouts-shared';
+import { getRecordLayoutConfig } from '@/lib/crm-record-layout';
+import { getObject } from '@/lib/crm-objects';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+/** ¿La vista de equipo existe en la ficha de ese objeto, en este workspace? */
+async function teamViewExists(workspaceId: string, entity: LayoutEntity, viewId: string): Promise<boolean> {
+  const config = await getRecordLayoutConfig(workspaceId, entity);
+  return config.views.some((v) => v.id === viewId);
+}
+
+/** Un objeto de fábrica, o un objeto propio (`obj:<id>`) que es de este workspace. */
+async function entityInWorkspace(workspaceId: string, entity: LayoutEntity): Promise<boolean> {
+  if (isStandardLayoutEntity(entity)) return true;
+  return !!(await getObject(workspaceId, entity.slice(4)));
+}
 
 const key = z.string().min(1).max(120);
 const putSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('preview'),
-    entity: z.enum(LAYOUT_ENTITIES),
+    // contacts | companies | deals | leads | obj:<id> (objeto propio del workspace: se mira abajo).
+    entity: z.string().min(1).max(80).refine((v) => isLayoutEntity(v)),
     properties: z.array(key).max(MAX_PREVIEW_PROPERTIES + 10),
     sections: z.array(key).max(20),
+    // Vista de equipo de la ficha (Ajustes › Datos › Ficha de registro); sin ella, la vista previa por defecto.
+    viewId: z.string().min(1).max(64).optional(),
   }),
   z.object({
     kind: z.literal('card'),
@@ -36,8 +54,10 @@ const putSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
- * GET ?kind=preview&entity=contacts|companies|deals → la vista previa para
- * quien pregunta. GET ?kind=card&pipelineId= → las tarjetas de ese pipeline;
+ * GET ?kind=preview&entity=contacts|companies|deals|leads|obj:<id> → la vista previa para
+ * quien pregunta (la de la vista de equipo que le toca en la ficha, si tiene una
+ * propia). Con &view=<id de vista de equipo> (o vacío: la de por defecto), la de esa vista como se edita en
+ * Ajustes (`own`: si tiene una propia; si no, es la de por defecto). GET ?kind=card&pipelineId= → las tarjetas de ese pipeline;
  * GET ?kind=card&entity=leads → las del board de leads.
  * Las propiedades personalizadas que la persona tiene ocultas no salen.
  * `canEdit`: owner/admin (el link "Personalizar").
@@ -58,6 +78,14 @@ export async function GET(req: NextRequest) {
   }
   const entity = sp.get('entity');
   if (sp.get('kind') !== 'preview' || !isLayoutEntity(entity)) return crmError(400, 'invalid_input');
+  if (!(await entityInWorkspace(user.id, entity))) return notFound();
+  // Con &view= (vacío: la de por defecto), la de esa vista tal como se edita en Ajustes.
+  if (sp.has('view')) {
+    const view = sp.get('view') ?? '';
+    if (view && !(await teamViewExists(user.id, entity, view))) return notFound();
+    const got = await previewLayoutFor(viewer, entity, view);
+    return NextResponse.json({ kind: 'preview', entity, viewId: view || null, layout: got.layout, own: got.own, canEdit });
+  }
   return NextResponse.json({ kind: 'preview', entity, layout: await resolvePreviewLayout(viewer, entity), canEdit });
 }
 
@@ -70,8 +98,12 @@ export async function PUT(req: NextRequest) {
   if (!parsed.success) return invalidBody(parsed.error);
   const body = parsed.data;
   if (body.kind === 'preview') {
-    const layout = await setPreviewLayout(user.id, body.entity, body);
-    return NextResponse.json({ kind: 'preview', entity: body.entity, layout });
+    // El schema ya validó la forma (isLayoutEntity).
+    const entity = body.entity as LayoutEntity;
+    if (!(await entityInWorkspace(user.id, entity))) return notFound();
+    if (body.viewId && !(await teamViewExists(user.id, entity, body.viewId))) return notFound();
+    const layout = await setPreviewLayout(user.id, entity, body, undefined, body.viewId ?? '');
+    return NextResponse.json({ kind: 'preview', entity, viewId: body.viewId ?? null, layout });
   }
   if (body.entity === 'leads') {
     return NextResponse.json({ kind: 'card', entity: 'leads', layout: await setLeadCardLayout(user.id, body) });
@@ -82,7 +114,7 @@ export async function PUT(req: NextRequest) {
   return NextResponse.json({ kind: 'card', pipelineId: body.pipelineId, layout });
 }
 
-/** DELETE ?kind=preview&entity= | ?kind=card&pipelineId= | ?kind=card&entity=leads → vuelve a lo de por defecto (owner/admin). */
+/** DELETE ?kind=preview&entity=[&view=] | ?kind=card&pipelineId= | ?kind=card&entity=leads → vuelve a lo de por defecto (owner/admin). */
 export async function DELETE(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -100,6 +132,10 @@ export async function DELETE(req: NextRequest) {
   }
   const entity = sp.get('entity');
   if (sp.get('kind') !== 'preview' || !isLayoutEntity(entity)) return crmError(400, 'invalid_input');
-  await resetLayout(user.id, 'preview', entity, '');
+  if (!(await entityInWorkspace(user.id, entity))) return notFound();
+  // Con &view=: la vista de equipo deja de tener una propia y vuelve a usar la de por defecto.
+  const view = sp.get('view');
+  if (view && !(await teamViewExists(user.id, entity, view))) return notFound();
+  await resetLayout(user.id, 'preview', entity, view ?? '');
   return NextResponse.json({ ok: true });
 }

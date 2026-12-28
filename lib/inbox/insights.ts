@@ -170,7 +170,7 @@ export async function createInsightTask(
 }
 
 /** Prueba los modelos de Inbox en orden (si el primero falla, el siguiente). Cuota, rate limit y ai_usage como siempre. */
-async function askModels<T>(owner: string, feature: string, instructions: string, prompt: string, schema: import('zod').ZodType<T>): Promise<T> {
+export async function askModels<T>(owner: string, feature: string, instructions: string, prompt: string, schema: import('zod').ZodType<T>, maxOutputTokens = 1500): Promise<T> {
   const models = inboxAiModels();
   if (!models.length) throw new InboxError('ai_not_configured', 503);
   try {
@@ -181,7 +181,7 @@ async function askModels<T>(owner: string, feature: string, instructions: string
   let last: unknown = null;
   for (const m of models) {
     try {
-      const r = await generateText({ model: m.model, instructions, prompt, output: Output.object({ schema }), maxOutputTokens: 1500, temperature: 0.2, timeout: 45_000, maxRetries: 1 });
+      const r = await generateText({ model: m.model, instructions, prompt, output: Output.object({ schema }), maxOutputTokens, temperature: 0.2, timeout: 45_000, maxRetries: 1 });
       await recordAiUsage({ workspaceId: owner, feature, model: m.modelId, inputTokens: r.totalUsage?.inputTokens ?? 0, outputTokens: r.totalUsage?.outputTokens ?? 0 }).catch(() => {});
       return r.output as T;
     } catch (err) {

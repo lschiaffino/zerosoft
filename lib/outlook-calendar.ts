@@ -19,7 +19,7 @@ import { getIntegration } from './integrations';
 import { seal } from './secret-box';
 import { graphDate, graphRequest, microsoftAppBase, microsoftTokenRequest } from './microsoft';
 import { checkedCalendars, getPersonCalendars } from './calendar-calendars';
-import { guestEmails, type ExternalCalendar, type ExternalMeetingEvent } from './google-calendar';
+import { allDayDates, guestEmails, type CalendarInvite, type ExternalCalendar, type ExternalMeetingEvent, type InviteResponse } from './google-calendar';
 
 export const OUTLOOK_CALENDAR_PROVIDER = 'outlook_calendar';
 export const OUTLOOK_CALENDAR_SCOPES = ['openid', 'email', 'offline_access', 'User.Read', 'Calendars.ReadWrite'];
@@ -66,6 +66,62 @@ async function tokenFor(userId: string): Promise<string | null> {
 
 export async function outlookCalendarConnected(userId: string): Promise<boolean> {
   return !!(await getIntegration(userId, OUTLOOK_CALENDAR_PROVIDER));
+}
+
+// ---------- Invitaciones recibidas por correo (Inbox) ----------
+
+interface OutlookInviteItem {
+  id: string;
+  isOrganizer?: boolean;
+  isCancelled?: boolean;
+  responseStatus?: { response?: string };
+}
+
+async function outlookInviteItem(token: string, iCalUID: string): Promise<OutlookInviteItem | null> {
+  const qs = new URLSearchParams({ $filter: `iCalUId eq '${iCalUID.replace(/'/g, "''")}'`, $select: 'id,isOrganizer,isCancelled,responseStatus', $top: '5' });
+  const data = await graphRequest<{ value?: OutlookInviteItem[] }>(token, `/me/events?${qs.toString()}`).catch(() => null);
+  return data?.value?.find((e) => !e.isCancelled) ?? null;
+}
+
+function myOutlookStatus(e: OutlookInviteItem): CalendarInvite['myStatus'] {
+  switch (e.responseStatus?.response) {
+    case 'accepted':
+    case 'organizer':
+      return 'accepted';
+    case 'tentativelyAccepted':
+      return 'tentative';
+    case 'declined':
+      return 'declined';
+    default:
+      return 'needsAction';
+  }
+}
+
+/** La invitación (por su UID del .ics) en el Outlook de la persona; null si no hay Outlook conectado o no está. */
+export async function findOutlookInvite(userId: string, iCalUID: string): Promise<CalendarInvite | null> {
+  const token = await tokenFor(userId);
+  if (!token) return null;
+  const e = await outlookInviteItem(token, iCalUID);
+  return e ? { id: e.id, myStatus: myOutlookStatus(e), organizer: e.isOrganizer === true } : null;
+}
+
+/** Responde la invitación en Outlook como la persona (con aviso a quien organiza). Usa Calendars.ReadWrite, el scope de Cal. */
+export async function respondOutlookInvite(userId: string, iCalUID: string, response: InviteResponse): Promise<CalendarInvite | null> {
+  const token = await tokenFor(userId);
+  if (!token) return null;
+  const e = await outlookInviteItem(token, iCalUID);
+  if (!e || e.isOrganizer) return null;
+  const action = response === 'accepted' ? 'accept' : response === 'tentative' ? 'tentativelyAccept' : 'decline';
+  const ok = await graphRequest(token, `/me/events/${encodeURIComponent(e.id)}/${action}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sendResponse: true }),
+  })
+    .then(() => true)
+    .catch(() => false);
+  if (!ok) return null;
+  invalidateOutlookBusyCache(userId);
+  return { id: e.id, myStatus: response, organizer: false };
 }
 
 /** Calendarios de la persona; null si Microsoft no responde. */
@@ -236,11 +292,24 @@ export async function deleteOutlookEventForBooking(booking: CalendarBookingRow, 
 // ---------- Eventos para Voice (reuniones con sus asistentes) ----------
 
 /**
- * Próximos eventos de los calendarios elegidos (los mismos que revisa Cal),
- * con asistentes y el link de Teams. Sin eventos de todo el día ni
- * cancelados. [] si no hay Outlook conectado o Microsoft no responde.
+ * La fecha de un evento de todo el día de Graph. Se pide en UTC (outlook.timezone), así que la medianoche de la
+ * zona del evento llega corrida: 03:00 para UTC-3 (mismo día), 15:00 del día anterior para UTC+9. Antes del
+ * mediodía es ese día; desde el mediodía, el siguiente.
  */
-export async function listOutlookEvents(userId: string, from: Date, to: Date): Promise<ExternalMeetingEvent[]> {
+export function outlookAllDayDate(t: { dateTime?: string } | undefined): string | undefined {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2})/.exec(t?.dateTime ?? '');
+  if (!m) return undefined;
+  if (Number(m[2]) < 12) return m[1];
+  return new Date(Date.parse(`${m[1]}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Próximos eventos de los calendarios elegidos (los mismos que revisa Cal),
+ * con asistentes y el link de Teams. Sin cancelados ni rechazados, y sin los
+ * de todo el día salvo con `allDay` (la agenda de Inbox). [] si no hay
+ * Outlook conectado o Microsoft no responde.
+ */
+export async function listOutlookEvents(userId: string, from: Date, to: Date, opts: { allDay?: boolean } = {}): Promise<ExternalMeetingEvent[]> {
   const token = await tokenFor(userId);
   if (!token) return [];
   const calendars = checkedCalendars(await getPersonCalendars(userId), 'outlook');
@@ -267,7 +336,12 @@ export async function listOutlookEvents(userId: string, from: Date, to: Date): P
       }>;
     }>(token, path).catch(() => null);
     for (const e of data?.value ?? []) {
-      if (e.isCancelled || e.isAllDay || e.responseStatus?.response === 'declined') continue;
+      if (e.isCancelled || e.responseStatus?.response === 'declined') continue;
+      if (e.isAllDay) {
+        const day = opts.allDay ? allDayDates(outlookAllDayDate(e.start), outlookAllDayDate(e.end)) : null;
+        if (day) out.push({ id: e.id, title: e.subject ?? '', startsAt: `${day.start}T00:00:00.000Z`, endsAt: `${day.end}T00:00:00.000Z`, attendees: [], meetingUrl: null, allDay: day });
+        continue;
+      }
       const start = graphDate(e.start);
       const end = graphDate(e.end);
       if (!start || !end) continue;

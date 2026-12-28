@@ -15,6 +15,7 @@ import { addMessage, createConversation, getAction } from '@/lib/assistant/store
 import {
   buildChatIndex,
   buildFoldersPlan,
+  csvToFolderRows,
   FoldersJsonError,
   matchChat,
   nameSimilarity,
@@ -128,6 +129,21 @@ describe('carpetas desde JSON: normalizar', () => {
     ]);
     // Un mapa con una fecha suelta: la fecha no es una carpeta.
     expect(paths({ exportedAt: '2026-11-01', Clientes: ['Ana'] })).toEqual(['Clientes:Ana']);
+  });
+
+  it('planilla: CSV con coma o punto y coma, celdas copiadas con tabulador, subcarpeta y texto antes', () => {
+    const csv = 'Nombre,Teléfono,Carpeta\nAna,,"Clientes/VIP, Amigos"\n,+54 11 5555 0003,Proveedores\nSin carpeta,,\n';
+    expect(paths(csvToFolderRows(csv))).toEqual(['Amigos:Ana', 'Clientes/VIP:Ana', 'Clientes:', 'Proveedores:541155550003']);
+    // Excel en castellano: punto y coma; carpeta y subcarpeta en columnas.
+    expect(paths(csvToFolderRows('Carpeta;Subcarpeta;Email\nClientes;VIP;ana@acme.com\n'))).toEqual(['Clientes/VIP:ana@acme.com', 'Clientes:']);
+    // Pegado de Google Sheets, con lo que se escribió antes.
+    expect(paths(csvToFolderRows('creá las carpetas con esto:\nFolder\tName\nTrabajo\tBeto\n'))).toEqual(['Trabajo:Beto']);
+    // Un nombre en la fila no se confunde con una carpeta.
+    expect(paths(csvToFolderRows('Name,Folders\nAna,VIP\n'))).toEqual(['VIP:Ana']);
+    // Sin columna de carpeta o sin columna de chat: no es una planilla de carpetas.
+    expect(csvToFolderRows('Nombre,Teléfono\nAna,123\n')).toBeNull();
+    expect(csvToFolderRows('Carpeta,Notas\nVIP,x\n')).toBeNull();
+    expect(csvToFolderRows('hola, sin planilla')).toBeNull();
   });
 
   it('lo que no entiende queda contado como salteado', () => {
@@ -306,6 +322,17 @@ describe('carpetas desde JSON en Inbox (con base)', () => {
     expect(JSON.stringify(again.result?.output)).toContain('nothing_to_do');
     expect(await folderRows(w.u.id)).toHaveLength(3);
     expect(await getAction(who, action!.id)).toMatchObject({ status: 'done' });
+  });
+
+  it('una planilla pegada en la charla: el mismo plan y confirmar pone los chats por teléfono', async () => {
+    const w = await inboxWorld('fj-csv');
+    const sheet = 'creá las carpetas con esta planilla:\nCliente;Teléfono;Carpeta\nAna Gómez;;Clientes/VIP\nBeto;+54 9 11 5555-0102;Clientes/VIP\nNadie;;Otros\n';
+    const { action } = await planTurn(owner(w.u), sheet);
+    expect(action).not.toBeNull();
+    expect(await folderRows(w.u.id)).toEqual([]);
+    expect(action!.details.map((d) => d.label)).toEqual(expect.arrayContaining(['Carpetas nuevas (3)', 'No encontrados (1)']));
+    await decideAction({ user: owner(w.u), locale: 'es', id: action!.id, decision: 'confirm' });
+    expect(await links(w.u.id)).toEqual(['VIP:Ana Gómez', 'VIP:Beto Núñez']);
   });
 
   it('confirmar dos veces la misma acción no la corre dos veces; el importador y el asistente comparten carpetas', async () => {

@@ -31,3 +31,18 @@ export function isTeamPath(pathname: string, team: { id: string; slug?: string |
   const byId = teamPath(team.id);
   return [byKey, byId].some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
+
+/**
+ * Página de una vista personal según su lista (My issues, Issues o la pestaña de un project); null si la lista
+ * no tiene página propia. La usan el sidebar (Favoritos) y la vista de inicio (lib/track-home-resolve.ts).
+ */
+export function personalViewHref(v: { id: string; listKey: string }): string | null {
+  const q = `savedView=${encodeURIComponent(v.id)}`;
+  if (v.listKey.startsWith('mine:')) {
+    const tab = v.listKey.slice(5);
+    return tab === 'assigned' ? `/app/track/my-tasks?${q}` : `/app/track/my-tasks?tab=${encodeURIComponent(tab)}&${q}`;
+  }
+  if (v.listKey === 'workspace-issues') return `/app/track/issues?${q}`;
+  if (v.listKey.startsWith('plan:')) return `${projectPath(v.listKey.slice(5))}?tab=issues&${q}`;
+  return null;
+}

@@ -1,3 +1,4 @@
+import { CREW_FLOW_EDITOR_ERRORS, CREW_FLOW_ERRORS } from '@/lib/crew/types';
 import type { FieldDef, FlowNodeType } from '@/lib/flow-schema';
 import type { ProductKey } from '@/lib/products';
 
@@ -34,6 +35,8 @@ const NODE_LINES: Partial<Record<FlowNodeType, ProductKey>> = {
   'app.crm_deals': 'crm',
   'app.track_issue': 'track',
   'app.track_update': 'track',
+  'app.track_document': 'track',
+  'app.crew_task': 'crew',
   'app.crm_update': 'crm',
   'app.crm_task': 'crm',
   'app.link': 'link',
@@ -161,6 +164,11 @@ export function formatDuration(start: string | null, end: string | null): string
   return `${Math.round(ms / 60_000)} min`;
 }
 
+/** Salida de un paso que una corrida en seco no ejecutó (lib/flow-engine, dryRunResult). */
+export function isDryRunOutput(value: unknown): boolean {
+  return Boolean(value && typeof value === 'object' && (value as { dryRun?: unknown }).dryRun === true && (value as { skipped?: unknown }).skipped === true);
+}
+
 export function pretty(value: unknown): string {
   try {
     return JSON.stringify(value, null, 2) ?? '';
@@ -168,6 +176,10 @@ export function pretty(value: unknown): string {
     return String(value);
   }
 }
+
+/** Errores del paso de Crew con texto propio, y los que se arreglan cambiando el nodo. */
+const CREW_STEP_ERRORS = new Set<string>(CREW_FLOW_ERRORS);
+const CREW_EDITOR_ERRORS = new Set<string>(CREW_FLOW_EDITOR_ERRORS);
 
 /**
  * Código de error de un paso ("missing_credentialid (retry 1/2)", "http_502")
@@ -214,8 +226,14 @@ export function stepErrorInfo(raw: string): { code: string; key: string; values?
   if (code === 'invalid_date' || code === 'wait_too_long') return { code, key: 'invalid_date', inEditor: true };
   if (code === 'table_not_found') return { code, key: 'table_not_found', inEditor: true };
   if (code === 'project_not_found') return { code, key: 'project_not_found', inEditor: true };
+  if (code === 'track_entity_not_found') return { code, key: 'track_entity_not_found', inEditor: true };
   if (code === 'table_invalid_value' || code === 'table_unknown_column') return { code, key: 'table_value', inEditor: true };
   if (code === 'table_full' || code === 'table_row_too_large') return { code, key: 'table_full', inEditor: false };
+  // Paso de Crew (lib/crew/flow.ts): lo que se arregla en el nodo se marca en el editor.
+  if (code.startsWith('crew_')) {
+    const key = CREW_STEP_ERRORS.has(code) ? code : 'crew_failed';
+    return { code, key, values: key === 'crew_failed' ? { code: code.slice(5) } : undefined, inEditor: CREW_EDITOR_ERRORS.has(code) };
+  }
   // Pasos de Docs (lib/docs-platform.ts).
   if (DOCS_STEP_ERRORS.has(code)) return { code, key: code, inEditor: code !== 'not_found' && code !== 'row_not_found' };
   if (code.startsWith('missing_')) return { code, key: 'missing_field', inEditor: true };

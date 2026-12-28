@@ -3,7 +3,8 @@
     "documents": "Documents",
     "spaces": "Spaces",
     "new": "New document",
-    "analytics": "Analytics"
+    "analytics": "Analytics",
+    "contacts": "Contacts"
   },
   "common": {
     "cancel": "Cancel",
@@ -83,7 +84,12 @@
     "simplified_word": "Converted with a simplified layout: text, headings, lists, tables and images, on plain pages. Check the preview. For an exact copy, export to PDF and replace the file.",
     "simplified_slides": "Converted with a simplified renderer: charts, SmartArt, gradients and effects don't appear, and every font is drawn in one family. Check the preview. For an exact copy, export to PDF and replace the file.",
     "deleteTitle": "Delete this document?",
-    "deleteBody": "Its links stop working now, and its files, versions and numbers are deleted. This can't be undone."
+    "deleteBody": "Its links stop working now, and its files, versions and numbers are deleted. This can't be undone.",
+    "notes": "Internal note",
+    "notesPlaceholder": "Context for the team: who this is for, what changed, what to send next.",
+    "notesHelp": "Only people in your workspace who can see this document read it. People who open a link never do.",
+    "notesSaving": "Saving…",
+    "notesSaved": "Saved"
   },
   "versions": {
     "title": "Versions",
@@ -184,7 +190,12 @@
     "buttonLabel": "Button text",
     "buttonLabelPlaceholder": "Book a call",
     "buttonUrl": "Button link",
-    "buttonHelp": "Shows a button in the viewer that opens this address in a new tab, for example your booking page. Clicks show up in the numbers. Leave both empty for no button."
+    "buttonHelp": "Shows a button in the viewer that opens this address in a new tab, for example your booking page. Clicks show up in the numbers. Leave both empty for no button.",
+    "agreement": "One-click agreement before viewing",
+    "agreementHelp": "People read this text and click \"I agree\" before they see anything. Their email and the time they agreed show in the visits. Leave it empty to not ask.",
+    "agreementPlaceholder": "By clicking \"I agree\" you agree to keep this material confidential and not share it with anyone outside your company.",
+    "agreementCount": "{count} of {max} characters",
+    "tagAgreement": "Agreement"
   },
   "visits": {
     "loadError": "The numbers didn't load.",
@@ -234,7 +245,9 @@
     "closedDisabled": "Disabled link",
     "closedExpired": "Expired link",
     "buttonClick": "Button: {label}",
-    "clickedButton": "Clicked the button: {label}"
+    "clickedButton": "Clicked the button: {label}",
+    "agreed": "Agreed",
+    "agreedAt": "Agreed on {date}"
   },
   "spaces": {
     "title": "Spaces",
@@ -288,6 +301,24 @@
     "numbered": "Number folders and documents",
     "numberedHelp": "Shows 1, 2, 2.1 before each folder and document, here and to whoever opens a link, so people can refer to them. Visitors can download the index.",
     "downloadIndex": "Download index"
+  },
+  "contacts": {
+    "title": "Contacts",
+    "desc": "Everyone who opened a link with their email, across all your documents and spaces.",
+    "search": "Search by email",
+    "noMatch": "No contact matches that search.",
+    "emptyTitle": "No contacts yet",
+    "emptyBody": "A contact appears when someone opens one of your links and enters their email. Ask for an email in the link settings.",
+    "colContact": "Contact",
+    "colDocuments": "Documents",
+    "lastOpened": "Last opened {title}",
+    "since": "First visit on {date}",
+    "openCrm": "Open in CRM",
+    "totalTime": "Total time",
+    "documentsTitle": "Documents they opened",
+    "visitsTitle": "Latest visits",
+    "colWhere": "Device and place",
+    "completion": "{pct}% read"
   },
   "settings": {
     "title": "Send settings",
@@ -353,7 +384,18 @@
     "linkTo": "Open {url}",
     "linkToPage": "Go to page {page}",
     "buttonTitle": "Opens {host} in a new tab",
-    "downloadIndex": "Download index"
+    "downloadIndex": "Download index",
+    "agreeTitle": "Accept the agreement to continue",
+    "agreeBody": "Read this before viewing. Your email and the time you accept are recorded.",
+    "agreeAs": "Accepting as {email}",
+    "agreeCta": "I agree",
+    "jumpTo": "Page {page} of {total}. Go to a page",
+    "jumpTitle": "Go to a page",
+    "pageInput": "Page number, 1 to {total}",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Fit to width"
   },
   "errors": {
     "generic": "Something went wrong. Try again.",
@@ -405,9 +447,11 @@
     "logo_https": "The logo needs an https:// address: the viewer only loads secure images.",
     "page_too_complex": "A page in this file is too heavy to prepare. Print it to a new PDF, or lower its detail, and upload that.",
     "csv_too_large": "That file is over 1 MB. A list of emails is much smaller.",
+    "notes_too_long": "The note is too long. Keep it under 2,000 characters.",
     "too_many_entries": "The list has more than 500 entries.",
     "invalid_button_label": "Write the button text, up to 40 characters.",
-    "invalid_button_url": "The button needs a web address, like https://acme.com/demo."
+    "invalid_button_url": "The button needs a web address, like https://acme.com/demo.",
+    "agreement_too_long": "The agreement is too long. Keep it under 5,000 characters."
   },
   "analytics": {
     "title": "Analytics",

@@ -16,6 +16,8 @@ import type { StatusTime } from '@/lib/track-status-time';
 import { MarkdownView } from '../MarkdownView';
 import SlaChip from './SlaChip';
 import { aiErrorKey, call, useIssueInsights } from './api';
+import { reloadIssueCrew, useIssueCrewTasks } from '../IssueCrew';
+import { isActive as crewActive } from '@/lib/crew/types';
 
 // ---------- Resumen con IA ----------
 
@@ -201,7 +203,139 @@ function AddRequestForm({ issueId, onDone, onCancel }: { issueId: string; onDone
   );
 }
 
-function RequestsBlock({ issueId, locale, hideEmpty = false, addSignal = 0 }: { issueId: string; locale: string; hideEmpty?: boolean; addSignal?: number }) {
+/** Conversación de Chat de un pedido (el link que deja Chat › Track). */
+const CHAT_HREF = /^\/app\/chat\/inbox\/[A-Za-z0-9_-]+$/;
+function chatConversations(rows: CustomerRequestDto[]): number {
+  return new Set(rows.filter((r) => r.source === 'chat' && CHAT_HREF.test(r.sourceUrl)).map((r) => r.sourceUrl)).size;
+}
+
+/**
+ * Responder a todos (como los tracker tickets de Intercom): un mensaje del
+ * equipo a cada conversación de Chat vinculada al issue. Con el issue
+ * terminado, el aviso invita a contarles a los clientes que ya está.
+ */
+function ChatReply({ issueId, count, done }: { issueId: string; count: number; done: boolean }) {
+  const t = useTranslations('trackTriage.customers');
+  const [open, setOpen] = useState(false);
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const [result, setResult] = useState<{ sent: number; skipped: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const close = () => {
+    setOpen(false);
+    setError(false);
+    requestAnimationFrame(() => buttonRef.current?.focus());
+  };
+  const send = async () => {
+    const text = body.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setError(false);
+    const res = await call<{ sent: number; skipped: number }>(`/api/track/issues/${issueId}/customer-requests/reply`, { method: 'POST', json: { body: text } });
+    setBusy(false);
+    if (!res.ok) {
+      setError(true);
+      return;
+    }
+    setResult(res.data);
+    setOpen(false);
+    requestAnimationFrame(() => buttonRef.current?.focus());
+  };
+
+  return (
+    <div className="track-chat-reply" data-testid="track-chat-reply" data-done={done ? 'true' : undefined}>
+      {!open && (
+        <div className="track-chat-reply-bar">
+          {done && <p className="ui-help track-chat-reply-hint">{t('replyDoneHint', { count })}</p>}
+          <button
+            ref={buttonRef}
+            type="button"
+            className={done ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+            onClick={() => {
+              setBody((b) => b || t('replyDefault'));
+              setResult(null);
+              setOpen(true);
+            }}
+            data-testid="track-chat-reply-open"
+          >
+            {t('replyAll', { count })}
+          </button>
+        </div>
+      )}
+      {result && !open && (
+        <p className="ui-help" role="status" data-testid="track-chat-reply-result">
+          {t('replySent', { count: result.sent })}
+          {result.skipped > 0 && <> {t('replySkipped', { count: result.skipped })}</>}
+        </p>
+      )}
+      {open && (
+        <form
+          className="track-request-form"
+          aria-label={t('replyTitle')}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              close();
+            } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+          data-testid="track-chat-reply-form"
+        >
+          <label className="label" htmlFor={`chat-reply-${issueId}`}>
+            {t('replyTitle')}
+          </label>
+          <textarea
+            id={`chat-reply-${issueId}`}
+            className="textarea"
+            rows={4}
+            maxLength={5000}
+            autoFocus
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            data-testid="track-chat-reply-body"
+          />
+          <p className="ui-help">{t('replyHelp')}</p>
+          {error && (
+            <p className="ui-error" role="alert">
+              {t('replyError')}
+            </p>
+          )}
+          <div className="track-inline-form-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={close}>
+              {t('cancel')}
+            </button>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !body.trim()} aria-busy={busy} data-testid="track-chat-reply-send">
+              {t('replySend')}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function RequestsBlock({
+  issueId,
+  locale,
+  hideEmpty = false,
+  addSignal = 0,
+  issueDone = false,
+}: {
+  issueId: string;
+  locale: string;
+  hideEmpty?: boolean;
+  addSignal?: number;
+  issueDone?: boolean;
+}) {
   const t = useTranslations('trackTriage.customers');
   const { data, patch, error } = useIssueInsights(issueId);
   const [adding, setAdding] = useState(false);
@@ -212,14 +346,20 @@ function RequestsBlock({ issueId, locale, hideEmpty = false, addSignal = 0 }: { 
   if (!data) return null;
   const rows = data.requests;
   if (hideEmpty && rows.length === 0 && !adding) return null;
-  const count = new Set(rows.map((r) => r.companyId ?? r.contactId ?? r.email ?? r.customer)).size;
+  // Sin email (visitantes de Chat anónimos) el email llega vacío: cuenta por nombre, no como un solo cliente.
+  const count = new Set(rows.map((r) => r.companyId || r.contactId || r.email || r.customer || r.id)).size;
+  const chats = chatConversations(rows);
 
   return (
     <section className="track-detail-section track-requests" aria-label={t('title')} data-testid="track-requests">
       <div className="track-x-head">
         <h2 className="track-section-title">
           {t('title')}
-          {rows.length > 0 && <span className="ui-tab-count">{count}</span>}
+          {rows.length > 0 && (
+            <span className="ui-tab-count" data-testid="track-requests-count">
+              {count}
+            </span>
+          )}
         </h2>
         {!adding && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAdding(true)} data-testid="track-request-add">
@@ -242,6 +382,7 @@ function RequestsBlock({ issueId, locale, hideEmpty = false, addSignal = 0 }: { 
           ))}
         </ul>
       )}
+      {chats > 0 && !adding && <ChatReply issueId={issueId} count={chats} done={issueDone} />}
       {adding && (
         <AddRequestForm
           issueId={issueId}
@@ -407,9 +548,12 @@ export function IssueMainExtras({
   hideEmpty = false,
   summarizeSignal = 0,
   requestSignal = 0,
+  issueDone = false,
 }: {
   issueId: string;
   locale: string;
+  /** Issue terminado: el bloque de pedidos invita a avisar en los chats vinculados. */
+  issueDone?: boolean;
   onIssueChange?: () => void;
   /** Página del issue como Linear: sin resumen ni pedidos no se muestran (se agregan desde "+"). */
   hideEmpty?: boolean;
@@ -419,7 +563,7 @@ export function IssueMainExtras({
   return (
     <>
       <SummaryBlock issueId={issueId} locale={locale} hideEmpty={hideEmpty} runSignal={summarizeSignal} />
-      <RequestsBlock issueId={issueId} locale={locale} hideEmpty={hideEmpty} addSignal={requestSignal} />
+      <RequestsBlock issueId={issueId} locale={locale} hideEmpty={hideEmpty} addSignal={requestSignal} issueDone={issueDone} />
       <AgentBlock issueId={issueId} locale={locale} onIssueChange={onIssueChange} />
     </>
   );
@@ -488,10 +632,43 @@ function StatusTimeProp({ data }: { data: StatusTime }) {
   );
 }
 
-export function IssueSideExtras({ issueId, watch }: { issueId: string; watch?: string }) {
+/** Repos de Crew de quien mira (sus cuentas de GitHub en Fleet), si este servidor puede correr agentes. */
+function useCrewRepos(enabled: boolean): string[] {
+  const [repos, setRepos] = useState<string[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    void (async () => {
+      const res = await fetch('/api/crew/repos', { cache: 'no-store' }).catch(() => null);
+      const body = (await res?.json().catch(() => null)) as { repos?: Array<{ repo: string }>; runner?: { ready?: boolean } } | null;
+      if (alive && res?.ok && body?.runner?.ready) setRepos((body.repos ?? []).map((r) => r.repo).slice(0, 20));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
+  return repos;
+}
+
+export function IssueSideExtras({
+  issueId,
+  watch,
+  crew = false,
+  onIssueChange,
+}: {
+  issueId: string;
+  watch?: string;
+  /** Quien mira puede usar Crew: el issue se le puede delegar a Crew en uno de sus repos. */
+  crew?: boolean;
+  /** Delegar a Crew asigna el issue y lo pasa a "en curso": la página lo vuelve a leer. */
+  onIssueChange?: () => void;
+}) {
   const t = useTranslations('trackTriage');
+  const tc = useTranslations('track.crew');
   const { data, reload } = useIssueInsights(issueId);
   const [error, setError] = useState<string | null>(null);
+  const crewRepos = useCrewRepos(crew);
+  const crewTasks = useIssueCrewTasks(issueId, crew);
   // Cambió la prioridad o el estado: el SLA se recalcula en el servidor.
   const seen = useRef(watch);
   useEffect(() => {
@@ -502,6 +679,18 @@ export function IssueSideExtras({ issueId, watch }: { issueId: string; watch?: s
   if (!data) return null;
   // El delegate sigue siendo el agente de la última sesión hasta que se lo quita (como en Linear).
   const current = data.sessions.find((s) => s.state !== 'stopped') ?? null;
+  // Sin sesión abierta, una tarea de Crew en curso del issue hace de delegate (Crew trabaja en ese repo).
+  const crewNow = current ? null : (crewTasks.find((x) => crewActive(x.status)) ?? null);
+  const crewName = (repo: string) => tc('delegateTo', { repo });
+
+  const delegateCrew = async (repo: string) => {
+    setError(null);
+    const res = await call('/api/crew/tasks', { method: 'POST', json: { repo, trackIssueId: issueId } });
+    if (res.ok) {
+      void reloadIssueCrew(issueId);
+      onIssueChange?.();
+    } else setError(t('agents.error'));
+  };
 
   const delegate = async (kind: string, agentId: string) => {
     setError(null);
@@ -540,14 +729,14 @@ export function IssueSideExtras({ issueId, watch }: { issueId: string; watch?: s
             ariaLabel={t('agents.delegate')}
             width={240}
             trigger={
-              <span data-testid="track-agent-trigger" className={current ? undefined : 'track-x-muted'}>
-                {current ? current.agentName : t('agents.none')}
+              <span data-testid="track-agent-trigger" data-crew={crewNow ? crewNow.repo : undefined} className={current || crewNow ? undefined : 'track-x-muted'}>
+                {current ? current.agentName : crewNow ? crewName(crewNow.repo) : t('agents.none')}
               </span>
             }
           >
             {(close) => (
               <>
-                {data.agents.length === 0 && <p className="ui-help track-x-menu-note">{t('agents.noAgents')}</p>}
+                {data.agents.length === 0 && crewRepos.length === 0 && <p className="ui-help track-x-menu-note">{t('agents.noAgents')}</p>}
                 {data.agents.map((a) => (
                   <button
                     key={`${a.kind}:${a.id}`}
@@ -565,6 +754,34 @@ export function IssueSideExtras({ issueId, watch }: { issueId: string; watch?: s
                     {a.kind === 'external' && <span className="track-menu-meta">{t('agents.external')}</span>}
                   </button>
                 ))}
+                {crewRepos.length > 0 && (
+                  <>
+                    {data.agents.length > 0 && <div className="track-menu-sep" role="separator" />}
+                    <p className="track-menu-heading" id={`track-crew-agents-${issueId}`}>
+                      {tc('title')}
+                    </p>
+                    <div role="group" aria-labelledby={`track-crew-agents-${issueId}`}>
+                      {crewRepos.map((repo) => (
+                        <button
+                          key={repo}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={crewNow?.repo === repo}
+                          className="track-menu-item"
+                          title={crewName(repo)}
+                          onClick={() => {
+                            close();
+                            void delegateCrew(repo);
+                          }}
+                          data-testid="track-agent-crew-option"
+                          data-repo={repo}
+                        >
+                          <span className="track-menu-label data">{repo}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
                 {current && (
                   <button
                     type="button"

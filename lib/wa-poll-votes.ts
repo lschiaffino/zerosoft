@@ -54,9 +54,22 @@ async function stored(table: VoteTable, messageId: string, voter: string): Promi
  * El eco del voto propio mientras hay uno pendiente con otras opciones es el de un voto anterior (tocar dos
  * opciones seguidas manda dos votos, y sus ecos pueden llegar tarde o al revés): no pisa al pendiente. Pasado
  * POLL_PENDING_MS sin eco, lo que llega del teléfono vuelve a mandar.
+ *
+ * `at`: cuándo votó. Con `olderLoses` (las respuestas a eventos, que traen la hora de WhatsApp), lo más viejo que lo
+ * guardado no lo pisa: el historial que vuelve a llegar al re-vincular no deshace una respuesta más nueva.
  */
-export async function storeIncomingVote(table: VoteTable, messageId: string, voter: string, name: string, options: string[], at = new Date().toISOString()): Promise<VoteChange> {
+export async function storeIncomingVote(
+  table: VoteTable,
+  messageId: string,
+  voter: string,
+  name: string,
+  options: string[],
+  at = new Date().toISOString(),
+  opts: { olderLoses?: boolean } = {},
+): Promise<VoteChange> {
   const prev = await stored(table, messageId, voter);
+  // Con la hora de WhatsApp (`olderLoses`): lo que llega del historial o tarde, más viejo que lo guardado, no lo pisa.
+  if (opts.olderLoses && prev && !prev.pending && Date.parse(at) < Date.parse(prev.updated_at)) return 'same';
   const json = JSON.stringify(options);
   const cleanName = (voter === POLL_ME ? '' : name).slice(0, MAX_NAME);
   if (!prev && !options.length) return 'same';
@@ -111,6 +124,16 @@ export async function castOwnVote(table: VoteTable, messageId: string, options: 
     )
     .run(messageId, POLL_ME, json, at, actor);
   return { prev, options: json, at };
+}
+
+/**
+ * El proveedor lo mandó y no va a llegar un eco (Evolution con el parche 0017): el voto deja de estar pendiente. Solo
+ * si la fila sigue siendo la de este voto (otro voto mandado mientras tanto no se toca).
+ */
+export async function confirmOwnVote(table: VoteTable, messageId: string, undo: OwnVoteUndo): Promise<void> {
+  await getDb()
+    .prepare(`UPDATE ${table} SET pending = 0 WHERE message_id = ? AND voter = ? AND pending = 1 AND options = ? AND updated_at = ?`)
+    .run(messageId, POLL_ME, undo.options, undo.at);
 }
 
 /**

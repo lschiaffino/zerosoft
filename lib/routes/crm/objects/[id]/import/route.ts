@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 const rowSchema = z.object({
   name: z.string().max(500),
   ownerEmail: z.string().max(320).optional(),
-  custom: z.record(z.string().max(2000)).optional(),
+  custom: z.record(z.string(), z.string().max(2000)).optional(),
 });
 const bodySchema = z.object({ rows: z.array(rowSchema).min(1).max(5000) });
 

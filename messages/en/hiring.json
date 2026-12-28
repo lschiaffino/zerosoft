@@ -20,7 +20,11 @@
     "noPending": "Nothing to evaluate right now.",
     "recent": "Latest movement",
     "noRecent": "No candidates yet.",
-    "aiNote": "AI in Hiring only assists: it reads resumes and writes summaries. It never decides on a candidate; people do."
+    "aiNote": "AI in Hiring only assists: it reads resumes and writes summaries. It never decides on a candidate; people do.",
+    "upcoming": "Upcoming interviews",
+    "noUpcoming": "No interviews booked. When a candidate picks a time from a scheduling link, it shows up here.",
+    "join": "Join",
+    "withHost": "with {name}"
   },
   "jobs": {
     "new": "New job",
@@ -137,7 +141,13 @@
     "delete": "Delete job",
     "docsSearch": "Search Docs pages",
     "deleteTitle": "Delete this job?",
-    "deleteBody": "The job and its applications are deleted. Candidates keep their other applications."
+    "deleteBody": "The job and its applications are deleted. Candidates keep their other applications.",
+    "duplicate": "Duplicate",
+    "duplicateTitle": "Duplicate this job",
+    "duplicateBody": "The copy starts as a draft with the same details, application form, pipeline stages and hiring team. Candidates stay on this job.",
+    "duplicateName": "Title of the copy",
+    "duplicateCopyTitle": "{title} (copy)",
+    "duplicated": "Job duplicated. You are editing the copy."
   },
   "common": {
     "saved": "Saved.",
@@ -302,6 +312,7 @@
     },
     "note": "Internal note",
     "notePlaceholder": "Leave a note for the hiring team",
+    "mentionLabel": "Mention a teammate in this note",
     "addNote": "Add note",
     "sendEmail": "Email candidate",
     "repliesOff": "Replies by email do not come back to the timeline until an inbound email domain is configured (CHAT_INBOUND_DOMAIN).",
@@ -440,6 +451,10 @@
     "title": "Position title",
     "salary": "Salary",
     "startDate": "Start date",
+    "expiresAt": "Valid until",
+    "expiresHelp": "Optional. After this day the candidate can no longer accept or decline from the link.",
+    "expired": "Expired",
+    "validUntil": "Valid until {date}",
     "help": "The letter comes from your offer letter template. The hiring manager or an admin approves it before it goes out. The candidate accepts by typing their name.",
     "create": "Create offer",
     "created": "Offer created. It waits for approval."
@@ -592,6 +607,8 @@
     "invalid_answers": "Answer the required questions.",
     "empty_note": "Write something first.",
     "offer_open": "There is already an open offer for this application.",
+    "expiry_past": "The expiry date can't be in the past.",
+    "offer_expired": "This offer expired and can no longer be answered.",
     "offer_not_approved": "The offer has to be approved before it is sent.",
     "invalid_state": "The offer changed in the meantime. Reload.",
     "cal_handle_missing": "Set your public Cal address (Cal settings) to send scheduling links.",

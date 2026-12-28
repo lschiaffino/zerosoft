@@ -12,6 +12,7 @@ import TrackIcon from './TrackIcon';
 import KeyPicker from './KeyPicker';
 import type { GithubConfig } from '@/lib/track-github';
 import { parseDbUtc } from '@/lib/utils';
+import { Link } from '@/i18n/navigation';
 
 // Colores de Linear; sin elegir, el servidor asigna uno al azar.
 const LABEL_COLORS = ['#5e6ad2', '#26b5ce', '#4cb782', '#f2c94c', '#f2994a', '#eb5757', '#bb87fc', '#95a2b3'];
@@ -96,7 +97,7 @@ export function LabelsSettings({
     await load();
   };
 
-  const patch = async (id: string, body: { name?: string; color?: string; parentId?: string | null }): Promise<boolean> => {
+  const patch = async (id: string, body: { name?: string; color?: string; parentId?: string | null; multiSelect?: boolean }): Promise<boolean> => {
     setError(null);
     const res = await send<TrackLabel>(`/api/track/labels/${id}`, 'PATCH', body).catch(() => null);
     if (!res?.ok) {
@@ -163,7 +164,7 @@ export function LabelsSettings({
               ) : (
           <ul className="track-status-list">
             {sec.rows.map((l) => (
-              <li key={l.id} className={`track-status-item${l.parent_id ? ' is-child' : ''}`} data-testid="track-label-row">
+              <li key={l.id} className={`track-status-item${l.parent_id ? ' is-child' : ''}`} data-testid="track-label-row" data-label-id={l.id}>
                 <input
                   type="color"
                   className="track-status-color"
@@ -199,8 +200,33 @@ export function LabelsSettings({
                     if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                   }}
                 />
-                <span className="track-settings-count">{t('labelsSettings.issues', { count: l.issue_count ?? 0 })}</span>
-                {editable(l) && (
+                {/* Como Linear: el label abre sus issues (y desde ahí, la estrella de Favoritos). */}
+                <Link
+                  href={`/app/track/labels/${encodeURIComponent(l.id)}`}
+                  className="track-settings-count track-label-issues-link"
+                  aria-label={t('labelsSettings.viewIssues', { name: l.name, count: l.issue_count ?? 0 })}
+                  data-testid="track-label-issues"
+                >
+                  {t('labelsSettings.issues', { count: l.issue_count ?? 0 })}
+                </Link>
+                {/* Un grupo (con hijos) no va dentro de otro: elige si un issue lleva uno o varios de sus labels. */}
+                {labels.some((o) => o.parent_id === l.id) ? (
+                  <label className="ui-check track-label-multi" title={t('labelsSettings.multiHelp')}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(l.multi_select)}
+                      disabled={!editable(l)}
+                      onChange={(e) => {
+                        // Al instante: patch() recarga la lista y la deja como quedó en el servidor.
+                        const on = e.target.checked;
+                        setLabels((cur) => cur?.map((o) => (o.id === l.id ? { ...o, multi_select: on ? 1 : 0 } : o)) ?? cur);
+                        void patch(l.id, { multiSelect: on });
+                      }}
+                      data-testid="track-label-multi"
+                    />
+                    <span>{t('labelsSettings.multi')}</span>
+                  </label>
+                ) : editable(l) && (
                   <KeyPicker
                     ariaLabel={`${t('labelsSettings.group')}: ${l.name}`}
                     placeholder={t('labelsSettings.groupPlaceholder')}

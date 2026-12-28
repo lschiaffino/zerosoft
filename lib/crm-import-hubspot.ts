@@ -42,6 +42,7 @@ import {
 import type { CrmCustomFieldType } from './schema/types';
 import { HubspotApiError, createHubspotClient, hubspotBudget, type HubspotBudgetLike } from './hubspot/client';
 import { inspectHubspotToken } from './hubspot/token';
+import { storeTaskStatus, taskStatusFromHubspot } from './tasks-shared';
 
 export const HUBSPOT_BASE = 'https://api.hubapi.com';
 
@@ -106,6 +107,7 @@ const OBJECT: Record<string, string> = {
 const BASE_PROPS: Record<string, string[]> = {
   companies: [
     'name', 'domain', 'industry', 'numberofemployees', 'phone', 'website', 'city', 'country',
+    'annualrevenue', 'type', 'address', 'state', 'zip', 'timezone',
     'lifecyclestage', 'hubspot_owner_id', 'hs_parent_company_id',
   ],
   contacts: [
@@ -177,7 +179,10 @@ interface HsAssocBatch {
 /** Tipo de propiedad de HubSpot → tipo de custom field nuestro. */
 export function hubspotFieldType(p: Pick<HsProperty, 'type' | 'fieldType' | 'showCurrencySymbol'>): CrmCustomFieldType {
   if (p.type === 'number') return p.showCurrencySymbol ? 'currency' : 'number';
-  if (p.type === 'date' || p.type === 'datetime') return 'date';
+  if (p.type === 'date') return 'date';
+  // Fecha con hora y texto de varias líneas: sus tipos propios (C8; antes iban como fecha y texto).
+  if (p.type === 'datetime') return 'datetime';
+  if (p.fieldType === 'textarea') return 'textarea';
   if (p.type === 'bool' || p.fieldType === 'booleancheckbox') return 'boolean';
   if (p.type === 'enumeration') return p.fieldType === 'checkbox' ? 'multiselect' : 'select';
   if (p.type === 'phone_number' || p.fieldType === 'phonenumber') return 'phone';
@@ -295,6 +300,12 @@ export function createHubspotSource(token: string, opts: HubspotOptions = {}): C
       website,
       city: val(o, 'city'),
       country: val(o, 'country'),
+      annualRevenue: num(val(o, 'annualrevenue')),
+      companyType: val(o, 'type'),
+      streetAddress: val(o, 'address'),
+      state: val(o, 'state'),
+      postalCode: val(o, 'zip'),
+      timeZone: val(o, 'timezone'),
       lifecycleStage: val(o, 'lifecyclestage'),
       ownerId: val(o, 'hubspot_owner_id'),
       parentId: val(o, 'hs_parent_company_id'),
@@ -412,7 +423,11 @@ export function createHubspotSource(token: string, opts: HubspotOptions = {}): C
           subject: val(o, 'hs_task_subject'),
           body: htmlToText(val(o, 'hs_task_body')),
           dueAt: at,
-          done: val(o, 'hs_task_status').toUpperCase() === 'COMPLETED',
+          ...(() => {
+            // hs_task_status: hecha o el estado de la abierta (en curso, esperando, postergada).
+            const st = storeTaskStatus(taskStatusFromHubspot(val(o, 'hs_task_status')));
+            return { done: st.done, taskStatus: st.stored };
+          })(),
         };
       default: {
         const dir = val(o, 'hs_email_direction').toUpperCase();

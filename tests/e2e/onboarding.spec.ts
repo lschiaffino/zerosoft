@@ -40,6 +40,21 @@ async function newPerson(browser: Browser, opts: { width?: number; scheme?: 'lig
   return { ctx, p: await ctx.newPage(), email };
 }
 
+/**
+ * "Continuar" del segundo tramo, de un paso al siguiente. Ese tramo llega con
+ * window.location.assign y el título está en el HTML del servidor antes de que
+ * React hidrate: un clic en ese hueco no hace nada (el botón es type=button) y
+ * el clic siguiente quedaba un paso atrás. Se vuelve a apretar solo mientras la
+ * tarjeta siga en el paso de origen, así un clic que sí llegó no se duplica.
+ */
+async function setupNext(p: Page, from: string, to: string) {
+  const card = p.locator('[data-step]');
+  await expect(async () => {
+    if ((await card.getAttribute('data-step')) === from) await p.getByTestId('wl-next').click();
+    await expect(card).toHaveAttribute('data-step', to, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 async function noHorizontalScroll(p: Page, label: string) {
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, label).toBeLessThanOrEqual(0);
@@ -52,6 +67,10 @@ test('persona nueva: borrador retomable, apps, Google Calendar, origen, escritor
     await p.goto('/en/app', { waitUntil: 'networkidle' });
     await p.waitForURL(/\/en\/app\/welcome$/);
     await expect(p.getByRole('heading', { name: 'How will you use zerosoft?' })).toBeVisible();
+    // El onboarding va sin el botón de feedback: lo avisa la clase que pone la propia página en <html>.
+    await expect(p.locator('html')).toHaveClass(/(^|\s)has-wl-page(\s|$)/);
+    await expect(p.locator('html')).not.toHaveClass(/has-app-frame/);
+    await expect(p.locator('.fl-root')).toBeHidden();
     await p.getByText('Just me').click();
     await p.getByTestId('wl-next').click();
     // El foco va al título de cada paso; Enter en un campo sigue.
@@ -115,6 +134,10 @@ test('persona nueva: borrador retomable, apps, Google Calendar, origen, escritor
     await p.waitForURL(/\/en\/app$/);
     const gs = p.getByTestId('getting-started');
     await expect(gs).toBeVisible();
+    // Fuera del onboarding la clase se va y el botón de feedback vuelve; el marco de la app pone la suya.
+    await expect(p.locator('html')).not.toHaveClass(/has-wl-page/);
+    await expect(p.locator('html')).toHaveClass(/(^|\s)has-app-frame(\s|$)/);
+    await expect(p.locator('.fl-root')).toBeVisible();
     await expect(p.getByTestId('getting-started-progress')).toHaveText('3 of 4 done');
     await expect(p.getByTestId('gs-calendar')).toHaveAttribute('data-done', '1');
     await expect(p.getByTestId('gs-desktop')).toHaveAttribute('data-done', '1');
@@ -174,9 +197,9 @@ test('en portugués a 390 px y en oscuro: cada paso sin scroll horizontal, y "Pu
     await p.getByRole('button', { name: 'Pular por agora' }).click();
     await expect(p.getByRole('heading', { name: 'Conecte suas contas' })).toBeVisible();
     await noHorizontalScroll(p, 'connect');
-    await p.getByTestId('wl-next').click();
+    await setupNext(p, 'connect', 'import');
     await noHorizontalScroll(p, 'import');
-    await p.getByTestId('wl-next').click();
+    await setupNext(p, 'import', 'desktop');
     await expect(p.getByRole('heading', { name: 'Tenha o zerosoft no seu computador' })).toBeVisible();
     await noHorizontalScroll(p, 'desktop');
     await p.getByRole('button', { name: 'Voltar' }).click();

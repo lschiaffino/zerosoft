@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSyncedState } from './useSyncedState';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { RemoveIcon } from './RowTools';
@@ -43,9 +44,10 @@ export default function CreateFormPanel({ initial, customFields, canEdit }: Crea
   const t = useTranslations('crm');
   const router = useRouter();
   const [entity, setEntity] = useState<CreateFormEntity>('contacts');
-  const [forms, setForms] = useState(initial);
-  const [adding, setAdding] = useState('');
+  // Otro admin lo cambia con esta pestaña abierta: llega por el sondeo de Ajustes › Datos (CrmDataSettingsLive).
   const [busy, setBusy] = useState(false);
+  const [forms, setForms] = useSyncedState(initial, busy);
+  const [adding, setAdding] = useState('');
   const [status, setStatus] = useState<{ kind: 'saved' | 'error'; text: string } | null>(null);
   const label = useFieldLabel(entity);
 

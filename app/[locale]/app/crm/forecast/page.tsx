@@ -19,7 +19,7 @@ export default async function CrmForecastPage(props: { params: Promise<{ locale:
   const people = owners.map((o) => ({ id: o.id, name: o.name || o.email }));
   const [initial, pipelines, settings] = await Promise.all([
     getForecast(user.id, { period: 'month', people, scope }),
-    listPipelinesWithStages(user.id),
+    listPipelinesWithStages(user.id, scope),
     getCrmSettings(user.id),
   ]);
   return (

@@ -6,7 +6,7 @@
  * apenas sale, se borra de Blob. Server-only.
  */
 import { isFileUrlPath } from '../files/url';
-import { baseMime, MEDIA_KINDS, MediaPlanError, planOutboundKind, WA_MEDIA_LIMITS, type MediaKind } from '../groups-media';
+import { baseMime, MEDIA_KINDS, MediaPlanError, planOutboundKind, WA_MEDIA_LIMITS, wireMimetype, type MediaKind } from '../groups-media';
 import { ProviderError } from '../groups-provider';
 import { MENTION_ALL, keepMentionAll, mentionSendOpts } from '../wa-mention-all';
 import { writtenMentions } from '../wa-mention-jids';
@@ -129,7 +129,8 @@ async function sendMediaNow(owner: string, thread: Awaited<ReturnType<typeof get
   if (!f.data && f.url && isLegacyInboxBlobUrl(f.url)) throw new InboxError('media_reattach', 400);
   if (!f.data && !(f.url && isInboxBlobUrl(f.url))) throw new InboxError('invalid_input', 400);
   if (f.data && f.data.length > INLINE_MEDIA_MAX) throw new InboxError('file_too_large', 413);
-  const mimetype = (f.mimetype || 'application/octet-stream').split(';')[0].trim().toLowerCase().slice(0, 100);
+  // Cualquier tipo sale, como en WhatsApp: lo que el navegador ejecutaría (o un tipo vacío) va como documento genérico.
+  const mimetype = baseMime(wireMimetype(f.mimetype)).slice(0, 100);
   const filename = safeName(f.filename, mimetype);
   const caption = (f.caption ?? '').trim().slice(0, LIMITS.message);
   let kind: MediaKind;
@@ -237,7 +238,7 @@ export async function forwardWhatsappMedia(
   forward: ForwardFlag | undefined,
 ): Promise<string> {
   if (account.status !== 'connected') throw new InboxError('not_connected', 409);
-  const mimetype = (baseMime(file.mimetype || src.meta.mime || '') || 'application/octet-stream').slice(0, 100);
+  const mimetype = baseMime(wireMimetype(file.mimetype || src.meta.mime || '')).slice(0, 100);
   let kind: MediaKind;
   try {
     kind = forwardKind(src, mimetype, file.data.length);

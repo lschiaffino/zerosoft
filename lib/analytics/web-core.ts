@@ -5,6 +5,7 @@
  */
 import { VITAL_METRICS, VITAL_THRESHOLDS, vitalRating, type ChannelKey, type VitalMetric, type VitalSummary, type VitalsResult, type WebFilter } from './more-types';
 import type { Frag } from './sql-build';
+import type { ActiveHours } from './types';
 
 export const EMAIL_DOMAINS = ['mail.google.com', 'outlook.live.com', 'outlook.office.com', 'outlook.office365.com', 'mail.yahoo.com', 'mail.proton.me', 'mail.aol.com', 'mail.zoho.com'];
 export const SEARCH_DOMAINS = ['bing.com', 'duckduckgo.com', 'yahoo.com', 'yandex.com', 'yandex.ru', 'baidu.com', 'ecosia.org', 'search.brave.com', 'naver.com', 'qwant.com', 'startpage.com', 'kagi.com', 'ask.com', 'aol.com', 'seznam.cz', 'sogou.com'];
@@ -79,16 +80,33 @@ export function channelSql(alias = 'e'): string {
     ELSE 'direct' END)`;
 }
 
-const FILTER_COLUMNS: Record<Exclude<WebFilter['key'], 'channel'>, string> = {
+const FILTER_COLUMNS: Record<Exclude<WebFilter['key'], 'channel' | 'referrer' | 'utm_content' | 'utm_term'>, string> = {
   path: 'pathname',
   host: 'host',
   device: 'device',
   country: 'country',
-  referrer: 'referring_domain',
   utm: 'utm_source',
+  utm_medium: 'utm_medium',
+  utm_campaign: 'utm_campaign',
   browser: 'browser',
   os: 'os',
 };
+
+/**
+ * utm_content y utm_term no tienen columna: el snippet los manda como propiedades del pageview.
+ * Un valor vacío cuenta como que no vino.
+ */
+export function utmPropSql(key: 'utm_content' | 'utm_term', alias = 'e'): string {
+  return `NULLIF(trim(json_extract(${alias}.properties, '$.${key}')), '')`;
+}
+
+/** La expresión SQL de cada filtro (y de cada tabla del tablero web). */
+export function webColumnSql(key: WebFilter['key'], alias = 'e'): string {
+  if (key === 'channel') return channelSql(alias);
+  if (key === 'referrer') return referrerSql(alias);
+  if (key === 'utm_content' || key === 'utm_term') return utmPropSql(key, alias);
+  return `${alias}.${FILTER_COLUMNS[key]}`;
+}
 
 /** El sitio de donde vino: el propio cuenta como directo. */
 export function referrerSql(alias = 'e'): string {
@@ -100,7 +118,7 @@ export function webFiltersSql(filters: readonly WebFilter[], alias = 'e'): Frag 
   const parts: string[] = [];
   const args: Array<string | number | null> = [];
   for (const f of filters) {
-    const col = f.key === 'channel' ? channelSql(alias) : f.key === 'referrer' ? referrerSql(alias) : `${alias}.${FILTER_COLUMNS[f.key]}`;
+    const col = webColumnSql(f.key, alias);
     if (f.value === '(none)') {
       parts.push(`${col} IS NULL`);
     } else {
@@ -170,4 +188,73 @@ export function computeVitals(rows: readonly VitalRow[], truncated: boolean, max
     samples: [...byPage.values()].reduce((a, p) => a + p.samples, 0),
     truncated,
   };
+}
+
+export interface ActiveHourRow {
+  /** Día de la semana de SQLite (%w): 0 es domingo. */
+  dow: number;
+  hour: number;
+  visitors: number;
+  views: number;
+}
+
+/** Arma la grilla de horas activas; las celdas sin datos quedan en 0 y lo que no es un día u hora válido se ignora. */
+export function activeHoursGrid(rows: readonly ActiveHourRow[]): ActiveHours {
+  const empty = () => Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  const out: ActiveHours = { visitors: empty(), pageviews: empty() };
+  for (const r of rows) {
+    const dow = Number(r.dow);
+    const hour = Number(r.hour);
+    if (!Number.isInteger(dow) || dow < 0 || dow > 6 || !Number.isInteger(hour) || hour < 0 || hour > 23) continue;
+    const day = (dow + 6) % 7;
+    out.visitors[day][hour] += Number(r.visitors) || 0;
+    out.pageviews[day][hour] += Number(r.views) || 0;
+  }
+  return out;
+}
+
+/** Parte de los visitantes que convirtió (0 a 1). Sin visitantes es 0; nunca pasa de 1. */
+export function conversionRate(converted: number, visitors: number): number {
+  if (!(visitors > 0) || !(converted > 0)) return 0;
+  return Math.min(1, converted / visitors);
+}
+
+/** Nombre de un sitio para comparar: sin puerto, sin www. y en minúscula. */
+function siteName(host: string): string {
+  const h = host.trim().toLowerCase().replace(/:\d*$/, '');
+  return h.startsWith('www.') ? h.slice(4) : h;
+}
+
+/**
+ * El link de un clic, si sale del sitio (outbound clicks de PostHog): una URL http(s) a otro
+ * dominio que el de la página. Vuelve la URL sin el #fragmento, o null. Tiene que dar lo mismo que outboundSql.
+ */
+export function outboundHref(href: string | null | undefined, pageHost: string | null | undefined): string | null {
+  if (typeof href !== 'string') return null;
+  const lower = href.slice(0, 8).toLowerCase();
+  if (!lower.startsWith('http://') && !lower.startsWith('https://')) return null;
+  const hash = href.indexOf('#');
+  const url = hash >= 0 ? href.slice(0, hash) : href;
+  const rest = url.slice(url.indexOf('://') + 3);
+  const slash = rest.indexOf('/');
+  const target = siteName(slash >= 0 ? rest.slice(0, slash) : rest);
+  if (!target) return null;
+  return target === siteName(pageHost ?? '') ? null : url;
+}
+
+/**
+ * La misma cuenta que outboundHref en SQL, sobre un FROM que ya trae `href` y `site`: devuelve
+ * el SELECT con `url` (la URL sin #) y `outbound` (1 si sale del sitio). En capas para no repetir expresiones.
+ */
+export function outboundSql(from: string): string {
+  const cut = (x: string, ch: string) => `(CASE WHEN instr(${x}, '${ch}') > 0 THEN substr(${x}, 1, instr(${x}, '${ch}') - 1) ELSE ${x} END)`;
+  const name = (x: string) => `(CASE WHEN ${x} LIKE 'www.%' THEN substr(${x}, 5) ELSE ${x} END)`;
+  return `SELECT o3.*, CASE WHEN o3.target != '' AND o3.target != ${name('o3.site_host')} THEN 1 ELSE 0 END AS outbound FROM (
+    SELECT o2.*, ${name(`lower(${cut('o2.target_raw', ':')})`)} AS target, lower(${cut("trim(COALESCE(o2.site, ''))", ':')}) AS site_host FROM (
+      SELECT o1.*, ${cut("substr(o1.url, instr(o1.url, '://') + 3)", '/')} AS target_raw FROM (
+        SELECT o0.*, ${cut('o0.href', '#')} AS url FROM (${from}) o0
+        WHERE lower(substr(o0.href, 1, 7)) = 'http://' OR lower(substr(o0.href, 1, 8)) = 'https://'
+      ) o1
+    ) o2
+  ) o3`;
 }

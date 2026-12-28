@@ -13,6 +13,7 @@
 .flt-h2 { font-size: 1rem; font-weight: 700; margin: 0; display: flex; align-items: baseline; gap: 6px; }
 .flt-h3 { font-size: 0.8125rem; font-weight: 700; margin: 0 0 8px; display: flex; align-items: baseline; gap: 6px; text-transform: none; color: var(--ink); }
 .flt-bad { color: var(--bad-ink); }
+.flt-add { color: var(--ok-ink); }
 .flt-ok { color: var(--ok-ink); }
 .flt-more { font-size: 0.8125rem; color: var(--flt-ink); text-decoration: none; white-space: nowrap; }
 .flt-more:hover { text-decoration: underline; }

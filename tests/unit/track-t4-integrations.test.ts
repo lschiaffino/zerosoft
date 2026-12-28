@@ -64,7 +64,7 @@ describe('Track T4: GitHub', () => {
       { id: 'rev', category: 'in_progress' as const },
       { id: 'done', category: 'done' as const },
     ];
-    const rules = { projectId: 'p', onDraft: null, onOpen: 'prog', onReview: 'rev', onMerge: 'done', syncRepo: null };
+    const rules = { projectId: 'p', onDraft: null, onOpen: 'prog', onReview: 'rev', onApproved: null, onMerge: 'done', syncRepo: null, branchRules: [] };
     expect(plannedStatus({ statusId: 'todo', category: 'todo' }, 'pr_opened', rules, statuses)).toBe('prog');
     expect(plannedStatus({ statusId: 'prog', category: 'in_progress' }, 'pr_review', rules, statuses)).toBe('rev');
     expect(plannedStatus({ statusId: 'done', category: 'done' }, 'pr_opened', rules, statuses)).toBeNull();

@@ -24,6 +24,7 @@ import {
   computeBalance,
   countLeaveDays,
   dueDateFor,
+  isForecastDate,
   seededHolidays,
   seededYears,
   tenureYears,
@@ -57,7 +58,7 @@ import {
   updateEmployee,
   type PeopleCtx,
 } from '@/lib/people';
-import { adjustBalance, cancelRequest, createPolicy, createRequest, decideRequest, deleteAdjustment, editRequest, balancesFor, listAdjustments, listPolicies, listRequests, teamCalendar } from '@/lib/people-timeoff';
+import { adjustBalance, cancelRequest, createPolicy, createRequest, decideRequest, deleteAdjustment, editRequest, balancesFor, forecastBalances, listAdjustments, listPolicies, listRequests, teamCalendar } from '@/lib/people-timeoff';
 import { listTemplates, offboard, planTasks, startChecklist } from '@/lib/people-onboarding';
 import { createCycle, launchCycle, listReviews, submitReview, updateCycle } from '@/lib/people-perf';
 import { toolsFor } from '@/lib/assistant/tools';
@@ -108,6 +109,28 @@ describe('días de licencia', () => {
     // Fechas conocidas: Thanksgiving (4.º jueves) y Tiradentes.
     expect(seededHolidays('US', 2026).find((h) => h.name === 'Thanksgiving Day')?.date).toBe('2026-11-26');
     expect(seededHolidays('BR', 2027).find((h) => h.name === 'Tiradentes')?.date).toBe('2027-04-21');
+  });
+});
+
+describe('fecha del saldo futuro', () => {
+  it('acepta de mañana a dos años, nada antes ni después', () => {
+    expect(isForecastDate('2026-12-10', '2026-12-09')).toBe(true);
+    expect(isForecastDate('2028-12-08', '2026-12-09')).toBe(true);
+    expect(isForecastDate('2028-12-10', '2026-12-09')).toBe(false);
+    expect(isForecastDate('2026-12-09', '2026-12-09')).toBe(false);
+    expect(isForecastDate('2026-02-30', '2026-01-01')).toBe(false);
+    expect(isForecastDate(null, '2026-12-09')).toBe(false);
+  });
+
+  it('a futuro cuenta lo aprobado que empieza antes y deja afuera lo que empieza después', () => {
+    const pol = policy({ daysPerYear: 15 });
+    const approved = [
+      { date: '2027-03-02', days: 3 },
+      { date: '2027-08-10', days: 5 },
+    ];
+    const june = computeBalance({ policy: pol, startDate: '2026-01-01', asOf: '2027-06-01', approved });
+    // 15 de 2026 + 15 de 2027, menos los 3 de marzo; los 5 de agosto quedan agendados para ese año.
+    expect(june).toMatchObject({ balance: 27, used: 3, scheduled: 5, available: 22 });
   });
 });
 
@@ -411,6 +434,22 @@ describe('People con la base', () => {
     expect(cal.entries.find((e) => e.employeeId === ids.carla)).toMatchObject({ policyName: null, status: 'approved' });
     // Eva no ve los saldos de Carla.
     await expect(balancesFor(await ctxOf(w, w.users.eva), ids.carla)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('saldo futuro: valida la fecha, respeta quién ve los saldos y suma lo que se devenga hasta ese día', async () => {
+    const pol = await createPolicy(w.hr, { name: `Forecast ${uid()}`, kind: 'other', accrual: 'monthly', daysPerYear: 12 });
+    const eva = await ctxOf(w, w.users.eva);
+    const now = new Date().toISOString().slice(0, 10);
+    for (const bad of [now, addDays(now, -3), addDays(now, 731), 'mañana', ''])
+      await expect(forecastBalances(eva, ids.eva, bad)).rejects.toMatchObject({ code: 'invalid_forecast_date' });
+    // Eva no ve los saldos de Carla, tampoco a futuro.
+    await expect(forecastBalances(eva, ids.carla, addDays(now, 30))).rejects.toMatchObject({ code: 'forbidden' });
+    const today = (await balancesFor(eva, ids.eva)).find((b) => b.policy.id === pol.id)!.balance;
+    // En 70 días pasan al menos dos 1 de mes: 12 por año mensual son 2 días más (sin tope ni arrastre limitado).
+    const future = await forecastBalances(eva, ids.eva, addDays(now, 70));
+    expect(future.find((b) => b.policy.id === pol.id)!.balance.balance).toBeGreaterThanOrEqual(today.balance + 2);
+    // Las políticas "solo registra" no tienen saldo que calcular.
+    expect(future.every((b) => b.policy.accrual !== 'none')).toBe(true);
   });
 
   it('política manual: HR carga días con nota, el pedido se controla contra ese saldo y el historial lo ve quien ve las licencias', async () => {

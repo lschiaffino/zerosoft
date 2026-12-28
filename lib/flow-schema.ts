@@ -40,6 +40,15 @@ export const FLOW_EVENT_TYPES = [
   'issue.created',
   'issue.updated',
   'issue.status_changed',
+  'track.project.created',
+  'track.project.updated',
+  'track.project.status_changed',
+  'track.cycle.created',
+  'track.cycle.updated',
+  'track.cycle.completed',
+  'track.initiative.created',
+  'track.initiative.updated',
+  'track.initiative.status_changed',
   'conversation.created',
   'message.received',
   'conversation.assigned',
@@ -96,6 +105,30 @@ export const FLOW_EVENT_TYPES = [
   'forms.response.submitted',
 ] as const;
 export type FlowEventType = (typeof FLOW_EVENT_TYPES)[number];
+
+const TRACK_PROJECT_SAMPLE = {
+  id: 'pl_1',
+  name: 'Mobile app launch',
+  summary: 'Ship the first version of the app',
+  status: 'in_progress',
+  statusName: 'In Progress',
+  priority: 'high',
+  leadId: 'u_1',
+  startDate: '2026-01-05',
+  targetDate: '2026-03-31',
+  archived: false,
+  url: '/app/track/projects/pl_1',
+};
+const TRACK_CYCLE_SAMPLE = { id: 'cy_1', name: 'Cycle 12', startAt: '2026-01-01', endAt: '2026-01-14', completedAt: null as string | null };
+const TRACK_INITIATIVE_SAMPLE = {
+  id: 'in_1',
+  name: 'Grow self-serve',
+  status: 'active',
+  leadId: 'u_1',
+  targetDate: '2026-06-30',
+  parentId: null,
+  url: '/app/track/initiatives/in_1',
+};
 
 /** Ejemplo de datos por evento (para el selector de variables sin corridas). */
 export const EVENT_SAMPLES: Record<FlowEventType, Record<string, unknown>> = {
@@ -229,6 +262,32 @@ export const EVENT_SAMPLES: Record<FlowEventType, Record<string, unknown>> = {
     to: 'Done',
     project: { id: '', name: '' },
   },
+  // Projects, cycles e initiatives de Track (lib/track-flow-events): la misma forma que el evento real.
+  'track.project.created': {
+    project: TRACK_PROJECT_SAMPLE,
+    teams: [{ id: 'p_1', name: 'Engineering' }],
+    changes: [],
+  },
+  'track.project.updated': { project: TRACK_PROJECT_SAMPLE, teams: [{ id: 'p_1', name: 'Engineering' }], changes: ['targetDate'] },
+  'track.project.status_changed': {
+    project: TRACK_PROJECT_SAMPLE,
+    teams: [{ id: 'p_1', name: 'Engineering' }],
+    changes: ['status', 'statusId'],
+    from: { status: 'planned', statusName: 'Planned' },
+    to: { status: 'in_progress', statusName: 'In Progress' },
+  },
+  'track.cycle.created': { cycle: TRACK_CYCLE_SAMPLE, team: { id: 'p_1', name: 'Engineering' }, changes: [] },
+  'track.cycle.updated': { cycle: TRACK_CYCLE_SAMPLE, team: { id: 'p_1', name: 'Engineering' }, changes: ['endAt'] },
+  'track.cycle.completed': {
+    cycle: { ...TRACK_CYCLE_SAMPLE, completedAt: '2026-01-14T18:00:00.000Z' },
+    team: { id: 'p_1', name: 'Engineering' },
+    changes: [],
+    moved: 3,
+    targetCycleId: 'cy_2',
+  },
+  'track.initiative.created': { initiative: TRACK_INITIATIVE_SAMPLE, changes: [] },
+  'track.initiative.updated': { initiative: TRACK_INITIATIVE_SAMPLE, changes: ['targetDate'] },
+  'track.initiative.status_changed': { initiative: { ...TRACK_INITIATIVE_SAMPLE, status: 'completed' }, changes: ['status'], from: 'active', to: 'completed' },
   'conversation.created': { conversation: { id: 'cv_1', subject: '' }, widget: { id: 'w_1', name: 'Site' } },
   'message.received': {
     message: { id: 'm_1', body: 'Hello! I need help with my order.' },
@@ -332,13 +391,13 @@ export const EVENT_SAMPLES: Record<FlowEventType, Record<string, unknown>> = {
     note: 'Wrong price.',
   },
   'task.created': {
-    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '2026-01-02T15:00:00Z', done: false, doneAt: null, ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
+    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '2026-01-02T15:00:00Z', status: 'not_started', done: false, doneAt: null, ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
   },
   'task.completed': {
-    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '', done: true, doneAt: '', ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
+    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '', status: 'completed', done: true, doneAt: '', ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
   },
   'task.due': {
-    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '', done: false, doneAt: null, ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
+    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '', status: 'not_started', done: false, doneAt: null, ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
   },
   'groups.message.received': {
     message: { id: 'gm_1', body: 'Hi team, the invoice did not arrive', senderPhone: '5491155550000', senderName: 'Ada', createdAt: '2026-01-01T15:00:00Z' },
@@ -604,6 +663,8 @@ export type FieldKind =
   | 'tableRef'
   /** Un team (proyecto) de Track del workspace. */
   | 'trackProjectRef'
+  /** Un repo de las cuentas de GitHub de la persona en Fleet (owner/nombre), para Crew. */
+  | 'crewRepoRef'
   /** Un chat o grupo de Groups: buscador por nombre, o una variable ({{trigger.chat.id}}). */
   | 'groupsChatRef'
   /** Una página de Docs: buscador por título, o una variable ({{trigger.page.id}}). */
@@ -674,7 +735,10 @@ export const CRM_UPDATE_FIELDS = {
     'firstName', 'lastName', 'email', 'phone', 'jobTitle', 'website', 'city', 'country', 'lifecycleStage', 'leadStatus', 'source', 'ownerId', 'companyId',
     'mobilePhone', 'streetAddress', 'state', 'postalCode', 'timeZone', 'linkedinUrl',
   ],
-  company: ['name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycleStage', 'ownerId'],
+  company: [
+    'name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycleStage', 'ownerId',
+    'annualRevenue', 'companyType', 'streetAddress', 'state', 'postalCode', 'timeZone',
+  ],
   deal: ['name', 'amount', 'currency', 'closeDate', 'priority', 'source', 'description', 'lostReason', 'ownerId', 'companyId'],
 } as const;
 export type CrmUpdateEntity = keyof typeof CRM_UPDATE_FIELDS;
@@ -716,6 +780,7 @@ export const NODE_DEFS = {
       { key: 'every', kind: 'number', default: 1, showIf: { key: 'mode', values: ['interval'] } },
       { key: 'unit', kind: 'select', options: ['minutes', 'hours'], default: 'hours', showIf: { key: 'mode', values: ['interval'] } },
       { key: 'time', kind: 'text', placeholder: '09:00', default: '09:00', showIf: { key: 'mode', values: ['daily'] } },
+      { key: 'days', kind: 'select', options: ['everyday', 'weekdays', 'weekends'], default: 'everyday', showIf: { key: 'mode', values: ['daily'] } },
       { key: 'cron', kind: 'cron', placeholder: '0 9 * * 1-5', default: '0 9 * * 1-5', showIf: { key: 'mode', values: ['cron'] } },
       { key: 'timezone', kind: 'text', placeholder: 'UTC', default: 'UTC', showIf: { key: 'mode', values: ['daily', 'cron'] } },
     ],
@@ -955,6 +1020,43 @@ export const NODE_DEFS = {
       { key: 'comment', kind: 'textarea', template: true },
       { key: 'title', kind: 'text', template: true, advanced: true },
       { key: 'dueDate', kind: 'text', template: true, placeholder: '{{now | add_time:7,days | date:date}}', advanced: true },
+    ],
+  },
+  /**
+   * Crew: empieza una tarea de un agente de código en su VM y su rama, como quien editó el flow por última vez (sus
+   * repos de Fleet y sus topes). Con el disparador de horario es una corrida programada. lib/crew/flow.ts.
+   */
+  'app.crew_task': {
+    type: 'app.crew_task',
+    category: 'app',
+    outputs: ['out'],
+    fields: [
+      { key: 'repo', kind: 'crewRepoRef', template: true, placeholder: 'owner/repo' },
+      { key: 'prompt', kind: 'textarea', template: true },
+      { key: 'title', kind: 'text', template: true },
+      { key: 'agent', kind: 'select', options: ['claude-code', 'codex', 'gemini'], default: 'claude-code' },
+      { key: 'claudeModel', kind: 'select', options: ['agent_default', 'opus', 'sonnet', 'haiku'], default: 'agent_default', showIf: { key: 'agent', values: ['claude-code'] } },
+      { key: 'codexEffort', kind: 'select', options: ['agent_default', 'low', 'medium', 'high'], default: 'agent_default', showIf: { key: 'agent', values: ['codex'] } },
+      { key: 'geminiModel', kind: 'select', options: ['agent_default', 'pro', 'flash', 'flash-lite'], default: 'agent_default', showIf: { key: 'agent', values: ['gemini'] } },
+      /** Vacío = la rama por defecto del repo. */
+      { key: 'baseBranch', kind: 'text', template: true, placeholder: 'main', advanced: true },
+      /** Número de un issue de GitHub del mismo repo: sin pedido, el pedido es el issue, y el PR lo cierra. */
+      { key: 'githubIssue', kind: 'text', template: true, placeholder: '12', advanced: true },
+    ],
+  },
+  /** Track: escribe en un documento de un project o una iniciativa (lo crea si no hay uno con ese título). */
+  'app.track_document': {
+    type: 'app.track_document',
+    category: 'app',
+    outputs: ['out'],
+    fields: [
+      { key: 'entityType', kind: 'select', options: ['track_project', 'track_initiative'], default: 'track_project' },
+      /** Id del project o de la iniciativa (los eventos track.project.* e initiative.* lo traen). */
+      { key: 'entityId', kind: 'text', template: true, placeholder: '{{trigger.project.id}}' },
+      /** Título del documento: si el project ya tiene uno con ese título, se escribe ahí. */
+      { key: 'title', kind: 'text', template: true, placeholder: 'Status log' },
+      { key: 'content', kind: 'textarea', template: true },
+      { key: 'mode', kind: 'select', options: ['doc_append', 'doc_replace'], default: 'doc_append' },
     ],
   },
   'app.crm_update': {
@@ -1349,7 +1451,7 @@ export const flowNodeSchema = z.object({
   id: nodeId,
   type: z.string().refine(isNodeType, { message: 'unknown_node_type' }),
   position: z.object({ x: z.number().finite(), y: z.number().finite() }).default({ x: 0, y: 0 }),
-  config: z.record(z.unknown()).default({}),
+  config: z.record(z.string(), z.unknown()).default({}),
 });
 
 export const flowEdgeSchema = z.object({
@@ -1541,6 +1643,8 @@ export const flowUpdateSchema = z.object({
   failureAlerts: z.boolean().optional(),
   /** Replay automático (una vez) de las corridas que fallan. */
   autoReplay: z.boolean().optional(),
+  /** Los miembros que no son admins lo pueden correr desde Track sobre issues elegidos. */
+  memberRunnable: z.boolean().optional(),
   /** Versión que se editó (bloqueo optimista). */
   version: z.number().int().positive().optional(),
   folderId: z.string().max(100).nullable().optional(),
@@ -1559,11 +1663,13 @@ export const flowUpdateSchema = z.object({
 });
 
 export const flowRunSchema = z.object({
-  input: z.record(z.unknown()).optional(),
+  input: z.record(z.string(), z.unknown()).optional(),
   /** Corre el borrador propio sin publicar (con el acceso de quien lo prueba). */
   draft: z.boolean().optional(),
   /** Revisión del borrador que se ve en el editor (409 si no coincide). */
   draftRev: z.number().int().min(0).optional(),
+  /** Corrida en seco: muestra qué haría cada acción sin ejecutarla (emails, mensajes, cambios). */
+  dryRun: z.boolean().optional(),
 });
 
 /** Probar un paso solo: el nodo (con la config del editor, aunque no esté guardada) y los datos de prueba. */
@@ -1572,14 +1678,14 @@ export const flowStepTestSchema = z.object({
   node: z
     .object({
       type: z.string().refine(isNodeType, { message: 'unknown_node_type' }),
-      config: z.record(z.unknown()).default({}),
+      config: z.record(z.string(), z.unknown()).default({}),
     })
     .optional(),
   /** { trigger, nodes: { <id>: salida } }; sin esto se arma con lo fijado y la última corrida. */
   context: z
     .object({
       trigger: z.unknown().optional(),
-      nodes: z.record(z.unknown()).optional(),
+      nodes: z.record(z.string(), z.unknown()).optional(),
     })
     .optional(),
 });
@@ -1595,6 +1701,38 @@ export const UNTESTABLE_NODE_TYPES: readonly string[] = ['logic.loop', 'logic.de
 
 export function isStepTestable(type: string): boolean {
   return !isTriggerType(type) && !isNoteType(type) && !UNTESTABLE_NODE_TYPES.includes(type);
+}
+
+/**
+ * Corrida en seco: nodos que corren de verdad porque no cambian nada (lógica,
+ * datos, IA y lecturas). El resto (mensajes, emails, cambios en las apps,
+ * integraciones, sub-flows, agentes, robots) solo muestra qué haría, y las
+ * esperas y aprobaciones siguen sin esperar.
+ */
+const DRY_RUN_SAFE_TYPES: readonly string[] = [
+  'logic.if',
+  'logic.filter',
+  'logic.switch',
+  'logic.loop',
+  'data.set',
+  'data.json_parse',
+  'data.merge',
+  'data.list',
+  'data.code',
+  'ai.text',
+  'ai.extract',
+  'app.crm_deals',
+  'action.webhook_reply',
+  'note.sticky',
+];
+
+export function runsInDryRun(node: { type: string; config?: Record<string, unknown> }): boolean {
+  if (isTriggerType(node.type) || DRY_RUN_SAFE_TYPES.includes(node.type)) return true;
+  // Tabla: buscar sí; insertar, actualizar o borrar no.
+  if (node.type === 'data.table') return !['insert', 'upsert', 'delete'].includes(String(node.config?.operation ?? 'find'));
+  // HTTP: solo GET (leer).
+  if (node.type === 'action.http') return String(node.config?.method ?? 'POST').toUpperCase() === 'GET';
+  return false;
 }
 
 /** Campo de un formulario hospedado ya normalizado (key = la que llega a {{trigger.fields.<key>}}). */

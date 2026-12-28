@@ -51,11 +51,14 @@ export default function LeadCardFields({
   locale,
   footExtra,
   users,
+  timeZone,
 }: {
   lead: CardLead;
   keys: readonly string[];
   customDefs: readonly CardCustomDef[];
   locale: string;
+  /** Zona de quien mira (las fechas con hora: igual en el servidor y el navegador). */
+  timeZone?: string;
   footExtra?: React.ReactNode;
   /** Personas (para las propiedades personalizadas de tipo persona). */
   users?: ReadonlyMap<string, string>;
@@ -78,6 +81,7 @@ export default function LeadCardFields({
         yes: t('common.yes'),
         no: t('common.no'),
         users,
+        timeZone,
       });
       if (value) rows.push({ key: k, label: def.label, value });
       continue;

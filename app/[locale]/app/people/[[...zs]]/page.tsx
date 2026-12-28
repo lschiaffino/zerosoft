@@ -164,6 +164,7 @@ async function peopleView(props: Props, user: SessionUser, ctx: PeopleCtx) {
           tab={sp.tab ?? ''}
           openNew={sp.new === '1'}
           country={meRow?.country ?? ''}
+          employeeId={me ?? null}
         />
       );
     }

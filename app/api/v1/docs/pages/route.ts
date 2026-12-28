@@ -26,7 +26,7 @@ const createSchema = z.object({
   markdown: z.string().max(400_000).optional(),
   blocks: z.array(docsBlockSchema).max(1000).optional(),
   templateId: z.string().max(100).nullish(),
-  vars: z.record(z.string().max(5000)).optional(),
+  vars: z.record(z.string(), z.string().max(5000)).optional(),
 });
 
 /** POST /api/v1/docs/pages — crea una página (Markdown o bloques, plantilla, subpágina). */

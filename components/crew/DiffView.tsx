@@ -1,0 +1,347 @@
+'use client';
+
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { LIMITS, clip, noteKey, parsePatch, rangeCode, type DiffFile, type DiffLine, type DiffNote } from '@/lib/crew/types';
+
+type CodeLine = DiffLine & { kind: 'add' | 'del' | 'ctx' };
+
+/** La línea de una nota: las agregadas y de contexto con la numeración nueva, las borradas con la vieja. */
+function lineNo(l: CodeLine): number {
+  return (l.kind === 'del' ? l.oldNo : l.newNo) ?? 0;
+}
+
+/** Las filas de código de un archivo: su clave de nota y el bloque (hunk) al que pertenecen, para armar rangos. */
+function fileRows(f: DiffFile) {
+  let hunk = 0;
+  const keys: Array<string | null> = [];
+  const hunks: number[] = [];
+  const index = new Map<string, number>();
+  f.lines.forEach((l, i) => {
+    if (l.kind === 'hunk') {
+      hunk++;
+      keys.push(null);
+      hunks.push(hunk);
+      return;
+    }
+    const no = lineNo(l as CodeLine);
+    const key = no > 0 ? noteKey({ path: f.path, kind: l.kind as CodeLine['kind'], line: no }) : null;
+    keys.push(key);
+    hunks.push(hunk);
+    if (key) index.set(key, i);
+  });
+  return { keys, hunks, index };
+}
+
+/** Lo que se está escribiendo: el archivo, las filas elegidas (de `start` a `end`, inclusive) y la nota que se edita. */
+type Editing = { path: string; start: number; end: number; pivot: number; original: string | null };
+
+/**
+ * El diff de una tarea, archivo por archivo, con números de línea viejos y nuevos. Cada archivo se pliega
+ * (<details>, abierto por defecto). Las líneas largas hacen scroll dentro de su archivo, nunca en la página.
+ *
+ * Con `onNotes` (la dueña, con la tarea terminada) cada línea tiene un botón para dejarle una nota al agente, como en
+ * la revisión de Orca: la nota queda debajo de la línea y sale con el próximo seguimiento. Una nota puede abarcar
+ * varias líneas seguidas del mismo bloque, como en GitHub: Shift + clic en el + de otra línea, o los botones del
+ * formulario para sumar la línea de arriba o la de abajo (sin teclado, en el teléfono). Sin `onNotes`, solo lectura.
+ */
+export default function DiffView({
+  patch,
+  truncated,
+  notes = [],
+  onNotes,
+}: {
+  patch: string;
+  truncated: boolean;
+  notes?: DiffNote[];
+  onNotes?: (next: DiffNote[]) => void;
+}) {
+  const t = useTranslations('crew.diff');
+  const tn = useTranslations('crew.notes');
+  const files = useMemo(() => parsePatch(patch).map((f) => ({ ...f, rows: fileRows(f) })), [patch]);
+  const byKey = useMemo(() => new Map(notes.map((n) => [noteKey(n), n])), [notes]);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [draft, setDraft] = useState('');
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const returnTo = useRef<HTMLElement | null>(null);
+  const editingOpen = !!editing;
+
+  useEffect(() => {
+    if (editingOpen) inputRef.current?.focus();
+  }, [editingOpen]);
+
+  if (!files.length) return null;
+  const editable = !!onNotes;
+  const fileOf = (path: string) => files.find((f) => f.path === path);
+
+  /** Las filas que abarca una nota guardada (la primera y la última), si siguen en el diff. */
+  const span = (f: (typeof files)[number], n: DiffNote): [number, number] | null => {
+    const end = f.rows.index.get(noteKey(n));
+    if (end === undefined) return null;
+    const from = n.from ? f.rows.index.get(noteKey({ path: n.path, ...n.from })) : end;
+    return from === undefined || from > end ? [end, end] : [from, end];
+  };
+
+  const openAt = (f: (typeof files)[number], row: number, from: HTMLElement, shift: boolean) => {
+    // Shift + clic con una nota abierta en el mismo bloque: el rango va de la primera línea tocada a esta.
+    if (shift && editing && editing.path === f.path && f.rows.hunks[editing.pivot] === f.rows.hunks[row]) {
+      const lo = Math.min(editing.pivot, row);
+      const hi = Math.max(editing.pivot, row);
+      if (hi - lo < LIMITS.noteRange) {
+        setEditing({ ...editing, start: lo, end: hi });
+        requestAnimationFrame(() => inputRef.current?.focus());
+        return;
+      }
+    }
+    returnTo.current = from;
+    const key = f.rows.keys[row];
+    const note = key ? byKey.get(key) : undefined;
+    const sp = note ? span(f, note) : null;
+    setEditing({ path: f.path, start: sp?.[0] ?? row, end: row, pivot: sp?.[0] ?? row, original: note && key ? key : null });
+    setDraft(note?.text ?? '');
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+  const close = () => {
+    setEditing(null);
+    setDraft('');
+    // El foco vuelve a donde estaba (el botón de la línea o Editar), para seguir con el teclado.
+    const el = returnTo.current;
+    requestAnimationFrame(() => (el?.isConnected ? el.focus() : null));
+  };
+  /** ¿Se puede sumar la fila `row` al rango? Tiene que ser código del mismo bloque y no pasarse del tope. */
+  const canGrow = (f: (typeof files)[number], e: Editing, row: number) =>
+    row >= 0 && row < f.lines.length && !!f.rows.keys[row] && f.rows.hunks[row] === f.rows.hunks[e.end] && e.end - e.start + 1 < LIMITS.noteRange;
+  const grow = (dir: -1 | 1) => {
+    const f = editing && fileOf(editing.path);
+    if (!editing || !f) return;
+    const row = dir < 0 ? editing.start - 1 : editing.end + 1;
+    if (!canGrow(f, editing, row)) return;
+    setEditing(dir < 0 ? { ...editing, start: row } : { ...editing, end: row });
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+  const single = () => {
+    if (!editing) return;
+    setEditing({ ...editing, start: editing.end, pivot: editing.end });
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+  const save = () => {
+    const f = editing && fileOf(editing.path);
+    if (!editing || !f || !onNotes) return;
+    const text = draft.trim();
+    const last = f.lines[editing.end] as CodeLine;
+    const first = f.lines[editing.start] as CodeLine;
+    const key = f.rows.keys[editing.end]!;
+    const rest = notes.filter((n) => noteKey(n) !== editing.original && noteKey(n) !== key);
+    const ranged = editing.start < editing.end;
+    const note: DiffNote = {
+      path: f.path,
+      kind: last.kind,
+      line: lineNo(last),
+      code: ranged ? rangeCode(f.lines.slice(editing.start, editing.end + 1) as CodeLine[]) : clip(last.text, LIMITS.noteCode),
+      text: clip(text, LIMITS.note),
+      ...(ranged ? { from: { kind: first.kind, line: lineNo(first) } } : {}),
+    };
+    onNotes(text ? [...rest, note] : rest);
+    close();
+  };
+  const remove = (key: string) => onNotes?.(notes.filter((n) => noteKey(n) !== key));
+  const cols = editable ? 4 : 3;
+  /** "Líneas 3 a 7", con los números que se ven en el diff. */
+  const rangeLabel = (f: (typeof files)[number], a: number, b: number) =>
+    tn('range', { from: lineNo(f.lines[a] as CodeLine), to: lineNo(f.lines[b] as CodeLine) });
+
+  return (
+    <div className="cw-diff" data-testid="crew-diff">
+      {truncated && <p className="ui-help">{t('truncated')}</p>}
+      {files.map((f) => (
+        <details key={`${f.oldPath}>${f.path}`} className="cw-diff-file" open data-testid="crew-diff-file">
+          <summary className="cw-diff-head">
+            <span className="cw-diff-path cw-mono">{f.status === 'renamed' ? `${f.oldPath} → ${f.path}` : f.path}</span>
+            <span className="cw-diff-kind">{t(`kind.${f.status}`)}</span>
+            <span className="cw-stat num">
+              <span className="cw-add">+{f.additions}</span> <span className="cw-del">−{f.deletions}</span>
+            </span>
+          </summary>
+          {f.binary ? (
+            <p className="cw-diff-note">{t('binary')}</p>
+          ) : (
+            <div className="cw-diff-scroll" tabIndex={0} role="region" aria-label={f.path}>
+              <table className={`cw-diff-table${editable ? ' has-notes' : ''}`}>
+                <tbody>
+                  {(() => {
+                    // Filas que cubre alguna nota guardada con rango, y las elegidas en el formulario abierto.
+                    const covered = new Set<number>();
+                    for (const n of notes) {
+                      if (n.path !== f.path || !n.from) continue;
+                      const sp = span(f, n);
+                      if (sp) for (let r = sp[0]; r <= sp[1]; r++) covered.add(r);
+                    }
+                    const sel = editing && editing.path === f.path ? editing : null;
+                    return f.lines.map((l, i) => {
+                    if (l.kind === 'hunk') {
+                      return (
+                        <tr key={i} className="cw-dl is-hunk">
+                          <td colSpan={cols}>{l.text}</td>
+                        </tr>
+                      );
+                    }
+                    const line = l as CodeLine;
+                    const no = lineNo(line);
+                    const key = f.rows.keys[i] ?? '';
+                    const note = byKey.get(key);
+                    const isEditing = !!sel && sel.end === i;
+                    const inSel = !!sel && i >= sel.start && i <= sel.end;
+                    const noteSpan = note ? span(f, note) : null;
+                    return (
+                      <Fragment key={i}>
+                        <tr
+                          className={`cw-dl is-${line.kind}${note ? ' has-note' : ''}${covered.has(i) && !note ? ' in-range' : ''}${inSel ? ' is-sel' : ''}`}
+                          data-sel={inSel ? 'true' : undefined}
+                        >
+                          {editable && (
+                            <td className="cw-note-gutter">
+                              {no > 0 && (
+                                <button
+                                  type="button"
+                                  className="cw-note-add"
+                                  aria-label={tn('add', { line: no })}
+                                  title={tn('add', { line: no })}
+                                  aria-expanded={isEditing}
+                                  onClick={(e) => openAt(f, i, e.currentTarget, e.shiftKey)}
+                                  data-testid="crew-note-add"
+                                >
+                                  <span aria-hidden="true">+</span>
+                                </button>
+                              )}
+                            </td>
+                          )}
+                          <td className="cw-ln num" aria-hidden="true">
+                            {line.oldNo ?? ''}
+                          </td>
+                          <td className="cw-ln num" aria-hidden="true">
+                            {line.newNo ?? ''}
+                          </td>
+                          <td className="cw-code">
+                            <span className="sr-only">{line.kind === 'add' ? t('added') : line.kind === 'del' ? t('removed') : ''}</span>
+                            <span aria-hidden="true">{line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ' '}</span>
+                            {line.text}
+                          </td>
+                        </tr>
+                        {isEditing ? (
+                          <tr className="cw-note-row">
+                            <td colSpan={cols}>
+                              <form
+                                className="cw-note"
+                                data-testid="crew-note-form"
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  save();
+                                }}
+                              >
+                                <div className="cw-note-range" data-testid="crew-note-range">
+                                  <span className="cw-note-lines" data-testid="crew-note-lines" data-from={lineNo(f.lines[sel!.start] as CodeLine)} data-to={no}>
+                                    {sel!.start < sel!.end ? rangeLabel(f, sel!.start, sel!.end) : tn('line', { line: no })}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm"
+                                    onClick={() => grow(-1)}
+                                    disabled={!canGrow(f, sel!, sel!.start - 1)}
+                                    data-testid="crew-note-grow-up"
+                                  >
+                                    {tn('growUp')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm"
+                                    onClick={() => grow(1)}
+                                    disabled={!canGrow(f, sel!, sel!.end + 1)}
+                                    data-testid="crew-note-grow-down"
+                                  >
+                                    {tn('growDown')}
+                                  </button>
+                                  {sel!.start < sel!.end && (
+                                    <button type="button" className="btn btn-sm" onClick={single} data-testid="crew-note-single">
+                                      {tn('single')}
+                                    </button>
+                                  )}
+                                </div>
+                                <label className="ui-field">
+                                  <span className="label">{tn('label')}</span>
+                                  <textarea
+                                    ref={inputRef}
+                                    className="input cw-note-input"
+                                    rows={3}
+                                    maxLength={LIMITS.note}
+                                    value={draft}
+                                    placeholder={tn('placeholder')}
+                                    onChange={(e) => setDraft(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Escape') {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        close();
+                                      }
+                                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                                        e.preventDefault();
+                                        save();
+                                      }
+                                    }}
+                                    data-testid="crew-note-input"
+                                  />
+                                  <span className="ui-help">{tn('keys')}
+                                    <span className="cw-note-shift"> {tn('shift')}</span></span>
+                                </label>
+                                <div className="cw-note-actions">
+                                  <button type="button" className="btn" onClick={close} data-testid="crew-note-cancel">
+                                    {tn('cancel')}
+                                  </button>
+                                  <button type="submit" className="btn btn-primary" disabled={!draft.trim() && !note} data-testid="crew-note-save">
+                                    {tn('save')}
+                                  </button>
+                                </div>
+                              </form>
+                            </td>
+                          </tr>
+                        ) : note ? (
+                          <tr className="cw-note-row">
+                            <td colSpan={cols}>
+                              <div
+                                className="cw-note"
+                                data-testid="crew-note"
+                                data-line={no}
+                                data-kind={line.kind}
+                                data-from={noteSpan && noteSpan[0] < noteSpan[1] ? lineNo(f.lines[noteSpan[0]] as CodeLine) : undefined}
+                              >
+                                {noteSpan && noteSpan[0] < noteSpan[1] && <p className="cw-note-lines">{rangeLabel(f, noteSpan[0], noteSpan[1])}</p>}
+                                <p className="cw-note-text">
+                                  <span className="sr-only">{tn('mine')}: </span>
+                                  {note.text}
+                                </p>
+                                {editable && (
+                                  <div className="cw-note-actions">
+                                    <button type="button" className="btn" onClick={(e) => openAt(f, i, e.currentTarget, false)} data-testid="crew-note-edit">
+                                      {tn('edit')}
+                                    </button>
+                                    <button type="button" className="btn" onClick={() => remove(key)} data-testid="crew-note-delete">
+                                      {tn('delete')}
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    );
+                    });
+                  })()}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </details>
+      ))}
+    </div>
+  );
+}

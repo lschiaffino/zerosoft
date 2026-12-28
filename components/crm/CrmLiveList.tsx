@@ -7,7 +7,7 @@ import { useCrmLive } from './useCrmLive';
  * de las filas que hay en pantalla y recarga la página cuando un compañero
  * cambia algo que esta persona ve. No dibuja nada.
  */
-export default function CrmLiveList({ list, ids }: { list: 'leads'; ids: string[] }) {
-  useCrmLive({ list, ids });
+export default function CrmLiveList(props: { list: 'leads'; ids: string[] } | { crmList: string }) {
+  useCrmLive('crmList' in props ? { crmList: props.crmList } : { list: props.list, ids: props.ids });
   return null;
 }

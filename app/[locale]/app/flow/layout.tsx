@@ -4,6 +4,7 @@ import AppTour from '@/components/tour/AppTour';
 // El CSS de xyflow va antes que flow.css, que pisa algunas de sus reglas.
 import '@xyflow/react/dist/style.css';
 import '@/styles/flow.css';
+import '@/styles/flow-run-chat.css';
 
 /** Flow: el CSS del editor (xyflow) y el propio, y los textos de sus componentes cliente. */
 export default async function FlowLayout(props: { children: ReactNode; params: Promise<{ locale: string }> }) {

@@ -1,17 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { CheckIcon, Close, PencilIcon } from '@/components/groups/wa/icons';
 import RichText from '@/components/groups/wa/RichText';
-import { GROUP_DESCRIPTION_MAX, GROUP_NAME_MAX } from '@/lib/wa-group-limits';
+import { GROUP_DESCRIPTION_MAX } from '@/lib/wa-group-limits';
 import { api } from '../api';
 
 /**
- * Nombre y descripción del grupo con su lápiz, como en la info del grupo de
- * WhatsApp Web: el lápiz abre el campo, Enter (en la descripción ⌘/Ctrl+Enter)
- * o el tilde guardan en WhatsApp, Esc o la X lo dejan como estaba. Mientras
- * vuelve la info del servidor se muestra lo guardado.
+ * La descripción del grupo con su lápiz, como en la info del grupo de WhatsApp
+ * Web: el lápiz abre el campo, ⌘/Ctrl+Enter o el tilde guardan en WhatsApp, Esc
+ * o la X lo dejan como estaba. Mientras vuelve la info del servidor se muestra lo
+ * guardado. El nombre va en components/groups/wa/GroupNameInline.tsx (Lines e Inbox).
  */
 type Field = 'name' | 'description';
 
@@ -59,62 +59,6 @@ interface Props {
   onSaved: () => void;
   onToast: (text: string) => void;
   onError: (code: string) => void;
-}
-
-export function GroupNameEdit({ threadId, value, onSaved, onToast, onError }: Props) {
-  const t = useTranslations('inboxWa.groupEdit');
-  const f = useGroupField(threadId, 'name', value, {
-    onError,
-    onSaved: () => {
-      onToast(t('nameSaved'));
-      onSaved();
-    },
-  });
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (f.editing) input.current?.select();
-  }, [f.editing]);
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      f.cancel();
-    } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      void f.save();
-    }
-  };
-  if (!f.editing) {
-    return (
-      <p className="ib-wa-hero-name ib-wa-editable" dir="auto" data-testid="group-name">
-        <span>{f.shown}</span>
-        <button type="button" className="wa-icon-btn ib-wa-edit-btn" onClick={f.start} aria-label={t('editName')} title={t('editName')} data-testid="group-name-edit">
-          <PencilIcon size={18} />
-        </button>
-      </p>
-    );
-  }
-  return (
-    // Sin el micrófono flotante de dictado (caía afuera del panel, sobre la conversación).
-    <div className="ib-wa-edit-row" data-testid="group-name-form" data-voice-off>
-      <input
-        ref={input}
-        className="input ib-wa-edit-input"
-        value={f.draft}
-        maxLength={GROUP_NAME_MAX}
-        onChange={(e) => f.setDraft(e.target.value)}
-        onKeyDown={onKey}
-        aria-label={t('nameLabel')}
-        disabled={f.busy}
-        dir="auto"
-        autoFocus
-      />
-      <span className="ib-wa-edit-count" aria-hidden="true">
-        {GROUP_NAME_MAX - f.draft.length}
-      </span>
-      <EditButtons busy={f.busy} onSave={() => void f.save()} onCancel={f.cancel} />
-    </div>
-  );
 }
 
 export function GroupDescriptionEdit({ threadId, value, onSaved, onToast, onError }: Props) {

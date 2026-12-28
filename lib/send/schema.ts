@@ -13,6 +13,8 @@ export const linkSchema = z.object({
   accessList: z.array(z.string().max(300)).max(1000).optional(),
   watermark: z.boolean().optional(),
   ndaTemplateId: z.string().max(60).nullable().optional(),
+  /** Acuerdo de un clic antes de ver; vacío lo saca. */
+  agreement: z.string().max(10000).optional(),
   message: z.string().max(1000).optional(),
   buttonLabel: z.string().max(200).optional(),
   buttonUrl: z.string().max(2000).optional(),

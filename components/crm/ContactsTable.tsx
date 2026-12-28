@@ -24,6 +24,7 @@ import type { CustomCell, CustomColumn } from './customFieldViews';
 import { OwnerCell } from './TableExtraColumns';
 import { useCrmOptions } from './CrmViewer';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
+import { timeZoneOptions } from '@/lib/crm-contact-props';
 
 export interface ContactRow {
   id: string;
@@ -41,6 +42,13 @@ export interface ContactRow {
   lifecycle: string;
   leadStatus: string;
   source: string;
+  /** Propiedades de fábrica de C8 (columnas opcionales). */
+  mobilePhone?: string;
+  streetAddress?: string;
+  state?: string;
+  postalCode?: string;
+  timeZone?: string;
+  linkedinUrl?: string;
   /** Lead score (lib/crm-scoring.ts). */
   score: number;
   /** Tramo del score principal según sus umbrales (Hot, Warm…). */
@@ -164,6 +172,12 @@ export default function ContactsTable({
     lifecycle: H('lifecycle', t('contacts.table.lifecycle')),
     leadStatus: H('leadStatus', t('contacts.table.leadStatus')),
     source: H('source', t('contacts.table.source')),
+    mobilePhone: H('mobilePhone', t('contacts.form.mobilePhone'), { asc: 'mobilePhone', desc: 'mobilePhone_desc' }),
+    streetAddress: H('streetAddress', t('contacts.form.streetAddress'), { asc: 'streetAddress', desc: 'streetAddress_desc' }),
+    state: H('state', t('contacts.form.state'), { asc: 'state', desc: 'state_desc' }),
+    postalCode: H('postalCode', t('contacts.form.postalCode'), { asc: 'postalCode', desc: 'postalCode_desc' }),
+    timeZone: H('timeZone', t('contacts.form.timeZone'), { asc: 'timeZone', desc: 'timeZone_desc' }),
+    linkedinUrl: H('linkedinUrl', t('contacts.form.linkedinUrl'), { asc: 'linkedinUrl', desc: 'linkedinUrl_desc' }),
     score: H('score', t('scoring.column'), { asc: 'score_asc', desc: 'score', className: 'num' }),
     tags: H('tags', t('tags.column')),
     owner: H('owner', t('contacts.form.owner'), { asc: 'owner', desc: 'owner_desc' }),
@@ -171,12 +185,17 @@ export default function ContactsTable({
     lastActivity: H('lastActivity', t('activityDates.lastActivity'), { asc: 'last_activity_asc', desc: 'last_activity', className: 'num cell-date' }),
     lastContacted: H('lastContacted', t('activityDates.lastContacted'), { asc: 'last_contacted_asc', desc: 'last_contacted', className: 'num cell-date' }),
     nextActivity: H('nextActivity', t('activityDates.nextActivity'), { asc: 'next_activity', desc: 'next_activity_desc', className: 'num cell-date' }),
+    recordId: H('recordId', t('recordId.label')),
   };
   for (const c of customColumns) {
     const name = c.id.startsWith('custom:') ? c.id.slice(7) : c.id;
     headCells[c.id] = H(c.id, c.label, { asc: customSortValue(name), desc: customSortValue(name, true), className: c.numeric ? 'num' : undefined });
   }
   const customById = new Map(customColumns.map((c) => [c.id, c]));
+  // Unas 400 zonas: la lista se arma una vez por tabla; una fila con una zona que el runtime no lista la suma.
+  const tzOptions = useMemo(() => timeZoneOptions(''), []);
+  const tzOptionsFor = (current: string) =>
+    !current || tzOptions.some((o) => o.value === current) ? tzOptions : [tzOptions[0], { value: current, label: current.replace(/_/g, ' ') }, ...tzOptions.slice(1)];
 
   function bodyCell(id: string, row: ContactRow): ReactNode {
     switch (id) {
@@ -259,8 +278,10 @@ export default function ContactsTable({
           </td>
         );
       case 'leadStatus':
+        // En la tarjeta del teléfono, el estado de arriba a la derecha: el lifecycle si está en la
+        // tabla; si no (las columnas de HubSpot traen el estado del lead), este.
         return (
-          <td>
+          <td data-card={order.includes('lifecycle') ? undefined : 'state'}>
             <InlineEditCell
               endpoint={`/api/crm/contacts/${row.id}`}
               field="leadStatus"
@@ -280,6 +301,41 @@ export default function ContactsTable({
               value={row.source}
               type="select"
               options={crmOpts.choices('source', row.source || null)}
+              className="muted"
+            />
+          </td>
+        );
+      case 'mobilePhone':
+        return (
+          <td className="cell-sub">
+            <InlineEditCell
+              endpoint={`/api/crm/contacts/${row.id}`}
+              field="mobilePhone"
+              value={row.mobilePhone ?? ''}
+              displayValue={formatPhoneDisplay(row.mobilePhone ?? '')}
+              className="muted"
+            />
+          </td>
+        );
+      case 'streetAddress':
+      case 'state':
+      case 'postalCode':
+      case 'linkedinUrl':
+        return (
+          <td className="cell-sub">
+            <InlineEditCell endpoint={`/api/crm/contacts/${row.id}`} field={id} value={row[id] ?? ''} className="muted" />
+          </td>
+        );
+      case 'timeZone':
+        return (
+          <td className="cell-sub">
+            <InlineEditCell
+              endpoint={`/api/crm/contacts/${row.id}`}
+              field="timeZone"
+              value={row.timeZone ?? ''}
+              displayValue={(row.timeZone ?? '').replace(/_/g, ' ')}
+              type="select"
+              options={tzOptionsFor(row.timeZone ?? '')}
               className="muted"
             />
           </td>
@@ -309,6 +365,8 @@ export default function ContactsTable({
         return <td className="num muted cell-date">{row.lastContacted || '—'}</td>;
       case 'nextActivity':
         return <td className="num muted cell-date">{row.nextActivity || '—'}</td>;
+      case 'recordId':
+        return <td className="num muted cell-sub" data-testid="record-id-cell">{row.id}</td>;
       default: {
         const c = customById.get(id);
         if (!c) return null;

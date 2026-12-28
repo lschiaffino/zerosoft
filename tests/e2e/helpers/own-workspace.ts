@@ -15,7 +15,10 @@ export function ownWorkspace(tag: string): string {
     const ctx = await playwright.request.newContext({ baseURL: `http://localhost:${port}`, storageState: { cookies: [cookie], origins: [] } });
     try {
       const res = await ctx.post('/api/onboarding', { data: { kind: 'full', mode: 'personal', name: tag, locale: 'en' } });
-      expect(res.ok(), await res.text()).toBe(true);
+      // Tras un test fallido Playwright levanta otro worker y el beforeAll corre de nuevo con la misma
+      // cuenta: ya está creada (409 already_onboarded) y sigue sirviendo para el reintento.
+      const text = await res.text();
+      expect(res.ok() || (res.status() === 409 && text.includes('already_onboarded')), text).toBe(true);
       // Una cuenta nueva ve el tour guiado de cada app la primera vez (lib/tours): acá no se prueba eso.
       const off = await ctx.post('/api/tours', { data: { kind: 'off', off: true } });
       expect(off.ok(), await off.text()).toBe(true);

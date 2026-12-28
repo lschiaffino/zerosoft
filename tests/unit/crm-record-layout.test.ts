@@ -9,6 +9,7 @@ import {
   WIDE_QUERY,
   layoutTabHref,
   middlePanelFor,
+  orderedLayoutTabs,
   parseCollapsed,
   parseCompose,
   parseLayoutTab,
@@ -39,6 +40,17 @@ describe('CRM: pestañas de la ficha en columnas', () => {
     expect(layoutTabHref('/app/crm/contacts/1', 'overview')).toBe('/app/crm/contacts/1');
     expect(layoutTabHref('/app/crm/contacts/1', 'activity')).toBe('/app/crm/contacts/1?tab=activity');
     expect(layoutTabHref('/app/crm/contacts/1', 'related')).toBe('/app/crm/contacts/1?tab=related');
+  });
+
+  it('con Actividad primero en la vista del admin, la ficha sin ?tab= abre Actividad y el Resumen pide ?tab=overview', () => {
+    expect(parseLayoutTab(undefined, 'activity')).toBe('activity');
+    expect(parseLayoutTab('overview', 'activity')).toBe('overview');
+    expect(parseLayoutTab('related', 'activity')).toBe('related');
+    expect(layoutTabHref('/app/crm/deals/1', 'activity', 'activity')).toBe('/app/crm/deals/1');
+    expect(layoutTabHref('/app/crm/deals/1', 'overview', 'activity')).toBe('/app/crm/deals/1?tab=overview');
+    expect(orderedLayoutTabs(['activity', 'overview'])).toEqual(['activity', 'overview', 'properties', 'related']);
+    expect(orderedLayoutTabs([])).toEqual(['overview', 'activity', 'properties', 'related']);
+    expect(orderedLayoutTabs(['activity', 'activity'])).toEqual(['activity', 'overview', 'properties', 'related']);
   });
 
   it('productos y cotizaciones están en el Resumen: un link viejo a su ancla abre esa pestaña', () => {

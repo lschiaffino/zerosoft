@@ -12,10 +12,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function SignInPage(props: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ callbackUrl?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; error?: string }>;
 }) {
   const params = await props.params;
-  const { callbackUrl: rawCallback } = await props.searchParams;
+  const { callbackUrl: rawCallback, error } = await props.searchParams;
 
   const {
     locale
@@ -42,8 +42,18 @@ export default async function SignInPage(props: {
         <Logo variant="symbol" tone="current" height={36} title="" />
         <h1>{t('title')}</h1>
         <p className="auth-sub">{t(emailLoginEnabled() ? 'sub' : 'subGoogle')}</p>
+        {error === 'suspended' && (
+          <p className="ui-error" role="alert" data-testid="signin-suspended">
+            {t('suspended')}
+          </p>
+        )}
         <GoogleButton label={t('google')} locale={locale} callbackUrl={callbackUrl} desktopHint={t('desktopHint')} />
         {emailLoginEnabled() && <EmailCodeForm locale={locale} callbackUrl={callbackUrl} />}
+        <p className="auth-legal">
+          <a href={`/${locale}/auth/sso${callbackUrl ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ''}`} data-testid="signin-sso-link">
+            {t('ssoLink')}
+          </a>
+        </p>
         <p className="auth-legal">
           {t.rich('legal', {
             terms: (chunks) => <a href={`/${locale}/terms`}>{chunks}</a>,

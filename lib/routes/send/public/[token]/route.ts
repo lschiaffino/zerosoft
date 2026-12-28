@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { clearEmail, createSession, loadSession, recordClosedOpen, recordDenied, SESSION_MAX_AGE, submitEmail, submitPasscode, viewerState } from '@/lib/send/viewer';
+import { acceptAgreement, clearEmail, createSession, loadSession, recordClosedOpen, recordDenied, SESSION_MAX_AGE, submitEmail, submitPasscode, viewerState } from '@/lib/send/viewer';
 import { parseBody, publicLink, sendLimit, sFail, sJson, type PublicCtx } from '@/lib/send/http';
 import { linkState, sessionCookie } from '@/lib/send/types';
 
@@ -12,6 +12,8 @@ const schema = z.object({
   email: z.string().max(254).optional(),
   /** Volver atrás desde el código o desde "sin acceso", para escribir otro email. */
   resetEmail: z.boolean().optional(),
+  /** Acepta el acuerdo de un clic del link (solo en ese paso). */
+  agree: z.literal(true).optional(),
   /** La página de un link cerrado avisa que alguien lo abrió en un navegador. */
   closedOpen: z.boolean().optional(),
   webdriver: z.boolean().optional(),
@@ -27,7 +29,7 @@ export async function GET(req: NextRequest, ctx: PublicCtx) {
 }
 
 /**
- * POST: abre la sesión y avanza un paso (código, email). El GET de la página no
+ * POST: abre la sesión y avanza un paso (código, email, acuerdo de un clic). El GET de la página no
  * crea nada: esto lo llama el navegador, no un previsualizador de links.
  */
 export async function POST(req: NextRequest, ctx: PublicCtx) {
@@ -57,6 +59,11 @@ export async function POST(req: NextRequest, ctx: PublicCtx) {
       // Sin pasar el código no se prueba ningún email.
       if (p.link.passcode_hash && !fresh?.passcode_ok) return sJson({ error: 'passcode_required' }, 401);
       await submitEmail(p.link, session, input.email);
+    }
+    if (input.agree) {
+      const fresh = await loadSession(p.link, setCookie ?? p.cookie);
+      if (!fresh) return sJson({ error: 'not_on_this_step' }, 409);
+      await acceptAgreement(p.link, fresh);
     }
     const fresh = await loadSession(p.link, setCookie ?? p.cookie);
     const state = await viewerState(p.link, fresh);

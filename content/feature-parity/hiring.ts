@@ -29,7 +29,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Workable',
-  lastReviewed: '2026-11-20',
+  lastReviewed: '2026-12-10',
   percentHidden: { note: loc(['This table lists everything Workable documents, feature by feature, including its AI agent, sourcing and integrations, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que Workable documenta, función por función, con su agente de IA, búsqueda de candidatos e integraciones, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o Workable documenta, função por função, com seu agente de IA, busca de candidatos e integrações, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'jobs', label: loc(['Jobs', 'Puestos', 'Vagas']) },
@@ -246,7 +246,13 @@ const parity: ProductParity = {
     row('custom-roles', 'platform', ['Custom hiring roles', 'Roles de contratación a medida', 'Papéis de contratação personalizados'], 'missing'),
     row('hiring-audit-log', 'platform', ['Audit log', 'Registro de auditoría', 'Registro de auditoria'], 'missing'),
     // Del benchmark completo: docs/benchmark/hiring.md
-    row('job-duplicate', 'jobs', ['Duplicate a job', 'Duplicar vacante', 'Duplicar vaga'], 'missing'),
+    row('job-duplicate', 'jobs', ['Duplicate a job', 'Duplicar vacante', 'Duplicar vaga'], 'have', {
+      detail: [
+        'From the job editor: a new draft with the same details, form, stages, scorecards, interview kits and hiring team, under a title you pick. Candidates stay on the original',
+        'Desde el editor del puesto: un borrador nuevo con los mismos detalles, formulario, etapas, scorecards, kits de entrevista y equipo, con el título que elijas. Los candidatos se quedan en el original',
+        'No editor da vaga: um rascunho novo com os mesmos detalhes, formulário, etapas, scorecards, kits de entrevista e time, com o título que você escolher. Os candidatos ficam na original',
+      ],
+    }),
     row('departments', 'jobs', ['Department hierarchy', 'Jerarquía de departamentos', 'Hierarquia de departamentos'], 'partial', {
       detail: ['A free text department, no hierarchy. Built; not yet walked end to end in a browser for each role', 'Un área de texto libre, sin jerarquía. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Um departamento de texto livre, sem hierarquia. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
@@ -270,7 +276,13 @@ const parity: ProductParity = {
     row('inclusive-job-tools', 'jobs', ['Inclusive job descriptions', 'Descripciones inclusivas', 'Descrições inclusivas'], 'missing'),
     row('careers-editors', 'careers', ['Invite careers page editors', 'Editores invitados', 'Convidar editores da página de carreiras'], 'missing'),
     row('careers-custom-domain', 'careers', ['Careers page on a custom domain', 'Dominio propio', 'Página de carreiras em domínio próprio'], 'missing'),
-    row('careers-api', 'careers', ['Careers page through the API', 'Página de empleos por API', 'Página de carreiras via API'], 'missing'),
+    row('careers-api', 'careers', ['Careers page through the API', 'Página de empleos por API', 'Página de carreiras via API'], 'partial', {
+      detail: [
+        'A public XML feed of the published jobs, with title, location, type, salary when shown and the full description, that your own site can read. No public JSON API and no way to apply through the API',
+        'Un feed XML público con los puestos publicados, con título, ubicación, tipo, salario si está visible y la descripción completa, que tu sitio puede leer. Sin API JSON pública ni postulación por API',
+        'Um feed XML público com as vagas publicadas, com título, local, tipo, salário quando visível e a descrição completa, que o seu site pode ler. Sem API JSON pública nem candidatura por API',
+      ],
+    }),
     row('careers-pixel', 'careers', ['Conversion tracking pixel', 'Píxel de conversión', 'Pixel de conversão'], 'missing'),
     row('careers-analytics', 'careers', ['Google Analytics', 'Google Analytics', 'Google Analytics'], 'missing'),
     row('application-reorder', 'careers', ['Reorder form fields', 'Reordenar campos del formulario', 'Reordenar campos do formulário'], 'missing'),
@@ -337,7 +349,13 @@ const parity: ProductParity = {
     row('video-conferencing', 'interviews', ['Video conferencing', 'Videollamadas', 'Videoconferência'], 'partial', {
       detail: ['Through the Cal event. Built; not yet walked end to end in a browser for each role', 'Con el evento de Cal. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Pelo evento do Cal. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
-    row('upcoming-interviews', 'interviews', ['Upcoming interviews view', 'Ver próximas entrevistas', 'Ver próximas entrevistas'], 'missing'),
+    row('upcoming-interviews', 'interviews', ['Upcoming interviews view', 'Ver próximas entrevistas', 'Ver próximas entrevistas'], 'have', {
+      detail: [
+        'On the Hiring home: booked interviews you can see, soonest first, with candidate, job, stage, host and the call link',
+        'En el inicio de Hiring: las entrevistas reservadas que ves, de la más cercana a la más lejana, con candidato, puesto, etapa, anfitrión y link de la llamada',
+        'No início do Hiring: as entrevistas marcadas que você vê, da mais próxima à mais distante, com candidato, vaga, etapa, anfitrião e link da chamada',
+      ],
+    }),
     row('video-interview-stage', 'interviews', ['One-way video per stage', 'Video por etapa', 'Vídeo por etapa'], 'missing'),
     row('bulk-email', 'communication', ['Bulk email', 'Email masivo', 'Email em massa'], 'missing'),
     row('scheduled-send', 'communication', ['Scheduled email or text', 'Envío programado', 'Envio agendado'], 'missing'),
@@ -347,7 +365,9 @@ const parity: ProductParity = {
     row('offer-variables', 'offers', ['Custom offer variables', 'Variables propias en ofertas', 'Variáveis próprias em ofertas'], 'partial', {
       detail: ['Fixed variables in templates, no custom ones. Built; not yet walked end to end in a browser for each role', 'Variables fijas en plantillas, sin propias. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Variáveis fixas em modelos, sem próprias. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
-    row('offer-expiration', 'offers', ['Offer expiration', 'Vencimiento de oferta', 'Validade da oferta'], 'missing'),
+    row('offer-expiration', 'offers', ['Offer expiration', 'Vencimiento de oferta', 'Validade da oferta'], 'partial', {
+      detail: ['An optional valid-until date per offer: after that day the candidate link stops accepting and declining. No reminder email before it expires. Built; not yet walked end to end in a browser for each role', 'Una fecha opcional "válida hasta" por oferta: pasado ese día el link del candidato ya no acepta ni rechaza. Sin email de aviso antes de vencer. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Uma data opcional "válida até" por oferta: depois desse dia o link do candidato não aceita nem recusa mais. Sem email de aviso antes de expirar. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
+    }),
     row('simple-esign-templates', 'offers', ['Simple signature templates', 'Plantillas simples de firma', 'Modelos simples de assinatura'], 'missing'),
     row('offer-template-access', 'offers', ['Limit offer template access', 'Limitar acceso a plantillas', 'Limitar acesso a modelos de oferta'], 'missing'),
     row('offer-details-access', 'offers', ['Offer details access', 'Acceso a detalles de oferta', 'Acesso aos detalhes da oferta'], 'missing'),
@@ -398,7 +418,7 @@ const parity: ProductParity = {
       detail: ['Recruiter, hiring manager and interviewer. Built; not yet walked end to end in a browser for each role', 'Recruiter, hiring manager e interviewer. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Recruiter, hiring manager e interviewer. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
     row('sso', 'platform', ['Single sign-on', 'SSO', 'Login único'], 'partial', {
-      detail: ['Google sign-in across the app; no SAML', 'Entrar con Google en toda la app; sin SAML', 'Entrar com Google em todo o app; sem SAML'],
+      detail: ['Google sign-in across the app, and SAML 2.0 SSO for the workspace (Okta, Entra or another SAML 2.0 identity provider) with an Enterprise license: domains proved by DNS, sign-in from the work email, JIT members and optional required SSO with owner emergency access; not yet tried against a live Okta or Entra tenant', 'Entrar con Google en toda la app, y SSO SAML 2.0 del workspace (Okta, Entra u otro proveedor SAML 2.0) con licencia Enterprise: dominios probados por DNS, entrar desde el email de trabajo, altas JIT y SSO exigible con acceso de emergencia del owner; todavía sin probar contra un tenant real de Okta o Entra', 'Entrar com Google em todo o app, e SSO SAML 2.0 do workspace (Okta, Entra ou outro provedor SAML 2.0) com licença Enterprise: domínios comprovados por DNS, entrada pelo e-mail de trabalho, membros no primeiro login e SSO obrigatório com acesso de emergência do owner; ainda não testado em um tenant real de Okta ou Entra'],
     }),
     row('mfa', 'platform', ['Multi-factor sign-in', 'MFA o 2FA', 'Login com vários fatores'], 'partial', {
       detail: ['Two-step login exists across the app. Built; not yet walked end to end in a browser for each role', 'El login en dos pasos existe en toda la app. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'O login em duas etapas existe em todo o app. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],

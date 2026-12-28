@@ -88,6 +88,12 @@ async function noSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
+/** Manda el mensaje: en el teléfono Enter hace un renglón nuevo (keyboard.ts enterSends), así que se toca Enviar. */
+async function sendKey(page: Page, width: number) {
+  if (width < 500) await page.locator('.wa-composer .wa-send').first().tap();
+  else await page.keyboard.press('Enter');
+}
+
 for (const width of [1280, 390]) {
   test.describe(`a ${width}`, () => {
     // En el teléfono, con pantalla táctil: elegir Todos con un toque no puede cerrar la lista antes de tiempo.
@@ -165,7 +171,7 @@ for (const width of [1280, 390]) {
       await shot(page, `lines-all-field-${width}`);
 
       const sent = page.waitForRequest((r) => r.method() === 'POST' && /\/api\/groups\/chats\/[^/]+\/messages$/.test(r.url()));
-      await page.keyboard.press('Enter');
+      await sendKey(page, width);
       const payload = (await sent).postDataJSON() as { body: string; mentions?: string[] };
       expect(payload.body).toBe('Mañana a las 9 @all nos vemos');
       expect(payload.mentions).toEqual(['all']);
@@ -190,7 +196,7 @@ for (const width of [1280, 390]) {
       await input.pressSequentially(', listo');
       await expect(page.locator('.wa-input-mirror .wa-input-mention')).toHaveText('@todos');
       const sentAgain = page.waitForRequest((r) => r.method() === 'POST' && /\/api\/groups\/chats\/[^/]+\/messages$/.test(r.url()));
-      await page.keyboard.press('Enter');
+      await sendKey(page, width);
       const again = (await sentAgain).postDataJSON() as { body: string; mentions?: string[] };
       expect(again.body).toBe('@todos, listo');
       expect(again.mentions).toEqual(['all']);
@@ -263,7 +269,7 @@ for (const width of [1280, 390]) {
       await shot(page, `inbox-all-field-${width}`);
 
       const sent = page.waitForRequest((r) => r.method() === 'POST' && /\/api\/inbox\/threads\/[^/]+\/messages$/.test(r.url()));
-      await page.keyboard.press('Enter');
+      await sendKey(page, width);
       const payload = (await sent).postDataJSON() as { body: string; mentions?: string[] };
       expect(payload.body).toBe('Reunión @todos');
       expect(payload.mentions).toEqual(['all']);

@@ -38,6 +38,9 @@
     "saving": "Guardando…",
     "saveTooLong": "Sin guardar: un bloque supera los 20.000 caracteres. Dividilo en bloques más chicos.",
     "saveFailed": "No se pudieron guardar los cambios.",
+    "subpageBlock": "Subpágina: {title}",
+    "subpageFailed": "No se pudo crear la subpágina. Probá de nuevo.",
+    "subpageMoveFailed": "No se pudo mudar la subpágina. Probá de nuevo.",
     "retrySave": "Reintentar",
     "saveConflict": "Sin guardar: hay cambios nuevos de otra persona.",
     "conflict": "No se pudieron combinar tus cambios con los de otra persona después de varios intentos.",
@@ -65,7 +68,6 @@
     "headingPlaceholder": "Encabezado",
     "quotePlaceholder": "Cita vacía",
     "languagePlaceholder": "Texto plano",
-    "addRow": "+ fila",
     "addColumn": "+ columna",
     "format": {
       "bold": "Negrita",
@@ -78,6 +80,9 @@
       "addLink": "Agregar enlace",
       "removeLink": "Quitar enlace",
       "color": "Color del texto"
+    },
+    "emojiPick": {
+      "title": "Emoji"
     },
     "blockMenu": {
       "turnInto": "Convertir en",
@@ -99,6 +104,8 @@
     },
     "commands": {
       "p": "Texto",
+      "subpage": "Página",
+      "linkToPage": "Link a página",
       "h1": "Encabezado 1",
       "h2": "Encabezado 2",
       "h3": "Encabezado 3",
@@ -374,7 +381,55 @@
     "table": {
       "cell": "Fila {row}, columna {col}",
       "addColumn": "Agregar columna",
-      "headerRow": "Fila de encabezado"
+      "addRow": "Agregar fila",
+      "headerRow": "Fila de encabezado",
+      "headerColumn": "Columna de encabezado",
+      "actions": "Acciones de la tabla",
+      "rowAbove": "Fila arriba",
+      "rowBelow": "Fila abajo",
+      "colLeft": "Columna a la izquierda",
+      "colRight": "Columna a la derecha",
+      "deleteRow": "Borrar fila",
+      "deleteColumn": "Borrar columna",
+      "moveRowUp": "Mover fila arriba",
+      "moveRowDown": "Mover fila abajo",
+      "moveColLeft": "Mover columna a la izquierda",
+      "moveColRight": "Mover columna a la derecha",
+      "sortAsc": "Ordenar la columna de A a Z",
+      "sortDesc": "Ordenar la columna de Z a A",
+      "duplicateRow": "Duplicar fila",
+      "duplicateColumn": "Duplicar columna",
+      "resizeColumn": "Cambiar el ancho de la columna {col}",
+      "resizeHint": "Arrastrá para cambiar el ancho. Doble clic para volver a ajustar a la página.",
+      "dragHint": "Arrastrá para mover",
+      "bg": {
+        "cell": "Celda",
+        "row": "Fila",
+        "col": "Columna",
+        "none": "Sin fondo"
+      },
+      "format": "Formato del texto",
+      "cellRange": "{from} a {to}",
+      "mergeCells": "Combinar celdas",
+      "mergeRight": "Combinar con la celda de la derecha",
+      "mergeDown": "Combinar con la celda de abajo",
+      "unmergeCells": "Separar celdas",
+      "mergeHint": "Shift+clic en otra celda para elegir un rango"
+    },
+    "font": {
+      "title": "Tipografía",
+      "default": "Predeterminada",
+      "serif": "Serif",
+      "mono": "Mono"
+    },
+    "find": {
+      "label": "Buscar en la página",
+      "placeholder": "Buscar en la página",
+      "count": "{current}/{total}",
+      "none": "Sin resultados",
+      "previous": "Resultado anterior",
+      "next": "Resultado siguiente",
+      "close": "Cerrar"
     }
   },
   "database": {
@@ -532,6 +587,7 @@
     "removeValue": "Quitar {name}",
     "defaults": {
       "name": "Nombre",
+      "column": "Columna {n}",
       "status": "Estado",
       "due": "Vence",
       "notStarted": "Sin empezar",
@@ -807,6 +863,7 @@
   },
   "mentions": {
     "noPages": "Sin páginas",
+    "createPage": "Nueva subpágina “{title}”",
     "noMembers": "Sin miembros",
     "linkedFrom": "Enlazada desde",
     "dates": "Fechas",
@@ -828,9 +885,23 @@
       "symbols": "Símbolos",
       "nature": "Naturaleza",
       "food": "Comida",
+      "people": "Personas",
+      "travel": "Viajes y lugares",
+      "activities": "Actividades",
+      "flags": "Banderas",
       "results": "Resultados"
     },
-    "upload": "Subir imagen"
+    "groups": "Grupos de emojis",
+    "upload": "Subir imagen",
+    "skinTone": "Tono de piel",
+    "tones": {
+      "0": "Predeterminado",
+      "1": "Claro",
+      "2": "Claro medio",
+      "3": "Medio",
+      "4": "Oscuro medio",
+      "5": "Oscuro"
+    }
   },
   "share": {
     "title": "Compartir",
@@ -1101,7 +1172,33 @@
     "noPages": "Todavía no hay páginas.",
     "hint": "Enter para abrir, Esc para cerrar",
     "open": "Buscar",
-    "shortcut": "⌘P"
+    "shortcut": "⌘P",
+    "emptyFiltered": "Ninguna página coincide con tu búsqueda y estos filtros.",
+    "filters": {
+      "title": "Filtros de búsqueda",
+      "sort": "Orden",
+      "sorts": {
+        "best": "Mejor coincidencia",
+        "edited": "Última edición, lo más nuevo primero",
+        "edited_asc": "Última edición, lo más viejo primero",
+        "created": "Creación, lo más nuevo primero"
+      },
+      "edited": "Editada",
+      "days": {
+        "0": "En cualquier momento",
+        "1": "Últimas 24 horas",
+        "7": "Últimos 7 días",
+        "30": "Últimos 30 días",
+        "365": "Último año"
+      },
+      "in": "En",
+      "by": "De",
+      "anyone": "Cualquiera",
+      "anywhere": "Todos lados",
+      "noTeamspace": "Fuera de los teamspaces",
+      "titles": "Solo títulos",
+      "clear": "Quitar filtros"
+    }
   },
   "notionImport": {
     "link": "Importar",

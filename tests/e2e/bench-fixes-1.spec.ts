@@ -44,6 +44,8 @@ test.describe('Track', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('track-display-panel')).toHaveCount(0);
     await expect(page.locator('[data-track-sort]').first()).toHaveAttribute('data-track-sort', 'newest');
+    // El botón cambia al toque, las filas cuando llega la consulta nueva (aria-busy mientras tanto): recién ahí se crea.
+    await expect(page.locator('[data-track-sort]').first()).not.toHaveAttribute('aria-busy', 'true');
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('c');
     const title = `Nuevo ${uid()}`;
@@ -180,7 +182,8 @@ test.describe('Cal', () => {
     await page.goto('/en/app/calendar/analytics');
     await expect(page.locator('.band-section-name')).toHaveText('Analytics');
     const form = page.getByRole('form', { name: 'Report filters' });
-    for (const field of [form.getByLabel('From'), form.getByLabel('To')]) {
+    // exact: el select de tipo de evento también coincide con 'To' como subcadena de su etiqueta.
+    for (const field of [form.getByLabel('From', { exact: true }), form.getByLabel('To', { exact: true })]) {
       await expect(field).toBeVisible();
       const box = await field.boundingBox();
       expect(box!.height).toBeLessThan(50);

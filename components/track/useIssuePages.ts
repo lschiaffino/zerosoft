@@ -24,6 +24,11 @@ export interface IssuePages {
   /** Hay más en el servidor que lo cargado. */
   hasMore: boolean;
   loadingMore: boolean;
+  /**
+   * Lo que se ve todavía no es de la consulta actual (cambió el orden, el filtro o la búsqueda y la respuesta no
+   * llegó): la lista lo marca con aria-busy y las pruebas esperan a que se vaya en vez de esperar un tiempo.
+   */
+  pending: boolean;
   /** Primera página (cambió el filtro, el orden o el alcance). */
   load: () => Promise<void>;
   /** Vuelve a pedir las páginas ya cargadas sin perder el lugar (cambios en vivo, ⌘Z, arrastres). */
@@ -50,6 +55,8 @@ export function useIssuePages(
   const [counts, setCounts] = useState<IssuePages['counts']>({});
   const [pages, setPages] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  // La consulta cuyas filas se están mostrando ('' hasta la primera respuesta).
+  const [shown, setShown] = useState('');
   const seq = useRef(0);
   const pagesRef = useRef(0);
   pagesRef.current = pages;
@@ -95,11 +102,15 @@ export function useIssuePages(
       if (mine !== seq.current) return;
       apply([first], null);
       setPages(1);
+      setShown(query);
       setState('ok');
     } catch {
-      if (mine === seq.current) setState('error');
+      if (mine === seq.current) {
+        setShown(query);
+        setState('error');
+      }
     }
-  }, [fetchPage, apply]);
+  }, [fetchPage, apply, query]);
 
   const reload = useCallback(async () => {
     const mine = ++seq.current;
@@ -108,11 +119,12 @@ export function useIssuePages(
       const data = await Promise.all(Array.from({ length: n }, (_, i) => fetchPage(i + 1)));
       if (mine !== seq.current) return;
       apply(data, null);
+      setShown(query);
       setState('ok');
     } catch {
       // Un error en una recarga silenciosa deja lo que se ve.
     }
-  }, [fetchPage, apply]);
+  }, [fetchPage, apply, query]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore) return;
@@ -153,6 +165,7 @@ export function useIssuePages(
     counts,
     hasMore: state === 'ok' && total > loadedRef.current(),
     loadingMore,
+    pending: opts.enabled && shown !== query,
     load,
     reload,
     loadMore,

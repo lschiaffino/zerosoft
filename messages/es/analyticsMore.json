@@ -260,8 +260,24 @@
     "noDataPeriod": "No hay pageviews en este período. Tu snippet ya mandó pageviews antes: probá con un rango más largo.",
     "hosts": "Hosts",
     "host": "Host",
+    "exits": "Páginas de salida",
+    "pathsLabel": "Páginas de entrada y de salida",
     "channelsTitle": "Canales",
     "channel": "Canal",
+    "utm": {
+      "title": "Parámetros UTM",
+      "utmSources": "Source",
+      "utmMediums": "Medium",
+      "utmCampaigns": "Campaign",
+      "utmContents": "Content",
+      "utmTerms": "Term",
+      "utmSourcesTitle": "Fuentes UTM",
+      "utmMediumsTitle": "Medios UTM",
+      "utmCampaignsTitle": "Campañas UTM",
+      "utmContentsTitle": "Contenido UTM",
+      "utmTermsTitle": "Términos UTM",
+      "empty": "No hay visitas con este parámetro UTM en el período. Cuentan las visitas que entran por un link con ?utm_source=…, utm_medium, utm_campaign, utm_content o utm_term."
+    },
     "channels": {
       "direct": "Directo",
       "organic_search": "Búsqueda orgánica",
@@ -279,12 +295,27 @@
       "channel": "Canal",
       "referrer": "Referencia",
       "utm": "Fuente UTM",
+      "utm_medium": "UTM medium",
+      "utm_campaign": "UTM campaign",
+      "utm_content": "UTM content",
+      "utm_term": "UTM term",
       "browser": "Navegador",
       "os": "Sistema"
     },
     "liveNow": "{count, plural, one {{formatted} visitante ahora} other {{formatted} visitantes ahora}}",
     "liveLoading": "Viendo visitantes de ahora",
     "liveFailed": "No pudimos ver los visitantes de ahora",
+    "hours": {
+      "title": "Horas activas",
+      "metric": "Mostrar",
+      "visitors": "Visitantes",
+      "pageviews": "Páginas vistas",
+      "description": "Cuándo recibe visitas tu sitio, por día de la semana y hora, en la zona horaria del proyecto. Más oscuro es más.",
+      "empty": "No hay páginas vistas en este período.",
+      "caption": "{metric} por día de la semana y hora",
+      "day": "Día",
+      "cell": "{day} {hour}: {metric, select, pageviews {{count, plural, one {{formatted} página vista} other {{formatted} páginas vistas}}} other {{count, plural, one {{formatted} visitante} other {{formatted} visitantes}}}}"
+    },
     "vitalsTitle": "Web vitals",
     "vitalsDesc": "Qué tan rápido se sienten tus páginas para visitantes reales. p75 quiere decir que 3 de cada 4 visitas estuvieron en este valor o mejor.",
     "vitalsOff": "Los web vitals están apagados en este proyecto. Prendelos en Ajustes para empezar a medir.",
@@ -310,6 +341,32 @@
       "INP": "Interaction to Next Paint: qué tan rápido respondió la página a un clic o una tecla",
       "CLS": "Cumulative Layout Shift: cuánto saltó el diseño",
       "FCP": "First Contentful Paint: cuándo apareció algo por primera vez"
+    },
+    "goal": {
+      "label": "Objetivo de conversión",
+      "none": "Sin objetivo de conversión",
+      "actions": "Acciones",
+      "events": "Eventos propios",
+      "deleted": "Acción borrada",
+      "title": "Objetivo de conversión: {name}",
+      "conversions": "Conversiones",
+      "unique": "Conversiones únicas",
+      "rate": "Tasa de conversión",
+      "empty": "Todavía no hay eventos propios ni acciones. Mandá un evento con zs.capture() o creá una acción para usarla como objetivo.",
+      "rateHint": "Parte de los visitantes del período que cumplió el objetivo"
+    },
+    "outbound": {
+      "tab": "Clics salientes",
+      "title": "Clics salientes",
+      "url": "Link",
+      "clicks": "Clics",
+      "open": "Abrir {url} en otra pestaña",
+      "empty": "No hubo clics en links a otros sitios en este período. El autocapture del snippet los registra."
+    },
+    "timeOnPage": {
+      "label": "Tiempo prom.",
+      "none": "–",
+      "hint": "El tiempo de una página a la siguiente en la misma visita. La última página de una visita no tiene siguiente y no cuenta."
     }
   }
 }

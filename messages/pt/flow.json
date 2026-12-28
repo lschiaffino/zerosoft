@@ -179,6 +179,7 @@
     "nextRun": "Próxima execução",
     "testInput": "Dados de teste",
     "testInputHint": "Este JSON vira '{{trigger}}'. As ações rodam de verdade (emails, registros, requisições HTTP).",
+    "testInputHintDry": "Este JSON vira '{{trigger}}'. Numa execução a seco nada é enviado nem alterado.",
     "testResult": "Teste: {status}",
     "viewSteps": "Ver etapas",
     "invalidJson": "JSON inválido.",
@@ -192,7 +193,7 @@
     "condOp": "Operador",
     "condRight": "Comparar com",
     "canvasHint": "Adicione um passo pela paleta. Para conectar dois nós, arraste de uma saída até o próximo nó.",
-    "templateHelp": "Use '{{trigger.x}}' para os dados do gatilho e '{{nodes.<id>.output.x}}' para a saída de um nó anterior. Filtros: json, join, lines, map:campo, default:valor, upper, lower, length, urlencode, replace:\"a\",\"b\", split:\",\", date:\"DD/MM/YYYY HH:mm\",America/Sao_Paulo, add_time:2,days, timezone:Europe/Lisbon.",
+    "templateHelp": "Use '{{trigger.x}}' para os dados do gatilho e '{{nodes.<id>.output.x}}' para a saída de um nó anterior. Filtros: json, join, lines, map:campo, default:valor, upper, lower, length, urlencode, replace:\"a\",\"b\", split:\",\", date:\"DD/MM/YYYY HH:mm\",America/Sao_Paulo, add_time:2,days, timezone:Europe/Lisbon. Números: round:2, add:5, subtract:5, multiply:2, divide:2, abs, floor, ceil, currency:USD. Texto: capitalize, title, truncate:80, slugify.",
     "everySummary": "A cada {n} {unit}",
     "dailySummary": "Todo dia às {time} ({tz})",
     "conditionsCount": "{n, plural, one {# condição} other {# condições}}",
@@ -289,7 +290,18 @@
     "sheetsHint": {
       "lookup": "Procura as linhas em que a coluna (pelo cabeçalho) é igual ao valor. Devolve a primeira e o rowNumber.",
       "update": "Procura a primeira linha em que a coluna é igual ao valor e escreve os valores pelo cabeçalho. Se nenhuma corresponder, nada muda."
-    }
+    },
+    "dryRun": "Rodar a seco",
+    "dryRunHint": "Mostra o que cada ação faria (emails, mensagens, mudanças nos seus apps, requisições HTTP que não são GET) sem fazer. As condições, os passos de dados, os de IA e as buscas rodam normalmente.",
+    "runDry": "Rodar a seco",
+    "dryRunResult": "Execução a seco: {status}. Nada foi alterado.",
+    "memberRunnable": "Membros podem rodar pelo Track",
+    "memberRunnableHint": "Membros do workspace que não são admins podem iniciar este flow nos issues que escolherem, com ⌘K › Rodar flow… no Track. Roda com o acesso deles. Só aparecem ali os flows com trigger manual ou de issue criado ou alterado.",
+    "pickCrewRepo": "Escolha um repositório",
+    "crewRepoMissing": "{repo} (não está nos seus repositórios do Crew)",
+    "noCrewRepos": "Você ainda não tem repositórios no Crew. Conecte uma conta do GitHub e escolha repositórios no Fleet.",
+    "crewRunsAs": "A tarefa é sua e privada, e você recebe o aviso quando ela termina.",
+    "openCrew": "Abrir o Crew"
   },
   "categories": {
     "trigger": "Gatilho",
@@ -317,7 +329,7 @@
     },
     "trigger_schedule": {
       "title": "Agendado",
-      "desc": "Roda a cada N minutos ou horas, todo dia em um horário ou com uma expressão cron, no seu fuso horário."
+      "desc": "Roda a cada N minutos ou horas, em um horário (todo dia, de segunda a sexta ou fins de semana) ou com uma expressão cron, no seu fuso horário."
     },
     "trigger_manual": {
       "title": "Manual",
@@ -548,6 +560,17 @@
         "dueDate": "Vencimento"
       }
     },
+    "app_track_document": {
+      "title": "Track: escrever em um documento",
+      "desc": "Adiciona ou substitui o conteúdo de um documento de um projeto ou iniciativa do Track. Se não houver um documento com esse título, cria um no Docs e o adiciona. O conteúdo é Markdown.",
+      "fields": {
+        "entityType": "Escrever em",
+        "entityId": "Projeto ou iniciativa (ID)",
+        "title": "Título do documento",
+        "content": "Conteúdo (Markdown)",
+        "mode": "Se o documento existir"
+      }
+    },
     "logic_approval": {
       "title": "Aprovação",
       "desc": "Pausa a execução e pede aprovação por email (e no Slack, se você escolher uma credencial). Segue por Aprovado ou Recusado.",
@@ -614,6 +637,21 @@
       "fields": {
         "text": "Nota"
       }
+    },
+    "app_crew_task": {
+      "title": "Crew: iniciar uma tarefa",
+      "desc": "Coloca um agente de código para trabalhar em um dos seus repositórios, na própria VM e no próprio branch, como se você criasse a tarefa no Crew. Com o gatilho Agendado roda quando você quiser (por exemplo, todo dia às 9). Roda como quem editou este flow por último, com os repositórios e limites dessa pessoa.",
+      "fields": {
+        "repo": "Repositório",
+        "prompt": "O que o agente deve fazer",
+        "title": "Título da tarefa (opcional)",
+        "agent": "Agente",
+        "claudeModel": "Modelo",
+        "codexEffort": "Nível de raciocínio",
+        "geminiModel": "Modelo",
+        "baseBranch": "Branch base (vazio: o branch padrão)",
+        "githubIssue": "Número da issue do GitHub (opcional)"
+      }
     }
   },
   "fields": {
@@ -624,6 +662,7 @@
     "mode": "Repetir",
     "every": "A cada",
     "unit": "Unidade",
+    "days": "Dias",
     "time": "Horário (HH:MM)",
     "timezone": "Fuso horário",
     "sample": "Dados de teste (JSON)",
@@ -713,6 +752,9 @@
     "any": "Qualquer condição",
     "interval": "A cada N minutos / horas",
     "daily": "Todo dia",
+    "everyday": "Todos os dias",
+    "weekdays": "De segunda a sexta",
+    "weekends": "Sábado e domingo",
     "seconds": "segundos",
     "minutes": "minutos",
     "hours": "horas",
@@ -786,7 +828,21 @@
     "yellow": "Amarelo",
     "blue": "Azul",
     "green": "Verde",
-    "pink": "Rosa"
+    "pink": "Rosa",
+    "track_project": "Projeto",
+    "track_initiative": "Iniciativa",
+    "doc_append": "Adicionar ao final",
+    "doc_replace": "Substituir o conteúdo",
+    "claude-code": "Claude Code",
+    "codex": "Codex",
+    "gemini": "Gemini CLI",
+    "agent_default": "O padrão do agente",
+    "opus": "Opus",
+    "sonnet": "Sonnet",
+    "haiku": "Haiku",
+    "pro": "Pro",
+    "flash": "Flash",
+    "flash-lite": "Flash-Lite"
   },
   "handles": {
     "out": "Próximo",
@@ -829,6 +885,15 @@
     "issue_created": "Track: issue criado",
     "issue_updated": "Track: issue atualizado",
     "issue_status_changed": "Track: issue mudou de status",
+    "track_project_created": "Track: projeto criado",
+    "track_project_updated": "Track: projeto atualizado",
+    "track_project_status_changed": "Track: projeto mudou de status",
+    "track_cycle_created": "Track: ciclo criado",
+    "track_cycle_updated": "Track: ciclo atualizado",
+    "track_cycle_completed": "Track: ciclo concluído",
+    "track_initiative_created": "Track: iniciativa criada",
+    "track_initiative_updated": "Track: iniciativa atualizada",
+    "track_initiative_status_changed": "Track: iniciativa mudou de status",
     "conversation_created": "Chat: conversa iniciada",
     "message_received": "Chat: mensagem recebida",
     "page_created": "Docs: página criada",
@@ -943,14 +1008,17 @@
     "replay": "Replay",
     "replayHint": "Roda de novo a partir do passo que falhou. Os passos anteriores reusam a saída.",
     "replayScheduled": "Replay automático às {time}.",
-    "replayed": "Replay feito. Mostrando a nova execução."
+    "replayed": "Replay feito. Mostrando a nova execução.",
+    "dryRun": "A seco",
+    "dryRunHint": "Execução a seco: as ações marcadas \"Não executado\" mostram o que teriam feito, com os dados já preenchidos. Nada foi enviado nem alterado."
   },
   "stepStatus": {
     "running": "Executando",
     "success": "Concluído",
     "failed": "Falhou",
     "skipped": "Parado pelo filtro",
-    "waiting": "Aguardando"
+    "waiting": "Aguardando",
+    "dryRun": "Não executado"
   },
   "stepErrors": {
     "missing_credential": "Este passo não tem credencial. Escolha uma no editor.",
@@ -989,7 +1057,22 @@
     "owner_changed": "Esta execução usou o acesso de quem era dono do flow naquele momento. Só pode ser executada de novo enquanto essa pessoa for a dona.",
     "subflow_other_owner": "Executar flow só chama flows criados pela mesma pessoa que este.",
     "ai_disabled": "A IA não está configurada neste workspace, então este passo de IA não pode rodar.",
-    "quota_exceeded": "A cota de IA deste mês acabou. O passo volta a rodar quando renovar."
+    "quota_exceeded": "A cota de IA deste mês acabou. O passo volta a rodar quando renovar.",
+    "track_entity_not_found": "O projeto ou a iniciativa não existe ou quem criou o flow não consegue vê-lo. Use uma variável como '{{trigger.project.id}}'.",
+    "crew_no_access": "Quem editou este flow por último não pode usar o Crew neste workspace.",
+    "crew_repo_not_connected": "Esse repositório não está escolhido nas contas do GitHub de quem editou este flow por último.",
+    "crew_repo_not_found": "Escreva o repositório como dono/nome.",
+    "crew_runner_not_configured": "O Crew ainda não está configurado: falta uma chave do modelo.",
+    "crew_agent_not_available": "Esse agente não tem chave do modelo neste workspace.",
+    "crew_model_not_available": "Esse modelo não combina com o agente escolhido.",
+    "crew_too_many_active": "Já há 6 tarefas do Crew trabalhando para esta pessoa. Tente de novo quando uma terminar.",
+    "crew_spend_limit_reached": "O Crew chegou ao limite de gasto do mês.",
+    "crew_branch_not_found": "O branch base não existe no repositório.",
+    "crew_invalid_branch": "O nome do branch base não é válido.",
+    "crew_gh_issue_not_found": "Essa issue do GitHub não está no repositório ou o token não a vê.",
+    "crew_github_unauthorized": "O GitHub rejeitou o token. Conecte a conta de novo no Fleet.",
+    "crew_rate_limited": "Muitas tarefas do Crew na última hora. Tente mais tarde.",
+    "crew_failed": "O Crew não conseguiu iniciar a tarefa ({code})."
   },
   "errors": {
     "not_flow_owner": "Só quem criou este flow pode fazer isso: usa os dados capturados com o acesso dessa pessoa.",
@@ -1473,5 +1556,61 @@
       "too_long": "Esta resposta é longa demais."
     },
     "captcha": "Não sou um robô"
+  },
+  "runChat": {
+    "open": "Abrir como chat",
+    "openRun": "Abrir a execução de {flow} como chat",
+    "title": "Execução de {flow}",
+    "close": "Fechar",
+    "loading": "Carregando a execução",
+    "loadError": "Não foi possível carregar esta execução.",
+    "retry": "Tentar de novo",
+    "live": "Ao vivo",
+    "dryRun": "A seco",
+    "start": "A execução começou",
+    "startBy": "{who} começou a execução",
+    "flow": "Flow",
+    "agent": "Agente",
+    "you": "Você",
+    "working": "Trabalhando",
+    "tools": "Usou {tools}",
+    "noReply": "Sem resposta",
+    "input": "Entrada",
+    "output": "Saída",
+    "approval": {
+      "pending": "Aguardando aprovação",
+      "approved": "Aprovado",
+      "rejected": "Rejeitado",
+      "expired": "A aprovação expirou",
+      "closed": "A aprovação foi encerrada",
+      "sentTo": "Enviada para {count, plural, one {# pessoa} other {# pessoas}}",
+      "comment": "Comentário: {comment}"
+    },
+    "endSuccess": "A execução terminou",
+    "endFailed": "A execução falhou",
+    "hidden": "Só quem começou esta execução vê o que ela fez. Aqui você vê cada passo e o status.",
+    "placeholderAgent": "Escreva para {agent}",
+    "placeholder": "Pergunte sobre esta execução",
+    "send": "Enviar",
+    "modeAgent": "Quem responde é {agent}, com as ferramentas e a memória dele.",
+    "modeAssistant": "Quem responde é a IA do Flow, usando só o que esta execução fez.",
+    "blocked": {
+      "data_hidden": "Só quem começou esta execução pode escrever para o agente dela.",
+      "not_allowed": "Só quem pode rodar este flow pode escrever para o agente dele.",
+      "running": "Você vai poder escrever quando a execução terminar ou aguardar uma aprovação.",
+      "held": "Esta execução está retida. Libere-a no Flow para que rode."
+    },
+    "errors": {
+      "rate_limited": "Mensagens demais. Tente de novo daqui a pouco.",
+      "ai_disabled": "A IA está desligada neste workspace.",
+      "forbidden": "Você não pode escrever para esta execução.",
+      "run_busy": "A execução ainda está rodando. Escreva quando terminar.",
+      "generic": "Não foi possível enviar a mensagem. Tente de novo."
+    },
+    "issueRuns": {
+      "title": "Execuções de flows",
+      "hidden": "Outra pessoa começou",
+      "more": "Ver mais {count}"
+    }
   }
 }

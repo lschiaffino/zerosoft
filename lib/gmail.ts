@@ -5,6 +5,8 @@
  * Sin SDK: fetch directo, así los tests mockean `fetch` y nada sale a la red.
  * Server-only.
  */
+import { parseListUnsubscribe, type UnsubInfo } from './inbox/unsubscribe-header';
+import { isAutomatedMail } from './inbox/away-rules';
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const GMAIL_UPLOAD_API = 'https://gmail.googleapis.com/upload/gmail/v1/users/me';
@@ -105,6 +107,14 @@ export interface GmailAttachmentRef {
   name: string;
   type: string;
   size: number;
+  /** Content-ID sin los <>: una imagen puesta dentro del HTML (src="cid:…"), como el logo de una firma. */
+  cid?: string;
+}
+
+/** El Content-ID de una parte, sin los <> y en minúsculas (así lo busca el HTML). */
+function contentIdOf(part: GmailPart): string {
+  const raw = part.headers?.find((h) => h.name.toLowerCase() === 'content-id')?.value ?? '';
+  return raw.trim().replace(/^<|>$/g, '').trim().toLowerCase().slice(0, 200);
 }
 
 interface GmailMessage {
@@ -124,6 +134,8 @@ export interface ParsedGmailMessage {
   from: string;
   to: string;
   cc: string;
+  /** Copia oculta: Gmail la deja solo en la copia de quien lo mandó (Enviados). */
+  bcc?: string;
   messageId: string;
   inReplyTo: string;
   references: string;
@@ -133,16 +145,35 @@ export interface ParsedGmailMessage {
   internalDate: string; // ISO
   /** Adjuntos (no los inline del HTML, como la imagen de una firma). Hasta 20. */
   attachments?: GmailAttachmentRef[];
+  /**
+   * Imágenes del HTML sin nombre de archivo, solo con Content-ID (src="cid:…"). Aparte de los adjuntos: no ocupan sus
+   * 20 lugares ni salen en la lista para bajar; el documento del correo las pone en su lugar. Hasta 20.
+   */
+  inline?: GmailAttachmentRef[];
+  /** Cómo darse de baja de la lista (List-Unsubscribe y List-Unsubscribe-Post), si el correo lo dice. */
+  unsub?: UnsubInfo;
+  /** Lo mandó una máquina (Auto-Submitted, Precedence bulk...; lib/inbox/away-rules.ts): sin respuesta automática. */
+  auto?: boolean;
 }
 
 function b64urlDecode(data: string): string {
   return Buffer.from(data.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
 }
 
-function collectBodies(part: GmailPart | undefined, out: { text: string[]; html: string[]; attachments: GmailAttachmentRef[] }): void {
+function collectBodies(part: GmailPart | undefined, out: { text: string[]; html: string[]; attachments: GmailAttachmentRef[]; inline: GmailAttachmentRef[] }): void {
   if (!part) return;
   // Un adjunto: solo su referencia (el archivo se pide al bajarlo). También las imágenes puestas dentro del texto (inline
   // con Content-ID): Inbox muestra el correo como texto, así que si no se listan no hay forma de verlas.
+  const mime = (part.mimeType ?? '').toLowerCase();
+  const cid = contentIdOf(part);
+  const size = Math.max(0, Math.round(Number(part.body?.size ?? 0)) || 0);
+  // Una imagen dentro del HTML sin nombre de archivo (solo con Content-ID): va aparte (ver `inline`).
+  if (!part.filename && cid && mime.startsWith('image/')) {
+    if (part.partId !== undefined && out.inline.length < 20) {
+      out.inline.push({ part: part.partId.slice(0, 40), name: `image.${mime.slice(6).replace(/[^a-z0-9]/g, '').slice(0, 8) || 'img'}`, type: mime.slice(0, 100), size, cid });
+    }
+    return;
+  }
   if (part.filename) {
     if (part.partId !== undefined && out.attachments.length < 20) {
       out.attachments.push({
@@ -150,12 +181,12 @@ function collectBodies(part: GmailPart | undefined, out: { text: string[]; html:
         // Cortado por caracteres (no por mitades de un emoji).
         name: Array.from(part.filename.replace(/[\r\n]+/g, ' ')).slice(0, 200).join(''),
         type: (part.mimeType ?? 'application/octet-stream').slice(0, 100),
-        size: Math.max(0, Math.round(Number(part.body?.size ?? 0)) || 0),
+        size,
+        ...(cid ? { cid } : {}),
       });
     }
     return;
   }
-  const mime = (part.mimeType ?? '').toLowerCase();
   // Una invitación de calendario puesta en el cuerpo, sin nombre de archivo (Outlook y otros): se lista como invite.ics,
   // para bajarla y para que el correo entre en la división Calendario.
   if (mime === 'text/calendar') {
@@ -173,9 +204,11 @@ function collectBodies(part: GmailPart | undefined, out: { text: string[]; html:
 
 export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
   const headers = new Map((data.payload?.headers ?? []).map((h) => [h.name.toLowerCase(), h.value]));
-  const bodies = { text: [] as string[], html: [] as string[], attachments: [] as GmailAttachmentRef[] };
+  const bodies = { text: [] as string[], html: [] as string[], attachments: [] as GmailAttachmentRef[], inline: [] as GmailAttachmentRef[] };
   collectBodies(data.payload, bodies);
   const internalMs = Number(data.internalDate ?? 0);
+  const unsub = parseListUnsubscribe(headers.get('list-unsubscribe'), headers.get('list-unsubscribe-post'));
+  const auto = isAutomatedMail((name) => headers.get(name));
   return {
     id: data.id,
     threadId: data.threadId ?? '',
@@ -184,6 +217,7 @@ export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
     from: headers.get('from') ?? '',
     to: headers.get('to') ?? '',
     cc: headers.get('cc') ?? '',
+    bcc: headers.get('bcc') ?? '',
     messageId: headers.get('message-id') ?? '',
     inReplyTo: headers.get('in-reply-to') ?? '',
     references: headers.get('references') ?? '',
@@ -192,6 +226,9 @@ export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
     html: bodies.html.join('\n'),
     internalDate: internalMs ? new Date(internalMs).toISOString() : new Date().toISOString(),
     ...(bodies.attachments.length ? { attachments: bodies.attachments } : {}),
+    ...(bodies.inline.length ? { inline: bodies.inline } : {}),
+    ...(unsub ? { unsub } : {}),
+    ...(auto ? { auto } : {}),
   };
 }
 
@@ -212,13 +249,38 @@ function findPart(part: GmailPart | undefined, partId: string): GmailPart | null
 export async function gmailAttachmentBytes(token: string, messageId: string, partId: string): Promise<Buffer | null> {
   const data = await gmailRequest<GmailMessage>(token, `/messages/${encodeURIComponent(messageId)}?format=full`);
   const part = findPart(data.payload, partId);
-  // Un adjunto, o la invitación de calendario puesta en el cuerpo (listada como invite.ics).
-  if (!part || (!part.filename && (part.mimeType ?? '').toLowerCase() !== 'text/calendar')) return null;
+  // Un adjunto, la invitación de calendario puesta en el cuerpo (listada como invite.ics) o una imagen del HTML (Content-ID).
+  if (!part || (!part.filename && (part.mimeType ?? '').toLowerCase() !== 'text/calendar' && !contentIdOf(part))) return null;
   if (part.body?.data) return Buffer.from(part.body.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
   const id = part.body?.attachmentId;
   if (!id) return null;
   const att = await gmailRequest<{ data?: string }>(token, `/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(id)}`);
   return att.data ? Buffer.from(att.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64') : null;
+}
+
+/**
+ * Los bytes de varias partes de un mensaje con un solo pedido del mensaje (y, para las que vienen aparte, sus pedidos en
+ * paralelo). Solo partes con Content-ID o nombre de archivo; la que falla queda afuera.
+ */
+export async function gmailPartsBytes(token: string, messageId: string, partIds: string[]): Promise<Map<string, Buffer>> {
+  const out = new Map<string, Buffer>();
+  const data = await gmailRequest<GmailMessage>(token, `/messages/${encodeURIComponent(messageId)}?format=full`);
+  const decode = (b64: string) => Buffer.from(b64.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+  await Promise.all(
+    [...new Set(partIds)].slice(0, 20).map(async (id) => {
+      const part = findPart(data.payload, id);
+      if (!part || (!part.filename && !contentIdOf(part))) return;
+      if (part.body?.data) {
+        out.set(id, decode(part.body.data));
+        return;
+      }
+      const att = part.body?.attachmentId;
+      if (!att) return;
+      const r = await gmailRequest<{ data?: string }>(token, `/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(att)}`).catch(() => null);
+      if (r?.data) out.set(id, decode(r.data));
+    }),
+  );
+  return out;
 }
 
 export async function gmailGetMessage(token: string, id: string): Promise<ParsedGmailMessage> {
@@ -261,10 +323,30 @@ export interface MimeInput {
   headers?: Record<string, string>;
   /** Adjuntos: con ellos el mensaje va como multipart/mixed (el cuerpo primero, parte "0"; los archivos, "1", "2"...). */
   attachments?: Array<{ filename: string; mimetype: string; data: Buffer }>;
+  /**
+   * Imágenes dentro del HTML (src="cid:…"): con HTML, el cuerpo va como multipart/related (el texto y el HTML primero,
+   * después cada imagen con su Content-ID). Sin adjuntos son las partes "1", "2"...; con adjuntos, "0.1", "0.2"...
+   */
+  inline?: MimeInlineImage[];
 }
 
-/** El cuerpo como parte MIME (sus encabezados, línea vacía y contenido): texto, o texto y HTML (multipart/alternative). */
-function mimeBody(text: string, html?: string): string[] {
+/** Una imagen puesta dentro del HTML de un correo: `cid` sin los <>. */
+export interface MimeInlineImage {
+  cid: string;
+  filename: string;
+  mimetype: string;
+  data: Buffer;
+}
+
+/** Las partes de Gmail de las imágenes de `inline` en el correo que arma buildMime (en el mismo orden). */
+export function inlinePartIds(count: number, withAttachments: boolean): string[] {
+  return Array.from({ length: count }, (_, i) => (withAttachments ? `0.${i + 1}` : String(i + 1)));
+}
+
+const safeMimeType = (t: string) => (/^[\w.+-]+\/[\w.+-]+$/.test(t) ? t : 'application/octet-stream');
+
+/** El texto, o el texto y el HTML (multipart/alternative), como parte MIME (sus encabezados, línea vacía y contenido). */
+function mimeAlternative(text: string, html?: string): string[] {
   const textPart = wrap76(Buffer.from(text, 'utf8').toString('base64'));
   if (!html) return ['Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', textPart];
   const boundary = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
@@ -285,6 +367,28 @@ function mimeBody(text: string, html?: string): string[] {
   ];
 }
 
+/** El cuerpo: texto y HTML y, si el HTML tiene imágenes propias, todo dentro de un multipart/related. */
+function mimeBody(text: string, html?: string, inline: MimeInlineImage[] = []): string[] {
+  if (!html || !inline.length) return mimeAlternative(text, html);
+  const related = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
+  const lines = [`Content-Type: multipart/related; boundary="${related}"`, '', `--${related}`, ...mimeAlternative(text, html)];
+  for (const img of inline) {
+    // El Content-ID sin <, >, espacios ni saltos (lo arma el servidor, pero nunca puede romper el encabezado).
+    const cid = img.cid.replace(/[^\w.@+-]/g, '').slice(0, 200) || 'image';
+    lines.push(
+      `--${related}`,
+      `Content-Type: ${safeMimeType(img.mimetype)}`,
+      `Content-Disposition: inline; ${dispositionFilename(img.filename)}`,
+      `Content-ID: <${cid}>`,
+      'Content-Transfer-Encoding: base64',
+      '',
+      wrap76(img.data.toString('base64')),
+    );
+  }
+  lines.push(`--${related}--`);
+  return lines;
+}
+
 /** Nombre de archivo para Content-Disposition: ASCII seguro y, si hace falta, la versión UTF-8 (RFC 2231). */
 function dispositionFilename(name: string): string {
   const clean = name.replace(/[\r\n"\\]+/g, ' ').trim() || 'file';
@@ -293,7 +397,7 @@ function dispositionFilename(name: string): string {
   return /^[\x20-\x7E]*$/.test(clean) ? `filename="${ascii}"` : `filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
 }
 
-/** Mensaje RFC 822 (multipart/alternative si hay HTML), listo para base64url. */
+/** Mensaje RFC 822 (multipart/alternative si hay HTML, related si tiene imágenes, mixed si tiene adjuntos), listo para base64url. */
 export function buildMime(input: MimeInput): string {
   const lines: string[] = [
     `From: ${encodeHeader(input.from)}`,
@@ -305,16 +409,15 @@ export function buildMime(input: MimeInput): string {
   if (input.inReplyTo) lines.push(`In-Reply-To: ${input.inReplyTo}`);
   if (input.references) lines.push(`References: ${input.references}`);
   for (const [k, v] of Object.entries(input.headers ?? {})) lines.push(`${k}: ${encodeHeader(v)}`);
-  const textPart = wrap76(Buffer.from(input.text, 'utf8').toString('base64'));
+  const body = mimeBody(input.text, input.html, input.inline);
   if (input.attachments?.length) {
-    // multipart/mixed: el cuerpo (texto, o texto y HTML) y después cada archivo.
+    // multipart/mixed: el cuerpo (texto, o texto y HTML, con sus imágenes) y después cada archivo.
     const mixed = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
-    lines.push(`Content-Type: multipart/mixed; boundary="${mixed}"`, '', `--${mixed}`, ...mimeBody(input.text, input.html));
+    lines.push(`Content-Type: multipart/mixed; boundary="${mixed}"`, '', `--${mixed}`, ...body);
     for (const a of input.attachments) {
-      const type = /^[\w.+-]+\/[\w.+-]+$/.test(a.mimetype) ? a.mimetype : 'application/octet-stream';
       lines.push(
         `--${mixed}`,
-        `Content-Type: ${type}`,
+        `Content-Type: ${safeMimeType(a.mimetype)}`,
         `Content-Disposition: attachment; ${dispositionFilename(a.filename)}`,
         'Content-Transfer-Encoding: base64',
         '',
@@ -324,26 +427,7 @@ export function buildMime(input: MimeInput): string {
     lines.push(`--${mixed}--`);
     return lines.join('\r\n');
   }
-  if (!input.html) {
-    lines.push('Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', textPart);
-    return lines.join('\r\n');
-  }
-  const boundary = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
-  lines.push(
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    '',
-    `--${boundary}`,
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
-    '',
-    textPart,
-    `--${boundary}`,
-    'Content-Type: text/html; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
-    '',
-    wrap76(Buffer.from(input.html, 'utf8').toString('base64')),
-    `--${boundary}--`,
-  );
+  lines.push(...body);
   return lines.join('\r\n');
 }
 

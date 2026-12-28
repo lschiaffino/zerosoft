@@ -22,6 +22,7 @@ import { listQueues, sessionQueueViewer } from '@/lib/crm-task-queues';
 import { canUse } from '@/lib/permissions';
 import { ACTIVITY_TYPES } from '@/lib/crm-constants';
 import { TASK_REPEATS } from '@/lib/crm-task-repeat';
+import { TASK_STATUSES, taskStatusOf } from '@/lib/tasks-shared';
 import { parseDbUtc } from '@/lib/utils';
 import {
   associateContactToTask,
@@ -99,6 +100,7 @@ export default async function TaskDetailPage(props: TaskDetailPageProps) {
     label: t(`enums.activityType.${v}`),
   }));
 
+  const status = taskStatusOf(task);
   const fields: PropField[] = [
     { key: 'subject', label: t('tasks.form.subject'), type: 'text', value: task.subject, readOnly: chatPrivate || undefined },
     {
@@ -130,6 +132,14 @@ export default async function TaskDetailPage(props: TaskDetailPageProps) {
       type: 'select',
       value: task.repeat ?? 'none',
       options: TASK_REPEATS.map((v) => ({ value: v, label: t(`tasks.repeat.${v}`) })),
+    },
+    {
+      // Como hs_task_status: elegir Hecha la completa; otro estado la deja abierta.
+      key: 'status',
+      label: t('tasks.form.status'),
+      type: 'select',
+      value: status,
+      options: TASK_STATUSES.map((v) => ({ value: v, label: t(`tasks.status.${v}`) })),
     },
     {
       key: 'priority',
@@ -180,7 +190,7 @@ export default async function TaskDetailPage(props: TaskDetailPageProps) {
 
   const sections: PropSection[] = [
     { title: t('tasks.detail.aboutSection'), keys: ['subject', 'type', 'body', 'dueAt', 'reminderAt', 'repeat'] },
-    { title: t('tasks.detail.ownershipSection'), keys: ['ownerId', 'priority', 'queueId', 'projectId'] },
+    { title: t('tasks.detail.ownershipSection'), keys: ['status', 'ownerId', 'priority', 'queueId', 'projectId'] },
   ];
 
   const associatedRecord = buildAssociation(task);
@@ -202,6 +212,11 @@ export default async function TaskDetailPage(props: TaskDetailPageProps) {
           <span className="record-meta">
             {chatPrivate && <span className="muted">{t('tasks.privateChatHint')}</span>}
             {task.done === 1 && <span className="badge badge-ok">{t('tasks.done')}</span>}
+            {status !== 'completed' && status !== 'not_started' && (
+              <span className="muted" data-testid="task-status-label" data-status={status}>
+                {t(`tasks.status.${status}`)}
+              </span>
+            )}
             {task.pinned === 1 && <span className="badge badge-outline">{t('common.pinned')}</span>}
             {associatedRecord && (
               <Link href={associatedRecord.href} className="record-meta-link">

@@ -17,6 +17,7 @@ import { parseRequiredFields } from '@/lib/crm-stage-rules';
 import ApprovalDialog, { readApproval, type ApprovalInfo } from './ApprovalDialog';
 import DealCardFields, { type CardCustomDef } from './DealCardFields';
 import { DEFAULT_CARD_PROPERTIES } from '@/lib/crm-layouts-shared';
+import { createEdgeScroller, type EdgeScroller } from './boardEdgeScroll';
 import StageRequirementsDialog, {
   checkStageMove,
   readRequirements,
@@ -31,6 +32,9 @@ const KNOWN_ERRORS = new Set([
   'invalid_stage',
   'not_found',
   'invalid_input',
+  'pipeline_rule_skip',
+  'pipeline_rule_backward',
+  'stage_locked',
   'generic',
 ]);
 
@@ -44,6 +48,8 @@ interface DealsBoardProps {
   pipelineId: string;
   stages: BoardStage[];
   locale: string;
+  /** Zona de quien mira, para las fechas con hora de las tarjetas. */
+  timeZone?: string;
   /** Moneda base del workspace: los totales de columna se muestran en ella. */
   baseCurrency?: string;
   /** Ya no se usa (la prioridad sale de las tarjetas configuradas); se acepta por compatibilidad. */
@@ -56,6 +62,10 @@ interface DealsBoardProps {
   cardKeys?: readonly string[];
   /** Definiciones de las personalizadas configuradas que la persona ve. */
   cardCustomDefs?: readonly CardCustomDef[];
+  /** Owners y admins: la columna "Agregar etapa" al final (la API también lo limita). */
+  canEditStages?: boolean;
+  /** "Crear solo en estas etapas" para quien mira: las otras columnas no ofrecen "Agregar deal" (null: todas). */
+  createStageIds?: string[] | null;
 }
 
 interface DragState {
@@ -125,10 +135,13 @@ export default function DealsBoard({
   pipelineId,
   stages,
   locale,
+  timeZone,
   baseCurrency = 'USD',
   owners = [],
   cardKeys = DEFAULT_CARD_PROPERTIES,
   cardCustomDefs = [],
+  canEditStages = true,
+  createStageIds = null,
 }: DealsBoardProps) {
   const t = useTranslations('crm');
   const router = useRouter();
@@ -156,6 +169,8 @@ export default function DealsBoard({
 
   const dragRef = useRef<DragState | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
+  /** Auto-scroll del board con la card cerca de un borde (solo durante el drag). */
+  const edgeRef = useRef<EdgeScroller | null>(null);
   /** Columna visible en el teléfono (la barra de etapas la marca). */
   const [activeStageId, setActiveStageId] = useState<string | null>(stages[0]?.stage.id ?? null);
   const suppressClickRef = useRef(false);
@@ -332,6 +347,8 @@ export default function DealsBoard({
   // ---------- Drag & drop (pointer events, sin deps) ----------
 
   function cleanupDragDom(d: DragState | null) {
+    edgeRef.current?.stop();
+    edgeRef.current = null;
     if (!d) return;
     d.ghostEl?.remove();
     d.cardEl?.classList.remove('dragging');
@@ -386,9 +403,15 @@ export default function DealsBoard({
     // Card que originalmente seguía a la arrastrada (para detectar no-op).
     const next = cardEl.nextElementSibling;
     d.originNextId = next instanceof HTMLElement ? (next.dataset.dealId ?? null) : null;
+    // Después de cada scroll la card apunta a lo que quedó debajo del puntero.
+    if (boardRef.current) {
+      edgeRef.current = createEdgeScroller(boardRef.current, (clientX, clientY) => {
+        if (dragRef.current === d) updateDrag(d, { clientX, clientY });
+      });
+    }
   }
 
-  function updateDrag(d: DragState, e: ReactPointerEvent<HTMLElement>) {
+  function updateDrag(d: DragState, e: { clientX: number; clientY: number }) {
     if (d.ghostEl) {
       d.ghostEl.style.left = `${e.clientX - d.offsetX}px`;
       d.ghostEl.style.top = `${e.clientY - d.offsetY}px`;
@@ -431,6 +454,7 @@ export default function DealsBoard({
       startDrag(d, e);
     }
     updateDrag(d, e);
+    edgeRef.current?.move(e.clientX, e.clientY);
   }
 
   function handlePointerUp(e: ReactPointerEvent<HTMLElement>) {
@@ -629,7 +653,7 @@ export default function DealsBoard({
 
   return (
     <div className="kb-wrap">
-      {boardError && <p className="form-error">{boardError}</p>}
+      {boardError && <p className="form-error" role="alert" data-testid="board-error">{boardError}</p>}
       <p className="sr-only" role="status" aria-live="polite" data-testid="board-announce">
         {announce}
       </p>
@@ -710,6 +734,7 @@ export default function DealsBoard({
                       customDefs={cardCustomDefs}
                       owners={ownerName}
                       locale={locale}
+                      timeZone={timeZone}
                       footExtra={
                         <>
                           {deal.ai_score != null && (
@@ -803,21 +828,22 @@ export default function DealsBoard({
                 <DealForm
                   pipelineId={pipelineId}
                   stageId={col.stage.id}
+                  stageKind={col.stage.is_won ? 'won' : col.stage.is_lost ? 'lost' : 'open'}
                   onDone={() => {
                     setAddStageId(null);
                     router.refresh();
                   }}
                   onCancel={() => setAddStageId(null)}
                 />
-              ) : (
-                <button type="button" className="kb-add" onClick={() => setAddStageId(col.stage.id)}>
+              ) : !createStageIds || createStageIds.includes(col.stage.id) ? (
+                <button type="button" className="kb-add" data-testid="kb-add-deal" onClick={() => setAddStageId(col.stage.id)}>
                   {t('deals.addDeal')}
                 </button>
-              )}
+              ) : null}
             </div>
           );
         })}
-        <AddStageColumn pipelineId={pipelineId} />
+        {canEditStages && <AddStageColumn pipelineId={pipelineId} />}
       </div>
 
       {pendingMove?.kind === 'lost' && (

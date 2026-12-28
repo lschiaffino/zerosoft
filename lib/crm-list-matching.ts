@@ -9,9 +9,10 @@
  * permisos por campo (un campo oculto no filtra ni ordena: la regla que lo
  * nombra se descarta, igual que en la página). Siempre con tope.
  */
+import { CONTACT_PROP_SORTS } from './crm-contact-props';
 import { fieldAccessFor, scoreSqlRules, sessionFieldViewer } from './crm-field-perms';
 import { filterTypeFor } from './crm-custom-fields';
-import { listFilterModel } from './crm-filter-http';
+import { assocCustomTypesIfNamed, listFilterModel } from './crm-filter-http';
 import { sessionScope } from './crm-visibility';
 import { listViewContext, sessionViewViewer } from './crm-views';
 import { SAVED_VIEW_PARAM, resolveViewState, type ViewQuery } from './crm-views-shared';
@@ -39,7 +40,7 @@ export const EXPORT_VIEW_CAP = 10_000;
 /** Largo máximo de la query que describe el listado. */
 const MAX_QUERY = 20_000;
 
-const CONTACT_SORTS = ['newest', 'oldest', 'name', 'name_desc', 'email', 'email_desc', 'score', 'score_asc', ...ACTIVITY_DATE_SORTS];
+const CONTACT_SORTS = ['newest', 'oldest', 'name', 'name_desc', 'email', 'email_desc', 'score', 'score_asc', ...ACTIVITY_DATE_SORTS, ...CONTACT_PROP_SORTS];
 const COMPANY_SORTS = ['newest', 'oldest', 'name', 'name_desc', ...ACTIVITY_DATE_SORTS];
 const DEAL_SORTS = ['newest', 'oldest', 'amount', 'amount_asc', 'close_date', 'close_date_desc', ...ACTIVITY_DATE_SORTS];
 
@@ -94,7 +95,8 @@ export async function resolveMatching(user: MatchingUser, entity: MatchingEntity
 
   // El mismo filtro que aplica la página (lib/crm-filter-http.ts listFilterModel): lo que la página
   // descarta (una propiedad borrada o un campo oculto para quien pide) acá tampoco filtra ni da error.
-  const filterEnv = { viewerId: user.actingUser?.id ?? user.id, timeZone, strictCustom: true as const };
+  const assocCustomTypes = await assocCustomTypesIfNamed(viewer, entity, state.filters);
+  const filterEnv = { viewerId: user.actingUser?.id ?? user.id, timeZone, strictCustom: true as const, ...(assocCustomTypes ? { assocCustomTypes } : {}) };
   const advModel = listFilterModel(state.filters, entity, { customTypes, env: filterEnv });
   const common = {
     q: str(state.q?.trim()),
@@ -138,7 +140,7 @@ export async function resolveMatching(user: MatchingUser, entity: MatchingEntity
     return listCompanyIds(user.id, f, cap);
   }
   // Deals: la tabla de un pipeline (el del param, o el primero, como la página).
-  const pipelines = await listPipelinesWithStages(user.id);
+  const pipelines = await listPipelinesWithStages(user.id, await sessionScope(user));
   const pipeline = pipelines.find((p) => p.id === params.pipeline) ?? pipelines[0];
   if (!pipeline) return { ids: [], total: 0 };
   const stageId = state.stageId && pipeline.stages.some((s) => s.id === state.stageId) ? state.stageId : undefined;

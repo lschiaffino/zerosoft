@@ -682,5 +682,41 @@
     "private": "Só você",
     "people": "Compartilhada com {count, plural, one {# pessoa} other {# pessoas}}",
     "link": "Compartilhada por link"
+  },
+  "shortcuts": {
+    "open": "Atalhos de teclado",
+    "title": "Atalhos de teclado",
+    "close": "Fechar",
+    "groups": {
+      "general": "Notas",
+      "text": "Escrita",
+      "blocks": "Blocos"
+    },
+    "items": {
+      "newNote": "Nova nota",
+      "search": "Buscar notas",
+      "searchAll": "Buscar em tudo",
+      "shortcuts": "Mostrar esta lista",
+      "exitFocus": "Sair do modo foco ou da seleção",
+      "bold": "Negrito",
+      "italic": "Itálico",
+      "underline": "Sublinhado",
+      "link": "Linkar o texto selecionado",
+      "slash": "Inserir um bloco",
+      "selectBlock": "Selecionar o bloco",
+      "extendSelection": "Selecionar mais blocos",
+      "moveBlock": "Mover o bloco para cima ou para baixo",
+      "duplicateBlock": "Duplicar o bloco",
+      "indent": "Recuar ou avançar o recuo"
+    }
+  },
+  "defaultNotebook": {
+    "title": "Caderno padrão",
+    "lead": "Notas novas criadas sem um caderno aberto, recortes de páginas e notas por email vão para cá. Um email com @caderno no assunto continua indo para esse caderno.",
+    "label": "Caderno para notas novas",
+    "none": "Sem caderno",
+    "saved": "Salvo",
+    "error": "Não foi possível salvar. Tente de novo.",
+    "empty": "Você ainda não tem cadernos. Crie um no Notes para escolher aqui."
   }
 }

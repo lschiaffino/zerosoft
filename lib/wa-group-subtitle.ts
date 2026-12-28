@@ -38,3 +38,39 @@ export function groupSubtitle(members: SubtitleMember[], you: string, total = 0,
   const more = Math.max(total, known) > list.length;
   return `${list.join(', ')}${more ? '…' : ''}`;
 }
+
+/** Un mensaje de un grupo, lo justo para saber quién lo escribió. */
+export interface SenderMessage {
+  fromMe: boolean;
+  /** Teléfono (dígitos) o lid de quien lo mandó. */
+  senderHandle: string;
+  senderName: string;
+}
+
+/**
+ * Los miembros que se conocen por haber escrito, para la línea de abajo del nombre cuando todavía no llegó la lista
+ * de miembros del grupo (Lines los suma al recibir; Inbox espera la lista de WhatsApp). Sin repetir, del más reciente
+ * al más viejo, con "Vos" si la cuenta escribió. Un handle sin forma de teléfono (un lid) no se muestra como número.
+ * `names`: nombres conocidos por teléfono o lid; `phoneLabel`: el teléfono con formato.
+ */
+export function sendersAsMembers(messages: ReadonlyArray<SenderMessage>, names: ReadonlyMap<string, string>, phoneLabel: (digits: string) => string): SubtitleMember[] {
+  const out: SubtitleMember[] = [];
+  const seen = new Set<string>();
+  let me = false;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.fromMe) {
+      me = true;
+      continue;
+    }
+    const handle = (m.senderHandle ?? '').trim();
+    const key = handle || (m.senderName ?? '').trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const name = (names.get(handle) || m.senderName || '').trim();
+    const phone = /^\d{6,15}$/.test(handle) ? phoneLabel(handle) : '';
+    if (name || phone) out.push({ name, phone });
+  }
+  if (me) out.push({ name: '', phone: '', me: true });
+  return out;
+}

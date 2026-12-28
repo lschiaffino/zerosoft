@@ -361,7 +361,8 @@ test('onboarding de una cuenta nueva: equipo, invitaciones, rol y app de entrada
     await p.keyboard.press('ControlOrMeta+k');
     // El ⌘K abre un diálogo; la página de Ajustes tiene su propio buscador (otro combobox).
     await p.getByRole('dialog').getByRole('combobox').fill('Ventas');
-    await expect(p.getByRole('option', { name: /Ventas/ }).first()).toBeVisible();
+    // Dentro del diálogo: el selector de equipo padre también tiene una opción "Ventas".
+    await expect(p.getByRole('dialog').getByRole('option', { name: /Ventas/ }).first()).toBeVisible();
     await p.keyboard.press('Escape');
     await p.getByTestId('group-row').getByRole('button', { name: 'Edit' }).click();
     await p.getByRole('dialog').getByLabel('Name', { exact: true }).fill('Ventas Norte');

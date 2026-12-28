@@ -77,6 +77,15 @@ export function shortUrl(slug: string, hostname: string | null = null): string {
 }
 
 /**
+ * Parte un link corto sin protocolo ("dominio/slug") en el dominio y "/slug".
+ * La lista corta el dominio cuando no entra, y el slug (lo que identifica al link) queda a la vista.
+ */
+export function splitShortLink(short: string): [host: string, path: string] {
+  const slash = short.indexOf('/');
+  return slash < 0 ? ['', short] : [short.slice(0, slash), short.slice(slash)];
+}
+
+/**
  * Host que puede ser un destino real: dominio con TLD (example.com), localhost
  * o una IP. "x" o "promo" solos no son destinos.
  */

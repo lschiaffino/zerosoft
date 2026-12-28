@@ -166,6 +166,28 @@ test('Link: bio con tema, color, vista previa y un link externo', async ({ reque
   await noHorizontalScroll(page);
 });
 
+test('Link: bio dice si la página está publicada y el encabezado ofrece verla sin recargar', async ({ request, page }) => {
+  const { handle, ...settings } = (await (await request.get('/api/links/bio')).json()) as { handle: string; published: boolean };
+  const off = await request.put('/api/links/bio', { data: { ...settings, published: false } });
+  expect(off.status(), await off.text()).toBe(200);
+
+  await page.goto('/en/app/links/bio', { waitUntil: 'networkidle' });
+  const status = page.getByTestId('bio-status');
+  await expect(status).toHaveAttribute('data-published', 'false');
+  await expect(status.getByRole('link')).toHaveCount(0);
+  const viewPage = page.locator(`.ui-page-header a[href="/@${handle}"]`);
+  await expect(viewPage).toHaveCount(0);
+
+  // Prender el switch sin guardar no cambia lo que está en línea.
+  await page.getByRole('switch').check();
+  await expect(status).toHaveAttribute('data-published', 'false');
+
+  await page.getByRole('button', { name: 'Save page' }).click();
+  await expect(status).toHaveAttribute('data-published', 'true');
+  await expect(status.getByRole('link')).toHaveAttribute('href', `/@${handle}`);
+  await expect(viewPage).toHaveCount(1);
+});
+
 test('Link: integraciones (Segment, Shopify, Slack y MCP) e importar de Rebrandly', async ({ request, page }) => {
   await page.goto('/en/app/links/settings?tab=integrations', { waitUntil: 'networkidle' });
   for (const app of ['slack', 'stripe', 'zapier', 'make']) await expect(page.getByTestId(`crm-app-${app}`)).toBeVisible();

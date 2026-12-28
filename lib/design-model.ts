@@ -74,7 +74,18 @@ interface BaseEl {
   name?: string;
 }
 
+/** Sombra paralela (texto, formas, íconos y líneas). x e y en px del diseño, fijas respecto de la página. */
+export interface DesignShadow {
+  x: number;
+  y: number;
+  blur: number;
+  color: string;
+}
+
+export const DEFAULT_SHADOW: DesignShadow = { x: 6, y: 6, blur: 8, color: '#00000066' };
+
 export interface TextEl extends BaseEl {
+  shadow?: DesignShadow;
   type: 'text';
   text: string;
   font: FontKey;
@@ -82,6 +93,7 @@ export interface TextEl extends BaseEl {
   weight: number;
   italic?: boolean;
   underline?: boolean;
+  strike?: boolean;
   uppercase?: boolean;
   color: string;
   align: Align;
@@ -90,6 +102,7 @@ export interface TextEl extends BaseEl {
 }
 
 export interface ShapeEl extends BaseEl {
+  shadow?: DesignShadow;
   type: 'shape';
   shape: ShapeKind;
   fill: string;
@@ -100,6 +113,7 @@ export interface ShapeEl extends BaseEl {
 }
 
 export interface LineEl extends BaseEl {
+  shadow?: DesignShadow;
   type: 'line';
   stroke: string;
   strokeWidth: number;
@@ -121,6 +135,7 @@ export interface ImageEl extends BaseEl {
 }
 
 export interface IconEl extends BaseEl {
+  shadow?: DesignShadow;
   type: 'icon';
   icon: string;
   color: string;
@@ -181,15 +196,19 @@ const base = {
   name: z.string().max(80).optional(),
 };
 
+const shadowSchema = z.object({ x: num(-500, 500), y: num(-500, 500), blur: num(0, 200), color }).optional();
+
 const textSchema = z.object({
   ...base,
   type: z.literal('text'),
+  shadow: shadowSchema,
   text: z.string().max(5000),
   font: z.enum(FONT_KEYS),
   size: num(4, 2000),
   weight: num(100, 900),
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
+  strike: z.boolean().optional(),
   uppercase: z.boolean().optional(),
   color,
   align: z.enum(['left', 'center', 'right']),
@@ -199,6 +218,7 @@ const textSchema = z.object({
 const shapeSchema = z.object({
   ...base,
   type: z.literal('shape'),
+  shadow: shadowSchema,
   shape: z.enum(SHAPES),
   fill: color,
   stroke: color,
@@ -208,6 +228,7 @@ const shapeSchema = z.object({
 const lineSchema = z.object({
   ...base,
   type: z.literal('line'),
+  shadow: shadowSchema,
   stroke: color,
   strokeWidth: num(1, 200),
   dash: z.enum(['solid', 'dashed', 'dotted']),
@@ -228,6 +249,7 @@ const imageSchema = z.object({
 const iconSchema = z.object({
   ...base,
   type: z.literal('icon'),
+  shadow: shadowSchema,
   icon: z.string().regex(/^[a-z0-9-]{1,40}$/),
   color,
   strokeWidth: num(0.5, 8),
@@ -357,6 +379,32 @@ export function bounds(el: Box & { rotation?: number }): Box {
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+export type BoxField = 'x' | 'y' | 'w' | 'h' | 'rotation';
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * Cambio numérico de la posición, el tamaño o el giro de un elemento (los
+ * campos del panel Posición). Con `lockAspect` el otro lado sigue la
+ * proporción. El texto solo cambia de ancho (el alto sale del contenido) y
+ * la línea no tiene alto. Devuelve null si el valor no es un número.
+ */
+export function boxPatch(el: DesignElement, field: BoxField, value: number, lockAspect: boolean): Partial<Pick<DesignElement, 'x' | 'y' | 'w' | 'h' | 'rotation'>> | null {
+  if (!Number.isFinite(value)) return null;
+  if (field === 'x' || field === 'y') return { [field]: round1(Math.min(100_000, Math.max(-100_000, value))) };
+  if (field === 'rotation') return { rotation: round1(((value % 360) + 360) % 360) };
+  if (el.type === 'line' && field === 'h') return null;
+  const next = round1(Math.min(100_000, Math.max(1, value)));
+  const ratioable = el.type !== 'text' && el.type !== 'line';
+  if (field === 'w') {
+    if (lockAspect && ratioable) return { w: next, h: Math.max(1, round1((el.h * next) / el.w)) };
+    return { w: next };
+  }
+  if (el.type === 'text') return null;
+  if (lockAspect && ratioable) return { h: next, w: Math.max(1, round1((el.w * next) / el.h)) };
+  return { h: next };
 }
 
 export function unionBounds(boxes: Box[]): Box | null {
@@ -784,5 +832,11 @@ export function scaleElement(el: DesignElement, k: number, ox = 0, oy = 0): Desi
     next.radius = next.radius * k;
   }
   if (next.type === 'line') next.strokeWidth = Math.max(1, next.strokeWidth * k);
+  if ('shadow' in next && next.shadow) next.shadow = { ...next.shadow, x: next.shadow.x * k, y: next.shadow.y * k, blur: next.shadow.blur * k };
   return next;
+}
+
+/** Desvío estándar del desenfoque de la sombra: el mismo en el SVG (stdDeviation) y en canvas (shadowBlur = 2 × sigma). */
+export function shadowSigma(s: Pick<DesignShadow, 'blur'>): number {
+  return Math.max(0, s.blur) / 2;
 }

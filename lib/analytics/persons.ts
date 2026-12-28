@@ -5,10 +5,10 @@
  */
 import { getDb } from '../db';
 import { likeContains } from '../track-views';
-import { cohortSql, type Arg } from './sql-build';
+import { cohortSql, filtersSql, type Arg } from './sql-build';
 import { toLiveEvent } from './query';
 import { deleteRecordingsOf } from './replay';
-import type { CohortDefinition, LiveEvent, PersonRow } from './types';
+import { cohortDefinitionSchema, type CohortDefinition, type LiveEvent, type PersonRow, type PropertyFilter } from './types';
 
 type Row = Record<string, unknown>;
 
@@ -65,9 +65,11 @@ export async function listPersons(projectId: string, opts: PersonsQuery = {}, no
     parts.push(`p.id IN (${ids.map(() => '?').join(',')})`);
     args.push(...ids);
   }
+  // Una lista de ids llega ya ordenada (por ejemplo, los de más eventos de un punto primero): se respeta ese orden.
+  const order = opts.ids?.length ? { sql: "instr(?, ',' || p.id || ','), ", args: [`,${opts.ids.slice(0, 200).join(',')},`] } : { sql: '', args: [] };
   const rows = (await getDb()
-    .prepare(`SELECT p.*, ${IDS} FROM analytics_persons p WHERE ${parts.join(' AND ')} ORDER BY p.last_seen DESC, p.id LIMIT ? OFFSET ?`)
-    .all(...args, limit + 1, Math.max(0, opts.offset ?? 0))) as Row[];
+    .prepare(`SELECT p.*, ${IDS} FROM analytics_persons p WHERE ${parts.join(' AND ')} ORDER BY ${order.sql}p.last_seen DESC, p.id LIMIT ? OFFSET ?`)
+    .all(...args, ...order.args, limit + 1, Math.max(0, opts.offset ?? 0))) as Row[];
   return { persons: rows.slice(0, limit).map(toPerson), hasMore: rows.length > limit };
 }
 
@@ -75,6 +77,42 @@ export async function countPersons(projectId: string, cohort: CohortDefinition, 
   const sub = cohortSql(projectId, cohort, now, cohortId);
   const row = (await getDb().prepare(`SELECT COUNT(*) AS n FROM (${sub.sql})`).get(...sub.args)) as { n: number } | undefined;
   return Number(row?.n ?? 0);
+}
+
+/** Cohortes que se miran por persona: cada una es una consulta. */
+export const PERSON_COHORTS_CHECKED = 100;
+
+export interface PersonCohort {
+  id: string;
+  name: string;
+  static: boolean;
+}
+
+/**
+ * Cohortes del proyecto en las que está la persona hoy: las estáticas por su
+ * lista y las dinámicas evaluando su definición ahora. Se miran las primeras
+ * PERSON_COHORTS_CHECKED por nombre; `truncated` avisa si había más.
+ */
+export async function personCohorts(projectId: string, personId: string, now = Date.now()): Promise<{ cohorts: PersonCohort[]; truncated: boolean }> {
+  const db = getDb();
+  const rows = (await db
+    .prepare('SELECT id, name, definition FROM analytics_cohorts WHERE project_id = ? ORDER BY name COLLATE NOCASE, id LIMIT ?')
+    .all(projectId, PERSON_COHORTS_CHECKED + 1)) as Array<{ id: string; name: string; definition: string }>;
+  const cohorts: PersonCohort[] = [];
+  for (const r of rows.slice(0, PERSON_COHORTS_CHECKED)) {
+    let raw: unknown = {};
+    try {
+      raw = JSON.parse(String(r.definition ?? '{}'));
+    } catch {
+      continue;
+    }
+    const def = cohortDefinitionSchema.safeParse(raw);
+    if (!def.success) continue;
+    const sub = cohortSql(projectId, def.data, now, r.id);
+    const hit = await db.prepare(`SELECT 1 AS ok WHERE ? IN (${sub.sql})`).get(personId, ...sub.args);
+    if (hit) cohorts.push({ id: String(r.id), name: String(r.name), static: def.data.type === 'static' });
+  }
+  return { cohorts, truncated: rows.length > PERSON_COHORTS_CHECKED };
 }
 
 export async function getPerson(projectId: string, id: string): Promise<PersonRow | null> {
@@ -91,16 +129,63 @@ export async function personIdByDistinctId(projectId: string, distinctId: string
 }
 
 /** Eventos de la persona (todos sus distinct_ids), lo más nuevo primero. */
-export async function personEvents(projectId: string, personId: string, opts: { before?: number | null; limit?: number } = {}): Promise<LiveEvent[]> {
+/**
+ * Filtros de la línea de tiempo de una persona: nombre exacto del evento, texto
+ * en el evento, la ruta o la URL, y propiedades del evento (AND, como en Actividad).
+ */
+export interface PersonEventsFilter {
+  before?: number | null;
+  limit?: number;
+  event?: string | null;
+  q?: string | null;
+  filters?: ReadonlyArray<Pick<PropertyFilter, 'key' | 'op' | 'value' | 'type'>>;
+}
+
+export async function personEvents(projectId: string, personId: string, opts: PersonEventsFilter = {}): Promise<LiveEvent[]> {
   const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
+  const parts: string[] = [];
+  const args: Arg[] = [projectId, projectId, personId];
+  if (opts.before) {
+    parts.push('AND e.ts < ?');
+    args.push(opts.before);
+  }
+  const event = opts.event?.trim().slice(0, 200);
+  if (event) {
+    parts.push('AND e.event = ?');
+    args.push(event);
+  }
+  const q = opts.q?.trim().slice(0, 200);
+  if (q) {
+    parts.push(`AND (e.event LIKE ? ESCAPE '\\' OR COALESCE(e.pathname, '') LIKE ? ESCAPE '\\' OR COALESCE(e.url, '') LIKE ? ESCAPE '\\')`);
+    args.push(likeContains(q), likeContains(q), likeContains(q));
+  }
+  // Solo propiedades del evento: las de la persona son las mismas en toda su línea de tiempo.
+  const f = filtersSql((opts.filters ?? []).filter((x) => (x.type ?? 'event') === 'event'));
+  if (f.sql) {
+    parts.push(`AND (${f.sql})`);
+    args.push(...f.args);
+  }
+  args.push(limit);
   const rows = (await getDb()
     .prepare(
-      `SELECT id, event, distinct_id, ts, url, pathname, browser, os, device, country, properties FROM analytics_events
-       WHERE project_id = ? AND distinct_id IN (SELECT distinct_id FROM analytics_person_ids WHERE project_id = ? AND person_id = ?)
-       ${opts.before ? 'AND ts < ?' : ''} ORDER BY ts DESC LIMIT ?`,
+      `SELECT e.id, e.event, e.distinct_id, e.ts, e.url, e.pathname, e.browser, e.os, e.device, e.country, e.properties FROM analytics_events e
+       WHERE e.project_id = ? AND e.distinct_id IN (SELECT distinct_id FROM analytics_person_ids WHERE project_id = ? AND person_id = ?)
+       ${parts.join(' ')} ORDER BY e.ts DESC LIMIT ?`,
     )
-    .all(...([projectId, projectId, personId, ...(opts.before ? [opts.before] : []), limit] as Arg[]))) as Row[];
+    .all(...args)) as Row[];
   return rows.map(toLiveEvent);
+}
+
+/** Los eventos que mandó la persona, con cuántas veces (los 50 más frecuentes), para el filtro de su línea de tiempo. */
+export async function personEventNames(projectId: string, personId: string): Promise<Array<{ event: string; count: number }>> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT event, COUNT(*) AS n FROM analytics_events
+       WHERE project_id = ? AND distinct_id IN (SELECT distinct_id FROM analytics_person_ids WHERE project_id = ? AND person_id = ?)
+       GROUP BY event ORDER BY n DESC, event ASC LIMIT 50`,
+    )
+    .all(projectId, projectId, personId)) as Row[];
+  return rows.map((r) => ({ event: String(r.event), count: Number(r.n) }));
 }
 
 /**

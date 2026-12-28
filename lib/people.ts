@@ -16,6 +16,7 @@ import { listOwnerSpacePeople } from './workspace';
 import {
   canEditField,
   canSeeCustomField,
+  canSeeBirthday,
   canSeeField,
   canSeeNotes,
   canSeeSensitive,
@@ -28,8 +29,10 @@ import {
   type VisibilityLevel,
   type VisibilitySettings,
 } from './people-access';
+import { dataHygiene, type HygieneReport } from './people-hygiene';
 import { addDays, isIsoDate, tenureYears, type PayPeriod } from './people-time';
 import { seedLocale, type SeedLocale } from './seed-locale';
+import { isValidTimeZone } from './user-tz';
 
 // ---------- Errores y utilidades ----------
 
@@ -456,6 +459,10 @@ export interface EmployeeRow {
   photo_url: string;
   pronouns: string;
   bio: string;
+  /** Zona horaria IANA ('' = sin cargar). Columna agregada después: puede faltar en filas viejas de tests. */
+  timezone?: string;
+  /** 1 = la persona no comparte su cumpleaños con el equipo. Columna agregada después: puede faltar en filas viejas de tests. */
+  birthday_hidden?: number;
   personal: string;
   custom: string;
   created_at: string;
@@ -504,6 +511,8 @@ export interface EmployeeSummary {
   startDate: string | null | undefined;
   employmentType: string | null;
   country: string;
+  /** Zona horaria IANA para la hora local ('' = sin cargar; null = no la puede ver, como la ubicación). */
+  timezone: string | null;
 }
 
 export interface EmployeeDto extends EmployeeSummary {
@@ -522,6 +531,8 @@ export interface EmployeeDto extends EmployeeSummary {
   linkedAccount: { email: string; name: string | null; needsConfirm: boolean } | null;
   /** Cumpleaños (mes-día) según la visibilidad; la fecha completa va en personal. */
   birthday: string | null;
+  /** ¿Comparte su cumpleaños con el equipo? Solo para la persona y HR (null para el resto). */
+  shareBirthday: boolean | null;
   custom: Record<string, string>;
   personal: PersonalData | null;
   reports: Array<{ id: string; name: string; jobTitle: string }>;
@@ -567,6 +578,7 @@ export function summarize(ctx: PeopleCtx, r: EmployeeRow): EmployeeSummary {
     startDate: see('startDate') ? r.start_date : undefined,
     employmentType: see('employmentType') ? r.employment_type : null,
     country: see('location') ? r.country : '',
+    timezone: see('location') ? r.timezone ?? '' : null,
   };
 }
 
@@ -639,7 +651,7 @@ export async function getEmployee(ctx: PeopleCtx, id: string, opts: { via?: stri
   for (const f of fields) if (canSeeCustomField(v, id, f.sensitive) && customRaw[f.id] != null) custom[f.id] = String(customRaw[f.id]);
   const personal = seePersonal ? readPersonal(r.personal) : null;
   if (seePersonal && opts.audit !== false) await audit(ctx, 'view', 'personal', id, opts.via);
-  const birth = personal?.birthDate || (canSeeField(v, id, 'birthday', ctx.visibility) ? readPersonal(r.personal).birthDate : '');
+  const birth = personal?.birthDate || (canSeeBirthday(v, id, ctx.visibility, Boolean(r.birthday_hidden)) ? readPersonal(r.personal).birthDate : '');
   return {
     ...summarize(ctx, r),
     managerName: manager?.name ?? null,
@@ -649,6 +661,7 @@ export async function getEmployee(ctx: PeopleCtx, id: string, opts: { via?: stri
     payPeriod: v.comp === true ? r.pay_period : '',
     linkedAccount: v.comp === true && linked ? { email: linked.email, name: linked.name, needsConfirm: linkedAccountUnconfirmed(r, linked) } : null,
     birthday: birth ? birth.slice(5) : null,
+    shareBirthday: v.hr || isSelf(v, id) ? !r.birthday_hidden : null,
     custom,
     personal,
     reports: reports.map((x) => ({ id: x.id, name: x.name, jobTitle: x.job_title })),
@@ -691,6 +704,7 @@ export interface EmployeeInput {
   status?: string;
   pronouns?: string;
   bio?: string;
+  timezone?: string;
   custom?: Record<string, unknown>;
   personal?: Partial<PersonalData>;
 }
@@ -730,6 +744,11 @@ function normalizeValue(key: string, value: unknown): string | null {
       return String(value);
     case 'country':
       return str(value, 2).toUpperCase();
+    case 'timezone': {
+      const tz = str(value, 64);
+      if (tz && !isValidTimeZone(tz)) throw new PeopleError('invalid_timezone');
+      return tz;
+    }
     case 'workEmail': {
       const e = str(value, 200).toLowerCase();
       if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new PeopleError('invalid_email');
@@ -918,7 +937,7 @@ export async function updateEmployee(ctx: PeopleCtx, id: string, rawInput: Emplo
     if (value === undefined || key === 'custom' || key === 'personal' || key === 'confirmLinkedAccount') continue;
     if (key === 'payPeriod') await assertLinkedAccountConfirmed(r);
     if (!canEditField(ctx.viewer, id, key)) throw new PeopleError('forbidden', 403);
-    const col = JOB_COLUMNS[key] ?? ({ phone: 'phone', pronouns: 'pronouns', bio: 'bio' } as Record<string, keyof EmployeeRow>)[key];
+    const col = JOB_COLUMNS[key] ?? ({ phone: 'phone', pronouns: 'pronouns', bio: 'bio', timezone: 'timezone' } as Record<string, keyof EmployeeRow>)[key];
     if (!col) continue;
     const v = normalizeValue(key, value);
     // El período de pago va con el sueldo: quien no lo lee, tampoco lo cambia.
@@ -970,6 +989,18 @@ export async function updateEmployee(ctx: PeopleCtx, id: string, rawInput: Emplo
 }
 
 /** Borrar una ficha (cargada por error): solo HR. Sus reportes pasan a su manager. */
+/** La persona decide si su cumpleaños se ve en el panel Lo que viene y en su ficha. Solo sobre la propia ficha. */
+export async function setShareBirthday(ctx: PeopleCtx, share: boolean): Promise<boolean> {
+  const id = ctx.viewer.employeeId;
+  if (!id) throw new PeopleError('no_profile', 404);
+  const res = await db()
+    .prepare('UPDATE people_employees SET birthday_hidden = ?, updated_at = ? WHERE id = ? AND workspace_id = ?')
+    .run(share ? 0 : 1, nowIso(), id, ctx.ws);
+  if (res.changes === 0) throw new PeopleError('not_found', 404);
+  await audit(ctx, 'change', 'shareBirthday', id);
+  return share;
+}
+
 export async function deleteEmployee(ctx: PeopleCtx, id: string): Promise<boolean> {
   requireHr(ctx);
   const r = await getEmployeeRow(ctx.ws, id);
@@ -1189,6 +1220,7 @@ export interface PeopleReport {
   turnover12m: number | null;
   tenure: { average: number; buckets: Array<{ key: string; count: number }> };
   timeOff: Array<{ policy: string; days: number; requests: number }>;
+  hygiene: HygieneReport;
 }
 
 function headcountAt(list: EmployeeRow[], date: string): number {
@@ -1241,6 +1273,7 @@ export async function peopleReport(ctx: PeopleCtx, asOf = today()): Promise<Peop
     turnover12m: avgHead > 0 ? Math.round((exits / avgHead) * 1000) / 10 : null,
     tenure: { average: tenures.length ? Math.round((tenures.reduce((s, t) => s + t, 0) / tenures.length) * 10) / 10 : 0, buckets },
     timeOff: usage.map((u) => ({ policy: u.policy, days: Number(u.days), requests: Number(u.requests) })),
+    hygiene: dataHygiene(all),
   };
 }
 

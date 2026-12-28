@@ -467,7 +467,8 @@ select.select,
   text-transform: none;
   white-space: nowrap;
   color: var(--brand-gray-1);
-  background: var(--brand-enamel);
+  /* --badge-bg: un aspecto lo cambia cuando sus cajas tienen el mismo tono que el esmalte (Líquido oscuro). */
+  background: var(--badge-bg, var(--brand-enamel));
   border: 1px solid transparent;
   border-radius: var(--radius-1);
 }
@@ -606,14 +607,19 @@ select.select,
   scrollbar-width: none;
 }
 .ui-tabs::-webkit-scrollbar { display: none; }
-/* En el teléfono, cinco pestañas cortas entran sin cortar la última. */
+/* En el teléfono, menos aire entre pestañas; si igual no entran, la fila se corre de costado. */
 @media (max-width: 420px) {
   .ui-tabs { gap: 2px; }
   .ui-tabs .ui-tab { padding-left: 8px; padding-right: 8px; }
 }
+/* Una pestaña mide lo que su texto y no se achica: si no entran, la fila scrollea en su caja.
+   Con el dedo, el min-width: 40px de arriba reemplaza al mínimo automático de flex (el ancho
+   del texto), y con flex-shrink las pestañas se apretaban a 40px y los nombres se pisaban
+   (los ajustes de Track a 390). */
 .ui-tab {
   position: relative;
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
   height: 40px;
@@ -931,7 +937,9 @@ dialog.ui-modal.ui-fp { width: min(420px, calc(100vw - 32px)); }
   background: var(--bg);
 }
 .ui-empty-quiet { border: 0; padding: 24px 0; }
-.ui-empty-compact { gap: 8px; padding: 4px 0 0; border: 0; }
+/* Compacto: va dentro de una sección o un panel que ya tiene su fondo. Sin el fondo de página, que en oscuro (lista
+   de Inbox, paneles) quedaba como una placa más oscura con el texto pegado al borde. */
+.ui-empty-compact { gap: 8px; padding: 4px 0 0; border: 0; background: transparent; }
 .ui-empty-compact .ui-empty-actions { margin-top: 0; }
 .ui-empty-glyph { display: block; margin-bottom: 4px; }
 .ui-empty-title {
@@ -1251,8 +1259,12 @@ section.ui-section { padding: 0; }
 .ximp-file-input { max-width: 100%; }
 .ximp-done { display: grid; gap: 12px; }
 .ximp-links { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
-.ximp-table td, .ximp-table th { white-space: normal; overflow-wrap: anywhere; }
+/* Las palabras no se cortan por la mitad ("Existin g"): solo los datos largos (emails) pueden partirse; los números no. */
+.ximp-table td, .ximp-table th { white-space: normal; overflow-wrap: break-word; }
+.ximp-table td.data { overflow-wrap: anywhere; }
+.ximp-table .num { white-space: nowrap; }
 @media (max-width: 520px) {
+  .ximp-table td, .ximp-table th { padding-left: 6px; padding-right: 6px; }
   .ximp-map { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .ximp-map > .select { margin-bottom: 8px; }
 }

@@ -68,6 +68,33 @@ test.describe('Track: triage con teclado como Linear', () => {
     await expect(page.getByTestId('track-branch-triage').first()).toContainText('1');
   });
 
+  test('G T abre el triage del team que se mira aunque haya más de 100 teams', async ({ page, request }) => {
+    test.setTimeout(180_000);
+    // La base de la parte suele traer muchos teams; si no, se completan hasta pasar los 100.
+    const { total } = await ok<{ total: number }>(request.get('/api/track/projects?pageSize=1'));
+    const missing = Math.max(0, 101 - total);
+    for (let i = 0; i < missing; i += 10) {
+      await Promise.all(
+        Array.from({ length: Math.min(10, missing - i) }, (_, j) => ok(request.post('/api/track/projects', { data: { name: `Aa filler ${i + j} ${uid()}` } }))),
+      );
+    }
+    // Otro team con un issue en triage que ordena antes: G T no tiene que abrir ese.
+    const other = await setup(request);
+    await other.intake(`Other queue ${uid()}`);
+    const { project, intake } = await setup(request);
+    await ok(request.patch(`/api/track/projects/${project.id}`, { data: { name: `Zz triage ${uid()}` } }));
+    const mine = await intake(`Mine ${uid()}`);
+
+    await page.goto(`/en/app/track/team/${project.id}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('g');
+    await page.keyboard.press('t');
+    await expect(page).toHaveURL(/tab=triage/);
+    const items = page.getByTestId('track-triage-item');
+    await expect(items).toHaveCount(1);
+    await expect(items.first()).toHaveAttribute('data-issue-id', mine.id);
+  });
+
   test('3 abre el picker de duplicado con el sugerido y Enter lo marca', async ({ page, request }) => {
     const { project, intake } = await setup(request);
     const word = `zebra${uid()}`;
@@ -93,6 +120,14 @@ test.describe('Track: triage con teclado como Linear', () => {
   test('H pospone con fechas distintas y tipeo; Esc cierra', async ({ page, request }) => {
     const { project, intake } = await setup(request);
     await intake(`Snooze me ${uid()}`);
+    // Reloj fijo en el próximo domingo (o hoy si es domingo), el caso
+    // borde: "mañana" es lunes y "la semana que viene" el lunes siguiente.
+    // Domingo 12:00 UTC sigue siendo domingo en cualquier zona de UTC-11 a
+    // UTC+11, y el lunes 9:00 que pospone sigue en el futuro real.
+    const sunday = new Date();
+    sunday.setUTCDate(sunday.getUTCDate() + ((7 - sunday.getUTCDay()) % 7));
+    sunday.setUTCHours(12, 0, 0, 0);
+    await page.clock.setFixedTime(sunday);
     await page.goto(`/en/app/track/team/${project.id}?tab=triage`, { waitUntil: 'networkidle' });
     await expect(page.getByTestId('track-triage-item')).toHaveCount(1);
     await page.keyboard.press('h');
@@ -103,7 +138,10 @@ test.describe('Track: triage con teclado como Linear', () => {
     const tomorrow = (await opts.nth(1).locator('.track-menu-meta').textContent()) ?? '';
     const nextWeek = (await opts.nth(2).locator('.track-menu-meta').textContent()) ?? '';
     expect(tomorrow).not.toBe('');
-    expect(tomorrow.slice(0, 10)).not.toBe(nextWeek.slice(0, 10));
+    // Las dos caen a las 9:00: si el texto entero difiere, difiere la fecha.
+    // (Cortar el texto no sirve: "Mon, Dec 21" y "Mon, Dec 28" empiezan igual.)
+    expect(nextWeek).not.toBe('');
+    expect(tomorrow).not.toBe(nextWeek);
     // Labels enteros, sin cortar.
     await expect(opts.nth(0)).toContainText('1 hour');
     await page.keyboard.press('Escape');

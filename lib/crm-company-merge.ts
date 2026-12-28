@@ -15,6 +15,7 @@
  */
 import { ensureMigrated, getClient, getDb, txDb, type CrmCompanyRow, type Db } from './db';
 import { syncContactPrimary, syncDealPrimary } from './crm-assoc';
+import { moveActivityLinks } from './crm-activity-links';
 import { trashRecords } from './crm-trash';
 import { parseCustom } from './crm';
 import { normalizeCompanyDomain } from './crm-domain';
@@ -124,7 +125,7 @@ export function groupCompanyDuplicates<T extends DupCandidate>(rows: T[]): Compa
 }
 
 /** Columnas de texto que el merge completa si están vacías en la que queda. */
-const FILL_COLUMNS = ['domain', 'industry', 'phone', 'website', 'city', 'country'] as const;
+const FILL_COLUMNS = ['domain', 'industry', 'phone', 'website', 'city', 'country', 'company_type', 'street_address', 'state', 'postal_code', 'time_zone'] as const;
 
 /**
  * Pares [columna, valor] para completar en `keep` lo vacío con lo de `drop`:
@@ -133,9 +134,10 @@ const FILL_COLUMNS = ['domain', 'industry', 'phone', 'website', 'city', 'country
 export function companyMergeFillPatch(keep: CrmCompanyRow, drop: CrmCompanyRow): Array<[string, string | number]> {
   const out: Array<[string, string | number]> = [];
   for (const col of FILL_COLUMNS) {
-    if (!String(keep[col] ?? '').trim() && String(drop[col] ?? '').trim()) out.push([col, drop[col]]);
+    if (!String(keep[col] ?? '').trim() && String(drop[col] ?? '').trim()) out.push([col, String(drop[col])]);
   }
   if (keep.employees == null && drop.employees != null) out.push(['employees', drop.employees]);
+  if (keep.annual_revenue == null && drop.annual_revenue != null) out.push(['annual_revenue', drop.annual_revenue]);
   if (!keep.owner_id && drop.owner_id) out.push(['owner_id', drop.owner_id]);
   if (!keep.parent_company_id && drop.parent_company_id && drop.parent_company_id !== keep.id) {
     out.push(['parent_company_id', drop.parent_company_id]);
@@ -250,14 +252,24 @@ export async function mergeCompanies(
       .prepare('UPDATE crm_companies SET parent_company_id = NULL WHERE id = ? AND parent_company_id = ?')
       .run(keepId, dropId);
     await tdb.prepare('UPDATE crm_activities SET company_id = ?, updated_at = ? WHERE company_id = ?').run(keepId, ts, dropId);
+    await moveActivityLinks(userId, 'company', dropId, keepId, tdb);
     await tdb
       .prepare("UPDATE OR IGNORE crm_record_tags SET record_id = ? WHERE entity = 'company' AND record_id = ?")
       .run(keepId, dropId);
+    // Sus listas estáticas pasan al que queda (las repetidas las borra el trigger al borrar el otro).
+    await tdb.prepare('UPDATE OR IGNORE crm_list_records SET record_id = ? WHERE record_id = ?').run(keepId, dropId);
     await tdb.prepare('UPDATE crm_record_files SET company_id = ? WHERE company_id = ?').run(keepId, dropId);
     await tdb
       .prepare("UPDATE crm_property_events SET entity_id = ? WHERE user_id = ? AND entity = 'company' AND entity_id = ?")
       .run(keepId, userId, dropId);
     await tdb.prepare('UPDATE crm_contacts SET company_id = ? WHERE user_id = ? AND company_id = ?').run(keepId, userId, dropId);
+    // Tickets: los de la descartada pasan a la que queda, como principal o como una de las demás (sin repetirla).
+    await tdb.prepare('UPDATE crm_tickets SET company_id = ? WHERE company_id = ? AND user_id = ?').run(keepId, dropId, userId);
+    await tdb.prepare('UPDATE OR IGNORE crm_ticket_companies SET company_id = ? WHERE company_id = ? AND user_id = ?').run(keepId, dropId, userId);
+    await tdb.prepare('DELETE FROM crm_ticket_companies WHERE company_id = ? AND user_id = ?').run(dropId, userId);
+    await tdb
+      .prepare('DELETE FROM crm_ticket_companies WHERE company_id = ? AND user_id = ? AND ticket_id IN (SELECT id FROM crm_tickets WHERE company_id = ? AND user_id = ?)')
+      .run(keepId, userId, keepId, userId);
 
     // 6) Borra la descartada (lo que no se pudo mover se va en cascada; está en el snapshot).
     await tdb.prepare('DELETE FROM crm_companies WHERE id = ? AND user_id = ?').run(dropId, userId);

@@ -133,6 +133,133 @@ export function Legend({ items }: { items: Array<{ label: string; color: string;
   );
 }
 
+export interface ScatterPoint {
+  id: string;
+  /** Texto del punto (identificador, título y valor) para el tooltip y lectores de pantalla. */
+  label: string;
+  /** Fecha ISO del eje x. */
+  at: string;
+  value: number;
+}
+
+/** Ancho del contenedor (el SVG no se escala: rótulos legibles a 390 px). */
+function useBoxWidth<T extends HTMLElement>() {
+  const box = useRef<T>(null);
+  const [w, setW] = useState(DEFAULT_W);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => {
+      const next = Math.round(e.contentRect.width);
+      if (next > 0) setW(next);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return { box, w };
+}
+
+/**
+ * Un punto por issue (como el scatter de cycle time de Linear): fecha en x,
+ * días en y y la mediana como línea punteada. Clic o Enter en un punto abre el
+ * issue; con pocos puntos también se recorren con Tab.
+ */
+export function ScatterChart({
+  points,
+  median,
+  label,
+  medianLabel,
+  formatDate,
+  hrefOf,
+  onOpen,
+}: {
+  points: ScatterPoint[];
+  median: number;
+  label: string;
+  medianLabel: string;
+  formatDate: (iso: string) => string;
+  hrefOf: (id: string) => string;
+  onOpen: (id: string) => void;
+}) {
+  const { box, w: W } = useBoxWidth<HTMLElement>();
+  const [hover, setHover] = useState<string | null>(null);
+  const times = points.map((p) => Date.parse(p.at)).filter((n) => Number.isFinite(n));
+  const t0 = times.length ? Math.min(...times) : 0;
+  const t1 = times.length ? Math.max(...times) : 1;
+  const span = Math.max(1, t1 - t0);
+  const max = niceMax(Math.max(median, ...points.map((p) => p.value)));
+  const innerW = W - PAD.l - PAD.r - 8;
+  const innerH = H - PAD.t - PAD.b;
+  const x = (iso: string) => {
+    const t = Date.parse(iso);
+    return PAD.l + 4 + (t1 === t0 ? innerW / 2 : ((t - t0) / span) * innerW);
+  };
+  const y = (v: number) => PAD.t + innerH - (v / max) * innerH;
+  const ticks = [0, max / 2, max];
+  const hovered = points.find((p) => p.id === hover) ?? null;
+  // Con muchos puntos, Tab no los recorre uno por uno (la tabla de abajo lleva a los issues).
+  const focusable = points.length <= 60;
+  return (
+    <figure className="tp-chart tp-scatter" ref={box} data-testid="tp-scatter">
+      <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={label} className="tp-chart-svg">
+        {ticks.map((v) => (
+          <g key={v} aria-hidden>
+            <line className="chart-grid" x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} />
+            <text className="chart-ylabel" x={PAD.l - 6} y={y(v) + 3} textAnchor="end">
+              {fmt(v)}
+            </text>
+          </g>
+        ))}
+        <line className="tp-scatter-median" x1={PAD.l} x2={W - PAD.r} y1={y(median)} y2={y(median)} aria-hidden />
+        {points.map((p) => (
+          <a
+            key={p.id}
+            href={hrefOf(p.id)}
+            className={`tp-scatter-dot${hover === p.id ? ' on' : ''}`}
+            aria-label={p.label}
+            tabIndex={focusable ? undefined : -1}
+            data-testid="tp-scatter-dot"
+            onMouseEnter={() => setHover(p.id)}
+            onMouseLeave={() => setHover((h) => (h === p.id ? null : h))}
+            onFocus={() => setHover(p.id)}
+            onBlur={() => setHover((h) => (h === p.id ? null : h))}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              onOpen(p.id);
+            }}
+          >
+            {/* Zona de clic más grande que el punto. */}
+            <circle cx={x(p.at)} cy={y(p.value)} r={8} fill="transparent" />
+            <circle className="tp-scatter-mark" cx={x(p.at)} cy={y(p.value)} r={hover === p.id ? 5 : 3.5} />
+          </a>
+        ))}
+        {times.length > 0 && (
+          <g aria-hidden>
+            <text className="chart-xlabel" x={PAD.l + 4} y={H - PAD.b + 16} textAnchor="start">
+              {formatDate(new Date(t0).toISOString())}
+            </text>
+            {t1 !== t0 && (
+              <text className="chart-xlabel" x={W - PAD.r} y={H - PAD.b + 16} textAnchor="end">
+                {formatDate(new Date(t1).toISOString())}
+              </text>
+            )}
+          </g>
+        )}
+      </svg>
+      <figcaption className="tp-legend">
+        <span className="tp-legend-item">
+          <span className="tp-legend-swatch dashed" style={{ background: 'transparent', borderColor: 'var(--ink)' }} />
+          {medianLabel}
+        </span>
+        <span className="tp-scatter-hover ui-help">
+          {hovered ? hovered.label : ''}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
 export interface LineSeries {
   key: string;
   label: string;

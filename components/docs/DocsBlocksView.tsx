@@ -1,8 +1,14 @@
 import type { ReactNode } from 'react';
 import type { DocsBlock, DocsDatabase } from '@/lib/docs-types';
+import { normalizeColWidths, TABLE_DEFAULT_COL_WIDTH } from '@/lib/docs-table-ops';
+import { tableBgColor } from '@/lib/docs-table-colors';
+import { normalizeMerges, spanGrid } from '@/lib/docs-table-merge';
+import { isRichTable } from '@/lib/docs-table-cells';
 import { normalizeDatabase } from '@/lib/docs-database';
 import { dbKey } from '@/lib/docs-db-compute';
 import { buildToc } from '@/lib/docs-toc';
+import { highlightCodeHtml } from '@/lib/docs-code-highlight';
+import { flatText } from '@/lib/docs-marks';
 import { docsFileHref, formatFileSize } from '@/lib/docs-files';
 import { blocksToTree, isToggleBlock, type DocsBlockNode } from '@/lib/docs-blocks';
 import { DocsBoardPreview } from './DocsBoardEmbed';
@@ -106,7 +112,8 @@ export default function DocsBlocksView({
           return (
             <div key={b.id} className="dbv-mermaid-block">
               <MermaidDiagram html={b.content} delay={400} />
-              <pre>
+              {/* Con clase: la regla que lo esconde usa :has() y no puede terminar en una etiqueta pelada. */}
+              <pre className="dbv-mermaid-code">
                 <code dangerouslySetInnerHTML={{ __html: b.content }} />
               </pre>
             </div>
@@ -114,7 +121,8 @@ export default function DocsBlocksView({
         }
         return (
           <pre key={b.id}>
-            <code dangerouslySetInnerHTML={{ __html: b.content }} />
+            {/* Con colores de sintaxis: el texto plano del bloque, vuelto a escapar token por token. */}
+            <code dangerouslySetInnerHTML={{ __html: highlightCodeHtml(flatText(b.content), b.language) }} />
           </pre>
         );
       case 'divider':
@@ -194,6 +202,10 @@ export default function DocsBlocksView({
             </ul>
           </nav>
         ) : null;
+      case 'subpage':
+        // Una fila con el link a la subpágina. Si quien lee no puede abrirla, el link ya llegó como
+        // texto (lib/docs-page-links.ts) y la fila no se muestra.
+        return /<a\b/i.test(b.content ?? '') ? <p key={b.id} className="dbv-subpage" dangerouslySetInnerHTML={rich(b.content)} /> : null;
       case 'breadcrumb':
         return trail?.length ? (
           <nav key={b.id} className="dbv-breadcrumb" aria-label="Breadcrumb">
@@ -229,19 +241,40 @@ export default function DocsBlocksView({
         // La vista activa de la base (filtro, orden, agrupado), en lectura.
         return <DbReadOnly key={b.id} block={b} people={people} locale={locale} pageId={pageId} foreign={foreign} defaultView={dbDefaultView} />;
       case 'table': {
+        // Anchos de columna puestos en el editor: la tabla mide lo que suman (si no entra, se desplaza adentro).
+        const tableCols = Math.max(1, ...(b.rows ?? []).map((row) => row.length));
+        const tw = normalizeColWidths(b.col_widths, tableCols);
+        // Celdas combinadas: el ancla con rowSpan/colSpan; las tapadas no se dibujan.
+        const spans = spanGrid(normalizeMerges(b.cell_merges, (b.rows ?? []).length, tableCols), (b.rows ?? []).length, tableCols);
         return (
           <div key={b.id} className="dbv-table">
-            <table>
+            <table style={tw ? { width: tw.reduce((sum, w) => sum + (w || TABLE_DEFAULT_COL_WIDTH), 0), tableLayout: 'fixed' } : undefined}>
+              {tw && (
+                <colgroup>
+                  {tw.map((w, c) => (
+                    <col key={c} style={{ width: w || TABLE_DEFAULT_COL_WIDTH }} />
+                  ))}
+                </colgroup>
+              )}
               <tbody>
                 {(b.rows ?? []).map((row, r) => (
                   <tr key={r}>
-                    {row.map((cell, c) =>
-                      b.header_row && r === 0 ? (
-                        <th key={c} scope="col">{cell}</th>
+                    {row.map((cell, c) => {
+                      const sp = spans[r]?.[c];
+                      if (sp?.covered) return null;
+                      // Celdas en HTML-lite (negrita, links): ya saneadas al guardar. Las planas van como texto.
+                      const body = isRichTable(b) ? { dangerouslySetInnerHTML: rich(cell) } : { children: cell };
+                      const color = tableBgColor(b.cell_bg?.[r]?.[c]);
+                      const bg = color ? `${color}_bg` : undefined;
+                      const span = { rowSpan: sp && sp.rowSpan > 1 ? sp.rowSpan : undefined, colSpan: sp && sp.colSpan > 1 ? sp.colSpan : undefined };
+                      return b.header_row && r === 0 ? (
+                        <th key={c} scope="col" data-color={bg} {...span} {...body} />
+                      ) : b.header_col && c === 0 ? (
+                        <th key={c} scope="row" data-color={bg} {...span} {...body} />
                       ) : (
-                        <td key={c}>{cell}</td>
-                      ),
-                    )}
+                        <td key={c} data-color={bg} {...span} {...body} />
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>

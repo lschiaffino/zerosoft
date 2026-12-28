@@ -26,7 +26,7 @@ import { appSender, escapeHtml, sendEmail } from './email';
 import { siteUrl } from './board-urls';
 import { parseScheduleUnsubscribeToken, scheduleUnsubscribeHeaders, scheduleUnsubscribeLinks } from './crm-dashboard-unsub';
 import { isValidTimeZone } from './user-tz';
-import { ownerScopeFor, type Viewer } from './crm-visibility';
+import { ownerScopeFor, scopeHasOwner, type Viewer } from './crm-visibility';
 import { personCanUseApp } from './workspace-apps';
 import { bucketLabel, bucketsSpanYears } from './crm-buckets';
 import { getCrmSettings } from './crm-currency';
@@ -35,6 +35,7 @@ import { DashboardError, getDashboardFor, parseConfig, tilesOf, widgetReportKey,
 import {
   MAX_SCHEDULES_PER_DASHBOARD,
   type DashboardScheduleInput,
+  type DashboardSendNowInput,
   type DashboardScheduleUpdate,
   type ScheduleFrequency,
   type TileData,
@@ -52,7 +53,9 @@ function mailLocale(l: string | null | undefined): MailLocale {
 
 type T = (key: string, values?: Record<string, string | number>) => string;
 function translator(locale: MailLocale): T {
-  return createTranslator({ locale, messages: MESSAGES[locale] as never, namespace: 'crm' as never }) as unknown as T;
+  // crm.json es el contenido del namespace (sin la clave `crm` arriba): se envuelve para que `namespace: 'crm'`
+  // lo encuentre. Sin esto cada título salía como la clave cruda (crm.dash.reports.<key>.name).
+  return createTranslator({ locale, messages: { crm: MESSAGES[locale] } as never, namespace: 'crm' as never }) as unknown as T;
 }
 
 // ---------- Baja de un envío (sin sesión) ----------
@@ -446,12 +449,14 @@ function renderTile(title: string, data: TileData | undefined, ctx: { t: T; loca
   return { text: [title, ...rows.map((x) => `  ${x.name}${x.value ? `: ${x.value}` : ''}`), ...(more > 0 ? [`  +${more}`] : [])], html };
 }
 
-const COPY: Record<MailLocale, { subject: string; intro: string; open: string; why: string; empty: string; note: string; unsubscribe: string }> = {
+const COPY: Record<MailLocale, { subject: string; intro: string; introOnce: string; open: string; why: string; whyOnce: string; empty: string; note: string; unsubscribe: string }> = {
   en: {
     subject: 'Dashboard: {name}',
     intro: 'Your {frequency} summary of the {name} dashboard. It counts only the records you can see.',
+    introOnce: 'A summary of the {name} dashboard as of today. It counts only the records you can see.',
     open: 'Open the dashboard',
     why: 'You get this email because {who} scheduled it for you in the CRM.',
+    whyOnce: 'You get this email because {who} sent it to you from the CRM. It is sent once.',
     empty: 'This dashboard has no reports yet.',
     note: 'Note from {who}',
     unsubscribe: 'Stop getting this email',
@@ -459,8 +464,10 @@ const COPY: Record<MailLocale, { subject: string; intro: string; open: string; w
   es: {
     subject: 'Dashboard: {name}',
     intro: 'Tu resumen {frequency} del dashboard {name}. Cuenta solo los registros que podés ver.',
+    introOnce: 'Un resumen del dashboard {name} a hoy. Cuenta solo los registros que podés ver.',
     open: 'Abrir el dashboard',
     why: 'Te llega este email porque {who} lo programó para vos en el CRM.',
+    whyOnce: 'Te llega este email porque {who} te lo mandó desde el CRM. Sale una sola vez.',
     empty: 'Este dashboard todavía no tiene reportes.',
     note: 'Nota de {who}',
     unsubscribe: 'No recibir más este email',
@@ -468,8 +475,10 @@ const COPY: Record<MailLocale, { subject: string; intro: string; open: string; w
   pt: {
     subject: 'Dashboard: {name}',
     intro: 'Seu resumo {frequency} do dashboard {name}. Conta só os registros que você pode ver.',
+    introOnce: 'Um resumo do dashboard {name} até hoje. Conta só os registros que você pode ver.',
     open: 'Abrir o dashboard',
     why: 'Você recebe este email porque {who} o agendou para você no CRM.',
+    whyOnce: 'Você recebe este email porque {who} o enviou para você pelo CRM. É enviado uma vez só.',
     empty: 'Este dashboard ainda não tem relatórios.',
     note: 'Nota de {who}',
     unsubscribe: 'Não receber mais este email',
@@ -492,7 +501,8 @@ export async function buildDashboardEmail(
   workspaceId: string,
   dashboardId: string,
   person: Person,
-  opts: { frequency: ScheduleFrequency; from: string; note?: string; now?: Date; unsubscribeUrl?: string | null },
+  /** `once`: el envío único de "Mandar ahora" (sin baja: no se repite). */
+  opts: { frequency: ScheduleFrequency | 'once'; from: string; note?: string; now?: Date; unsubscribeUrl?: string | null },
   db: Db = getDb(),
 ): Promise<{ subject: string; text: string; html: string } | null> {
   const access = await personCanUseApp(workspaceId, person.id, 'crm', db).catch(() => null);
@@ -508,7 +518,7 @@ export async function buildDashboardEmail(
     viewer,
     scope,
     fieldViewer: viewer,
-    owners: people.filter((p) => !scope || scope.includes(p.id)),
+    owners: people.filter((p) => scopeHasOwner(scope, p.id)),
     locale,
     now: opts.now,
   };
@@ -526,8 +536,8 @@ export async function buildDashboardEmail(
   };
   const parts = d.widgets.slice(0, 30).map((w) => renderTile(titleOf(w), tiles[w.id], { t, locale, fmt })).filter((x): x is NonNullable<typeof x> => !!x);
   const url = `${siteUrl()}/${locale}/app/crm/dashboards?d=${encodeURIComponent(d.id)}`;
-  const intro = fill(L.intro, { frequency: FREQ_WORD[locale][opts.frequency], name: d.name });
-  const why = fill(L.why, { who: opts.from });
+  const intro = opts.frequency === 'once' ? fill(L.introOnce, { name: d.name }) : fill(L.intro, { frequency: FREQ_WORD[locale][opts.frequency], name: d.name });
+  const why = fill(opts.frequency === 'once' ? L.whyOnce : L.why, { who: opts.from });
   const note = opts.note?.trim() ? opts.note.trim() : '';
   const text = [
     intro,
@@ -596,6 +606,43 @@ async function deliver(r: ScheduleRow, now: Date, db: Db): Promise<{ error: stri
     if (res.ok) sent++;
   }
   return { error: null, sent };
+}
+
+/**
+ * "Mandar ahora": el dashboard sale una sola vez, en el momento, a las personas
+ * elegidas (las mismas reglas que un envío programado: personas del workspace
+ * que hoy lo ven; quien solo mira se lo manda a sí). Cada una recibe los
+ * números que puede ver. No queda programado ni lleva link de baja.
+ */
+export async function sendDashboardNow(
+  viewer: Viewer,
+  input: DashboardSendNowInput,
+  db: Db = getDb(),
+  now = new Date(),
+): Promise<{ sent: number; recipients: number }> {
+  const d = await visibleDashboard(viewer, input.dashboardId, db);
+  const recipients = await checkedRecipients(viewer, d, { timezone: 'UTC', recipients: input.recipients }, db);
+  const people = await personRows([...new Set([...recipients, viewer.personId])], db);
+  const me = people.get(viewer.personId);
+  const from = me?.name || me?.email || 'zerosoft';
+  const sendId = crypto.randomUUID();
+  let sent = 0;
+  for (const id of recipients) {
+    const p = people.get(id);
+    if (!p?.email) continue;
+    const mail = await buildDashboardEmail(viewer.workspaceId, d.id, p, { frequency: 'once', from, note: input.note, now }, db).catch(() => null);
+    if (!mail) continue;
+    const res = await sendEmail({
+      to: p.email,
+      from: appSender(),
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.html,
+      idempotencyKey: `crmdash-once-${sendId}-${id}`,
+    }).catch(() => ({ ok: false, error: 'email_failed' }));
+    if (res.ok) sent++;
+  }
+  return { sent, recipients: recipients.length };
 }
 
 /** Cron: los envíos vencidos (claim por fila para no mandar dos veces). */

@@ -4,7 +4,8 @@
  * Vínculos externos del issue: hilo de Slack sincronizado, issue de Sentry,
  * issue de GitHub (sync), ticket de Zendesk o conversación de Intercom, y los
  * diseños de Figma (vinculados o pegados en la descripción y comentarios) con
- * su vista previa embebida. Se puede vincular un link nuevo y quitar uno.
+ * su vista previa embebida, y links comunes (cualquier página http/https,
+ * como en Linear). Se puede vincular un link nuevo y quitar uno.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';

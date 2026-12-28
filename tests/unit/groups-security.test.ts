@@ -89,7 +89,7 @@ describe('tope de bytes al leer del gateway', () => {
 });
 
 describe('fallas definitivas de un archivo', () => {
-  it('un tipo no permitido o que el gateway no tiene queda sin archivo y no se vuelve a pedir', async () => {
+  it('un archivo de cualquier tipo (un .exe) se guarda como descarga genérica; lo que el gateway no tiene queda sin archivo y no se vuelve a pedir', async () => {
     let calls = 0;
     vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
       calls++;
@@ -113,10 +113,14 @@ describe('fallas definitivas de un archivo', () => {
       media_type: string;
       media_name: string;
     }>;
+    // Como WhatsApp, cualquier tipo: el .exe queda guardado (privado, solo por la ruta del chat) como
+    // application/octet-stream, que se sirve siempre como descarga.
     expect(rows).toEqual([
-      { id: 'EXE', media_url: '', media_type: 'application/octet-stream', media_name: 'archivo' },
+      { id: 'EXE', media_url: expect.stringMatching(/^\/api\/files\/[A-Za-z0-9_-]+\/setup\.exe$/), media_type: 'application/octet-stream', media_name: 'archivo' },
       { id: 'GONE', media_url: '', media_type: 'application/octet-stream', media_name: 'archivo' },
     ]);
+    const { fileRowForUrl } = await import('@/lib/files/store');
+    expect(await fileRowForUrl(rows[0].media_url)).toMatchObject({ name: 'setup.exe', mime: 'application/octet-stream', access: 'internal', folder: 'chat' });
     expect(calls).toBe(2);
   });
 

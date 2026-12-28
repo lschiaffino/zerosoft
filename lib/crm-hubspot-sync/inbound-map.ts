@@ -22,9 +22,12 @@
  * registro "de confianza" (traído por el importador y sin tocar desde
  * entonces). Un vacío de HubSpot nunca borra un valor nuestro la primera vez.
  */
+import { cleanSourceTimeZone } from '../crm-contact-props';
+import { COMPANY_PROP_LIMITS, cleanCompanyType } from '../crm-company-props';
 import { coerceCustom } from '../crm-import';
 import { dbTimestamp, htmlToText } from '../crm-import-source';
 import { normalizeCompanyDomain } from '../crm-domain';
+import { storeTaskStatus, taskStatusFromHubspot } from '../tasks-shared';
 import type { CrmCustomFieldType } from '../schema/types';
 import { additionalEmails, hubspotCompanyDomain, leadStatusFromHubspot, lifecycleFromHubspot, type HsProps } from './fields';
 import type { ActivityObject, SyncObject } from './reader';
@@ -66,13 +69,25 @@ export const emptyPlan = (): InboundPlan => ({ owners: {}, knownOwners: [], stag
 
 /** Campos estándar que trae cada objeto, en el orden en que se escriben. */
 export const INBOUND_FIELDS: Record<InboundObject, readonly string[]> = {
-  contacts: ['first_name', 'last_name', 'email', 'phone', 'job_title', 'website', 'city', 'country', 'lifecycle_stage', 'lead_status', 'owner_id'],
-  companies: ['name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycle_stage', 'owner_id'],
+  contacts: [
+    'first_name', 'last_name', 'email', 'phone', 'job_title', 'website', 'city', 'country', 'lifecycle_stage', 'lead_status', 'owner_id',
+    // C9: propiedades de fábrica de contacto que también tiene HubSpot (lib/crm-contact-props.ts; LinkedIn no).
+    'mobile_phone', 'street_address', 'state', 'postal_code', 'time_zone',
+    // Emails adicionales (crm_contact_emails ↔ hs_additional_emails): la lista, sin el principal, como texto
+    // normalizado (additionalEmailsText). No es una columna: la leen y escriben inbound.ts y conflicts.ts aparte.
+    'additional_emails',
+  ],
+  companies: [
+    'name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycle_stage', 'owner_id',
+    // Propiedades de fábrica de empresa que también tiene HubSpot (lib/crm-company-props.ts).
+    'annual_revenue', 'company_type', 'street_address', 'state', 'postal_code', 'time_zone',
+  ],
   deals: ['name', 'stage_id', 'amount', 'currency', 'close_date', 'description', 'lost_reason', 'owner_id'],
   notes: ACTIVITY_FIELDS(),
   calls: ACTIVITY_FIELDS(),
   meetings: ACTIVITY_FIELDS(),
-  tasks: ACTIVITY_FIELDS(),
+  // El estado de una tarea abierta (en curso, esperando, postergada) viene de hs_task_status.
+  tasks: [...ACTIVITY_FIELDS(), 'task_status'],
   emails: ACTIVITY_FIELDS(),
 };
 
@@ -82,8 +97,14 @@ function ACTIVITY_FIELDS(): string[] {
 
 /** Lo que se le pide a HubSpot de cada objeto (además de los campos propios del plan). */
 export const INBOUND_PROPS: Record<InboundObject, readonly string[]> = {
-  contacts: ['firstname', 'lastname', 'email', 'phone', 'mobilephone', 'jobtitle', 'website', 'city', 'country', 'lifecyclestage', 'hs_lead_status', 'hubspot_owner_id', 'hs_additional_emails', 'hs_merged_object_ids'],
-  companies: ['name', 'domain', 'industry', 'numberofemployees', 'phone', 'website', 'city', 'country', 'lifecyclestage', 'hubspot_owner_id', 'hs_parent_company_id', 'hs_merged_object_ids'],
+  contacts: [
+    'firstname', 'lastname', 'email', 'phone', 'mobilephone', 'jobtitle', 'website', 'city', 'country', 'lifecyclestage', 'hs_lead_status', 'hubspot_owner_id',
+    'address', 'state', 'zip', 'hs_timezone', 'hs_additional_emails', 'hs_merged_object_ids',
+  ],
+  companies: [
+    'name', 'domain', 'industry', 'numberofemployees', 'phone', 'website', 'city', 'country', 'lifecyclestage', 'hubspot_owner_id',
+    'annualrevenue', 'type', 'address', 'state', 'zip', 'timezone', 'hs_parent_company_id', 'hs_merged_object_ids',
+  ],
   deals: ['dealname', 'pipeline', 'dealstage', 'amount', 'deal_currency_code', 'closedate', 'description', 'closed_lost_reason', 'hubspot_owner_id', 'hs_merged_object_ids'],
   notes: ['hs_note_body', 'hs_timestamp', 'hubspot_owner_id'],
   calls: ['hs_call_title', 'hs_call_body', 'hs_timestamp', 'hs_call_direction', 'hs_call_duration', 'hs_call_disposition', 'hubspot_owner_id'],
@@ -125,6 +146,37 @@ function ymdText(raw: string): string {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * Emails adicionales como texto comparable: en minúsculas, sin el principal,
+ * sin repetidos, ordenados y separados por ';' (el formato de
+ * hs_additional_emails). El orden no cuenta como diferencia.
+ */
+export function additionalEmailsText(list: readonly string[], primary: string): string {
+  const main = primary.trim().toLowerCase();
+  const keys = new Set<string>();
+  for (const raw of list) {
+    const e = raw.trim().toLowerCase();
+    if (e && e !== main && EMAIL_RE.test(e) && e.length <= 254) keys.add(e);
+  }
+  return [...keys].sort().slice(0, 50).join(';');
+}
+
+/**
+ * Columna extra de un contacto para leerlo como lo compara el sync: sus emails
+ * adicionales (separados por ';'). `alias` es la tabla o el alias de
+ * crm_contacts en la consulta. Otros objetos no llevan nada.
+ */
+export function localExtraSql(object: InboundObject, alias: string): string {
+  return object === 'contacts'
+    ? `, (SELECT group_concat(ce.email, ';') FROM crm_contact_emails ce WHERE ce.contact_id = ${alias}.id) AS additional_emails`
+    : '';
+}
+
+/** El texto de additionalEmailsText como lista. */
+export function additionalEmailsList(text: string): string[] {
+  return text.split(';').map((e) => e.trim()).filter(Boolean);
+}
+
 export interface Mapped {
   values: Values;
   /** Campos que esta vez no se tocan (HubSpot manda algo que no tiene equivalente acá). */
@@ -148,11 +200,20 @@ export function mapRecord(object: SyncObject, p: HsProps, plan: InboundPlan): Ma
     v.last_name = hs(p, 'lastname').slice(0, 120);
     v.email = EMAIL_RE.test(email) ? email.slice(0, 254) : '';
     if (email && !v.email) skip.add('email');
+    v.additional_emails = additionalEmailsText(hs(p, 'hs_additional_emails').split(/[;,\s]+/), v.email);
     v.phone = (hs(p, 'phone') || hs(p, 'mobilephone')).slice(0, 60);
     v.job_title = hs(p, 'jobtitle').slice(0, 200);
     v.website = hs(p, 'website').slice(0, 300);
     v.city = hs(p, 'city').slice(0, 120);
     v.country = hs(p, 'country').slice(0, 120);
+    v.mobile_phone = hs(p, 'mobilephone').slice(0, 60);
+    v.street_address = hs(p, 'address').slice(0, 300);
+    v.state = hs(p, 'state').slice(0, 120);
+    v.postal_code = hs(p, 'zip').slice(0, 40);
+    // Zona horaria: HubSpot la manda como "america_slash_new_york"; una que no existe no toca la nuestra.
+    const tz = cleanSourceTimeZone(hs(p, 'hs_timezone'));
+    v.time_zone = tz ?? '';
+    if (tz === null) skip.add('time_zone');
     const lifecycle = lifecycleFromHubspot(hs(p, 'lifecyclestage'));
     const lead = leadStatusFromHubspot(hs(p, 'hs_lead_status'));
     v.lifecycle_stage = lifecycle ?? '';
@@ -170,6 +231,18 @@ export function mapRecord(object: SyncObject, p: HsProps, plan: InboundPlan): Ma
     v.website = hs(p, 'website').slice(0, 300);
     v.city = hs(p, 'city').slice(0, 120);
     v.country = hs(p, 'country').slice(0, 120);
+    const revenue = numberText(hs(p, 'annualrevenue'));
+    v.annual_revenue = revenue && Number(revenue) < 0 ? '' : revenue;
+    // Tipo: las opciones de fábrica de HubSpot (PROSPECT, PARTNER...); una propia de esa cuenta no toca la nuestra.
+    const type = cleanCompanyType(hs(p, 'type'));
+    v.company_type = type ?? '';
+    if (type === null) skip.add('company_type');
+    v.street_address = hs(p, 'address').slice(0, COMPANY_PROP_LIMITS.street_address);
+    v.state = hs(p, 'state').slice(0, COMPANY_PROP_LIMITS.state);
+    v.postal_code = hs(p, 'zip').slice(0, COMPANY_PROP_LIMITS.postal_code);
+    const tz = cleanSourceTimeZone(hs(p, 'timezone'));
+    v.time_zone = tz ?? '';
+    if (tz === null) skip.add('time_zone');
     const lifecycle = lifecycleFromHubspot(hs(p, 'lifecyclestage'));
     v.lifecycle_stage = lifecycle ?? '';
     if (lifecycle === null) skip.add('lifecycle_stage');
@@ -194,13 +267,24 @@ export function mapRecord(object: SyncObject, p: HsProps, plan: InboundPlan): Ma
 }
 
 /** Lo nuestro, normalizado igual que mapRecord. */
+/**
+ * Largo con el que la entrada guarda cada campo nuevo de contacto (mapRecord): lo nuestro se compara y
+ * sale con el mismo largo, así un valor más largo acá no vuelve recortado como un cambio de HubSpot.
+ */
+const CONTACT_PROP_LIMITS: Record<string, number> = { mobile_phone: 60, street_address: 300, state: 120, postal_code: 40 };
+
 export function localValues(object: InboundObject, row: Record<string, unknown>): Values {
   const out: Values = {};
   for (const f of INBOUND_FIELDS[object]) {
-    const raw = text(row[f === 'at' ? 'created_at' : f]);
+    // Los emails adicionales solo cuentan si se leyeron (localExtraSql): si no, que falten no es "se borraron".
+    if (f === 'additional_emails' && !(f in row)) continue;
+    const raw0 = text(row[f === 'at' ? 'created_at' : f]);
+    const limit = object === 'contacts' ? CONTACT_PROP_LIMITS[f] : object === 'companies' ? COMPANY_PROP_LIMITS[f as keyof typeof COMPANY_PROP_LIMITS] : undefined;
+    const raw = limit ? raw0.slice(0, limit) : raw0;
     if (f === 'email') out[f] = raw.toLowerCase();
+    else if (f === 'additional_emails') out[f] = additionalEmailsText(raw0.split(';'), text(row.email));
     else if (f === 'domain') out[f] = normalizeCompanyDomain(raw);
-    else if (f === 'employees' || f === 'amount') out[f] = numberText(raw);
+    else if (f === 'employees' || f === 'amount' || f === 'annual_revenue') out[f] = numberText(raw);
     else if (f === 'close_date') out[f] = ymdText(raw);
     else if (f === 'currency') out[f] = raw.toUpperCase();
     else if (f === 'done') out[f] = raw === '1' || raw === 'true' ? '1' : '0';
@@ -227,6 +311,7 @@ export function mapCustom(fields: PlanField[], p: HsProps): { values: Values; sk
         .filter(Boolean)
         .join(',');
     } else if (v && f.type === 'date' && /^\d{11,}$/.test(v)) v = new Date(Number(v)).toISOString().slice(0, 10);
+    else if (v && f.type === 'datetime' && /^\d{11,}$/.test(v)) v = new Date(Number(v)).toISOString();
     if (f.type === 'user') continue;
     const coerced = v ? coerceCustom([{ name: f.name, type: f.type, options: JSON.stringify(f.options) }], { [f.name]: v }, 0, [])[f.name] : undefined;
     if (v && coerced === undefined) skip.push(`custom.${f.name}`);
@@ -285,7 +370,9 @@ export function mapActivity(object: ActivityObject, p: HsProps, plan: InboundPla
     v.subject = hs(p, 'hs_task_subject');
     v.body = htmlToText(hs(p, 'hs_task_body'));
     v.due_at = at;
-    v.done = hs(p, 'hs_task_status').toUpperCase() === 'COMPLETED' ? '1' : '0';
+    const st = storeTaskStatus(taskStatusFromHubspot(hs(p, 'hs_task_status')));
+    v.done = st.done ? '1' : '0';
+    v.task_status = st.stored;
   } else {
     type = 'email';
     const dir = hs(p, 'hs_email_direction').toUpperCase();

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ViewerDoc, ViewerState } from '@/lib/send/viewer';
+import { parsePageJump, stepZoom, zoomLabel } from '@/lib/send/viewer-tools';
 import { downloadIndexCsv } from './index-csv';
 
 const PING_EVERY_MS = 5000;
@@ -196,6 +197,10 @@ function Gate({ api, state, onState }: { api: string; state: Extract<ViewerState
     );
   }
 
+  if (state.step === 'agree') {
+    return <AgreeGate api={api} state={state} onState={onState} back={back} />;
+  }
+
   if (state.step === 'nda') {
     return <NdaGate api={api} state={state} onState={onState} back={back} />;
   }
@@ -246,6 +251,53 @@ function Gate({ api, state, onState }: { api: string; state: Extract<ViewerState
           </div>
         )}
         <p className="sv-fine">{t('trackingNotice')}</p>
+      </form>
+    </main>
+  );
+}
+
+/** Acuerdo de un clic: el texto del link y un botón. El servidor guarda el email y la hora. */
+function AgreeGate({ api, state, onState, back }: { api: string; state: Extract<ViewerState, { state: 'gate' }>; onState: (s: ViewerState) => void; back: () => void }) {
+  const t = useTranslations('send.viewer');
+  const te = useTranslations('send.errors');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const agree = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    const r = await postJson(api, { agree: true });
+    setBusy(false);
+    if (!r.ok) {
+      const k = String(r.data.error ?? 'generic');
+      return setError(te.has(k) ? te(k) : te('generic'));
+    }
+    onState(r.data as unknown as ViewerState);
+  };
+
+  return (
+    <main className="sv-gate" data-testid="sv-gate-agree">
+      <form className="sv-card" onSubmit={agree} aria-labelledby="sv-agree-title">
+        <Brand state={state} />
+        <h1 id="sv-agree-title">{t('agreeTitle')}</h1>
+        <p>{t('agreeBody')}</p>
+        <div className="sv-agreement" tabIndex={0} role="document" aria-label={t('agreeTitle')} data-testid="sv-agreement-text">
+          {state.agreement}
+        </div>
+        {state.email && <p className="sv-fine">{t('agreeAs', { email: state.email })}</p>}
+        {error && (
+          <p className="sd-error" role="alert" data-testid="sv-error">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn btn-primary sv-submit" disabled={busy} data-testid="sv-agree" autoFocus>
+          {t('agreeCta')}
+        </button>
+        <button type="button" className="sv-link" onClick={back} data-testid="sv-other-email">
+          {t('otherEmail')}
+        </button>
       </form>
     </main>
   );
@@ -412,7 +464,11 @@ function Reader({ api, state, refresh }: { api: string; state: Extract<ViewerSta
 function DocView({ api, doc, state, onBack, refresh }: { api: string; doc: ViewerDoc; state: Extract<ViewerState, { state: 'open' }>; onBack: (() => void) | null; refresh: () => Promise<void> }) {
   const t = useTranslations('send.viewer');
   const te = useTranslations('send.errors');
+  const locale = useLocale();
   const [page, setPage] = useState(1);
+  const [zoom, setZoom] = useState(1);
+  const [jumping, setJumping] = useState(false);
+  const pageBtn = useRef<HTMLButtonElement>(null);
   const pageRef = useRef(1);
   const pending = useRef(new Map<number, number>());
   const lastInput = useRef(Date.now());
@@ -535,11 +591,22 @@ function DocView({ api, doc, state, onBack, refresh }: { api: string; doc: Viewe
     rootRef.current?.querySelector(`[data-page="${next}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // Teclado: flechas y página arriba/abajo.
+  // Al cambiar el zoom, la página que se leía sigue arriba.
+  const zoomed = useRef(false);
+  useEffect(() => {
+    if (!zoomed.current) {
+      zoomed.current = true;
+      return;
+    }
+    rootRef.current?.querySelector(`[data-page="${pageRef.current}"]`)?.scrollIntoView({ block: 'start', inline: 'center' });
+  }, [zoom]);
+
+  // Teclado: flechas y página arriba/abajo, Inicio y Fin, y + - 0 para el zoom.
   useEffect(() => {
     if (isVideo) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input,textarea,select')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault();
         goTo(pageRef.current + 1);
@@ -548,6 +615,13 @@ function DocView({ api, doc, state, onBack, refresh }: { api: string; doc: Viewe
         e.preventDefault();
         goTo(pageRef.current - 1);
       }
+      if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault();
+        goTo(e.key === 'Home' ? 1 : doc.pages.length);
+      }
+      if (e.key === '+' || e.key === '=') setZoom((z) => stepZoom(z, 1));
+      if (e.key === '-') setZoom((z) => stepZoom(z, -1));
+      if (e.key === '0') setZoom(1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -612,11 +686,37 @@ function DocView({ api, doc, state, onBack, refresh }: { api: string; doc: Viewe
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => goTo(page - 1)} disabled={page <= 1} aria-label={t('prevPage')} data-testid="sv-prev">
                 ‹
               </button>
-              <span className="num" data-testid="sv-page">
-                {page} / {doc.pages.length}
-              </span>
+              {jumping ? (
+                <PageJump
+                  page={page}
+                  total={doc.pages.length}
+                  onDone={(p, fromKey) => {
+                    setJumping(false);
+                    if (p) goTo(p);
+                    // Con Enter o Esc el foco vuelve al número; con un clic afuera queda donde se hizo clic.
+                    if (fromKey) requestAnimationFrame(() => pageBtn.current?.focus());
+                  }}
+                />
+              ) : (
+                <button ref={pageBtn} type="button" className="btn btn-ghost btn-sm num" onClick={() => setJumping(true)} aria-label={t('jumpTo', { page, total: doc.pages.length })} title={t('jumpTitle')} data-testid="sv-page">
+                  {page} / {doc.pages.length}
+                </button>
+              )}
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => goTo(page + 1)} disabled={page >= doc.pages.length} aria-label={t('nextPage')} data-testid="sv-next">
                 ›
+              </button>
+            </div>
+          )}
+          {!isVideo && (
+            <div className="sv-zoom sv-hide-sm" role="group" aria-label={t('zoom')}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setZoom((z) => stepZoom(z, -1))} disabled={zoom <= 0.5} aria-label={t('zoomOut')} data-testid="sv-zoom-out">
+                −
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm num" onClick={() => setZoom(1)} aria-label={t('zoomReset')} title={t('zoomReset')} data-testid="sv-zoom">
+                {zoomLabel(zoom, locale)}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setZoom((z) => stepZoom(z, 1))} disabled={zoom >= 2} aria-label={t('zoomIn')} data-testid="sv-zoom-in">
+                +
               </button>
             </div>
           )}
@@ -641,7 +741,7 @@ function DocView({ api, doc, state, onBack, refresh }: { api: string; doc: Viewe
           {fatal}
         </p>
       )}
-      <main className="sv-pages" ref={rootRef}>
+      <main className="sv-pages" ref={rootRef} data-zoom={zoom} data-testid="sv-pages" style={{ '--sv-zoom': zoom } as CSSProperties}>
         {state.message && !onBack && <p className="sv-message sv-message-top">{state.message}</p>}
         {isVideo ? (
           <div className="sv-video-wrap">
@@ -705,7 +805,7 @@ function PageImage({
   const [failed, setFailed] = useState(false);
   const src = `${api}/pages/${versionId}/${page.page}${nonce ? `?r=${nonce}` : ''}`;
   return (
-    <figure className="sv-page" data-page={page.page} style={{ aspectRatio: `${page.width} / ${page.height}`, maxWidth: page.height > page.width ? 920 : 1280 }}>
+    <figure className="sv-page" data-page={page.page} style={{ aspectRatio: `${page.width} / ${page.height}`, '--sv-base': page.height > page.width ? '920px' : '1280px' } as CSSProperties}>
       {failed ? (
         <div className="sv-page-error" role="alert">
           <p>{t('pageError')}</p>
@@ -757,5 +857,41 @@ function PageImage({
           );
         })}
     </figure>
+  );
+}
+
+/** El número de página editable: Enter salta, Esc o salir del campo cancela. */
+function PageJump({ page, total, onDone }: { page: number; total: number; onDone: (page: number | null, fromKey: boolean) => void }) {
+  const t = useTranslations('send.viewer');
+  const [value, setValue] = useState(String(page));
+  return (
+    <form
+      className="sv-jump"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onDone(parsePageJump(value, total), true);
+      }}
+    >
+      <input
+        className="input num"
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        value={value}
+        onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        onFocus={(e) => e.target.select()}
+        onBlur={() => onDone(null, false)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            onDone(null, true);
+          }
+        }}
+        aria-label={t('pageInput', { total })}
+        autoFocus
+        data-testid="sv-page-input"
+      />
+      <span className="sv-jump-total">/ {total}</span>
+    </form>
   );
 }

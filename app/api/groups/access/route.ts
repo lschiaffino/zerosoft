@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getPlatformSettings, listLabelAccess, setLabelAccess, updatePlatformSettings } from '@/lib/groups-access';
+import { LINES_AI_ACCESS, getPlatformSettings, listLabelAccess, setLabelAccess, updatePlatformSettings, type LinesAiAccess } from '@/lib/groups-access';
 import { groupsError, groupsSession, readJson, str, strArr } from '@/lib/groups-http';
 
 export const runtime = 'nodejs';
@@ -12,7 +12,7 @@ export async function GET() {
   return NextResponse.json({ settings: await getPlatformSettings(s.ws), access: await listLabelAccess(s.ws) });
 }
 
-/** { labelAccess?, maskRoles? } */
+/** { labelAccess?, maskRoles?, ai? } (ai: quién usa la IA sobre los chats: everyone, admins u off). */
 export async function PATCH(req: Request) {
   const s = await groupsSession({ write: true, admin: true });
   if (s instanceof NextResponse) return s;
@@ -20,6 +20,10 @@ export async function PATCH(req: Request) {
   const patch: Record<string, unknown> = {};
   if (typeof b.labelAccess === 'boolean') patch.labelAccess = b.labelAccess;
   if (Array.isArray(b.maskRoles)) patch.maskRoles = strArr(b.maskRoles, 5);
+  if (b.ai !== undefined) {
+    if (!(LINES_AI_ACCESS as readonly unknown[]).includes(b.ai)) return groupsError(400, 'invalid_input');
+    patch.ai = b.ai as LinesAiAccess;
+  }
   return NextResponse.json({ settings: await updatePlatformSettings(s.ws, patch) });
 }
 

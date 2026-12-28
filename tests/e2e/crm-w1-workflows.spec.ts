@@ -66,7 +66,14 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       await expect(enroll.getByTestId('workflow-reenroll')).not.toBeChecked();
       await enroll.getByTestId('workflow-add-filter').click();
       await expect(enroll.getByTestId('workflow-filter')).toHaveCount(1);
-      await expect(page.getByTestId('workflow-delay-amount')).toHaveValue('3');
+      const amount = page.getByTestId('workflow-delay-amount');
+      await expect(amount).toHaveValue('3');
+      // Una espera de más de un año se marca en el campo (espera el año); volver a 3 lo limpia.
+      await amount.fill('400');
+      await expect(amount).toHaveAttribute('aria-invalid', 'true');
+      await expect(amount).toHaveAttribute('max', '365');
+      await amount.fill('3');
+      await expect(amount).not.toHaveAttribute('aria-invalid', 'true');
       await noHorizontalScroll(page);
       await page.screenshot({ path: `test-results/crm-w1-workflow-${name}.png`, fullPage: true });
       await enroll.getByRole('button', { name: 'Remove filter 1' }).click();

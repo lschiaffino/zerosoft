@@ -13,6 +13,7 @@
  *   nuevo. Las subpáginas y bases hijas (child_page / child_database) nunca
  *   se borran desde acá: son de solo lectura en el cuerpo.
  */
+import { htmlRows } from './docs-table-cells';
 import { readFile } from 'fs/promises';
 import { getDb, type DocsPageRow } from './db';
 import { ImportError, setExternalId } from './import-jobs';
@@ -469,10 +470,10 @@ async function updateBlock(
   if (!req) return 'ok';
   try {
     if (b.type === 'table') {
-      const rows = (b.rows?.length ? b.rows : [['']]).slice(0, 100);
+      const rows = (b.rows?.length ? htmlRows(b) : [['']]).slice(0, 100);
       const width = Math.max(1, Math.min(20, Math.max(...rows.map((r) => r.length))));
       const existing = e.rows ?? [];
-      const header = { table: { has_column_header: b.header_row === true } };
+      const header = { table: { has_column_header: b.header_row === true, has_row_header: b.header_col === true } };
       await run.client.patch(`/blocks/${encodeURIComponent(e.n)}`, header);
       for (let r = 0; r < rows.length && r < existing.length; r++) {
         await run.client.patch(`/blocks/${encodeURIComponent(existing[r])}`, { table_row: { cells: tableRow(rows[r], width, ctx).table_row ? (tableRow(rows[r], width, ctx).table_row as { cells: unknown }).cells : [] } });

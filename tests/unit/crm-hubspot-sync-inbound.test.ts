@@ -435,6 +435,24 @@ describe('actividades', () => {
     expect(await one(`SELECT done FROM crm_activities WHERE user_id = ? AND type = 'task'`, w.id)).toEqual({ done: 1 });
     expect(await count('crm_activities', 'user_id = ?', w.id)).toBe(3);
   });
+
+  it('el estado de la tarea (hs_task_status) entra y sigue los cambios de HubSpot', async () => {
+    const w = await started('hsin-task-status');
+    portal.add('tasks', { hs_task_subject: 'Status task', hs_task_status: 'IN_PROGRESS', hs_timestamp: '2027-01-02T10:00:00.000Z' });
+    await pass(w.id);
+    const read = () => one(`SELECT done, task_status FROM crm_activities WHERE user_id = ? AND type = 'task'`, w.id);
+    expect(await read()).toEqual({ done: 0, task_status: 'in_progress' });
+    const id = [...portal.objects.tasks.keys()][0];
+    portal.edit('tasks', id, { hs_task_status: 'WAITING' });
+    await pass(w.id);
+    expect(await read()).toEqual({ done: 0, task_status: 'waiting' });
+    portal.edit('tasks', id, { hs_task_status: 'COMPLETED' });
+    await pass(w.id);
+    expect(await read()).toEqual({ done: 1, task_status: '' });
+    portal.edit('tasks', id, { hs_task_status: 'DEFERRED' });
+    await pass(w.id);
+    expect(await read()).toEqual({ done: 0, task_status: 'deferred' });
+  });
 });
 
 describe('nada sensible en logs ni en el estado', () => {

@@ -60,7 +60,7 @@ async function calendarEvents(ws: string, person: string, fresh = false): Promis
   return listCalendarEvents({ workspaceId: ws, personId: person, bookingScope: person }, { fresh });
 }
 
-async function memberEmails(ws: string): Promise<Set<string>> {
+export async function memberEmails(ws: string): Promise<Set<string>> {
   const people = await listOwnerSpacePeople(ws, {});
   return new Set(people.map((p) => p.email.toLowerCase()));
 }

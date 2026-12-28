@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { GroupSettingsDto } from '@/lib/inbox/types';
-import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
-import { CameraIcon, ClockIcon, PhotoIcon, SendIcon, PencilIcon, Trash } from '@/components/groups/wa/icons';
+import GroupPhotoEdit from '@/components/groups/wa/GroupPhotoEdit';
+import { ClockIcon, SendIcon, PencilIcon } from '@/components/groups/wa/icons';
 import { api } from '../api';
 
 const EPHEMERAL = [0, 86_400, 604_800, 7_776_000] as const;
@@ -25,8 +25,8 @@ export function canEditGroupInfo(s: GroupSettingsDto | undefined): boolean {
 }
 
 /**
- * La foto del grupo en la info, como WhatsApp Web: al pasar el mouse dice "Cambiar la foto del grupo" y un clic
- * abre Ver la foto, Subir una foto y (si el servidor puede) Sacar la foto. Sin permiso para cambiarla, solo se ve.
+ * La foto del grupo en la info, como WhatsApp Web (components/groups/wa/GroupPhotoEdit.tsx, igual en Lines): Ver la
+ * foto, Subir una foto y (si el servidor puede) Sacar la foto. Sin permiso para cambiarla, solo se ve.
  */
 export function GroupPhoto({
   threadId,
@@ -51,83 +51,30 @@ export function GroupPhoto({
   onError: (code: string) => void;
 }) {
   const t = useTranslations('inboxWa.groupSettings');
-  const w = useTranslations('inboxWa');
-  const file = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
 
   async function upload(f: File) {
-    if (!/^image\/(png|jpe?g|webp)$/.test(f.type)) {
-      onError('invalid_image');
-      return;
-    }
-    setBusy(true);
     const form = new FormData();
     form.append('file', f);
     const res = await fetch('/api/inbox/upload', { method: 'POST', body: form }).catch(() => null);
     const up = ((await res?.json().catch(() => ({}))) ?? {}) as { url?: string; error?: string };
-    if (!res?.ok || !up.url) {
-      setBusy(false);
-      onError(up.error ?? 'upload_failed');
-      return;
-    }
+    if (!res?.ok || !up.url) return onError(up.error ?? 'upload_failed');
     const r = await saveSettings(threadId, { picture: { url: up.url, mimetype: f.type } });
-    setBusy(false);
-    if (!r.ok) onError(r.code);
-    else {
-      onToast(t('photoSaved'));
-      onSaved();
-    }
+    if (!r.ok) return onError(r.code);
+    onToast(t('photoSaved'));
+    onSaved();
   }
 
   async function remove() {
-    setBusy(true);
     const r = await saveSettings(threadId, { picture: null });
-    setBusy(false);
-    if (!r.ok) onError(r.code);
-    else {
-      onToast(t('photoRemoved'));
-      onSaved();
-    }
+    if (!r.ok) return onError(r.code);
+    onToast(t('photoRemoved'));
+    onSaved();
   }
 
-  const items: MenuItem[] = [
-    ...(avatar ? [{ key: 'view', label: w('viewPhoto'), glyph: <PhotoIcon size={18} />, onSelect: onView }] : []),
-    { key: 'upload', label: t('uploadPhoto'), glyph: <CameraIcon size={18} />, onSelect: () => file.current?.click() },
-    ...(avatar && settings.canRemovePicture ? [{ key: 'remove', label: t('removePhoto'), glyph: <Trash size={18} />, danger: true, onSelect: () => void remove() }] : []),
-  ];
-
   return (
-    <div className="ib-wa-photo-edit" aria-busy={busy || undefined} data-testid="group-photo">
-      <MessageMenu
-        label={`${t('changePhoto')}: ${name}`}
-        items={items}
-        className="ib-wa-hero-photo is-editable"
-        align="left"
-        trigger={
-          <>
-            {children}
-            {/* Siempre en el DOM (se ve con hover o foco): el tamaño de la foto no cambia al pasar el mouse. */}
-            <span className="ib-wa-photo-overlay" aria-hidden="true">
-              <CameraIcon size={24} />
-              <span>{t('changePhoto')}</span>
-            </span>
-          </>
-        }
-      />
-      <input
-        ref={file}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        hidden
-        data-testid="group-photo-input"
-        aria-label={t('uploadPhoto')}
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) void upload(f);
-        }}
-      />
-    </div>
+    <GroupPhotoEdit name={name} hasPhoto={!!avatar} canRemove={!!settings.canRemovePicture} onView={onView} onUpload={upload} onRemove={remove} onInvalid={() => onError('invalid_image')}>
+      {children}
+    </GroupPhotoEdit>
   );
 }
 

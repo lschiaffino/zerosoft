@@ -6,15 +6,17 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { renderPlaybookMarkdown } from '@/lib/crm-playbook-markdown';
 import { ENUM_PROPERTIES, type Playbook, type PlaybookEntity, type PlaybookQuestion } from '@/lib/crm-playbooks-schema';
-import { isDefaultOutcome } from '@/lib/crm-calls';
+import { isDefaultOutcome, type CallChannel } from '@/lib/crm-calls';
 import { optionPropertyOf } from '@/lib/crm-property-options-shared';
+import { RULE_ERRORS } from '@/lib/crm-pipeline-rules';
 import { useCrmOptions } from './CrmViewer';
 
 export interface PlaybookCallDraft {
   outcome?: string;
   durationMin?: number;
   note?: string;
-  channel?: '' | 'whatsapp';
+  /** Desde un teléfono: '' (llamada) o 'whatsapp'; el guion no ofrece los otros canales. */
+  channel?: CallChannel;
 }
 
 interface PlaybookRunnerProps {
@@ -111,7 +113,9 @@ export default function PlaybookRunner({ playbook, entity, entityId, values = {}
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) {
-      setError(t('playbooks.runError'));
+      // Una regla de etapas (deal en una etapa cerrada para la persona, lifecycle que no puede cambiar así): no se guarda nada.
+      const code = ((await res?.json().catch(() => null)) as { error?: string } | null)?.error;
+      setError(code && RULE_ERRORS.has(code) ? t(`errors.${code}` as 'errors.stage_locked') : t('playbooks.runError'));
       return;
     }
     onSaved?.();

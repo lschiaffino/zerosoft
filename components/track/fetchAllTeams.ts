@@ -8,6 +8,10 @@
  *
  * Devuelve null si falla el primer pedido (el que llama decide qué mostrar);
  * si falla una página posterior, devuelve lo que juntó hasta ahí.
+ *
+ * `onPage` recibe lo juntado después de cada página: el sidebar muestra los
+ * primeros 100 sin esperar al resto (con muchos teams, "Your teams" quedaba
+ * vacío mientras se pedían las páginas de a una).
  */
 
 const PAGE_SIZE = 100;
@@ -18,6 +22,7 @@ type Page<T> = { rows: T[]; total?: number };
 
 export async function fetchAllTrackTeams<T>(
   fetcher: (url: string) => Promise<Response> = (url) => fetch(url),
+  onPage?: (soFar: T[]) => void,
 ): Promise<T[] | null> {
   const all: T[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
@@ -26,6 +31,7 @@ export async function fetchAllTrackTeams<T>(
     const data = (await res.json().catch(() => null)) as Page<T> | null;
     if (!data || !Array.isArray(data.rows)) return page === 1 ? null : all;
     all.push(...data.rows);
+    onPage?.([...all]);
     const total = typeof data.total === 'number' ? data.total : null;
     if (data.rows.length < PAGE_SIZE || (total !== null && all.length >= total)) break;
   }

@@ -260,8 +260,24 @@
     "noDataPeriod": "No pageviews in this period. Your snippet has sent pageviews before, so try a longer range.",
     "hosts": "Hosts",
     "host": "Host",
+    "exits": "End pages",
+    "pathsLabel": "Entry and end pages",
     "channelsTitle": "Channels",
     "channel": "Channel",
+    "utm": {
+      "title": "UTM parameters",
+      "utmSources": "Source",
+      "utmMediums": "Medium",
+      "utmCampaigns": "Campaign",
+      "utmContents": "Content",
+      "utmTerms": "Term",
+      "utmSourcesTitle": "UTM sources",
+      "utmMediumsTitle": "UTM mediums",
+      "utmCampaignsTitle": "UTM campaigns",
+      "utmContentsTitle": "UTM content",
+      "utmTermsTitle": "UTM terms",
+      "empty": "No visits with this UTM parameter in this period. Visits count when they land on a link with ?utm_source=…, utm_medium, utm_campaign, utm_content or utm_term."
+    },
     "channels": {
       "direct": "Direct",
       "organic_search": "Organic search",
@@ -279,12 +295,27 @@
       "channel": "Channel",
       "referrer": "Referrer",
       "utm": "UTM source",
+      "utm_medium": "UTM medium",
+      "utm_campaign": "UTM campaign",
+      "utm_content": "UTM content",
+      "utm_term": "UTM term",
       "browser": "Browser",
       "os": "System"
     },
     "liveNow": "{count, plural, one {{formatted} visitor now} other {{formatted} visitors now}}",
     "liveLoading": "Checking visitors now",
     "liveFailed": "Couldn't check visitors now",
+    "hours": {
+      "title": "Active hours",
+      "metric": "Show",
+      "visitors": "Visitors",
+      "pageviews": "Pageviews",
+      "description": "When your site gets visits, by day of the week and hour, in the project's time zone. Darker means more.",
+      "empty": "No pageviews in this period.",
+      "caption": "{metric} by day of the week and hour",
+      "day": "Day",
+      "cell": "{day} {hour}: {metric, select, pageviews {{count, plural, one {{formatted} pageview} other {{formatted} pageviews}}} other {{count, plural, one {{formatted} visitor} other {{formatted} visitors}}}}"
+    },
     "vitalsTitle": "Web vitals",
     "vitalsDesc": "How fast your pages feel for real visitors. p75 means 3 out of 4 visits were at this value or better.",
     "vitalsOff": "Web vitals are off for this project. Turn them on in Settings to start measuring.",
@@ -310,6 +341,32 @@
       "INP": "Interaction to Next Paint: how fast the page answered a click or key",
       "CLS": "Cumulative Layout Shift: how much the layout jumped",
       "FCP": "First Contentful Paint: when something first appeared"
+    },
+    "goal": {
+      "label": "Conversion goal",
+      "none": "No conversion goal",
+      "actions": "Actions",
+      "events": "Custom events",
+      "deleted": "Deleted action",
+      "title": "Conversion goal: {name}",
+      "conversions": "Conversions",
+      "unique": "Unique conversions",
+      "rate": "Conversion rate",
+      "empty": "No custom events or actions yet. Send an event with zs.capture() or create an action to use it as a goal.",
+      "rateHint": "Share of this period's visitors who completed the goal"
+    },
+    "outbound": {
+      "tab": "Outbound clicks",
+      "title": "Outbound clicks",
+      "url": "Link",
+      "clicks": "Clicks",
+      "open": "Open {url} in a new tab",
+      "empty": "No clicks on links to other sites in this period. Autocapture records them from the snippet."
+    },
+    "timeOnPage": {
+      "label": "Avg. time",
+      "none": "–",
+      "hint": "Time from a page to the next one in the same visit. The last page of a visit has no next page and does not count."
     }
   }
 }

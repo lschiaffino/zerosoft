@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseWa } from '@/components/groups/wa/rich';
-import { dayLabel, listTime, onlyEmoji } from '@/components/groups/wa/format';
+import { chatLabel, dayLabel, emojiCount, listTime, onlyEmoji } from '@/components/groups/wa/format';
 import { messageActions } from '@/lib/groups-inbox-rules';
 
 describe('formato de WhatsApp en los mensajes', () => {
@@ -35,6 +35,29 @@ describe('formatos de la bandeja', () => {
     expect(onlyEmoji('😂')).toBe(true);
     expect(onlyEmoji('ok 😂')).toBe(false);
   });
+  it('cuántos emojis, como WhatsApp: un compuesto cuenta como uno', () => {
+    expect(emojiCount('😂')).toBe(1);
+    expect(emojiCount('😂😂')).toBe(2);
+    expect(emojiCount(' 😂 😂 😂 ')).toBe(3);
+    expect(emojiCount('😂😂😂😂')).toBe(0);
+    // Familia (unida con ZWJ), tono de piel, oficio, bandera, bandera de subdivisión y tecla: uno cada uno.
+    expect(emojiCount('👨‍👩‍👧‍👦')).toBe(1);
+    expect(emojiCount('👍🏽')).toBe(1);
+    expect(emojiCount('👩🏽‍💻')).toBe(1);
+    expect(emojiCount('🇦🇷')).toBe(1);
+    expect(emojiCount('🇦🇷🇧🇷🇵🇹')).toBe(3);
+    expect(emojiCount('🏴󠁧󠁢󠁳󠁣󠁴󠁿')).toBe(1);
+    expect(emojiCount('1️⃣')).toBe(1);
+    expect(emojiCount('❤️')).toBe(1);
+  });
+  it('números, letras y símbolos de texto no son emojis grandes', () => {
+    expect(emojiCount('1')).toBe(0);
+    expect(emojiCount('12')).toBe(0);
+    expect(emojiCount('©')).toBe(0);
+    expect(emojiCount('😂a')).toBe(0);
+    expect(emojiCount('')).toBe(0);
+    expect(emojiCount('   ')).toBe(0);
+  });
 });
 
 describe('quién edita o borra un mensaje propio', () => {
@@ -45,5 +68,17 @@ describe('quién edita o borra un mensaje propio', () => {
     expect(messageActions(m, caps, { me: 'beto', isAdmin: false })).toMatchObject({ edit: false, delete: false });
     expect(messageActions(m, caps, { me: 'beto', isAdmin: true })).toMatchObject({ edit: true, delete: true });
     expect(messageActions({ ...m, authorId: null }, caps, { me: 'beto', isAdmin: false })).toMatchObject({ edit: false, delete: false });
+  });
+});
+
+describe('nombre de un chat de Lines (chatLabel)', () => {
+  it('un 1:1 sin nombre va con el teléfono con formato, como en Inbox; lo demás queda como vino', () => {
+    expect(chatLabel({ kind: 'dm', name: '+5491170000123', phone: '5491170000123' })).toBe('+54 9 11 7000-0123');
+    expect(chatLabel({ kind: 'dm', name: '+15550001009', phone: '15550001009' })).toBe('+1 555 000 1009');
+    expect(chatLabel({ kind: 'dm', name: 'Carla Prueba', phone: '5491170000123' })).toBe('Carla Prueba');
+    // Enmascarado (quien no ve números): no se toca.
+    expect(chatLabel({ kind: 'dm', name: '+54 ••• 23', phone: '54 ••• 23' })).toBe('+54 ••• 23');
+    expect(chatLabel({ kind: 'group', name: 'Grupo', phone: '' })).toBe('Grupo');
+    expect(chatLabel({ kind: 'dm', name: 'WhatsApp contact', phone: null })).toBe('WhatsApp contact');
   });
 });

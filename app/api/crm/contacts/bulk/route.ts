@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sessionViewer, writableIds } from '@/lib/crm-record-access';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { z } from 'zod';
-import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
+import { setFollow, visibleFollowIds } from '@/lib/crm-follows';
 import { bulkDeleteContacts, bulkUpdateContacts } from '@/lib/crm';
 import { catchRef, CrmRefError, crmError, forbidden, unauthorized } from '@/lib/crm-http';
 import { assertVisibleRefs, sessionScope } from '@/lib/crm-visibility';
 import { bulkSetProperty } from '@/lib/crm-bulk';
+import { lifecycleAllowedIds } from '@/lib/crm-object-rules';
 import { BULK_TASKS_CAP, bulkCreateTasks, bulkTargetFields, bulkTargetIds, bulkTaskFields } from '@/lib/crm-bulk-target';
 import { getUserTimeZone } from '@/lib/user-tz';
+import { logBulkEdit, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,7 +19,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const bulkSchema = z.object({
-  action: z.enum(['set_lifecycle', 'set_property', 'delete', 'create_tasks', 'count']),
+  action: z.enum(['set_lifecycle', 'set_property', 'delete', 'create_tasks', 'count', 'follow', 'unfollow']),
   /** Los elegidos en la página, o `matching`: todos los que coinciden con el listado (el server lo vuelve a evaluar). */
   ...bulkTargetFields,
   ...bulkTaskFields,
@@ -40,6 +44,11 @@ export async function POST(req: NextRequest) {
   const { ids } = target;
   // "Seleccionar todos los que coinciden": cuántos son, para confirmar antes de actuar.
   if (action === 'count') return NextResponse.json({ count: ids.length, total: target.total ?? ids.length });
+  // Seguir o dejar de seguir (para los avisos de cada registro): solo los del workspace que la persona ve.
+  if (action === 'follow' || action === 'unfollow') {
+    const own = await visibleFollowIds(user.id, 'contact', ids, await sessionScope(user));
+    return NextResponse.json({ count: await setFollow(user.id, realUserId(user), 'contact', own, action === 'follow') });
+  }
   if (action === 'create_tasks') {
     if (!parsed.data.task) return crmError(400, 'invalid_input');
     if (ids.length > BULK_TASKS_CAP) return crmError(400, 'too_many_tasks');
@@ -58,18 +67,28 @@ export async function POST(req: NextRequest) {
       const hidden = await catchRef(assertVisibleRefs(user.id, { companyId: value }, await sessionScope(user)));
       if (hidden instanceof CrmRefError) return crmError(400, hidden.code);
     }
-    const res = await bulkSetProperty(user.id, 'contact', ids, field, value, user.actingUser?.email ?? user.email);
+    // Las reglas del lifecycle las cumplen las personas sin rol de admin (los que no pueden cambiar cuentan como bloqueados).
+    // Solo los que la persona puede editar (CRM › Ajustes › Acceso); el resto se cuenta como sin permiso.
+    const editIds = await writableIds(sessionViewer(user), 'edit', 'crm_contacts', ids);
+    const res = await bulkSetProperty(user.id, 'contact', editIds, field, value, user.actingUser?.email ?? user.email, null, { pipelineRules: !isWorkspaceAdmin(user) });
     if (!res.ok) return crmError(400, res.code);
-    return NextResponse.json({ count: res.count, failed: res.failed });
+    await logBulkEdit(user, 'contacts', field, res.count, req.headers);
+    return NextResponse.json({ count: res.count, failed: res.failed, blocked: res.blocked, noAccess: ids.length - editIds.length });
   }
   if (action === 'set_lifecycle') {
     if (typeof value !== 'string' || !value) return crmError(400, 'invalid_input');
     // Una opción activa del workspace (lib/crm-property-options.ts): si no, 400 invalid_option.
-    const count = await catchRef(bulkUpdateContacts(user.id, ids, { lifecycleStage: value }));
+    // Reglas del lifecycle (personas sin rol de admin): los que no pueden pasar a ese valor quedan como estaban.
+    const editIds = await writableIds(sessionViewer(user), 'edit', 'crm_contacts', ids);
+    const allowed = isWorkspaceAdmin(user) ? editIds : await lifecycleAllowedIds(user.id, 'contact', editIds, value);
+    const count = await catchRef(bulkUpdateContacts(user.id, allowed, { lifecycleStage: value }));
     if (count instanceof CrmRefError) return crmError(400, count.code);
-    return NextResponse.json({ count });
+    await logBulkEdit(user, 'contacts', 'lifecycleStage', count, req.headers);
+    return NextResponse.json({ count, blocked: editIds.length - allowed.length, noAccess: ids.length - editIds.length });
   }
   // Borrar en masa es solo para admins.
   if (!isWorkspaceAdmin(user)) return forbidden();
-  return NextResponse.json({ count: await bulkDeleteContacts(user.id, ids, user.actingUser?.email ?? user.email) });
+  const deleted = await bulkDeleteContacts(user.id, ids, user.actingUser?.email ?? user.email);
+  await logCrmAudit(user, 'delete.bulk', { entity: 'contacts', count: deleted, headers: req.headers });
+  return NextResponse.json({ count: deleted });
 }

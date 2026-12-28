@@ -115,7 +115,7 @@ export function sliceUnread(messages: InsightMessage[], unread: number, from?: s
 }
 
 /** Un nombre de WhatsApp como dato: en un renglón, sin corchetes ni etiquetas de bloque, corto. */
-function cleanName(name: string): string {
+export function cleanName(name: string): string {
   return defuse(name).replace(/[\s[\]]+/g, ' ').trim().slice(0, 60);
 }
 
@@ -129,12 +129,12 @@ function line(m: InsightMessage): string {
 }
 
 /** Lo que entra en el pedido: los más nuevos hasta el tope de largo (lo último es lo que más importa). */
-export function fitMessages(messages: InsightMessage[]): InsightMessage[] {
+export function fitMessages(messages: InsightMessage[], max = MAX_TRANSCRIPT): InsightMessage[] {
   let total = 0;
   let start = messages.length;
   while (start > 0) {
     const n = line(messages[start - 1]).length + 1;
-    if (total + n > MAX_TRANSCRIPT) break;
+    if (total + n > max) break;
     total += n;
     start--;
   }

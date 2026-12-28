@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { setTheme } from './responsive-audit';
+import { switchLook } from './helpers/look';
 
 /**
  * CRM › Importar › HubSpot con una service key, contra el proveedor falso
@@ -122,7 +123,7 @@ test('la vista previa con la clave en los cinco aspectos, claro y oscuro', async
   expect(created.status(), await created.text()).toBe(201);
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     for (const theme of ['light', 'dark'] as const) {
       await setTheme(context, baseURL!, theme);
       await page.goto(SETTINGS, { waitUntil: 'networkidle' });

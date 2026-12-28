@@ -30,7 +30,7 @@ import {
   type WebhookReply,
 } from './flow';
 import { aiExtractNode } from './flow-ai';
-import { crmTaskNode, crmUpdateNode, docsPageFlowNode, docsRowFlowNode, trackUpdateNode } from './flow-app-nodes';
+import { crmTaskNode, crmUpdateNode, docsPageFlowNode, docsRowFlowNode, trackDocumentFlowNode, trackUpdateNode } from './flow-app-nodes';
 import { CODE_MAX_TIMEOUT_SEC, runFlowCode } from './flow-code';
 import { resolveCredential, secretValues, type ResolvedCredential } from './flow-credentials';
 import { redact, type CredentialType } from './flow-credentials-schema';
@@ -53,6 +53,7 @@ import {
   nodeOutputs,
   onErrorMode,
   reachableFrom,
+  runsInDryRun,
   supportsErrorHandling,
   triggerNode,
   type FlowGraph,
@@ -72,6 +73,7 @@ import {
 } from './flow-waits';
 import { rateLimit } from './rate-limit';
 import { readTextCapped, safeFetch, UnsafeUrlError } from './safe-fetch';
+import { hasEmailSql } from './crm-contact-email';
 
 export const MAX_STEPS = 200;
 export const MAX_LOOP_ITEMS = 100;
@@ -437,8 +439,8 @@ async function crmSequenceNode(ws: string, cfg: Record<string, unknown>, tctx: R
   const email = renderString(cfg.email ?? '', tctx).trim().toLowerCase();
   if (!EMAIL_RE.test(email)) throw new StepError('invalid_email');
   const contact = (await getDb()
-    .prepare('SELECT id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?)) ORDER BY created_at ASC, id ASC LIMIT 1')
-    .get(ws, email)) as { id: string } | undefined;
+    .prepare(`SELECT id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')} ORDER BY created_at ASC, id ASC LIMIT 1`)
+    .get(ws, email, email)) as { id: string } | undefined;
   if (!contact) throw new StepError('missing_contact');
   const { enrollContacts, defaultSenderFor } = await import('./crm-sequences');
   const senderId = await defaultSenderFor(ws, sequenceId, contact.id);
@@ -975,7 +977,7 @@ async function approvalNode(
     const mail = buildApprovalEmail({ locale, flowName: state.flow.name, subject, message, approveUrl, rejectUrl, expiresAt });
     for (const addr of to) {
       if (!(await allowFlowEmail(ws))) throw new StepError('email_quota');
-      const res = await sendEmail({ to: addr, subject: mail.subject, text: mail.text, html: mail.html });
+      const res = await sendEmail({ to: addr, subject: mail.subject, text: mail.text, html: mail.html, outbound: { ownerId: ws, source: 'flow' } });
       if (res.ok) sent.push(addr);
     }
     if (sent.length === 0) throw new StepError('send_failed', true);
@@ -1035,11 +1037,29 @@ async function tableNode(ws: string, cfg: Record<string, unknown>, tctx: Record<
   }
 }
 
+/**
+ * Corrida en seco: una acción no se ejecuta; su salida dice qué haría (la
+ * config con las variables resueltas) y el flow sigue por su salida normal.
+ * Una aprobación sigue por "aprobado" y una espera no espera.
+ */
+function dryRunResult(node: FlowNode, cfg: Record<string, unknown>, tctx: Record<string, unknown>): NodeResult {
+  let would: unknown;
+  try {
+    would = node.type === 'data.code' ? { code: cfg.code ?? '' } : renderDeep(cfg, tctx);
+  } catch {
+    would = null;
+  }
+  const outs = nodeOutputs(node).filter((h) => h !== 'error');
+  const handle = node.type === 'logic.approval' ? 'approved' : outs.includes('out') ? 'out' : (outs[0] ?? 'out');
+  return { kind: 'ok', output: { dryRun: true, skipped: true, would }, handles: [handle] };
+}
+
 async function runNodeLogic(state: RunState, node: FlowNode, loop?: LoopScope): Promise<NodeResult> {
   const cfg = node.config ?? {};
   const tctx = templateCtx(state, loop);
   const ws = state.flow.user_id;
   if (readsTruncated(state, node)) throw new StepError('context_truncated');
+  if (state.run.dry_run === 1 && !runsInDryRun(node)) return dryRunResult(node, cfg, tctx);
   switch (node.type) {
     case 'logic.if': {
       const pass = evalConditions(cfg.conditions as Condition[], cfg.combine as 'all' | 'any', tctx);
@@ -1087,7 +1107,14 @@ async function runNodeLogic(state: RunState, node: FlowNode, loop?: LoopScope): 
       const text = renderString(cfg.body ?? '', tctx);
       if (!(await allowFlowEmail(ws))) throw new StepError('email_quota');
       // Un reintento del paso (tras un envío lento que salió igual) con lo mismo no lo repite.
-      const res = await sendEmail({ to, subject, text, idempotencyKey: emailContentKey('flow-email', [state.run.id, node.id, String(loop?.index ?? '')], { to, subject, text }) });
+      const res = await sendEmail({
+        to,
+        subject,
+        text,
+        idempotencyKey: emailContentKey('flow-email', [state.run.id, node.id, String(loop?.index ?? '')], { to, subject, text }),
+        // A nombre del workspace: los límites de email a personas de afuera (lib/outbound-guard.ts).
+        outbound: { ownerId: ws, source: 'flow' },
+      });
       if (!res.ok) throw new StepError(res.error ?? 'send_failed', true);
       return { kind: 'ok', output: { sent: true, to, subject, provider: res.provider ?? null }, handles: ['out'] };
     }
@@ -1118,6 +1145,16 @@ async function runNodeLogic(state: RunState, node: FlowNode, loop?: LoopScope): 
     case 'app.docs_row':
       if (!state.flow.created_by) throw new StepError('no_flow_owner');
       return { kind: 'ok', output: await docsRowFlowNode(ws, state.flow.created_by, cfg, tctx), handles: ['out'] };
+    // Documento de Track: una página de Docs, con el mismo acceso (nunca como el dueño).
+    case 'app.track_document':
+      if (!state.flow.created_by) throw new StepError('no_flow_owner');
+      return { kind: 'ok', output: await trackDocumentFlowNode(ws, state.flow.created_by, cfg, tctx), handles: ['out'] };
+    // Crew corre como quien editó el flow por última vez, con sus repos y sus topes (nunca como el dueño).
+    case 'app.crew_task': {
+      if (!state.flow.created_by) throw new StepError('no_flow_owner');
+      const { crewTaskFlowNode } = await import('./crew/flow');
+      return { kind: 'ok', output: await crewTaskFlowNode(ws, state.flow.created_by, cfg, tctx), handles: ['out'] };
+    }
     case 'app.groups_message':
       return { kind: 'ok', output: await groupsMessageNode(ws, cfg, tctx), handles: ['out'] };
     case 'app.talk_message':
@@ -1490,7 +1527,7 @@ async function finalize(state: RunState): Promise<FlowRunRow['status']> {
       waiting ? null : nowIso(),
       state.run.id,
     );
-  if (status === 'failed') {
+  if (status === 'failed' && state.run.dry_run !== 1) {
     await enqueueErrorFlow(state).catch(() => {});
     await afterFailure(state).catch((err) => {
       // eslint-disable-next-line no-console
@@ -1851,6 +1888,7 @@ export async function rerunFromStep(
     lockMs: 5 * 60_000,
     chain: { depth: old.chain_depth, seen: parseJson<string[]>(old.chain_seen, []) },
     rerunOf: old.id,
+    dryRun: old.dry_run === 1,
   });
   if (!newId) return { ok: false, error: 'rate_limited' };
 

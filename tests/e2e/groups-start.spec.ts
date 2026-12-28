@@ -1,6 +1,11 @@
 import http from 'http';
 import { e2eDb } from './helpers/db';
 import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
+import { openLine } from './helpers/lines-numbers';
+
+// El teléfono del servidor falso, propio de cada corrida: con uno fijo, la línea de otro spec (u otro intento)
+// con el mismo número cuenta como el mismo WhatsApp conectado en otro lado (lib/groups-line-twins.ts).
+const SELF = `5491100${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}`;
 
 /**
  * Groups, primer ingreso: una persona nueva llega a la bandeja vacía y tiene
@@ -58,6 +63,9 @@ test('datos de ejemplo: cargar, responder sin salir a WhatsApp y borrar todo', a
     await expect(page.getByText(/Sample number: the message is saved as sent/)).toBeVisible();
     const composer = page.getByLabel('WhatsApp', { exact: true });
     await composer.fill('Hi Lucía, resending the confirmation now.');
+    // El campo ya tomó el texto (aparece Enviar): recién ahí Enter lo manda. Con el CI cargado, el estado del campo
+    // puede llegar un instante después del fill y un Enter en ese hueco no manda nada (el texto queda como borrador).
+    await expect(page.getByTestId('composer-send')).toBeEnabled();
     await composer.press('Enter');
     await expect(page.locator('.gr-msg-out', { hasText: 'resending the confirmation' }).getByText('Sent')).toBeVisible();
     await expect(page.locator('.gr-row', { hasText: 'Lucía Fernández' }).getByRole('img', { name: /Waiting/ })).toHaveCount(0, { timeout: 10_000 });
@@ -110,10 +118,10 @@ function startEvolution() {
         return json(200, { instance: { state: polls > 2 ? 'open' : 'connecting' } });
       }
       if (p.startsWith('/instance/connect/')) return json(200, { base64: `data:image/png;base64,${PNG}` });
-      if (p.startsWith('/instance/fetchInstances')) return json(200, [{ ownerJid: '5491100007777@s.whatsapp.net' }]);
+      if (p.startsWith('/instance/fetchInstances')) return json(200, [{ ownerJid: `${SELF}@s.whatsapp.net` }]);
       if (p.startsWith('/group/fetchAllGroups/')) return json(200, [{ id: '120363999000000001@g.us', subject: 'Clientes QR', announce: false, restrict: false }]);
       if (p.startsWith('/group/participants/'))
-        return json(200, { participants: [{ id: '5491100007777@s.whatsapp.net', admin: 'superadmin' }, { id: '5491100001111@s.whatsapp.net', admin: null }] });
+        return json(200, { participants: [{ id: `${SELF}@s.whatsapp.net`, admin: 'superadmin' }, { id: '5491100001111@s.whatsapp.net', admin: null }] });
       if (p.startsWith('/message/sendText/')) return json(201, { key: { id: `OUT-${Date.now()}` } });
       if (p.startsWith('/instance/logout/') || p.startsWith('/instance/delete/')) return json(200, { status: 'SUCCESS' });
       return json(404, { error: 'not found' });
@@ -178,6 +186,9 @@ test('QR administrado: escanear, traer grupos solo, recibir y responder, borrar 
     await row.click();
     const composer = page.getByLabel('WhatsApp', { exact: true });
     await composer.fill('Sí, confirmado.');
+    // El campo ya tomó el texto (aparece Enviar): recién ahí Enter lo manda. Con el CI cargado, el estado del campo
+    // puede llegar un instante después del fill y un Enter en ese hueco no manda nada (el texto queda como borrador).
+    await expect(page.getByTestId('composer-send')).toBeEnabled();
     await composer.press('Enter');
     await expect(page.locator('.gr-msg-out', { hasText: 'Sí, confirmado.' }).getByText('Sent')).toBeVisible();
     const send = hits.find((h) => h.path === `/message/sendText/${instance}`)!;
@@ -186,6 +197,7 @@ test('QR administrado: escanear, traer grupos solo, recibir y responder, borrar 
 
     // Borrar el número cierra la sesión y borra la instancia del servidor.
     await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
+    await openLine(page.locator('.gr-number'));
     await page.locator('.gr-number').getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await expect.poll(() => hits.some((h) => h.method === 'DELETE' && h.path === `/instance/delete/${instance}` && h.apikey === GLOBAL_KEY)).toBe(true);

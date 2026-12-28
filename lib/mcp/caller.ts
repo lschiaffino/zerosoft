@@ -160,7 +160,8 @@ export interface ResolvedPerson {
 /** La persona y su workspace ahora mismo, de la base. null si ya no existe o salió del workspace fijado. */
 export async function resolvePerson(caller: McpCaller): Promise<ResolvedPerson | null> {
   const row = (await getDb().prepare('SELECT * FROM users WHERE id = ?').get(caller.personId)) as UserRow | undefined;
-  if (!row) return null;
+  // Cuenta suspendida (lib/account-suspension.ts): su token o su key no sirven.
+  if (!row || row.suspended_at) return null;
   const real: UserRow = { ...row, active_team_id: caller.teamId };
   const { owner, workspace, role, apps } = await resolveWorkspace(real);
   if (caller.teamId && workspace.id !== caller.teamId) return null;

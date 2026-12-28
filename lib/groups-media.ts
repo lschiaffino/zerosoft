@@ -38,6 +38,23 @@ export function baseMime(mime: string): string {
   return String(mime ?? '').split(';')[0].trim().toLowerCase();
 }
 
+/** Tipos que un navegador podría ejecutar o interpretar como documento (los de oficina con "xml" en el nombre, no). */
+const RISKY_MIME = /(html|xhtml|svg|xml|javascript|ecmascript|x-sh\b|x-php|shockwave|multipart\/|message\/)/i;
+const OFFICE_MIME = /^application\/vnd\.(openxmlformats-officedocument|oasis\.opendocument)\./i;
+
+/**
+ * El mimetype con que un archivo sale a WhatsApp y queda guardado en el mensaje. WhatsApp manda cualquier archivo
+ * como documento: lo vacío, lo mal formado o lo que el navegador ejecutaría (HTML, SVG, JS, XML) sale como
+ * application/octet-stream, con su nombre (y extensión) original. Lo demás queda tal cual (con sus parámetros).
+ */
+export function wireMimetype(mime: string): string {
+  const m = baseMime(mime);
+  if (!/^[\w.+-]+\/[\w.+-]+$/.test(m)) return 'application/octet-stream';
+  if (RISKY_MIME.test(m) && !OFFICE_MIME.test(m)) return 'application/octet-stream';
+  // eslint-disable-next-line no-control-regex
+  return String(mime).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 100);
+}
+
 /** Una nota de voz sale de cualquier audio (Evolution la convierte a OGG/Opus con ffmpeg). */
 function voiceable(mime: string): boolean {
   return mime.startsWith('audio/') || mime === 'video/webm' || mime === 'application/ogg';
@@ -110,7 +127,7 @@ export interface MediaInfo {
   viewOnce?: boolean;
   /** Sticker animado o video que se reproduce como GIF. */
   animated?: boolean;
-  /** Sticker Lottie (application/was): WhatsApp lo dibuja con su motor; acá se muestra el lugar del sticker. */
+  /** Sticker Lottie (application/was, un ZIP con la animación en JSON): el navegador lo dibuja con lottie-web (lib/wa-lottie.ts). */
   lottie?: boolean;
   /** SHA-256 del archivo (hex), el fileSha256 de WhatsApp: el mismo sticker no se guarda dos veces en la colección. */
   sha?: string;

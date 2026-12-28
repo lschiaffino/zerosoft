@@ -8,7 +8,35 @@
     "settings": "Ajustes",
     "tasks": "Tareas",
     "templates": "Plantillas",
-    "contacts": "Contactos"
+    "contacts": "Contactos",
+    "drafts": "Borradores",
+    "sent": "Enviados"
+  },
+  "sent": {
+    "pageTitle": "Enviados",
+    "desc": "Los chats donde escribiste desde zerosoft, del último mensaje al más viejo. No aparecen los envíos masivos, la IA ni lo mandado desde el teléfono.",
+    "you": "Vos:",
+    "attachment": "Adjunto",
+    "awaitingReply": "Espera respuesta",
+    "openLabel": "Abrir el chat con {name}",
+    "error": "No se pudieron cargar los chats donde escribiste.",
+    "emptyTitle": "Todavía no mandaste nada",
+    "emptyBody": "Los chats donde escribís aparecen acá, del más reciente al más viejo, para hacer seguimiento.",
+    "emptyAction": "Ir a los chats"
+  },
+  "drafts": {
+    "pageTitle": "Borradores",
+    "desc": "Los chats donde escribiste algo y no lo mandaste, en esta pestaña. Mandarlo o vaciar el campo lo saca de la lista.",
+    "open": "Abrir",
+    "openLabel": "Abrir el chat con {name}",
+    "discard": "Descartar",
+    "discardLabel": "Descartar el borrador de {name}",
+    "discarded": "Borrador descartado",
+    "undo": "Deshacer",
+    "error": "No se pudieron cargar tus borradores.",
+    "emptyTitle": "No hay borradores",
+    "emptyBody": "Lo que escribís en un chat y no mandás aparece acá, para retomarlo después.",
+    "emptyAction": "Ir a los chats"
   },
   "common": {
     "retry": "Probá de nuevo",
@@ -40,7 +68,8 @@
     "resizeDetails": "Cambiar el ancho del panel de detalles",
     "resizeHint": "Arrastrá para cambiar el ancho. Doble clic para volver al original.",
     "search": "Buscar chats y mensajes",
-    "searchPlaceholder": "Buscar chats y mensajes  /",
+    "searchPlaceholder": "Buscar (/)",
+    "searchPlaceholderTouch": "Buscar",
     "filters": "Filtros",
     "kind": "Tipo",
     "kindAll": "Chats y grupos",
@@ -121,6 +150,13 @@
     "closed": "Cerrados",
     "groups": "Grupos"
   },
+  "instantReplies": {
+    "label": "Respuestas rápidas",
+    "loading": "Sugiriendo respuestas",
+    "pickHint": "Poner esta respuesta en el campo para revisarla antes de mandar",
+    "error": "No se pudieron sugerir respuestas.",
+    "retry": "Reintentar"
+  },
   "thread": {
     "back": "Chats",
     "groupMeta": "{n, plural, one {# miembro} other {# miembros}}",
@@ -131,6 +167,7 @@
     "summaryBusy": "Leyendo la conversación...",
     "close": "Cerrar",
     "reopen": "Reabrir",
+    "sentClosed": "Enviado y cerrado",
     "details": "Detalles",
     "flaggedBanner": "Un mensaje de un cliente esperó más que tu límite.",
     "waitingBanner": "Esperando respuesta.",
@@ -188,7 +225,7 @@
     "forward": "Reenviar",
     "pin": "Fijar",
     "unpin": "Desfijar",
-    "copy": "Copiar texto",
+    "copy": "Copiar",
     "deleteNote": "Borrar nota",
     "deleteForAll": "Borrar para todos",
     "deleteNoteTitle": "¿Borrar esta nota?",
@@ -420,6 +457,7 @@
     "closed": "Cerrado"
   },
   "broadcasts": {
+    "warmup": "Esta línea se vinculó {days, plural, =0 {hoy} one {hace # día} other {hace # días}}. Por ahora sugerimos hasta {n} mensajes masivos por día, y este envío va a {count}. Un número nuevo que manda mucho de golpe puede quedar bloqueado por WhatsApp: repartilo en varios días.",
     "mentionAll": "Mencionar a todos en cada grupo ({word})",
     "mentionAllHelp": "Les llega el aviso a todos los miembros de cada grupo. En los chats 1:1 la palabra no sale.",
     "title": "Envíos masivos",
@@ -463,7 +501,27 @@
     "cancelTitle": "¿Cancelar lo que falta de este envío masivo?",
     "cancelBody": "Se cancelan {n} mensajes que todavía no salieron. Lo que ya se envió queda enviado.",
     "failedN": "{n} fallaron",
-    "noNumbersBody": "Conectá un número de WhatsApp para mandar envíos a tus grupos."
+    "noNumbersBody": "Conectá un número de WhatsApp para mandar envíos a tus grupos.",
+    "phoneCheck": {
+      "open": "Agregar por número",
+      "title": "Comprobar números en WhatsApp",
+      "phones": "Números de teléfono",
+      "phonesHelp": "Uno por línea, o separados por coma, con el código de país. Hasta {max}. No se le manda nada a nadie.",
+      "check": "Comprobar",
+      "checking": "Comprobando…",
+      "summary": "{on, plural, one {# tiene WhatsApp} other {# tienen WhatsApp}}, {off, plural, one {# no tiene} other {# no tienen}}",
+      "unknown": "{n, plural, one {WhatsApp no contestó por # número. Probá de nuevo más tarde.} other {WhatsApp no contestó por # números. Probá de nuevo más tarde.}}",
+      "invalid": "No son números: {list}",
+      "statusOn": "WhatsApp",
+      "statusOff": "Sin WhatsApp",
+      "statusUnknown": "Sin respuesta",
+      "results": "Resultados",
+      "copyOff": "Copiar los que no tienen WhatsApp",
+      "copied": "Copiado",
+      "edit": "Editar la lista",
+      "add": "{n, plural, one {Agregar # chat a los destinatarios} other {Agregar # chats a los destinatarios}}",
+      "failed": "{n, plural, one {No se pudo abrir # chat.} other {No se pudieron abrir # chats.}}"
+    }
   },
   "broadcastStatus": {
     "scheduled": "Programado",
@@ -661,9 +719,11 @@
     "title": "Ajustes de Lines",
     "desc": "Números, etiquetas, respuestas rápidas, propiedades, asignación y reglas de tickets.",
     "tabs": {
+      "exports": "Exportaciones",
       "numbers": "Números",
       "labels": "Etiquetas",
       "quick": "Respuestas rápidas",
+      "catalog": "Catálogo",
       "properties": "Propiedades",
       "tickets": "Tickets y SLA",
       "api": "API y MCP",
@@ -704,10 +764,31 @@
     }
   },
   "numbers": {
+    "warmup": "Número nuevo: sugerimos hasta {n} mensajes masivos por día mientras WhatsApp lo conoce (hasta el {date}).",
+    "rename": "Cambiar nombre",
+    "renameTitle": "Cambiar el nombre de la línea",
+    "ownerOnlyControls": "Conectar, compartir y borrar esta línea lo hace su dueño o un admin del workspace.",
     "colLine": "Línea",
     "colStatus": "Estado",
     "colLastMessage": "Último mensaje",
     "colOpenChats": "Chats abiertos",
+    "colNumber": "Número",
+    "searchPlaceholder": "Buscar líneas",
+    "searchLabel": "Buscar líneas por nombre, número, estado o dueño",
+    "noMatch": "Ninguna línea coincide con la búsqueda.",
+    "sortBy": "Ordenar por {col}",
+    "sortLabel": "Orden",
+    "sortDefault": "Orden de siempre",
+    "sortCol": {"name": "Línea (A-Z)", "number": "Número", "owner": "Dueño (A-Z)", "status": "Estado (primero las caídas)", "last": "Último mensaje (reciente primero)", "chats": "Chats abiertos (más primero)"},
+    "detail": "Detalle",
+    "openDetail": "Ver el detalle de {name}",
+    "renameOf": "Cambiar el nombre de {name}",
+    "nameOf": "Nombre de {name}",
+    "renameHint": "Enter guarda, Esc cancela",
+    "noPhone": "Sin número todavía",
+    "warningLabel": "Aviso: {text}",
+    "detailGroup": "Grupo de líneas",
+    "historyOnce": "WhatsApp manda el historial solo cuando se vincula un dispositivo. Para traer los mensajes viejos de un número que ya estaba vinculado, abrí su detalle y vinculalo de nuevo.",
     "colActions": "Acciones",
     "sinceRel": "desde hace {time}",
     "sinceNow": "desde recién",
@@ -781,7 +862,16 @@
     "openInbox": "Ir a la bandeja",
     "deleteBodyManaged": "Sus chats, grupos, mensajes y tickets se borran de Lines y se cierra la sesión vinculada en el teléfono.",
     "adminOnly": "Solo los admins del workspace, o quien un admin habilitó para conectar números, agregan y conectan números.",
-    "memberNote": "Los números que agregás son tuyos y privados: sus chats los ven solo vos y los admins del workspace hasta que los compartas desde Acceso."
+    "memberNote": "Los números que agregás son tuyos y privados: sus chats los ven solo vos y los admins del workspace hasta que los compartas desde Acceso.",
+    "twinConnected": "Este número también está conectado en {workspace}. Quedate con una conexión para que los mensajes lleguen a un solo lugar.",
+    "twinConnectedHidden": "Este número también está conectado en otro workspace. Los mensajes van a llegar a los dos.",
+    "twinDropped": "Este número está conectado en {workspace}. Traé la línea acá en vez de escanear el QR de nuevo.",
+    "twinDroppedHidden": "Este número está conectado en otro workspace del que no sos parte. Podés borrar esta copia, o escanear el QR acá también y recibir los mensajes en los dos.",
+    "twinMoveHere": "Traer la línea acá",
+    "twinKeepThere": "Dejarla en {workspace}",
+    "twinRemoveHere": "Borrar esta copia",
+    "twinScanAnyway": "Escanear el QR acá también",
+    "twinDroppedNoMove": "Este número está conectado en {workspace}, donde no podés administrar líneas. Podés borrar esta copia, o escanear el QR acá también y recibir los mensajes en los dos."
   },
   "providers": {
     "cloud": {
@@ -925,6 +1015,18 @@
     "waiting": "Esperando respuesta"
   },
   "errors": {
+    "export_no_recipients": "Elegí al menos una persona a quien mandarla.",
+    "export_too_many_recipients": "Elegí hasta 10 personas.",
+    "invalid_export_kind": "Elegí qué exportar.",
+    "invalid_recipients": "Algunas de las personas elegidas ya no son admins del workspace. Volvé a elegir.",
+    "too_many_exports": "Podés tener hasta 10 exportaciones programadas. Borrá una para sumar otra.",
+    "too_soon": "Acaba de salir. Probá de nuevo en un minuto.",
+    "personal_space_hidden": "Tus líneas van en el workspace de tu equipo. Entrá al workspace y agregá la línea ahí.",
+    "event_name": "Escribí el nombre del evento.",
+    "event_start": "Elegí cuándo empieza el evento.",
+    "event_end": "El fin tiene que ser después del inicio.",
+    "invalid_event": "Revisá el evento: necesita nombre e inicio, y el fin tiene que ser después del inicio.",
+    "events_unsupported": "Este servidor de WhatsApp todavía no puede mandar eventos. Los que se crean en el teléfono se ven igual acá.",
     "hubspot_no_ticket_pipeline": "HubSpot no tiene un pipeline de tickets. Creá uno en HubSpot y probá de nuevo.",
     "periskope_auth": "Periskope no aceptó la clave de API. Revisala y probá de nuevo.",
     "periskope_rate_limited": "Periskope está limitando los pedidos. Esperá un minuto y probá de nuevo.",
@@ -986,6 +1088,8 @@
     "not_a_group": "Este es un chat 1:1, no un grupo.",
     "groups_unsupported": "Este número usa la API oficial, que acá no administra grupos.",
     "invalid_phones": "Agregá al menos un teléfono válido con código de país.",
+    "check_unsupported": "Esta línea no puede comprobar números: la Cloud API de Meta y WAHA no lo ofrecen. Las líneas conectadas por QR con Evolution sí.",
+    "too_many_phones": "Hasta 100 números a la vez.",
     "empty": "El archivo no tiene filas.",
     "too_many_groups": "Hasta 50 grupos por vez.",
     "missing_name_column": "El CSV necesita una columna name.",
@@ -1001,6 +1105,7 @@
     "not_editable": "Ya empezó a enviarse.",
     "invalid_number": "Elegí un número.",
     "ai_disabled": "La IA está desactivada en este workspace. Un admin puede activarla en los ajustes.",
+    "ai_blocked": "Un admin te desactivó la IA en Lines.",
     "quota_exceeded": "Se agotó la cuota de IA de este mes.",
     "no_messages": "No hay mensajes de los últimos días para resumir.",
     "whatsapp_403": "Su configuración de privacidad impide agregarlo. Mandale el link de invitación.",
@@ -1046,6 +1151,13 @@
     "poll_too_many_options": "Hasta 12 opciones.",
     "invalid_poll": "Encuesta inválida.",
     "poll_vote_unsupported": "Esta línea no puede votar desde acá. Votá desde el teléfono.",
+    "event_rsvp_unsupported": "Esta línea no puede responder eventos desde acá. Respondé desde el teléfono.",
+    "event_unknown": "Este evento llegó antes de vincular la línea y WhatsApp no lo tiene acá. Respondé desde el teléfono.",
+    "event_canceled": "Este evento se canceló.",
+    "event_edit_unsupported": "Esta línea no puede cambiar eventos desde acá. Cambialo desde el teléfono.",
+    "event_edit_unknown": "Este evento se mandó antes de vincular la línea y no se puede cambiar desde acá. Cambialo desde el teléfono.",
+    "event_not_mine": "Solo se pueden cambiar los eventos que mandó esta línea.",
+    "invalid_event_response": "Elegí Voy, Quizás o No voy.",
     "invalid_recurrence": "Elegí cómo se repite.",
     "invalid_time": "Hora inválida.",
     "invalid_days": "Elegí al menos un día.",
@@ -1116,7 +1228,8 @@
     "join_no_access": "La línea entró al grupo, pero no tenés acceso a ese chat. Pedíselo a un admin.",
     "history_rate_limited": "Ya pediste los mensajes de este chat hace un momento. Probá de nuevo en un minuto.",
     "history_failed": "Tu teléfono no respondió. Fijate que tenga internet y probá de nuevo.",
-    "voice_too_short": "Grabá al menos un segundo para programarla."
+    "voice_too_short": "Grabá al menos un segundo para programarla.",
+    "line_not_elsewhere": "Este número ya no está conectado en otro lugar. Recargá la página."
   },
   "media": {
     "image": "Imagen",
@@ -1130,7 +1243,9 @@
     "gif": "GIF",
     "location": "Ubicación",
     "contact": "Contacto",
-    "viewOnce": "Mensaje de visualización única"
+    "poll": "Encuesta",
+    "viewOnce": "Mensaje de visualización única",
+    "event": "Evento"
   },
   "langs": {
     "en": "inglés",
@@ -1188,6 +1303,8 @@
     "unread": "Marcar no leído",
     "pin": "Fijar",
     "unpin": "Desfijar",
+    "addLabel": "Agregar etiqueta",
+    "removeLabel": "Quitar etiqueta",
     "assign": "Asignar a",
     "clear": "Limpiar",
     "select": "Elegir chat {name}",
@@ -1332,12 +1449,25 @@
     "exampleVar": "empresa",
     "exampleSuffix": "Soporte"
   },
+  "cover": {
+    "label": "Organización de {name}",
+    "enter": "Ver como la organiza {name}",
+    "exit": "Volver a mi organización",
+    "banner": "Estás viendo esta línea como la organiza {name} hoy: sus listas y sus carpetas, solo para leer. Para filtrar, mover o editar a tu manera, hacé tu copia: lo de {name} queda igual.",
+    "views": "Listas de {name}",
+    "folders": "Carpetas de {name}",
+    "readOnly": "Lista de {name}, solo lectura.",
+    "copy": "Copiar a mis listas",
+    "copied": "Copiaste {name} a tus listas.",
+    "copyAll": "Hacer mi copia para cambiarla",
+    "copiedAll": "Tu copia de la organización de {name} está lista: {lists, plural, =0 {ninguna lista nueva} one {# lista} other {# listas}} y {folders, plural, =0 {ninguna carpeta} one {# carpeta} other {# carpetas}}. Son tuyas: cambiá lo que quieras, lo de {name} no se toca."
+  },
   "lists": {
     "sidebar": "Listas guardadas",
     "pick": "Lista guardada",
     "allChats": "Todos los chats",
     "sharedTag": "Compartida con el equipo",
-    "privateTag": "Solo vos",
+    "privateTag": "Privada",
     "saveChanges": "Guardar cambios",
     "rename": "Renombrar",
     "moreFilters": "Más filtros",
@@ -1355,7 +1485,7 @@
     "name": "Nombre de la lista",
     "namePlaceholder": "Clientes Pro esperando",
     "shared": "Compartir con el equipo",
-    "saveHelp": "Guarda la búsqueda y todos los filtros que están puestos ahora. La lista aparece en el sidebar y en ⌘K, y sirve como audiencia de un envío masivo.",
+    "saveHelp": "Guarda la búsqueda y todos los filtros que están puestos ahora. La lista aparece en el sidebar y en ⌘K, y sirve como audiencia de un envío masivo. Si tenés una línea a tu nombre, quien tenga acceso a esa línea puede ver tus listas privadas que no son de otra línea, para cubrirte, sin poder cambiarlas.",
     "broadcast": "Envío masivo"
   },
   "tasks": {
@@ -1407,7 +1537,11 @@
       "high": "Alta"
     },
     "fromCrm": "Del CRM",
-    "fromCrmHint": "Tarea del contacto o la empresa de este chat en el CRM"
+    "fromCrmHint": "Tarea del contacto o la empresa de este chat en el CRM",
+    "unlessReply": "Solo si no responde",
+    "unlessReplyHint": "Si el chat escribe antes de esa hora, la tarea queda hecha y nadie recibe el aviso. En un grupo cuenta el mensaje de cualquier miembro.",
+    "ifNoReply": "Si no responde",
+    "replied": "Hecha: respondió"
   },
   "ticketFields": {
     "filter": "Filtrar por campo",
@@ -1458,7 +1592,13 @@
     "maskIntro": "Los números se ven como +54 ••• 00 para los roles que elijas. El dueño del workspace siempre los ve.",
     "mask_member": "Ocultar a los miembros",
     "mask_admin": "Ocultar a los admins",
-    "maskNote": "También se ocultan en los CSV, la API, el servidor MCP y las notificaciones. Quien tiene los números ocultos no puede quitar ni promover miembros por teléfono."
+    "maskNote": "También se ocultan en los CSV, la API, el servidor MCP y las notificaciones. Quien tiene los números ocultos no puede quitar ni promover miembros por teléfono.",
+    "aiTitle": "IA sobre los chats",
+    "aiIntro": "Quién puede usar la IA en los chats de Lines: la pestaña IA, Ayudame a escribir, los resúmenes, la traducción, el resumen del día y el asistente con los chats de Lines.",
+    "ai_everyone": "Todos los que ven el chat",
+    "ai_admins": "Solo el dueño y los admins",
+    "ai_off": "Nadie",
+    "aiNote": "Lo que configura un admin sigue funcionando: la IA que marca preguntas y el agente que contesta chats tienen sus propios ajustes."
   },
   "audit": {
     "title": "Actividad",
@@ -1473,6 +1613,7 @@
     "empty": "Todavía no hay nada registrado.",
     "emptyFiltered": "Nada coincide con estos filtros.",
     "filter": {
+      "cleared": "Chat vaciado",
       "assigned": "Asignado",
       "unassigned": "Sin asignar",
       "closed": "Cerrado",
@@ -1487,9 +1628,12 @@
       "ticket_deleted": "Ticket borrado",
       "reported": "Reportados",
       "poll_voted": "Votos en encuestas",
+      "event_responded": "Respuestas a eventos",
+      "event_edited": "Cambios de eventos",
       "hubspot_company": "Empresa de HubSpot"
     },
     "actions": {
+      "cleared": "vació el chat ({count} mensajes)",
       "assigned": "asignó el chat a {to}",
       "unassigned": "sacó la asignación",
       "closed": "cerró el chat",
@@ -1513,6 +1657,9 @@
       "reported": "reportó un mensaje",
       "poll_voted": "votó en una encuesta por la línea",
       "poll_unvoted": "sacó el voto de la línea en una encuesta",
+      "event_responded": "respondió a un evento por la línea",
+      "event_edited": "cambió un evento por la línea",
+      "event_canceled": "canceló un evento por la línea",
       "reportedBlocked": "reportó un mensaje y bloqueó al contacto",
       "reportedLeft": "reportó un mensaje y salió del grupo",
       "imported": "importó de Periskope: {kind}, {applied} filas"
@@ -1633,6 +1780,9 @@
     "howIos": "iPhone: Compartir en Safari y después Agregar a inicio. Los avisos funcionan desde la app instalada (iOS 16.4 o más).",
     "pushTitle": "Notificaciones",
     "pushIntro": "Un aviso cuando llega un mensaje a un chat que tenés asignado, o cuando te asignan uno.",
+    "soundTitle": "Sonido",
+    "soundLabel": "Sonar cuando llega un mensaje",
+    "soundHelp": "En este navegador. Un tono corto cuando llega un mensaje a un chat que no está silenciado, y la cuenta de no leídos en la pestaña. Con el chat abierto y a la vista no suena.",
     "pushDisabled": "Las notificaciones push no están configuradas en este servidor (claves VAPID).",
     "unsupported": "Este navegador no tiene notificaciones push.",
     "onHere": "Activadas en este navegador",
@@ -1752,7 +1902,11 @@
     "voicePlay": "Escuchar la nota de voz",
     "voiceStop": "Pausar",
     "voicePlayFailed": "No se pudo reproducir el audio.",
-    "voiceTooShort": "Grabá al menos un segundo para programarla."
+    "voiceTooShort": "Grabá al menos un segundo para programarla.",
+    "stopOnReply": "Cancelar si responde",
+    "stopOnReplyHint": "Si el chat escribe antes de la hora programada, este mensaje no sale. En un grupo cuenta el mensaje de cualquier miembro.",
+    "stopOnReplyOn": "Se cancela si responde antes.",
+    "stopOnReplyOff": "Sale aunque responda."
   },
   "polls": {
     "button": "Encuesta",
@@ -1802,6 +1956,176 @@
     "action": "Ir a la bandeja"
   },
   "wa": {
+    "clearChat": {"title": "¿Vaciar el chat con {name}?", "body": "Los mensajes se borran acá. Tu teléfono y la otra persona los siguen teniendo.", "bodyShared": "Los mensajes se borran acá para todo tu equipo. El teléfono de la línea y la otra persona los siguen teniendo. Las notas del equipo se quedan.", "keepStarred": "Conservar mensajes destacados", "action": "Vaciar chat", "menu": "Vaciar chat", "done": "Chat vaciado"},
+    "catalog": {"title": "Catálogo", "attach": "Catálogo", "introLines": "Productos para mandar en un chat, como el catálogo de WhatsApp Business: en un chat, Adjuntar › Catálogo manda la foto con el nombre, el precio, la descripción y el link. Todo el equipo comparte este catálogo.", "introInbox": "Productos para mandar en un chat, como el catálogo de WhatsApp Business: en un chat, Adjuntar › Catálogo manda la foto con el nombre, el precio, la descripción y el link. Este catálogo lo ves solo vos.", "add": "Agregar producto", "newTitle": "Producto nuevo", "editTitle": "Editar producto", "edit": "Editar", "editLabel": "Editar {name}", "delete": "Borrar", "deleteLabel": "Borrar {name}", "deleteTitle": "Borrar producto", "deleteBody": "{name} sale del catálogo. Los mensajes ya mandados quedan como están.", "name": "Nombre", "price": "Precio", "pricePlaceholder": "$ 25", "description": "Descripción", "link": "Link", "linkPlaceholder": "ejemplo.com/producto", "photo": "Foto", "photoAdd": "Agregar una foto", "photoHelp": "Una imagen de hasta 4 MB. Sale con el nombre, el precio y el link como pie.", "save": "Guardar", "cancel": "Cancelar", "retry": "Probar de nuevo", "loading": "Cargando el catálogo", "empty": "Todavía no hay productos. Sumá los que más mandás.", "loadError": "No se pudo cargar el catálogo.", "photoError": "No se pudo adjuntar la foto del producto. Probá de nuevo.", "pickTitle": "Mandar un producto", "search": "Buscar productos", "noResults": "Ningún producto coincide con esa búsqueda.", "pickEmpty": "El catálogo está vacío. Sumá productos desde Editar catálogo.", "manage": "Editar catálogo", "errors": {"invalid_input": "El producto necesita un nombre.", "invalid_url": "Revisá el link: tiene que ser una dirección web.", "too_many": "El catálogo está lleno (500 productos). Borrá algunos primero.", "not_image": "La foto tiene que ser una imagen.", "file_too_large": "La foto pesa más de 4 MB.", "not_found": "Ese producto ya no existe.", "conflict": "El producto cambió mientras tanto. Probá de nuevo.", "generic": "Algo salió mal. Probá de nuevo."}},
+    "reactionPreview": {
+      "me": "Reaccionaste con {emoji} a \"{text}\"",
+      "named": "{name} reaccionó con {emoji} a \"{text}\"",
+      "them": "Reaccionó con {emoji} a \"{text}\"",
+      "message": "Mensaje"
+    },
+    "firstUp": {
+      "title": "Lo primero",
+      "subtitle": "Los tres chats que más te esperan: primero los que esperan hace más, con los VIP y las preguntas adelante.",
+      "empty": "Nadie espera tu respuesta.",
+      "error": "No se pudieron cargar los chats que te esperan.",
+      "retry": "Reintentar",
+      "waiting": "Esperando {when}",
+      "reason": {
+        "vip": "VIP",
+        "question": "Pregunta",
+        "mine": "Tuyo"
+      },
+      "done": "Hecho",
+      "doneLabel": "Marcar {name} como hecho",
+      "close": "Cerrar chat",
+      "closeLabel": "Cerrar el chat con {name}",
+      "doneToast": "{name} marcado como hecho.",
+      "closed": "Chat con {name} cerrado.",
+      "undo": "Deshacer"
+    },
+    "tone": {
+      "label": "Tono de notificación",
+      "help": "Suena cuando llega un mensaje acá con la pestaña atrás. Solo en este navegador.",
+      "mutedHelp": "Este chat está silenciado: no suena hasta que vuelvas a activar los avisos.",
+      "tones": {
+        "default": "Predeterminado",
+        "chime": "Campanitas",
+        "pop": "Pop",
+        "bell": "Campana",
+        "ping": "Ping",
+        "none": "Ninguno (sin sonido, sin silenciar)"
+      }
+    },
+    "exports": {
+      "title": "Exportaciones programadas",
+      "introLines": "Un CSV de chats, tickets o tareas por mail cada día, semana o mes. Cada persona recibe lo que ve en Lines en el momento en que sale.",
+      "introInbox": "Un CSV de tus chats, o de los mensajes del período, que te llega por mail cada día, semana o mes.",
+      "new": "Nueva exportación",
+      "newTitle": "Nueva exportación programada",
+      "editTitle": "Editar exportación",
+      "empty": "Todavía no hay exportaciones programadas.",
+      "loading": "Cargando exportaciones…",
+      "error": "No se pudieron cargar las exportaciones.",
+      "retry": "Reintentar",
+      "kind": {
+        "chats": "Chats",
+        "tickets": "Tickets",
+        "tasks": "Tareas",
+        "messages": "Mensajes"
+      },
+      "kindMessagesPeriod": "Mensajes del período",
+      "freq": {
+        "daily": "Todos los días",
+        "weekly": "Todas las semanas",
+        "monthly": "Todos los meses"
+      },
+      "summary": {
+        "daily": "todos los días a las {time}",
+        "weekly": "cada {weekday} a las {time}",
+        "monthly": "el día {day} de cada mes a las {time}"
+      },
+      "to": "Para {names}",
+      "toMe": "A tu mail",
+      "formerAdmin": "ex admin",
+      "next": "Próxima: {when}",
+      "last": {
+        "sent": "Último envío {when}, {n, plural, one {# fila} other {# filas}}",
+        "failed": "La última ({when}) no se pudo mandar",
+        "no_recipients": "La última ({when}) no tenía a quién ir"
+      },
+      "send": "Mandar ahora",
+      "sending": "Mandando…",
+      "sent": "Exportación enviada",
+      "edit": "Editar",
+      "delete": "Borrar",
+      "deleteTitle": "¿Borrar esta exportación?",
+      "deleteBody": "Deja de llegar por mail. El CSV se puede seguir bajando desde acá.",
+      "deleted": "Exportación borrada",
+      "saved": "Exportación guardada",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "what": "Qué exportar",
+      "often": "Cada cuánto",
+      "weekday": "Día de la semana",
+      "day": "Día del mes",
+      "time": "Hora",
+      "timezone": "Las horas son de {tz}.",
+      "recipients": "Mandar a",
+      "recipientsHelp": "Admins del workspace. Si alguien deja de ser admin, deja de recibirla.",
+      "inboxTo": "Llega al mail de tu cuenta.",
+      "download": "Descargar ahora",
+      "downloadHelpLines": "El mismo CSV, en el momento, con lo que ves.",
+      "downloadHelpInbox": "El mismo CSV, en el momento.",
+      "downloadKind": "{what} (CSV)",
+      "downloadMessages": "Mensajes, últimos 7 días (CSV)",
+      "email": {
+        "subject": "{app}: exportación de {what}, {often}",
+        "heading": "{app}: {what}",
+        "intro": "Te adjuntamos el CSV de {what} de {app}. Esta exportación sale {often}.",
+        "rows": "Tiene {n, plural, one {# fila} other {# filas}}.",
+        "empty": "Esta vez no había nada para exportar: el archivo solo tiene la fila de encabezados.",
+        "manage": "Cambiá o apagá esta exportación en los ajustes de {app}",
+        "what": {
+          "chats": "chats",
+          "tickets": "tickets",
+          "tasks": "tareas",
+          "messages": "mensajes"
+        },
+        "often": {
+          "daily": "todos los días",
+          "weekly": "todas las semanas",
+          "monthly": "todos los meses"
+        }
+      }
+    },
+    "deleteMessage": {
+      "action": "Borrar",
+      "title": "¿Borrar el mensaje?",
+      "forMe": "Borrar para mí",
+      "forEveryone": "Borrar para todos",
+      "cancel": "Cancelar"
+    },
+    "availability": {
+      "menu": "Compartir disponibilidad",
+      "title": "Compartir disponibilidad",
+      "prev": "Días anteriores",
+      "next": "Días siguientes",
+      "days": "Días",
+      "slots": "Horarios libres",
+      "picked": "{n, plural, one {# horario elegido} other {# horarios elegidos}}",
+      "wholeDay": "Elegir el día entero",
+      "clearDay": "Quitar este día",
+      "empty": "No hay horarios libres entre {from} y {to} este día.",
+      "error": "No se pudo leer tu calendario.",
+      "retry": "Reintentar",
+      "incomplete": "Un calendario conectado no respondió a tiempo: puede faltar algo ocupado.",
+      "noCalendar": "No hay calendario conectado en Cal: solo tus reservas de Cal cuentan como ocupado.",
+      "connect": "Conectar un calendario",
+      "preview": "Va al mensaje",
+      "hint": "Elegí los horarios que te quedan bien. Lo ocupado en tus calendarios no aparece.",
+      "intro": "Estos horarios me quedan bien ({zone}):",
+      "localTime": "mi hora local",
+      "insert": "Insertar",
+      "cancel": "Cancelar"
+    },
+    "groupName": {"edit": "Cambiar el nombre del grupo", "field": "Nombre del grupo", "save": "Guardar", "cancel": "Cancelar", "saved": "Cambiaste el nombre del grupo"},
+    "shortcuts": {
+      "title": "Los mismos de WhatsApp Web",
+      "nextChat": "Chat siguiente",
+      "prevChat": "Chat anterior",
+      "search": "Buscar chats",
+      "searchChat": "Buscar en el chat",
+      "newChat": "Chat nuevo",
+      "unread": "Marcar como leído o no leído",
+      "pin": "Fijar o desfijar",
+      "archive": "Archivar o desarchivar",
+      "mute": "Silenciar o quitar silencio",
+      "editLast": "Editar tu último mensaje (con el campo del mensaje vacío)",
+      "sendDone": "Enviar y cerrar el chat",
+      "sendDoneInbox": "Enviar y marcar el chat como hecho",
+      "mac": "En Mac, Ctrl+Option o Cmd+Ctrl."
+    },
     "readMore": "Leer más",
     "clearSearch": "Borrar búsqueda",
     "leftGroupBar": "No podés enviar mensajes a este grupo porque ya no sos miembro.",
@@ -1818,6 +2142,11 @@
       "partial": "Mensaje reportado. {error}",
       "reported": "Reportado"
     },
+    "viewers": {
+      "replying": "{names} {count, plural, one {está} other {están}} respondiendo",
+      "viewing": "{names} también {count, plural, one {tiene} other {tienen}} este chat abierto",
+      "more": "{n} más"
+    },
     "chatSearch": {
       "open": "Buscar mensajes",
       "shortcut": "Ctrl+Mayús+F",
@@ -1833,7 +2162,12 @@
       "countMore": "{n} mensajes o más",
       "more": "Ver resultados anteriores",
       "you": "Vos",
-      "note": "Nota"
+      "note": "Nota",
+      "dateOpen": "Ir a una fecha",
+      "dateLabel": "Fecha",
+      "dateGo": "Ir",
+      "dateNone": "No hay mensajes ese día.",
+      "dateError": "No se pudo ir a esa fecha. Probá de nuevo."
     },
     "info": {"title": "Info del mensaje", "close": "Cerrar", "readBy": "Leído por", "deliveredTo": "Entregado a", "playedBy": "Escuchado por", "read": "Leído", "delivered": "Entregado", "played": "Escuchado", "sent": "Enviado", "by": "Enviado por", "notYet": "Todavía no", "noTime": "Sin hora informada", "more": "{count} más", "less": "Ver menos", "nobody": "Todavía no se entregó a nadie.", "unavailable": "Esta línea todavía no informa quién recibió o leyó los mensajes del grupo.", "loading": "Cargando la info del mensaje", "error": "No se pudo cargar la info del mensaje.", "retry": "Reintentar", "today": "Hoy", "yesterday": "Ayer", "at": "{day}, {time}"},
     "events": {"someone": "Alguien", "createdMe": "Creaste el grupo «{subject}»", "created": "{by} creó el grupo «{subject}»", "createdUnknown": "Se creó el grupo «{subject}»", "createdMeNoName": "Creaste este grupo", "createdNoName": "{by} creó este grupo", "createdUnknownNoName": "Se creó este grupo", "addedYou": "{by} te agregó", "addedYouUnknown": "Te agregaron", "addedMe": "Agregaste a {who}", "added": "{by} agregó a {who}", "addedUnknown": "Se agregó a {who}", "removedYou": "{by} te sacó", "removedYouUnknown": "Te sacaron del grupo", "removedMe": "Sacaste a {who}", "removed": "{by} sacó a {who}", "removedUnknown": "Sacaron a {who}", "leftMe": "Saliste", "left": "{who} salió", "joinedMe": "Te uniste con el link de invitación", "joined": "{who} se unió con el link de invitación", "promotedYou": "Ahora sos admin", "promoted": "{who} ahora es admin", "demotedYou": "Ya no sos admin", "demoted": "{who} ya no es admin", "subjectMe": "Cambiaste el nombre del grupo a «{subject}»", "subject": "{by} cambió el nombre del grupo a «{subject}»", "subjectUnknown": "El grupo ahora se llama «{subject}»", "descriptionMe": "Cambiaste la descripción del grupo", "description": "{by} cambió la descripción del grupo", "descriptionUnknown": "Cambió la descripción del grupo", "iconMe": "Cambiaste la foto del grupo", "icon": "{by} cambió la foto del grupo", "iconUnknown": "Cambió la foto del grupo", "announceOnMe": "Cambiaste los ajustes del grupo para que solo los admins puedan mandar mensajes", "announceOn": "{by} cambió los ajustes del grupo para que solo los admins puedan mandar mensajes", "announceOnUnknown": "Ahora solo los admins pueden mandar mensajes a este grupo", "announceOffMe": "Cambiaste los ajustes del grupo para que todos puedan mandar mensajes", "announceOff": "{by} cambió los ajustes del grupo para que todos puedan mandar mensajes", "announceOffUnknown": "Ahora todos pueden mandar mensajes a este grupo", "lockedOnMe": "Cambiaste los ajustes del grupo para que solo los admins puedan editar la info del grupo", "lockedOn": "{by} cambió los ajustes del grupo para que solo los admins puedan editar la info del grupo", "lockedOnUnknown": "Ahora solo los admins pueden editar la info del grupo", "lockedOffMe": "Cambiaste los ajustes del grupo para que todos puedan editar la info del grupo", "lockedOff": "{by} cambió los ajustes del grupo para que todos puedan editar la info del grupo", "lockedOffUnknown": "Ahora todos pueden editar la info del grupo", "ephemeralOnMe": "Activaste los mensajes temporales. Los mensajes nuevos van a desaparecer de este chat {span, select, day {24 horas después de enviarse} week {7 días después de enviarse} quarter {90 días después de enviarse} other {después del tiempo elegido}}.", "ephemeralOn": "{by} activó los mensajes temporales. Los mensajes nuevos van a desaparecer de este chat {span, select, day {24 horas después de enviarse} week {7 días después de enviarse} quarter {90 días después de enviarse} other {después del tiempo elegido}}.", "ephemeralOnUnknown": "Se activaron los mensajes temporales. Los mensajes nuevos van a desaparecer de este chat {span, select, day {24 horas después de enviarse} week {7 días después de enviarse} quarter {90 días después de enviarse} other {después del tiempo elegido}}.", "ephemeralOffMe": "Desactivaste los mensajes temporales.", "ephemeralOff": "{by} desactivó los mensajes temporales.", "ephemeralOffUnknown": "Se desactivaron los mensajes temporales."},
@@ -1873,13 +2207,28 @@
     "unmuted": "Avisos activados",
     "mute": "Silenciar avisos",
     "unmute": "Activar avisos",
+    "mutedUntil": "Silenciado hasta {when}",
+    "pinDialog": {"title": "Elegí cuánto dura el mensaje fijado", "body": "Queda arriba del chat hasta entonces. Lo podés dejar de fijar cuando quieras.", "86400": "24 horas", "604800": "7 días", "2592000": "30 días", "action": "Fijar"},
+    "muteDialog": {
+      "title": "Silenciar avisos",
+      "body": "Este chat no manda avisos hasta entonces. Nadie en el chat ve que está silenciado.",
+      "8h": "8 horas",
+      "week": "1 semana",
+      "always": "Siempre",
+      "action": "Silenciar",
+      "done8h": "Silenciado por 8 horas",
+      "doneWeek": "Silenciado por 1 semana",
+      "doneAlways": "Silenciado"
+    },
     "createTicket": "Crear ticket",
     "someone": "Alguien",
+    "clickGroupInfo": "tocá acá para ver la info del grupo",
     "you": "Vos",
     "whatsappContact": "Contacto de WhatsApp",
     "openInfo": "Info de {name}",
     "loadOlder": "Cargar mensajes anteriores",
     "toEnd": "Ir al último mensaje",
+    "toMention": "{n, plural, one {Ir a la mención sin leer} other {Ir a la próxima de # menciones sin leer}}",
     "composeAs": "Escribir como",
     "typeMessage": "Escribí un mensaje",
     "recording": "Grabando nota de voz",
@@ -1918,6 +2267,26 @@
     "importStatus": "Importación: {status}",
     "viewOnce": "Mensaje de ver una vez. Abrilo en el teléfono.",
     "liveLocation": "Ubicación en tiempo real",
+    "eventCanceled": "Cancelado",
+    "eventJoinCall": "Unirse a la llamada",
+    "eventAddToCalendar": "Agregar al calendario",
+    "eventGoing": "{n, plural, one {# va} other {# van}}",
+    "eventMaybe": "{n} quizás",
+    "eventNotGoing": "{n, plural, one {# no va} other {# no van}}",
+    "eventRsvpsShow": "Ver quién va",
+    "eventRsvpsHide": "Ocultar",
+    "eventRsvpsTitle": "Quién va",
+    "eventAnswerGoing": "Voy",
+    "eventAnswerMaybe": "Quizás",
+    "eventAnswerNotGoing": "No voy",
+    "eventRespondLabel": "Tu respuesta",
+    "eventRespondFromPhone": "Respondé desde el teléfono: esta línea no puede responder eventos desde acá.",
+    "eventRespondFromPhoneAccount": "Respondé desde el teléfono: este WhatsApp no puede responder eventos desde acá.",
+    "eventEdit": "Editar evento",
+    "eventEditFromPhone": "Cambialo desde el teléfono: esta línea no puede cambiar eventos desde acá.",
+    "eventEditFromPhoneAccount": "Cambialo desde el teléfono: este WhatsApp no puede cambiar eventos desde acá.",
+    "eventEdited": "Evento actualizado",
+    "eventCanceledDone": "Evento cancelado",
     "retry": "Reintentar envío",
     "unsent": "Un mensaje para {name} no se envió. Abrí el chat para reintentar.",
     "deleteQueued": "Borrar antes de que salga",
@@ -1967,6 +2336,9 @@
     "sendFiles": "{n, plural, one {Mandar # archivo} other {Mandar # archivos}}",
     "importNothingNew": "Ya estaba todo importado ({chats, plural, one {# chat} other {# chats}}).",
     "online": "en línea",
+    "lastSeenToday": "últ. vez hoy a las {time}",
+    "lastSeenYesterday": "últ. vez ayer a las {time}",
+    "lastSeenOn": "últ. vez el {date} a las {time}",
     "typing": "escribiendo…",
     "typingBy": "{name} está escribiendo…",
     "recordingAudio": "grabando audio…",
@@ -2002,7 +2374,10 @@
     "deletedNote": "Los chats eliminados de Lines guardan su historial. Recuperar devuelve uno a la lista; un mensaje nuevo también lo trae de vuelta. Un admin puede borrarlo del todo desde su info.",
     "restoreChat": "Recuperar chat",
     "chatRestored": "Chat recuperado",
-    "lineDropped": "{name} perdió la conexión con WhatsApp. Los mensajes nuevos no llegan hasta que la reconectes.",
+    "lineDropped": "{name} se desconectó. Reconectala para recibir mensajes.",
+    "lineDelayed": "{name} está recibiendo los mensajes con demora: llegan de a tandas, hasta una hora tarde. Reconectarla sola no alcanzó. Desconectala y volvé a vincularla con el QR.",
+    "relinkDelayed": "Volver a vincular",
+    "lineDelayedHere": "Esta línea está recibiendo los mensajes con demora: llegan de a tandas, hasta una hora tarde, y reconectarla sola no alcanzó. Desconectala y volvé a vincularla con el QR.",
     "archiveBroken": "El archivado de WhatsApp no se está sincronizando en esta línea: lo que archivás acá no llega al teléfono y lo que archivás en el teléfono no aparece acá. Desconectá la línea y volvé a vincularla para arreglarlo.",
     "line": "Tu línea",
     "rescan": "Escanear el QR de nuevo",
@@ -2010,9 +2385,12 @@
     "openNewWindow": "Abrir en otra ventana",
     "contactInfo": "Info del contacto",
     "copyPhone": "Copiar número",
+    "phoneChat": "Chatear con {phone}",
     "phoneCopied": "Número copiado",
     "groupInfo": "Info del grupo",
     "exportChat": "Exportar chat",
+    "copyChatLink": "Copiar link al chat",
+    "chatLinkCopied": "Link al chat copiado",
     "selectMessages": "Seleccionar mensajes",
     "stickers": {
       "tab": "Stickers",
@@ -2164,6 +2542,20 @@
         "groupMentions": "{n, plural, one {mención en un grupo} other {menciones en grupos}}"
       },
       "emailOn": "Te llega por email cada mañana. Cambiar",
+      "clear": "Nada te espera por ahora.",
+      "digest": {
+        "run": "Resumir con IA {n, plural, one {el chat de hoy} other {los # chats de hoy}}",
+        "show": "Ver el resumen del día",
+        "title": "Resumen del día",
+        "hide": "Ocultar",
+        "working": "Leyendo los chats de hoy…",
+        "noMessages": "Hoy todavía no hay mensajes en tus chats.",
+        "partial": "Con los {n} chats de actividad más reciente, de {total} de hoy.",
+        "pending": "Pendiente: {text}",
+        "privacy": "Hecho con IA solo con los mensajes de hoy que ves. No se guarda nada.",
+        "again": "Resumir de nuevo",
+        "retry": "Probar de nuevo"
+      },
       "emailOff": "Recibirlo por email cada mañana",
       "email": {
         "subject": "Tu día en zerosoft",
@@ -2314,7 +2706,8 @@
         "kindLabel": "Crear como",
         "kind": {
           "task": "Tarea",
-          "ticket": "Ticket"
+          "ticket": "Ticket",
+          "issue": "Issue de Track"
         },
         "priorityLabel": "Prioridad",
         "priority": {
@@ -2327,10 +2720,19 @@
         "dismiss": "Descartar",
         "createdTask": "Tarea creada:",
         "createdTicket": "Ticket creado:",
+        "createdIssue": "Issue creado:",
         "createError": "No se pudo crear. Probá de nuevo.",
-        "whereLines": "No se crea nada hasta que tocás Crear. Las tareas van a la pestaña Tareas de este chat y a CRM › Tareas; los tickets, a Tickets.",
-        "whereInbox": "No se crea nada hasta que tocás Crear. Las tareas van a CRM › Tareas, a tu nombre; las ve quien pueda ver tus tareas del CRM.",
-        "crmOff": "La app CRM está apagada para vos: estas no se pueden crear como tareas acá."
+        "whereLines": "No se crea nada hasta que tocás Crear. Las tareas van a la pestaña Tareas de este chat y a CRM › Tareas; los tickets, a Tickets; los issues, al team de Track que elijas, con un link a este chat.",
+        "whereInbox": "No se crea nada hasta que tocás Crear. Las tareas van a CRM › Tareas, a tu nombre; las ve quien pueda ver tus tareas del CRM. Los issues van al team de Track que elijas, con un link a este chat.",
+        "crmOff": "La app CRM está apagada para vos: estas no se pueden crear como tareas acá.",
+        "issueStill": "Igual podés crearlos como issues de Track.",
+        "issueFrom": "Desde un chat de WhatsApp:",
+        "issueChatLink": "abrir el chat",
+        "teamLabel": "Team de Track",
+        "teamsLoading": "Cargando los teams de Track…",
+        "teamsError": "No se pudieron cargar tus teams de Track.",
+        "retry": "Probar de nuevo",
+        "noTeams": "No tenés un team de Track donde crear issues. Creá uno en Track primero."
       }
     },
     "contactSheet": {
@@ -2442,7 +2844,15 @@
       "error": "No se pudo cargar quién reaccionó.",
       "retry": "Reintentar",
       "more": "Más emojis"
-    }
+    },
+    "lineElsewhere": "{name} está conectada en {workspace}, así que los mensajes llegan allá.",
+    "lineElsewhereHidden": "{name} está conectada en otro workspace, así que los mensajes llegan allá.",
+    "personalWorkspace": "Personal",
+    "moveHere": "Traerla acá",
+    "lineOptions": "Ver opciones",
+    "moveTitle": "¿Traer {name} acá?",
+    "moveBody": "La línea de {workspace} se borra, con sus chats de ahí, y los mensajes nuevos llegan a este workspace. Las conversaciones vuelven acá desde WhatsApp. Las notas, etiquetas y asignaciones hechas en {workspace} no se mueven.",
+    "moved": "{name} quedó conectada acá"
   },
   "swipe": {
     "read": "Leído",
@@ -2462,6 +2872,8 @@
   "lines": {
     "selectorLabel": "Línea",
     "all": "Todas las líneas",
+    "unnamedLine": "Línea nueva",
+    "notConnected": "Sin conectar",
     "accessGroupNote": "Esta línea está en el grupo {group}: las personas y los equipos que tienen ese grupo también la ven.",
     "groupLines": "{n, plural, one {# línea} other {# líneas}}",
     "allChats": "Todos los chats",
@@ -2529,9 +2941,8 @@
     "filterOwner": "Filtrar por dueño",
     "allOwners": "Todos los dueños",
     "branch": {
-      "branchEmpty": "Todavía no tenés carpetas. Las que crees las ves solo vos.",
+      "mineTip": "Solo vos ves tus carpetas.",
       "newTeam": "Carpeta del equipo nueva",
-      "teamEmpty": "Todavía no hay carpetas del equipo. Las que crees acá las ve todo el workspace.",
       "teamLabel": "Carpetas del equipo",
       "mineLabel": "Mis carpetas",
       "new": "Carpeta nueva",
@@ -2551,7 +2962,19 @@
         "delete": "Borrar"
       }
     },
-    "ownerFixed": "Sos el dueño de esta línea. Solo un admin la puede pasar a otra persona."
+    "ownerFixed": "Sos el dueño de esta línea. Solo un admin la puede pasar a otra persona.",
+    "scopePersonal": "Tu espacio personal: ves las líneas que agregaste acá. Las de un workspace se ven en ese workspace.",
+    "scopeSolo": "Ves todas las líneas que se agregaron acá.",
+    "strandedPersonal": "{count, plural, one {Tenés # línea en tu espacio personal, que ahora está oculto. Tu equipo no la ve acá.} other {Tenés # líneas en tu espacio personal, que ahora está oculto. Tu equipo no las ve acá.}}",
+    "scopeAdmin": "Ves todas las líneas de {workspace}, como admin.",
+    "scopeThisWorkspace": "este workspace",
+    "scopeMember": "Ves las líneas abiertas a todo {workspace}, las tuyas y las que te compartieron.",
+    "bulkOwnerCount": "{count, plural, one {# línea no tiene dueño.} other {# líneas no tienen dueño.}}",
+    "bulkOwnerPick": "Dueño para las líneas sin dueño",
+    "bulkOwnerChoose": "Elegir persona",
+    "bulkOwnerApply": "{count, plural, one {Asignar dueño a # línea} other {Asignar dueño a # líneas}}",
+    "bulkOwnerSaving": "Asignando…",
+    "bulkOwnerSaved": "{count, plural, one {{name} ahora es dueño de # línea} other {{name} ahora es dueño de # líneas}}"
   },
   "lineGroups": {
     "title": "Grupos de líneas",
@@ -2913,6 +3336,12 @@
     }
   },
   "slash": {
+    "catalog": {"name": "catálogo", "desc": "Mandar un producto del catálogo", "keys": "productos producto precio tienda"},
+    "availability": {
+      "name": "disponibilidad",
+      "desc": "Compartir los horarios en que estás libre",
+      "keys": "calendario libre horarios reunión agenda"
+    },
     "assign": {
       "name": "asignar",
       "desc": "Asignar este chat a alguien",
@@ -3121,6 +3550,7 @@
     "until": "Pospuesto hasta {when}"
   },
   "migrate": {
+    "changes": {"titlePreview": "Lo que cambiaría:", "titleDone": "Lo que cambió:", "row": "Fila", "chat": "Chat", "what": "Cambios", "more": "y {n} más", "labels": "Etiquetas: {names}", "property": "{name}: {value}", "assignee": "Asignado a {name}", "name": "Nombre: {name}", "moreRows": "{n, plural, one {# fila más con cambios} other {# filas más con cambios}}.", "unchanged": "{n, plural, one {# fila ya coincide con sus chats y no cambia nada} other {# filas ya coinciden con sus chats y no cambian nada}}."},
     "intro": "Traé tu trabajo de Periskope a Lines. Los mensajes vienen de WhatsApp al conectar cada línea por QR; esta importación suma lo que Periskope guarda encima de ellos.",
     "csvTitle": "Importar archivos CSV",
     "history": {"title": "Traer el historial de mensajes", "intro": "Trae todos los mensajes de tus chats y grupos de Periskope, desde el primero. Corre en segundo plano: podés cerrar esta pantalla y sigue solo. Si se corta, retoma donde quedó. Lo que ya llegó por WhatsApp no se duplica.", "what": "Trae texto, archivos, fotos, audios, respuestas citadas, reacciones, quién escribió y la fecha original, más las notas privadas de cada chat.", "private": "Los archivos se guardan en tu almacenamiento privado de Lines. Nunca queda un link público. La clave se guarda cifrada y se borra al terminar o al cancelar.", "limits": "Solo entran los chats de las líneas que ya conectaste en Lines (el teléfono de la línea tiene que ser el mismo que en Periskope). Los mensajes borrados para todos entran marcados como borrados. Si Periskope tiene los archivos con acceso privado y la clave no alcanza para bajarlos, el mensaje entra sin el archivo.", "keyHelp": "Se guarda cifrada solo mientras corre la importación.", "media": "Traer también los archivos (fotos, audios, videos, documentos)", "start": "Traer historial", "resume": "Retomar", "cancel": "Cancelar", "progress": "Avance del historial", "state": {"queued": "En cola", "running": "Importando historial", "done": "Historial importado", "error": "Se cortó", "cancelled": "Cancelado (lo importado queda)"}, "chats": "Chats: {done} de {total} ({skipped} sin línea en Lines)", "messages": "Mensajes: {n} nuevos, {dup} ya estaban", "files": "Archivos: {saved} guardados, {failed} sin archivo", "extras": "Reacciones: {reactions}. Notas privadas: {notes}."},
@@ -3131,13 +3561,13 @@
     "kind": "Qué tiene el archivo",
     "kinds": {
       "chats": "Chats (etiquetas, asignado, propiedades)",
-      "contacts": "Contactos (nombres y etiquetas)",
+      "contacts": "Contactos o cualquier lista con teléfonos (etiquetas, asignado, propiedades)",
       "labels": "Etiquetas",
       "quick_replies": "Respuestas rápidas"
     },
     "columns": {
       "chats": "Columnas: Chat ID (obligatoria), Chat Name, Chat Type, Org Phone, Labels, Assigned To (email) y una columna por propiedad propia con su nombre.",
-      "contacts": "Columnas: Phone (obligatoria), Name, Labels. Se aplica a los chats 1:1 con ese teléfono.",
+      "contacts": "Columnas: Phone (obligatoria; también WhatsApp, Celular o Teléfono), Name, Labels, Assigned To (email) y una columna por propiedad con su nombre. Se aplica a los chats 1:1 con ese teléfono, así que sirve cualquier planilla con los teléfonos de tus clientes.",
       "labels": "Columnas: Name (obligatoria), Color (nombre o hex).",
       "quick_replies": "Columnas: Command (obligatoria, como /hola), Message (obligatoria)."
     },
@@ -3148,7 +3578,8 @@
     "import": "Importar",
     "previewResult": "Se aplicarían {applied} de {rows} filas.",
     "done": "Importado: {applied} de {rows} filas.",
-    "created": "Etiquetas nuevas: {labels}. Respuestas rápidas nuevas: {replies}.",
+    "createdLabels": "Etiquetas nuevas: {labels}.",
+    "createdReplies": "Respuestas rápidas nuevas: {replies}.",
     "ignored": "Columnas sin usar: {cols}.",
     "issueLine": "Fila {line}: {reason}",
     "issues": {
@@ -3213,5 +3644,30 @@
     "stageNamePlaceholder": "Por ejemplo: Onboarding",
     "stageColor": "Color",
     "mineHelp": "Solo vos ves tus etapas y dónde pusiste cada chat."
+  },
+  "events": {
+    "button": "Evento",
+    "title": "Evento nuevo",
+    "send": "Enviar",
+    "name": "Nombre del evento",
+    "namePlaceholder": "Reunión semanal",
+    "description": "Descripción (opcional)",
+    "start": "Empieza",
+    "startDate": "Fecha de inicio",
+    "startTime": "Hora de inicio",
+    "withEnd": "Agregar hora de fin",
+    "end": "Termina",
+    "endDate": "Fecha de fin",
+    "endTime": "Hora de fin",
+    "place": "Ubicación (opcional)",
+    "placePlaceholder": "Dirección o lugar",
+    "hint": "Las horas son las de tu zona horaria. En WhatsApp, cada persona las ve en la suya.",
+    "editTitle": "Editar evento",
+    "save": "Guardar",
+    "cancelEvent": "Cancelar evento",
+    "cancelConfirm": "¿Cancelar este evento? Todos en el chat lo van a ver cancelado y no se puede deshacer.",
+    "keepEvent": "No cancelar",
+    "editHint": "Las horas son las de tu zona. Todos en el chat ven el cambio en WhatsApp.",
+    "unsupported": "Esta línea no puede mandar eventos. Hace falta una línea vinculada con QR."
   }
 }

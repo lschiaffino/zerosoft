@@ -19,11 +19,12 @@
 import { personChatReader, redactChatTasks } from './crm-chat-privacy';
 import { getDb, type CrmActivityRow, type CrmCompanyRow, type CrmContactRow } from './db';
 import { createActivity, createContact } from './crm';
-import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
+import { catchEmailTaken, ContactEmailTakenError, contactsByEmails } from './crm-contact-email';
 import { BODY_TEXT_MAX, dbNow, emailVisibleSql, newTrackingToken, pixelUrl, threadHasHiddenEmail } from './crm-email';
 import { parseAddressList } from './gmail';
-import { activityScopeSql, canSeeOwner, scopeAnd, type OwnerScope } from './crm-visibility';
+import { activityScopeSql, canSeeDeal, canSeeOwner, ownerScopeSql, scopeAnd, type OwnerScope } from './crm-visibility';
 import { emitEvent } from './events';
+import { getNeverLogFor, neverLogFilter } from './crm-email-never-log';
 
 export interface ExtensionActor {
   workspaceId: string;
@@ -72,23 +73,12 @@ export function extensionGmailId(messageId: string): string {
   return isGmailMessageId(clean) ? clean.toLowerCase() : `ext:${clean}`;
 }
 
-/** Contactos visibles del workspace por email (minúsculas), el más viejo primero. */
-async function visibleContactsByEmail(actor: ExtensionActor, emails: string[]): Promise<Map<string, CrmContactRow>> {
-  const out = new Map<string, CrmContactRow>();
-  if (!emails.length) return out;
-  const scope = scopeAnd('c', actor.scope);
-  const rows = (await getDb()
-    .prepare(
-      `SELECT c.* FROM crm_contacts c
-       WHERE c.user_id = ? AND lower(trim(c.email)) IN (${emails.map(() => '?').join(',')})${scope.sql}
-       ORDER BY c.created_at ASC`,
-    )
-    .all(actor.workspaceId, ...emails, ...scope.args)) as CrmContactRow[];
-  for (const r of rows) {
-    const key = r.email.trim().toLowerCase();
-    if (!out.has(key)) out.set(key, r);
-  }
-  return out;
+/**
+ * Contactos visibles del workspace por email (minúsculas), principal o
+ * adicional; el que lo tiene de principal y el más viejo primero.
+ */
+export async function visibleContactsByEmail(actor: ExtensionActor, emails: string[]): Promise<Map<string, CrmContactRow>> {
+  return contactsByEmails(actor.workspaceId, emails, { scope: ownerScopeSql('c', actor.scope) });
 }
 
 export async function extensionSidebar(actor: ExtensionActor, email: string): Promise<SidebarResult> {
@@ -104,7 +94,7 @@ export async function extensionSidebar(actor: ExtensionActor, email: string): Pr
     : null;
   const deals = (await db
     .prepare(
-      `SELECT d.id, d.name, d.amount, d.currency, d.closed_at, d.owner_id, d.user_id, s.name AS stage_name
+      `SELECT d.id, d.name, d.amount, d.currency, d.closed_at, d.owner_id, d.user_id, d.pipeline_id, s.name AS stage_name
        FROM crm_deals d
        JOIN crm_deal_contacts dc ON dc.deal_id = d.id
        LEFT JOIN crm_stages s ON s.id = d.stage_id
@@ -118,6 +108,7 @@ export async function extensionSidebar(actor: ExtensionActor, email: string): Pr
     currency: string;
     closed_at: string | null;
     owner_id: string | null;
+    pipeline_id: string;
     user_id: string;
     stage_name: string | null;
   }>;
@@ -150,7 +141,7 @@ export async function extensionSidebar(actor: ExtensionActor, email: string): Pr
         ? { id: company.id, name: company.name, domain: company.domain ?? '', url: `/app/crm/companies/${company.id}` }
         : null,
     deals: deals
-      .filter((d) => canSeeOwner(actor.scope, d.owner_id, d.user_id))
+      .filter((d) => canSeeDeal(actor.scope, d, d.user_id))
       .map((d) => ({
         id: d.id,
         name: d.name,
@@ -181,13 +172,13 @@ async function canSeeEmail(actor: ExtensionActor, emailId: string): Promise<bool
  * uno sin emails que quien registra no ve (threadHasHiddenEmail, la misma
  * regla que responder en un thread). Si no, el email va a un thread propio.
  */
-async function usableThreadId(actor: ExtensionActor, raw: string | undefined): Promise<string | null> {
+export async function usableThreadId(actor: ExtensionActor, raw: string | undefined): Promise<string | null> {
   const threadId = (raw ?? '').trim().slice(0, 200);
   if (!threadId) return null;
   return (await threadHasHiddenEmail(actor.workspaceId, threadId, actor.scope, actor.personId)) ? null : threadId;
 }
 
-async function personEmail(personId: string): Promise<string> {
+export async function personEmail(personId: string): Promise<string> {
   const row = (await getDb().prepare('SELECT email FROM users WHERE id = ?').get(personId)) as { email: string } | undefined;
   return row?.email ?? '';
 }
@@ -205,7 +196,7 @@ export interface LogEmailInput {
 
 export type LogEmailResult =
   | { ok: true; emailId: string; contactIds: string[]; duplicate: boolean }
-  | { ok: false; error: 'no_contact' };
+  | { ok: false; error: 'no_contact' | 'never_log' };
 
 /** Fecha ISO válida y no futura → formato de la base; si no, ahora. */
 function sentAtDb(raw: string | null | undefined, now: Date): string {
@@ -227,7 +218,11 @@ export async function logExtensionEmail(actor: ExtensionActor, input: LogEmailIn
   const to = parseAddressList(input.to ?? '');
   const cc = parseAddressList(input.cc ?? '');
   const outbound = Boolean(mine) && from[0] === mine;
-  const participants = [...new Set([...from, ...to, ...cc])].filter((e) => e !== mine);
+  const participants = neverLogFilter(
+    { from: from[0], outbound, participants: [...new Set([...from, ...to, ...cc])].filter((e) => e !== mine) },
+    await getNeverLogFor(actor.workspaceId, actor.personId),
+  );
+  if (!participants) return { ok: false, error: 'never_log' };
   const contacts = await visibleContactsByEmail(actor, participants);
   if (!contacts.size) return { ok: false, error: 'no_contact' };
   const contactIds = [...new Set([...contacts.values()].map((c) => c.id))];
@@ -298,10 +293,10 @@ export async function logExtensionEmail(actor: ExtensionActor, input: LogEmailIn
 }
 
 /** Actividad "email" para reportes; el timeline la muestra dentro del thread. */
-async function linkActivity(
+export async function linkActivity(
   actor: ExtensionActor,
   emailId: string,
-  a: { subject: string; body: string; outbound: boolean; contactId: string },
+  a: { subject: string; body: string; outbound: boolean; contactId: string; dealId?: string | null },
 ): Promise<void> {
   const activity = await createActivity(actor.workspaceId, {
     type: 'email',
@@ -309,6 +304,7 @@ async function linkActivity(
     body: a.body.slice(0, 5000),
     direction: a.outbound ? 'outbound' : 'inbound',
     contactId: a.contactId,
+    dealId: a.dealId ?? null,
     ownerId: actor.personId,
   }).catch(() => null);
   if (activity) await getDb().prepare('UPDATE crm_emails SET activity_id = ? WHERE id = ?').run(activity.id, emailId);
@@ -324,7 +320,7 @@ export interface TrackEmailInput {
 
 export type TrackEmailResult =
   | { ok: true; emailId: string; pixelUrl: string; contactIds: string[]; createdContact: boolean }
-  | { ok: false; error: 'missing_recipient' | 'no_contact' };
+  | { ok: false; error: 'missing_recipient' | 'no_contact' | 'never_log' };
 
 /**
  * Email que se va a enviar desde Gmail con "Registrar y trackear": se guarda
@@ -335,9 +331,14 @@ export type TrackEmailResult =
 export async function trackExtensionEmail(actor: ExtensionActor, input: TrackEmailInput, now = new Date()): Promise<TrackEmailResult> {
   const db = getDb();
   const mine = (await personEmail(actor.personId)).toLowerCase();
-  const to = parseAddressList(input.to).filter((e) => e !== mine);
-  const cc = parseAddressList(input.cc ?? '').filter((e) => e !== mine);
-  if (!to.length && !cc.length) return { ok: false, error: 'missing_recipient' };
+  const toAll = parseAddressList(input.to).filter((e) => e !== mine);
+  const ccAll = parseAddressList(input.cc ?? '').filter((e) => e !== mine);
+  if (!toAll.length && !ccAll.length) return { ok: false, error: 'missing_recipient' };
+  // Lista "Nunca registrar": esos destinatarios no quedan asociados; si son todos, no se registra.
+  const allowed = neverLogFilter({ from: mine, outbound: true, participants: [...toAll, ...ccAll] }, await getNeverLogFor(actor.workspaceId, actor.personId));
+  if (!allowed) return { ok: false, error: 'never_log' };
+  const to = toAll.filter((e) => allowed.includes(e));
+  const cc = ccAll.filter((e) => allowed.includes(e));
   const contacts = await visibleContactsByEmail(actor, [...new Set([...to, ...cc])]);
   let createdContact = false;
   if (!contacts.size) {

@@ -8,6 +8,7 @@ import { getDb } from './db';
 import { activityScopeSql, type OwnerScope } from './crm-visibility';
 import { maskPrivateRefs } from './crm-record-scope';
 import { dayRangeUtc } from './user-tz';
+import { taskStatusOf, type TaskStatus } from './tasks-shared';
 
 export type QueueScope = 'due' | 'overdue' | 'today' | 'upcoming' | 'all';
 export const QUEUE_SCOPES: readonly QueueScope[] = ['due', 'overdue', 'today', 'upcoming', 'all'];
@@ -21,6 +22,8 @@ export interface QueueTask {
   owner_id: string | null;
   /** Tipo de tarea: '' = to-do, 'call' o 'email'. */
   kind: '' | 'call' | 'email';
+  /** Estado de la tarea abierta (lib/tasks-shared.ts), elegible desde la cola. */
+  status: Exclude<TaskStatus, 'completed'>;
   sequence: { id: string; name: string } | null;
   contact: {
     id: string;
@@ -43,6 +46,7 @@ interface QueueRow {
   due_at: string | null;
   owner_id: string | null;
   task_kind: string | null;
+  task_status: string | null;
   sequence_id: string | null;
   sequence_name: string | null;
   contact_id: string | null;
@@ -127,7 +131,7 @@ export async function listQueueTasks(
   args.push(Math.min(opts.limit ?? 200, 500));
   const rows = (await getDb()
     .prepare(
-      `SELECT a.id, a.subject, a.body, a.due_at, a.owner_id, a.task_kind, a.sequence_id, sq.name AS sequence_name,
+      `SELECT a.id, a.subject, a.body, a.due_at, a.owner_id, a.task_kind, a.task_status, a.sequence_id, sq.name AS sequence_name,
          a.contact_id, c.first_name AS c_first, c.last_name AS c_last, c.email AS c_email, c.phone AS c_phone,
          c.job_title AS c_title, cco.name AS c_company, cco.id AS c_company_id,
          a.company_id, co.name AS co_name, co.domain AS co_domain, co.phone AS co_phone,
@@ -164,6 +168,7 @@ function toQueueTask(r: QueueRow, todayStart: string): QueueTask {
     overdue: !!r.due_at && r.due_at < todayStart,
     owner_id: r.owner_id,
     kind: r.task_kind === 'call' || r.task_kind === 'email' ? r.task_kind : '',
+    status: taskStatusOf({ done: 0, task_status: r.task_status }) as Exclude<TaskStatus, 'completed'>,
     sequence: r.sequence_id ? { id: r.sequence_id, name: r.sequence_name ?? '' } : null,
     contact: r.contact_id
       ? {

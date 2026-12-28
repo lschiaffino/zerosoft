@@ -6,7 +6,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import type { RealtimeMode } from '@/lib/realtime-client';
 import type { BoardData } from '@/lib/fleet/board';
-import type { DeployState } from '@/lib/fleet/types';
+import { matchesQuery, type DeployState } from '@/lib/fleet/types';
 import { Ago, DeployMark, Ext } from './ui';
 import { useBoard } from './useBoard';
 import SyncButton from './SyncButton';
@@ -17,13 +17,14 @@ export default function FleetDeploys({ initial, realtimeMode }: { initial: Board
   const { board, sync, syncing, error } = useBoard(initial, realtimeMode);
   const [state, setState] = useState<DeployState | 'all'>('all');
   const [project, setProject] = useState('');
+  const [q, setQ] = useState('');
   const projects = useMemo(() => [...new Set(board.deploys.map((d) => d.project))].sort(), [board.deploys]);
   const serving = useMemo(() => {
     const m = new Map<string, (typeof board.deploys)[number]>();
     for (const d of board.deploys) if (d.serving && !m.has(d.project)) m.set(d.project, d);
     return [...m.values()].sort((a, b) => a.project.localeCompare(b.project));
   }, [board]);
-  const list = board.deploys.filter((d) => (state === 'all' || d.state === state) && (!project || d.project === project));
+  const list = board.deploys.filter((d) => (state === 'all' || d.state === state) && (!project || d.project === project) && matchesQuery(q, [d.commitMessage, d.project, d.branch, d.creator, d.sha, d.prNumber]));
   const hasVercel = board.connections.some((c) => c.kind === 'vercel');
 
   return (
@@ -57,6 +58,15 @@ export default function FleetDeploys({ initial, realtimeMode }: { initial: Board
                 {t('deploys.latest')} <span className="flt-count">{board.deploys.length}</span>
               </h2>
               <div className="flt-filters">
+                <input
+                  type="search"
+                  className="input flt-search"
+                  placeholder={t('filters.searchDeploys')}
+                  aria-label={t('filters.searchDeploys')}
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  data-testid="fleet-filter-q"
+                />
                 <select className="select" aria-label={t('filters.state')} value={state} onChange={(e) => setState(e.target.value as DeployState | 'all')} data-testid="fleet-filter-state">
                   <option value="all">{t('filters.allStates')}</option>
                   {(['building', 'queued', 'ready', 'error', 'canceled'] as const).map((s) => (

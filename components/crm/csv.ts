@@ -3,10 +3,11 @@
  * Lo usa ImportPanel; no importar desde server code.
  */
 
-export type ImportEntity = 'contacts' | 'companies' | 'deals';
+export type ImportEntity = 'contacts' | 'companies' | 'deals' | 'tickets' | 'activities';
 
 export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
   contacts: [
+    'recordId',
     'fullName',
     'firstName',
     'lastName',
@@ -30,6 +31,7 @@ export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
     'companyDomain',
   ],
   companies: [
+    'recordId',
     'name',
     'domain',
     'industry',
@@ -38,12 +40,19 @@ export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
     'website',
     'city',
     'country',
+    'companyType',
+    'annualRevenue',
+    'streetAddress',
+    'state',
+    'postalCode',
+    'timeZone',
     'lifecycleStage',
     'ownerEmail',
     'parentCompanyName',
     'parentCompanyDomain',
   ],
   deals: [
+    'recordId',
     'name',
     'pipeline',
     'stage',
@@ -61,6 +70,42 @@ export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
     'companyDomain',
     'contactEmail',
   ],
+  // Tickets: nombre, descripción, pipeline y etapa (por nombre), prioridad, fuente, owner, y el
+  // contacto (por email) y la empresa a los que se asocia (lib/crm-import.ts importTickets).
+  tickets: [
+    'recordId',
+    'name',
+    'description',
+    'pipeline',
+    'stage',
+    'priority',
+    'source',
+    'ownerEmail',
+    'contactEmail',
+    'companyName',
+    'companyDomain',
+  ],
+  // Actividades: tipo, asunto, cuerpo, fecha y lo propio de cada tipo, y los registros a los que se asocian
+  // (que ya tienen que existir: lib/crm-import-activities.ts).
+  activities: [
+    'recordId',
+    'activityType',
+    'subject',
+    'body',
+    'activityDate',
+    'taskStatus',
+    'direction',
+    'outcome',
+    'duration',
+    'ownerEmail',
+    'contactRecordId',
+    'contactEmail',
+    'companyRecordId',
+    'companyName',
+    'companyDomain',
+    'dealRecordId',
+    'dealName',
+  ],
 };
 
 /** Prefijo de los campos custom en el mapeo: `custom.<name>`. */
@@ -72,7 +117,7 @@ export function normHeader(h: string): string {
 }
 
 /** Propiedades de fábrica de contacto nuevas (C8): una propia con el mismo nombre gana el auto-mapeo. */
-const NEW_BUILTINS = new Set(['mobilePhone', 'streetAddress', 'state', 'postalCode', 'timeZone', 'linkedinUrl']);
+const NEW_BUILTINS = new Set(['mobilePhone', 'streetAddress', 'state', 'postalCode', 'timeZone', 'linkedinUrl', 'annualRevenue', 'companyType']);
 
 /** Aliases normalizados (lower, sin nada que no sea [a-z0-9]) → campo destino. */
 const ALIASES: Record<string, string> = {
@@ -240,6 +285,17 @@ const ENTITY_ALIASES: Record<ImportEntity, Record<string, string>> = {
     parentcompany: 'parentCompanyName',
     parent: 'parentCompanyName',
     parentdomain: 'parentCompanyDomain',
+    annualrevenue: 'annualRevenue',
+    revenue: 'annualRevenue',
+    facturacion: 'annualRevenue',
+    facturacionanual: 'annualRevenue',
+    ingresosanuales: 'annualRevenue',
+    receita: 'annualRevenue',
+    receitaanual: 'annualRevenue',
+    type: 'companyType',
+    companytype: 'companyType',
+    tipo: 'companyType',
+    tipodeempresa: 'companyType',
   },
   deals: {
     name: 'name',
@@ -281,11 +337,142 @@ const ENTITY_ALIASES: Record<ImportEntity, Record<string, string>> = {
     contactemail: 'contactEmail',
     email: 'contactEmail',
   },
+  tickets: {
+    name: 'name',
+    ticketname: 'name',
+    ticket: 'name',
+    subject: 'name',
+    asunto: 'name',
+    assunto: 'name',
+    title: 'name',
+    description: 'description',
+    ticketdescription: 'description',
+    descripcion: 'description',
+    descricao: 'description',
+    content: 'description',
+    pipeline: 'pipeline',
+    ticketpipeline: 'pipeline',
+    stage: 'stage',
+    ticketstatus: 'stage',
+    status: 'stage',
+    estado: 'stage',
+    pipelinestage: 'stage',
+    etapa: 'stage',
+    priority: 'priority',
+    prioridad: 'priority',
+    prioridade: 'priority',
+    source: 'source',
+    ticketsource: 'source',
+    fuente: 'source',
+    origen: 'source',
+    origem: 'source',
+    owner: 'ownerEmail',
+    owneremail: 'ownerEmail',
+    ticketowner: 'ownerEmail',
+    contact: 'contactEmail',
+    contactemail: 'contactEmail',
+    email: 'contactEmail',
+    company: 'companyName',
+    companyname: 'companyName',
+    empresa: 'companyName',
+    companydomain: 'companyDomain',
+    domain: 'companyDomain',
+  },
+  activities: {
+    activitytype: 'activityType',
+    type: 'activityType',
+    engagementtype: 'activityType',
+    tipo: 'activityType',
+    tipodeactividad: 'activityType',
+    tipodeatividade: 'activityType',
+    subject: 'subject',
+    title: 'subject',
+    asunto: 'subject',
+    assunto: 'subject',
+    titulo: 'subject',
+    calltitle: 'subject',
+    meetingname: 'subject',
+    meetingtitle: 'subject',
+    tasktitle: 'subject',
+    emailsubject: 'subject',
+    body: 'body',
+    note: 'body',
+    notes: 'body',
+    notebody: 'body',
+    nota: 'body',
+    notas: 'body',
+    description: 'body',
+    descripcion: 'body',
+    descricao: 'body',
+    content: 'body',
+    callnotes: 'body',
+    meetingdescription: 'body',
+    emailbody: 'body',
+    date: 'activityDate',
+    activitydate: 'activityDate',
+    fecha: 'activityDate',
+    data: 'activityDate',
+    timestamp: 'activityDate',
+    duedate: 'activityDate',
+    meetingstarttime: 'activityDate',
+    starttime: 'activityDate',
+    status: 'taskStatus',
+    taskstatus: 'taskStatus',
+    estado: 'taskStatus',
+    direction: 'direction',
+    calldirection: 'direction',
+    direccion: 'direction',
+    direcao: 'direction',
+    outcome: 'outcome',
+    calloutcome: 'outcome',
+    meetingoutcome: 'outcome',
+    resultado: 'outcome',
+    duration: 'duration',
+    callduration: 'duration',
+    calldurationhhmmss: 'duration',
+    duracion: 'duration',
+    duracao: 'duration',
+    owner: 'ownerEmail',
+    owneremail: 'ownerEmail',
+    activityassignedto: 'ownerEmail',
+    assignedto: 'ownerEmail',
+    contact: 'contactEmail',
+    contactemail: 'contactEmail',
+    email: 'contactEmail',
+    associatedcontact: 'contactEmail',
+    contacto: 'contactEmail',
+    contato: 'contactEmail',
+    contactid: 'contactRecordId',
+    contactrecordid: 'contactRecordId',
+    associatedcontactid: 'contactRecordId',
+    associatedcontactids: 'contactRecordId',
+    company: 'companyName',
+    companyname: 'companyName',
+    associatedcompany: 'companyName',
+    empresa: 'companyName',
+    companydomain: 'companyDomain',
+    domain: 'companyDomain',
+    companyid: 'companyRecordId',
+    companyrecordid: 'companyRecordId',
+    associatedcompanyid: 'companyRecordId',
+    associatedcompanyids: 'companyRecordId',
+    deal: 'dealName',
+    dealname: 'dealName',
+    associateddeal: 'dealName',
+    negocio: 'dealName',
+    dealid: 'dealRecordId',
+    dealrecordid: 'dealRecordId',
+    associateddealid: 'dealRecordId',
+    associateddealids: 'dealRecordId',
+    activityid: 'recordId',
+  },
 };
 
 export interface MappableCustomField {
   name: string;
   label: string;
+  /** Propiedad de valor único (texto, número, url o teléfono): puede ser la clave del import. */
+  unique?: boolean;
 }
 
 /** Campos destino válidos de una entidad, incluidos sus custom fields. */
@@ -372,6 +559,12 @@ export const HUBSPOT_COLUMNS: Record<ImportEntity, Record<string, string | null>
     lifecyclestage: 'lifecycleStage',
     companyowner: 'ownerEmail',
     websiteurl: 'website',
+    annualrevenue: 'annualRevenue',
+    type: 'companyType',
+    streetaddress: 'streetAddress',
+    stateregion: 'state',
+    postalcode: 'postalCode',
+    timezone: 'timeZone',
     parentcompany: 'parentCompanyName',
     createdate: null,
   },
@@ -394,6 +587,51 @@ export const HUBSPOT_COLUMNS: Record<ImportEntity, Record<string, string | null>
     closedwonreason: 'wonReason',
     createdate: null,
   },
+  // Export de tickets de HubSpot: "Ticket status" es la etapa del pipeline.
+  tickets: {
+    ticketid: null,
+    recordid: null,
+    ticketname: 'name',
+    ticketdescription: 'description',
+    ticketstatus: 'stage',
+    pipeline: 'pipeline',
+    priority: 'priority',
+    source: 'source',
+    ticketowner: 'ownerEmail',
+    associatedcontact: 'contactEmail',
+    associatedcompany: 'companyName',
+    createdate: null,
+    closedate: null,
+  },
+  // Exports de notas, llamadas, reuniones, tareas y emails de HubSpot (sus ids no son los nuestros).
+  activities: {
+    recordid: null,
+    activityid: null,
+    activitytype: 'activityType',
+    activitydate: 'activityDate',
+    notebody: 'body',
+    calltitle: 'subject',
+    callnotes: 'body',
+    calldirection: 'direction',
+    calloutcome: 'outcome',
+    calldurationhhmmss: 'duration',
+    callduration: 'duration',
+    meetingname: 'subject',
+    meetingdescription: 'body',
+    meetingstarttime: 'activityDate',
+    meetingoutcome: 'outcome',
+    tasktitle: 'subject',
+    tasknotes: 'body',
+    duedate: 'activityDate',
+    taskstatus: 'taskStatus',
+    emailsubject: 'subject',
+    emailbody: 'body',
+    activityassignedto: 'ownerEmail',
+    associatedcontact: 'contactEmail',
+    associatedcompany: 'companyName',
+    associateddeal: 'dealName',
+    createdate: null,
+  },
 };
 
 /**
@@ -404,7 +642,7 @@ export const CSV_PRESETS = ['hubspot', 'salesforce', 'zoho', 'pipedrive', 'attio
 export type CsvPreset = (typeof CSV_PRESETS)[number];
 
 /** Salesforce y Zoho exportan casi las mismas columnas (Account = empresa, Opportunity/Deal = deal). */
-const SALESFORCE_COLUMNS: Record<ImportEntity, Record<string, string | null>> = {
+const SALESFORCE_COLUMNS: Partial<Record<ImportEntity, Record<string, string | null>>> = {
   contacts: {
     contactid: null,
     leadid: null,
@@ -444,6 +682,14 @@ const SALESFORCE_COLUMNS: Record<ImportEntity, Record<string, string | null>> = 
     phone: 'phone',
     billingcity: 'city',
     billingcountry: 'country',
+    billingstreet: 'streetAddress',
+    billingstate: 'state',
+    billingstateprovince: 'state',
+    billingpostalcode: 'postalCode',
+    billingzippostalcode: 'postalCode',
+    annualrevenue: 'annualRevenue',
+    type: 'companyType',
+    accounttype: 'companyType',
     accountowner: 'ownerEmail',
     parentaccount: 'parentCompanyName',
     createddate: null,
@@ -473,7 +719,8 @@ const SALESFORCE_COLUMNS: Record<ImportEntity, Record<string, string | null>> = 
   },
 };
 
-const PRESET_COLUMNS: Record<CsvPreset, Record<ImportEntity, Record<string, string | null>>> = {
+// Sin tabla para un objeto (tickets en los que no son HubSpot): auto-detect.
+const PRESET_COLUMNS: Record<CsvPreset, Partial<Record<ImportEntity, Record<string, string | null>>>> = {
   hubspot: HUBSPOT_COLUMNS,
   salesforce: SALESFORCE_COLUMNS,
   zoho: {
@@ -617,7 +864,7 @@ export function presetColumnsMapping(
   customFields: MappableCustomField[] = [],
 ): string[] {
   const fallback = guessMapping(headers, entity, customFields);
-  const table = PRESET_COLUMNS[preset][entity];
+  const table = PRESET_COLUMNS[preset][entity] ?? {};
   const valid = new Set(IMPORT_FIELDS[entity]);
   const used = new Set<string>();
   const out = headers.map((h) => {
@@ -681,5 +928,96 @@ export function mappingToObject(headers: string[], mapping: string[]): Record<st
   headers.forEach((h, i) => {
     if (mapping[i]) out[h] = mapping[i];
   });
+  return out;
+}
+
+// ---------- Varios objetos en un archivo ----------
+
+/** Los objetos del import de varios objetos (lib/crm-import-multi.ts). */
+export const MULTI_IMPORT_OBJECTS = ['contacts', 'companies', 'deals', 'tickets'] as const;
+export type MultiImportObject = (typeof MULTI_IMPORT_OBJECTS)[number];
+
+/** Prefijo de cada objeto en el mapeo: `contact.email`, `company.domain`, `deal.custom.x`. */
+export const MULTI_IMPORT_PREFIX: Record<MultiImportObject, string> = { contacts: 'contact.', companies: 'company.', deals: 'deal.', tickets: 'ticket.' };
+
+/** Columnas de vínculo que arma cada fila (el contacto y el deal van a la empresa y al contacto de la fila). */
+const MULTI_LINK: Record<MultiImportObject, ReadonlySet<string>> = {
+  contacts: new Set(['companyName', 'companyDomain']),
+  companies: new Set(),
+  deals: new Set(['companyName', 'companyDomain', 'contactEmail']),
+  tickets: new Set(['companyName', 'companyDomain', 'contactEmail']),
+};
+
+/** Campos destino de un objeto en el import de varios objetos (con su prefijo), sin las columnas de vínculo. */
+export function multiImportTargets(object: MultiImportObject, customFields: MappableCustomField[] = []): string[] {
+  const prefix = MULTI_IMPORT_PREFIX[object];
+  return importTargets(object, customFields)
+    .filter((f) => !MULTI_LINK[object].has(f))
+    .map((f) => `${prefix}${f}`);
+}
+
+/** De `deal.custom.x` → { object: 'deals', field: 'custom.x' }; null si no es de ningún objeto. */
+export function splitMultiTarget(target: string): { object: MultiImportObject; field: string } | null {
+  for (const object of MULTI_IMPORT_OBJECTS) {
+    const prefix = MULTI_IMPORT_PREFIX[object];
+    if (target.startsWith(prefix)) return { object, field: target.slice(prefix.length) };
+  }
+  return null;
+}
+
+/**
+ * Auto-mapeo del import de varios objetos: cada columna va al objeto que nombra
+ * ("Deal Name", "Company Domain Name", "Deal owner"); si no nombra ninguno, al
+ * primero que la reconoce (contacto, empresa, deal). El nombre o el dominio de
+ * la empresa desde un contacto o un deal es la empresa de la fila. Reconoce los
+ * encabezados de los exports de HubSpot. Cada destino se usa una sola vez.
+ */
+export function guessMultiMapping(headers: string[], customFields: Partial<Record<MultiImportObject, MappableCustomField[]>> = {}): string[] {
+  const guesses: Record<MultiImportObject, string[]> = {
+    contacts: presetColumnsMapping('hubspot', headers, 'contacts', customFields.contacts ?? []),
+    companies: presetColumnsMapping('hubspot', headers, 'companies', customFields.companies ?? []),
+    deals: presetColumnsMapping('hubspot', headers, 'deals', customFields.deals ?? []),
+    tickets: presetColumnsMapping('hubspot', headers, 'tickets', customFields.tickets ?? []),
+  };
+  const used = new Set<string>();
+  return headers.map((h, i) => {
+    const norm = normHeader(h);
+    const named: MultiImportObject[] = norm.includes('deal')
+      ? ['deals']
+      : norm.includes('ticket')
+        ? ['tickets']
+        : norm.includes('company') || norm.includes('empresa')
+          ? ['companies']
+          : norm.includes('contact')
+            ? ['contacts']
+            : [];
+    // Sin nombrar el objeto, una columna no va a los tickets (su nombre, prioridad o fuente serían los del deal o el contacto).
+    const order: MultiImportObject[] = [...named, ...MULTI_IMPORT_OBJECTS.filter((o) => !named.includes(o) && o !== 'tickets')];
+    for (const object of order) {
+      const field = guesses[object][i];
+      if (!field) continue;
+      let target = '';
+      if (object !== 'companies' && (field === 'companyName' || field === 'companyDomain')) {
+        target = field === 'companyName' ? 'company.name' : 'company.domain';
+      } else if (!MULTI_LINK[object].has(field)) {
+        target = `${MULTI_IMPORT_PREFIX[object]}${field}`;
+      }
+      if (!target || used.has(target)) continue;
+      used.add(target);
+      return target;
+    }
+    return '';
+  });
+}
+
+/** Una fila mapeada del import de varios objetos, lista para mandar: finalizeRow por objeto, con su prefijo. */
+export function finalizeMultiRow(row: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const object of MULTI_IMPORT_OBJECTS) {
+    const prefix = MULTI_IMPORT_PREFIX[object];
+    const own: Record<string, string> = {};
+    for (const [k, v] of Object.entries(row)) if (k.startsWith(prefix)) own[k.slice(prefix.length)] = v;
+    for (const [k, v] of Object.entries(finalizeRow(own))) out[`${prefix}${k}`] = v;
+  }
   return out;
 }

@@ -8,7 +8,7 @@ import { NextResponse } from 'next/server';
 import { getAccountById } from './core';
 import { ingestHistoryChats, ingestWhatsappEvents, scheduleWhatsappBackfill, waProviderFor } from './whatsapp';
 import { safeEqual } from '../groups-provider';
-import { limitByIp } from '../rate-limit';
+import { limitWebhookByIp } from '../rate-limit';
 import { readTextCapped } from '../safe-fetch';
 
 // Las tandas del historial (al vincular) pasan de 2 MB: con ese tope el gateway recibía 413 y, tras sus reintentos,
@@ -20,9 +20,10 @@ const MAX_BODY = 4 * 1024 * 1024;
  * coincide) y que el cuerpo venga de la instancia de esa cuenta.
  */
 export async function handleInboxWebhook(req: Request, id: string, secret: string): Promise<NextResponse> {
-  // El límite por IP y la fila de la cuenta, a la vez: son dos idas a la base que no dependen una de la otra.
-  const [limited, account] = await Promise.all([limitByIp(req, 'inbox-webhook', 600, 60).catch(() => null), getAccountById(id)]);
+  // El límite por IP va en memoria (lib/rate-limit.ts: una fila de la base por webhook era de lo que más escribía).
+  const limited = limitWebhookByIp(req, 'inbox-webhook', 600, 60);
   if (limited) return limited;
+  const account = await getAccountById(id);
   if (!secret || !account || account.kind !== 'whatsapp' || !account.webhook_secret || !safeEqual(secret, account.webhook_secret)) {
     return new NextResponse('not found', { status: 404 });
   }
@@ -50,7 +51,13 @@ export async function handleInboxWebhook(req: Request, id: string, secret: strin
   const history = event === 'messages.set';
   // CHATS_SET: los chats del historial entran a la lista aunque no tengan mensajes todavía.
   const chats = event === 'chats.set' ? await ingestHistoryChats(account, (body as { data?: unknown }).data) : 0;
-  const result = await ingestWhatsappEvents(account, provider.parseWebhook(body), { history });
+  const events = provider.parseWebhook(body);
+  const result = await ingestWhatsappEvents(account, events, { history });
+  // Una línea que recibe en tandas atrasadas (lib/wa-delivery-delay.ts): se anota solo si algo cambió.
+  if (!history) {
+    const { noteInboundBatch } = await import('../wa-delivery-delay');
+    await noteInboundBatch('inbox', account, events);
+  }
   // Llegó una tanda del historial: la importación desde el servidor corre cuando termine de llegar.
   if (history || event === 'chats.set') await scheduleWhatsappBackfill(account.id).catch(() => null);
   // Un mensaje que no se pudo guardar: 500 para que el servidor de WhatsApp lo reintente (lo ya guardado no se duplica).

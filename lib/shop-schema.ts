@@ -3,7 +3,8 @@
  * las rutas, la UI y los tests.
  */
 import { z } from 'zod';
-import { SHOP_CURRENCIES } from './shop-money';
+import { SHOP_CURRENCIES, isPostalPattern } from './shop-money';
+import { patchOf } from '@/lib/zod-patch';
 
 export class ShopError extends Error {
   constructor(
@@ -225,7 +226,7 @@ export const productInputSchema = z.object({
 });
 export type ProductInput = z.infer<typeof productInputSchema>;
 
-export const productPatchSchema = productInputSchema.partial();
+export const productPatchSchema = patchOf(productInputSchema);
 export type ProductPatch = z.infer<typeof productPatchSchema>;
 
 export const COLLECTION_FIELDS = ['tag', 'type', 'vendor', 'title', 'price'] as const;
@@ -250,6 +251,8 @@ export const collectionInputSchema = z.object({
   published: z.boolean().default(true),
   featured: z.boolean().default(false),
 });
+/** PATCH de una colección: lo que no viene queda como está (zod 4 aplicaría los .default). */
+export const collectionPatchSchema = patchOf(collectionInputSchema);
 export type CollectionInput = z.infer<typeof collectionInputSchema>;
 
 export const discountInputSchema = z.object({
@@ -287,6 +290,10 @@ export const shippingRateInputSchema = z.object({
   minWeightG: z.number().int().min(0).max(10_000_000).nullable().default(null),
   maxWeightG: z.number().int().min(0).max(10_000_000).nullable().default(null),
   freeOverCents: z.number().int().min(0).max(1_000_000_000).nullable().default(null),
+  /** Zona dentro del país: provincias o estados. Vacío = todo el país. */
+  regions: z.array(z.string().trim().min(1).max(80)).max(100).default([]),
+  /** Códigos postales: prefijo ("14", "B1*") o rango ("1000-1499"). */
+  postalCodes: z.array(z.string().trim().min(1).max(30).refine(isPostalPattern)).max(200).default([]),
 });
 export const taxRateInputSchema = z.object({
   country: z.string().regex(COUNTRY_RE),

@@ -42,6 +42,7 @@ import {
   FoldersJsonError,
   matchChat,
   buildChatIndex,
+  csvToFolderRows,
   normalizeFoldersJson,
   parseLooseJson,
   pathKey,
@@ -81,8 +82,10 @@ interface JsonSource {
 function tryNormalize(text: string): NormalizedFolders | FoldersJsonError | null {
   try {
     const raw = parseLooseJson(text);
-    if (raw === null || typeof raw !== 'object') return null;
-    return normalizeFoldersJson(raw);
+    if (raw !== null && typeof raw === 'object') return normalizeFoldersJson(raw);
+    // Sin JSON: una planilla (CSV o celdas copiadas) con carpeta y chat.
+    const rows = csvToFolderRows(text);
+    return rows ? normalizeFoldersJson(rows) : null;
   } catch (err) {
     if (err instanceof FoldersJsonError) return err;
     throw err;
@@ -92,7 +95,7 @@ function tryNormalize(text: string): NormalizedFolders | FoldersJsonError | null
 async function attachmentText(ctx: ToolCtx, id: string): Promise<{ name: string; text: string } | null> {
   const [row] = await getAttachments({ workspaceId: ctx.workspaceId, personId: ctx.personId }, [id]);
   if (!row) return null;
-  if (!/json|text|csv/.test(row.mime) && !/\.(json|txt|md)$/i.test(row.name)) return null;
+  if (!/json|text|csv|tab-separated/.test(row.mime) && !/\.(json|txt|md|csv|tsv)$/i.test(row.name)) return null;
   // El texto guardado se corta en 30.000 caracteres: el JSON completo sale del archivo.
   const bytes = await readAttachmentBytes(row).catch(() => null);
   const text = bytes ? bytes.toString('utf8') : (row.text ?? '');
@@ -132,7 +135,7 @@ export async function readFoldersJson(ctx: ToolCtx, input: { json?: string; atta
         const hit = a ? consider(a.text, a.name) : null;
         if (hit) return hit;
       }
-      if (/[[{]/.test(m.content)) {
+      if (/[[{]/.test(m.content) || /\n.*[,;\t]/.test(m.content)) {
         const hit = consider(m.content, 'message');
         if (hit) return hit;
       }
@@ -144,7 +147,7 @@ export async function readFoldersJson(ctx: ToolCtx, input: { json?: string; atta
 }
 
 const HINTS: Record<string, string> = {
-  no_json_found: 'No JSON with folders in this chat. Ask the person to paste it or attach the .json file.',
+  no_json_found: 'No JSON or spreadsheet with folders in this chat. Ask the person to paste it or attach the .json or .csv file (a spreadsheet needs a Folder column and a chat column: name, phone or email).',
   no_folders:
     'The JSON has no folders this tool understands. Ask the person which key holds the folders and which the chats. Accepted: a tree [{ name, chats, subfolders }], a map { "Folder": { "Sub": ["chat"] } }, paths { "A/B": [...] }, rows [{ chat, folder: "A/B" }], folders with ids { folders: [{ id, name, parentId }], chats: [{ name, folderId }] } or an inbox-zero export.',
   invalid_json: 'The JSON does not parse. Ask the person to paste it again (whole, without cutting).',
@@ -709,7 +712,7 @@ export const folderTools: AssistantTool[] = [
     name: 'propose_folders_from_json',
     app: null,
     description:
-      'Plan creating ALL the folders and subfolders at once (one card) from a JSON the person pasted or attached (exported from another inbox: Inbox Zero, Superhuman, Gmail labels and filters...) and putting their chats in them, in Inbox (default), Lines or both. It reads the JSON from this chat by itself: do NOT copy the JSON into the call. Accepts trees, maps, "A/B" paths, rows, labels with rules and inbox-zero exports, with chats by name, phone, WhatsApp id or email. For folders the person just names in the chat, pass a short JSON like {"Clients/VIP": [], "Suppliers": []} in json. Nothing changes until the person clicks Confirm on the plan card; repeating it after a partial failure only does what is missing. If it returns an error with a hint, ask the person what the hint says.',
+      'Plan creating ALL the folders and subfolders at once (one card) from a JSON the person pasted or attached (exported from another inbox: Inbox Zero, Superhuman, Gmail labels and filters...) and putting their chats in them, in Inbox (default), Lines or both. It reads the JSON from this chat by itself: do NOT copy the JSON into the call. Accepts trees, maps, "A/B" paths, rows, labels with rules and inbox-zero exports, and also a spreadsheet (a .csv or .tsv file, or cells pasted from Excel or Google Sheets) with a folder column (optionally a subfolder column) and a chat column, with chats by name, phone, WhatsApp id or email. For folders the person just names in the chat, pass a short JSON like {"Clients/VIP": [], "Suppliers": []} in json. Nothing changes until the person clicks Confirm on the plan card; repeating it after a partial failure only does what is missing. If it returns an error with a hint, ask the person what the hint says.',
     input: proposeInput,
     prepare: async (ctx, input) => {
       const asked = input.target ?? 'inbox';

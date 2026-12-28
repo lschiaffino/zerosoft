@@ -16,6 +16,8 @@ export interface VisitDto {
   email: string | null;
   emailVerified: boolean;
   forwarded: boolean;
+  /** Cuándo aceptó el acuerdo de un clic del link antes de esta visita, o null. */
+  agreedAt: string | null;
   startedAt: string;
   lastPingAt: string;
   seconds: number;
@@ -50,6 +52,8 @@ export interface VisitorDto {
   email: string | null;
   verified: boolean;
   forwarded: boolean;
+  /** La primera vez que aceptó el acuerdo de un clic, o null. */
+  agreedAt: string | null;
   visits: number;
   seconds: number;
   bestCompletion: number;
@@ -91,6 +95,7 @@ interface VisitRow {
   email: string | null;
   email_verified: number;
   forwarded: number;
+  agreed_at: string | null;
   started_at: string;
   last_ping_at: string;
   seconds: number;
@@ -185,6 +190,7 @@ export async function documentAnalytics(documentId: string, opts: { versionId?: 
       email: r.email,
       emailVerified: !!r.email_verified,
       forwarded: !!r.forwarded,
+      agreedAt: r.agreed_at ?? null,
       startedAt: r.started_at,
       lastPingAt: r.last_ping_at,
       seconds: Math.round(Number(r.seconds) * 10) / 10,
@@ -239,6 +245,7 @@ export async function documentAnalytics(documentId: string, opts: { versionId?: 
       email: v.email,
       verified: false,
       forwarded: false,
+      agreedAt: null,
       visits: 0,
       seconds: 0,
       bestCompletion: 0,
@@ -248,6 +255,7 @@ export async function documentAnalytics(documentId: string, opts: { versionId?: 
     };
     cur.verified ||= v.emailVerified;
     cur.forwarded ||= v.forwarded;
+    if (v.agreedAt && (!cur.agreedAt || v.agreedAt < cur.agreedAt)) cur.agreedAt = v.agreedAt;
     cur.visits++;
     cur.seconds = Math.round((cur.seconds + v.seconds) * 10) / 10;
     cur.bestCompletion = Math.max(cur.bestCompletion, v.completion);
@@ -340,6 +348,7 @@ export function analyticsCsv(a: DocumentAnalytics): string {
     'pages_total',
     'completion_pct',
     'downloads',
+    'agreed_at',
     ...Array.from({ length: pageCount }, (_, i) => `page_${i + 1}_seconds`),
   ];
   const lines = [csvLine(head)];
@@ -366,6 +375,7 @@ export function analyticsCsv(a: DocumentAnalytics): string {
         v.pageTotal,
         v.completion,
         v.downloads,
+        v.agreedAt ?? '',
         ...Array.from({ length: pageCount }, (_, i) => byPage.get(i + 1) ?? 0),
       ]),
     );

@@ -64,6 +64,17 @@ export const AttachPollIcon = (p: P) => (
   </Fill>
 );
 
+/** Evento: una hoja de calendario con sus argollas. */
+export const AttachEventIcon = (p: P) => (
+  <Fill {...p}>
+    <path d="M5.5 4.5h13c1.4 0 2.5 1.1 2.5 2.5v12c0 1.4-1.1 2.5-2.5 2.5h-13C4.1 21.5 3 20.4 3 19V7c0-1.4 1.1-2.5 2.5-2.5Z" />
+    <path d="M8 2.8v3.4M16 2.8v3.4" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+    <path d="M3 9.5h18" stroke="#fff" strokeWidth="1.6" />
+    <rect x="6.5" y="12.3" width="3.2" height="3" rx=".6" fill="#fff" />
+    <rect x="10.9" y="12.3" width="3.2" height="3" rx=".6" fill="#fff" fillOpacity=".6" />
+  </Fill>
+);
+
 /** Sticker: un cuadrado con la esquina despegada. */
 export const AttachStickerIcon = (p: P) => (
   <Fill {...p}>
@@ -72,5 +83,14 @@ export const AttachStickerIcon = (p: P) => (
     <circle cx="9" cy="9.5" r="1.2" fill="#fff" />
     <circle cx="15" cy="9.5" r="1.2" fill="#fff" />
     <path d="M8.6 13.4c.9 1 2 1.5 3.4 1.5" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+  </Fill>
+);
+
+/** Catálogo: una tienda con su toldo, como el de WhatsApp Business. */
+export const AttachCatalogIcon = (p: P) => (
+  <Fill {...p}>
+    <path d="M4.2 3.5h15.6l1.7 5.2c0 1.6-1.3 2.8-2.8 2.8-1.2 0-2.2-.7-2.6-1.7-.4 1-1.4 1.7-2.6 1.7h-.9c-1.2 0-2.2-.7-2.6-1.7-.4 1-1.4 1.7-2.6 1.7-1.5 0-2.8-1.2-2.8-2.8Z" />
+    <path d="M4 12.6c.5.2 1 .3 1.5.3 1 0 1.9-.4 2.6-1 .7.6 1.6 1 2.6 1h2.6c1 0 1.9-.4 2.6-1 .7.6 1.6 1 2.6 1 .5 0 1-.1 1.5-.3V19c0 .8-.7 1.5-1.5 1.5H5.5C4.7 20.5 4 19.8 4 19Z" />
+    <path d="M9.5 20.5v-4.2c0-.6.4-1 1-1h3c.6 0 1 .4 1 1v4.2" fill="#fff" fillOpacity=".55" />
   </Fill>
 );

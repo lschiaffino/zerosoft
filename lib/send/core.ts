@@ -18,6 +18,8 @@ import { assertOfficeSize, pptxToImages } from './office';
 import {
   cleanAccessList,
   cleanPageLinks,
+  cleanNotes,
+  notesPreview,
   MAX_ACCESS_ENTRIES,
   type PageLink,
   hashToken,
@@ -29,6 +31,7 @@ import {
   newId,
   newToken,
   normalizeEmail,
+  cleanAgreement,
   cleanLinkButton,
   nowIso,
   parseAccessList,
@@ -49,6 +52,8 @@ export interface DocumentRow {
   title: string;
   sharing: string;
   current_version_id: string | null;
+  /** Nota interna del equipo; nunca llega al visor. */
+  notes: string;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -99,6 +104,7 @@ export interface LinkRow {
   access_list: string;
   watermark: number;
   nda_template_id: string | null;
+  agreement_text: string;
   message: string;
   notify: number;
   use_branding: number;
@@ -145,6 +151,8 @@ export async function requireEditDocument(actor: SendActor, id: string): Promise
 export interface DocumentListItem {
   id: string;
   title: string;
+  /** Primera línea de la nota interna, o vacío. */
+  notesPreview: string;
   sharing: string;
   mine: boolean;
   kind: VersionKind | null;
@@ -162,7 +170,7 @@ export async function listDocuments(actor: SendActor, opts: { q?: string; limit?
   const q = (opts.q ?? '').trim().slice(0, 100);
   const rows = (await getDb()
     .prepare(
-      `SELECT d.id, d.title, d.sharing, d.owner_id, d.updated_at,
+      `SELECT d.id, d.title, d.notes, d.sharing, d.owner_id, d.updated_at,
          COALESCE(v.kind, lv.kind) AS kind, COALESCE(v.status, lv.status) AS status, COALESCE(v.page_count, lv.page_count, 0) AS page_count,
          (SELECT COUNT(*) FROM send_links l WHERE l.document_id = d.id AND l.deleted_at IS NULL) AS links,
          (SELECT COUNT(*) FROM send_visits s WHERE s.document_id = d.id) AS visits,
@@ -172,12 +180,13 @@ export async function listDocuments(actor: SendActor, opts: { q?: string; limit?
        LEFT JOIN send_versions v ON v.id = d.current_version_id
        LEFT JOIN send_versions lv ON lv.document_id = d.id AND lv.n = (SELECT MAX(x.n) FROM send_versions x WHERE x.document_id = d.id)
        WHERE d.workspace_id = ? AND d.deleted_at IS NULL AND ${visibleSql}
-         AND (? = '' OR d.title LIKE ? ESCAPE '\\')
+         AND (? = '' OR d.title LIKE ? ESCAPE '\\' OR d.notes LIKE ? ESCAPE '\\')
        ORDER BY d.updated_at DESC LIMIT ?`,
     )
-    .all(liveSince, actor.ws, actor.admin ? 1 : 0, actor.person, q, `%${q.replace(/[\\%_]/g, '\\$&')}%`, opts.limit ?? 200)) as Array<{
+    .all(liveSince, actor.ws, actor.admin ? 1 : 0, actor.person, q, `%${q.replace(/[\\%_]/g, '\\$&')}%`, `%${q.replace(/[\\%_]/g, '\\$&')}%`, opts.limit ?? 200)) as Array<{
     id: string;
     title: string;
+    notes: string | null;
     sharing: string;
     owner_id: string;
     updated_at: string;
@@ -192,6 +201,7 @@ export async function listDocuments(actor: SendActor, opts: { q?: string; limit?
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
+    notesPreview: notesPreview(r.notes ?? ''),
     sharing: r.sharing,
     mine: r.owner_id === actor.person,
     kind: r.kind,
@@ -216,12 +226,13 @@ export async function createDocument(actor: SendActor, title: string): Promise<D
   return (await getDb().prepare('SELECT * FROM send_documents WHERE id = ?').get(id)) as DocumentRow;
 }
 
-export async function updateDocument(actor: SendActor, id: string, patch: { title?: string; sharing?: 'private' | 'workspace' }): Promise<DocumentRow> {
+export async function updateDocument(actor: SendActor, id: string, patch: { title?: string; sharing?: 'private' | 'workspace'; notes?: string }): Promise<DocumentRow> {
   const row = await requireEditDocument(actor, id);
   const title = patch.title !== undefined ? patch.title.trim().slice(0, 200) || row.title : row.title;
   const sharing = patch.sharing ?? row.sharing;
-  await getDb().prepare('UPDATE send_documents SET title = ?, sharing = ?, updated_at = ? WHERE id = ?').run(title, sharing, nowIso(), id);
-  return { ...row, title, sharing };
+  const notes = patch.notes !== undefined ? cleanNotes(patch.notes) : (row.notes ?? '');
+  await getDb().prepare('UPDATE send_documents SET title = ?, sharing = ?, notes = ?, updated_at = ? WHERE id = ?').run(title, sharing, notes, nowIso(), id);
+  return { ...row, title, sharing, notes };
 }
 
 /** Borra el documento, sus archivos y sus números: el link deja de abrir en el pedido siguiente. */
@@ -735,6 +746,8 @@ export interface LinkInput {
   accessList?: string[];
   watermark?: boolean;
   ndaTemplateId?: string | null;
+  /** Texto del acuerdo de un clic; vacío lo saca. */
+  agreement?: string;
   message?: string;
   /** Botón propio del visor: van juntos; los dos vacíos lo sacan. */
   buttonLabel?: string;
@@ -758,6 +771,7 @@ export interface LinkDto {
   accessList: string[];
   watermark: boolean;
   ndaTemplateId: string | null;
+  agreement: string;
   message: string;
   buttonLabel: string;
   buttonUrl: string;
@@ -790,6 +804,7 @@ export function linkDto(l: LinkRow, actor: SendActor, counts: { visits: number; 
     accessList: parseAccessList(l.access_list),
     watermark: !!l.watermark,
     ndaTemplateId: l.nda_template_id,
+    agreement: l.agreement_text ?? '',
     message: l.message,
     buttonLabel: l.button_label ?? '',
     buttonUrl: l.button_url ?? '',
@@ -852,6 +867,7 @@ function cleanLinkFields(input: LinkInput) {
   }
   if (input.watermark !== undefined) out.watermark = input.watermark ? 1 : 0;
   if (input.ndaTemplateId !== undefined) out.nda_template_id = input.ndaTemplateId || null;
+  if (input.agreement !== undefined) out.agreement_text = cleanAgreement(input.agreement);
   if (input.message !== undefined) out.message = input.message.slice(0, 1000);
   if (input.buttonLabel !== undefined || input.buttonUrl !== undefined) {
     const b = cleanLinkButton(input.buttonLabel ?? '', input.buttonUrl ?? '');
@@ -880,8 +896,8 @@ export async function createLink(actor: SendActor, target: { documentId?: string
   await getDb()
     .prepare(
       `INSERT INTO send_links (id, workspace_id, document_id, space_id, created_by, name, recipient_email, token_hash, token_sealed, require_email, verify_email,
-         passcode_hash, expires_at, allow_download, access_mode, access_list, watermark, nda_template_id, message, notify, use_branding, button_label, button_url, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         passcode_hash, expires_at, allow_download, access_mode, access_list, watermark, nda_template_id, agreement_text, message, notify, use_branding, button_label, button_url, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -902,6 +918,7 @@ export async function createLink(actor: SendActor, target: { documentId?: string
       (fields.access_list as string) ?? '[]',
       (fields.watermark as number) ?? 0,
       (fields.nda_template_id as string | null) ?? null,
+      (fields.agreement_text as string) ?? '',
       (fields.message as string) ?? '',
       (fields.notify as number) ?? 1,
       (fields.use_branding as number) ?? 1,
@@ -936,7 +953,7 @@ export async function requireEditLink(actor: SendActor, id: string): Promise<Lin
 }
 
 /** Cambios que obligan a pasar de nuevo por los pasos del link a quien ya entró. */
-const GATE_FIELDS = ['require_email', 'verify_email', 'access_mode', 'access_list', 'nda_template_id', 'watermark'];
+const GATE_FIELDS = ['require_email', 'verify_email', 'access_mode', 'access_list', 'nda_template_id', 'agreement_text', 'watermark'];
 
 export async function updateLink(actor: SendActor, id: string, input: LinkInput): Promise<LinkRow> {
   const cur = await requireEditLink(actor, id);

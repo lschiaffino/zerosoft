@@ -4,6 +4,7 @@
  * las consultas filtran por él: no hay forma de pedir datos de otra persona,
  * tampoco siendo admin del workspace.
  */
+import { resolveFrom, sendAsAddresses } from './send-as';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { dbBatch, getDb, type BatchStatement } from '../db';
 import { inboxSortKey } from '../schema/inbox-lines-perf-migration';
@@ -11,21 +12,31 @@ import { collapseSameChats, dedupeLineMessages, firstBy, mergedUnread } from '..
 import { inboxLineRefs, inboxSiblingsByKey, threadKey, threadWithSiblings } from './same-chat';
 import { open, seal } from '../secret-box';
 import { chatNameHit, chatNameRank, isNameHit, type SearchRank } from '../chat-search-rank';
-import { parseSearch, threadIdsMatching } from './message-search';
+import { hasFilters, parseSearch, threadIdsMatching } from './message-search';
 import { reArchiveKept, sendUnarchiveMark, snoozeWakeMark } from '../wa-archive-sync';
 import { readHiddenInWhatsapp } from '../wa-privacy';
 import { publicLink } from '../wa-link-thumb';
+import { delayNotice, restartableProvider } from '../wa-delivery-delay';
 import { cleanWaMentionPicks } from '../wa-compose-mentions';
 import { EMPTY_INTERNAL_SET, internalHandleSql, isInternalHandle, type InternalSet } from '../internal-contacts';
 import { canMoveFolder, depthOf, descendantIds, MAX_FOLDER_DEPTH, rollupUnread, siblingOrder } from './folder-tree';
+import { quoteKind, quoteSnippet } from '../wa-quote';
+import { publicUnsub, type UnsubInfo } from './unsubscribe-header';
+import { awayActive } from './away-rules';
+import { MUTE_ALWAYS } from '../mute';
+import { pinActive, pinActiveSql } from '../wa-pins';
+import { mediaOf } from '../saved-reply-media';
+import { lastReactionField } from '../wa-reaction-preview';
 import {
   InboxError,
   LIMITS,
   WAITING_AFTER_MS,
   cleanShortcut,
+  parseFolderAi,
   parseRule,
   previewOf,
   type AccountStatus,
+  type FolderAi,
   type FolderDto,
   type FolderRule,
   type InboxAccountDto,
@@ -80,6 +91,24 @@ export interface AccountRow {
   linked_at?: string | null;
   /** Gmail: la firma que se agrega al final de lo que se manda (lib/inbox/email-format.ts). */
   signature?: string;
+  /** Gmail: 1 si lo que se manda lleva confirmación de lectura (lib/inbox/read-receipts.ts). */
+  email_receipts?: number;
+  /** WhatsApp: el episodio de recepción con demora en curso, JSON ('' = recibe bien; lib/wa-delivery-delay.ts). */
+  wa_delay?: string;
+  /** WhatsApp: el último mensaje recibido en vivo, con 15 minutos de resolución (lib/wa-delivery-delay.ts). */
+  wa_last_inbound_at?: string | null;
+  /** Correo: a los cuántos días recordar un correo que pide respuesta si nadie contesta; 0 = apagado (lib/inbox/auto-remind.ts). */
+  auto_remind_days?: number;
+  /** Correo: borradores automáticos de la IA (lib/inbox/auto-drafts.ts). */
+  auto_drafts?: number;
+  /** Correo: respuesta automática de ausencia (lib/inbox/away.ts): prendida, texto, fechas y cuándo se guardó. */
+  away_on?: number;
+  away_text?: string;
+  away_from?: string | null;
+  away_until?: string | null;
+  away_since?: string | null;
+  /** Gmail: las direcciones "Enviar como" de la cuenta y cuándo se leyeron, JSON ('' = sin leer; lib/inbox/send-as.ts). */
+  send_as?: string;
 }
 
 /** Credenciales de la cuenta, descifradas. */
@@ -96,6 +125,18 @@ export function readAccountConfig<T extends Record<string, unknown>>(row: Pick<A
 
 export async function writeAccountConfig(id: string, config: Record<string, unknown>): Promise<void> {
   await getDb().prepare('UPDATE inbox_accounts SET config = ?, updated_at = ? WHERE id = ?').run(seal(JSON.stringify(config)), nowIso(), id);
+}
+
+/** La respuesta automática de ausencia de una cuenta de correo, para el navegador (lib/inbox/away.ts). */
+function awayDto(r: AccountRow): NonNullable<InboxAccountDto['away']> {
+  const away = { on: Number(r.away_on ?? 0) === 1, text: r.away_text ?? '', from: r.away_from ?? null, until: r.away_until ?? null };
+  return { ...away, active: awayActive(away, new Date()) };
+}
+
+/** Gmail: las direcciones desde las que puede salir una respuesta, solo si hay más de una (lib/inbox/send-as.ts). */
+function sendAsDto(r: AccountRow): Pick<InboxAccountDto, 'sendAs'> {
+  const list = sendAsAddresses(r);
+  return list.length > 1 ? { sendAs: list } : {};
 }
 
 export function accountDto(r: AccountRow): InboxAccountDto {
@@ -116,7 +157,8 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     lastSyncAt: r.last_sync_at,
     backfilling,
     archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
-    ...(r.kind === 'gmail' ? { signature: r.signature ?? '' } : {}),
+    ...(r.kind === 'whatsapp' ? { deliveryDelay: delayNotice(r.wa_delay, Date.now(), restartableProvider(r.provider)) } : {}),
+    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0), autoDrafts: Number(r.auto_drafts ?? 0) === 1, away: awayDto(r), ...sendAsDto(r) } : {}),
   };
 }
 
@@ -129,8 +171,28 @@ export async function setAccountSignature(owner: string, id: string, raw: unknow
   return getAccount(owner, id);
 }
 
+/** Gmail: prende o apaga la confirmación de lectura de lo que se manda desde la cuenta (de la persona; otra es 404). */
+export async function setAccountReadReceipts(owner: string, id: string, on: boolean): Promise<AccountRow> {
+  const account = await getAccount(owner, id);
+  if (account.kind !== 'gmail') throw new InboxError('invalid_account', 400);
+  await getDb().prepare('UPDATE inbox_accounts SET email_receipts = ?, updated_at = ? WHERE id = ? AND owner_id = ?').run(on ? 1 : 0, nowIso(), id, owner);
+  return getAccount(owner, id);
+}
+
+/** Correo: recordatorios automáticos de la cuenta (días; 0 apaga). Un valor fuera de las opciones es 400. */
+export async function setAccountAutoRemind(owner: string, id: string, raw: unknown): Promise<AccountRow> {
+  const account = await getAccount(owner, id);
+  if (account.kind !== 'gmail') throw new InboxError('invalid_account', 400);
+  const { cleanAutoRemindDays } = await import('./auto-remind-days');
+  const days = cleanAutoRemindDays(raw);
+  if (days === null) throw new InboxError('invalid_input', 400);
+  await getDb().prepare('UPDATE inbox_accounts SET auto_remind_days = ?, updated_at = ? WHERE id = ? AND owner_id = ?').run(days, nowIso(), id, owner);
+  return getAccount(owner, id);
+}
+
+/** Las cuentas de la persona: WhatsApp primero, en el orden en que las agregó (rowid desempata dos del mismo instante). */
 export async function listAccounts(owner: string): Promise<AccountRow[]> {
-  return (await getDb().prepare('SELECT * FROM inbox_accounts WHERE owner_id = ? ORDER BY kind DESC, created_at').all(owner)) as unknown as AccountRow[];
+  return (await getDb().prepare('SELECT * FROM inbox_accounts WHERE owner_id = ? ORDER BY kind DESC, created_at, rowid').all(owner)) as unknown as AccountRow[];
 }
 
 export async function getAccount(owner: string, id: string): Promise<AccountRow> {
@@ -169,6 +231,10 @@ export async function deleteAccountRow(owner: string, id: string): Promise<void>
   const r = await getDb().prepare('DELETE FROM inbox_accounts WHERE id = ? AND owner_id = ?').run(id, owner);
   // La libreta de WhatsApp de la cuenta se va con ella.
   if (r.changes > 0) await import('../wa-contacts').then((m) => m.forgetContacts('inbox', id)).catch(() => null);
+  // Y las respuestas a eventos que esperaban a su evento (lib/wa-event-waiting.ts).
+  if (r.changes > 0) await import('../wa-event-waiting').then((m) => m.forgetWaitingResponses('inbox', id)).catch(() => null);
+  // Y a quién contestó la respuesta automática de ausencia (lib/inbox/away.ts).
+  if (r.changes > 0) await getDb().prepare('DELETE FROM inbox_away_replies WHERE account_id = ?').run(id).catch(() => null);
 }
 
 // ---------------------------------------------------------------------------
@@ -194,8 +260,14 @@ export interface ThreadRow {
   favorite_at?: string | null;
   /** Solo en la lista y en getThread: la persona del chat es VIP (inbox_vips). */
   vip_hit?: number | null;
+  /** Solo en la lista: el resumen de una línea de un correo, si sigue al día (LINE_SUMMARY_SQL). */
+  line_summary?: string | null;
+  /** Solo en getThread: quien escribe el correo está bloqueado (inbox_blocked_senders). */
+  blocked_hit?: number | null;
   done_at: string | null;
   archived_at?: string | null;
+  /** Correo mandado a la papelera o al spam desde Inbox (lib/inbox/email-bin.ts); NULL en el resto. */
+  email_bin?: string | null;
   snoozed_until: string | null;
   /** 1: "Mantener archivado" (ni un mensaje ni el teléfono lo sacan de Archivados; trigger en la base). */
   keep_archived?: number;
@@ -217,6 +289,8 @@ export interface ThreadRow {
   info_at?: string | null;
   last_sender?: string;
   last_kind?: string;
+  /** La última reacción del chat, para la fila de la lista (JSON de lib/wa-reaction-preview.ts). */
+  last_reaction?: string | null;
   last_status?: string;
   presence?: string;
   presence_who?: string;
@@ -377,7 +451,7 @@ const MESSAGE_TAIL_MARKS = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
  * ese momento: last_message_at vacío o anterior o igual a la hora del mensaje.
  */
 function threadTouch(m: NewMessage, sentAt: string, where: string, whereArgs: string[], fromHere = false): BatchStatement {
-  const preview = previewOf(m.subject ? `${m.subject} · ${m.body}` : m.body, m.mediaType);
+  const preview = previewOf(m.subject ? `${m.subject} · ${m.body}` : m.body, m.mediaType, m.mediaName);
   const newer = '(last_message_at IS NULL OR last_message_at <= ?)';
   const live = !m.fromMe && !m.history ? 1 : 0;
   // Un mensaje mío en vivo (desde acá, programado, por la API o desde el teléfono) saca el chat de WhatsApp de
@@ -473,7 +547,7 @@ function unarchiveMark(m: NewMessage, sentAt: string, messageId: string, fromHer
 function noteNewest(thread: ThreadRow, m: NewMessage, sentAt: string): void {
   if (thread.last_message_at && sentAt < thread.last_message_at) return;
   thread.last_message_at = sentAt;
-  thread.preview = previewOf(m.subject ? `${m.subject} · ${m.body}` : m.body, m.mediaType);
+  thread.preview = previewOf(m.subject ? `${m.subject} · ${m.body}` : m.body, m.mediaType, m.mediaName);
   thread.last_from_me = m.fromMe ? 1 : 0;
   if (outgoingLive(m) && thread.channel === 'whatsapp') {
     thread.archived_at = null;
@@ -598,16 +672,33 @@ export interface ListOptions {
    * "Por responder" ni en "Esperando", tienen su vista y la marca `internal`. Sin esto, nadie es interno.
    */
   internal?: InternalSet;
+  /**
+   * Solo los chats de una cuenta (uno de los números de WhatsApp de la persona, como la línea elegida en Lines). Sin
+   * esto, todas. Con esto, el mismo chat en otro número no se junta en esta fila.
+   */
+  accountId?: string;
 }
 
 /** Columnas que usa una fila de la lista (sin info del contacto, notas ni resumen: no viajan en cada consulta). */
+/**
+ * Segundos de la nota de voz que es el último mensaje del chat: la fila la muestra con el micrófono ("🎤 0:07"), como
+ * WhatsApp Web y Lines. Solo se lee cuando el último es una nota de voz (last_kind), así el resto de la lista no paga.
+ */
+const LAST_DURATION_SQL = `CASE WHEN t.last_kind = 'voice' THEN (SELECT json_extract(m.meta, '$.duration') FROM inbox_messages m WHERE m.thread_id = t.id AND m.hidden_at IS NULL AND json_valid(m.meta) ORDER BY m.sent_at DESC LIMIT 1) END`;
+
 const LIST_COLS = [
   'id', 'account_id', 'channel', 'kind', 'external_id', 'title', 'handle', 'preview', 'last_message_at', 'last_from_me', 'unread', 'pinned_at', 'favorite_at', 'done_at',
   'archived_at', 'keep_archived', 'snoozed_until', 'woke_at', 'woke_reason', 'follow_up_at', 'muted_until', 'draft', 'avatar_url', 'last_sender', 'last_kind', 'last_status',
-  'presence', 'presence_who', 'presence_at', 'last_seen_at',
+  'last_reaction', 'presence', 'presence_who', 'presence_at', 'last_seen_at',
 ]
   .map((c) => `t.${c}`)
   .join(', ');
+
+/**
+ * El resumen de una línea de un hilo de correo (lib/inbox/wa-summary.ts) para la fila de la lista: solo mientras no
+ * llegaron correos después (si no, ya no dice lo último). Corto, así la lista que se consulta seguido no pesa.
+ */
+const LINE_SUMMARY_SQL = "CASE WHEN t.channel = 'gmail' AND t.summary_at IS NOT NULL AND t.summary_at >= COALESCE(t.last_message_at, '') THEN substr(t.summary, 1, 200) END";
 
 const SORT_KEY = inboxSortKey('t');
 
@@ -618,6 +709,19 @@ const MAX_PINNED = 200;
  * también la invitación puesta en el cuerpo). Se mira el JSON de meta como texto: los adjuntos son lo único con
  * "type" y nombre de archivo ahí.
  */
+/**
+ * El resumen de una línea de un hilo de correo: en la lista, el que sigue al día (line_summary); en el chat abierto
+ * (getThread lee la fila entera), también uno viejo, marcado `summaryStale`.
+ */
+function emailSummary(r: ThreadRow): Pick<ThreadDto, 'summary' | 'summaryStale'> {
+  if (r.channel !== 'gmail') return {};
+  if (r.line_summary) return { summary: r.line_summary };
+  if (!r.summary || !r.summary_at) return {};
+  return { summary: r.summary.slice(0, 200), ...(r.last_message_at && r.last_message_at > r.summary_at ? { summaryStale: true } : {}) };
+}
+/** Correos de boletines y listas: alguno recibido trae List-Unsubscribe (guardado como `unsub` en el meta; lib/inbox/unsubscribe-header.ts). */
+export const NEWSLETTER_THREAD_SQL = `EXISTS (SELECT 1 FROM inbox_messages nm WHERE nm.thread_id = t.id AND nm.from_me = 0 AND nm.meta IS NOT NULL AND nm.meta LIKE '%"unsub":%')`;
+
 export const CALENDAR_THREAD_SQL = `EXISTS (SELECT 1 FROM inbox_messages cm WHERE cm.thread_id = t.id AND cm.meta IS NOT NULL AND (cm.meta LIKE '%"type":"text/calendar%' OR cm.meta LIKE '%"type":"application/ics%' OR lower(cm.meta) LIKE '%.ics"%'))`;
 
 interface ListCursor {
@@ -667,12 +771,18 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
   const now = opts.now ?? new Date();
   if (opts.view === 'removed' && !opts.folderId) {
     const { listRemoved } = await import('./removed');
-    return { threads: await listRemoved(owner, now), next: null, pinned: 0 };
+    // Como la lista: menciones con nombre, títulos de lid, nombres y fotos (la vista previa se ve en Sacados).
+    return { threads: await withPreviewMentions(owner, await listRemoved(owner, now)), next: null, pinned: 0 };
   }
   const nowS = now.toISOString();
   // Los sacados de Inbox no están en ninguna vista, carpeta ni búsqueda.
   const where: string[] = ['t.removed_at IS NULL'];
   const args: Array<string | number> = [];
+  // Un número: va primero, así su argumento queda antes que los de la búsqueda y la vista (el owner_id ya acota).
+  if (opts.accountId) {
+    where.push('t.account_id = ?');
+    args.push(opts.accountId);
+  }
   const q = (opts.q ?? '').trim().slice(0, LIMITS.searchQuery);
   const view = opts.view ?? 'inbox';
   const active = '(t.done_at IS NULL AND t.archived_at IS NULL AND (t.snoozed_until IS NULL OR t.snoozed_until <= ?))';
@@ -688,7 +798,11 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
     rank = chatNameRank('t.title', 't.handle', text);
     const byName = chatNameHit('t.title', 't.handle', text);
     const hits = await threadIdsMatching(owner, q);
-    if (hits === null) {
+    if (hasFilters(parsed)) {
+      // Con filtros (from:, to:, is:unread...) solo los chats con algún mensaje que los cumple, como en Gmail.
+      where.push(hits?.length ? `t.id IN (${hits.map(() => '?').join(', ')})` : '0');
+      if (hits?.length) args.push(...hits);
+    } else if (hits === null) {
       where.push(
         `(${byName.sql} OR t.preview LIKE ? ESCAPE '\\'
           OR EXISTS (SELECT 1 FROM inbox_messages m WHERE m.thread_id = t.id AND (m.body LIKE ? ESCAPE '\\' OR m.subject LIKE ? ESCAPE '\\')))`,
@@ -712,8 +826,18 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
     args.push(...ids, ...rules.flatMap((r) => r.args));
     smallSet = rules.length === 0;
     if (!q) {
-      where.push(active);
-      args.push(nowS);
+      // Una etiqueta por IA que saltea la bandeja muestra también lo que archivó (como una etiqueta de Gmail): sin
+      // esto, lo que se archivó solo no se vería en ningún lado salvo Archivados.
+      const skipping = all.filter((f) => ids.includes(f.id) && parseFolderAiText(f.ai)?.skipInbox).map((f) => f.id);
+      if (skipping.length) {
+        where.push(
+          `(${active} OR ((t.snoozed_until IS NULL OR t.snoozed_until <= ?) AND t.id IN (SELECT thread_id FROM inbox_thread_folders WHERE folder_id IN (${skipping.map(() => '?').join(', ')}))))`,
+        );
+        args.push(nowS, nowS, ...skipping);
+      } else {
+        where.push(active);
+        args.push(nowS);
+      }
     }
   } else if (!q) {
     // "Por responder" y "Esperando" son de clientes: lo interno no espera respuesta (lib/internal-contacts.ts).
@@ -733,7 +857,8 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
         args.push(nowS);
         break;
       case 'reply':
-        where.push(active, 't.last_from_me = 0', "t.kind <> 'group'", 't.last_message_at IS NOT NULL');
+        // Un boletín no espera respuesta: va en Boletines, no acá.
+        where.push(active, 't.last_from_me = 0', "t.kind <> 'group'", 't.last_message_at IS NOT NULL', `NOT ${NEWSLETTER_THREAD_SQL}`);
         args.push(nowS);
         notInternal();
         break;
@@ -779,12 +904,27 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
         where.push(active, "t.channel = 'gmail'", CALENDAR_THREAD_SQL);
         args.push(nowS);
         break;
+      // Boletines (como el split de newsletters de Superhuman): los correos de listas, con la baja y el bloqueo a mano.
+      case 'newsletters':
+        where.push(active, "t.channel = 'gmail'", NEWSLETTER_THREAD_SQL);
+        args.push(nowS);
+        break;
       case 'snoozed':
         where.push('t.snoozed_until > ?');
         args.push(nowS);
         break;
       case 'scheduled':
         where.push("EXISTS (SELECT 1 FROM inbox_scheduled s WHERE s.thread_id = t.id AND s.status IN ('pending','failed','missed'))");
+        break;
+      // Borradores (como los de Superhuman y Gmail): los chats con algo escrito sin mandar, también archivados o
+      // pospuestos. Incluye los que dejó la IA (lib/inbox/auto-drafts.ts).
+      case 'drafts':
+        where.push("TRIM(t.draft) <> ''");
+        break;
+      // Enviados (como los de Superhuman y Gmail): los chats donde escribiste, de cualquier canal, también archivados o
+      // pospuestos, por tu último mensaje.
+      case 'sent':
+        where.push('t.last_outbound_at IS NOT NULL');
         break;
       case 'nofolder': {
         // Lo de la bandeja que no está en ninguna carpeta: ni puesto a mano (clave primaria thread_id, folder_id de
@@ -802,7 +942,17 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       case 'archived':
         where.push('(t.archived_at IS NOT NULL OR t.done_at IS NOT NULL)');
         break;
+      // "Chats bloqueados": todos los que la persona bloqueó, en cualquier estado (abajo). La ruta pide el PIN antes.
+      case 'locked':
+        break;
     }
+  }
+  // Los chats bloqueados de la persona van solo en su vista, también al buscar y en las carpetas (lib/chat-lock.ts).
+  {
+    const { lockedSql } = await import('../chat-lock');
+    const lk = lockedSql('inbox', owner, 't', view === 'locked' && !opts.folderId);
+    where.push(lk.sql);
+    args.push(...lk.args);
   }
   // Orden: una sola clave más el id (desempate estable para el cursor). Los fijados van aparte, primero.
   const plain = !q && !opts.folderId;
@@ -813,6 +963,8 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       ? { key: `(${rank.sql} || ${SORT_KEY})`, dir: 'DESC', pinnedFirst: false }
       : plain && view === 'snoozed'
       ? { key: 't.snoozed_until', dir: 'ASC', pinnedFirst: false }
+      : plain && view === 'sent'
+      ? { key: 't.last_outbound_at', dir: 'DESC', pinnedFirst: false }
       : plain && (view === 'done' || view === 'archived')
           ? { key: SORT_KEY, dir: 'DESC', pinnedFirst: false }
           : // Los chats sin mensajes (los que trae el historial de WhatsApp antes que sus mensajes) van al final.
@@ -829,8 +981,10 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
          (SELECT group_concat(folder_id) FROM inbox_thread_folders f WHERE f.thread_id = t.id) AS folder_ids,
          (SELECT COUNT(*) FROM inbox_scheduled s WHERE s.thread_id = t.id AND s.status IN ('pending','failed','missed')) AS scheduled_count,
          CASE WHEN t.last_kind IN ('image', 'video') THEN (SELECT m.id FROM inbox_messages m WHERE m.thread_id = t.id AND m.hidden_at IS NULL ORDER BY m.sent_at DESC LIMIT 1) END AS last_media_id,
+         ${LAST_DURATION_SQL} AS last_duration,
          CASE WHEN t.channel = 'whatsapp' AND t.kind != 'group' THEN (SELECT a.read_receipts FROM inbox_accounts a WHERE a.id = t.account_id) END AS account_receipts,
-         CASE WHEN t.kind <> 'group' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle)) END AS vip_hit
+         CASE WHEN t.kind <> 'group' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle)) END AS vip_hit,
+         ${LINE_SUMMARY_SQL} AS line_summary
        FROM inbox_threads t`;
   type Row = ThreadRow & { folder_ids: string | null; scheduled_count: number; sort_key: string | null };
   const db = getDb();
@@ -860,12 +1014,15 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
   // El mismo chat en varias cuentas de WhatsApp: una sola fila (la primera en este orden entre las que cumplen la
   // vista), con los no leídos de todas. Si la que encabeza quedó en una página anterior, esta no se repite.
   let shown = [...pinned, ...page];
-  const sameChat = await inboxSiblingsByKey(owner, shown, rank ? SORT_KEY : mode.key, rank);
+  // Con un número elegido cada fila es la de ese número: no se juntan los de los otros (ni sus no leídos).
+  const sameChat = opts.accountId ? (new Map() as Awaited<ReturnType<typeof inboxSiblingsByKey>>) : await inboxSiblingsByKey(owner, shown, rank ? SORT_KEY : mode.key, rank);
   // Con búsqueda cada fila dice si coincide por nombre, para que la lista separe "Chats" de "Mensajes".
   const internal = opts.internal;
   const dtoOf = (r: Row): ThreadDto => {
     const dto = rank ? { ...threadDto(r, now), nameHit: isNameHit(r.sort_key) } : threadDto(r, now);
     if (internal && r.kind !== 'group' && isInternalHandle(internal, r.handle || r.external_id)) dto.internal = true;
+    // Enviados: la hora de la fila es la de tu último mensaje (la clave del orden).
+    if (plain && view === 'sent') dto.lastOutboundAt = r.sort_key;
     return dto;
   };
   const multi = [...sameChat.values()].filter((list) => list.length > 1);
@@ -944,7 +1101,7 @@ function lidThread(r: Pick<ThreadRow, 'channel' | 'kind' | 'external_id'>): bool
 const LID_OF = new WeakMap<ThreadDto, string>();
 
 export function threadDto(
-  r: ThreadRow & { folder_ids?: string | null; scheduled_count?: number; last_media_id?: string | null; account_receipts?: string | null },
+  r: ThreadRow & { folder_ids?: string | null; scheduled_count?: number; last_media_id?: string | null; last_duration?: number | null; account_receipts?: string | null },
   now = new Date(),
 ): ThreadDto {
   const snoozed = r.snoozed_until && r.snoozed_until > now.toISOString() ? r.snoozed_until : null;
@@ -965,6 +1122,8 @@ export function threadDto(
     pinned: !!r.pinned_at,
     ...(r.favorite_at ? { favorite: true } : {}),
     ...(r.vip_hit ? { vip: true } : {}),
+    ...emailSummary(r),
+    ...(r.blocked_hit ? { blocked: true } : {}),
     done: !!r.done_at,
     archived: !!r.archived_at,
     keepArchived: r.keep_archived === 1,
@@ -979,6 +1138,7 @@ export function threadDto(
     avatar: r.avatar_url ? `/api/inbox/avatar/${r.id}?v=${avatarVersion(r.avatar_url)}` : '',
     lastSender: r.last_sender ?? '',
     lastKind: r.last_kind ?? '',
+    ...(r.channel === 'whatsapp' ? lastReactionField(r.last_reaction, r.last_message_at, r.kind === 'group') : {}),
     lastStatus: r.last_status ?? '',
     // 1:1 con las confirmaciones de lectura apagadas en el teléfono: solo cambia la explicación de las tildes
     // azules (el estado sigue siendo el real; lib/wa-privacy.ts).
@@ -987,6 +1147,7 @@ export function threadDto(
     presenceWho: r.presence_who ?? '',
     lastSeenAt: r.last_seen_at ?? null,
     lastMediaId: r.last_media_id ?? null,
+    ...(Number(r.last_duration) > 0 ? { lastDuration: Math.round(Number(r.last_duration)) } : {}),
     ...(r.history_gap_at ? { historyGap: true } : {}),
     ...(r.kind === 'group' && r.left_at ? { leftAt: r.left_at } : {}),
   };
@@ -994,22 +1155,28 @@ export function threadDto(
   return dto;
 }
 
-/** `internal`: marca el chat si es con alguien interno (también si todavía es el lid). */
-export async function getThread(owner: string, id: string, internal?: InternalSet): Promise<ThreadDto> {
+/**
+ * `internal`: marca el chat si es con alguien interno (también si todavía es el lid). Puede llegar como promesa: abrir
+ * un chat lo arma a la vez que lee el chat (una ida a la base menos en el camino).
+ */
+export async function getThread(owner: string, id: string, internal?: InternalSet | Promise<InternalSet>): Promise<ThreadDto> {
   const r = (await getDb()
     .prepare(
       `SELECT t.*,
          (SELECT group_concat(folder_id) FROM inbox_thread_folders f WHERE f.thread_id = t.id) AS folder_ids,
          (SELECT COUNT(*) FROM inbox_scheduled s WHERE s.thread_id = t.id AND s.status IN ('pending','failed','missed')) AS scheduled_count,
          CASE WHEN t.last_kind IN ('image', 'video') THEN (SELECT m.id FROM inbox_messages m WHERE m.thread_id = t.id AND m.hidden_at IS NULL ORDER BY m.sent_at DESC LIMIT 1) END AS last_media_id,
+         ${LAST_DURATION_SQL} AS last_duration,
          CASE WHEN t.channel = 'whatsapp' AND t.kind != 'group' THEN (SELECT a.read_receipts FROM inbox_accounts a WHERE a.id = t.account_id) END AS account_receipts,
-         CASE WHEN t.kind <> 'group' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle)) END AS vip_hit
+         CASE WHEN t.kind <> 'group' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle)) END AS vip_hit,
+         CASE WHEN t.channel = 'gmail' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_blocked_senders b WHERE b.owner_id = t.owner_id AND b.handle = lower(t.handle)) END AS blocked_hit
        FROM inbox_threads t WHERE t.id = ? AND t.owner_id = ? AND t.removed_at IS NULL`,
     )
     .get(id, owner)) as (ThreadRow & { folder_ids: string | null; scheduled_count: number }) | undefined;
   if (!r) throw new InboxError('not_found', 404);
   const dto = (await withPreviewMentions(owner, [threadDto(r)]))[0];
-  if (internal && dto.kind !== 'group' && isInternalHandle(internal, r.handle || r.external_id)) dto.internal = true;
+  const set = await internal;
+  if (set && dto.kind !== 'group' && isInternalHandle(set, r.handle || r.external_id)) dto.internal = true;
   return dto;
 }
 
@@ -1018,10 +1185,13 @@ export async function getThread(owner: string, id: string, internal?: InternalSe
  * "@<dígitos>" (teléfono o lid), con la libreta de la cuenta.
  */
 async function withPreviewMentions(owner: string, threads: ThreadDto[]): Promise<ThreadDto[]> {
-  await withPresenceNames(threads).catch(() => null);
-  await withLidTitles(owner, threads).catch(() => null);
-  await withContactPictures(threads).catch(() => null);
-  await withUnreadMentions(threads).catch(() => null);
+  // Cada una toca un campo distinto (quién escribe, título, foto, "@"): van juntas, no una detrás de otra.
+  await Promise.all([
+    withPresenceNames(threads).catch(() => null),
+    withLidTitles(owner, threads).catch(() => null),
+    withContactPictures(threads).catch(() => null),
+    withUnreadMentions(threads).catch(() => null),
+  ]);
   const items = threads.map((t) => ({ accountId: t.channel === 'whatsapp' && t.preview.includes('@') ? t.accountId : '', text: t.preview }));
   if (!items.some((i) => i.accountId)) return threads;
   const { mentionSelf, resolveTextMentions, someoneWord } = await import('../wa-contacts');
@@ -1110,6 +1280,7 @@ interface MessageRow {
   subject: string;
   body: string;
   email_to: string;
+  email_cc?: string | null;
   media_type: string;
   media_name: string;
   media_ref: string;
@@ -1123,6 +1294,7 @@ interface MessageRow {
   forwarded?: number;
   starred_at?: string | null;
   pinned_at?: string | null;
+  pinned_until?: string | null;
 }
 
 /** Meta para el navegador: la imagen grande del link va por la ruta del mensaje, sin la clave ni los bytes. */
@@ -1130,6 +1302,12 @@ function publicMeta(meta: WaMessageMeta | null, id: string): WaMessageMeta | nul
   // Adjuntos de un correo: a la pantalla, sin la parte del mensaje de Gmail (eso queda en el servidor).
   if (Array.isArray(meta?.attachments)) {
     meta = { ...meta, attachments: meta.attachments.map((a) => ({ name: String(a.name ?? ''), type: String(a.type ?? ''), size: Number(a.size) || 0 })) };
+  }
+  // La baja de una lista: la forma y si ya se pidió (el link solo si lo abre el navegador; lib/inbox/unsubscribe.ts).
+  if (meta?.unsub) {
+    const { unsub, ...rest } = meta;
+    const pub = publicUnsub(unsub as unknown as UnsubInfo);
+    meta = pub ? { ...rest, unsub: pub } : rest;
   }
   if (!meta?.link) return meta;
   return { ...meta, link: publicLink(meta.link, `/api/inbox/media/${id}?link=1`) };
@@ -1151,7 +1329,8 @@ function messageDto(r: MessageRow, reply: MessageQuote | null = null): MessageDt
     reactions: Array.isArray(reactions) ? reactions.filter((x) => x && typeof x.emoji === 'string' && x.emoji) : [],
     forwarded: r.forwarded === 1,
     starred: !!r.starred_at,
-    ...(r.pinned_at ? { pinnedAt: r.pinned_at } : {}),
+    // Un pin vencido (24 horas, 7 o 30 días, como WhatsApp) ya no está fijado.
+    ...(pinActive(r.pinned_at, r.pinned_until) ? { pinnedAt: r.pinned_at as string, ...(r.pinned_until ? { pinnedUntil: r.pinned_until } : {}) } : {}),
     meta: publicMeta(parseJson<WaMessageMeta>(r.meta), r.id),
     id: r.id,
     fromMe: r.from_me === 1,
@@ -1160,6 +1339,7 @@ function messageDto(r: MessageRow, reply: MessageQuote | null = null): MessageDt
     subject: r.subject,
     body: r.body,
     emailTo: r.email_to,
+    emailCc: r.email_cc ?? '',
     mediaType: r.media_type,
     mediaName: r.media_name,
     hasMedia: !!r.media_ref,
@@ -1201,30 +1381,56 @@ export async function listMessages(
   const siblings = opts.merge === false ? [] : all;
   const ids = siblings.length > 1 ? [threadId, ...siblings.map((x) => x.id).filter((x) => x !== threadId)] : [threadId];
   const page = await messagePage(owner, ids, opts);
+  // Correos recibidos con HTML: la pantalla los muestra en un marco aislado (lib/inbox/email-html.ts).
+  // Lo que se le suma a la página va junto: cada paso toca un campo distinto de los mensajes.
+  if (thread.channel === 'gmail' && page.messages.length) {
+    const [{ messagesWithHtml }, { receiptsFor }] = await Promise.all([import('./email-html'), import('./read-receipts')]);
+    // Los míos solo si el HTML es nuestro (un correo con imágenes, ownHtml); los de Enviados de Gmail se ven en texto.
+    // Los que mandé con confirmación de lectura: si se abrieron y cuándo (lib/inbox/read-receipts.ts).
+    const [withHtml, receipts] = await Promise.all([
+      messagesWithHtml(owner, page.messages.filter((m) => !m.fromMe || m.meta?.ownHtml).map((m) => m.id)).catch(() => new Set<string>()),
+      receiptsFor(owner, page.messages.filter((m) => m.fromMe).map((m) => m.id)).catch(() => new Map()),
+    ]);
+    for (const m of page.messages) if (withHtml.has(m.id)) m.hasHtml = true;
+    for (const m of page.messages) {
+      const r = receipts.get(m.id);
+      if (r) m.receipt = r;
+    }
+  }
   if (thread.channel === 'whatsapp') {
     const accountOf = new Map(siblings.map((x) => [x.id, x.account_id]));
+    const { withCardPictures } = await import('../wa-contact-pictures');
+    const jobs: Array<Promise<unknown>> = [];
     for (const accountId of new Set([thread.account_id, ...accountOf.values()])) {
       const own = ids.length > 1 ? page.messages.filter((m) => (accountOf.get(m.threadId ?? threadId) ?? thread.account_id) === accountId) : page.messages;
       if (!own.length) continue;
-      await withMentionNames(accountId, own).catch(() => null);
+      jobs.push(withMentionNames(accountId, own).catch(() => null));
       // Tarjetas de contacto: la foto de cada persona, si está guardada.
-      const { withCardPictures } = await import('../wa-contact-pictures');
-      await withCardPictures({ app: 'inbox', accountId }, own.map((m) => m.meta?.contacts)).catch(() => null);
+      jobs.push(withCardPictures({ app: 'inbox', accountId }, own.map((m) => m.meta?.contacts)).catch(() => null));
     }
     // Encuestas: los votos en vivo y si la cuenta vota desde acá (lib/inbox/wa-polls.ts). Solo si la página trae alguna.
-    if (page.messages.some((m) => m.meta?.poll)) {
-      const { withInboxPolls } = await import('./wa-polls');
-      await withInboxPolls(owner, page.messages, (m) => accountOf.get(m.threadId ?? threadId) ?? thread.account_id).catch(() => null);
+    // También quién va a cada evento (meta.waEvent, lib/wa-event-rsvps.ts), que se guarda como los votos.
+    if (page.messages.some((m) => m.meta?.poll || m.meta?.waEvent)) {
+      jobs.push(
+        import('./wa-polls')
+          .then(({ withInboxPolls }) => withInboxPolls(owner, page.messages, (m) => accountOf.get(m.threadId ?? threadId) ?? thread.account_id))
+          .catch(() => null),
+      );
     }
+    await Promise.all(jobs);
   }
   return page;
 }
 
 /** Mensajes fijados del chat (como en WhatsApp, hasta 3), el más nuevo primero. */
 export async function listPinnedMessages(owner: string, threadId: string): Promise<MessageDto[]> {
+  // Por el índice de los fijados (20261208_2343_inbox_messages_pinned): sin él, SQLite elegía el de la persona
+  // (owner_id) y recorría todos sus mensajes en cada apertura de un chat de WhatsApp.
   const rows = (await getDb()
-    .prepare('SELECT * FROM inbox_messages WHERE thread_id = ? AND owner_id = ? AND pinned_at IS NOT NULL AND hidden_at IS NULL AND revoked_at IS NULL ORDER BY pinned_at DESC LIMIT 3')
-    .all(threadId, owner)) as MessageRow[];
+    .prepare(
+      `SELECT * FROM inbox_messages INDEXED BY idx_inbox_messages_pinned WHERE thread_id = ? AND owner_id = ? AND ${pinActiveSql()} AND hidden_at IS NULL AND revoked_at IS NULL ORDER BY pinned_at DESC LIMIT 3`,
+    )
+    .all(threadId, owner, new Date().toISOString())) as MessageRow[];
   return rows.map((r) => messageDto(r));
 }
 
@@ -1254,6 +1460,24 @@ async function withMentionNames(accountId: string, messages: MessageDto[]): Prom
   }
 }
 
+/**
+ * Los mensajes de uno o más chats (el mismo en varias cuentas), siempre por el índice de cada chat
+ * (idx_inbox_messages_thread: thread_id, sent_at). Sin forzarlo, SQLite elegía el de la persona
+ * (idx_inbox_messages_owner_sent) y recorría todos sus mensajes por fecha hasta juntar la página: en un chat quieto
+ * de alguien con mucho movimiento eran cientos de miles de filas. Con varios chats, la página de cada uno y
+ * después la de todos (el mismo resultado que ordenar todo junto).
+ */
+function threadMessagesSql(ids: string[], cols: string, where: string, order: string, limit: number, opts: { offset?: number } = {}): { sql: string; args: (whereArgs: Array<string | number>) => Array<string | number> } {
+  const one = `SELECT ${cols} FROM inbox_messages INDEXED BY idx_inbox_messages_thread WHERE thread_id = ? AND ${where} ORDER BY ${order} LIMIT ?`;
+  const tail = opts.offset ? ` OFFSET ${Math.floor(opts.offset)}` : '';
+  if (ids.length === 1) return { sql: `${one}${tail}`, args: (w) => [ids[0], ...w, limit] };
+  const each = limit + (opts.offset ? Math.floor(opts.offset) : 0);
+  return {
+    sql: `SELECT * FROM (${ids.map(() => `SELECT * FROM (${one})`).join(' UNION ALL ')}) ORDER BY ${order.replace(/\browid\b/g, 'rid')} LIMIT ?${tail}`,
+    args: (w) => [...ids.flatMap((id) => [id, ...w, each]), limit],
+  };
+}
+
 async function messagePage(owner: string, ids: string[], opts: { before?: string; limit?: number; around?: string }): Promise<MessagePage> {
   type Row = MessageRow & { rid: number };
   const multi = ids.length > 1;
@@ -1274,14 +1498,12 @@ async function messagePage(owner: string, ids: string[], opts: { before?: string
       | { sent_at: string }
       | undefined;
     if (target) {
-      const older = (await getDb()
-        .prepare(`SELECT sent_at FROM inbox_messages WHERE ${inThreads} AND owner_id = ? AND sent_at < ? ORDER BY sent_at DESC LIMIT 1 OFFSET 39`)
-        .get(...ids, owner, target.sent_at)) as { sent_at: string } | undefined;
+      const olderQ = threadMessagesSql(ids, 'sent_at', 'owner_id = ? AND sent_at < ?', 'sent_at DESC', 1, { offset: 39 });
+      const older = (await getDb().prepare(olderQ.sql).get(...olderQ.args([owner, target.sent_at]))) as { sent_at: string } | undefined;
       const from = older?.sent_at ?? '';
-      const rows = (await getDb()
-        .prepare(`SELECT *, rowid AS rid FROM inbox_messages WHERE ${inThreads} AND owner_id = ? AND hidden_at IS NULL AND sent_at >= ? ORDER BY sent_at ASC, rowid ASC LIMIT 3000`)
-        .all(...ids, owner, from)) as unknown as Row[];
-      quotes = await quotesFor(ids, rows);
+      const rowsQ = threadMessagesSql(ids, '*, rowid AS rid', 'owner_id = ? AND hidden_at IS NULL AND sent_at >= ?', 'sent_at ASC, rowid ASC', 3000);
+      const rows = (await getDb().prepare(rowsQ.sql).all(...rowsQ.args([owner, from]))) as unknown as Row[];
+      quotes = await quotesFor(owner, ids, rows);
       return finish(rows, !!older);
     }
   }
@@ -1289,8 +1511,8 @@ async function messagePage(owner: string, ids: string[], opts: { before?: string
   const [rawAt, rawRid] = (opts.before ?? '').split('~');
   const before = validIso(rawAt);
   const rid = rawRid && /^\d{1,15}$/.test(rawRid) ? Number(rawRid) : null;
-  const where = [inThreads, 'owner_id = ?', 'hidden_at IS NULL'];
-  const args: Array<string | number> = [...ids, owner];
+  const where = ['owner_id = ?', 'hidden_at IS NULL'];
+  const args: Array<string | number> = [owner];
   if (before && rid !== null) {
     where.push('sent_at <= ?', '(sent_at < ? OR rowid < ?)');
     args.push(before, before, rid);
@@ -1298,58 +1520,78 @@ async function messagePage(owner: string, ids: string[], opts: { before?: string
     where.push('sent_at < ?');
     args.push(before);
   }
-  const rows = (await getDb()
-    .prepare(`SELECT *, rowid AS rid FROM inbox_messages WHERE ${where.join(' AND ')} ORDER BY sent_at DESC, rowid DESC LIMIT ?`)
-    .all(...args, limit + 1)) as unknown as Row[];
+  const q = threadMessagesSql(ids, '*, rowid AS rid', where.join(' AND '), 'sent_at DESC, rowid DESC', limit + 1);
+  const rows = (await getDb().prepare(q.sql).all(...q.args(args))) as unknown as Row[];
   const more = rows.length > limit;
   const page = rows.slice(0, limit).reverse();
-  quotes = await quotesFor(ids, page);
+  quotes = await quotesFor(owner, ids, page);
   return finish(page, more);
 }
 
 /** Los mensajes citados por las respuestas de una página (por id del proveedor, dentro del mismo chat). */
-async function quotesFor(threadIds: string[], rows: MessageRow[]): Promise<Map<string, MessageQuote>> {
+type QuoteRow = { id: string; external_id: string; from_me: number; sender_name: string; sender_handle: string; body: string; media_type: string; media_ref: string | null; meta: string | null; revoked_at: string | null };
+
+/** Qué es el mensaje citado (como su burbuja: encuesta, ubicación, contacto, nota de voz, GIF) y si tiene archivo, para la miniatura de la cita. */
+function quoteMedia(q: QuoteRow): Pick<MessageQuote, 'kind' | 'hasMedia'> {
+  if (q.revoked_at) return {};
+  let meta: { ptt?: boolean; animated?: boolean; poll?: unknown; waEvent?: unknown; location?: unknown; contacts?: Array<{ name?: string }> } = {};
+  try {
+    meta = q.meta ? (JSON.parse(q.meta) as typeof meta) : {};
+  } catch {
+    meta = {};
+  }
+  const kind = quoteKind({ mediaType: q.media_type, ptt: !!meta.ptt, animated: !!meta.animated, poll: meta.poll ? {} : null, waEvent: meta.waEvent ? {} : null, location: meta.location ? {} : null, contacts: Array.isArray(meta.contacts) ? meta.contacts : null });
+  return { ...(kind ? { kind } : {}), ...(q.media_ref ? { hasMedia: true } : {}) };
+}
+
+async function quotesFor(owner: string, threadIds: string[], rows: MessageRow[]): Promise<Map<string, MessageQuote>> {
   const threadId = threadIds[0];
   const ids = [...new Set(rows.map((r) => r.reply_to).filter((x): x is string => !!x))].slice(0, 200);
   const out = new Map<string, MessageQuote>();
   if (!ids.length) return out;
-  const found = (await getDb()
-    .prepare(
-      `SELECT id, external_id, from_me, sender_name, sender_handle, body, media_type, revoked_at FROM inbox_messages WHERE thread_id IN (${threadIds.map(() => '?').join(',')}) AND external_id IN (${ids.map(() => '?').join(',')})`,
-    )
-    .all(...threadIds, ...ids)) as Array<{ id: string; external_id: string; from_me: number; sender_name: string; sender_handle: string; body: string; media_type: string; revoked_at: string | null }>;
+  const inThreads = threadIds.map(() => '?').join(',');
+  const marks = ids.map(() => '?').join(',');
+  // Las dos a la vez (en Turso cada consulta es una ida y vuelta): el citado en este chat y, para las respuestas en
+  // privado, en otro grupo de la misma cuenta. Lo de otro grupo solo vale para lo que no está en este chat.
+  const [found, other] = await Promise.all([
+    getDb()
+      .prepare(`SELECT id, external_id, from_me, sender_name, sender_handle, body, media_type, media_ref, meta, revoked_at FROM inbox_messages WHERE thread_id IN (${inThreads}) AND external_id IN (${marks})`)
+      .all(...threadIds, ...ids) as Promise<QuoteRow[]>,
+    // Respuestas en privado (las mías o las que me mandaron): el citado es de un grupo de la misma cuenta.
+    getDb()
+      .prepare(
+        `SELECT m.id, m.external_id, m.from_me, m.sender_name, m.sender_handle, m.body, m.media_type, m.media_ref, m.meta, m.revoked_at, t.id AS chat_id, t.title AS chat_title
+         FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id
+         WHERE m.owner_id = ? AND t.account_id = (SELECT account_id FROM inbox_threads WHERE id = ?) AND t.kind = 'group' AND m.external_id IN (${marks})
+           AND m.thread_id NOT IN (${inThreads})
+         LIMIT 400`,
+      )
+      .all(owner, threadId, ...ids, ...threadIds) as Promise<Array<QuoteRow & { chat_id: string; chat_title: string }>>,
+  ]);
   for (const q of found) {
     out.set(q.external_id, {
       id: q.id,
       fromMe: q.from_me === 1,
       senderName: q.sender_name,
       senderHandle: q.sender_handle,
-      body: q.revoked_at ? '' : q.body.slice(0, 300),
+      body: q.revoked_at ? '' : quoteSnippet(q.body),
       mediaType: q.media_type,
+      ...quoteMedia(q),
     });
   }
-  // Respuestas en privado (las mías o las que me mandaron): el citado es de un grupo de la misma cuenta.
-  const missing = ids.filter((x) => !out.has(x));
-  if (missing.length) {
-    const other = (await getDb()
-      .prepare(
-        `SELECT m.id, m.external_id, m.from_me, m.sender_name, m.sender_handle, m.body, m.media_type, m.revoked_at, t.id AS chat_id, t.title AS chat_title
-         FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id
-         WHERE t.account_id = (SELECT account_id FROM inbox_threads WHERE id = ?) AND t.kind = 'group' AND m.external_id IN (${missing.map(() => '?').join(',')})
-         LIMIT 200`,
-      )
-      .all(threadId, ...missing)) as Array<{ id: string; external_id: string; from_me: number; sender_name: string; sender_handle: string; body: string; media_type: string; revoked_at: string | null; chat_id: string; chat_title: string }>;
-    for (const q of other) {
-      out.set(q.external_id, {
-        id: q.id,
-        fromMe: q.from_me === 1,
-        senderName: q.sender_name,
-        senderHandle: q.sender_handle,
-        body: q.revoked_at ? '' : q.body.slice(0, 300),
-        mediaType: q.media_type,
-        chat: { id: q.chat_id, title: q.chat_title },
-      });
-    }
+  const missing = new Set(ids.filter((x) => !out.has(x)));
+  for (const q of other) {
+    if (!missing.has(q.external_id)) continue;
+    out.set(q.external_id, {
+      id: q.id,
+      fromMe: q.from_me === 1,
+      senderName: q.sender_name,
+      senderHandle: q.sender_handle,
+      body: q.revoked_at ? '' : quoteSnippet(q.body),
+      mediaType: q.media_type,
+      ...quoteMedia(q),
+      chat: { id: q.chat_id, title: q.chat_title },
+    });
   }
   return out;
 }
@@ -1411,7 +1653,7 @@ const SNOOZE_ARCHIVED = '(snoozed_until IS NOT NULL AND snooze_archived = 1)';
 export async function applyThreadAction(owner: string, ids: string[], a: ThreadAction, now = new Date()): Promise<string[]> {
   const db = getDb();
   const nowS = nowIso(now);
-  if (a.action === 'addFolder' || a.action === 'removeFolder') await getFolderRow(owner, a.folderId);
+  const folderRow = a.action === 'addFolder' || a.action === 'removeFolder' ? await getFolderRow(owner, a.folderId) : null;
   const asked = [...new Set(ids)].slice(0, 500);
   if (!asked.length) return [];
   // Solo los chats de la persona: los ids ajenos se ignoran en silencio.
@@ -1490,7 +1732,8 @@ export async function applyThreadAction(owner: string, ids: string[], a: ThreadA
       break;
     case 'mute':
       sql = 'muted_until = ?';
-      extra = [a.until === null ? null : futureIso(a.until, now)];
+      // "Siempre" es la misma fecha lejana que en Lines (lib/mute.ts); lo demás, una fecha en el futuro.
+      extra = [a.until === null ? null : a.until === MUTE_ALWAYS ? MUTE_ALWAYS : futureIso(a.until, now)];
       break;
     case 'seen':
       sql = "woke_at = NULL, woke_reason = '', unread = 0";
@@ -1500,6 +1743,8 @@ export async function applyThreadAction(owner: string, ids: string[], a: ThreadA
         await db
           .prepare('INSERT OR IGNORE INTO inbox_thread_folders (thread_id, folder_id) SELECT id, ? FROM inbox_threads WHERE id = ? AND owner_id = ?')
           .run(a.folderId, id, owner);
+        // Ponerlo a mano levanta la corrección anterior (lib/inbox/ai-labels.ts).
+        await db.prepare('DELETE FROM inbox_ai_label_blocks WHERE thread_id = ? AND folder_id = ?').run(id, a.folderId);
       }
       return unique;
     }
@@ -1508,6 +1753,8 @@ export async function applyThreadAction(owner: string, ids: string[], a: ThreadA
         await db
           .prepare('DELETE FROM inbox_thread_folders WHERE folder_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE id = ? AND owner_id = ?)')
           .run(a.folderId, id, owner);
+        // Sacarlo a mano es una corrección: la etiqueta por IA no lo vuelve a poner en esta carpeta.
+        if (folderRow?.ai) await db.prepare('INSERT OR IGNORE INTO inbox_ai_label_blocks (thread_id, folder_id, created_at) VALUES (?, ?, ?)').run(id, a.folderId, nowS);
       }
       return unique;
     }
@@ -1584,7 +1831,7 @@ export async function inboxCounts(owner: string, now = new Date(), internal?: In
       `SELECT
          (SELECT COUNT(*) FROM inbox_threads INDEXED BY idx_inbox_threads_unread WHERE owner_id = ? AND removed_at IS NULL AND unread > 0 AND done_at IS NULL AND archived_at IS NULL AND (snoozed_until IS NULL OR snoozed_until <= ?)) AS inbox,
          (SELECT COUNT(*) FROM inbox_threads t INDEXED BY idx_inbox_threads_reply WHERE owner_id = ? AND removed_at IS NULL AND done_at IS NULL AND archived_at IS NULL AND last_from_me = 0 AND kind <> 'group' AND last_message_at IS NOT NULL
-            AND (snoozed_until IS NULL OR snoozed_until <= ?)${notInternal ? ` AND NOT ${notInternal.sql}` : ''}) AS reply,
+            AND (snoozed_until IS NULL OR snoozed_until <= ?)${notInternal ? ` AND NOT ${notInternal.sql}` : ''} AND NOT ${NEWSLETTER_THREAD_SQL}) AS reply,
          (SELECT COUNT(*) FROM inbox_threads WHERE owner_id = ? AND snoozed_until > ? AND removed_at IS NULL) AS snoozed,
          (SELECT COUNT(*) FROM inbox_threads WHERE owner_id = ? AND (archived_at IS NOT NULL OR done_at IS NOT NULL) AND removed_at IS NULL) AS archived,
          (SELECT COUNT(*) FROM inbox_scheduled s WHERE s.owner_id = ? AND s.status IN ('pending','failed','missed')
@@ -1601,6 +1848,8 @@ export async function inboxCounts(owner: string, now = new Date(), internal?: In
     archived: Number(r?.archived ?? 0),
     scheduled: Number(r?.scheduled ?? 0),
     removed: Number(r?.removed ?? 0),
+    // Los que la persona bloqueó (la fila "Chats bloqueados", lib/chat-lock.ts).
+    locked: await import('../chat-lock').then((m) => m.lockedCount('inbox', owner, owner)).catch(() => 0),
   };
 }
 
@@ -1617,6 +1866,17 @@ interface FolderRow {
   position: number;
   parent_id: string | null;
   rule: string;
+  /** Etiqueta por IA (JSON de FolderAi); '' en una carpeta común. */
+  ai?: string;
+}
+
+export function parseFolderAiText(raw: string | null | undefined): FolderAi | null {
+  if (!raw) return null;
+  try {
+    return parseFolderAi(JSON.parse(raw));
+  } catch {
+    return null;
+  }
 }
 
 function parseRuleText(raw: string): FolderRule | null {
@@ -1725,6 +1985,7 @@ export async function folderOverview(owner: string, now = new Date()): Promise<{
     position: f.position,
     parentId: f.parent_id,
     rule: parseRuleText(f.rule),
+    ai: parseFolderAiText(f.ai),
     count: total.get(f.id) ?? 0,
     ownCount: own.get(f.id)?.size ?? 0,
   }));
@@ -1742,6 +2003,8 @@ export interface FolderInput {
   icon?: string;
   parentId?: string | null;
   rule?: FolderRule | null;
+  /** Etiqueta por IA (null la apaga). */
+  ai?: FolderAi | null;
 }
 
 function cleanColor(c: string | undefined): string {
@@ -1761,8 +2024,8 @@ export async function createFolder(owner: string, input: FolderInput): Promise<F
   const id = newId('ibf');
   const now = nowIso();
   await db
-    .prepare('INSERT INTO inbox_folders (id, owner_id, name, color, icon, position, parent_id, rule, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, owner, name, cleanColor(input.color), (input.icon ?? '').slice(0, 8), Number(count.maxp) + 1, input.parentId ?? null, input.rule ? JSON.stringify(input.rule) : '', now, now);
+    .prepare('INSERT INTO inbox_folders (id, owner_id, name, color, icon, position, parent_id, rule, ai, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, owner, name, cleanColor(input.color), (input.icon ?? '').slice(0, 8), Number(count.maxp) + 1, input.parentId ?? null, input.rule ? JSON.stringify(input.rule) : '', input.ai ? JSON.stringify(input.ai) : '', now, now);
   return (await listFolders(owner)).find((f) => f.id === id)!;
 }
 
@@ -1788,6 +2051,10 @@ export async function updateFolder(owner: string, id: string, input: FolderInput
   if (input.rule !== undefined) {
     sets.push('rule = ?');
     args.push(input.rule ? JSON.stringify(input.rule) : '');
+  }
+  if (input.ai !== undefined) {
+    sets.push('ai = ?');
+    args.push(input.ai ? JSON.stringify(input.ai) : '');
   }
   if (input.position !== undefined) {
     sets.push('position = ?');
@@ -1843,28 +2110,90 @@ export async function deleteFolder(owner: string, id: string): Promise<void> {
 // Snippets
 // ---------------------------------------------------------------------------
 
-export async function listSnippets(owner: string): Promise<SnippetDto[]> {
-  const rows = (await getDb().prepare('SELECT id, shortcut, title, body FROM inbox_snippets WHERE owner_id = ? ORDER BY title COLLATE NOCASE').all(owner)) as unknown as SnippetDto[];
-  return rows.map((r) => ({ id: r.id, shortcut: r.shortcut, title: r.title, body: r.body }));
+type SnippetRow = {
+  id: string;
+  owner_id: string;
+  shortcut: string;
+  title: string;
+  body: string;
+  shared: number;
+  author_name: string | null;
+  author_email: string | null;
+  media_url: string;
+  media_name: string;
+  media_type: string;
+  media_size: number;
+};
+
+/**
+ * Los snippets de la persona y, con `ws`, los que compartieron las demás personas de ese workspace (solo para usar:
+ * se editan y se borran desde la cuenta de quien los creó). Los propios primero, después los del equipo.
+ */
+export async function listSnippets(owner: string, ws?: string): Promise<SnippetDto[]> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT s.id, s.owner_id, s.shortcut, s.title, s.body, s.shared, s.media_url, s.media_name, s.media_type, s.media_size,
+              u.name AS author_name, u.email AS author_email
+         FROM inbox_snippets s LEFT JOIN users u ON u.id = s.owner_id
+        WHERE s.owner_id = ?${ws ? " OR (s.shared = 1 AND s.workspace_id = ? AND s.workspace_id != '')" : ''}
+        ORDER BY CASE WHEN s.owner_id = ? THEN 0 ELSE 1 END, s.title COLLATE NOCASE`,
+    )
+    .all(...(ws ? [owner, ws, owner] : [owner, owner]))) as unknown as SnippetRow[];
+  return rows.map((r) => {
+    const mine = r.owner_id === owner;
+    const media = mediaOf(r);
+    return {
+      id: r.id,
+      shortcut: r.shortcut,
+      title: r.title,
+      body: r.body,
+      shared: Number(r.shared) === 1,
+      mine,
+      ...(mine ? {} : { author: r.author_name || r.author_email || '' }),
+      ...(media ? { media } : {}),
+    };
+  });
 }
 
-export async function createSnippet(owner: string, input: { title: string; body: string; shortcut?: string }): Promise<SnippetDto> {
+/**
+ * Versión de los snippets que comparte el resto del equipo en `ws` (entra en la versión del estado de Inbox: un cambio
+ * de otra persona no toca la revisión de quien mira).
+ */
+export async function sharedSnippetsVersion(owner: string, ws: string): Promise<string> {
+  const r = (await getDb()
+    .prepare("SELECT COUNT(*) AS n, MAX(updated_at) AS at FROM inbox_snippets WHERE shared = 1 AND workspace_id = ? AND workspace_id != '' AND owner_id != ?")
+    .get(ws, owner)) as { n: number; at: string | null } | undefined;
+  return `${Number(r?.n ?? 0)}.${r?.at ?? ''}`;
+}
+
+/** `withMedia`: enseguida se le pone un archivo (setSnippetMedia), así el texto puede ir vacío. */
+export async function createSnippet(owner: string, input: { title: string; body: string; shortcut?: string; shared?: boolean }, ws = '', withMedia = false): Promise<SnippetDto> {
   const title = input.title.trim().slice(0, LIMITS.snippetTitle);
   const body = input.body.slice(0, LIMITS.snippetBody);
-  if (!title || !body.trim()) throw new InboxError('invalid_input', 400);
+  if (!title || (!body.trim() && !withMedia)) throw new InboxError('invalid_input', 400);
   const db = getDb();
   const n = (await db.prepare('SELECT COUNT(*) AS n FROM inbox_snippets WHERE owner_id = ?').get(owner)) as { n: number };
   if (Number(n.n) >= LIMITS.snippets) throw new InboxError('too_many', 400);
   const id = newId('ibs');
   const now = nowIso();
   const shortcut = cleanShortcut(input.shortcut ?? '');
-  await db.prepare('INSERT INTO inbox_snippets (id, owner_id, shortcut, title, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, owner, shortcut, title, body, now, now);
-  return { id, shortcut, title, body };
+  const shared = !!input.shared && !!ws;
+  await db
+    .prepare('INSERT INTO inbox_snippets (id, owner_id, shortcut, title, body, shared, workspace_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, owner, shortcut, title, body, shared ? 1 : 0, shared ? ws : '', now, now);
+  return { id, shortcut, title, body, shared, mine: true };
 }
 
-export async function updateSnippet(owner: string, id: string, input: { title?: string; body?: string; shortcut?: string }): Promise<void> {
+/** `media`: qué pasa enseguida con su archivo (para saber si el texto puede quedar vacío). */
+export async function updateSnippet(
+  owner: string,
+  id: string,
+  input: { title?: string; body?: string; shortcut?: string; shared?: boolean },
+  ws = '',
+  media: 'keep' | 'set' | 'remove' = 'keep',
+): Promise<void> {
   const sets: string[] = [];
-  const args: string[] = [];
+  const args: Array<string | number> = [];
   if (input.title !== undefined) {
     const t = input.title.trim().slice(0, LIMITS.snippetTitle);
     if (!t) throw new InboxError('invalid_input', 400);
@@ -1872,7 +2201,11 @@ export async function updateSnippet(owner: string, id: string, input: { title?: 
     args.push(t);
   }
   if (input.body !== undefined) {
-    if (!input.body.trim()) throw new InboxError('invalid_input', 400);
+    if (!input.body.trim()) {
+      // Vacío solo si el snippet lleva (o va a llevar) un archivo.
+      const has = media === 'set' || (media === 'keep' && !!(await snippetMediaUrl(owner, id)));
+      if (!has) throw new InboxError('invalid_input', 400);
+    }
     sets.push('body = ?');
     args.push(input.body.slice(0, LIMITS.snippetBody));
   }
@@ -1880,14 +2213,65 @@ export async function updateSnippet(owner: string, id: string, input: { title?: 
     sets.push('shortcut = ?');
     args.push(cleanShortcut(input.shortcut));
   }
+  if (input.shared !== undefined) {
+    // Compartir lo deja en el workspace activo; dejar de compartir lo saca del equipo.
+    const on = input.shared && !!ws;
+    sets.push('shared = ?', 'workspace_id = ?');
+    args.push(on ? 1 : 0, on ? ws : '');
+  }
   if (!sets.length) return;
   const res = await getDb().prepare(`UPDATE inbox_snippets SET ${sets.join(', ')}, updated_at = ? WHERE id = ? AND owner_id = ?`).run(...args, nowIso(), id, owner);
   if (res.changes === 0) throw new InboxError('not_found', 404);
 }
 
 export async function deleteSnippet(owner: string, id: string): Promise<void> {
+  const url = await snippetMediaUrl(owner, id);
   const res = await getDb().prepare('DELETE FROM inbox_snippets WHERE id = ? AND owner_id = ?').run(id, owner);
   if (res.changes === 0) throw new InboxError('not_found', 404);
+  if (url) await dropSnippetFile(owner, url);
+}
+
+/** El archivo de un snippet propio (la URL guardada), o null. */
+async function snippetMediaUrl(owner: string, id: string): Promise<string | null> {
+  const r = (await getDb().prepare('SELECT media_url FROM inbox_snippets WHERE id = ? AND owner_id = ?').get(id, owner)) as { media_url: string } | undefined;
+  return r?.media_url || null;
+}
+
+async function dropSnippetFile(owner: string, url: string): Promise<void> {
+  const { deleteOwnedUploads } = await import('../uploads');
+  await deleteOwnedUploads({ userId: owner }, [url], { app: 'inbox' }).catch(() => undefined);
+}
+
+/**
+ * Pone (o cambia) el archivo de un snippet propio; el anterior se borra. Con `file` null lo saca (si el texto está
+ * vacío, no: el snippet quedaría sin nada). Se guarda privado de quien lo creó y se sirve por
+ * /api/inbox/snippets/<id>/media, que deja bajarlo también al equipo si el snippet está compartido.
+ */
+export async function setSnippetMedia(owner: string, id: string, file: File | null, ws = ''): Promise<void> {
+  const before = (await getDb().prepare('SELECT body, media_url FROM inbox_snippets WHERE id = ? AND owner_id = ?').get(id, owner)) as { body: string; media_url: string } | undefined;
+  if (!before) throw new InboxError('not_found', 404);
+  if (!file && !before.body.trim()) throw new InboxError('invalid_input', 400);
+  const { storeSavedMedia } = await import('../saved-reply-media');
+  const stored = file ? await storeSavedMedia(file, { app: 'inbox', access: 'user', userId: owner, workspaceId: ws || owner }) : null;
+  const res = await getDb()
+    .prepare('UPDATE inbox_snippets SET media_url = ?, media_name = ?, media_type = ?, media_size = ?, updated_at = ? WHERE id = ? AND owner_id = ? AND media_url = ?')
+    .run(stored?.url ?? '', stored?.name ?? '', stored?.type ?? '', stored?.size ?? 0, nowIso(), id, owner, before.media_url);
+  if (res.changes === 0) {
+    // Otro cambio entró antes: lo nuevo no queda colgado.
+    if (stored) await dropSnippetFile(owner, stored.url);
+    throw new InboxError('conflict', 409);
+  }
+  if (before.media_url) await dropSnippetFile(owner, before.media_url);
+}
+
+/**
+ * El archivo de un snippet que `owner` puede usar (suyo, o compartido en `ws`): la URL guardada y de quién es, o null.
+ */
+export async function usableSnippetMedia(owner: string, id: string, ws: string): Promise<{ url: string; owner: string } | null> {
+  const r = (await getDb()
+    .prepare("SELECT owner_id, media_url FROM inbox_snippets WHERE id = ? AND (owner_id = ? OR (shared = 1 AND workspace_id = ? AND workspace_id != ''))")
+    .get(id, owner, ws)) as { owner_id: string; media_url: string } | undefined;
+  return r?.media_url ? { url: r.media_url, owner: r.owner_id } : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1915,6 +2299,34 @@ export interface ScheduledRow {
   reply_to: string;
   /** Menciones, JSON `[{ phone, label }]` (lib/wa-compose-mentions.ts). */
   mentions?: string | null;
+  /** Correo: 0 sale solo a quien escribió, 1 (o sin la columna todavía) a todos. */
+  reply_all?: number | null;
+  /** Correo: direcciones que salen en Cco, separadas por comas ('' si nadie). */
+  reply_bcc?: string | null;
+  /** "Cancelar si responde": desde cuándo cuenta una respuesta (ISO). NULL = sale igual. */
+  stop_on_reply_since?: string | null;
+  /** Correo: el alias "Enviar como" desde el que sale ('' = la dirección de la cuenta; lib/inbox/send-as.ts). */
+  reply_from?: string | null;
+}
+
+/**
+ * Correo programado: la dirección pedida si es un alias "Enviar como" de la cuenta del hilo ('' = la de la cuenta o
+ * nada pedido; en WhatsApp siempre ''). Una dirección que no es de la cuenta: invalid_from.
+ */
+export async function scheduledFrom(owner: string, thread: Pick<ThreadRow, 'channel' | 'account_id'>, requested: string | undefined): Promise<string> {
+  if (thread.channel !== 'gmail' || !requested) return '';
+  const from = resolveFrom(requested, sendAsAddresses(await getAccount(owner, thread.account_id)));
+  if (from === null) throw new InboxError('invalid_from', 400);
+  return from ? from.email : '';
+}
+
+/** Las direcciones en Cco de un programado (columna reply_bcc). */
+export function scheduledBcc(raw: string | null | undefined): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((a) => a.trim().toLowerCase())
+    .filter((a) => a.includes('@'))
+    .slice(0, 20);
 }
 
 export async function listScheduled(owner: string, threadId?: string): Promise<ScheduledDto[]> {
@@ -1944,19 +2356,28 @@ export async function listScheduled(owner: string, threadId?: string): Promise<S
     mediaDuration: Number(r.media_duration ?? 0),
     replyTo: r.reply_to ?? '',
     mentions: cleanWaMentionPicks(r.mentions),
+    replyAll: Number(r.reply_all ?? 1) !== 0,
+    bcc: scheduledBcc(r.reply_bcc),
+    ...(r.reply_from ? { from: r.reply_from } : {}),
+    stopOnReply: !!r.stop_on_reply_since,
   }));
 }
 
-export async function createScheduled(owner: string, threadId: string, body: string, sendAt: string, now = new Date()): Promise<ScheduledDto> {
-  await getThreadRow(owner, threadId);
+/**
+ * Programa un mensaje. `opts.replyAll: false` (correo): sale solo a quien escribió, como se eligió en el campo de
+ * respuesta; sin él, a todos. `opts.bcc` (correo): quienes salen en Cco (moveToBcc). En WhatsApp no cambia nada.
+ */
+export async function createScheduled(owner: string, threadId: string, body: string, sendAt: string, now = new Date(), opts: { replyAll?: boolean; bcc?: string[]; from?: string; stopOnReply?: boolean } = {}): Promise<ScheduledDto> {
+  const thread = await getThreadRow(owner, threadId);
   const text = body.trim().slice(0, LIMITS.message);
   if (!text) throw new InboxError('invalid_input', 400);
   const at = futureIso(sendAt, now);
   const id = newId('ibq');
   const nowS = nowIso(now);
+  const from = await scheduledFrom(owner, thread, opts.from);
   await getDb()
-    .prepare("INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)")
-    .run(id, owner, threadId, text, at, nowS, nowS);
+    .prepare("INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, created_at, updated_at, reply_all, reply_bcc, stop_on_reply_since, reply_from) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)")
+    .run(id, owner, threadId, text, at, nowS, nowS, thread.channel === 'gmail' && opts.replyAll === false ? 0 : 1, thread.channel === 'gmail' ? scheduledBcc((opts.bcc ?? []).join(',')).join(',') : '', opts.stopOnReply ? nowS : null, from);
   return (await listScheduled(owner, threadId)).find((s) => s.id === id)!;
 }
 

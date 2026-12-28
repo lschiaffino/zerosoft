@@ -5,6 +5,7 @@ import { workspaceTeamId } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { getSplits, MAX_SPLITS, setSplits } from '@/lib/crm-splits';
 import { listMembers } from '@/lib/teams';
+import { guardDealStageLock } from '@/lib/crm-stage-lock';
 import { crmError, guardRecord, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
@@ -34,6 +35,8 @@ export async function PUT(req: NextRequest, props: Ctx) {
   if (!user) return unauthorized();
   const hidden = await guardRecord(user.id, 'deal', id, await sessionScope(user));
   if (hidden) return hidden;
+  const locked = await guardDealStageLock(user, id);
+  if (locked) return locked;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);
   const members = workspaceTeamId(user) ? await listMembers(workspaceTeamId(user)!) : [{ user_id: user.id, email: user.email, name: user.name ?? null }];

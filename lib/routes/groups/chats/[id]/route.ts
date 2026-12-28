@@ -15,6 +15,8 @@ const SHARED = ['media', 'docs', 'links', 'starred', 'notes'] as const;
  * El chat y sus miembros. Para el panel del chat: ?shared=media|docs|links|starred|notes (lo compartido, los
  * destacados y las notas internas, como la info de WhatsApp) y ?part=deals (los negocios del CRM del contacto o la
  * empresa vinculados, con la visibilidad del CRM de quien mira) y ?part=ai (si hay IA para la pestaña AI).
+ * ?part=page: todo lo que muestra el chat abierto, lo mismo que la página /app/lines/inbox/[id] (lib/groups-page.ts),
+ * para abrirlo desde la lista sin pedir la página entera (components/groups/ClientChat.tsx).
  */
 export async function GET(req: Request, ctx: Ctx) {
   const s = await groupsSession();
@@ -22,6 +24,9 @@ export async function GET(req: Request, ctx: Ctx) {
   const id = (await ctx.params).id;
   const guard = await chatGuard(s, id);
   if (guard instanceof NextResponse) return guard;
+  // Un chat que quien mira bloqueó se abre solo con la carpeta abierta con su PIN (lib/chat-lock.ts).
+  const { chatLockBlocks } = await import('@/lib/chat-lock-http');
+  if (await chatLockBlocks('lines', s.me, id)) return groupsError(423, 'locked');
   const params = new URL(req.url).searchParams;
   const shared = params.get('shared');
   if (shared) {
@@ -34,10 +39,17 @@ export async function GET(req: Request, ctx: Ctx) {
       return handleGroupsError(err);
     }
   }
+  if (params.get('part') === 'page') {
+    const [{ loadChatPage }, { timeServer }] = await Promise.all([import('@/lib/groups-page'), import('@/lib/speed/collector')]);
+    // La misma medida que la página del chat (sección Velocidad de status.zerosoft.ai).
+    const data = await timeServer('lines.open', () => loadChatPage(s.user, id));
+    if (!data) return groupsError(404, 'not_found');
+    return NextResponse.json(data, { headers: { 'cache-control': 'private, no-store' } });
+  }
   // La pestaña AI: si hay IA (sin llamar a ningún modelo). La pide quien ve el chat.
   if (params.get('part') === 'ai') {
     const { linesAiState } = await import('@/lib/groups-insights');
-    return NextResponse.json({ ai: await linesAiState() });
+    return NextResponse.json({ ai: guard.viewer.noAi ? 'blocked' : await linesAiState() });
   }
   if (params.get('part') === 'deals') {
     try {
@@ -88,6 +100,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if (typeof b.read === 'boolean') patch.read = b.read;
   if (typeof b.flagged === 'boolean') patch.flagged = b.flagged;
   if (typeof b.muted === 'boolean') patch.muted = b.muted;
+  if (b.mutedUntil === null || typeof b.mutedUntil === 'string') patch.mutedUntil = b.mutedUntil as string | null;
   if (typeof b.archived === 'boolean') patch.archived = b.archived;
   if (typeof b.keepArchived === 'boolean') patch.keepArchived = b.keepArchived;
   if (b.snoozedUntil === null || typeof b.snoozedUntil === 'string') patch.snoozedUntil = (b.snoozedUntil as string | null) || null;
@@ -135,6 +148,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
 
 /**
  * { action: 'block' | 'unblock' }: bloquear o desbloquear en WhatsApp al contacto de un chat 1:1.
+ * { action: 'clear', keepStarred?: boolean }: "Vaciar chat" (lib/groups-clear.ts): borra los mensajes para todo el
+ * equipo, así que es de admins, como quitar el chat; con keepStarred se quedan los destacados.
  * { action: 'importOlder' }: trae del teléfono los mensajes anteriores a lo importado.
  * { action: 'loadOlder' }: "Cargar mensajes anteriores": lo que guardó el gateway y, si no hay más, el teléfono.
  * { action: 'fetchMissing' }: "Traer mensajes que faltan": le pide al teléfono lo anterior a los huecos y al último
@@ -148,7 +163,13 @@ export async function POST(req: Request, ctx: Ctx) {
   const id = (await ctx.params).id;
   const guard = await chatGuard(s, id);
   if (guard instanceof NextResponse) return guard;
-  const b = (await req.json().catch(() => ({}))) as { action?: string; auto?: unknown };
+  const b = (await req.json().catch(() => ({}))) as { action?: string; auto?: unknown; keepStarred?: unknown };
+  if (b.action === 'clear') {
+    if (!s.isAdmin) return groupsError(403, 'forbidden');
+    const { clearChatAs } = await import('@/lib/groups-chat-ops');
+    const out = await clearChatAs(s.ws, { id: s.me }, id, { keepStarred: b.keepStarred === true });
+    return out ? NextResponse.json({ ok: true, removed: out.removed }) : groupsError(404, 'not_found');
+  }
   if (b.action === 'block' || b.action === 'unblock') {
     // "Bloquear a X" / "Desbloquear" en la info del chat 1:1: en WhatsApp, por el adaptador de la línea.
     try {

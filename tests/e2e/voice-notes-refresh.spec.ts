@@ -57,6 +57,10 @@ for (const width of [1280, 390]) {
     await page.goto(`/en/app/voice/meetings/${id}`, { waitUntil: 'domcontentloaded' });
     const enhanced = page.getByTestId('voice-enhanced');
     await expect(enhanced).toBeVisible({ timeout: 30_000 });
+    // La nota llega en el HTML del servidor: tildar o escribir antes de que React hidrate no
+    // guarda nada (la espera del PATCH vencía el test). El refresco lo pide la página ya
+    // hidratada, así que cuando queda retenido se puede editar.
+    await inFlight;
     const boxes = enhanced.locator('.vc-actions-list').getByRole('checkbox');
     await expect(boxes).toHaveCount(2);
     await boxes.first().uncheck();
@@ -71,7 +75,6 @@ for (const width of [1280, 390]) {
     expect((await saved).ok()).toBe(true);
     await page.keyboard.type(' only');
 
-    await inFlight;
     const refreshed = page.waitForResponse((r) => r.url().endsWith(`/api/voice/sessions/${id}`) && r.request().method() === 'GET');
     release();
     expect((await refreshed).ok()).toBe(true);

@@ -9,7 +9,7 @@ import type { SessionUser } from '../session';
 import { actionView, type ActionView } from './engine';
 import { redact } from './redact';
 import { canUseTool, toolCtx } from './registry';
-import { ALL_TOOLS } from './tools';
+import { ALL_TOOLS, linesAiBlocked } from './tools';
 import { audit, claimAction, finishAction, getAction, type AssistantOwner } from './store';
 
 export type DecideError = 'not_found' | 'not_pending' | 'forbidden' | 'confirm_text_mismatch';
@@ -41,7 +41,7 @@ export async function decideAction(opts: {
   }
 
   const def = ALL_TOOLS.find((t) => t.name === action.tool);
-  if (!def || def.kind !== 'write' || !canUseTool(opts.user, def)) {
+  if (!def || def.kind !== 'write' || !canUseTool(opts.user, def) || (def.app === 'groups' && (await linesAiBlocked(opts.user)))) {
     await audit({ owner, conversationId: action.conversation_id, tool: action.tool, kind: 'denied', input: redact(action.input), outcome: 'forbidden' });
     return { error: 'forbidden', action: actionView(action) };
   }

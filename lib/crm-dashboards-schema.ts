@@ -141,6 +141,10 @@ export type DashboardScheduleInput = z.infer<typeof dashboardScheduleCreateSchem
 export const dashboardScheduleUpdateSchema = dashboardScheduleCreateSchema.omit({ dashboardId: true });
 export type DashboardScheduleUpdate = z.infer<typeof dashboardScheduleUpdateSchema>;
 
+/** POST /api/crm/dashboards/send: mandar el dashboard una vez, ahora, a personas del workspace. */
+export const dashboardSendNowSchema = dashboardScheduleCreateSchema.pick({ dashboardId: true, recipients: true, note: true });
+export type DashboardSendNowInput = z.infer<typeof dashboardSendNowSchema>;
+
 /** PATCH /api/crm/dashboards: reordenar dashboards (tabs). */
 export const dashboardReorderSchema = z.object({
   ids: z.array(id).min(1).max(100),

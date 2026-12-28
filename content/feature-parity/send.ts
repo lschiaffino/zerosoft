@@ -28,7 +28,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'DocSend',
-  lastReviewed: '2026-11-21',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'content', label: loc(['Content', 'Contenido', 'Conteúdo']) },
     { id: 'links', label: loc(['Links', 'Links', 'Links']) },
@@ -74,7 +74,13 @@ const parity: ProductParity = {
       detail: ['Links in a PDF, Word or Docs page click through: web and email open in a new tab. Links to another page jump there in PDFs only', 'Los links de un PDF, un Word o una página de Docs se pueden tocar: web y email abren en otra pestaña. Un link a otra página salta ahí solo en un PDF', 'Os links de um PDF, um Word ou uma página do Docs podem ser clicados: web e email abrem em outra aba. Um link para outra página pula para ela só em PDF'],
     }),
     row('in-doc-media', 'content', ['Videos and GIFs inside a document', 'Videos y GIF dentro de un documento', 'Vídeos e GIFs dentro de um documento'], 'missing'),
-    row('internal-notes', 'content', ['Internal notes on a document', 'Notas internas en un documento', 'Notas internas em um documento'], 'missing'),
+    row('internal-notes', 'content', ['Internal notes on a document', 'Notas internas en un documento', 'Notas internas em um documento'], 'have', {
+      detail: [
+        'One note per document, up to 2,000 characters, for whoever in the workspace sees the document. Its first line shows in the list, search finds it, and it never reaches the viewer',
+        'Una nota por documento, de hasta 2.000 caracteres, para quien ve el documento en el workspace. Su primera línea aparece en la lista, la búsqueda la encuentra y nunca llega al visor',
+        'Uma nota por documento, de até 2.000 caracteres, para quem vê o documento no workspace. A primeira linha aparece na lista, a busca a encontra e ela nunca chega ao visor',
+      ],
+    }),
     row('in-doc-feedback', 'content', ['Feedback inside a document', 'Comentarios dentro de un documento', 'Comentários dentro de um documento'], 'missing'),
     row('recommendations', 'content', ['Content recommendations', 'Recomendaciones de contenido', 'Recomendações de conteúdo'], 'missing'),
     row('docs-source', 'content', ['Share a Docs page', 'Compartir una página de Docs', 'Compartilhar uma página do Docs'], 'have', {
@@ -106,10 +112,12 @@ const parity: ProductParity = {
         'Texto e endereço web por link, em documentos e espaços. Abre em outra aba, e os cliques aparecem nos números por documento e por visita',
       ],
     }),
-    row('embed', 'links', ['Embed a link on a website', 'Incrustar un link en un sitio', 'Incorporar um link em um site'], 'missing'),
+    row('embed', 'links', ['Embed a link on a website', 'Incrustar un link en un sitio', 'Incorporar um link em um site'], 'missing', {
+      detail: ['The viewer refuses to load inside another site, on purpose for now', 'El visor no carga dentro de otro sitio, a propósito por ahora', 'O visor não carrega dentro de outro site, de propósito por enquanto'],
+    }),
     row('contact-card', 'links', ['Contact card and contact the owner', 'Tarjeta de contacto y contactar al dueño', 'Cartão de contato e contatar o dono'], 'missing'),
     row('view-as-visitor', 'links', ['See it as a visitor', 'Verlo como visitante', 'Ver como visitante'], 'partial', {
-      detail: ['A preview of the pages; to see the gates, open the link in a private window', 'Una vista previa de las páginas; para ver los pasos, abrí el link en una ventana privada', 'Uma prévia das páginas; para ver as etapas, abra o link em uma janela privada'],
+      detail: ['A preview of a document\'s pages, not of a space; to see the gates, open the link in a private window', 'Una vista previa de las páginas de un documento, no de un espacio; para ver los pasos, abrí el link en una ventana privada', 'Uma prévia das páginas de um documento, não de um espaço; para ver as etapas, abra o link em uma janela privada'],
     }),
     row('campaign-links', 'links', ['Campaign links', 'Links de campaña', 'Links de campanha'], 'partial', {
       detail: ['A named link per campaign; no contact variables', 'Un link con nombre por campaña; sin variables de contacto', 'Um link com nome por campanha; sem variáveis de contato'],
@@ -135,7 +143,7 @@ const parity: ProductParity = {
       detail: ['500 entries per link. An allow list needs verification by code, which DocSend only recommends', '500 entradas por link. Una lista de permitidos exige verificación por código, que DocSend solo recomienda', '500 entradas por link. Uma lista de permitidos exige verificação por código, que o DocSend só recomenda'],
     }),
     row('allow-block-csv', 'access', ['Import the list from a CSV', 'Importar la lista de un CSV', 'Importar a lista de um CSV'], 'have', {
-      detail: ['Emails and domains from any cell, added to the list, up to 500', 'Emails y dominios de cualquier celda, sumados a la lista, hasta 500', 'Emails e domínios de qualquer célula, somados à lista, até 500'],
+      detail: ['Emails and domains from any cell of a file up to 1 MB, added to the list, up to 500', 'Emails y dominios de cualquier celda de un archivo de hasta 1 MB, sumados a la lista, hasta 500', 'Emails e domínios de qualquer célula de um arquivo de até 1 MB, somados à lista, até 500'],
     }),
     row('download-toggle', 'access', ['Allow or block download', 'Permitir o bloquear descarga', 'Permitir ou bloquear download'], 'partial', {
       weight: 2,
@@ -158,8 +166,12 @@ const parity: ProductParity = {
     // Visor
     row('no-account', 'viewer', ['View without an account', 'Ver sin cuenta', 'Ver sem conta'], 'have', { weight: 2 }),
     row('mobile', 'viewer', ['Works on a phone', 'Funciona en el teléfono', 'Funciona no celular'], 'have', { weight: 2 }),
-    row('viewer-tools', 'viewer', ['Jump to a page, full screen, zoom', 'Saltar a una página, pantalla completa, zoom', 'Pular para uma página, tela cheia, zoom'], 'partial', {
-      detail: ['Previous and next, keys and full screen. Zoom is the browser\'s', 'Anterior y siguiente, teclado y pantalla completa. El zoom es el del navegador', 'Anterior e próxima, teclado e tela cheia. O zoom é o do navegador'],
+    row('viewer-tools', 'viewer', ['Jump to a page, full screen, zoom', 'Saltar a una página, pantalla completa, zoom', 'Pular para uma página, tela cheia, zoom'], 'have', {
+      detail: [
+        'Type a page number to jump, previous and next, Home and End, and full screen. Zoom from 50% to 200% on a computer; on a phone, the pinch',
+        'Escribir un número de página para saltar, anterior y siguiente, Inicio y Fin, y pantalla completa. Zoom de 50 % a 200 % en la computadora; en el teléfono, con los dedos',
+        'Digitar um número de página para pular, anterior e próxima, Home e End, e tela cheia. Zoom de 50% a 200% no computador; no celular, com os dedos',
+      ],
     }),
     row('video-player', 'viewer', ['Video player', 'Reproductor de video', 'Player de vídeo'], 'partial', {
       detail: ['The browser\'s, with its speed and keys', 'El del navegador, con su velocidad y su teclado', 'O do navegador, com sua velocidade e teclado'],
@@ -193,8 +205,12 @@ const parity: ProductParity = {
       detail: ['Per document and per visit, with the page it was on. PowerPoint links are not kept yet', 'Por documento y por visita, con la página donde estaba. Los links de PowerPoint todavía no se guardan', 'Por documento e por visita, com a página onde estava. Os links de PowerPoint ainda não são guardados'],
     }),
     row('visit-map', 'analytics', ['Visit map', 'Mapa de visitas', 'Mapa de visitas'], 'missing'),
-    row('contacts-page', 'analytics', ['A page per contact, across documents', 'Una página por contacto, entre documentos', 'Uma página por contato, entre documentos'], 'missing', {
-      detail: ['Visitors are listed per document and per space; with a matching CRM contact, the visits land on its timeline', 'Las personas se listan por documento y por espacio; con un contacto del CRM, las visitas llegan a su línea de tiempo', 'As pessoas são listadas por documento e por espaço; com um contato do CRM, as visitas chegam à linha do tempo'],
+    row('contacts-page', 'analytics', ['A page per contact, across documents', 'Una página por contacto, entre documentos', 'Uma página por contato, entre documentos'], 'partial', {
+      detail: [
+        'Contacts lists every email that opened a link, with search; each has a page with the documents they opened and their latest 100 visits, and a link to the CRM contact when verified. No archiving, editing or signed documents on it yet',
+        'Contactos lista cada email que abrió un link, con búsqueda; cada uno tiene una página con los documentos que abrió y sus últimas 100 visitas, y un link al contacto del CRM si se verificó. Todavía sin archivar, editar ni documentos firmados',
+        'Contatos lista cada email que abriu um link, com busca; cada um tem uma página com os documentos que abriu e as últimas 100 visitas, e um link para o contato do CRM quando verificado. Ainda sem arquivar, editar nem documentos assinados',
+      ],
     }),
     row('enrichment', 'analytics', ['Enrich contacts with public data', 'Completar contactos con datos públicos', 'Completar contatos com dados públicos'], 'missing'),
     row('accounts', 'analytics', ['Accounts and company visits', 'Cuentas y visitas de empresa', 'Contas e visitas de empresa'], 'missing'),
@@ -211,7 +227,7 @@ const parity: ProductParity = {
       detail: ['In the notification bell and on the document page. DocSend\'s are desktop notifications', 'En la campana de avisos y en la página del documento. Los de DocSend son notificaciones de escritorio', 'No sino de avisos e na página do documento. Os do DocSend são notificações de desktop'],
     }),
     row('unauthorized-alert', 'alerts', ['Alert on an unauthorized email', 'Aviso de un email no autorizado', 'Aviso de um email não autorizado'], 'partial', {
-      detail: ['In the bell and in the activity list; no email yet, and no one-click grant', 'En la campana y en la actividad; todavía sin email ni permiso en un clic', 'No sino e na atividade; ainda sem email nem permissão em um clique'],
+      detail: ['In the bell of whoever made the link and in the activity list; no email of its own yet, and no one-click grant', 'En la campana de quien armó el link y en la actividad; todavía sin email propio ni permiso en un clic', 'No sino de quem criou o link e na atividade; ainda sem email próprio nem permissão em um clique'],
     }),
     row('disabled-alert', 'alerts', ['Alert when a disabled link is opened', 'Aviso al abrir un link deshabilitado', 'Aviso ao abrir um link desabilitado'], 'have', {
       detail: [
@@ -220,9 +236,11 @@ const parity: ProductParity = {
         'No sino e por email, para links desativados e expirados, uma vez por dia por pessoa, com o email se a pessoa o tinha digitado. Prévias de links e bots não contam. Também aparece na atividade do documento',
       ],
     }),
-    row('digests', 'alerts', ['Daily and weekly digests', 'Resúmenes diarios y semanales', 'Resumos diários e semanais'], 'missing'),
+    row('digests', 'alerts', ['Daily and weekly digests', 'Resúmenes diarios y semanales', 'Resumos diários e semanais'], 'missing', {
+      detail: ['Only an hourly summary of the alerts past 3 an hour per link', 'Solo un resumen por hora de los avisos que pasan de 3 por hora por link', 'Só um resumo por hora dos avisos que passam de 3 por hora por link'],
+    }),
     row('notify-team', 'alerts', ['Notify teammates of a visit', 'Avisar a compañeros de una visita', 'Avisar colegas de uma visita'], 'partial', {
-      detail: ['The document owner and the person who made the link', 'El dueño del documento y quien armó el link', 'O dono do documento e quem criou o link'],
+      detail: ['The document owner and the person who made the link (the space owner for a closed link); an unauthorized email alerts only whoever made the link', 'El dueño del documento y quien armó el link (el dueño del espacio para un link cerrado); un email no autorizado avisa solo a quien armó el link', 'O dono do documento e quem criou o link (o dono do espaço para um link fechado); um email não autorizado avisa só quem criou o link'],
     }),
 
     // Versiones
@@ -274,16 +292,28 @@ const parity: ProductParity = {
     // Acuerdos
     row('nda-gate', 'agreements', ['Signed NDA before viewing', 'NDA firmado antes de ver', 'NDA assinado antes de ver'], 'partial', {
       weight: 2,
-      detail: ["Through a Sign template with one signer and a verified email: each person signs a copy. Not per folder, and no one-click agreement", "Con una plantilla de Sign con un firmante y el email verificado: cada persona firma su copia. Sin acuerdo por carpeta ni de un clic", "Com um modelo do Sign com um signatário e o email verificado: cada pessoa assina sua cópia. Sem acordo por pasta nem de um clique"],
+      detail: ["Through a Sign template with one signer and a verified email: each person signs a copy. Not per folder", "Con una plantilla de Sign con un firmante y el email verificado: cada persona firma su copia. Sin acuerdo por carpeta", "Com um modelo do Sign com um signatário e o email verificado: cada pessoa assina sua cópia. Sem acordo por pasta"],
     }),
-    row('one-click-nda', 'agreements', ['One-click agreement', 'Acuerdo de un clic', 'Acordo de um clique'], 'missing'),
+    row('one-click-nda', 'agreements', ['One-click agreement', 'Acuerdo de un clic', 'Acordo de um clique'], 'partial', {
+      detail: [
+        'Text up to 5,000 characters per link, accepted with "I agree" after the email. The time and the email stay on each visit and in the CSV; changing the text or the email asks again. Typed text, not an uploaded file. No name and no signed copy, which DocSend adds',
+        'Texto de hasta 5.000 caracteres por link, aceptado con "Acepto" después del email. La hora y el email quedan en cada visita y en el CSV; cambiar el texto o el email lo vuelve a pedir. Texto escrito, no un archivo subido. Sin nombre ni copia firmada, que DocSend sí suma',
+        'Texto de até 5.000 caracteres por link, aceito com "Aceito" depois do email. A hora e o email ficam em cada visita e no CSV; mudar o texto ou o email pede de novo. Texto digitado, não um arquivo enviado. Sem nome nem cópia assinada, que o DocSend inclui',
+      ],
+    }),
     row('certificate', 'agreements', ['Certificate and audit trail', 'Certificado y auditoría', 'Certificado e auditoria'], 'have', {
       detail: ['Sign\'s certificate of completion', 'El certificado de finalización de Sign', 'O certificado de conclusão do Sign'],
     }),
     row('signable-docs', 'agreements', ['Signable documents', 'Documentos firmables', 'Documentos assináveis'], 'have', {
       detail: ['In the Sign app, with more field types and several signers', 'En la app Sign, con más tipos de campo y varios firmantes', 'No app Sign, com mais tipos de campo e vários signatários'],
     }),
-    row('nda-badge', 'agreements', ['See who signed from the visit', 'Ver quién firmó desde la visita', 'Ver quem assinou a partir da visita'], 'missing'),
+    row('nda-badge', 'agreements', ['See who signed from the visit', 'Ver quién firmó desde la visita', 'Ver quem assinou a partir da visita'], 'partial', {
+      detail: [
+        'A one-click agreement shows as "Agreed" on the visitor, with the time. An NDA signed in Sign does not show on the visit yet',
+        'Un acuerdo de un clic aparece como "Aceptó" en la persona, con la hora. Un NDA firmado en Sign todavía no aparece en la visita',
+        'Um acordo de um clique aparece como "Aceitou" na pessoa, com a hora. Um NDA assinado no Sign ainda não aparece na visita',
+      ],
+    }),
 
     // Marca
     row('brand-logo-color', 'branding', ['Logo, color and website link', 'Logo, color y link al sitio', 'Logo, cor e link para o site'], 'partial', {
@@ -303,7 +333,7 @@ const parity: ProductParity = {
     row('zapier', 'platform', ['Zapier and IFTTT', 'Zapier e IFTTT', 'Zapier e IFTTT'], 'missing'),
     row('browser-email-addins', 'platform', ['Chrome, Gmail and Outlook add-ins', 'Complementos de Chrome, Gmail y Outlook', 'Complementos de Chrome, Gmail e Outlook'], 'missing'),
     row('mcp', 'platform', ['MCP server', 'Servidor MCP', 'Servidor MCP'], 'partial', {
-      detail: ['Reads documents, spaces, links and numbers (CSV too), shares a Docs page, creates a space, renames documents, and deletes documents, links and spaces. Making, renaming or changing a link, editing a space, replacing a file and the brand stay on the web', 'Lee documentos, espacios, links y números (también en CSV), comparte una página de Docs, crea un espacio, renombra documentos, y borra documentos, links y espacios. Crear, renombrar o cambiar un link, editar un espacio, reemplazar un archivo y la marca quedan en la web', 'Lê documentos, espaços, links e números (também em CSV), compartilha uma página do Docs, cria um espaço, renomeia documentos, e apaga documentos, links e espaços. Criar, renomear ou mudar um link, editar um espaço, substituir um arquivo e a marca ficam na web'],
+      detail: ['Reads documents, spaces, links and numbers (CSV too), shares a Docs page, creates or duplicates a space, renames documents and changes who sees them, and deletes documents, links and spaces. Making, renaming or changing a link, editing a space, replacing a file and the brand stay on the web', 'Lee documentos, espacios, links y números (también en CSV), comparte una página de Docs, crea o duplica un espacio, renombra documentos y cambia quién los ve, y borra documentos, links y espacios. Crear, renombrar o cambiar un link, editar un espacio, reemplazar un archivo y la marca quedan en la web', 'Lê documentos, espaços, links e números (também em CSV), compartilha uma página do Docs, cria ou duplica um espaço, renomeia documentos e muda quem os vê, e apaga documentos, links e espaços. Criar, renomear ou mudar um link, editar um espaço, substituir um arquivo e a marca ficam na web'],
     }),
     row('subteams', 'platform', ['Sub-teams and folder access', 'Subequipos y acceso por carpeta', 'Subequipes e acesso por pasta'], 'missing'),
     row('transfer', 'platform', ['Transfer someone\'s content', 'Transferir el contenido de alguien', 'Transferir o conteúdo de alguém'], 'partial', {

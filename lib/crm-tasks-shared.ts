@@ -13,7 +13,11 @@ export type TaskIndexKind = (typeof TASK_INDEX_KINDS)[number];
 export const TASK_INDEX_PRIORITIES = ['none', 'low', 'medium', 'high'] as const;
 export type TaskIndexPriority = (typeof TASK_INDEX_PRIORITIES)[number];
 
-export const TASK_INDEX_SORTS = ['due', '-due', 'priority', '-priority', 'created', '-created', 'subject', '-subject'] as const;
+/** Estado de la tarea en el filtro (lib/tasks-shared.ts TASK_STATUSES). */
+export const TASK_INDEX_STATUSES = ['not_started', 'in_progress', 'waiting', 'deferred', 'completed'] as const;
+export type TaskIndexStatus = (typeof TASK_INDEX_STATUSES)[number];
+
+export const TASK_INDEX_SORTS = ['due', '-due', 'priority', '-priority', 'status', '-status', 'created', '-created', 'subject', '-subject'] as const;
 export type TaskIndexSort = (typeof TASK_INDEX_SORTS)[number];
 
 export const TASK_PAGE_SIZE = 50;
@@ -22,6 +26,7 @@ export interface TaskIndexFilter {
   bucket: TaskIndexBucket;
   kind?: TaskIndexKind;
   priority?: TaskIndexPriority;
+  status?: TaskIndexStatus;
   /** Persona, 'me' (quien mira) o 'unassigned'. */
   owner?: string;
   queueId?: string;
@@ -45,6 +50,7 @@ export function parseTaskIndexFilter(state: Record<string, string | undefined>):
     bucket: pick(TASK_INDEX_BUCKETS, state.bucket) ?? 'all',
     kind: pick(TASK_INDEX_KINDS, state.type),
     priority: pick(TASK_INDEX_PRIORITIES, state.priority),
+    status: pick(TASK_INDEX_STATUSES, state.status),
     owner: state.owner === 'me' || state.owner === 'unassigned' ? state.owner : idParam(state.owner),
     queueId: idParam(state.queue),
     projectId: idParam(state.project),
@@ -58,6 +64,8 @@ export function queueParamsFor(f: TaskIndexFilter): Record<string, string> {
   const out: Record<string, string> = { scope: f.bucket === 'done' ? 'all' : f.bucket, owner: f.owner ?? 'all' };
   if (f.kind) out.type = f.kind;
   if (f.priority) out.priority = f.priority;
+  // La cola trabaja tareas abiertas: "hecha" no filtra nada ahí.
+  if (f.status && f.status !== 'completed') out.status = f.status;
   if (f.queueId) out.queue = f.queueId;
   if (f.projectId) out.project = f.projectId;
   if (f.q) out.q = f.q;

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ContactPropSort } from '@/lib/crm-contact-props';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/navigation';
@@ -23,6 +24,7 @@ export type ContactSort =
   | 'score'
   | 'score_asc'
   | ActivityDateSort
+  | ContactPropSort
   | ExtraSort;
 
 interface CustomFieldOption {

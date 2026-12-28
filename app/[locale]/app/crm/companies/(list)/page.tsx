@@ -1,6 +1,7 @@
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
+import { canExportCrm } from '@/lib/crm-export-access';
 import { PAGE_SIZES, parsePageSize } from '@/lib/crm-page-size';
 import PageSizeSelect from '@/components/crm/PageSizeSelect';
 import { workspaceTeamId } from '@/lib/workspace';
@@ -10,6 +11,7 @@ import {
   ACTIVITY_DATE_SORTS,
   listCompanies,
   listIndustries,
+  listPipelinesWithStages,
   type CompanyFilter,
   parseCustom,
 } from '@/lib/crm';
@@ -25,19 +27,23 @@ import CompanyFilters from '@/components/crm/CompanyFilters';
 import CompaniesTable, { type CompanyRow } from '@/components/crm/CompaniesTable';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
-import { companyFilterFields, filterFieldShapes } from '@/components/crm/advancedFilterFields';
+import { associatedFilterSets, companyFilterFields, filterFieldShapes, objectAssocFilterFields, objectAssocSources } from '@/components/crm/advancedFilterFields';
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
 import { listFilterModel } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
+import { listsForViewer } from '@/lib/crm-list-access';
 
 import CrmQuickCreate from '@/components/crm/CrmQuickCreate';
 import ViewTabs from '@/components/crm/ViewTabs';
 import { TableColumnsProvider } from '@/components/crm/EditColumns';
+import { browserColumnsFor } from '@/lib/crm-columns-cookie';
 import { loadListViews } from '@/components/crm/viewTabsData';
 import CrmPager from '@/components/crm/CrmPager';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { crmTranslations } from '@/lib/crm-property-labels';
+import { assocFilterLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocFilterContext } from '@/lib/crm-assoc-filter-context';
 
 export const dynamic = 'force-dynamic';
 
@@ -122,7 +128,10 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
 
   // Las propiedades del panel de filtros avanzados se arman antes de consultar: el filtro de la URL
   // se valida contra ellas (una regla que el panel no ofrece ni se aplica ni aparece como chip).
+  // Listas estáticas de companies que la persona ve: "Agregar a lista" y el filtro "Miembro de la lista".
+  const staticLists = (await listsForViewer(sessionFieldViewer(user), scope, 'companies')).filter((l) => l.kind === 'static');
   const filterFields = companyFilterFields({
+    staticLists: staticLists.map((l) => ({ value: l.id, label: l.name })),
     t: (k) => t(k),
     owners,
     tags: allTags.map((x) => ({ value: x.id, label: x.name })),
@@ -130,10 +139,29 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
     industries: industries.map((ind) => ({ value: ind, label: ind })),
     lifecycles,
   });
+  // Filtrar por los contactos, los deals y los leads asociados (los pipelines que ve quien mira).
+  const assocCtx = await assocFilterContext(sessionFieldViewer(user), user.id, 'companies');
+  filterFields.push(
+    ...associatedFilterSets((k) => t(k), ['contact', 'deal', 'lead', 'ticket'], {
+      owners,
+      lifecycles,
+      leadStatuses: crmOpts.all('leadStatus'),
+      sources: crmOpts.all('source'),
+      priorities: crmOpts.all('priority'),
+      industries: [],
+      pipelines: await listPipelinesWithStages(user.id, scope),
+      labels: assocFilterLabelOptions('companies', await listAssociationLabels(user.id), (k) => t(`enums.contactCompanyLabel.${k}`)),
+      customDefs: assocCtx.customDefs,
+      leadStages: assocCtx.leadStages,
+      ticketPipelines: assocCtx.ticketPipelines,
+    }),
+  );
+  // Los registros de los objetos propios asociados (un grupo por objeto).
+  filterFields.push(...objectAssocFilterFields((k) => t(k), objectAssocSources(assocCtx.objects, (k, v) => t(k, v)), owners));
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).
   const filterModel = listFilterModel(rawFilters, 'companies', {
     customTypes,
-    env: { viewerId: realUserId(user), timeZone, strictCustom: true },
+    env: { viewerId: realUserId(user), timeZone, strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     shapes: filterFieldShapes(filterFields),
   });
   const advancedCount = countFilterRules(filterModel);
@@ -156,7 +184,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
       ? Object.fromEntries(Object.entries(custom).filter(([k]) => customFieldDefs.some((d) => d.name === k)))
       : undefined,
     filters: advancedCount ? filterModel : undefined,
-    filterEnv: { viewerId: realUserId(user), timeZone, strictCustom: true },
+    filterEnv: { viewerId: realUserId(user), timeZone, strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     customTypes,
     sort,
     page,
@@ -207,7 +235,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
     })
     .filter((cf) => cf.options.length > 0);
 
-  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])) };
+  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])), timeZone: await getUserTimeZone() };
   const tableRows: CompanyRow[] = rows.map((c) => ({
     id: c.id,
     name: c.name,
@@ -320,6 +348,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
         viewCols={state.cols}
         viewFreeze={state.freeze === '1' ? true : state.freeze === '0' ? false : undefined}
         viewWidths={state.widths}
+        browser={await browserColumnsFor('companies')}
         filters={{ fields: filterFields, model: filterModel, baseQuery: query, quick: [industry && 'industry', lifecycle && 'lifecycle', owner && 'owner', tag && 'tag', (createdFrom || createdTo) && 'created', (activityFrom || activityTo || noActivity) && 'lastActivity'].filter((k): k is string => !!k) }}
       >
       <CompanyFilters
@@ -336,7 +365,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
         activityTo={activityTo}
         noActivity={noActivity}
         qf={qf}
-        canExport={admin}
+        canExport={canExportCrm(user)}
         custom={custom}
         advanced={filtersParam || undefined}
         sort={sort}
@@ -387,7 +416,8 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
             bulkFields={bulkFields}
             owners={owners}
             canDelete={admin}
-            canExport={admin}
+            canExport={canExportCrm(user)}
+            lists={staticLists.map((l) => ({ id: l.id, name: l.name }))}
             total={total}
           />
           <div className="hs-pager-row">

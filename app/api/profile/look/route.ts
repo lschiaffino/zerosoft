@@ -3,6 +3,7 @@ import { getCurrentUser, realUserId } from '@/lib/session';
 import { getUserLook, setUserLook } from '@/lib/look-server';
 import { isLook, LOOK_COOKIE, LOOK_COOKIE_MAX_AGE } from '@/lib/look';
 import { rateLimit } from '@/lib/rate-limit';
+import { isSharedDemoE2e } from '@/lib/e2e-env';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,8 @@ export async function PUT(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE });
   const id = realUserId(user);
-  const limit = await rateLimit(`look:${id}`, 60, 600);
+  // En los e2e todos los specs son el mismo usuario demo: el límite de la persona sería el de toda la suite (lib/e2e-env.ts).
+  const limit = isSharedDemoE2e() ? { ok: true } : await rateLimit(`look:${id}`, 60, 600);
   if (!limit.ok) return NextResponse.json({ error: 'rate_limited' }, { status: 429, headers: NO_STORE });
   const body = (await req.json().catch(() => null)) as { look?: unknown } | null;
   if (!body || !isLook(body.look)) return NextResponse.json({ error: 'invalid_input' }, { status: 400, headers: NO_STORE });

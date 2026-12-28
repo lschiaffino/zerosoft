@@ -17,7 +17,7 @@ import { contactPicture } from './wa-picture-url';
 import { getDb } from './db';
 import { GroupsError, getNumberRow, providerFor, upsertChat, type ChatRow, type NumberRow } from './groups';
 import { canSeeChat, chatAccessSql, maskPhone, type GroupsViewer } from './groups-access';
-import { parseNewChatPhone } from './groups-new-chat-shared';
+import { PHONE_CHECK_MAX, parseNewChatPhone, parsePhoneList } from './groups-new-chat-shared';
 import { displayName, lookupContacts } from './wa-contacts';
 import {
   NEW_CHAT_FREQUENT,
@@ -239,4 +239,97 @@ export async function startChat(viewer: GroupsViewer, input: StartChatInput): Pr
     await afterChatChange(viewer.ws, viewer.me, { ...chat, assigned_to: null }, { assignedTo: viewer.me }).catch(() => null);
   }
   return open(chat, created);
+}
+
+/** Cuántas consultas al proveedor van a la vez al comprobar una lista. */
+const CHECK_CONCURRENCY = 8;
+
+/** `fn` sobre cada elemento, con hasta `n` a la vez; el resultado en el mismo orden. */
+async function pool<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+  return out;
+}
+
+/** on: tiene WhatsApp; off: no tiene; unknown: el proveedor no contestó a tiempo. */
+export type PhoneCheckStatus = 'on' | 'off' | 'unknown';
+
+export interface PhoneCheckRow {
+  phone: string;
+  status: PhoneCheckStatus;
+}
+
+export interface PhoneCheckResult {
+  rows: PhoneCheckRow[];
+  /** Lo pegado que no es un teléfono (o es el número de la propia línea). */
+  invalid: string[];
+}
+
+/** La línea conectada y con un proveedor que sabe comprobar números; si no, el error que corresponde. */
+async function checkableNumber(viewer: GroupsViewer, numberId: string): Promise<NumberRow> {
+  const number = await getNumberRow(viewer.ws, numberId);
+  if (!number) throw new GroupsError('not_found', 404);
+  if (number.status !== 'connected') throw new GroupsError('not_connected', 409);
+  let provider;
+  try {
+    provider = providerFor(number);
+  } catch {
+    throw new GroupsError('check_unsupported');
+  }
+  if (!provider.checkNumber) throw new GroupsError('check_unsupported');
+  return number;
+}
+
+/**
+ * "¿Tienen WhatsApp?" del envío masivo: hasta PHONE_CHECK_MAX teléfonos
+ * pegados, consultados a WhatsApp por la línea (no se le manda nada a nadie y
+ * no se crea ningún chat). Errores: not_found, not_connected (409),
+ * check_unsupported (la Cloud API de Meta no lo tiene), invalid_phones (nada
+ * que comprobar) y too_many_phones.
+ */
+export async function checkPhones(viewer: GroupsViewer, numberId: string, values: string[]): Promise<PhoneCheckResult> {
+  const number = await checkableNumber(viewer, numberId);
+  const parsed = parsePhoneList(values);
+  const invalid = [...parsed.invalid];
+  const phones = parsed.phones.filter((p) => {
+    if (number.phone && p === number.phone) {
+      invalid.push(`+${p}`);
+      return false;
+    }
+    return true;
+  });
+  if (phones.length === 0) throw new GroupsError('invalid_phones');
+  if (phones.length > PHONE_CHECK_MAX) throw new GroupsError('too_many_phones');
+  const rows = await pool(phones, CHECK_CONCURRENCY, async (phone): Promise<PhoneCheckRow> => {
+    const r = await checkOnWhatsApp(number, phone);
+    return { phone, status: r === null ? 'unknown' : r.exists ? 'on' : 'off' };
+  });
+  return { rows, invalid };
+}
+
+/**
+ * Abre (o encuentra) el chat 1:1 de cada teléfono en la línea, como "Chat
+ * nuevo", para sumarlos a un envío masivo. Los que no se pueden abrir (sin
+ * WhatsApp, sin acceso) quedan en `failed`; el resto, en el orden pedido.
+ */
+export async function openPhoneChats(viewer: GroupsViewer, numberId: string, values: string[]): Promise<{ chatIds: string[]; failed: string[] }> {
+  await checkableNumber(viewer, numberId);
+  const { phones } = parsePhoneList(values);
+  if (phones.length === 0) throw new GroupsError('invalid_phones');
+  if (phones.length > PHONE_CHECK_MAX) throw new GroupsError('too_many_phones');
+  const res = await pool(phones, CHECK_CONCURRENCY, async (phone) => {
+    try {
+      return { phone, id: (await startChat(viewer, { numberId, phone })).id };
+    } catch {
+      return { phone, id: '' };
+    }
+  });
+  return { chatIds: [...new Set(res.filter((r) => r.id).map((r) => r.id))], failed: res.filter((r) => !r.id).map((r) => r.phone) };
 }

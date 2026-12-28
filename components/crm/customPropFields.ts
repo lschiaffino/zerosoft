@@ -1,6 +1,8 @@
 import type { CrmCustomFieldRow } from '@/lib/schema/types';
 import { customFieldHref, fieldOptions, formatCustomFieldValue, groupCustomFields } from '@/lib/crm-custom-fields';
 import type { PropField } from './PropertiesPanel';
+import { hiddenDependents, type ClientCondition } from '@/lib/crm-property-conditions-shared';
+import { isComputedField } from '@/lib/crm-calc-shared';
 
 interface CustomFieldLabels {
   yes: string;
@@ -9,6 +11,10 @@ interface CustomFieldLabels {
   locale?: string;
   /** Personas del workspace (tipo user). */
   owners?: Array<{ value: string; label: string }>;
+  /** Zona de quien mira para las fechas con hora (en el servidor; en el cliente, la del navegador). */
+  timeZone?: string;
+  /** Aviso de las propiedades de cálculo y rollup (de solo lectura para todos). */
+  calculated?: string;
 }
 
 /**
@@ -22,7 +28,14 @@ export function customPropFields(
 ): PropField[] {
   // Permisos por campo: los ocultos no llegan; los de solo lectura no se editan.
   const shown = defs.filter((d) => d.access !== 'hidden');
-  return customPropFieldsAll(shown, custom, labels).map((f, i) => (shown[i]?.access === 'read' ? { ...f, readOnly: true } : f));
+  return customPropFieldsAll(shown, custom, labels).map((f, i) => {
+    const def = shown[i];
+    // Propiedad de cálculo o rollup: nadie la edita; se muestra con su formato y el aviso de que se calcula.
+    if (def && isComputedField(def)) {
+      return { ...f, readOnly: true, ...(labels.calculated ? { readOnlyNote: labels.calculated } : {}), display: f.display ?? (formatCustomFieldValue(def, custom[def.name], { locale: labels.locale ?? 'en', yes: labels.yes, no: labels.no }) || undefined) };
+    }
+    return def?.access === 'read' ? { ...f, readOnly: true } : f;
+  });
 }
 
 function customPropFieldsAll(
@@ -36,6 +49,7 @@ function customPropFieldsAll(
     yes: labels.yes,
     no: labels.no,
     users: new Map(owners.map((o) => [o.value, o.label])),
+    timeZone: labels.timeZone,
   };
   return defs.map((def) => {
     const raw = custom[def.name];
@@ -89,6 +103,13 @@ function customPropFieldsAll(
     if (def.type === 'date') {
       return { ...base, type: 'date', value: raw == null ? '' : String(raw) };
     }
+    if (def.type === 'datetime') {
+      // El instante en UTC; se edita en la hora local del navegador y se muestra en la zona de quien mira.
+      return { ...base, type: 'datetime', nullOption: true, value: raw == null ? '' : String(raw), display: formatCustomFieldValue(def, raw, ctx) || undefined };
+    }
+    if (def.type === 'textarea') {
+      return { ...base, type: 'textarea', value: raw == null ? '' : String(raw) };
+    }
     return {
       ...base,
       type: 'text',
@@ -138,4 +159,22 @@ function groupSlug(group: string): string {
       .replace(/^-+|-+$/g, '')
       .slice(0, 40) || 'group'
   );
+}
+
+/**
+ * Tarjetas de la ficha sin las que quedan vacías porque todas sus
+ * propiedades son dependientes ocultas por una regla condicional (con los
+ * valores leídos). Al cambiar la controladora, la página se vuelve a leer y
+ * la tarjeta aparece; dentro de una tarjeta visible, PropertiesPanel muestra
+ * y oculta al instante.
+ */
+export function sectionsWithVisibleFields<T extends { keys: string[] }>(
+  sections: T[],
+  conditions: ReadonlyArray<ClientCondition>,
+  custom: Readonly<Record<string, unknown>>,
+): T[] {
+  if (!conditions.length) return sections;
+  const hidden = hiddenDependents(conditions, custom);
+  if (!hidden.size) return sections;
+  return sections.filter((s) => s.keys.some((k) => !(k.startsWith('custom.') && hidden.has(k.slice(7)))));
 }

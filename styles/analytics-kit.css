@@ -25,6 +25,9 @@
 .la[data-product='calls'] { --la-accent: var(--c-calls); }
 .la[data-product='fleet'] { --la-accent: var(--c-fleet); }
 .la[data-product='time'] { --la-accent: var(--c-time); }
+.la[data-product='crew'] { --la-accent: var(--c-crew); }
+.la[data-product='relay'] { --la-accent: var(--c-relay); }
+.la[data-product='browser'] { --la-accent: var(--c-browser); }
 .la[data-product='crm'] { --la-accent: var(--c-crm); }
 .la[data-product='cal'] { --la-accent: var(--c-cal); }
 .la[data-product='link'] { --la-accent: var(--c-link); }
@@ -44,7 +47,6 @@
 .la-range strong { font-weight: 500; color: var(--ink-2); }
 .la .ui-tabs { overflow-x: auto; display: flex; flex-wrap: nowrap; scrollbar-width: none; margin: 0; }
 .la .ui-tabs::-webkit-scrollbar { display: none; }
-.la .ui-tab { flex: none; white-space: nowrap; }
 
 /* ---------- Tarjetas de números ---------- */
 .la-kpis {

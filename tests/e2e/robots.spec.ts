@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { e2eDb } from './helpers/db';
 
 /**
  * Editor de Robots: pestañas con teclado y en la URL, menú "⋯" de cada paso,
@@ -17,6 +18,27 @@ test('robots: la lista carga con su cabecera y las plantillas', async ({ page })
   await expect(page.getByRole('heading', { level: 1, name: 'Robots' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Crear robot' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Plantillas' })).toBeVisible();
+});
+
+test('robots: el primario es una placa de tinta, no gris como uno deshabilitado (claro y oscuro)', async ({ page }) => {
+  const id = await createRobot(page);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(`/es/app/robots/${id}`, { waitUntil: 'networkidle' });
+    const primary = page.locator('.ui-page-header .btn-primary:not(:disabled)').first();
+    await expect(primary).toBeVisible();
+    const { bg, ink } = await primary.evaluate((el) => {
+      // --ink resuelto a rgb() con un elemento de prueba, para comparar con el fondo del botón.
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--ink)';
+      el.parentElement!.appendChild(probe);
+      const ink = getComputedStyle(probe).color;
+      probe.remove();
+      return { bg: getComputedStyle(el).backgroundColor, ink };
+    });
+    // Antes tomaba el gris de Robots (#6b7280) y se confundía con "Guardar cambios" deshabilitado.
+    expect(bg, scheme).toBe(ink);
+  }
 });
 
 test('robots: pestañas con flechas y ?tab= en la URL', async ({ page }) => {
@@ -109,4 +131,20 @@ test('robots: el paso Marcar o desmarcar puede cambiar el estado con un clic, y 
     .toBe('toggle');
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.getByRole('combobox', { name: 'Estado final' })).toHaveValue('toggle');
+});
+
+test('robots: una corrida que se cortó antes del primer paso lo dice en vez de mostrar una tabla vacía', async ({ page }) => {
+  const id = await createRobot(page);
+  const db = e2eDb();
+  const now = new Date().toISOString();
+  await db.execute({
+    sql: `INSERT INTO robot_runs (id, robot_id, user_id, status, trigger, error, logs, created_at, started_at, finished_at, duration_ms)
+          VALUES (?, ?, 'demo', 'failed', 'manual', 'browser_error: launch failed', '[]', ?, ?, ?, 300)`,
+    args: [crypto.randomUUID(), id, now, now, now],
+  });
+  db.close();
+
+  await page.goto(`/es/app/robots/${id}?tab=runs`, { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('robots-run-no-steps')).toBeVisible();
+  await expect(page.locator('.robots-log')).toHaveCount(0);
 });

@@ -7,13 +7,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
-import { applyWaMentionPicks, cleanWaMentionPicks, serializeWaMentions, waMentionId, waMentionLid, waMentionables, waMentionPicks, waMentionSuggestions } from '@/lib/wa-compose-mentions';
+import { applyWaMentionPicks, cleanWaMentionPicks, labelUnnamedLids, serializeWaMentions, waMentionId, waMentionLid, waMentionables, waMentionPicks, waMentionSuggestions } from '@/lib/wa-compose-mentions';
 import { mentionId, writtenMentions } from '@/lib/wa-mention-jids';
-import { cleanLids, lidMemberName, reportedLids } from '@/lib/wa-lid-members';
+import { cleanLids, lidMemberName, lidsFromParticipants, reportedLids } from '@/lib/wa-lid-members';
 import { captionMentions } from '@/lib/inbox/wa-media';
 import { scheduledCreateSchema, sendSchema } from '@/lib/inbox/schemas';
 import { PROVIDER_CAPS, type FetchLike } from '@/lib/groups-provider';
-import { evolutionProvider, wahaProvider } from '@/lib/groups-provider-bridge';
+import { evolutionProvider, wahaParticipant, wahaProvider } from '@/lib/groups-provider-bridge';
 import { cloudProvider } from '@/lib/groups-provider-cloud';
 import { fakeProvider, fakeSent, resetFakeProvider } from '@/lib/groups-provider-fake';
 import { cleanMentions, connectNumber, createNumber, getNumberRowById, ingestEvents, listChats, listLidMembers, listMessages, sendMessage, syncMembers } from '@/lib/groups';
@@ -117,6 +117,48 @@ describe('el campo (puro)', () => {
     expect(reportedLids({ participants: [{ phone: PHONE_A }] })).toBeNull();
     expect(reportedLids({ participants: [], lidParticipants: [] })).toBeNull();
     expect(reportedLids(null)).toBeNull();
+  });
+
+  it('sin ningún nombre conocido: "Miembro 1", "Miembro 2" en orden, sin pisar un nombre de verdad', () => {
+    const label = (n: number) => `Miembro ${n}`;
+    const named = [{ lid: LID_ONLY, name: 'Lu Lid' }];
+    // Todos con nombre: la misma lista (la misma referencia, para los memos de la pantalla).
+    expect(labelUnnamedLids(named, label)).toBe(named);
+    const list = [
+      { lid: LID_ONLY, name: 'Lu Lid' },
+      { lid: LID_NAMELESS, name: '' },
+      { lid: LID_DUP, name: ' ' },
+    ];
+    expect(labelUnnamedLids(list, label)).toEqual([
+      { lid: LID_ONLY, name: 'Lu Lid' },
+      { lid: LID_NAMELESS, name: 'Miembro 1' },
+      { lid: LID_DUP, name: 'Miembro 2' },
+    ]);
+    // Alguien por teléfono que ya se llama "Miembro 1": la etiqueta salta al número siguiente.
+    expect(labelUnnamedLids(list, label, ['miembro 1']).map((m) => m.name)).toEqual(['Lu Lid', 'Miembro 2', 'Miembro 3']);
+    // Con su etiqueta se elige en la lista del "@" y sale con su lid, como los demás.
+    const pool = waMentionables(labelUnnamedLids(list, label).map((m) => ({ phone: '', lid: m.lid, name: m.name })));
+    expect(waMentionSuggestions('miem', pool).map((p) => p.id)).toEqual([`${LID_NAMELESS}@lid`, `${LID_DUP}@lid`]);
+    expect(serializeWaMentions('hola @Miembro 1', pool)).toEqual({ body: `hola @${LID_NAMELESS}`, mentions: [`${LID_NAMELESS}@lid`] });
+  });
+
+  it('WAHA: los participantes que vienen solo por su lid, con las formas de cada motor', () => {
+    // WEBJS: por teléfono, por lid y como objeto.
+    expect(wahaParticipant({ id: `${PHONE_A}@c.us`, isAdmin: true })).toEqual([{ phone: PHONE_A, role: 'admin' }]);
+    expect(wahaParticipant({ id: `${LID_ONLY}@lid`, isSuperAdmin: true })).toEqual([{ phone: '', role: 'superadmin', lid: LID_ONLY }]);
+    expect(wahaParticipant({ id: { _serialized: `${LID_ONLY}@lid` } })).toEqual([{ phone: '', role: 'member', lid: LID_ONLY }]);
+    // NOWEB: el lid en el id y el teléfono aparte; GOWS: JID, PhoneNumber, LID y el nombre.
+    expect(wahaParticipant({ id: `${LID_TWIN}@lid`, phoneNumber: `${TWIN_PHONE}@s.whatsapp.net`, admin: 'admin' })).toEqual([{ phone: TWIN_PHONE, role: 'admin', lid: LID_TWIN }]);
+    expect(wahaParticipant({ JID: `${LID_ONLY}@lid`, LID: `${LID_ONLY}@lid`, IsAdmin: false, DisplayName: 'Lu Lid' })).toEqual([{ phone: '', role: 'member', lid: LID_ONLY, name: 'Lu Lid' }]);
+    expect(wahaParticipant({ id: `${PHONE_A}@s.whatsapp.net`, lid: LID_ONLY, role: 'participant' })).toEqual([{ phone: PHONE_A, role: 'member', lid: LID_ONLY }]);
+    // Un nombre que es un número no nombra; sin teléfono ni lid, nada.
+    expect(wahaParticipant({ id: `${LID_ONLY}@lid`, DisplayName: '+54 9 11 0000-0000' })).toEqual([{ phone: '', role: 'member', lid: LID_ONLY }]);
+    expect(wahaParticipant({ id: 'x@c.us' })).toEqual([]);
+    expect(wahaParticipant(null)).toEqual([]);
+    // Para guardar: solo los que no traen teléfono; una lista vacía no borra lo guardado.
+    expect(lidsFromParticipants([{ phone: PHONE_A, lid: LID_DUP }, { phone: '', lid: LID_ONLY }, { phone: '', lid: '12' }])).toEqual([LID_ONLY]);
+    expect(lidsFromParticipants([{ phone: PHONE_A }])).toEqual([]);
+    expect(lidsFromParticipants([])).toBeNull();
   });
 });
 
@@ -239,9 +281,11 @@ describe('Lines con el WhatsApp falso', () => {
     const user = await makeUser('lid-mention-lines');
     const { numberId, chat, gid } = await linesGroup(user.id, 'lid-list');
     const list = await listLidMembers(user.id, chat.id);
+    // Quien no tiene ningún nombre conocido también está, al final y con name '' (la pantalla lo nombra "Miembro 1").
     expect(list).toEqual([
       { lid: LID_ONLY, name: 'Lu Lid' },
       { lid: LID_TWIN, name: 'Tina Gemela' },
+      { lid: LID_NAMELESS, name: '' },
     ]);
     expect(JSON.stringify(list)).not.toContain(TWIN_PHONE);
     // Otro workspace no los ve.
@@ -252,7 +296,7 @@ describe('Lines con el WhatsApp falso', () => {
     const g = fakeGroupState(numberId, gid) as { lids?: string[] } | null;
     g!.lids = (g!.lids ?? []).filter((l) => l !== LID_ONLY);
     await syncMembers(user.id, chat.id);
-    expect((await listLidMembers(user.id, chat.id)).map((m) => m.lid)).toEqual([LID_TWIN]);
+    expect((await listLidMembers(user.id, chat.id)).map((m) => m.lid)).toEqual([LID_TWIN, LID_NAMELESS]);
     // Una línea sin grupos (la Cloud API) no ofrece a nadie.
     await getDb().prepare("UPDATE groups_numbers SET provider = 'cloud' WHERE id = ?").run(numberId);
     expect(await listLidMembers(user.id, chat.id)).toEqual([]);
@@ -315,6 +359,7 @@ describe('Lines con el WhatsApp falso', () => {
     expect(page.lidMembers).toEqual([
       { lid: LID_ONLY, name: 'Lu Lid' },
       { lid: LID_TWIN, name: 'Tina Gemela' },
+      { lid: LID_NAMELESS, name: '' },
     ]);
     // El texto del mensaje queda como se escribió (tests/unit/groups-mask-mentions.test.ts): "@<lid>" no es un teléfono.
     // Lo demás (los participantes por lid, los miembros, la lista de mencionados y a quién es cada mención) no trae ninguno.
@@ -378,6 +423,7 @@ describe('Inbox con el WhatsApp falso', () => {
     expect(d.lidMembers).toEqual([
       { lid: LID_ONLY, name: 'Lu Lid' },
       { lid: LID_TWIN, name: 'Tina (vecina)' },
+      { lid: LID_NAMELESS, name: '' },
     ]);
     expect(JSON.stringify(d.lidMembers)).not.toContain(TWIN_PHONE);
     expect(d.participants.map((p) => p.phone)).toContain(PHONE_A);

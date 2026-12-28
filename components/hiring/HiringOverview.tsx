@@ -7,6 +7,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import type { JobListItem } from '@/lib/hiring/core';
 import type { ApplicationListItem } from '@/lib/hiring/candidates';
 import type { PendingEvaluation } from '@/lib/hiring/evaluation';
+import type { UpcomingInterview } from '@/lib/hiring/interviews';
 import { useDate } from './ui';
 
 export default function HiringOverview({
@@ -14,6 +15,7 @@ export default function HiringOverview({
   pending,
   recent,
   approvals = [],
+  upcoming = [],
   careersUrl,
   published,
   canCreate,
@@ -22,6 +24,7 @@ export default function HiringOverview({
   pending: PendingEvaluation[];
   recent: ApplicationListItem[];
   approvals?: Array<{ subject: 'job' | 'offer'; id: string; title: string; href: string }>;
+  upcoming?: UpcomingInterview[];
   careersUrl: string;
   published: boolean;
   canCreate: boolean;
@@ -67,6 +70,37 @@ export default function HiringOverview({
         </section>
       )}
       <div className="hr-overview">
+        <section className="panel hr-span-2" aria-labelledby="hr-upcoming" data-testid="hiring-upcoming">
+          <h2 id="hr-upcoming" className="hr-panel-title">
+            {t('overview.upcoming')}
+          </h2>
+          {upcoming.length === 0 ? (
+            <p className="ui-help" data-testid="hiring-upcoming-empty">
+              {t('overview.noUpcoming')}
+            </p>
+          ) : (
+            <ul className="hr-list">
+              {upcoming.map((i) => (
+                <li key={i.id} className="hr-upcoming-row" data-testid="hiring-upcoming-item" data-interview={i.id}>
+                  <time className="hr-upcoming-when" dateTime={i.startsAt}>
+                    {date(i.startsAt)}
+                  </time>
+                  <span className="hr-upcoming-main">
+                    <Link href={`/app/hiring/candidates/${i.candidateId}?app=${i.applicationId}`} className="hr-list-main hr-upcoming-name">
+                      {i.candidateName}
+                    </Link>
+                    <span className="hr-upcoming-meta">{[i.jobTitle, i.stageName, i.hostName ? t('overview.withHost', { name: i.hostName }) : null].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  {i.meetingUrl && (
+                    <a className="btn btn-secondary btn-sm" href={i.meetingUrl} target="_blank" rel="noreferrer" data-testid="hiring-upcoming-join">
+                      {t('overview.join')}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
         <section className="panel" aria-labelledby="hr-open-jobs" data-tour="hiring-jobs">
           <h2 id="hr-open-jobs" className="hr-panel-title">
             {t('overview.openJobs')}

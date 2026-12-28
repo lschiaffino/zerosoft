@@ -16,7 +16,7 @@ import { recordAiUsage } from './ai';
 import { getDb, type CrmStageRow } from './db';
 import { listTasks, searchAll } from './crm';
 import { buildRecordContext, crmModel, LOCALE_NAME, type AiRecordEntity } from './crm-ai';
-import { canSeeEntity, scopeAnd, type OwnerScope } from './crm-visibility';
+import { canSeeEntity, hiddenPipelinesOf, scopeAnd, type OwnerScope } from './crm-visibility';
 import type { FakeCallInfo, FakeStep } from './crm-ai-fake';
 import { aiOptionHelpers, builtinChoices, choicesForPrompt, matchChoice } from './crm-ai-options';
 import { optionPropertyOf, type LabeledOption, type OptionHelpers, type OptionProperty } from './crm-property-options';
@@ -362,9 +362,12 @@ function buildTools(ctx: ToolContext): ToolSet {
         note('pipeline_summary');
         const scope = scopeAnd('d', ctx.scope);
         const pArgs: string[] = [];
-        let pWhere = '';
+        // Los pipelines limitados a otras personas no salen (ni sus etapas).
+        const hidden = hiddenPipelinesOf(ctx.scope);
+        let pWhere = hidden.length ? ` AND p.id NOT IN (${hidden.map(() => '?').join(',')})` : '';
+        pArgs.push(...hidden);
         if (pipeline) {
-          pWhere = " AND p.name LIKE ? ESCAPE '\\'";
+          pWhere += " AND p.name LIKE ? ESCAPE '\\'";
           pArgs.push(`%${pipeline.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
         }
         const rows = (await getDb()

@@ -12,6 +12,11 @@ interface PipelinesEditorProps {
   initialPipelines: PipelineWithStages[];
   /** Custom fields de deals (para elegirlos como obligatorios por etapa). */
   customFields?: Array<{ name: string; label: string }>;
+  /**
+   * Owners y admins: los demás ven los pipelines y sus etapas sin poder
+   * cambiarlos (la API también responde 403), como en HubSpot.
+   */
+  canEdit?: boolean;
 }
 
 type Patch = {
@@ -24,7 +29,7 @@ type Patch = {
 };
 
 /** Editor de pipelines y stages: rename inline, probabilidad, flags, reorder ↑↓. */
-export default function PipelinesEditor({ initialPipelines, customFields = [] }: PipelinesEditorProps) {
+export default function PipelinesEditor({ initialPipelines, customFields = [], canEdit = true }: PipelinesEditorProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [pipelines, setPipelines] = useState<PipelineWithStages[]>(initialPipelines);
@@ -225,7 +230,11 @@ export default function PipelinesEditor({ initialPipelines, customFields = [] }:
   }
 
   return (
-    <div className="pl-editor">
+    <div className="pl-editor" data-testid="pipelines-editor" data-readonly={canEdit ? undefined : 'true'}>
+      {!canEdit && <p className="ui-help" data-testid="pipelines-admin-only">{t('common.adminOnly')}</p>}
+      {/* Sin permiso: un fieldset deshabilitado apaga todos sus controles. */}
+      <fieldset className="pl-readonly" disabled={!canEdit}>
+      {canEdit && (
       <div className="pl-toolbar">
         <form className="pl-create" onSubmit={onCreatePipeline}>
           <input
@@ -243,6 +252,7 @@ export default function PipelinesEditor({ initialPipelines, customFields = [] }:
         </form>
         {saved && <span className="saved-note">{t('common.saved')}</span>}
       </div>
+      )}
 
       {pipelines.map((p) => (
         <div className="pl-block" key={p.id}>
@@ -476,6 +486,7 @@ export default function PipelinesEditor({ initialPipelines, customFields = [] }:
               );
             })}
 
+            {canEdit && (
             <form className="stage-add" onSubmit={(e) => onAddStage(e, p.id)}>
               <input
                 className="input"
@@ -494,11 +505,13 @@ export default function PipelinesEditor({ initialPipelines, customFields = [] }:
                 {t('settings.addStage')}
               </button>
             </form>
+            )}
           </div>
 
           {errors[p.id] && <p className="form-error">{errors[p.id]}</p>}
         </div>
       ))}
+      </fieldset>
     </div>
   );
 }

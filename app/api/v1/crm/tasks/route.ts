@@ -12,7 +12,7 @@ import { catchRef, cleanRow, CrmRefError, pageParams, zodErrorCode } from '@/lib
 import { apiScope, assertVisibleRefs } from '@/lib/crm-visibility';
 import { apiChatReader } from '@/lib/crm-chat-privacy';
 import { z } from 'zod';
-import { API_LINK_KINDS } from '@/lib/tasks-shared';
+import { API_LINK_KINDS, isTaskStatus, taskStatusOf } from '@/lib/tasks-shared';
 import { apiQueueViewer, getQueue, maskQueueRefs } from '@/lib/crm-task-queues';
 
 export const runtime = 'nodejs';
@@ -42,6 +42,14 @@ export async function GET(req: NextRequest) {
   } else {
     rows = await listTimeline(auth.user.id, { type: 'task', limit: 500, ownerScope: await apiScope(auth), chatReader: await apiChatReader(auth) });
   }
+  // Estado como en HubSpot: not_started, in_progress, waiting, deferred o completed.
+  const status = sp.get('status');
+  if (status) {
+    if (!isTaskStatus(status)) {
+      return apiError(400, 'invalid_input', 'status must be one of: not_started, in_progress, waiting, deferred, completed.');
+    }
+    rows = rows.filter((r) => taskStatusOf(r) === status);
+  }
 
   const { page, pageSize } = pageParams(sp);
   const start = (page - 1) * pageSize;
@@ -49,7 +57,7 @@ export async function GET(req: NextRequest) {
   const { taskLinksForKey } = await import('@/lib/tasks');
   const links = await taskLinksForKey(auth, pageRows.map((r) => r.id));
   return NextResponse.json({
-    tasks: pageRows.map((r) => ({ ...cleanRow(r), links: apiLinks(links.get(r.id)) })),
+    tasks: pageRows.map((r) => ({ ...cleanRow(r), status: taskStatusOf(r), links: apiLinks(links.get(r.id)) })),
     total: rows.length,
     page,
     pageSize,
@@ -80,7 +88,7 @@ export async function POST(req: NextRequest) {
   if (task instanceof CrmRefError) return apiError(400, task.code, 'A referenced record does not exist.');
   for (const l of wanted ?? []) await linkTask(auth.user.id, task.id, l.kind, l.id, auth.personId);
   const links = await taskLinksForKey(auth, [task.id]);
-  return NextResponse.json({ ...cleanRow(task), links: apiLinks(links.get(task.id)) }, { status: 201 });
+  return NextResponse.json({ ...cleanRow(task), status: taskStatusOf(task), links: apiLinks(links.get(task.id)) }, { status: 201 });
 }
 
 /** Vínculos en la API: tipo, id y link de vuelta (sin nombres: pueden ser de apps que la key no lee). */

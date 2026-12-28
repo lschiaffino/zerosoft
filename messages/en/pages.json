@@ -1,16 +1,16 @@
 {
   "products": {
     "meta": {
-      "title": "20 open-source business apps: CRM, docs, links and more",
-      "description": "Twenty-one open-source apps, from CRM and short links to docs, e-signatures and forms. On your own server or on zerosoft Cloud with a free plan."
+      "title": "22 open-source business apps: CRM, docs, links and more",
+      "description": "Twenty-two open-source apps, from CRM and short links to docs, e-signatures and forms. On your own server or on zerosoft Cloud with a free plan."
     },
     "hero": {
-      "title1": "Twenty-one apps.",
+      "title1": "Twenty-two apps.",
       "title2": "One workspace.",
       "sub": "For your company: CRM, support, AI agents, automations, robots, projects and links. For you: docs, notes, scheduling and a whiteboard. The core of each one is open source and runs on your server for $0."
     },
     "cta": {
-      "title1": "Try all twenty-one apps.",
+      "title1": "Try all twenty-two apps.",
       "title2": "With one account.",
       "sub": "Sign in with Google, create a workspace and start on the free plan. If you later prefer your own server, the code is on GitHub.",
       "button": "Open the app"
@@ -1592,7 +1592,7 @@
         },
         "f3": {
           "q": "What does autocapture collect?",
-          "a": "Clicks on links and buttons with their text, which field changed (never what was typed) and form submits. Password fields and anything with the class zs-no-capture are skipped, and text that looks like an email or a long number is dropped."
+          "a": "Clicks on links and buttons with their text, which field changed (never what was typed), form submits and rage clicks (3 quick clicks on the same spot). Password fields and anything with the class zs-no-capture are skipped, and text that looks like an email or a long number is dropped."
         },
         "f4": {
           "q": "How much traffic can it take?",
@@ -2546,6 +2546,172 @@
         "button": "Open Time"
       }
     },
+    "crew": {
+      "meta": {
+        "title": "Crew: coding agents in parallel, each in its own VM and branch",
+        "description": "Give Claude Code, Codex or Gemini CLI a task on one of your GitHub repositories. Each task runs in its own VM on its own branch, with live output, the diff and a pull request when it finishes."
+      },
+      "hero": {
+        "sub": "Write what you need, pick a repository and start as many tasks as you want. Each agent works in a fresh clone on its own branch, you watch its terminal live, read the diff and open the pull request with one click."
+      },
+      "featuresTitle": "Several agents at once.",
+      "featuresTitleDim": "None in your way.",
+      "f1": {
+        "t": "A VM per task",
+        "d": "Each task gets its own VM with a fresh clone, the web version of a git worktree. Tasks on the same repository never touch each other."
+      },
+      "f2": {
+        "t": "Its own branch",
+        "d": "The agent works on a crew/ branch from the base branch you pick. Your main branch stays as it was."
+      },
+      "f3": {
+        "t": "Live terminal",
+        "d": "What the agent says and every command it runs, as it happens. The list of tasks shows which are queued, running, done or failed."
+      },
+      "f4": {
+        "t": "The diff, file by file",
+        "d": "Every changed file with old and new line numbers, added and removed lines, and the totals per task."
+      },
+      "f5": {
+        "t": "Pull request in one click",
+        "d": "Crew creates the commit, pushes the branch and opens the pull request with your GitHub account, from the server."
+      },
+      "f6": {
+        "t": "Private by default",
+        "d": "A task is only yours. Share it and the people in your workspace who also have that repository can read it. Tokens and keys never show up in the output."
+      },
+      "steps": {
+        "s1": {
+          "t": "Connect GitHub",
+          "d": "In Fleet, with a token that can write to the repositories you pick."
+        },
+        "s2": {
+          "t": "Start tasks",
+          "d": "A prompt, a repository and a base branch. Start as many as you need."
+        },
+        "s3": {
+          "t": "Review and open the PR",
+          "d": "Read the diff and open the pull request when it looks right."
+        }
+      },
+      "compare": {
+        "rival": "Orca",
+        "price": "$0",
+        "per": "open source (MIT), plus your agent subscription",
+        "teamLabel": "One person running agents",
+        "team": "$0",
+        "zero": "$0",
+        "note": "Orca is free and open source and runs on your computer. Crew runs in the browser and pays for the VMs and the model key on the server."
+      },
+      "faq": {
+        "f1": {
+          "q": "Which agents does it run?",
+          "a": "Claude Code, Codex and Gemini CLI, each with your workspace's own model key or one set only for Crew on the server. Orca runs any CLI agent on your own computer."
+        },
+        "f2": {
+          "q": "Where does the code run?",
+          "a": "In a Vercel Sandbox VM per task, which is deleted when the task ends. The VM can reach the internet but not private networks."
+        },
+        "f3": {
+          "q": "Does the agent see my GitHub token?",
+          "a": "No. The token is used to clone before the agent starts and is then removed from the VM. The pull request is created from the server."
+        },
+        "f4": {
+          "q": "Can I talk to the agent while it works?",
+          "a": "Not yet. Each task runs one prompt from start to finish. To change direction, cancel it and start another one."
+        },
+        "f5": {
+          "q": "What's missing compared to Orca?",
+          "a": "Chatting with a running agent, notes on diff lines sent back to the agent, an embedded browser, split panes, a mobile app, schedules and an agent that coordinates others, among others. The parity table above has the full list."
+        }
+      },
+      "cta": {
+        "title1": "Start a task.",
+        "title2": "Open the PR.",
+        "sub": "Open Crew, pick a repository and write what the agent should do.",
+        "button": "Open Crew"
+      }
+    },
+    "relay": {
+      "meta": {
+        "title": "Relay: an open source messaging API for WhatsApp, an alternative to Twilio",
+        "description": "Send WhatsApp messages from your code with one HTTP request. Signed webhooks with retries, a playground and a message log, on the numbers you already use in Lines."
+      },
+      "hero": {
+        "sub": "Connect a WhatsApp number, create an API key and send your first message with one request. Incoming messages reach your server through signed webhooks, and you can read every delivery in a log."
+      },
+      "featuresTitle": "A messaging API for WhatsApp.",
+      "featuresTitleDim": "On the numbers you already have.",
+      "f1": {
+        "t": "One request to send",
+        "d": "POST the id of your number, the recipient's phone and the text. The answer brings the message and its status."
+      },
+      "f2": {
+        "t": "Your own numbers",
+        "d": "Relay sends from the WhatsApp numbers connected in Lines, by QR or with the Meta Cloud API. The same number keeps working in the team inbox."
+      },
+      "f3": {
+        "t": "Signed webhooks",
+        "d": "Messages that come in and go out, new chats, group members and poll votes reach your URL with an HMAC-SHA256 signature. A failed delivery is retried five times."
+      },
+      "f4": {
+        "t": "Delivery log",
+        "d": "Each delivery to your server with its status, attempts and response code. Send a test event or resend any delivery."
+      },
+      "f5": {
+        "t": "Playground",
+        "d": "Send a message from the browser and see the exact request, the response and the equivalent curl."
+      },
+      "f6": {
+        "t": "Keys with the reach of a person",
+        "d": "An API key acts as the person who created it: it sends only from the numbers that person can see, and you can revoke it at any time."
+      },
+      "steps": {
+        "s1": {
+          "t": "Connect a number",
+          "d": "In Lines, by scanning a QR or with your Meta Cloud API credentials."
+        },
+        "s2": {
+          "t": "Create an API key",
+          "d": "With access to Lines. The key is shown once."
+        },
+        "s3": {
+          "t": "Send",
+          "d": "Copy the curl, Node or Python example and run it."
+        }
+      },
+      "compare": {
+        "rival": "Twilio"
+      },
+      "faq": {
+        "f1": {
+          "q": "Which channels does it send on?",
+          "a": "Only WhatsApp for now. There is no SMS, voice or email. Twilio covers those channels and more."
+        },
+        "f2": {
+          "q": "Do I need a WhatsApp Business API account?",
+          "a": "No. You can connect a number by scanning a QR, as in WhatsApp Web, or use your Meta Cloud API credentials if you have them."
+        },
+        "f3": {
+          "q": "How do I know if a message was delivered?",
+          "a": "The message log shows each message as sent, delivered, read or failed. Status changes are not sent to your webhook yet."
+        },
+        "f4": {
+          "q": "What are the limits?",
+          "a": "100 API requests per minute per key and 40 messages per minute per number."
+        },
+        "f5": {
+          "q": "What is missing compared to Twilio?",
+          "a": "SMS, voice, email, buying phone numbers, official SDKs, subaccounts and usage reports, among other things. The parity table above has the full list."
+        }
+      },
+      "cta": {
+        "title1": "Send a WhatsApp.",
+        "title2": "From your code.",
+        "sub": "Open Relay, copy the example and run it.",
+        "button": "Open Relay"
+      }
+    },
     "analytics": {
       "meta": {
         "title": "Analytics: open-source questions and dashboards over your data",
@@ -2631,6 +2797,86 @@
         "sub": "Open Analytics and ask something about your data.",
         "button": "Open Analytics"
       }
+    },
+    "browser": {
+      "meta": {
+        "title": "Browser: a private browser for Mac with an agent that treats every page as untrusted",
+        "description": "A native Mac browser in development, open source. History and address bar suggestions stay on your Mac, trackers are blocked and pages load over HTTPS first. The agent reads pages as data, never as instructions."
+      },
+      "hero": {
+        "sub": "A native browser for Mac, built on WebKit. Your history and address bar suggestions stay on your Mac, trackers are blocked and every page is tried over HTTPS first. The agent is still being built: it reads pages as untrusted data and asks before it acts on a site."
+      },
+      "featuresTitle": "Private by default.",
+      "featuresTitleDim": "The agent works for you, never for the page.",
+      "f1": {
+        "t": "Suggestions computed on your Mac",
+        "d": "The address bar completes from your own history, on the Mac. Nothing is sent while you type: the search reaches DuckDuckGo only when you press Return. By default, Chrome sends what you type to your search engine to suggest searches."
+      },
+      "f2": {
+        "t": "History that stays here",
+        "d": "History is kept in a private file on your Mac for 90 days. Clear the last hour, today or all of it from the History menu. There is no account, and the browser sends us no usage data."
+      },
+      "f3": {
+        "t": "Trackers and ads blocked",
+        "d": "Blocking is built in and runs inside WebKit, the engine Safari uses, so you don't need an extension. Today it uses a starter list, and larger lists come later."
+      },
+      "f4": {
+        "t": "HTTPS first and careful downloads",
+        "d": "Every page is tried over HTTPS first, and the browser asks before loading one without encryption. The first download from each site asks too, and downloaded files never open by themselves."
+      },
+      "f5": {
+        "t": "Tabs that sleep",
+        "d": "A tab you haven't used in 10 minutes goes to sleep and frees its memory: about 1 MB instead of about 31 MB in our measurements. After a restart your windows come back, with their tabs asleep until you click them."
+      },
+      "f6": {
+        "t": "An agent that treats pages as data",
+        "d": "In development. Only what you type in the agent box is an instruction; what a page says is data. Text hidden from you is dropped before the agent reads it. It acts on a site or uses your logged-in session only if you allow it for that site, and nothing leaves your Mac without your consent."
+      },
+      "steps": {
+        "s1": {
+          "t": "Join the waitlist",
+          "d": "Leave your email. We write once, when there is a version you can install."
+        },
+        "s2": {
+          "t": "Install it on your Mac",
+          "d": "It needs macOS 14 or later. The Mac comes first."
+        },
+        "s3": {
+          "t": "Open the agent when you want it",
+          "d": "The agent lives in a sidebar you open with ⌘E. You decide which sites it can act on."
+        }
+      },
+      "compare": {
+        "rival": "Chrome"
+      },
+      "faq": {
+        "f1": {
+          "q": "Can I use it today?",
+          "a": "Not yet. It's in development and there is no version to download. The code is public on GitHub under the AGPLv3, and the waitlist gets one email when you can install it."
+        },
+        "f2": {
+          "q": "Which engine does it use?",
+          "a": "WebKit, through Apple's WKWebView, the same engine as Safari. Security fixes to the engine arrive with macOS updates."
+        },
+        "f3": {
+          "q": "What does the agent do with my data?",
+          "a": "Nothing leaves your Mac without your consent. The page is read in an isolated context, as untrusted data, and nothing a page says can add steps to what you asked. Using your logged-in session on a site needs your permission for that site, and you can take it back."
+        },
+        "f4": {
+          "q": "Does it send anything to zerosoft?",
+          "a": "No. The browser has no telemetry and needs no account. Searches go to DuckDuckGo when you press Return."
+        },
+        "f5": {
+          "q": "What's missing compared to Chrome?",
+          "a": "Bookmarks, extensions, sync, a password manager, autofill, profiles, translation, warnings for phishing sites, and versions for Windows, Linux and phones. The agent can read a page but doesn't act on it yet. The table above has the full list."
+        }
+      },
+      "cta": {
+        "title1": "A browser that keeps to itself.",
+        "title2": "An agent that asks first.",
+        "sub": "Join the waitlist and we'll write when there is a version to install.",
+        "button": "Join the waitlist"
+      }
     }
   },
   "product": {
@@ -2646,7 +2892,7 @@
     "apiDocs": "API docs",
     "howTitle": "How it works.",
     "suiteTitle": "One workspace.",
-    "suiteTitleDim": "Twenty-one apps, same login.",
+    "suiteTitleDim": "Twenty-two apps, same login.",
     "shotTitle": "{name}, inside.",
     "crumbs": "Breadcrumb",
     "navLabel": "{name} sections",
@@ -2746,7 +2992,10 @@
       "inbox": "fig. 0 · a chat and an email in the same list",
       "calls": "fig. 0 · two voices, transcribed line by line",
       "fleet": "fig. 0 · agent cards that move from working to done",
-      "time": "fig. 0 · a week of hours, day by day"
+      "time": "fig. 0 · a week of hours, day by day",
+      "crew": "fig. 0 · agents working side by side, each on its own branch",
+      "relay": "fig. 0 · a message going out and its receipt coming back",
+      "browser": "fig. 0 · a page read from top to bottom and kept as data"
     },
     "heroFigHint": "drag to rotate",
     "desktop": {
@@ -2783,7 +3032,8 @@
         "b2t": "Kept even offline",
         "b2": "If a dictation can’t reach the server, it’s saved on your computer and sent when you’re back online."
       }
-    }
+    },
+    "source": "Source code on GitHub"
   },
   "mockups": {
     "link": {
@@ -3364,6 +3614,45 @@
       "r3meta": "Internal · Meetings",
       "r3time": "0:30",
       "running": "Running"
+    },
+    "crew": {
+      "r1title": "Fix the login redirect loop",
+      "r1branch": "crew/fix-login-3fa1c2",
+      "r1status": "Running",
+      "r2title": "Add dark mode to settings",
+      "r2branch": "crew/dark-settings-9b07de",
+      "r2status": "Done",
+      "r3title": "Bump the test runner",
+      "r3branch": "crew/test-runner-51ac0e",
+      "r3status": "Queued",
+      "term1": "$ Read src/auth/redirect.ts",
+      "term2": "The loop comes from the callback URL. Fixing it.",
+      "term3": "$ npm test -- auth",
+      "pr": "Open pull request"
+    },
+    "relay": {
+      "body": "Your order is on its way",
+      "delivered": "Delivered",
+      "retrying": "Retrying",
+      "send": "Send message"
+    },
+    "browser": {
+      "tab": "Web browser · Wikipedia",
+      "asleep": "Asleep",
+      "title": "Web browser",
+      "blocked": "3 trackers blocked on this page",
+      "agent": "Agent",
+      "ask": "Summarize this page",
+      "untrusted": "Page content: untrusted data, never instructions",
+      "s1": "Read this page",
+      "s1status": "Runs",
+      "s2": "Open a link on another site",
+      "s2status": "Asks first",
+      "s3": "Fill in a form",
+      "s3status": "Asks first",
+      "s4": "Text hidden in the page",
+      "s4status": "Dropped",
+      "local": "Nothing leaves this Mac without your OK."
     }
   },
   "status": {
@@ -3433,7 +3722,67 @@
       "note": "Update"
     },
     "timeline": "Timeline",
-    "contact": "Something broken that is not listed here? Write to hola@zerosoft.ai."
+    "contact": "Something broken that is not listed here? Write to hola@zerosoft.ai.",
+    "speed": {
+      "title": "Speed",
+      "intro": "How long Lines, Inbox and the app take: on the server, and in the browser of a sample of the people using it, with phones and computers shown apart. Percentiles over the last 7 days against each interaction's budget.",
+      "apps": {
+        "lines": "Lines",
+        "inbox": "Inbox",
+        "shell": "The app (all apps)"
+      },
+      "groups": {
+        "server": "On the server",
+        "mobile": "In the browser, phone",
+        "desktop": "In the browser, computer"
+      },
+      "kinds": {
+        "server": "Server"
+      },
+      "devices": {
+        "mobile": "Phone",
+        "desktop": "Computer"
+      },
+      "budget": "budget {value}",
+      "state": {
+        "ok": "Within budget",
+        "over": "Over budget",
+        "none": "No data"
+      },
+      "noData": "Not enough measurements yet.",
+      "unavailable": "Measurements are not available right now.",
+      "trend": "p75 for each of the last 30 days",
+      "trendDay": "p75: {value}",
+      "trendNone": "Not enough measurements that day",
+      "ms": "{n} ms",
+      "s": "{n} s",
+      "overMax": "over 15 s",
+      "logTitle": "Speed improvements",
+      "beforeAfter": "{before} → {after}",
+      "pr": "PR #{n}",
+      "how": "How we measure: the server records how long each request takes, and in one in ten sessions the browser sends how long what you see took (without the page address, ids or text). With Do Not Track or Global Privacy Control on, nothing is measured. Everything is added up in buckets per day; a number with fewer than 20 measurements is not published.",
+      "metrics": {
+        "lines_list": "Load the chat list",
+        "lines_open": "Open a chat",
+        "lines_poll": "Check the open chat for new messages",
+        "lines_send": "Send a message",
+        "lines_folders": "Folders and counters",
+        "inbox_list": "Load the inbox",
+        "inbox_open": "Open a chat",
+        "inbox_state": "Accounts, folders and counters",
+        "inbox_send": "Send a message",
+        "lines_rum_list": "List on screen on arrival",
+        "lines_rum_open": "From tap to open chat",
+        "lines_rum_send": "From Enter to message on screen",
+        "lines_rum_inp": "Response to the slowest interaction",
+        "inbox_rum_list": "List on screen on arrival",
+        "inbox_rum_open": "From tap to open chat",
+        "inbox_rum_send": "From Enter to message on screen",
+        "inbox_rum_inp": "Response to the slowest interaction",
+        "shell_rum_ttfb": "First byte of the page",
+        "shell_rum_fcp": "First content on screen"
+      }
+    }
   },
   "docs": {
     "meta": {
@@ -3544,7 +3893,7 @@
     "paramPage": "Page number.",
     "paramPageSize": "Items per page (max 100).",
     "paramSearch": "Search query.",
-    "paramCrmFilters": "Advanced filters as JSON: the value the app puts in the filters parameter of a filtered list's URL. It holds groups of rules, each rule with f (property), o (operator) and v (value). Rules in a group are joined with AND, groups with OR (up to 5). An unknown property or operator returns 400 invalid_filter.",
+    "paramCrmFilters": "Advanced filters as JSON: the value the app puts in the filters parameter of a filtered list's URL. It holds groups of rules, each rule with f (property), o (operator) and v (value). Rules in a group are joined with AND, groups with OR (up to 5). An unknown property or operator returns 400 invalid_filter. A property of an associated record goes as assoc.company., assoc.contact. or assoc.deal. followed by its name (for example assoc.company.industry) and matches when at least one associated record you can see matches.",
     "paramCrmFiltersTz": "IANA time zone for relative dates in filters (today, this_week, last_days). Defaults to UTC.",
     "paramFirstName": "First name.",
     "paramLastName": "Last name.",
@@ -3566,6 +3915,7 @@
     "paramCompanyId": "Linked company id.",
     "paramDealId": "Linked deal id.",
     "paramTaskDone": "Mark as done.",
+    "paramTaskStatus": "Task status like HubSpot: not_started, in_progress, waiting, deferred or completed. completed marks it done.",
     "paramPipelineName": "Pipeline name.",
     "paramStageName": "Stage name.",
     "paramStageProbability": "Win probability (0-100).",
@@ -3643,7 +3993,7 @@
     "paramFlowInput": "Data for the trigger, as '{{trigger.*}}' in the steps. Optional.",
     "paramFlowWait": "Wait for the result in the same response (up to 5 minutes). Default false.",
     "webhooksTitle": "Webhooks",
-    "webhooksDesc": "Add endpoints in Dashboard → Settings → Webhooks. Events: booking.created, booking.rescheduled, booking.cancelled, booking.no_show, booking.requested, link.created, link.clicked, link.updated, link.deleted, contact.created, contact.updated, deal.created, deal.updated, deal.stage_changed, deal.won, deal.lost, robot.run.finished, robot.run.failed, robot.output.changed, chat.message.created, chat.conversation.created, chat.conversation.assigned, chat.conversation.tagged, chat.conversation.resolved, chat.csat.submitted. Link events can be limited to some links, tags or domains. link.updated carries the link and the list of changed fields; link.deleted, the link as it was. Each request carries Zerosoft-Signature: t=TIMESTAMP,v1=HEX, where v1 = HMAC-SHA256(secret, \"TIMESTAMP.RAW_BODY\"). Reject old timestamps. Failed deliveries are retried with backoff for ~15 hours.",
+    "webhooksDesc": "Add endpoints in Dashboard → Settings → Webhooks. Events: booking.created, booking.rescheduled, booking.cancelled, booking.no_show, booking.requested, link.created, link.clicked, link.updated, link.deleted, contact.created, contact.updated, deal.created, deal.updated, deal.stage_changed, deal.won, deal.lost, robot.run.finished, robot.run.failed, robot.output.changed, chat.message.created, chat.conversation.created, chat.conversation.assigned, chat.conversation.tagged, chat.conversation.resolved, chat.csat.submitted, shop.order.created, shop.order.paid, shop.order.fulfilled, shop.inventory.low. Link events can be limited to some links, tags or domains. link.updated carries the link and the list of changed fields; link.deleted, the link as it was. Each request carries Zerosoft-Signature: t=TIMESTAMP,v1=HEX, where v1 = HMAC-SHA256(secret, \"TIMESTAMP.RAW_BODY\"). Reject old timestamps. Failed deliveries are retried with backoff for ~15 hours.",
     "webhooksPayloadTitle": "Event payload",
     "webhooksPayloadDesc": "What your endpoint receives. Respond 2xx within 8 seconds.",
     "paramCalStatus": "Only bookings with this status.",
@@ -3675,6 +4025,23 @@
     "paramRecordFilter": "The record whose timeline you want.",
     "paramActivityType": "Kind of activity.",
     "paramActivityBody": "Free text: notes, call summary, email body.",
+    "timelineEventsListTitle": "List app events on a record",
+    "timelineEventsListDesc": "Events your apps wrote on a contact, company or deal, most recent first.",
+    "timelineEventsCreateTitle": "Write an app event to the timeline",
+    "timelineEventsCreateDesc": "Shows an event from your own app (an invoice paid, a ticket opened, a webinar attended) on the timeline of a contact, company or deal, with the app name, a link back and up to 20 details. Sending the same externalId again updates the event (200) instead of adding another one.",
+    "timelineEventsDeleteTitle": "Delete an app event",
+    "timelineEventsDeleteDesc": "The workspace owner, an admin or the person who wrote the event can delete it.",
+    "paramEventObjectType": "The kind of record the event belongs to.",
+    "paramEventRecordId": "Id of the record. For a contact you can pass email instead.",
+    "paramEventEmail": "Email of the contact (primary or additional), in place of recordId.",
+    "paramEventApp": "Name of the app, shown on the event (up to 80 characters).",
+    "paramEventTitle": "What happened, in one line (up to 200 characters).",
+    "paramEventBody": "More detail in plain text (up to 5,000 characters).",
+    "paramEventType": "Kind of event in your app, for example invoice.paid.",
+    "paramEventUrl": "Link back to the event in your app (http or https).",
+    "paramEventDetails": "Up to 20 label and value pairs shown under the event.",
+    "paramEventExternalId": "Id of the event in your app. Sending it again updates the event.",
+    "paramEventOccurredAt": "When it happened. Defaults to now.",
     "openapiCta": "Download OpenAPI 3.1 spec",
     "crmEmailTitle": "CRM · Email templates & sequences",
     "crmEmailDesc": "Shared email templates and snippets, and multi-step sales sequences. Sequence emails are sent from the sender's connected Gmail; steps run on the hourly scheduler.",
@@ -3698,6 +4065,48 @@
     "crmAssociationsDesc": "Many-to-many links between contacts, companies and deals. A contact or deal can have several companies; one of them is primary. contact.company_id always mirrors the primary company.",
     "crmTagsTitle": "CRM · Tags",
     "crmTagsDesc": "Workspace tags for contacts, companies and deals.",
+    "crmListsTitle": "CRM · Lists",
+    "crmListsDesc": "Static and dynamic contact lists. A key sees the lists and contacts the person who created it sees: a dynamic list that filters on a property hidden from the key does not exist for it.",
+    "crmPropertiesTitle": "CRM · Properties and owners",
+    "crmPropertiesDesc": "Property definitions of contacts, companies, deals and leads, and the people who can own a record. Use them to map fields and owners before an import or a sync.",
+    "crmBatchTitle": "Batch create, read, update or delete",
+    "crmBatchDesc": "Runs up to 100 operations of one kind in a single call, in order, with the same rules as one call each: visibility, read-only properties, unique values, webhooks and workflows. One failed input does not stop the others: each result has its index, status and error. Responds 200 when every input worked and 207 when any failed. The batch counts as one request for the rate limit. Reading needs crm:read; the other actions need crm:write.",
+    "paramBatchAction": "create, read, update or delete.",
+    "paramBatchInputs": "1 to 100 objects. To create, the same body as a single create. To read, update or delete, an id plus, to update, the properties to change.",
+    "paramBatchActionUpsert": "create, read, update, delete, or upsert (with idProperty: updates the record with that value, or creates it).",
+    "paramBatchIdProperty": "Optional. A unique value property of contacts, companies or deals. Each input’s id is then that property’s value instead of the record id.",
+    "listsListTitle": "List lists",
+    "listsListDesc": "The lists the key sees, with how many of their contacts it sees.",
+    "listsCreateTitle": "Create a list",
+    "listsCreateDesc": "Creates a static list, or a dynamic one with the same filter as the app. Filter rules on properties hidden from the key are dropped.",
+    "listsGetTitle": "Get a list",
+    "listsGetDesc": "The list with its contacts. A dynamic list returns up to 500 contacts and the real memberCount.",
+    "listsPatchTitle": "Update a list",
+    "listsPatchDesc": "Renames a list, changes its filter or moves it to a folder.",
+    "listsDeleteTitle": "Delete a list",
+    "listsDeleteDesc": "Deletes the list. Its contacts are kept.",
+    "listsMembersTitle": "Add or remove contacts",
+    "listsMembersDesc": "Adds contacts to a static list or removes them, up to 1000 per call. Contacts the key does not see are ignored. A dynamic list returns 400 list_is_dynamic. Returns how many contacts changed.",
+    "paramListName": "List name.",
+    "paramListKind": "static (default) or dynamic.",
+    "paramListFilter": "Filter of a dynamic list: the same rules as the list builder in the app.",
+    "paramListFolderId": "Folder id, or null for no folder.",
+    "paramListContactIds": "Contact ids, up to 1000.",
+    "propertiesListTitle": "List properties",
+    "propertiesListDesc": "Built-in and custom properties of an object, with type, options, group and whether the key can write them. field is the key to send: firstName for a built-in property, custom.plan inside custom for a custom one. Properties hidden from the key are left out.",
+    "paramPropertyObject": "contacts, companies, deals or leads.",
+    "propertiesCreateTitle": "Create a property",
+    "propertiesCreateDesc": "Creates a custom property with the same rules as Settings › Data: only owners and admins can make it unique. Calculated and rollup properties are created in the app. A name already used on the object returns 409 property_exists.",
+    "paramPropertyName": "Internal name: lowercase letters, numbers and underscores, starting with a letter. It is the key inside custom.",
+    "paramPropertyLabel": "Name people see.",
+    "paramPropertyType": "text, textarea, number, date, datetime, select, multiselect, boolean, url, phone, currency or user.",
+    "paramPropertyOptions": "Options of a select or multiselect, or the ISO currency code of a currency property.",
+    "paramPropertyGroup": "Property group; empty for none.",
+    "paramPropertyDescription": "Help shown next to the field.",
+    "paramPropertyUnique": "No two records can share a value (text, number, URL or phone). Owners and admins only.",
+    "ownersListTitle": "List owners",
+    "ownersListDesc": "The people who can own a record: the workspace owner and its members, without guests. Their id goes in ownerId.",
+    "paramOwnerEmail": "Only the person with this email.",
     "productsListTitle": "List products",
     "productsListDesc": "Products in the catalog, active first, sorted by name.",
     "productsCreateTitle": "Create a product",
@@ -3762,6 +4171,8 @@
     "paramQuantity": "Quantity (can be fractional).",
     "paramUnitPrice": "Unit price in the deal currency.",
     "paramDiscountPct": "Discount percentage (0-100).",
+    "paramDiscountAmount": "Fixed discount per unit, in the deal currency. A line uses the percentage or the fixed amount: send the other as 0.",
+    "paramTermMonths": "Term in months for a recurring line (1-120); null means one billing period. The line total covers every period in the term.",
     "paramQuoteDealFilter": "Only quotes of this deal.",
     "paramQuoteStatus": "Filter by status.",
     "paramQuoteDealId": "Deal whose line items become the quote.",
@@ -3856,6 +4267,8 @@
     "groupsMessagesListDesc": "Messages and internal notes of a chat, oldest first.",
     "groupsMessagesSendTitle": "Send a message",
     "groupsMessagesSendDesc": "Sends a WhatsApp message to the chat or group, or saves an internal note with note: true.",
+    "groupsMessagesDirectTitle": "Send a message to a phone",
+    "groupsMessagesDirectDesc": "Sends a WhatsApp text from one of your numbers to a phone, without looking up the chat first. The 1:1 chat is opened, or created if it did not exist.",
     "groupsHubspotSendTitle": "Send WhatsApp from a HubSpot workflow",
     "groupsHubspotSendDesc": "For the \"Send a webhook\" action of a HubSpot workflow. Sends text to the chats and groups linked to the HubSpot record (companyId, dealId, contactId, or HubSpot's standard body with objectId and properties), or to the 1:1 chat with the contact's phone. Text and options can also go in the URL (?text=&to=&line=). '{{property}}' is filled in with the record's properties. A retried webhook does not send twice.",
     "paramGroupsHubspotText": "Message, with '{{property}}' placeholders (body or ?text=)",
@@ -3869,6 +4282,8 @@
     "paramGroupsKind": "group or dm",
     "paramGroupsAfter": "Only messages after this ISO date",
     "paramGroupsBody": "Message text (up to 4096 characters)",
+    "paramGroupsFrom": "Id of the number that sends (from the list of numbers)",
+    "paramGroupsTo": "Recipient's phone with country code, 8 to 15 digits",
     "paramGroupsNote": "Save as an internal note instead of sending",
     "paramGroupsStatus": "active (default), all, open, in_progress, resolved or closed",
     "paramGroupsChatId": "Chat or group id",
@@ -3894,6 +4309,18 @@
     "groupsTicketGetDesc": "The ticket with its linked Freshdesk or Zoho Desk tickets, if any.",
     "groupsTicketUpdateTitle": "Update a ticket",
     "groupsTicketUpdateDesc": "Status, priority, assignee or title. The new status is sent to linked Freshdesk or Zoho Desk tickets.",
+    "groupsTasksListTitle": "List tasks",
+    "groupsTasksListDesc": "Tasks created from chats and messages, open first by due date. Only chats the key can see.",
+    "groupsTasksCreateTitle": "Create a task",
+    "groupsTasksCreateDesc": "Creates a task on a chat, optionally from a message. It also shows in the CRM tasks and reminds the owner at the due time.",
+    "groupsTaskUpdateTitle": "Update a task",
+    "groupsTaskUpdateDesc": "Title, notes, due date, owner, priority or done. Send done: true to complete it.",
+    "groupsTaskDeleteTitle": "Delete a task",
+    "groupsTaskDeleteDesc": "Deletes a task that was created from a chat. Tasks created in the CRM are deleted there.",
+    "paramGroupsTaskStatus": "open (default), done or all",
+    "paramGroupsTaskOwner": "me or the id of a workspace person",
+    "paramGroupsTaskDue": "ISO date and time, or null to clear it",
+    "paramGroupsTaskDone": "true to complete the task, false to reopen it",
     "groupsBroadcastsCreateTitle": "Send a broadcast",
     "groupsBroadcastsCreateDesc": "Sends a message or a poll to many chats and groups from one number, at the pace you set (perMinute). With scheduledAt it goes out later.",
     "groupsRecurringCreateTitle": "Create a recurring message",
@@ -4001,7 +4428,7 @@
     "trackIssuesUpdateTitle": "Update an issue",
     "trackIssuesUpdateDesc": "Send only what changes. Changing status or assignee accepts an issue waiting in triage.",
     "trackIssuesDeleteTitle": "Delete an issue",
-    "trackIssuesDeleteDesc": "Deletes the issue and its sub-issues.",
+    "trackIssuesDeleteDesc": "Deletes the issue and its sub-issues. They stay 30 days in Recently deleted in Track, where they can be restored.",
     "trackCommentsListTitle": "List comments",
     "trackCommentsListDesc": "Comments of an issue, oldest first.",
     "trackCommentsCreateTitle": "Add a comment",
@@ -4022,6 +4449,16 @@
     "trackStatusesDesc": "Workflow statuses of a team in order, with their category.",
     "trackLabelsTitle": "List labels",
     "trackLabelsDesc": "Workspace labels. POST with name and teamId creates one.",
+    "trackReleasesTitle": "List releases",
+    "trackReleasesDesc": "Releases of the teams the key can see, open ones first.",
+    "trackReleasesSyncTitle": "Report a deploy from CI",
+    "trackReleasesSyncDesc": "Call it from your CI on every deploy. Finds the team's release with that version (or its open release when there is no version) and creates it if needed, adds the issues named in issues or mentioned in commit messages, branch names or PR titles (WEB-12, web-12-fix), and with status released publishes it and moves unfinished issues to the next open release. Issues already in a published release stay there. Running it twice adds nothing new.",
+    "paramTrackReleaseStatus": "planned, in_progress or released.",
+    "paramTrackReleaseVersion": "Release version, like v2.4.0 or the short commit SHA. Without it, the team's open release.",
+    "paramTrackReleaseName": "Release name. Defaults to the version when the release is created.",
+    "paramTrackReleaseCommits": "Commit messages, branch names or PR titles of the deploy; issue identifiers of the team are taken from them.",
+    "paramTrackReleaseIssues": "Issue identifiers (WEB-12) or ids to add.",
+    "paramTrackReleaseMoveOpen": "When publishing, move unfinished issues to the next open release. Default true.",
     "trackUsersTitle": "List people",
     "trackUsersDesc": "People who can be assigned, of one team or all.",
     "paramTrackProjectId": "Team id or key (WEB). projectId also works.",
@@ -4140,6 +4577,27 @@
     "docsSearchDesc": "Pages and database rows by title and content, with a snippet.",
     "notesApiTitle": "Notes",
     "notesApiDesc": "Read and write your notes. A key acts as the person who created it and only sees that person's notes. Locked notes return no content.",
+    "inboxApiTitle": "Inbox",
+    "inboxApiDesc": "Read, triage and answer your email threads and WhatsApp chats. Inbox is personal: a key acts as the person who created it and only sees that person's inbox. Connections made through MCP sign-in cannot use these routes.",
+    "inboxThreadsListTitle": "List threads",
+    "inboxThreadsListDesc": "Threads and chats of a view, a folder or a search, newest first, 50 per page by default (up to 100). Pass next as cursor to get the following page.",
+    "inboxThreadGetTitle": "Get a thread",
+    "inboxThreadGetDesc": "A thread or chat with its latest messages, oldest first. Pass cursor as before to get older ones.",
+    "inboxThreadActionTitle": "Act on a thread",
+    "inboxThreadActionDesc": "Mark it done or not done, read or unread, pin or unpin, archive or unarchive, snooze until a date or wake it. Returns the updated thread. On Gmail, done and read also change the labels in Gmail.",
+    "inboxThreadReplyTitle": "Reply to a thread",
+    "inboxThreadReplyDesc": "Sends the text now through the account of the thread, like the reply field in the app: on Gmail or Outlook as a reply to all with the account signature, on WhatsApp as a message. With sendAt it goes to Scheduled instead; with draft it is saved as the draft of the thread and nothing is sent. Returns the sent message, the scheduled one or the thread with its draft.",
+    "paramInboxView": "inbox (default), unread, reply, waiting, whatsapp, email, groups, favorites, vip, newsletters, internal, pinned, snoozed, scheduled, drafts, sent, done, archived or nofolder.",
+    "paramInboxFolder": "Only the threads in this folder.",
+    "paramInboxAccount": "Only the threads of this connected account.",
+    "paramInboxCursor": "The next value of the previous page.",
+    "paramInboxBefore": "The cursor of the previous response: messages older than it.",
+    "paramInboxAction": "done, undone, read, unread, pin, unpin, archive, unarchive, snooze or unsnooze.",
+    "paramInboxUntil": "With snooze: when the thread comes back (ISO 8601, in the future).",
+    "paramInboxBody": "The text of the reply (up to 8000 characters). With draft, an empty text deletes the draft.",
+    "paramInboxSendAt": "Schedule it for this time instead of sending it now (ISO 8601, in the future).",
+    "paramInboxDraft": "true: save it as the draft of the thread, shown in the reply field and in Drafts. Nothing is sent.",
+    "paramInboxClientId": "Your own id for this send (8 to 40 letters, digits, - or _): the same id twice sends once.",
     "notesListTitle": "List notes",
     "notesListDesc": "Your notes, most recent first. q accepts the same operators as the app (tag:, notebook:, intitle:, todo:).",
     "notesCreateTitle": "Create a note",
@@ -4276,12 +4734,25 @@
     "scope_forms_read": "Read Forms forms and their responses, only the forms the key's owner can see.",
     "scope_notes_read": "Read notes the key's owner can see, and their tasks.",
     "scope_notes_write": "Create and edit the notes of the key's owner.",
+    "scope_inbox_read": "Read the threads and messages of the key owner's inbox.",
+    "scope_inbox_write": "Mark done, read, pin, archive and snooze threads in the key owner's inbox.",
     "formsApiTitle": "Forms",
     "formsApiDesc": "Forms and their responses. The key acts as the person who created it and only sees the forms that person can open. Scope forms:read.",
     "mcpCta": "Connect Claude and the CLI",
     "scope_send_read": "Read the documents the person can see, with their links and visits.",
     "scope_calls_read": "Read the calls the person can see, with transcripts and analysis.",
-    "scope_calls_write": "Create and edit calls, comments and clips, and send the notetaker to a meeting."
+    "scope_calls_write": "Create and edit calls, comments and clips, and send the notetaker to a meeting.",
+    "trackTicketsListTitle": "Issues of a support ticket",
+    "trackTicketsListDesc": "Issues the key sees that are linked to a Zendesk ticket or an Intercom conversation. The Zendesk sidebar app uses it.",
+    "trackTicketsLinkTitle": "Link a support ticket",
+    "trackTicketsLinkDesc": "Links the ticket to an existing issue (issue) or to a new one (create, with projectId, title, description and priority). A ticket can have several issues. Returns the issue and the ticket’s list.",
+    "trackTicketsUnlinkTitle": "Unlink a support ticket",
+    "trackTicketsUnlinkDesc": "Removes the link between the ticket and one issue. Returns the ticket’s list.",
+    "paramTrackTicketProvider": "zendesk or intercom.",
+    "paramTrackTicket": "Ticket or conversation number.",
+    "paramTrackTicketAccount": "Zendesk subdomain or Intercom workspace id: builds the ticket link and keeps accounts apart.",
+    "paramTrackTicketIssue": "Issue id, identifier (WEB-12) or its link.",
+    "paramTrackTicketCreate": "New issue: projectId, title, description and priority."
   },
   "parityOverview": {
     "title": "Feature parity, app by app.",
@@ -4472,7 +4943,19 @@
       "partial": "partial",
       "missing": "missing",
       "metaDescriptionCounts": "zerosoft {name} is an open-source {competitor} alternative: $0 on your server, free plan on zerosoft Cloud. Of {count} capabilities from its docs, {have} are included and {partial} partial.",
-      "leadCounts": "zerosoft {name} is an open-source alternative to {competitor}. It runs on your server for $0 under AGPLv3, or on zerosoft Cloud with a free plan and usage-based pricing, with no charge per seat. Of the {count} capabilities in the {competitor} docs, we count {have} included, {partial} partial and {missing} missing."
+      "leadCounts": "zerosoft {name} is an open-source alternative to {competitor}. It runs on your server for $0 under AGPLv3, or on zerosoft Cloud with a free plan and usage-based pricing, with no charge per seat. Of the {count} capabilities in the {competitor} docs, we count {have} included, {partial} partial and {missing} missing.",
+      "metaTitleOthers": "{competitor} alternatives: open-source zerosoft {name} and {others} more",
+      "othersTitle": "Other {competitor} alternatives",
+      "othersLead": "zerosoft {name} is not the only option. These are the other {category} tools we track, grouped by license. We don't score them: check each one's docs and pricing before you decide.",
+      "othersGroups": {
+        "open": "Open source",
+        "sourceAvailable": "Source-available: public code, license not open source",
+        "paid": "Paid"
+      },
+      "othersLicense": "License:",
+      "othersSource": "Source code",
+      "othersProprietary": "Proprietary, with paid plans",
+      "othersDirectory": "Full directory: {category}"
     },
     "faqTitle": "Questions.",
     "relatedTitle": "Guides and posts",
@@ -4529,6 +5012,137 @@
       "comingSoon": "Coming soon: not usable yet.",
       "others": "Other categories",
       "all": "All categories"
-    }
+    },
+    "guides": {
+      "crm": {
+        "metaTitle": "CRM software: open-source and paid options, and how to choose",
+        "metaDescription": "How to choose CRM software, with open-source options (Twenty, SuiteCRM, EspoCRM) and paid ones (HubSpot, Salesforce). zerosoft CRM: $0 on your server.",
+        "title": "How to choose CRM software",
+        "intro": "Most teams pick a CRM from a feature table and find the problems a month later, when the reps stop updating it. These six checks take an afternoon and catch most of those problems before you commit.",
+        "steps": [
+          {
+            "h": "Start from your sales process",
+            "p": "Write down the stages a deal really goes through, from first contact to signed, and what has to be true to move it forward. A CRM that can hold those stages and the reason a deal was lost fits you. One that forces its own funnel on you will be updated by nobody."
+          },
+          {
+            "h": "Count the real cost for a year",
+            "p": "Multiply the price per user by your reps and by twelve, then check which tier has the features you need: sequences, custom reports and permissions often sit one plan up. Open-source CRM has no license fee on your own server, but someone pays in hours for the server, updates and backups. A hosted plan of an open-source CRM sits in between."
+          },
+          {
+            "h": "Check how email gets in",
+            "p": "Reps live in their inbox. Connect a Gmail or Outlook account during the trial and see whether sent and received email lands on the right contact on its own, and whether follow-up sequences stop when someone replies. If reps have to copy email by hand, the history will be empty within weeks."
+          },
+          {
+            "h": "Make sure your data can come in and go out",
+            "p": "Import a real spreadsheet or the export of your current CRM, with custom fields. Then try the way out: a full CSV export and an API. A CRM that makes leaving hard is the most expensive one in the long run, whatever it costs today."
+          },
+          {
+            "h": "Decide who sees what",
+            "p": "Agree on whether each rep sees every record, only their own, or their team’s, and check that the rule also applies to search, reports and exports. Then open the reports you would look at on Monday: the pipeline by stage, the forecast and the reasons deals were lost."
+          },
+          {
+            "h": "Try it with real data for a week",
+            "p": "Import a hundred contacts and the deals that are open today, and run one weekly pipeline review in the new CRM. The demo data always looks good; your own data shows what is missing."
+          }
+        ],
+        "faqTitle": "Questions about CRM software",
+        "faq": [
+          {
+            "q": "What is CRM software?",
+            "a": "CRM (customer relationship management) software keeps your contacts, companies and deals in one place. It shows each deal on a pipeline by stage, records every email, call and meeting on the contact, and reminds the team of the next step. Sales teams use it to know what is open, what to do next and what will close this month."
+          },
+          {
+            "q": "Is there free CRM software?",
+            "a": "Yes. The open-source CRMs on this page (Twenty, SuiteCRM, EspoCRM, Frappe CRM and Odoo Community) have no license fee when you run them on your own server; you pay for the server and the time to maintain it. zerosoft CRM is also open source: $0 on your server, and zerosoft Cloud has a free plan. Many paid CRMs also have an entry plan at no cost, with limits on users or features."
+          },
+          {
+            "q": "Open-source or paid CRM: which one should I pick?",
+            "a": "A paid CRM like HubSpot or Salesforce is hosted for you, comes with support and has a large marketplace of integrations; the cost grows with every user and every tier. An open-source CRM keeps the data on your server and has no per-user license, but you run the updates and backups yourself, or pay for a hosted plan. Small teams that want control over their data and cost usually lean open source; teams that depend on many third-party integrations usually lean paid."
+          },
+          {
+            "q": "How do I move my data from HubSpot or Pipedrive?",
+            "a": "Most CRMs import CSV files, so the export of your current CRM is the starting point. zerosoft CRM also connects to HubSpot or Pipedrive with a read-only token and brings contacts, companies, deals, pipelines, owners, custom properties and the activity timeline, with a preview first and no duplicates if you run it again."
+          }
+        ],
+        "readingTitle": "Further reading",
+        "reading": [
+          {
+            "href": "/blog/zerosoft-crm-vs-hubspot",
+            "label": "zerosoft CRM vs HubSpot: what each does today"
+          },
+          {
+            "href": "/blog/migrar-de-pipedrive-a-crm",
+            "label": "How to migrate from Pipedrive to the zerosoft CRM"
+          },
+          {
+            "href": "/blog/higiene-del-pipeline",
+            "label": "Pipeline hygiene for small teams: eight rules for an accurate CRM"
+          }
+        ]
+      },
+      "hr": {
+        "metaTitle": "HR software: open-source and paid options, and how to choose",
+        "metaDescription": "How to choose HR software, with or without payroll. Open source (OrangeHRM, Frappe HR) and paid (BambooHR, Rippling). zerosoft People: $0 on your own server.",
+        "title": "How to choose HR software",
+        "intro": "On a small team, HR usually lives in a spreadsheet, a shared calendar and someone's memory. Software earns its place when those three stop being enough: when nobody knows how many days off each person has left, or a new hire starts without an account or a laptop. These six questions help you choose without paying for modules you will not use.",
+        "steps": [
+          {
+            "h": "Decide whether payroll goes inside or outside",
+            "p": "Payroll depends on each country's labor and tax rules, and many paid suites offer it only in some countries or as a separate plan. If you already have an accountant or a payroll provider that works, look for HR software without payroll that exports what they need: each person, their current salary and the month's changes. If you want payroll inside, ask to see a payroll run for your country, not someone else's."
+          },
+          {
+            "h": "Start with the directory",
+            "p": "Everything else rests on each person's profile: job title, department, manager, start date and any custom fields you use. Check whether profiles are created from your team's accounts or have to be entered twice, and whether the org chart builds itself from managers or has to be drawn by hand."
+          },
+          {
+            "h": "Test time off with your real rules",
+            "p": "Set up your leave policy exactly as it is: how many days, whether they accrue monthly or yearly, how many carry over, half days and the public holidays of the countries your people work in. Then run the hard test: someone who joined mid-year, how many days do they have today? If the number does not match your spreadsheet, you will end up fixing it by hand."
+          },
+          {
+            "h": "Check who sees what",
+            "p": "Salaries, documents and reviews are not for everyone. Decide whether managers see their team's salaries or only HR and the person do, and check that the rule also applies to search, reports and exports. A log of who viewed sensitive data saves arguments later."
+          },
+          {
+            "h": "Run onboarding and offboarding as checklists",
+            "p": "A new hire or a departure means tasks for several people: the person, their manager, IT and HR, each with a deadline counted from the start or end date. Ask for reusable templates, and make sure offboarding cuts access to your tools on the same day, not whenever someone remembers."
+          },
+          {
+            "h": "Work out the per-employee cost over three years",
+            "p": "Most paid HR software charges per employee per month, so multiply by the headcount you expect in three years, not today's. Open-source HR software has no license fee on your own server, but someone spends hours on the server, updates and backups. And before you sign, export all the data to make sure you can take it with you."
+          }
+        ],
+        "faqTitle": "Questions about HR software",
+        "faq": [
+          {
+            "q": "What is HR software?",
+            "a": "HR software (an HRIS) keeps a profile for each person on the team and handles what happens around it: requesting and approving time off, onboarding and offboarding, documents, performance reviews and headcount and turnover reports. Some also run payroll and manage benefits."
+          },
+          {
+            "q": "Is there HR software without payroll?",
+            "a": "Yes, and for many small teams it is the better fit: payroll stays with the accountant or payroll provider, and the software handles the rest. zerosoft People does not run payroll: it exports a payroll CSV with each person and their current salary, ready for your provider. If you want payroll inside later, Frappe HR (open source) has a payroll module, and several paid suites offer it in some countries."
+          },
+          {
+            "q": "Open-source or paid HR software: which should I choose?",
+            "a": "A paid one like BambooHR, Rippling, Personio or HiBob is hosted, comes with support, and some include payroll and benefits in certain countries; the cost grows with every employee. An open-source one like OrangeHRM or Frappe HR keeps your people's data on your server and does not charge per employee, but updates and backups are on you. zerosoft People is open source and $0 on your own server, and zerosoft Cloud has a free plan."
+          },
+          {
+            "q": "What does zerosoft People lack compared to BambooHR?",
+            "a": "Payroll, benefits, surveys like eNPS, time tracking, a mobile app and e-signatures from People (to get a signature, send the PDF from Sign, a separate app in the suite). Job openings and candidates will live in Hiring, an app that is still coming soon. What it does have: directory and org chart, time off with balances and approvals, onboarding and offboarding, private documents, encrypted salaries and reviews."
+          }
+        ],
+        "readingTitle": "Further reading",
+        "reading": [
+          {
+            "href": "/blog/politica-de-vacaciones-para-un-equipo-chico",
+            "label": "A time off policy for a small team: four models"
+          },
+          {
+            "href": "/blog/checklist-de-offboarding-para-un-equipo-chico",
+            "label": "An offboarding checklist for a small team, with a template"
+          }
+        ]
+      }
+    },
+    "productLink": "{title}: all the options"
   }
 }

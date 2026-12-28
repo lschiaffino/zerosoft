@@ -7,7 +7,7 @@ import { conversationCxScore, topTopics } from '@/lib/chat-insights';
 import { cleanImportEmail, importConversations, parseImport, stripHtml } from '@/lib/chat-import';
 import { cleanVisitorAttributes, normalizeDomain, setCampaignOptIn } from '@/lib/chat-companies';
 import { filterBatch, pruneChatEvents } from '@/lib/chat-realtime';
-import { createChatMessage } from '@/lib/chat-data';
+import { createChatMessage, listChatMessages, listChatMessagesWithUsers } from '@/lib/chat-data';
 import { getDb } from '@/lib/db';
 import { makeUser } from './helpers';
 
@@ -246,6 +246,7 @@ describe('importar', () => {
     messages: [
       { type: 'text', from: 'user', content: 'Hola', timestamp: 1700000000000 },
       { type: 'text', from: 'operator', content: 'Buenas', timestamp: 1700000001000 },
+      { type: 'note', from: 'operator', content: 'Cliente VIP', timestamp: 1700000001500 },
       { type: 'file', from: 'user', content: { url: 'x' }, timestamp: 1700000002000 },
     ],
   };
@@ -259,19 +260,59 @@ describe('importar', () => {
     expect(parsed[0].email).toBeNull();
     expect(cleanImportEmail('ana@x.io')).toBe('ana@x.io');
   });
-  it('entiende Intercom y Crisp y deja afuera las notas', () => {
+  it('entiende Intercom y Crisp y trae las notas como notas', () => {
     const [a, b] = parseImport({ conversations: [intercom, crisp, { foo: 1 }] });
-    expect(a.messages.map((m) => [m.sender, m.body])).toEqual([['visitor', 'Hola & chau'], ['user', 'Respuesta']]);
+    expect(a.messages.map((m) => [m.sender, m.body, !!m.note])).toEqual([
+      ['visitor', 'Hola & chau', false],
+      ['user', 'Respuesta', false],
+      ['user', 'interna', true],
+    ]);
     expect(a.open).toBe(false);
-    expect(b.messages).toHaveLength(2);
+    expect(b.messages.map((m) => [m.sender, m.body, !!m.note])).toEqual([
+      ['visitor', 'Hola', false],
+      ['user', 'Buenas', false],
+      ['user', 'Cliente VIP', true],
+    ]);
     expect(b.open).toBe(true);
     expect(stripHtml('<b>x</b><br>y')).toBe('x\ny');
   });
   it('importar dos veces no duplica', async () => {
     const { widget } = await setup();
     const list = parseImport([intercom, crisp]);
-    expect(await importConversations(widget.id, list)).toEqual({ imported: 2, skipped: 0, failed: 0, messages: 4 });
-    expect(await importConversations(widget.id, list)).toEqual({ imported: 0, skipped: 2, failed: 0, messages: 0 });
+    expect(await importConversations(widget.id, list)).toEqual({ imported: 2, skipped: 0, failed: 0, messages: 4, notes: 2 });
+    expect(await importConversations(widget.id, list)).toEqual({ imported: 0, skipped: 2, failed: 0, messages: 0, notes: 0 });
+  });
+  it('las notas importadas quedan para el equipo: el visitante no las ve y no son la última respuesta', async () => {
+    const { widget } = await setup();
+    const id = `note-${Math.random().toString(36).slice(2, 8)}`;
+    const conv = {
+      id,
+      created_at: 1700000000,
+      state: 'open',
+      source: { body: 'Pregunta', author: { type: 'user', name: 'Nora' } },
+      conversation_parts: { conversation_parts: [{ part_type: 'note', body: '<p>Solo equipo</p>', created_at: 1700000500, author: { type: 'admin', name: 'Ana Soporte' } }] },
+    };
+    expect(await importConversations(widget.id, parseImport([conv]))).toMatchObject({ imported: 1, messages: 1, notes: 1 });
+    const c = (await getDb()
+      .prepare("SELECT c.id, c.updated_at FROM chat_conversations c JOIN chat_visitors v ON v.id = c.visitor_id WHERE v.external_id = ?")
+      .get(`mail.import.intercom:${id}`)) as { id: string; updated_at: string };
+    const rows = (await getDb().prepare('SELECT body, is_note FROM chat_messages WHERE conversation_id = ? ORDER BY created_at').all(c.id)) as Array<{ body: string; is_note: number }>;
+    expect(rows.map((r) => [r.body, Number(r.is_note)])).toEqual([['Pregunta', 0], ['Solo equipo', 1]]);
+    // La actividad de la conversación es la del último mensaje real, no la nota.
+    expect(c.updated_at).toBe(new Date(1700000000 * 1000).toISOString());
+    expect((await listChatMessages(c.id)).map((m) => m.body)).toEqual(['Pregunta']);
+    // Quien escribió en Intercom queda como autor; el visitante sigue siendo el visitante.
+    const shown = await listChatMessagesWithUsers(c.id);
+    expect(shown.map((m) => m.user_name)).toEqual([null, 'Ana Soporte']);
+  });
+  it('guarda el nombre de quien respondió en el origen', () => {
+    const [x] = parseImport([
+      { session_id: 's3', messages: [{ type: 'text', from: 'user', content: 'hola' }, { type: 'text', from: 'operator', content: 'buenas', user: { nickname: 'Beto <b>' } }] },
+    ]);
+    expect(x.messages.map((m) => m.author ?? null)).toEqual([null, 'Beto']);
+  });
+  it('una conversación con solo notas no se importa', () => {
+    expect(parseImport([{ session_id: 's2', messages: [{ type: 'note', from: 'operator', content: 'x' }] }])).toEqual([]);
   });
 });
 

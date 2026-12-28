@@ -16,6 +16,18 @@ export const maxDuration = 60;
 
 const APPS: ImportApp[] = ['track', 'cal', 'docs'];
 
+/** Nombre de la fuente en el audit log de Track (marcas: no se traducen). */
+const IMPORT_SOURCE_LABEL: Record<string, string> = {
+  linear: 'Linear',
+  linear_csv: 'Linear (CSV)',
+  jira: 'Jira',
+  jira_csv: 'Jira (CSV)',
+  github: 'GitHub',
+  asana: 'Asana',
+  shortcut: 'Shortcut',
+  csv: 'CSV',
+};
+
 /** Últimos imports de la app en el workspace (para retomar uno en curso). */
 export async function GET(req: NextRequest) {
   const app = req.nextUrl.searchParams.get('app') as ImportApp;
@@ -112,6 +124,23 @@ export async function POST(req: NextRequest) {
     } else {
       return importError(400, 'invalid_input');
     }
+  }
+
+  if (input.app === 'track') {
+    // Audit log de Track: quién empezó un import y desde dónde (los issues no dejan una entrada cada uno).
+    const { recordAudit } = await import('@/lib/track-audit');
+    const { trackWorkspaceId } = await import('@/lib/track-labels');
+    await recordAudit({
+      workspaceId: trackWorkspaceId(user.team?.id ?? null, user.id),
+      actorId: realUserId(user),
+      via: 'import',
+      action: 'import.started',
+      entityType: 'import',
+      entityId: job.id,
+      entityLabel: IMPORT_SOURCE_LABEL[input.source] ?? input.source,
+      projectId: input.target !== 'new' ? input.target : null,
+      data: { source: input.source },
+    });
   }
 
   const view = await runImportJob(job.id, 8_000);

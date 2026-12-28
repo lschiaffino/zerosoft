@@ -352,6 +352,8 @@
     "steps": "Pasos",
     "data": "Datos extraídos",
     "noData": "No se extrajo nada.",
+    "noSteps": "La corrida se cortó antes del primer paso.",
+    "noStepsYet": "Todavía no corrió ningún paso.",
     "asJson": "JSON",
     "asTable": "Tabla",
     "screenshots": "Capturas",

@@ -14,10 +14,12 @@ import EmptyState from '@/components/ui/EmptyState';
 import type { IntegrationEvent, IntegrationView } from '@/lib/track-integrations';
 import type { SlackChannelSub, SlackConnection } from '@/lib/track-slack';
 import type { AuditEntry } from '@/lib/track-audit';
+import { AUDIT_FILTER_ACTIONS, describeAuditData } from '@/lib/track-audit-describe';
 import type { TrackGuest, ProjectAccessMember } from '@/lib/track-access';
 import { CopyField } from './TrackSettingsClient';
 import WorkspaceInviteForm from './WorkspaceInviteForm';
 import LinearSyncSettings from './LinearSyncSettings';
+import MsteamsSection from './TrackMsteamsSettings';
 import { useRefetchOnReturn } from '@/lib/use-refetch-on-return';
 
 async function send<T>(url: string, method: string, body?: unknown): Promise<{ ok: boolean; status: number; data: T }> {
@@ -89,7 +91,7 @@ interface IntegrationsData {
   };
   sentry: (IntegrationView & { webhookUrl: string; log: IntegrationEvent[] }) | null;
   zendesk: (IntegrationView & { log: IntegrationEvent[] }) | null;
-  intercom: (IntegrationView & { log: IntegrationEvent[] }) | null;
+  intercom: (IntegrationView & { log: IntegrationEvent[]; canvasUrl: string | null; hasSecret: boolean }) | null;
 }
 
 const SLACK_EVENTS = ['issue_created', 'status_changed', 'issue_done', 'comment_created'] as const;
@@ -142,6 +144,7 @@ export function IntegrationsSettings({ locale }: { locale: string }) {
     <div className="ui-page" data-testid="track-integrations-settings">
       <LinearSyncSettings locale={locale} />
       <SlackSection data={data} projects={projects} reload={load} locale={locale} />
+      <MsteamsSection projects={projects} />
       <SentrySection data={data} projects={projects} reload={load} locale={locale} />
       <SupportSection provider="zendesk" data={data} reload={load} locale={locale} />
       <SupportSection provider="intercom" data={data} reload={load} locale={locale} />
@@ -316,7 +319,7 @@ function SlackSection({ data, projects, reload, locale }: { data: IntegrationsDa
           </ul>
         )}
         {isAdmin ? (
-          <form className="track-int-form" onSubmit={(e) => void addSub(e)} aria-label={t('integrations.slack.addChannel')}>
+          <form className="track-int-form" onSubmit={(e) => void addSub(e)} aria-label={t('integrations.slack.addChannel')} data-testid="track-slack-add-form">
             <div className="ui-fields-2">
               <div className="ui-field">
                 <label className="label" htmlFor="slack-sub-project">
@@ -367,6 +370,7 @@ function SlackSection({ data, projects, reload, locale }: { data: IntegrationsDa
             <CopyField id="slack-commands" label={t('integrations.slack.commandsUrl')} value={slack.urls.commands} />
             <CopyField id="slack-interactions" label={t('integrations.slack.interactionsUrl')} value={slack.urls.interactions} />
             <CopyField id="slack-events" label={t('integrations.slack.eventsUrl')} value={slack.urls.events} />
+            <p className="ui-help">{t('integrations.slack.asksSetup')}</p>
           </AdvancedSection>
         ) : null}
 
@@ -522,7 +526,7 @@ function SupportSection({ provider, data, reload, locale }: { provider: 'zendesk
     const body =
       provider === 'zendesk'
         ? { subdomain: String(form.get('subdomain') ?? '').trim(), email: String(form.get('email') ?? '').trim(), token }
-        : { adminId: String(form.get('adminId') ?? '').trim(), token };
+        : { adminId: String(form.get('adminId') ?? '').trim(), token, secret: String(form.get('secret') ?? '').trim() || undefined };
     const res = await send<{ error?: string }>(`/api/track/integrations/${provider}`, 'PUT', body).catch(() => null);
     if (!res?.ok) return res?.data.error === 'missing_token' ? t('integrations.missingToken') : t('integrations.error');
     await reload();
@@ -592,7 +596,23 @@ function SupportSection({ provider, data, reload, locale }: { provider: 'zendesk
           </label>
           <input id={`${provider}-token`} name="token" type="password" className="input data" autoComplete="off" placeholder={row?.hasToken ? t('integrations.keepSecret') : ''} />
         </div>
+        {provider === 'intercom' ? (
+          <div className="ui-field">
+            <label className="label" htmlFor="intercom-secret">
+              {t('integrations.intercom.secret')}
+            </label>
+            <input
+              id="intercom-secret"
+              name="secret"
+              type="password"
+              className="input data"
+              autoComplete="off"
+              placeholder={data.intercom?.hasSecret ? t('integrations.keepSecret') : ''}
+            />
+          </div>
+        ) : null}
         <p className="ui-help">{t(`integrations.${provider}.steps`)}</p>
+        {row && data.isAdmin ? (provider === 'zendesk' ? <ZendeskAppBlock /> : <IntercomAppBlock data={data} />) : null}
         {row ? (
           <>
             <h3 className="track-int-subtitle">{t('integrations.log')}</h3>
@@ -609,6 +629,68 @@ function SupportSection({ provider, data, reload, locale }: { provider: 'zendesk
   );
 }
 
+/** App del sidebar de Zendesk: key de la app (se muestra una vez) y el zip para subir como app privada. */
+function ZendeskAppBlock() {
+  const t = useTranslations('track');
+  const [key, setKey] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const createKey = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await send<{ key?: string }>('/api/keys', 'POST', { name: t('integrations.zendesk.appTitle'), scopes: ['track:read', 'track:write'] }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok || !res.data.key) {
+      setError(t('integrations.zendesk.keyError'));
+      return;
+    }
+    setKey(res.data.key);
+  };
+  return (
+    <div className="track-support-app" data-testid="track-zendesk-app">
+      <h3 className="track-int-subtitle">{t('integrations.zendesk.appTitle')}</h3>
+      <p className="ui-help">{t('integrations.zendesk.appSteps')}</p>
+      {key ? <CopyField id="zendesk-app-key" label={t('integrations.zendesk.keyLabel')} value={key} testId="track-zendesk-app-key" /> : null}
+      {error ? (
+        <p className="ui-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="track-support-app-actions">
+        {key ? null : (
+          <button type="button" className="btn" onClick={() => void createKey()} disabled={busy} data-testid="track-zendesk-app-create-key">
+            {t('integrations.zendesk.createKey')}
+          </button>
+        )}
+        <a className="btn" href="/api/track/zendesk/app" download data-testid="track-zendesk-app-download">
+          {t('integrations.zendesk.download')}
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/** App del Inbox de Intercom: la URL del canvas, cuando ya hay client secret. */
+function IntercomAppBlock({ data }: { data: IntegrationsData }) {
+  const t = useTranslations('track');
+  const row = data.intercom;
+  return (
+    <div className="track-support-app" data-testid="track-intercom-app">
+      <h3 className="track-int-subtitle">{t('integrations.intercom.appTitle')}</h3>
+      {row?.hasSecret && row.canvasUrl ? (
+        <>
+          <CopyField id="intercom-canvas-url" label={t('integrations.intercom.canvasUrl')} value={row.canvasUrl} testId="track-intercom-canvas-url" />
+          <p className="ui-help">{t('integrations.intercom.appSteps')}</p>
+        </>
+      ) : (
+        <p className="ui-help" data-testid="track-intercom-app-needs-secret">
+          {t('integrations.intercom.needsSecret')}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ---------- GitHub: App y reglas por proyecto ----------
 
 interface MetaProject {
@@ -617,16 +699,124 @@ interface MetaProject {
   statuses: Array<{ id: string; name: string; category: string }>;
 }
 
-interface RuleRow {
-  projectId: string;
+interface RuleTargets {
   onDraft: string | null;
   onOpen: string | null;
   onReview: string | null;
+  onApproved: string | null;
   onMerge: string | null;
-  syncRepo: string | null;
 }
 
-const RULE_KEYS = ['onDraft', 'onOpen', 'onReview', 'onMerge'] as const;
+interface BranchRule extends RuleTargets {
+  pattern: string;
+}
+
+interface RuleRow extends RuleTargets {
+  projectId: string;
+  syncRepo: string | null;
+  branchRules: BranchRule[];
+}
+
+const RULE_KEYS = ['onDraft', 'onOpen', 'onReview', 'onApproved', 'onMerge'] as const;
+/** Igual que MAX_BRANCH_RULES en lib/track-github. */
+const MAX_BRANCH_RULES = 10;
+
+/**
+ * Reglas por rama destino de un team (como las branch specific rules de
+ * Linear): cada una con su patrón y un status por momento del PR. Controlado;
+ * viaja al formulario del team en un input oculto (JSON).
+ */
+function GithubBranchRules({
+  projectId,
+  statuses,
+  initial,
+  disabled,
+}: {
+  projectId: string;
+  statuses: MetaProject['statuses'];
+  initial: BranchRule[];
+  disabled: boolean;
+}) {
+  const t = useTranslations('track');
+  const [rows, setRows] = useState<BranchRule[]>(initial);
+  const empty: BranchRule = { pattern: '', onDraft: null, onOpen: null, onReview: null, onApproved: null, onMerge: null };
+  const patch = (i: number, next: Partial<BranchRule>) => setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...next } : r)));
+  return (
+    <fieldset className="track-gh-branch-rules" data-testid="track-github-branch-rules">
+      <legend className="label">{t('github.branchTitle')}</legend>
+      <p className="ui-help">{t('github.branchHelp')}</p>
+      <input type="hidden" name="branchRules" value={JSON.stringify(rows.filter((r) => r.pattern.trim()))} />
+      {rows.map((r, i) => (
+        <div key={i} className="track-gh-branch-rule" data-testid="track-github-branch-rule">
+          <div className="track-int-row">
+            <div className="ui-field track-gh-branch-pattern">
+              <label className="label" htmlFor={`gh-branch-${projectId}-${i}`}>
+                {t('github.branchPattern')}
+              </label>
+              <input
+                id={`gh-branch-${projectId}-${i}`}
+                className="input data"
+                value={r.pattern}
+                placeholder="staging"
+                maxLength={120}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={disabled}
+                data-testid="track-github-branch-pattern"
+                onChange={(e) => patch(i, { pattern: e.target.value.replace(/\s/g, '') })}
+              />
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={disabled}
+              data-testid="track-github-branch-remove"
+              aria-label={t('github.branchRemove', { pattern: r.pattern || '…' })}
+              onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}
+            >
+              {t('github.branchRemoveShort')}
+            </button>
+          </div>
+          <div className="track-gh-rules-grid">
+            {RULE_KEYS.map((k) => (
+              <div className="ui-field" key={k}>
+                <label className="label" htmlFor={`gh-branch-${k}-${projectId}-${i}`}>
+                  {t(`github.rule.${k}`)}
+                </label>
+                <select
+                  id={`gh-branch-${k}-${projectId}-${i}`}
+                  className="select"
+                  value={r[k] ?? ''}
+                  disabled={disabled}
+                  data-testid={`track-github-branch-${k}`}
+                  onChange={(e) => patch(i, { [k]: e.target.value || null })}
+                >
+                  <option value="">{t('github.doNothing')}</option>
+                  {statuses.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      {rows.length < MAX_BRANCH_RULES ? (
+        <button
+          type="button"
+          className="btn"
+          disabled={disabled}
+          data-testid="track-github-branch-add"
+          onClick={() => setRows((prev) => [...prev, { ...empty }])}
+        >
+          {t('github.branchAdd')}
+        </button>
+      ) : null}
+    </fieldset>
+  );
+}
 
 /**
  * Instalar la GitHub App y, por proyecto, a qué status mueve cada momento del
@@ -673,7 +863,13 @@ export function GithubExtras({ isAdmin, repoAdmin, projectId: onlyProject }: { i
     setSaved(null);
     const res = await send<{ rows: RuleRow[]; error?: string }>('/api/track/github/rules', 'PUT', { projectId, ...body }).catch(() => null);
     if (!res?.ok) {
-      setError(res?.data.error === 'invalid_repo' ? t('github.invalidRepo') : t('github.error'));
+      setError(
+        res?.data.error === 'invalid_repo'
+          ? t('github.invalidRepo')
+          : res?.data.error === 'invalid_branch'
+            ? t('github.invalidBranch')
+            : t('github.error'),
+      );
       void load();
       return;
     }
@@ -730,7 +926,16 @@ export function GithubExtras({ isAdmin, repoAdmin, projectId: onlyProject }: { i
                           checked={Boolean(rule)}
                           disabled={!isAdmin}
                           onChange={(e) => {
-                            const next: RuleRow = { projectId: p.id, onDraft: null, onOpen: firstOf('in_progress'), onReview: null, onMerge: firstOf('done'), syncRepo: null };
+                            const next: RuleRow = {
+                              projectId: p.id,
+                              onDraft: null,
+                              onOpen: firstOf('in_progress'),
+                              onReview: null,
+                              onApproved: null,
+                              onMerge: firstOf('done'),
+                              syncRepo: null,
+                              branchRules: [],
+                            };
                             // Optimista: el formulario aparece (o se va) ya; la respuesta lo confirma.
                             setRules((prev) => (e.target.checked ? [...(prev ?? []).filter((r) => r.projectId !== p.id), next] : (prev ?? []).filter((r) => r.projectId !== p.id)));
                             void saveRule(p.id, e.target.checked ? next : { reset: true });
@@ -751,7 +956,21 @@ export function GithubExtras({ isAdmin, repoAdmin, projectId: onlyProject }: { i
                           e.preventDefault();
                           const f = new FormData(e.currentTarget);
                           const v = (k: string) => (String(f.get(k) ?? '') || null) as string | null;
-                          void saveRule(p.id, { onDraft: v('onDraft'), onOpen: v('onOpen'), onReview: v('onReview'), onMerge: v('onMerge'), syncRepo: v('syncRepo') });
+                          let branchRules: BranchRule[] = [];
+                          try {
+                            branchRules = JSON.parse(String(f.get('branchRules') ?? '[]')) as BranchRule[];
+                          } catch {
+                            branchRules = [];
+                          }
+                          void saveRule(p.id, {
+                            onDraft: v('onDraft'),
+                            onOpen: v('onOpen'),
+                            onReview: v('onReview'),
+                            onApproved: v('onApproved'),
+                            onMerge: v('onMerge'),
+                            syncRepo: v('syncRepo'),
+                            branchRules,
+                          });
                         }}
                       >
                         <div className="track-gh-rules-grid">
@@ -771,6 +990,13 @@ export function GithubExtras({ isAdmin, repoAdmin, projectId: onlyProject }: { i
                             </div>
                           ))}
                         </div>
+                        <GithubBranchRules
+                          key={JSON.stringify(rule.branchRules ?? [])}
+                          projectId={p.id}
+                          statuses={p.statuses}
+                          initial={rule.branchRules ?? []}
+                          disabled={!isAdmin}
+                        />
                         <div className="ui-field">
                           <label className="label" htmlFor={`gh-sync-${p.id}`}>
                             {t('github.syncRepo')}
@@ -785,7 +1011,7 @@ export function GithubExtras({ isAdmin, repoAdmin, projectId: onlyProject }: { i
                           />
                           <p className="ui-help">{t('github.syncRepoHelp')}</p>
                         </div>
-                        <button type="submit" className="btn" disabled={!isAdmin}>
+                        <button type="submit" className="btn" disabled={!isAdmin} data-testid="track-github-rule-save">
                           {t('github.save')}
                         </button>
                       </form>
@@ -939,7 +1165,274 @@ export function TeamSlackChannels({ projectId, canEdit }: { projectId: string; c
   );
 }
 
+interface AskChannelView {
+  id: string;
+  channelId: string;
+  channelName: string;
+  emoji: string | null;
+  templateId: string | null;
+  templateName: string | null;
+  /** Por qué hoy no toma pedidos (null: los toma). */
+  paused?: 'conflict' | 'configurer' | 'channel' | null;
+}
+
+interface AsksData {
+  connected: boolean;
+  channels: Array<{ id: string; name: string }>;
+  asks: AskChannelView[];
+  templates: Array<{ id: string; name: string; fields: number }>;
+  max: number;
+  /** ¿El token de Slack tiene reactions:read? false: el emoji no crea pedidos hasta reconectar; null: no se sabe. */
+  reactions?: boolean | null;
+}
+
+const ASK_ERRORS = [
+  'channel_taken',
+  'channel_in_use',
+  'private_needs_member',
+  'shared_needs_admin',
+  'shared_needs_member',
+  'limit_reached',
+  'invalid_emoji',
+  'invalid_channel',
+  'invalid_template',
+] as const;
+
+/**
+ * Pedidos desde Slack (como Linear Asks), en los ajustes del team: qué canales
+ * le mandan pedidos al team, con qué emoji y qué plantilla. Los maneja el dueño
+ * del team; conectar Slack es del workspace.
+ */
+export function TeamSlackAsks({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+  const t = useTranslations('track');
+  const [data, setData] = useState<AsksData | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [channel, setChannel] = useState('');
+  const [emoji, setEmoji] = useState('');
+  const [templateId, setTemplateId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const url = '/api/track/integrations/slack/asks';
+
+  const load = useCallback(async () => {
+    if (!canEdit) return;
+    const r = await send<AsksData>(`${url}?projectId=${encodeURIComponent(projectId)}`, 'GET').catch(() => null);
+    if (!r?.ok) return setFailed(true);
+    setFailed(false);
+    setData(r.data);
+    setChannel((cur) => cur || r.data.channels[0]?.id || '');
+  }, [projectId, canEdit]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const title = t('slackAsks.title');
+  if (!canEdit) {
+    return (
+      <FormSection title={title} description={t('slackAsks.help')}>
+        <p className="ui-help" data-testid="track-team-asks-locked">
+          {t('teamRoles.ownersOnly')}
+        </p>
+      </FormSection>
+    );
+  }
+  if (failed) {
+    return (
+      <FormSection title={title} description={t('slackAsks.help')}>
+        <p className="ui-error" role="alert">
+          {t('integrations.loadError')}
+        </p>
+        <button type="button" className="btn" onClick={() => void load()}>
+          {t('common.retry')}
+        </button>
+      </FormSection>
+    );
+  }
+  if (!data) {
+    return (
+      <FormSection title={title} description={t('slackAsks.help')}>
+        <Skeleton />
+      </FormSection>
+    );
+  }
+  if (!data.connected) {
+    return (
+      <FormSection title={title} description={t('slackAsks.help')}>
+        <p className="ui-help" data-testid="track-team-asks-off">
+          {t('integrations.slack.teamNotConnected')}
+        </p>
+      </FormSection>
+    );
+  }
+
+  const apply = (r: { ok: boolean; data: Partial<AsksData> & { error?: string } } | null) => {
+    if (!r?.ok) {
+      const code = r?.data.error;
+      setError(
+        code && (ASK_ERRORS as readonly string[]).includes(code)
+          ? t(`slackAsks.errors.${code as (typeof ASK_ERRORS)[number]}`, { count: data.max })
+          : t('slackAsks.errors.generic'),
+      );
+      return false;
+    }
+    setError(null);
+    setData((d) => (d ? { ...d, asks: r.data.asks ?? d.asks } : d));
+    return true;
+  };
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!channel || busy) return;
+    setBusy(true);
+    const r = await send<Partial<AsksData> & { error?: string }>(url, 'POST', { projectId, channelId: channel, emoji: emoji.trim() || null, templateId: templateId || null }).catch(
+      () => null,
+    );
+    setBusy(false);
+    if (apply(r)) {
+      setEmoji('');
+      setTemplateId('');
+    }
+  };
+  const remove = async (id: string) => {
+    apply(await send<Partial<AsksData> & { error?: string }>(`${url}?id=${encodeURIComponent(id)}`, 'DELETE').catch(() => null));
+  };
+
+  return (
+    <FormSection title={title} description={t('slackAsks.help')}>
+      <div className="track-settings-block" data-testid="track-team-asks">
+        {data.asks.length === 0 ? (
+          <p className="ui-help" data-testid="track-team-asks-empty">
+            {t('slackAsks.empty')}
+          </p>
+        ) : (
+          <ul className="track-status-list" data-testid="track-team-asks-list">
+            {data.asks.map((a) => (
+              <li key={a.id} className="track-status-item track-int-row" data-testid="track-team-ask" data-channel-id={a.channelId}>
+                <span className="data">#{a.channelName || a.channelId}</span>
+                <span className="st-muted">
+                  {a.emoji ? t('slackAsks.withEmoji', { emoji: a.emoji }) : t('slackAsks.shortcutOnly')}
+                  {a.templateName ? ` · ${t('slackAsks.withTemplate', { name: a.templateName })}` : ''}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => void remove(a.id)}
+                  aria-label={t('slackAsks.removeLabel', { channel: a.channelName || a.channelId })}
+                  data-testid="track-team-ask-remove"
+                >
+                  {t('slackAsks.remove')}
+                </button>
+                {a.paused ? (
+                  <span className="st-muted track-int-note" data-testid="track-team-ask-paused" data-reason={a.paused}>
+                    {t(`slackAsks.paused.${a.paused}`)}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        {data.asks.length > 0 ? (
+          <p className="ui-help" data-testid="track-team-asks-remove-help">
+            {t('slackAsks.removeHelp')}
+          </p>
+        ) : null}
+        {data.channels.length === 0 ? <p className="ui-help">{t('slackAsks.noChannels')}</p> : null}
+        {data.reactions === false ? (
+          <p className="ui-help" data-testid="track-team-asks-reactions">
+            {t('slackAsks.reactionsMissing')}
+          </p>
+        ) : null}
+        <form className="track-int-form" onSubmit={(e) => void add(e)} aria-label={t('slackAsks.add')} data-testid="track-team-asks-form">
+          <div className="ui-fields-2">
+            <div className="ui-field">
+              <label className="label" htmlFor={`team-asks-channel-${projectId}`}>
+                {t('slackAsks.channel')}
+              </label>
+              <select
+                id={`team-asks-channel-${projectId}`}
+                className="select"
+                value={channel}
+                onChange={(e) => setChannel(e.target.value)}
+                disabled={!data.channels.length}
+                data-testid="track-team-asks-channel"
+              >
+                {data.channels.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    #{c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="ui-field">
+              <label className="label" htmlFor={`team-asks-emoji-${projectId}`}>
+                {t('slackAsks.emoji')}
+              </label>
+              <input
+                id={`team-asks-emoji-${projectId}`}
+                className="input data"
+                value={emoji}
+                onChange={(e) => setEmoji(e.target.value)}
+                placeholder={t('slackAsks.emojiPlaceholder')}
+                maxLength={64}
+                autoComplete="off"
+                spellCheck={false}
+                aria-describedby={`team-asks-emoji-help-${projectId}`}
+                data-testid="track-team-asks-emoji"
+              />
+              <p className="ui-help" id={`team-asks-emoji-help-${projectId}`}>
+                {t('slackAsks.emojiHelp')}
+              </p>
+            </div>
+          </div>
+          <div className="ui-field">
+            <label className="label" htmlFor={`team-asks-template-${projectId}`}>
+              {t('slackAsks.template')}
+            </label>
+            <select
+              id={`team-asks-template-${projectId}`}
+              className="select"
+              value={templateId}
+              onChange={(e) => setTemplateId(e.target.value)}
+              aria-describedby={`team-asks-template-help-${projectId}`}
+              data-testid="track-team-asks-template"
+            >
+              <option value="">{t('slackAsks.noTemplate')}</option>
+              {data.templates.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.name}
+                </option>
+              ))}
+            </select>
+            <p className="ui-help" id={`team-asks-template-help-${projectId}`}>
+              {t('slackAsks.templateHelp')}
+            </p>
+          </div>
+          {/* El error va junto al botón: el campo que lo causa está arriba, no al principio de la lista. */}
+          {error ? (
+            <p className="ui-error" role="alert" data-testid="track-team-asks-error">
+              {error}
+            </p>
+          ) : null}
+          <button type="submit" className="btn" disabled={busy || !channel} data-testid="track-team-asks-add">
+            {t('slackAsks.add')}
+          </button>
+        </form>
+      </div>
+    </FormSection>
+  );
+}
+
 // ---------- API y MCP ----------
+
+/** Paso de CI que avisa un deploy (como `linear-release sync` y `complete`): commits desde el deploy anterior. */
+function releasesCiSnippet(origin: string): string {
+  return [
+    'git log --format=%s%n%b "$PREVIOUS_SHA..HEAD" \\',
+    `  | jq -Rs --arg v "$VERSION" '{teamId: "WEB", version: $v, commits: split("\\n"), status: "released"}' \\`,
+    `  | curl -sf -X POST "${origin}/api/v1/track/releases/sync" \\`,
+    '      -H "Authorization: Bearer $ZEROSOFT_API_KEY" \\',
+    '      -H "Content-Type: application/json" -d @-',
+  ].join('\n');
+}
 
 export function ApiSettings() {
   const t = useTranslations('track');
@@ -959,6 +1452,17 @@ export function ApiSettings() {
           <p className="ui-help">
             <Link href="/app/settings/workspace#api-keys">{t('apiSettings.keys')}</Link> · <Link href="/docs#track">{t('apiSettings.docs')}</Link>
           </p>
+        </div>
+      </FormSection>
+      <FormSection title={t('apiSettings.releasesTitle')} description={t('apiSettings.releasesHelp')}>
+        <div className="track-settings-block" data-testid="track-api-releases-ci">
+          <div className="ui-field">
+            <span className="label">{t('apiSettings.releasesSnippet')}</span>
+            <pre className="track-int-code data">{releasesCiSnippet(origin)}</pre>
+            <p className="ui-help">
+              {t('apiSettings.releasesSnippetHelp')} <Link href="/docs#track-releases-sync">{t('apiSettings.docs')}</Link>
+            </p>
+          </div>
         </div>
       </FormSection>
       <FormSection title={t('apiSettings.webhooksTitle')} description={t('apiSettings.webhooksHelp')}>
@@ -1264,61 +1768,39 @@ export function AccessSettings({ isAdmin }: { isAdmin: boolean }) {
 
 // ---------- Audit log ----------
 
-const ACTION_KEYS = [
-  'issue.created',
-  'issue.updated',
-  'issue.deleted',
-  'comment.created',
-  'project.created',
-  'project.updated',
-  'project.deleted',
-  'project.visibility',
-  'access.member_added',
-  'access.member_removed',
-  'access.role_changed',
-  'project.permissions',
-  'access.guest_set',
-  'access.guest_removed',
-  'integration.connected',
-  'integration.updated',
-  'integration.disconnected',
-] as const;
-
-function describeData(data: Record<string, unknown>): string {
-  const parts: string[] = [];
-  for (const [k, v] of Object.entries(data)) {
-    if (v && typeof v === 'object' && 'from' in (v as object) && 'to' in (v as object)) {
-      const d = v as { from: unknown; to: unknown };
-      parts.push(`${k}: ${d.from ?? '∅'} → ${d.to ?? '∅'}`);
-    } else if (k === 'excerpt' || k === 'linked' || k === 'source' || k === 'visibility') {
-      parts.push(`${k}: ${String(v)}`);
-    }
-  }
-  return parts.join(' · ').slice(0, 300);
-}
-
 export function AuditLogSettings({ isAdmin, locale }: { isAdmin: boolean; locale: string }) {
   const t = useTranslations('track');
   const [rows, setRows] = useState<AuditEntry[] | null>(null);
   const [total, setTotal] = useState(0);
   const [failed, setFailed] = useState(false);
   const [action, setAction] = useState('');
+  const [actor, setActor] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [actors, setActors] = useState<Array<{ id: string; name: string }>>([]);
   const [q, setQ] = useState('');
   const [offset, setOffset] = useState(0);
+  const tr = t as unknown as (key: string) => string;
 
   const params = useMemo(() => {
     const sp = new URLSearchParams();
     if (action) sp.set('action', action);
+    if (actor) sp.set('actor', actor);
+    if (from) sp.set('from', from);
+    if (to) sp.set('to', to);
     if (q.trim()) sp.set('q', q.trim());
     return sp;
-  }, [action, q]);
+  }, [action, actor, from, to, q]);
 
   const load = useCallback(
     async (nextOffset: number) => {
       setFailed(false);
       const sp = new URLSearchParams(params);
       sp.set('offset', String(nextOffset));
-      const res = await send<{ rows: AuditEntry[]; total: number }>(`/api/track/audit?${sp}`, 'GET').catch(() => null);
+      const res = await send<{ rows: AuditEntry[]; total: number; actors?: Array<{ id: string; name: string }> }>(
+        `/api/track/audit?${sp}`,
+        'GET',
+      ).catch(() => null);
       if (!res?.ok) {
         setFailed(true);
         setRows([]);
@@ -1326,6 +1808,7 @@ export function AuditLogSettings({ isAdmin, locale }: { isAdmin: boolean; locale
       }
       setRows((prev) => (nextOffset === 0 ? res.data.rows : [...(prev ?? []), ...res.data.rows]));
       setTotal(res.data.total);
+      if (res.data.actors) setActors(res.data.actors);
       setOffset(nextOffset);
     },
     [params],
@@ -1353,12 +1836,31 @@ export function AuditLogSettings({ isAdmin, locale }: { isAdmin: boolean; locale
             <span className="label">{t('audit.action')}</span>
             <select className="select" value={action} onChange={(e) => setAction(e.target.value)} data-testid="track-audit-action">
               <option value="">{t('audit.allActions')}</option>
-              {ACTION_KEYS.map((a) => (
+              {AUDIT_FILTER_ACTIONS.map((a) => (
                 <option key={a} value={a}>
                   {t(`audit.actions.${a.replace('.', '_')}`)}
                 </option>
               ))}
             </select>
+          </label>
+          <label className="ui-field">
+            <span className="label">{t('audit.person')}</span>
+            <select className="select" value={actor} onChange={(e) => setActor(e.target.value)} data-testid="track-audit-actor">
+              <option value="">{t('audit.allPeople')}</option>
+              {actors.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="ui-field track-audit-date">
+            <span className="label">{t('audit.from')}</span>
+            <input className="input" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} data-testid="track-audit-from" />
+          </label>
+          <label className="ui-field track-audit-date">
+            <span className="label">{t('audit.to')}</span>
+            <input className="input" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} data-testid="track-audit-to" />
           </label>
           <label className="ui-field">
             <span className="label">{t('audit.search')}</span>
@@ -1389,14 +1891,18 @@ export function AuditLogSettings({ isAdmin, locale }: { isAdmin: boolean; locale
                 <li key={r.id} className="track-audit-row" data-testid="track-audit-row">
                   <div className="track-audit-main">
                     <strong>{r.actorName || r.actorEmail || t('audit.system')}</strong>{' '}
-                    <span>{t(`audit.actions.${r.action.replace('.', '_')}`)}</span>{' '}
+                    <span>{t.has(`audit.actions.${r.action.replace('.', '_')}`) ? t(`audit.actions.${r.action.replace('.', '_')}`) : r.action}</span>{' '}
                     {r.entityId && r.entityType === 'issue' ? (
                       <Link href={`/app/track/issues/${r.entityId}`}>{r.entityLabel}</Link>
                     ) : (
                       <span>{r.entityLabel}</span>
                     )}
                   </div>
-                  {describeData(r.data) ? <div className="track-audit-detail st-muted">{describeData(r.data)}</div> : null}
+                  {describeAuditData(r, tr) ? (
+                    <div className="track-audit-detail st-muted" data-testid="track-audit-detail">
+                      {describeAuditData(r, tr)}
+                    </div>
+                  ) : null}
                   <div className="track-audit-meta st-muted">
                     <LocalText>{fmtDate(r.createdAt, locale)}</LocalText> · {t(`audit.via.${r.via}`)}
                     {r.projectName ? ` · ${r.projectName}` : ''}

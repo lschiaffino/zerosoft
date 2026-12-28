@@ -16,6 +16,17 @@
   flex: 0 1 160px;
   min-width: 0;
 }
+.ppl-due-form {
+  margin: 12px 0 4px;
+}
+.ppl-due-form > .label {
+  margin: 0;
+}
+.ppl-due-form > .input {
+  width: auto;
+  flex: 0 1 180px;
+  min-width: 0;
+}
 .ppl-search {
   flex: 1 1 200px;
   min-width: 0;
@@ -159,6 +170,12 @@ a.ppl-rowtitle:not(:hover) {
   font-weight: 700;
   margin: 0 0 12px;
 }
+.ppl-checklist-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .ppl-panel-head .ppl-panel-title {
   margin: 0;
 }
@@ -172,6 +189,15 @@ a.ppl-rowtitle:not(:hover) {
   font-size: 1rem;
   font-weight: 700;
   margin: 24px 0 12px;
+}
+.ppl-subtitle-block .ppl-subtitle {
+  margin-bottom: 4px;
+}
+.ppl-subtitle-block .ppl-hint {
+  margin-bottom: 0;
+}
+.ppl-forecast > .ppl-subtitle {
+  margin-top: 0;
 }
 .ppl-cap::first-letter {
   text-transform: uppercase;
@@ -276,6 +302,17 @@ td.ppl-actions > * + * {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+.ppl-share-birthday {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ppl-birthday-hidden {
+  margin-top: 12px;
+}
+.ppl-share-birthday .ppl-hint {
+  margin-left: 23px;
 }
 .ppl-fieldset {
   border: 1px solid var(--line);
@@ -896,4 +933,41 @@ td.ppl-ellipsis {
 /* Pedidos de licencia a 390 (tabla en tarjetas): la nota debajo de las fechas no va en negrita. */
 .table-stack .ppl-table .ppl-rowmeta {
   font-weight: 400;
+}
+.ppl-localtime {
+  font-variant-numeric: tabular-nums;
+}
+.ppl-tz-device {
+  justify-self: start;
+  align-self: flex-start;
+  width: auto;
+  margin-top: var(--s-1, 4px);
+}
+
+/* Higiene de datos */
+.ppl-hygiene {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ppl-hygiene li {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) auto minmax(0, 3fr);
+  gap: 10px;
+  align-items: baseline;
+}
+.ppl-hygiene-people {
+  overflow-wrap: anywhere;
+  color: var(--text-secondary, inherit);
+}
+@media (max-width: 600px) {
+  .ppl-hygiene li {
+    grid-template-columns: 1fr auto;
+  }
+  .ppl-hygiene-people {
+    grid-column: 1 / -1;
+  }
 }

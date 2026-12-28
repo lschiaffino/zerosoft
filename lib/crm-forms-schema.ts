@@ -246,13 +246,13 @@ export type FormUpdateInput = z.infer<typeof formUpdateSchema>;
 
 /** Body del POST público (/api/crm/forms/submit/<key>). */
 export const formSubmitSchema = z.object({
-  values: z.record(z.union([z.string().max(5000), z.boolean()])),
+  values: z.record(z.string(), z.union([z.string().max(5000), z.boolean()])),
   consent: z.boolean().optional(),
   /** Honeypot: los humanos no lo ven; un bot lo completa. */
   website_url: z.string().max(500).optional(),
   /** ms desde que se mostró el form. */
   elapsedMs: z.number().int().min(0).max(86_400_000).optional(),
-  utm: z.record(z.string().max(500)).optional(),
+  utm: z.record(z.string(), z.string().max(500)).optional(),
   pageUrl: z.string().max(2000).optional(),
   referrer: z.string().max(2000).optional(),
   /** Token del CAPTCHA (cf-turnstile-response). */

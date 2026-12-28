@@ -343,7 +343,7 @@ export function PeriodPicker({ f, period, hrefFor }: { f: Fmt; period: Pick<Peri
 /** "Del … al …", contra qué se compara, la zona horaria y si el rango se recortó. */
 export function RangeNote({ f, range }: { f: Fmt; range: RangeInfo }) {
   return (
-    <p className="la-range" role="status">
+    <p className="la-range" role="status" data-tz={range.tz}>
       <strong>{f.k('showing', { from: range.from, to: range.to })}</strong>
       <span>{f.k('compare', { n: range.days, from: range.prevFrom, to: range.prevTo })}</span>
       <span>{f.k('tz', { tz: range.tz.replace(/_/g, ' ') })}</span>
@@ -372,6 +372,8 @@ export interface AnalyticsPageProps {
   filtered: boolean;
   clearHref: string;
   exportHref?: string;
+  /** Más acciones en la cabecera, después del CSV (p. ej. los reportes por email de Social). */
+  headActions?: ReactNode;
   /** Pestañas, entre los filtros y el aviso del rango. */
   tabs?: ReactNode;
   empty: boolean;
@@ -409,6 +411,7 @@ export function AnalyticsPage(p: AnalyticsPageProps) {
                 {f.k('exportCsv')}
               </a>
             )}
+            {p.headActions}
           </div>
         }
       />

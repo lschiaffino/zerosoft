@@ -156,6 +156,7 @@
 /* Prioridad alta y SLA van como texto de tinta: la única placa es Urgente. */
 .chat-row-priority { color: var(--ink); font-weight: 600; }
 .chat-sla { color: var(--ink); font-variant-numeric: tabular-nums; }
+.chat-row-waiting { color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* Selección en lote: la casilla tapa la placa al pasar, con foco o si ya
    hay algo elegido; en pantallas táctiles queda siempre a la vista. */
@@ -202,8 +203,16 @@
 .chat-bulk-status { margin: 0; font-size: 0.75rem; color: var(--brand-gray-1); }
 .chat-bulk-status:empty { display: none; }
 
-.chat-inbox-titlebar .chat-away-select { width: auto; margin-left: auto; align-self: center; }
-.chat-inbox-titlebar:has(.chat-away-note) { flex-wrap: wrap; }
+.chat-inbox-titlebar .chat-away-select {
+  /* Ancho del estado elegido, no de la opción más larga ("Ausente y reasignar
+     mis chats"): antes se encogía y cortaba "Disponible". Sin field-sizing
+     (Safari, Firefox) no se encoge: baja a otra línea. */
+  field-sizing: content;
+  flex-shrink: 0;
+  width: auto;
+  margin-left: auto;
+  align-self: center;
+}
 .chat-away-note { flex-basis: 100%; margin: 0; font-size: 0.75rem; color: var(--brand-gray-1); }
 .chat-sla[data-breached] { font-weight: 600; }
 
@@ -234,7 +243,7 @@
   padding: 14px 16px 12px;
   border-bottom: 1px solid var(--line);
 }
-.chat-inbox-titlebar { display: flex; align-items: baseline; gap: 10px; }
+.chat-inbox-titlebar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
 .chat-inbox-title {
   font-family: var(--font-signage);
   letter-spacing: var(--signage-tracking);
@@ -242,6 +251,8 @@
   font-weight: var(--signage-weight);
   font-size: 1.5rem;
   line-height: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .chat-inbox-count { font-size: 0.8125rem; color: var(--brand-gray-2); }
 .chat-inbox-search { position: relative; }
@@ -258,6 +269,8 @@
   font-size: 0.8125rem;
 }
 .chat-inbox-filters .select { width: 100%; }
+/* El orden ocupa la fila entera: "Actividad más reciente" no entra en media columna. */
+.chat-inbox-filters .chat-inbox-sort { grid-column: 1 / -1; }
 .chat-inbox-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .chat-inbox-skeleton { padding: 12px 16px; }
 .chat-inbox-more { padding: 8px 16px 16px; }

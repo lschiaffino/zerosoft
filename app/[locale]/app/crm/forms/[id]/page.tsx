@@ -46,10 +46,10 @@ export default async function FormDetailPage(props: {
       fieldAccessFor(sessionFieldViewer(user), 'contacts'),
       fieldAccessFor(sessionFieldViewer(user), 'companies'),
       // Solo se ofrecen las estáticas (nombre e id); con el alcance de quien mira, como en el resto.
-      sessionScope(user).then((scope) => listLists(user.id, scope)),
+      sessionScope(user).then((scope) => listLists(user.id, scope, undefined, 'contacts')),
       listTags(user.id),
       listSequences(user.id),
-      listPipelinesWithStages(user.id),
+      sessionScope(user).then((scope) => listPipelinesWithStages(user.id, scope)),
     ]);
     // Destinos que se ofrecen: los campos que la persona puede editar, más los que el form ya tenía.
     const targeted = new Set(form.fields.map((f) => f.property ?? ''));

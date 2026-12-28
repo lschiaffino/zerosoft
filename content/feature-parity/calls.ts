@@ -30,7 +30,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Gong',
-  lastReviewed: '2026-11-12',
+  lastReviewed: '2026-12-12',
   areas: [
     { id: 'capture', label: loc(['Recording', 'Grabación', 'Gravação']) },
     { id: 'transcript', label: loc(['Transcript', 'Transcripción', 'Transcrição']) },
@@ -114,11 +114,11 @@ const parity: ProductParity = {
     row('library-export', 'library', ['Export the call list', 'Exportar la lista de llamadas', 'Exportar a lista de chamadas'], 'have', {
       detail: ['CSV with the active filters', 'CSV con los filtros aplicados', 'CSV com os filtros aplicados'],
     }),
-    row('keyword-trackers', 'library', ['Keyword trackers', 'Trackers de palabras', 'Trackers de palavras'], 'partial', {
+    row('keyword-trackers', 'library', ['Keyword trackers', 'Trackers de palabras', 'Trackers de palavras'], 'have', {
       detail: [
-        'Only competitors: a list you configure, matched word by word and also by the AI. No trackers for other terms',
-        'Solo competidores: una lista que configurás, buscada palabra por palabra y también por la IA. Sin trackers para otros términos',
-        'Só concorrentes: uma lista que você configura, buscada palavra por palavra e também pela IA. Sem trackers para outros termos',
+        'Up to 30 trackers of words or phrases, said by anyone, by your team or by the customer, with optional word forms. They also apply to past calls, show each mention with its moment on the call page and filter the library, the API and the CSV export. Competitors keep their own list',
+        'Hasta 30 trackers de palabras o frases, dichas por cualquiera, por tu equipo o por el cliente, con variantes de la palabra si querés. Valen también para las llamadas viejas, muestran cada mención con su momento en la página de la llamada y filtran la biblioteca, la API y el CSV. Los competidores siguen con su propia lista',
+        'Até 30 trackers de palavras ou frases, ditas por qualquer pessoa, pela sua equipe ou pelo cliente, com variações da palavra se quiser. Valem também para as chamadas antigas, mostram cada menção com o seu momento na página da chamada e filtram a biblioteca, a API e o CSV. Os concorrentes seguem com a sua própria lista',
       ],
     }),
     row('smart-trackers', 'library', ['Smart trackers trained on examples', 'Trackers inteligentes entrenados con ejemplos', 'Trackers inteligentes treinados com exemplos'], 'missing'),
@@ -185,7 +185,13 @@ const parity: ProductParity = {
     row('ask-all-calls', 'ai', ['Ask across all calls', 'Preguntar sobre todas las llamadas', 'Perguntar sobre todas as chamadas'], 'partial', {
       detail: ['Answers say which calls they come from. Tested with a simulated model', 'Las respuestas dicen de qué llamadas salen. Probado con un modelo simulado', 'As respostas dizem de quais chamadas vêm. Testado com um modelo simulado'],
     }),
-    row('followup-email', 'ai', ['Follow-up email draft', 'Borrador del email de seguimiento', 'Rascunho do email de acompanhamento'], 'missing'),
+    row('followup-email', 'ai', ['Follow-up email draft', 'Borrador del email de seguimiento', 'Rascunho do email de acompanhamento'], 'partial', {
+      detail: [
+        'From the call page: a full recap or a short note, written from the transcript and the analysis in the language of the call, addressed to the external attendees and with the public link when the call is shared. You edit it and open it in your email or copy it. Tested with a simulated model',
+        'Desde la página de la llamada: un resumen completo o una nota corta, escritos a partir de la transcripción y el análisis en el idioma de la llamada, para los invitados de afuera y con el link público si la llamada está compartida. Lo editás y lo abrís en tu correo o lo copiás. Probado con un modelo simulado',
+        'Na página da chamada: um resumo completo ou uma nota curta, escritos a partir da transcrição e da análise no idioma da chamada, para os convidados de fora e com o link público se a chamada estiver compartilhada. Você edita e abre no seu email ou copia. Testado com um modelo simulado',
+      ],
+    }),
 
     // Métricas y coaching
     row('interaction-stats', 'metrics', ['Interaction stats per call', 'Métricas de interacción por llamada', 'Métricas de interação por chamada'], 'have', {

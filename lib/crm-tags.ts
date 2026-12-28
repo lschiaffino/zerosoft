@@ -7,6 +7,7 @@
 import { CrmRefError } from './crm-refs';
 import { TAG_COLORS, type TagEntity } from './crm-constants';
 import { getDb, type CrmTagRow, type Db } from './db';
+import { ownerScopeSql } from './crm-visibility';
 
 export type { TagEntity };
 
@@ -34,11 +35,11 @@ export async function listTags(
   const count = (entity: TagEntity) => {
     const base = `SELECT COUNT(*) FROM crm_record_tags rt WHERE rt.tag_id = t.id AND rt.entity = '${entity}'`;
     if (!ownerScope) return { sql: base, args: [] as string[] };
-    if (!ownerScope.length) return { sql: '0', args: [] as string[] };
-    const ph = ownerScope.map(() => '?').join(',');
+    // Owner y, en deals, los pipelines que quien mira no ve (lib/crm-visibility.ts).
+    const c = ownerScopeSql('vr', ownerScope);
     return {
-      sql: `${base} AND EXISTS (SELECT 1 FROM ${TABLE[entity]} vr WHERE vr.id = rt.record_id AND COALESCE(vr.owner_id, vr.user_id) IN (${ph}))`,
-      args: [...ownerScope],
+      sql: `${base} AND EXISTS (SELECT 1 FROM ${TABLE[entity]} vr WHERE vr.id = rt.record_id AND ${c.sql})`,
+      args: c.args,
     };
   };
   const [c, co, d] = [count('contact'), count('company'), count('deal')];

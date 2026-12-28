@@ -1,6 +1,8 @@
 import { defineConfig } from '@playwright/test';
+import { generateKeyPairSync, sign } from 'crypto';
 import os from 'os';
 import path from 'path';
+import { e2eDevHeapMb } from './tests/e2e/dev-heap';
 import { quarantineFilter } from './tests/e2e/quarantine';
 
 // E2E_PORT deja correr varias suites a la vez (agentes en paralelo) sin pisarse el puerto.
@@ -10,6 +12,11 @@ const PORT = Number(process.env.E2E_PORT) || 3210;
 // Los tests que tocan la base directo (p. ej. simular DNS verificado) la leen de acá.
 process.env.E2E_DB_FILE ??= path.join(os.tmpdir(), `zerosoft-e2e-${Date.now()}.db`);
 const dbFile = process.env.E2E_DB_FILE;
+// Licencia Enterprise de prueba (ee/lib/license.ts) para los e2e de SCIM y SSO SAML: un par Ed25519 nuevo por
+// corrida, que solo conoce este servidor. Ninguna clave real pasa por acá.
+const eeKeys = generateKeyPairSync('ed25519');
+const eeBody = Buffer.from(JSON.stringify({ customer: 'e2e', expiresAt: '2099-12-31', features: ['scim', 'sso'] })).toString('base64url');
+const eeLicense = `${eeBody}.${sign(null, Buffer.from(eeBody), eeKeys.privateKey).toString('base64url')}`;
 // Emails "enviados" sin Resend (lib/email.ts): una línea JSON por email, para leer códigos y links.
 process.env.E2E_MAIL_FILE ??= path.join(os.tmpdir(), `zerosoft-e2e-mail-${Date.now()}.jsonl`);
 const mailFile = process.env.E2E_MAIL_FILE;
@@ -28,9 +35,13 @@ export default defineConfig({
   expect: { timeout: E2E_DEV ? 30_000 : 5_000 },
   retries: process.env.CI ? 1 : 0,
   // En CI, además del resumen, la duración de cada test (artifact e2e-results-*; scripts/e2e-timings.mjs la usa
-  // para repartir las partes por tiempo con scripts/e2e-shard.mjs).
-  reporter: process.env.CI ? [['dot'], ['json', { outputFile: `e2e-results/results-${process.env.E2E_SHARD ?? '0'}.json` }]] : 'list',
+  // para repartir las partes por tiempo con scripts/e2e-shard.mjs). En la consola, una línea por test con su
+  // duración (list, no dot): si una parte se queda sin tiempo, el json no llega a escribirse y con dot no se sabía
+  // qué test estaba corriendo.
+  reporter: process.env.CI ? [['list'], ['json', { outputFile: `e2e-results/results-${process.env.E2E_SHARD ?? '0'}.json` }]] : 'list',
   workers: 1,
+  // Antes de los tests, con el servidor ya arriba: apaga lo que tapa clics entre specs (tests/e2e/global-setup.ts).
+  globalSetup: './tests/e2e/global-setup.ts',
   // Inestables en cuarentena (tests/e2e/quarantine.json): en CI corren en un job aparte que no bloquea.
   ...quarantineFilter(),
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
@@ -43,8 +54,15 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       // Solo vale con next dev (NODE_ENV=development): un build de producción la ignora (lib/e2e-env.ts).
-      ...(E2E_DEV ? { E2E_DEV_SERVER: '1', NODE_OPTIONS: '--max-old-space-size=3072' } : {}),
+      // Tope de memoria de next dev: 3072 MB, o E2E_DEV_HEAP_MB si es un número razonable (tests/e2e/dev-heap.ts).
+      ...(E2E_DEV ? { E2E_DEV_SERVER: '1', NODE_OPTIONS: `--max-old-space-size=${e2eDevHeapMb(process.env.E2E_DEV_HEAP_MB)}` } : {}),
       DEMO_MODE: 'true',
+      // Espacio personal (lib/personal-space.ts): los specs de siempre lo usan; los del espacio oculto lo apagan con la cookie zs_e2e_personal_space=off.
+      PERSONAL_SPACE_ENABLED: '1',
+      ZEROSOFT_LICENSE_PUBLIC_KEY: eeKeys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+      ZEROSOFT_LICENSE_KEY: eeLicense,
+      // SSO SAML: los dominios de ejemplo (.test, .example) cuentan como probados por DNS (ee/saml/config.ts).
+      SAML_DOMAIN_FAKE: '1',
       DEMO_MODE_ALLOW_PRODUCTION: 'true',
       // Otra sesión para los e2e de invitaciones (lib/session.ts): la cookie zs_e2e_as=<email>. Solo acá.
       E2E_IDENTITY_COOKIE: '1',
@@ -60,6 +78,9 @@ export default defineConfig({
       // Las cuentas de prueba abren las apps "Próximamente" (chat, agents, robots, design, shop, social, hiring, books) para que sus
       // suites sigan probándolas; apps-coming-soon.spec usa cuentas @soon-e2e.io, que no (lib/workspace-apps.ts, solo CI y tests).
       E2E_COMING_SOON_OPEN: '1',
+      // Límites de email a personas de afuera (lib/outbound-guard.ts): en el e2e solo para las cuentas de este dominio, así
+      // las demás suites mandan sin tope desde workspaces recién creados (sign-outbound.spec.ts los prueba).
+      E2E_OUTBOUND_GUARD_DOMAIN: '@outbound-e2e.io',
       // Sin AI real: .env.local puede traer un VERCEL_OIDC_TOKEN y el resultado
       // dependería de la máquina (y de los créditos del Gateway).
       // Import de CRM contra el proveedor falso (lib/crm-import-fake.ts, token "fake").
@@ -88,6 +109,7 @@ export default defineConfig({
       GROUPS_AI_FAKE: '1',
       // Integraciones de Groups (Slack, Freshdesk, Zoho Desk, HubSpot) contra el servidor falso y push web en memoria.
       GROUPS_INTEGRATIONS_FAKE: '1',
+      PULSE_ALERT_WEBHOOK_FAKE: '1',
       GROUPS_PUSH_FAKE: '1',
       // Lines › Ajustes › Migrar por API: una cuenta de Periskope simulada sobre los chats del workspace (lib/groups-periskope-fake.ts).
       GROUPS_PERISKOPE_FAKE: '1',
@@ -141,9 +163,10 @@ export default defineConfig({
       IMPORT_JIRA_API_URL: `http://127.0.0.1:${PORT + 1}/jira`,
       IMPORT_ASANA_API_URL: `http://127.0.0.1:${PORT + 1}/asana`,
       IMPORT_SHORTCUT_API_URL: `http://127.0.0.1:${PORT + 1}/shortcut`,
-      // Track: Slack, GitHub App y Sentry/Zendesk/Intercom sin salir a internet
-      // (lib/track-slack.ts, lib/track-github-app.ts, lib/track-support.ts).
+      // Track: Slack, Microsoft Teams, GitHub App y Sentry/Zendesk/Intercom sin salir a internet
+      // (lib/track-slack.ts, lib/track-msteams.ts, lib/track-github-app.ts, lib/track-support.ts).
       SLACK_FAKE: '1',
+      TRACK_MSTEAMS_FAKE: '1',
       GITHUB_APP_FAKE: '1',
       TRACK_SUPPORT_FAKE: '1',
       // Bookmarks de Docs sin salir a internet (lib/docs-unfurl.ts arma un HTML fijo por dominio).
@@ -157,6 +180,10 @@ export default defineConfig({
       // Fleet: GitHub y Vercel falsos (lib/fleet/fake.ts, tokens "fake…") y el tiempo real por consulta (un stream abierto no deja llegar a networkidle).
       FLEET_FAKE: '1',
       FLEET_REALTIME: 'poll',
+      // Crew: corredor de agentes falso (lib/crew/runner.ts): sin VM ni modelo, deja un cambio en README.md.
+      CREW_RUNNER_FAKE: '1',
+      // Crew: la vista previa privada sale por otro host (lib/crew/preview-host.ts); *.localhost es loopback en Chromium.
+      CREW_PREVIEW_HOST: `crew-preview.localhost:${PORT}`,
       CALLS_AI_FAKE: '1',
       // Voice → Notion sin salir a internet (lib/voice-send.ts).
       VOICE_NOTION_FAKE: '1',
@@ -183,6 +210,9 @@ export default defineConfig({
       CHAT_AI_FAKE: '1',
       CHAT_INBOUND_FAKE: '1',
       CHAT_INBOUND_DOMAIN: 'inbound.zerosoft.test',
+      // Track: dominio propio para responder desde la dirección del equipo, con proveedor y DNS simulados
+      // (lib/track-email-domains.ts: un dominio que empieza con "dns-ok." tiene los registros cargados).
+      TRACK_EMAIL_DOMAINS_FAKE: '1',
       // Link: Safe Browsing marca solo las URLs de prueba de Google (lib/link-safety.ts),
       // Rebrandly/Short.io devuelven links de prueba, Segment no sale a internet y la IA
       // de analytics usa el modelo falso (cookie link_ai_fake=off → ai_disabled).

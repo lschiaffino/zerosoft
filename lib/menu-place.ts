@@ -21,12 +21,15 @@ export interface MenuSpot {
 
 const EDGE = MENU_MARGIN;
 const GAP = 2;
+/** Lo mínimo que tiene que haber debajo de un menú colgado (`hang`) para quedarse ahí: unos cinco ítems. */
+const HANG_MIN = 240;
 
 /**
  * Junto a un botón: debajo si entra entero; si no, arriba si entra; si no
- * entra de ningún lado, corrido lo justo para quedar entero (tapa el botón,
- * pero se ve cada ítem). Alineado al borde derecho del botón (`align`
- * 'right', por defecto) o al izquierdo.
+ * entra de ningún lado, corrido lo justo para quedar entero y, si hay lugar,
+ * al costado del botón para no taparlo (así el mismo botón lo vuelve a
+ * cerrar). Alineado al borde derecho del botón (`align` 'right', por
+ * defecto) o al izquierdo.
  */
 export function menuPlaceNear(
   btn: Box,
@@ -34,7 +37,7 @@ export function menuPlaceNear(
   height: number,
   viewW: number,
   viewH: number,
-  opts: { align?: 'left' | 'right'; gap?: number } = {},
+  opts: { align?: 'left' | 'right'; gap?: number; hang?: boolean } = {},
 ): MenuSpot {
   const gap = opts.gap ?? GAP;
   const maxHeight = Math.max(0, viewH - EDGE * 2);
@@ -43,8 +46,20 @@ export function menuPlaceNear(
   const left = Math.min(Math.max(opts.align === 'left' ? btn.left : btn.right - width, EDGE), maxLeft);
   const below = btn.bottom + gap;
   const above = btn.top - gap - h;
-  const top = below + h <= viewH - EDGE ? below : above >= EDGE ? above : Math.min(Math.max(above, EDGE), Math.max(EDGE, viewH - h - EDGE));
-  return { top: Math.round(top), left: Math.round(left), maxHeight };
+  if (below + h <= viewH - EDGE) return { top: Math.round(below), left: Math.round(left), maxHeight };
+  // Colgado de una cabecera (el ⋯ del chat, `hang`): si abajo hay lugar para unos cuantos ítems, queda debajo y la
+  // lista se corre por dentro, sin subir a tapar la cabecera (en el teléfono quedaba pegado a la foto del chat).
+  const room = viewH - EDGE - below;
+  if (opts.hang && room >= HANG_MIN) return { top: Math.round(below), left: Math.round(left), maxHeight: Math.floor(room) };
+  if (above >= EDGE) return { top: Math.round(above), left: Math.round(left), maxHeight };
+  const top = Math.min(Math.max(above, EDGE), Math.max(EDGE, viewH - h - EDGE));
+  // No entra arriba ni abajo: queda a la altura del botón. Al costado (primero hacia donde abre), si entra entero.
+  const right = btn.right + gap;
+  const leftSide = btn.left - gap - width;
+  const fitsRight = right + width <= viewW - EDGE;
+  const fitsLeft = leftSide >= EDGE;
+  const side = opts.align === 'left' ? (fitsRight ? right : fitsLeft ? leftSide : null) : fitsLeft ? leftSide : fitsRight ? right : null;
+  return { top: Math.round(top), left: Math.round(side ?? left), maxHeight };
 }
 
 /** Lo de siempre de los menús de un botón: debajo, alineado a su borde derecho (ver menuPlaceNear). */

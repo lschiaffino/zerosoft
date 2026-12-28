@@ -7,6 +7,7 @@ import { pageViewer } from '@/lib/groups-page';
 import PageHeader from '@/components/ui/PageHeader';
 import ContactsView from '@/components/groups/wa/ContactsView';
 import '@/styles/wa-contacts.css';
+import { lineLabelText } from '@/lib/line-label';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +34,7 @@ export default async function LinesContactsPage(props: { params: Promise<{ local
       <ContactsView
         app="lines"
         initial={initial}
-        lines={numbers.map((n) => ({ id: n.id, name: n.name || (n.phone ? `+${n.phone}` : n.id) }))}
+        lines={numbers.map((n) => ({ id: n.id, name: lineLabelText({ name: n.name, phone: n.phone, status: 'connected' }) || n.id }))}
         canWrite={user.role !== 'guest'}
       />
     </div>

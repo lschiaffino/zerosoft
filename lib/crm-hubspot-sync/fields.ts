@@ -15,6 +15,8 @@
  * - la etapa, si la de HubSpot no tiene equivalente (se lista en pipelines);
  * - un valor de HubSpot que nuestro campo no acepta (un lifecycle propio).
  */
+import { cleanSourceTimeZone } from '../crm-contact-props';
+import { cleanCompanyType } from '../crm-company-props';
 import { LEAD_STATUSES, LIFECYCLE_STAGES } from '../crm-constants';
 import { normalizeCompanyDomain } from '../crm-domain';
 import { normalizeImportValue } from '../crm-import';
@@ -43,6 +45,11 @@ export const STANDARD_FIELDS: Record<PreviewObject, Record<string, string>> = {
     lifecycle_stage: 'lifecyclestage',
     lead_status: 'hs_lead_status',
     owner_id: 'hubspot_owner_id',
+    mobile_phone: 'mobilephone',
+    street_address: 'address',
+    state: 'state',
+    postal_code: 'zip',
+    time_zone: 'hs_timezone',
   },
   companies: {
     name: 'name',
@@ -55,6 +62,12 @@ export const STANDARD_FIELDS: Record<PreviewObject, Record<string, string>> = {
     country: 'country',
     lifecycle_stage: 'lifecyclestage',
     owner_id: 'hubspot_owner_id',
+    annual_revenue: 'annualrevenue',
+    company_type: 'type',
+    street_address: 'address',
+    state: 'state',
+    postal_code: 'zip',
+    time_zone: 'timezone',
   },
   deals: {
     name: 'dealname',
@@ -76,15 +89,21 @@ export const ZEROSOFT_ONLY_FIELDS: Record<PreviewObject, string[]> = {
 
 /** Lo que se le pide a HubSpot de cada objeto: los campos emparejados y lo que hace falta para vincular. */
 export const HS_READ_PROPS: Record<PreviewObject, string[]> = {
-  contacts: [...Object.values(STANDARD_FIELDS.contacts), 'mobilephone', 'hs_additional_emails', 'hs_merged_object_ids'],
+  contacts: [...new Set([...Object.values(STANDARD_FIELDS.contacts), 'mobilephone', 'hs_additional_emails', 'hs_merged_object_ids'])],
   companies: [...Object.values(STANDARD_FIELDS.companies), 'hs_merged_object_ids'],
   deals: [...Object.values(STANDARD_FIELDS.deals), 'pipeline', 'hs_merged_object_ids'],
 };
 
 /** Columnas nuestras que se leen para comparar. */
 export const LOCAL_COLUMNS: Record<PreviewObject, string[]> = {
-  contacts: ['id', 'owner_id', 'first_name', 'last_name', 'email', 'phone', 'job_title', 'website', 'city', 'country', 'lifecycle_stage', 'lead_status', 'updated_at'],
-  companies: ['id', 'owner_id', 'name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycle_stage', 'updated_at'],
+  contacts: [
+    'id', 'owner_id', 'first_name', 'last_name', 'email', 'phone', 'job_title', 'website', 'city', 'country', 'lifecycle_stage', 'lead_status',
+    'mobile_phone', 'street_address', 'state', 'postal_code', 'time_zone', 'updated_at',
+  ],
+  companies: [
+    'id', 'owner_id', 'name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycle_stage',
+    'annual_revenue', 'company_type', 'street_address', 'state', 'postal_code', 'time_zone', 'updated_at',
+  ],
   deals: ['id', 'owner_id', 'stage_id', 'name', 'amount', 'currency', 'close_date', 'description', 'updated_at'],
 };
 
@@ -164,6 +183,7 @@ function pairs(object: PreviewObject, p: HsProps, row: LocalRow, plan: ComparePl
   if (object === 'contacts') {
     const lifecycle = lifecycleFromHubspot(hs(p, 'lifecyclestage'));
     const lead = leadStatusFromHubspot(hs(p, 'hs_lead_status'));
+    const timeZone = cleanSourceTimeZone(hs(p, 'hs_timezone'));
     const localLifecycle = text(row.lifecycle_stage);
     const localLead = text(row.lead_status);
     return [
@@ -177,12 +197,19 @@ function pairs(object: PreviewObject, p: HsProps, row: LocalRow, plan: ComparePl
       { field: 'country', remote: hs(p, 'country').slice(0, 120), local: text(row.country) },
       { field: 'lifecycle_stage', remote: lifecycle ?? '', local: localLifecycle, skip: lifecycle === null || (lifecycle === '' && localLifecycle === 'lead') },
       { field: 'lead_status', remote: lead ?? '', local: localLead, skip: lead === null || (lead === '' && localLead === 'new') },
+      { field: 'mobile_phone', remote: hs(p, 'mobilephone').slice(0, 60), local: text(row.mobile_phone) },
+      { field: 'street_address', remote: hs(p, 'address').slice(0, 300), local: text(row.street_address) },
+      { field: 'state', remote: hs(p, 'state').slice(0, 120), local: text(row.state) },
+      { field: 'postal_code', remote: hs(p, 'zip').slice(0, 40), local: text(row.postal_code) },
+      { field: 'time_zone', remote: timeZone ?? '', local: text(row.time_zone), skip: timeZone === null },
       ownerPair,
     ];
   }
   if (object === 'companies') {
     const lifecycle = lifecycleFromHubspot(hs(p, 'lifecyclestage'));
     const localLifecycle = text(row.lifecycle_stage);
+    const type = cleanCompanyType(hs(p, 'type'));
+    const timeZone = cleanSourceTimeZone(hs(p, 'timezone'));
     return [
       { field: 'name', remote: hs(p, 'name').slice(0, 200), local: text(row.name) },
       { field: 'domain', remote: hubspotCompanyDomain(p), local: normalizeCompanyDomain(text(row.domain)) },
@@ -193,6 +220,12 @@ function pairs(object: PreviewObject, p: HsProps, row: LocalRow, plan: ComparePl
       { field: 'city', remote: hs(p, 'city').slice(0, 120), local: text(row.city) },
       { field: 'country', remote: hs(p, 'country').slice(0, 120), local: text(row.country) },
       { field: 'lifecycle_stage', remote: lifecycle ?? '', local: localLifecycle, skip: lifecycle === null || (lifecycle === '' && localLifecycle === 'lead') },
+      { field: 'annual_revenue', remote: numberText(hs(p, 'annualrevenue')), local: numberText(text(row.annual_revenue)) },
+      { field: 'company_type', remote: type ?? '', local: text(row.company_type), skip: type === null },
+      { field: 'street_address', remote: hs(p, 'address').slice(0, 300), local: text(row.street_address).slice(0, 300) },
+      { field: 'state', remote: hs(p, 'state').slice(0, 120), local: text(row.state).slice(0, 120) },
+      { field: 'postal_code', remote: hs(p, 'zip').slice(0, 40), local: text(row.postal_code).slice(0, 40) },
+      { field: 'time_zone', remote: timeZone ?? '', local: text(row.time_zone), skip: timeZone === null },
       ownerPair,
     ];
   }

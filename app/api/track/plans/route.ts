@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { planningContext, readJson } from '@/lib/track-planning-http';
 import { createPlan, listPlans, listScopeTeams, listWorkspaceMembers } from '@/lib/track-plans';
 import { listInitiatives } from '@/lib/track-initiatives';
+import { listScopeDependencies } from '@/lib/track-plan-dependencies';
+import { listPlanStatuses, planStatusWorkspace, teamParents } from '@/lib/track-plan-statuses';
 import { PLAN_PRIORITIES, PLAN_STATUSES, planCreateSchema, type PlanStatus } from '@/lib/track-planning-schema';
 import { invalidBody, notFound, trackError, unauthorized } from '@/lib/track-http';
 import { applyTemplateToPlan, getAccessiblePlanTemplate, parseTemplateData, templateDefaults } from '@/lib/track-plan-templates';
@@ -9,7 +11,7 @@ import { applyTemplateToPlan, getAccessiblePlanTemplate, parseTemplateData, temp
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Plans del workspace (filtros: status, lead, team, initiative, q). Con ?meta=1 suma (con ?meta=only, solo eso) personas, equipos e iniciativas para los formularios. */
+/** Plans del workspace (filtros: status, lead, team, leadTeam, initiative, q). Con ?deps=1 suma las dependencias entre ellos (para el roadmap). Con ?meta=1 suma (con ?meta=only, solo eso) personas, equipos, iniciativas y estados de project para los formularios. */
 export async function GET(req: NextRequest) {
   const ctx = await planningContext();
   if (!ctx) return unauthorized();
@@ -20,21 +22,27 @@ export async function GET(req: NextRequest) {
     status: status.length ? status : undefined,
     leadId: sp.get('lead') || undefined,
     teamId: sp.get('team') || undefined,
+    leadTeamId: sp.get('leadTeam') || undefined,
     initiativeId: sp.get('initiative') || undefined,
     q: sp.get('q') || undefined,
     includeArchived: sp.get('archived') === '1',
   });
+  if (sp.get('deps') === '1') return NextResponse.json({ rows, dependencies: await listScopeDependencies(ctx.scope) });
   if (sp.get('meta') !== '1' && !metaOnly) return NextResponse.json({ rows });
-  const [members, teams, initiatives] = await Promise.all([
+  const [members, teams, initiatives, statuses, teamParentMap] = await Promise.all([
     listWorkspaceMembers(ctx.scope),
     listScopeTeams(ctx.scope),
     listInitiatives(ctx.scope),
+    listPlanStatuses(planStatusWorkspace(ctx.scope)),
+    teamParents(planStatusWorkspace(ctx.scope)),
   ]);
   return NextResponse.json({
     rows,
     members,
     teams,
     initiatives: initiatives.map((i) => ({ id: i.id, name: i.name })),
+    statuses,
+    teamParents: teamParentMap,
     me: ctx.actorId,
   });
 }

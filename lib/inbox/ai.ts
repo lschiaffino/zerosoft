@@ -4,6 +4,10 @@
  *   notas). Con `instruction` ("Describí tu mensaje") escribe eso.
  * - new: un mensaje nuevo, sin chat todavía (WhatsApp o un correo; el correo
  *   sin asunto escrito vuelve con "Subject: ..." en la primera línea).
+ * - quick: tres respuestas cortas para el último mensaje (un correo o un chat
+ *   de WhatsApp), como Instant Reply de Superhuman (aceptar, preguntar o
+ *   proponer, declinar); se eligen con un clic y quedan en el campo para
+ *   revisarlas.
  * - rewrite: reescribe un texto (más corto, más largo, más formal, más casual,
  *   más cálido, corregir, o una instrucción propia). Con `threadId` también
  *   sirve para refinar un borrador de la IA con el contexto del chat.
@@ -20,12 +24,14 @@
  */
 import { streamText, type LanguageModel } from 'ai';
 import { AiError, aiEnabled, assertAiQuota, recordAiUsage, resolveAiModel } from '../ai';
-import { CHANGE_RULE, CHANNEL_RULE, DATA_RULE, LANGUAGE_RULE, fence, type ComposeChannel } from '../ai-compose';
+import { CHANGE_RULE, CHANNEL_RULE, DATA_RULE, LANGUAGE_RULE, fence, parseQuickReplies, type ComposeChannel } from '../ai-compose';
 import { DEFAULT_ASSISTANT_MODEL, openRouterChatModel } from '../assistant/config';
 import { getDb } from '../db';
 import { getThreadRow, type ThreadRow } from './core';
 import { inboxFakeAllowed } from './gmail';
 import { InboxError } from './types';
+
+export { parseQuickReplies };
 
 export const REWRITE_MODES = ['polish', 'shorter', 'longer', 'friendlier', 'formal', 'casual', 'fix', 'custom'] as const;
 export type RewriteMode = (typeof REWRITE_MODES)[number];
@@ -33,6 +39,7 @@ export type InboxChannel = 'whatsapp' | 'gmail';
 
 export type InboxAiRequest =
   | { action: 'draft'; threadId: string; instruction?: string }
+  | { action: 'quick'; threadId: string }
   | { action: 'new'; channel: InboxChannel; instruction: string; to?: string; subject?: string }
   | { action: 'rewrite'; text: string; mode: RewriteMode; instruction?: string; threadId?: string; channel?: InboxChannel };
 
@@ -223,6 +230,28 @@ export function inboxAiPrompt(req: InboxAiRequest, ctx: InboxAiContext | null): 
       temperature: 0.3,
       maxOutputTokens: 800,
       fake: req.mode === 'shorter' ? clean.split(/(?<=[.!?])\s/)[0] : `${clean} (${req.mode === 'custom' ? extra : req.mode})`,
+    };
+  }
+  if (req.action === 'quick') {
+    const chat = channel === 'whatsapp';
+    return {
+      feature: 'inbox_quick_reply',
+      instructions: system([
+        chat
+          ? `You suggest three short replies the user could send to the last message ${ctx?.group ? 'someone else wrote in this WhatsApp group' : 'of this WhatsApp chat'}, as Instant Reply does in an email client.`
+          : 'You suggest three short replies the user could send to the last message of this conversation, as Instant Reply does in an email client.',
+        'Make them different: the first one agrees or says yes, the second asks a question or proposes a next step, the third declines or puts it off politely. If one of those does not make sense for this message, write another useful reply instead.',
+        chat
+          ? 'Each reply is a short WhatsApp message, under 20 words, plain text, without greeting or sign-off unless the chat already uses them.'
+          : 'Each reply is one or two short sentences, under 20 words, without greeting or sign-off.',
+        'Write exactly three lines, one reply per line, with no numbers, bullets, quotes or labels.',
+        LANGUAGE_RULE,
+        ...RULES.slice(0, 5),
+      ]),
+      prompt: contextBlocks(ctx).join('\n\n'),
+      temperature: 0.6,
+      maxOutputTokens: 240,
+      fake: 'Sounds good, thanks!\nCould we talk about it tomorrow?\nNot this time, but thanks for thinking of me.',
     };
   }
   const what = (req.instruction ?? '').trim().slice(0, 2000);
@@ -447,6 +476,11 @@ export async function inboxAiStream(owner: string, req: InboxAiRequest): Promise
     return textStream(rest());
   }
   throw lastErr && !(lastErr instanceof EmptyResponseError) ? mapError(lastErr) : new InboxError('ai_failed', 502);
+}
+
+/** Tres respuestas cortas para el último mensaje de un hilo (Instant Reply). Nunca manda nada. */
+export async function inboxQuickReplies(owner: string, threadId: string): Promise<string[]> {
+  return parseQuickReplies(await inboxAiText(owner, { action: 'quick', threadId }));
 }
 
 /** Lee un stream de inboxAiStream entero (pedido sin stream). */

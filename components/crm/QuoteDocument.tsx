@@ -29,7 +29,7 @@ function fmtTime(d: string | null, locale: string): string {
 export default function QuoteDocument({ quote, locale }: QuoteDocumentProps) {
   const t = useTranslations('crm');
   const money = (n: number) => formatMoney(n, quote.currency, locale, true);
-  const hasDiscount = quote.items.some((i) => i.discount_pct > 0);
+  const hasDiscount = quote.items.some((i) => i.discount_pct > 0 || (i.discount_amount ?? 0) > 0);
   const hasTax = quote.items.some((i) => i.tax_pct > 0);
 
   return (
@@ -78,14 +78,26 @@ export default function QuoteDocument({ quote, locale }: QuoteDocumentProps) {
               <td>
                 <span className="qd-item-name">{item.name}</span>
                 {item.recurring !== 'none' && (
-                  <span className="qd-dim"> · {t(`enums.recurring.${item.recurring}`)}</span>
+                  <span className="qd-dim">
+                    {' · '}
+                    {t(`enums.recurring.${item.recurring}`)}
+                    {item.term_months ? ` · ${t('lineItems.periodsNote', { months: item.term_months })}` : ''}
+                  </span>
                 )}
                 {item.sku && <span className="mono qd-dim qd-sku">{item.sku}</span>}
                 {item.description && <span className="qd-desc">{item.description}</span>}
               </td>
               <td className="num mono">{item.quantity}</td>
               <td className="num mono">{money(item.unit_price)}</td>
-              {hasDiscount && <td className="num mono">{item.discount_pct ? `${item.discount_pct}%` : '—'}</td>}
+              {hasDiscount && (
+                <td className="num mono">
+                  {(item.discount_amount ?? 0) > 0
+                    ? money(item.discount_amount ?? 0)
+                    : item.discount_pct
+                      ? `${item.discount_pct}%`
+                      : '—'}
+                </td>
+              )}
               {hasTax && <td className="num mono">{item.tax_pct ? `${item.tax_pct}%` : '—'}</td>}
               <td className="num mono">{money(item.net)}</td>
             </tr>

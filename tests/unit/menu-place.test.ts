@@ -39,8 +39,41 @@ describe('menuPlaceNear (la flecha de un mensaje)', () => {
     expect(inside(at, 220, 500, 1280, 700)).toBe(true);
   });
 
-  it('más alto que la ventana: ocupa la ventana y se corre por dentro', () => {
-    expect(menuPlaceNear(btn(600, 300), 220, 900, 1280, 600)).toEqual({ top: 8, left: 404, maxHeight: 584 });
+  const covers = (p: { top: number; left: number }, w: number, h: number, b: ReturnType<typeof btn>) =>
+    p.left < b.right && p.left + w > b.left && p.top < b.bottom && p.top + h > b.top;
+
+  it('sin lugar abajo ni arriba, va al costado y no tapa el botón (el mismo botón lo cierra)', () => {
+    // Mensaje recibido (abre hacia la derecha): a la derecha de la flecha.
+    const b = btn(600, 300);
+    const right = menuPlaceNear(b, 220, 500, 1280, 700, { align: 'left', gap: 4 });
+    expect(right.left).toBe(628);
+    expect(covers(right, 220, 500, b)).toBe(false);
+    expect(inside(right, 220, 500, 1280, 700)).toBe(true);
+    // Mensaje propio (abre hacia la izquierda): a la izquierda.
+    const left = menuPlaceNear(b, 220, 500, 1280, 700, { align: 'right', gap: 4 });
+    expect(left.left).toBe(376);
+    expect(covers(left, 220, 500, b)).toBe(false);
+  });
+
+  it('sin lugar a ningún costado (teléfono), queda entero aunque tape el botón', () => {
+    const b = btn(180, 300);
+    const at = menuPlaceNear(b, 260, 500, 390, 700, { align: 'left', gap: 4 });
+    expect(inside(at, 260, 500, 390, 700)).toBe(true);
+  });
+
+  it('colgado de la cabecera (hang): si abajo no entra entero, queda debajo y se corre por dentro, sin tapar la cabecera', () => {
+    // El ⋯ del chat en un teléfono de 360x740: la lista mide 700 y abajo quedan ~620.
+    const b = { left: 300, right: 340, top: 60, bottom: 100 };
+    expect(menuPlaceNear(b, 260, 700, 360, 740, { gap: 4, hang: true })).toEqual({ top: 104, left: 80, maxHeight: 628 });
+    // Sin hang, sube y tapa la cabecera (para la flecha de un mensaje es lo mejor).
+    expect(menuPlaceNear(b, 260, 700, 360, 740, { gap: 4 }).top).toBeLessThan(60);
+    // Abajo casi no hay lugar: sigue abriendo arriba.
+    const low = { left: 300, right: 340, top: 600, bottom: 640 };
+    expect(menuPlaceNear(low, 260, 300, 360, 740, { gap: 4, hang: true }).top).toBe(296);
+  });
+
+  it('más alto que la ventana: ocupa la ventana, al costado del botón, y se corre por dentro', () => {
+    expect(menuPlaceNear(btn(600, 300), 220, 900, 1280, 600)).toEqual({ top: 8, left: 378, maxHeight: 584 });
   });
 });
 

@@ -1209,6 +1209,21 @@ export function seedSyncPortal(): FakeHubspotPortal {
   };
   p.props.contacts = [
     ...['firstname:First name', 'lastname:Last name', 'email:Email', 'phone:Phone number', 'jobtitle:Job title'].map((x) => text(x.split(':')[0], x.split(':')[1], 'contactinformation')),
+    // Dirección y celular, de fábrica como en HubSpot (el sync de dos vías los lleva, C9).
+    ...['mobilephone:Mobile phone number', 'address:Street address', 'state:State/Region', 'zip:Postal code'].map((x) => text(x.split(':')[0], x.split(':')[1], 'contactinformation')),
+    {
+      name: 'hs_timezone',
+      label: 'Time zone',
+      type: 'enumeration',
+      fieldType: 'select',
+      groupName: 'contactinformation',
+      hubspotDefined: true,
+      options: [
+        { label: '(GMT-05:00) America/New York', value: 'america_slash_new_york' },
+        { label: '(GMT+01:00) Europe/Madrid', value: 'europe_slash_madrid' },
+        { label: '(GMT-03:00) America/Argentina/Buenos Aires', value: 'america_slash_argentina_slash_buenos_aires' },
+      ],
+    },
     { name: 'lifecyclestage', label: 'Lifecycle stage', type: 'enumeration', fieldType: 'radio', groupName: 'contactinformation', hubspotDefined: true, options: [{ label: 'Lead', value: 'lead' }, { label: 'Customer', value: 'customer' }] },
     { name: 'lastmodifieddate', label: 'Last modified date', type: 'datetime', fieldType: 'date', groupName: 'contactinformation', hubspotDefined: true, readOnlyValue: true },
     { name: 'associatedcompanyid', label: 'Primary company ID', type: 'number', fieldType: 'number', groupName: 'contactinformation', hubspotDefined: true, hidden: true },
@@ -1218,6 +1233,30 @@ export function seedSyncPortal(): FakeHubspotPortal {
   p.props.companies = [
     ...['name:Company name', 'domain:Company domain name', 'city:City', 'country:Country/Region'].map((x) => text(x.split(':')[0], x.split(':')[1], 'companyinformation')),
     { name: 'numberofemployees', label: 'Number of employees', type: 'number', fieldType: 'number', groupName: 'companyinformation', hubspotDefined: true },
+    // Facturación, tipo, dirección y zona horaria, de fábrica como en HubSpot (el sync de dos vías los lleva).
+    { name: 'annualrevenue', label: 'Annual revenue', type: 'number', fieldType: 'number', groupName: 'companyinformation', hubspotDefined: true, showCurrencySymbol: true },
+    {
+      name: 'type',
+      label: 'Type',
+      type: 'enumeration',
+      fieldType: 'select',
+      groupName: 'companyinformation',
+      hubspotDefined: true,
+      options: ['Prospect', 'Partner', 'Reseller', 'Vendor', 'Other'].map((l) => ({ label: l, value: l.toUpperCase() })),
+    },
+    ...['address:Street address', 'state:State/Region', 'zip:Postal code'].map((x) => text(x.split(':')[0], x.split(':')[1], 'companyinformation')),
+    {
+      name: 'timezone',
+      label: 'Time zone',
+      type: 'enumeration',
+      fieldType: 'select',
+      groupName: 'companyinformation',
+      hubspotDefined: true,
+      options: [
+        { label: '(GMT-05:00) America/New York', value: 'america_slash_new_york' },
+        { label: '(GMT+01:00) Europe/Madrid', value: 'europe_slash_madrid' },
+      ],
+    },
     { name: 'segment', label: 'Segment', type: 'enumeration', fieldType: 'select', groupName: 'companyinformation', options: [{ label: 'SMB', value: 'smb' }, { label: 'Mid-market', value: 'mid' }, { label: 'Enterprise', value: 'ent' }] },
     ...sys('companyinformation'),
   ];

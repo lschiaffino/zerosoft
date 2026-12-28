@@ -30,6 +30,11 @@ import { AuditLog } from './PlatformPanels';
 import AssignmentHistory from './AssignmentHistory';
 import { parseDbUtc } from '@/lib/utils';
 import { phoneLabel } from '@/components/inbox/wa/util';
+import { chatLabel } from './wa/format';
+import { MuteDialog } from './wa/lazy-dialogs';
+import ChatToneSelect from './wa/ChatToneSelect';
+import { isMutedForever, muteUntil, type MuteChoice } from '@/lib/mute';
+import { longWhen } from '@/lib/when-presets';
 
 interface CrmRef {
   id: string;
@@ -88,6 +93,7 @@ export default function ChatDetails({
   notesKey = '',
   aiUnread = 0,
   aiUnreadFrom,
+  aiOn = true,
   onJumpToMessage,
 }: {
   chat: ChatDto;
@@ -113,6 +119,8 @@ export default function ChatDetails({
   aiUnread?: number;
   /** El primer mensaje sin leer al abrir el chat. */
   aiUnreadFrom?: string;
+  /** false: un admin le apagó la IA de Lines a quien mira (Ajustes › Acceso); no hay pestaña AI. */
+  aiOn?: boolean;
   /** Desde la conversación: un destacado lleva a su mensaje (sin esto no hay lista de destacados). */
   onJumpToMessage?: (id: string) => void;
 }) {
@@ -123,6 +131,7 @@ export default function ChatDetails({
   const locale = useLocale();
   const inbox = useGroupsInbox();
   const [toast, showToast] = useToast();
+  const [muteOpen, setMuteOpen] = useState(false);
   const [members, setMembers] = useState(initialMembers);
   // Un miembro abre su ficha (como en WhatsApp), con Mensaje para ir a su chat 1:1 en la línea.
   const personSheet = useLinesPersonSheet(chat.id, (code) => showToast(errText(code), true), (text) => showToast(text));
@@ -140,6 +149,8 @@ export default function ChatDetails({
   const [name, setName] = useState(chat.name);
   const [description, setDescription] = useState(chat.description);
   const isGroup = chat.kind === 'group';
+  // Para mostrar: un 1:1 sin nombre, con el número con formato (como en la lista y el encabezado).
+  const shownName = chatLabel(chat);
   const tdet = useTranslations('groups.wa.details');
   // Lo compartido, los destacados y las notas del chat, para sus pestañas (Archivos, Notas).
   const loadShared = useCallback(
@@ -291,7 +302,7 @@ export default function ChatDetails({
       return;
     }
     onChange({ ...chat, blocked: !!res.data.blocked });
-    showToast(on ? tsheet('blockedToast', { name: chat.name }) : tsheet('unblockedToast', { name: chat.name }));
+    showToast(on ? tsheet('blockedToast', { name: shownName }) : tsheet('unblockedToast', { name: shownName }));
   }
 
   const toggleLabel = (id: string) => {
@@ -301,6 +312,7 @@ export default function ChatDetails({
 
   // Las secciones, una vez: el panel del chat (compact) las reparte en pestañas; la página del grupo las muestra
   // todas, una debajo de otra, como antes.
+  const leftGroup = isGroup && Boolean(chat.leftAt);
   const infoSection = (
     <>
       {!compact && (
@@ -313,12 +325,13 @@ export default function ChatDetails({
               if (name.trim() && name !== chat.name) void patch({ name });
             }}
           >
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} aria-label={t('details.name')} />
-            <button type="submit" className="btn btn-secondary btn-sm" disabled={!name.trim() || name === chat.name}>
+            {/* Un grupo del que la línea salió: el nombre ya no se cambia (el servidor responde group_left). */}
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} aria-label={t('details.name')} disabled={leftGroup} />
+            <button type="submit" className="btn btn-secondary btn-sm" disabled={leftGroup || !name.trim() || name === chat.name}>
               {t('common.save')}
             </button>
           </form>
-          {isGroup && !caps.groups && <p className="ui-help">{t('details.renameLocal')}</p>}
+          {leftGroup ? <p className="ui-help">{t('errors.group_left')}</p> : isGroup && !caps.groups && <p className="ui-help">{t('details.renameLocal')}</p>}
         </section>
       )}
 
@@ -341,14 +354,16 @@ export default function ChatDetails({
               rows={3}
               placeholder={t('details.descriptionPlaceholder')}
               aria-label={t('details.description')}
+              disabled={leftGroup}
             />
             <div>
-              <button type="submit" className="btn btn-secondary btn-sm" disabled={description === chat.description}>
+              <button type="submit" className="btn btn-secondary btn-sm" disabled={leftGroup || description === chat.description}>
                 {t('common.save')}
               </button>
             </div>
           </form>
-          {caps.groups && <p className="ui-help">{t('details.descriptionHelp')}</p>}
+          {/* Si la línea salió del grupo, la descripción no se cambia: "también cambia en WhatsApp" ya no aplica. */}
+          {caps.groups && !leftGroup && <p className="ui-help" data-testid="group-description-help">{t('details.descriptionHelp')}</p>}
         </section>
       )}
       {!isGroup && chat.about && (
@@ -413,6 +428,40 @@ export default function ChatDetails({
       )}
 
       <section className="gr-detail-section">
+        {/* Silenciar, como en la info del contacto de WhatsApp: prenderlo abre el cuadro (8 horas, 1 semana o siempre). */}
+        <label className="ui-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            data-testid="details-mute"
+            checked={chat.muted}
+            onChange={(e) => {
+              if (e.target.checked) return setMuteOpen(true);
+              void patch({ mutedUntil: null }).then((r) => r && showToast(t('wa.unmuted')));
+            }}
+          />
+          {t('wa.mute')}
+        </label>
+        {chat.muted && chat.mutedUntil && !isMutedForever(chat.mutedUntil) && (
+          <p className="ui-help" data-testid="details-muted-until">
+            {t('wa.mutedUntil', { when: longWhen(chat.mutedUntil, locale) })}
+          </p>
+        )}
+        <MuteDialog
+          open={muteOpen}
+          onConfirm={(choice: MuteChoice) => {
+            setMuteOpen(false);
+            void patch({ mutedUntil: muteUntil(choice) }).then(
+              (r) => r && showToast(t(choice === '8h' ? 'wa.muteDialog.done8h' : choice === 'week' ? 'wa.muteDialog.doneWeek' : 'wa.muteDialog.doneAlways')),
+            );
+          }}
+          onCancel={() => setMuteOpen(false)}
+        />
+      </section>
+
+      <ChatToneSelect chatId={chat.id} muted={chat.muted} variant="lines" />
+
+      <section className="gr-detail-section">
         <label className="ui-switch">
           <input
             type="checkbox"
@@ -442,7 +491,7 @@ export default function ChatDetails({
         <p className="ui-help">{agents.length === 0 ? t('details.agentNone') : t('details.agentHelp')}</p>
       </section>
 
-      {isGroup && caps.groups && <GroupSettingsSection chat={chat} caps={caps} onChange={onChange} showToast={showToast} />}
+      {isGroup && caps.groups && <GroupSettingsSection chat={chat} caps={caps} onChange={onChange} showToast={showToast} photo={!compact} />}
 
     </>
   );
@@ -659,9 +708,10 @@ export default function ChatDetails({
             className="btn btn-ghost btn-sm gr-danger"
             data-testid="chat-block"
             data-blocked={chat.blocked ? 'true' : undefined}
+            title={chat.blocked ? tsheet('unblockName', { name: shownName }) : tsheet('blockName', { name: shownName })}
             onClick={() => (chat.blocked ? void setBlocked(false) : setConfirmBlock(true))}
           >
-            {chat.blocked ? tsheet('unblockName', { name: chat.name }) : tsheet('blockName', { name: chat.name })}
+            <span>{chat.blocked ? tsheet('unblockName', { name: shownName }) : tsheet('blockName', { name: shownName })}</span>
           </button>
         </section>
       )}
@@ -700,27 +750,32 @@ export default function ChatDetails({
             { id: 'notes', label: tdet('tabs.notes'), icon: <Note size={18} />, content: <ChatNotes chatId={chat.id} people={people} me={me} version={notesKey} onJumpToMessage={onJumpToMessage} /> },
             { id: 'tasks', label: tdet('tabs.tasks'), icon: <CheckCircle size={18} />, content: tasksSection },
             { id: 'crm', label: tdet('tabs.crm'), icon: <BriefcaseIcon size={18} />, content: crmSection },
-            {
-              id: 'ai',
-              label: tdet('tabs.ai'),
-              icon: <Sparkle size={18} />,
-              content: (
-                <ChatAiTab
-                  key={chat.id}
-                  chatKey={chat.id}
-                  stateUrl={`/api/groups/chats/${chat.id}?part=ai`}
-                  run={runInsights}
-                  unread={aiUnread}
-                  unreadFrom={aiUnreadFrom}
-                  sectionClass="gr-detail-section"
-                  titleClass="gr-detail-title"
-                  askChat={askChat}
-                  kinds={['task', 'ticket']}
-                  where={tdet('ai.whereLines')}
-                  createProposal={createProposal}
-                />
-              ),
-            },
+            ...(aiOn
+              ? [
+                  {
+                    id: 'ai',
+                    label: tdet('tabs.ai'),
+                    icon: <Sparkle size={18} />,
+                    content: (
+                      <ChatAiTab
+                        key={chat.id}
+                        chatKey={chat.id}
+                        stateUrl={`/api/groups/chats/${chat.id}?part=ai`}
+                        run={runInsights}
+                        unread={aiUnread}
+                        unreadFrom={aiUnreadFrom}
+                        sectionClass="gr-detail-section"
+                        titleClass="gr-detail-title"
+                        askChat={askChat}
+                        kinds={['task', 'ticket', 'issue']}
+                        where={tdet('ai.whereLines')}
+                        createProposal={createProposal}
+                        chatHref={`/app/lines/inbox/${chat.id}`}
+                      />
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
       ) : (
@@ -744,7 +799,7 @@ export default function ChatDetails({
       />
       <ConfirmDialog
         open={confirmBlock}
-        title={tsheet('blockTitle', { name: chat.name })}
+        title={tsheet('blockTitle', { name: shownName })}
         body={tsheet('blockBody', { name: chat.name })}
         confirmLabel={tsheet('block')}
         cancelLabel={tsheet('cancel')}

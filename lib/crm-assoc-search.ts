@@ -8,6 +8,7 @@
 import { getDb } from './db';
 import { escapeLike } from './crm-filters';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
+import { additionalEmailLikeSql } from './crm-contact-email';
 
 export type AssocSearchType = 'contact' | 'company' | 'deal';
 export const ASSOC_SEARCH_TYPES: readonly AssocSearchType[] = ['contact', 'company', 'deal'];
@@ -36,11 +37,11 @@ export async function searchAssociable(
       .prepare(
         `SELECT c.id, trim(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) AS name, c.email AS meta
          FROM crm_contacts c
-         WHERE c.user_id = ? AND ((COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) LIKE ? ESCAPE '\\' OR c.email LIKE ? ESCAPE '\\')${sc.sql}${exSql('c')}
+         WHERE c.user_id = ? AND ((COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) LIKE ? ESCAPE '\\' OR c.email LIKE ? ESCAPE '\\' OR ${additionalEmailLikeSql('c')})${sc.sql}${exSql('c')}
          ORDER BY c.first_name COLLATE NOCASE, c.last_name COLLATE NOCASE, c.id
          LIMIT ?`,
       )
-      .all(workspaceId, like, like, ...sc.args, ...ex, ASSOC_SEARCH_LIMIT)) as Array<{ id: string; name: string; meta: string | null }>;
+      .all(workspaceId, like, like, like, ...sc.args, ...ex, ASSOC_SEARCH_LIMIT)) as Array<{ id: string; name: string; meta: string | null }>;
     return rows.map((r) => ({ id: r.id, name: r.name || r.meta || '—', meta: r.name ? r.meta ?? '' : '' }));
   }
   if (type === 'company') {

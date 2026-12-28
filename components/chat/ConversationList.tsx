@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import ClientTime, { useMounted } from './ClientTime';
 import { Link } from '@/i18n/navigation';
 import { useTranslations, useLocale } from 'next-intl';
@@ -8,6 +9,17 @@ import { formatTimeAgo } from '@/lib/datetime';
 import EmptyState from '@/components/ui/EmptyState';
 import { initials } from './icons';
 import SlaNote from './SlaNote';
+import { formatSlaAge, waitingMinutes } from './inbox-model';
+
+/** "Ahora" que avanza cada minuto: la espera de cada fila sube sin esperar al próximo poll. */
+function useMinuteClock(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
 
 interface ConversationListProps {
   conversations: ChatConversationListRow[];
@@ -27,8 +39,8 @@ function preview(c: ChatConversationListRow): string {
 /**
  * Filas de conversación densas: placa con iniciales, nombre y hora, la última
  * línea del hilo y una sola fila de metadatos. Solo lo que pide atención
- * (prioridad, SLA, estado distinto de abierta) va en tinta; la única placa
- * es Urgente.
+ * (prioridad, SLA, cuánto espera el visitante, estado distinto de abierta) va
+ * en tinta; la única placa es Urgente.
  */
 export default function ConversationList({
   conversations,
@@ -41,6 +53,7 @@ export default function ConversationList({
   const t = useTranslations('chat');
   const locale = useLocale();
   const mounted = useMounted();
+  const now = useMinuteClock();
 
   if (conversations.length === 0) {
     return <EmptyState quiet title={emptyTitle ?? t('inbox.empty')} body={emptyBody} product="chat" />;
@@ -55,6 +68,8 @@ export default function ConversationList({
         const text = preview(c);
         const tags = c.tags ? c.tags.split(',').filter(Boolean) : [];
         const isSelected = selected?.has(c.id) ?? false;
+        // Solo en el cliente: el server no sabe el "ahora" del navegador (error de hidratación).
+        const waited = mounted ? waitingMinutes(c, now) : null;
         return (
           <li key={c.id} data-selected={isSelected || undefined}>
             {onToggle && (
@@ -86,6 +101,11 @@ export default function ConversationList({
                 <span className="chat-row-meta">
                   {c.priority === 'urgent' && <span className="badge badge-ink">{t('priorities.urgent')}</span>}
                   {c.priority === 'high' && <span className="chat-row-priority">{t('priorities.high')}</span>}
+                  {waited != null && (
+                    <span className="chat-row-waiting" data-testid="chat-row-waiting" title={t('inbox.waitingTitle', { age: formatSlaAge(waited) })}>
+                      {t('inbox.waiting', { age: formatSlaAge(waited) })}
+                    </span>
+                  )}
                   <SlaNote c={c} />
                   {c.status !== 'open' && (
                     <span className="chat-row-status" suppressHydrationWarning>

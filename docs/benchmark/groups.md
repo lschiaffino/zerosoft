@@ -32,11 +32,14 @@ Base: `main` en `1bec5fb`. La fuente fila por fila es `content/feature-parity/gr
 - **Permisos:** un member puede invitar a Lines con el permiso "Puede invitar a Lines" (#782). Fila `member-invite`, fuera del porcentaje porque no encontramos lo mismo en Periskope.
 - **HubSpot:** contactos y negocios vinculados al día desde el cron y grupos que siguen a la empresa ganadora en una fusión (#784). Fila `hubspot`, parcial (HubSpot simulado).
 
-**L4, resumen del día** (#751) todavía no está en `main`: su fila (`daily-brief`) entra con ese PR.
+**L4, resumen del día** (#751, y el resumen con IA del 6/12): la tarjeta Hoy con lo que espera a cada persona (cuentas y nombres, también por email a la mañana) y, a pedido, un resumen con IA de los chats del día (panorama y, por chat, qué pasó, qué quedó pendiente y el ánimo), en Lines y en Inbox. Fila `daily-brief`; el resumen con IA solo probado con el modelo falso, no va en el email y toma hasta los 12 chats más recientes.
+
+**L5, herramientas del asistente con aprobación** (fbdba201b): el asistente (⌘J) asigna, etiqueta, cierra, archiva, deja notas, crea tareas y tickets y programa mensajes (uno por chat para una difusión), cada cambio en una tarjeta que se confirma. Fila `assistant-actions` (parcial: probado con el modelo falso).
 
 ### Correcciones de esta revisión
 
 - `mcp` pasa a **parcial**: el MCP de la suite llega a unas 160 operaciones de Lines y tiene 4 herramientas con nombre (Periskope lista 56), y 70 de las 108 operaciones de escritura de Lines tienen el esquema de entrada incompleto.
+- 2026-11-30: `mcp` pasa a **completa**: todas las operaciones de escritura de Lines (también las de la API v1) tienen el esquema de entrada exacto (`LINES_SCHEMAS` en `lib/mcp/hand-schemas.mjs`) y `tests/unit/mcp-lines-schemas.test.ts` falla si alguna queda incompleta o pide un campo que el handler no lee.
 - `calls` pasa a **peso 2**: para un equipo que viene de Periskope las llamadas son centrales, y nosotros solo tenemos el registro de llamadas de la Cloud API.
 
 ### Lo que el benchmark de octubre listaba y todavía no es una fila

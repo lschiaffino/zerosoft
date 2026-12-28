@@ -58,17 +58,18 @@ test('objetos propios: definir, propiedad, registro, asociación, sidebar y Cmd+
   await rec.getByLabel('Model').fill('Hilux');
   await rec.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('heading', { level: 1, name: `AB ${tag}` })).toBeVisible();
-  await expect(page.locator('.record-summary')).toContainText('Hilux');
+  // Ficha en tres columnas: la propiedad sale en los destacados del Resumen y en la columna de propiedades.
+  await expect(page.getByTestId('record-highlights')).toContainText('Hilux');
+  await expect(page.getByTestId('record-about')).toContainText('Model');
 
-  // Asociar un contacto desde Relacionados.
+  // Asociar un contacto desde la tarjeta de contactos de la derecha.
   const contact = await (await request.post('/api/crm/contacts', { data: { firstName: 'Assoc', lastName: tag, email: `a-${tag}@obj.io` } })).json();
-  await page.locator('.record-tabs').getByRole('link', { name: 'Related', exact: true }).click();
-  // "+ Agregar" abre el selector con búsqueda (como en HubSpot).
-  const related = page.locator('.association-panel').filter({ has: page.getByTestId('assoc-add') }).first();
-  await related.getByTestId('assoc-add').click();
-  await related.getByRole('combobox', { name: 'Associate a contact' }).fill(`Assoc ${tag}`);
-  await related.getByRole('option', { name: new RegExp(`Assoc ${tag}`) }).click();
-  await expect(page.locator('.record-related')).toContainText(`Assoc ${tag}`);
+  // "+ Agregar" en el encabezado abre el selector con búsqueda (como en HubSpot).
+  const card = page.getByTestId('record-right').locator('[data-card="object.contacts"]');
+  await card.getByTestId('record-card-add').click();
+  await card.getByTestId('assoc-picker-search').fill(`Assoc ${tag}`);
+  await card.getByRole('option', { name: new RegExp(`Assoc ${tag}`) }).click();
+  await expect(card.getByRole('link', { name: `Assoc ${tag}` })).toBeVisible();
   // Y se ve desde el contacto.
   await page.goto(`/en/app/crm/contacts/${contact.id}?tab=related`, { waitUntil: 'networkidle' });
   await expect(page.locator('.record-related')).toContainText(`AB ${tag}`);
@@ -106,8 +107,10 @@ test('leads: alta, tabla, board con cambio de etapa, conversión a deal', async 
   const leadUrl = page.url();
 
   // Camino de etapas: pasar a Connected.
-  await page.getByRole('button', { name: 'Connected' }).click();
-  await expect(page.getByRole('button', { name: 'Connected' })).toHaveAttribute('aria-current', 'step');
+  // (La etapa también sale como propiedad en Acerca de: el paso se busca en el camino.)
+  const connected = page.getByTestId('lead-path-step').filter({ hasText: 'Connected' });
+  await connected.click();
+  await expect(connected).toHaveAttribute('aria-current', 'step');
 
   // Board: mover con el select "Move to" (teclado) a Attempting.
   await page.goto('/en/app/crm/leads?view=board', { waitUntil: 'networkidle' });
@@ -141,6 +144,38 @@ test('leads: alta, tabla, board con cambio de etapa, conversión a deal', async 
   await page.getByTestId('leads-board').waitFor();
   await noHorizontalScroll(page);
   expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('leads: convertir sin pipelines de deals muestra cómo crear uno, no un formulario vacío', async ({ browser, baseURL }) => {
+  // Workspace nuevo (solo CRM): todavía no tiene pipelines de deals.
+  const email = `leads-nopipe-${uid()}@crm-e2e.test`;
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL! }]);
+  const req = ctx.request;
+  expect((await req.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'No pipe', locale: 'en', apps: ['crm'] } })).ok()).toBe(true);
+  await req.post('/api/tours', { data: { kind: 'off', off: true } });
+  const leadRes = await req.post('/api/crm/leads', { data: { name: `Lead ${uid()}` } });
+  expect(leadRes.status()).toBe(201);
+  const lead = (await leadRes.json()) as { id: string };
+  const page = await ctx.newPage();
+  const errors = watchErrors(page);
+
+  await page.goto(`/en/app/crm/leads/${lead.id}`, { waitUntil: 'networkidle' });
+  await page.getByTestId('lead-convert').first().click();
+  const empty = page.getByTestId('lead-convert-no-pipeline');
+  const dialog = page.getByRole('dialog').filter({ has: empty });
+  await expect(empty).toBeVisible();
+  // Sin selects de pipeline ni de etapa vacíos, ni el aviso como error.
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await noHorizontalScroll(page);
+  // El botón lleva a crear el pipeline.
+  const create = empty.getByTestId('lead-convert-create-pipeline');
+  await expect(create).toHaveAttribute('href', /\/app\/crm\/settings$/);
+  await create.click();
+  await expect(page).toHaveURL(/\/app\/crm\/settings/, { timeout: 90_000 });
+  expect(errors, errors.join('\n')).toEqual([]);
+  await ctx.close();
 });
 
 test('ajustes: pipeline de leads y permisos por campo', async ({ page, request }) => {

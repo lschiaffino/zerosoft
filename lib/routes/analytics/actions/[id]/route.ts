@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { actionInputSchema } from '@/lib/analytics/types';
+import { actionPatchSchema } from '@/lib/analytics/types';
 import { deleteAction, getAction, updateAction } from '@/lib/analytics/records-more';
 import { aError, analyticsActor, isResponse, readJson, recordProject } from '@/lib/analytics/http';
 
@@ -23,7 +23,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
   const project = await recordProject(actor, 'analytics_actions', id);
   if (isResponse(project)) return project;
-  const parsed = actionInputSchema.partial().safeParse(await readJson(req));
+  const parsed = actionPatchSchema.safeParse(await readJson(req));
   if (!parsed.success) return aError(400, 'invalid_input');
   return NextResponse.json({ action: await updateAction(project.id, id, parsed.data) });
 }

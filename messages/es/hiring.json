@@ -20,7 +20,11 @@
     "noPending": "Nada para evaluar por ahora.",
     "recent": "Último movimiento",
     "noRecent": "Todavía no hay candidatos.",
-    "aiNote": "La IA de Hiring solo ayuda: lee CVs y escribe resúmenes. Nunca decide sobre un candidato; deciden las personas."
+    "aiNote": "La IA de Hiring solo ayuda: lee CVs y escribe resúmenes. Nunca decide sobre un candidato; deciden las personas.",
+    "upcoming": "Próximas entrevistas",
+    "noUpcoming": "No hay entrevistas reservadas. Cuando un candidato elige un horario desde un link de agenda, aparece acá.",
+    "join": "Unirse",
+    "withHost": "con {name}"
   },
   "jobs": {
     "new": "Nuevo puesto",
@@ -137,7 +141,13 @@
     "delete": "Borrar puesto",
     "docsSearch": "Buscar páginas de Docs",
     "deleteTitle": "¿Borrar este puesto?",
-    "deleteBody": "Se borran el puesto y sus postulaciones. Los candidatos conservan sus otras postulaciones."
+    "deleteBody": "Se borran el puesto y sus postulaciones. Los candidatos conservan sus otras postulaciones.",
+    "duplicate": "Duplicar",
+    "duplicateTitle": "Duplicar este puesto",
+    "duplicateBody": "La copia arranca como borrador con los mismos detalles, formulario, etapas del pipeline y equipo. Los candidatos se quedan en este puesto.",
+    "duplicateName": "Título de la copia",
+    "duplicateCopyTitle": "{title} (copia)",
+    "duplicated": "Puesto duplicado. Estás editando la copia."
   },
   "common": {
     "saved": "Guardado.",
@@ -302,6 +312,7 @@
     },
     "note": "Nota interna",
     "notePlaceholder": "Dejale una nota al equipo",
+    "mentionLabel": "Mencionar a alguien del equipo en la nota",
     "addNote": "Agregar nota",
     "sendEmail": "Escribirle al candidato",
     "repliesOff": "Las respuestas por email no vuelven a la línea de tiempo hasta configurar un dominio de recepción (CHAT_INBOUND_DOMAIN).",
@@ -440,6 +451,10 @@
     "title": "Nombre del puesto",
     "salary": "Salario",
     "startDate": "Fecha de inicio",
+    "expiresAt": "Válida hasta",
+    "expiresHelp": "Opcional. Después de ese día el candidato ya no puede aceptar ni rechazar desde el link.",
+    "expired": "Vencida",
+    "validUntil": "Válida hasta {date}",
     "help": "La carta sale de tu plantilla de carta de oferta. La aprueba el hiring manager o un admin antes de enviarla. El candidato acepta escribiendo su nombre.",
     "create": "Crear oferta",
     "created": "Oferta creada. Espera aprobación."
@@ -592,6 +607,8 @@
     "invalid_answers": "Respondé las preguntas obligatorias.",
     "empty_note": "Escribí algo primero.",
     "offer_open": "Ya hay una oferta abierta para esta postulación.",
+    "expiry_past": "La fecha de vencimiento no puede ser pasada.",
+    "offer_expired": "Esta oferta venció y ya no se puede responder.",
     "offer_not_approved": "La oferta tiene que estar aprobada antes de enviarla.",
     "invalid_state": "La oferta cambió mientras tanto. Recargá.",
     "cal_handle_missing": "Configurá tu dirección pública de Cal (ajustes de Cal) para mandar links de agenda.",

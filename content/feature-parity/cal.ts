@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Calendly',
   alsoCompared: ['Cal.com'],
-  lastReviewed: '2026-11-15',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'event-types', label: { en: 'Event types and availability', es: 'Tipos de evento y disponibilidad', pt: 'Tipos de evento e disponibilidade' } },
     { id: 'booking', label: { en: 'Booking page and payments', es: 'Página de reserva y cobros', pt: 'Página de reserva e cobranças' } },
@@ -76,6 +76,18 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'duration-options',
+      area: 'event-types',
+      label: { en: 'Guest picks the duration', es: 'El invitado elige la duración', pt: 'O convidado escolhe a duração' },
+      detail: {
+        en: 'Up to 6 durations on one link (?duration= preselects one); rescheduling keeps the length. Group events with seats use one duration, and the price is the same for every length',
+        es: 'Hasta 6 duraciones en un mismo link (?duration= preelige una); al reprogramar se mantiene el largo. Los eventos grupales con cupos usan una sola duración, y el precio es el mismo para todas',
+        pt: 'Até 6 durações no mesmo link (?duration= pré-seleciona uma); ao remarcar a duração se mantém. Eventos em grupo com vagas usam uma só duração, e o preço é o mesmo para todas',
+      },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'schedules-overrides',
       area: 'event-types',
       label: { en: 'Reusable schedules with date overrides', es: 'Horarios reutilizables con excepciones por fecha', pt: 'Horários reutilizáveis com exceções por data' },
@@ -102,6 +114,14 @@ const parity: ProductParity = {
       area: 'event-types',
       label: { en: 'Secret event types hidden from the profile', es: 'Tipos de evento ocultos del perfil', pt: 'Tipos de evento ocultos do perfil' },
       detail: { en: 'Bookable by link, hidden from the profile and the team page', es: 'Se reservan con el link, ocultos del perfil y de la página del equipo', pt: 'Reservados pelo link, ocultos do perfil e da página da equipe' },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'duplicate-event-types',
+      area: 'event-types',
+      label: { en: 'Duplicate an event type', es: 'Duplicar un tipo de evento', pt: 'Duplicar um tipo de evento' },
+      detail: { en: 'Copies rules, questions, locations, hours, hosts and workflow steps with a new URL', es: 'Copia reglas, preguntas, ubicaciones, horario, anfitriones y pasos de workflow con una URL nueva', pt: 'Copia regras, perguntas, locais, horário, anfitriões e etapas de workflow com uma URL nova' },
       status: 'have',
       competitorHas: true,
     },
@@ -396,7 +416,8 @@ const parity: ProductParity = {
       id: 'sso-scim',
       area: 'admin',
       label: { en: 'SAML SSO and SCIM', es: 'SSO SAML y SCIM', pt: 'SSO SAML e SCIM' },
-      status: 'missing',
+      detail: { en: 'SAML 2.0 SSO (domains proved by DNS, JIT members, optional required SSO) and SCIM 2.0 provisioning for the workspace (Okta, Entra) with an Enterprise license; no SCIM group push or single logout yet, and not yet tried against a live Okta or Entra tenant', es: 'SSO SAML 2.0 (dominios probados por DNS, altas JIT, SSO exigible) y aprovisionamiento SCIM 2.0 del workspace (Okta, Entra) con licencia Enterprise; todavía sin grupos por SCIM ni single logout, y sin probar contra un tenant real de Okta o Entra', pt: 'SSO SAML 2.0 (domínios comprovados por DNS, membros no primeiro login, SSO obrigatório) e provisionamento SCIM 2.0 do workspace (Okta, Entra) com licença Enterprise; ainda sem grupos por SCIM nem single logout, e sem teste em um tenant real de Okta ou Entra' },
+      status: 'partial',
       competitorHas: true,
     },
     {

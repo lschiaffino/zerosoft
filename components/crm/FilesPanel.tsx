@@ -19,6 +19,8 @@ interface FilesPanelProps {
   files: FileItem[];
   /** Compacto (dentro de una nota del timeline): sin texto de vacío. */
   compact?: boolean;
+  /** Solo lectura (quien ve el registro pero no lo puede editar): sin subir ni borrar. */
+  readOnly?: boolean;
 }
 
 export function formatBytes(n: number): string {
@@ -28,7 +30,7 @@ export function formatBytes(n: number): string {
 }
 
 /** Lista de adjuntos con subir y borrar (tareas, notas y registros). */
-export default function FilesPanel({ endpoint, files, compact = false }: FilesPanelProps) {
+export default function FilesPanel({ endpoint, files, compact = false, readOnly = false }: FilesPanelProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -72,7 +74,7 @@ export default function FilesPanel({ endpoint, files, compact = false }: FilesPa
                 {f.filename}
               </a>
               <span className="file-meta muted">{formatBytes(f.size)}</span>
-              {confirmId === f.id ? (
+              {readOnly ? null : confirmId === f.id ? (
                 <>
                   <button type="button" className="icon-btn danger" onClick={() => remove(f.id)}>
                     {t('common.yes')}
@@ -97,10 +99,12 @@ export default function FilesPanel({ endpoint, files, compact = false }: FilesPa
         </ul>
       )}
 
-      <label className="btn btn-ghost btn-small file-upload-label">
-        {uploading ? t('tasks.detail.uploading') : compact ? t('files.attach') : t('tasks.detail.upload')}
-        <input ref={inputRef} type="file" className="file-upload-input" onChange={onChange} disabled={uploading} />
-      </label>
+      {!readOnly && (
+        <label className="btn btn-ghost btn-small file-upload-label">
+          {uploading ? t('tasks.detail.uploading') : compact ? t('files.attach') : t('tasks.detail.upload')}
+          <input ref={inputRef} type="file" className="file-upload-input" onChange={onChange} disabled={uploading} />
+        </label>
+      )}
 
       {error && (
         <p className="form-error" role="alert">

@@ -111,7 +111,18 @@ const image = (over: Partial<ImageEl> = {}): ImageEl => ({
 
 // ---------- Modelo ----------
 
+import { boxPatch, DEFAULT_SHADOW, scaleElement, shadowSigma } from '@/lib/design-model';
+
 describe('design model', () => {
+  it('keeps the strike flag on text and rejects a non-boolean value', () => {
+    const doc: DesignDoc = { v: 1, width: 1080, height: 1080, pages: [{ id: 'p1', background: { color: '#ffffff', image: null }, elements: [{ ...text(), strike: true }] }] };
+    const parsed = parseDoc(doc);
+    expect((parsed?.pages[0].elements[0] as TextEl).strike).toBe(true);
+    const bad = structuredClone(doc) as unknown as { pages: { elements: Record<string, unknown>[] }[] };
+    bad.pages[0].elements[0].strike = 'yes';
+    expect(parseDoc(bad as unknown as DesignDoc)).toBeNull();
+  });
+
   it('accepts a valid doc and rejects bad colors, duplicate ids and empty docs', () => {
     const doc: DesignDoc = { v: 1, width: 1080, height: 1080, pages: [{ id: 'p1', background: { color: '#ffffff', image: null }, elements: [text()] }] };
     expect(parseDoc(doc)).not.toBeNull();
@@ -127,6 +138,24 @@ describe('design model', () => {
     const url = structuredClone(doc);
     url.pages[0].elements = [image({ src: 'https://evil.example/x.png' })];
     expect(parseDoc(url)).toBeNull();
+  });
+
+  it('validates drop shadows, ignores them on images and scales them with the design', () => {
+    const doc: DesignDoc = { v: 1, width: 1080, height: 1080, pages: [{ id: 'p1', background: { color: '#ffffff', image: null }, elements: [{ ...text(), shadow: DEFAULT_SHADOW }] }] };
+    const ok = parseDoc(doc);
+    expect((ok?.pages[0].elements[0] as TextEl).shadow).toEqual(DEFAULT_SHADOW);
+    const bad = structuredClone(doc);
+    (bad.pages[0].elements[0] as TextEl).shadow = { ...DEFAULT_SHADOW, color: 'url(x)' };
+    expect(parseDoc(bad)).toBeNull();
+    const huge = structuredClone(doc);
+    (huge.pages[0].elements[0] as TextEl).shadow = { ...DEFAULT_SHADOW, blur: 9999 };
+    expect(parseDoc(huge)).toBeNull();
+    const img = structuredClone(doc);
+    img.pages[0].elements = [{ ...image(), shadow: DEFAULT_SHADOW } as never];
+    expect('shadow' in (parseDoc(img)?.pages[0].elements[0] ?? {})).toBe(false);
+    const scaled = scaleElement({ ...text(), shadow: { x: 4, y: -6, blur: 8, color: '#000000' } }, 2) as TextEl;
+    expect(scaled.shadow).toEqual({ x: 8, y: -12, blur: 16, color: '#000000' });
+    expect(shadowSigma({ blur: 8 })).toBe(4);
   });
 
   it('wraps text by words, breaks long words and keeps line breaks', () => {
@@ -624,5 +653,36 @@ describe('design server', () => {
     expect(d.height).toBe(16);
     expect(parseDoc(d.doc)).not.toBeNull();
     expect(blankDoc(10, 10).pages).toHaveLength(1);
+  });
+});
+
+describe('design position fields', () => {
+  const shape = { id: 's1', type: 'shape', shape: 'rect', x: 10, y: 20, w: 200, h: 100, rotation: 0, opacity: 1, fill: '#000000', stroke: '#000000', strokeWidth: 0, radius: 0 } as const;
+  const text = { id: 't1', type: 'text', text: 'Hi', font: 'inter', size: 24, weight: 400, color: '#000000', align: 'left', lineHeight: 1.2, letterSpacing: 0, x: 0, y: 0, w: 300, h: 40, rotation: 0, opacity: 1 } as const;
+  const line = { id: 'l1', type: 'line', stroke: '#000000', strokeWidth: 2, dash: 'solid', x: 0, y: 0, w: 120, h: 2, rotation: 0, opacity: 1 } as const;
+
+  it('moves and clamps', () => {
+    expect(boxPatch(shape, 'x', 12.34, true)).toEqual({ x: 12.3 });
+    expect(boxPatch(shape, 'y', -1e9, true)).toEqual({ y: -100_000 });
+  });
+
+  it('scales the other side when proportions are kept', () => {
+    expect(boxPatch(shape, 'w', 400, true)).toEqual({ w: 400, h: 200 });
+    expect(boxPatch(shape, 'h', 50, true)).toEqual({ h: 50, w: 100 });
+    expect(boxPatch(shape, 'w', 400, false)).toEqual({ w: 400 });
+  });
+
+  it('changes only the width of text and lines', () => {
+    expect(boxPatch(text, 'w', 150, true)).toEqual({ w: 150 });
+    expect(boxPatch(text, 'h', 150, true)).toBeNull();
+    expect(boxPatch(line, 'h', 10, false)).toBeNull();
+    expect(boxPatch(line, 'w', 80, true)).toEqual({ w: 80 });
+  });
+
+  it('normalizes rotation and rejects non numbers', () => {
+    expect(boxPatch(shape, 'rotation', -90, false)).toEqual({ rotation: 270 });
+    expect(boxPatch(shape, 'rotation', 450, false)).toEqual({ rotation: 90 });
+    expect(boxPatch(shape, 'w', Number.NaN, false)).toBeNull();
+    expect(boxPatch(shape, 'w', 0, false)).toEqual({ w: 1 });
   });
 });

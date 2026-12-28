@@ -1,0 +1,47 @@
+/* App del sidebar de tickets de Zendesk: sigue el aspecto de Zendesk (Garden), no el de zerosoft. */
+/* Zendesk pinta el sidebar en claro: la app no sigue el modo oscuro del sistema (daría texto claro sobre blanco). */
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 0 2px 8px;
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #2f3941;
+  background: transparent;
+}
+h2 { margin: 4px 0 8px; font-size: 13px; font-weight: 600; }
+p { margin: 0 0 8px; }
+.muted { opacity: 0.7; }
+.error { color: #cc3340; }
+ul { list-style: none; margin: 0 0 10px; padding: 0; }
+li { display: flex; align-items: flex-start; gap: 6px; padding: 6px 0; border-bottom: 1px solid rgba(128, 128, 128, 0.25); }
+li a { flex: 1 1 auto; min-width: 0; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+li a:hover .issue-title { text-decoration: underline; }
+.issue-id { font-variant-numeric: tabular-nums; opacity: 0.7; margin-right: 4px; }
+.issue-status { display: block; font-size: 12px; opacity: 0.7; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+button {
+  font: inherit;
+  padding: 5px 10px;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+button.primary { background: #1f73b7; border-color: #1f73b7; color: #fff; }
+button.link { border: 0; padding: 2px 4px; text-decoration: underline; font-size: 12px; }
+button:disabled { opacity: 0.6; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid #1f73b7; outline-offset: 1px; }
+label { display: block; margin: 0 0 8px; }
+label span { display: block; margin-bottom: 2px; font-weight: 600; }
+input, select, textarea {
+  width: 100%;
+  font: inherit;
+  padding: 5px 6px;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+}
+textarea { min-height: 72px; resize: vertical; }

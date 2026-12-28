@@ -9,7 +9,7 @@ import type { EmployeeSummary } from '@/lib/people';
 import type { OutStatus } from '@/lib/people-time';
 import { HOLIDAY_COUNTRIES } from '@/lib/people-time';
 import CsvImportDialog from '@/components/ui/CsvImportDialog';
-import { api, Avatar, Dialog, Field, OutBadge, useErrorText, useToast, useCountry } from './people-ui';
+import { api, Avatar, Dialog, Field, LocalTime, OutBadge, useErrorText, useToast, useCountry } from './people-ui';
 
 const TYPES = ['full_time', 'part_time', 'contractor', 'intern'] as const;
 
@@ -206,7 +206,10 @@ export default function Directory({ employees, facets, hr, templates, filters, o
                     </Link>
                   </th>
                   <td className="ppl-hide-sm ppl-nowrap">{e.department}</td>
-                  <td className="ppl-hide-sm ppl-nowrap">{e.location ?? ''}</td>
+                  <td className="ppl-hide-sm ppl-nowrap">
+                    {e.location ?? ''}
+                    {e.timezone ? <LocalTime tz={e.timezone} className="ppl-rowmeta ppl-localtime" /> : null}
+                  </td>
                   <td className="ppl-hide-sm ppl-ellipsis">{e.workEmail}</td>
                 </tr>
               ))}

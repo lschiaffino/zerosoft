@@ -7,6 +7,11 @@
  * Un teléfono como lo muestra WhatsApp Web (formato internacional): "5491155550000" → "+54 9 11 5555-0000".
  * Los países más comunes de quienes usan zerosoft; el resto queda "+" y los dígitos.
  */
+/** Cómo se nombra uno de los números de WhatsApp de la persona en un selector: el teléfono como en WhatsApp, o su nombre si todavía no se vinculó. */
+export function waNumberLabel(a: { address: string; label: string }): string {
+  return formatPhone(a.address) || a.label || 'WhatsApp';
+}
+
 export function formatPhone(raw: string): string {
   const d = String(raw ?? '').replace(/\D/g, '');
   if (!d) return '';
@@ -68,16 +73,8 @@ export function previewText(preview: string): string {
   return /^\[[a-z]+\]$/.test(p) ? '' : p;
 }
 
-/** Tipo de la vista previa para el ícono ('' = texto). */
-export type PreviewKind = '' | 'image' | 'video' | 'gif' | 'voice' | 'audio' | 'document' | 'sticker' | 'location' | 'contact' | 'poll';
-
-export function previewKind(kind: string, preview: string): PreviewKind {
-  const k = (kind ?? '').toLowerCase();
-  if (['image', 'video', 'gif', 'voice', 'audio', 'document', 'sticker', 'location', 'contact', 'poll'].includes(k)) return k as PreviewKind;
-  const m = /^\[([a-z]+)\]$/.exec((preview ?? '').trim());
-  if (m && ['image', 'video', 'audio', 'document', 'sticker'].includes(m[1])) return m[1] as PreviewKind;
-  return '';
-}
+/** Tipo de la vista previa para el ícono ('' = texto): el mismo cálculo que la lista de Lines. */
+export { previewKind, type PreviewKind } from '@/components/groups/wa/preview-kind';
 
 /** Agrupa las reacciones por emoji (como el globito de WhatsApp): el más usado primero. */
 export function groupReactions(list: Array<{ emoji: string; by: string; name: string }>): Array<{ emoji: string; count: number; mine: boolean; names: string[] }> {

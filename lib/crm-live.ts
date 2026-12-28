@@ -12,22 +12,36 @@
  *   siquiera avisa que "algo cambió").
  * - Leads: el contacto, la empresa y el deal que no ve valen todos lo mismo.
  * - Ficha: además del registro, sus actividades visibles (activityScopeSql),
- *   sus tags y las asociaciones a registros que ve.
+ *   sus tags y las asociaciones a registros que ve. La de un lead, con su
+ *   contacto, empresa y deal enmascarados como en su lista.
+ * - Tareas (tasksSignature): las de registros que ve, sin el texto de las de
+ *   un chat que no ve y sin la cola privada de otra persona.
  * - Ajustes (settingsSignature): los nombres propios de las propiedades y sus
  *   opciones, que cualquiera del workspace ya lee en Ajustes › Datos, y las
  *   propiedades propias que la persona ve (una oculta para ella no cuenta).
+ * - Ajustes › Datos abierto (dataSettingsSignature): lo de cada panel tal como
+ *   esa persona lo ve: el formulario de alta y las vistas previas sin los campos
+ *   que no ve, y los permisos de campos solo para quien los administra.
  */
 import { createHash } from 'node:crypto';
 import { getDb, type Db } from './db';
-import { activityScopeSql, canSeeRecord, ownerScopeSql, type OwnerScope } from './crm-visibility';
-import { hiddenFieldsFor, isUnrestricted, redactRow, visibleFieldDefinitions, type FieldViewer } from './crm-field-perms';
+import { activityScopeSql, canSeeOwner, canSeeRecord, listSalesTeams, ownerScopeSql, type OwnerScope } from './crm-visibility';
+import { hiddenFieldsFor, isUnrestricted, listFieldPermissions, redactRow, visibleFieldDefinitions, type FieldViewer } from './crm-field-perms';
 import { maskPrivateRefs, PRIVATE_REFS } from './crm-record-scope';
 import { listPropertyLabels } from './crm-property-labels';
 import { listOptionSets } from './crm-property-options';
+import { getCrmSettings } from './crm-currency';
+import { resolveCreateForm } from './crm-create-form';
+import { CREATE_FORM_ENTITIES } from './crm-create-form-shared';
+import { resolvePreviewLayout } from './crm-layouts';
+import { LAYOUT_ENTITIES } from './crm-layouts-shared';
+import { listAssociationLabels } from './crm-assoc-labels';
+import { withQueueNames, type QueueViewer } from './crm-task-queues';
+import type { ChatReader } from './crm-chat-privacy';
 
 export const LIVE_ENTITIES = ['contacts', 'companies', 'deals', 'leads'] as const;
 export type LiveEntity = (typeof LIVE_ENTITIES)[number];
-export type LiveKind = 'contact' | 'company' | 'deal';
+export type LiveKind = 'contact' | 'company' | 'deal' | 'lead';
 
 const TABLE: Record<LiveEntity, 'crm_contacts' | 'crm_companies' | 'crm_deals' | 'crm_leads'> = {
   contacts: 'crm_contacts',
@@ -37,9 +51,10 @@ const TABLE: Record<LiveEntity, 'crm_contacts' | 'crm_companies' | 'crm_deals' |
 };
 /** Leads: el contacto, la empresa y el deal que la persona no ve quedan en null con su marca, todos iguales. */
 const LEAD_LIVE_REFS = [PRIVATE_REFS.contact([]), PRIVATE_REFS.company([]), PRIVATE_REFS.deal([])] as const;
-/** Fichas con vivo (los leads tienen su lista en vivo, no ficha). */
-const RECORD_TABLE: Record<LiveKind, 'crm_contacts' | 'crm_companies' | 'crm_deals'> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
-export const KIND_ENTITY:Record<LiveKind, Exclude<LiveEntity, 'leads'>> = { contact: 'contacts', company: 'companies', deal: 'deals' };
+/** Fichas de contactos, empresas y deals (la del lead tiene su propia firma: leadRecordSignature). */
+type CoreKind = Exclude<LiveKind, 'lead'>;
+const RECORD_TABLE: Record<CoreKind, 'crm_contacts' | 'crm_companies' | 'crm_deals'> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
+export const KIND_ENTITY: Record<CoreKind, Exclude<LiveEntity, 'leads'>> = { contact: 'contacts', company: 'companies', deal: 'deals' };
 
 /** Filas a la vista que se firman una por una (más que esto solo cuenta la cantidad y lo último creado). */
 export const MAX_LIVE_IDS = 500;
@@ -70,7 +85,7 @@ export async function listSignature(
   viewer: FieldViewer,
   scope: OwnerScope,
   entity: LiveEntity,
-  opts: { ids?: string[]; pipelineId?: string } = {},
+  opts: { ids?: string[]; pipelineId?: string; rowsOnly?: boolean } = {},
   db: Db = getDb(),
 ): Promise<string> {
   const table = TABLE[entity];
@@ -85,9 +100,12 @@ export async function listSignature(
     where.push('t.pipeline_id = ?');
     args.push(opts.pipelineId);
   }
-  const head = (await db
-    .prepare(`SELECT COUNT(*) AS n, COALESCE(MAX(t.created_at), '') AS c FROM ${table} t WHERE ${where.join(' AND ')}`)
-    .get(...args)) as { n: number; c: string };
+  // rowsOnly (la página de una lista): solo las filas, sin el total del objeto (otro registro no la mueve).
+  const head = opts.rowsOnly
+    ? { n: 0, c: '' }
+    : ((await db
+        .prepare(`SELECT COUNT(*) AS n, COALESCE(MAX(t.created_at), '') AS c FROM ${table} t WHERE ${where.join(' AND ')}`)
+        .get(...args)) as { n: number; c: string });
   const ids = [...new Set(opts.ids ?? [])].slice(0, MAX_LIVE_IDS);
   let rows: string[] = [];
   if (ids.length) {
@@ -107,6 +125,70 @@ export async function listSignature(
 }
 
 /**
+ * Firma de la página de una lista (estática o dinámica): su nombre, tipo,
+ * filtro y carpeta, cuántos miembros ve la persona, cuáles están en pantalla
+ * (los mismos que arma la página con listForViewer: su alcance, y nada si la
+ * lista filtra por un campo que tiene oculto) y el contenido visible de esas
+ * filas. null si la persona no ve la lista (la ruta responde 404).
+ */
+export async function crmListSignature(viewer: FieldViewer, scope: OwnerScope, listId: string, db: Db = getDb()): Promise<string | null> {
+  const { listForViewer } = await import('./crm-list-access');
+  const { listEntityOf } = await import('./crm-list-shared');
+  const detail = await listForViewer(viewer, listId, scope);
+  if (!detail) return null;
+  const { list } = detail;
+  const entity = listEntityOf(list);
+  const shown = { contacts: detail.members, companies: detail.companies, deals: detail.deals, tickets: detail.tickets, leads: detail.leads }[entity];
+  const ids = shown.map((r) => r.id);
+  // Tickets: no tienen firma de índice propia; sus filas ya vienen con el alcance y los asociados enmascarados.
+  const rows =
+    entity === 'tickets'
+      ? await ticketRowsPrint(viewer, detail.tickets, db)
+      : await listSignature(viewer, scope, entity, { ids, rowsOnly: true }, db);
+  return hash([list.name, list.kind, list.filter, list.folder_id ?? '', detail.memberCount, ids, rows]);
+}
+
+/** Las filas de tickets de una lista, sin campos ocultos ni columnas de ruido. */
+async function ticketRowsPrint<T extends { custom: string }>(viewer: FieldViewer, tickets: T[], db: Db): Promise<string[]> {
+  const hidden = isUnrestricted(viewer) ? new Set<string>() : await hiddenFieldsFor(viewer, 'tickets', db);
+  return tickets.map((r) => rowPrint(redactRow(r, hidden) as unknown as Record<string, unknown>));
+}
+
+/**
+ * Firma del índice de Tareas: cuántas tareas ve la persona, la última que se
+ * creó y las filas que tiene en pantalla (`ids`). Mismo alcance que la página
+ * (lib/crm-tasks-index.ts): tareas de registros que ve (activityScopeSql), la
+ * de un chat que no ve sin su texto (redactChatTasks) y sin la cola privada de
+ * otra persona (withQueueNames). Así un cambio en el texto de esa tarea o en
+ * esa cola no cambia la firma.
+ */
+export async function tasksSignature(
+  viewer: QueueViewer,
+  scope: OwnerScope,
+  chatReader: ChatReader | null,
+  ids: string[] = [],
+  db: Db = getDb(),
+): Promise<string> {
+  const vis = activityScopeSql('a', scope);
+  const where = `a.user_id = ? AND a.type = 'task'${vis.sql ? ` AND ${vis.sql}` : ''}`;
+  const args = [viewer.workspaceId, ...vis.args];
+  const head = (await db
+    .prepare(`SELECT COUNT(*) AS n, COALESCE(MAX(a.created_at), '') AS c FROM crm_activities a WHERE ${where}`)
+    .get(...args)) as { n: number; c: string };
+  const onScreen = [...new Set(ids)].slice(0, MAX_LIVE_IDS);
+  let rows: string[] = [];
+  if (onScreen.length) {
+    const found = (await db
+      .prepare(`SELECT a.* FROM crm_activities a WHERE ${where} AND a.id IN (${onScreen.map(() => '?').join(',')}) ORDER BY a.id`)
+      .all(...args, ...onScreen)) as Array<Record<string, unknown> & { id: string; subject: string; body: string; queue_id: string | null }>;
+    const { redactChatTasks } = await import('./crm-chat-privacy');
+    const seen = await withQueueNames(viewer, await redactChatTasks(viewer.workspaceId, found, chatReader), db);
+    rows = seen.map((r) => rowPrint(r));
+  }
+  return hash([Number(head.n), head.c, rows]);
+}
+
+/**
  * Firma de una ficha. null si la persona no ve el registro (la ruta responde
  * 404 sin decir si existe).
  */
@@ -117,6 +199,7 @@ export async function recordSignature(
   id: string,
   db: Db = getDb(),
 ): Promise<string | null> {
+  if (kind === 'lead') return leadRecordSignature(viewer, scope, id, db);
   const entity = KIND_ENTITY[kind];
   const table = RECORD_TABLE[kind];
   const ws = viewer.workspaceId;
@@ -140,6 +223,30 @@ export async function recordSignature(
   const assoc = await visibleAssociations(ws, kind, id, scope, db);
   const hiddenCompanies = kind !== 'deal' ? await unseenCompanies(ws, scope, [row], db) : new Set<string>();
   return hash([rowPrint(maskCompany(redactRow(row, hidden), hiddenCompanies)), Number(acts.n), acts.u, Number(tags.n), assoc]);
+}
+
+/**
+ * Firma de la ficha de un lead: el lead sin campos ocultos y con su contacto,
+ * empresa y deal enmascarados si la persona no los ve (como en su lista) y sus
+ * actividades visibles (los leads no llevan tags). null si no lo ve (mismo
+ * chequeo que la página).
+ */
+async function leadRecordSignature(viewer: FieldViewer, scope: OwnerScope, id: string, db: Db): Promise<string | null> {
+  const ws = viewer.workspaceId;
+  const row = (await db.prepare('SELECT * FROM crm_leads WHERE id = ? AND user_id = ?').get(id, ws)) as
+    | (Record<string, unknown> & { custom: string; owner_id: string | null })
+    | undefined;
+  if (!row || !canSeeOwner(scope, row.owner_id, ws)) return null;
+  const hidden = await hiddenFor(viewer, 'leads', db);
+  const [masked] = await maskPrivateRefs(ws, [redactRow(row, hidden)], LEAD_LIVE_REFS, scope, db);
+  const act = activityScopeSql('a', scope);
+  const acts = (await db
+    .prepare(
+      `SELECT COUNT(*) AS n, COALESCE(MAX(a.updated_at), '') AS u FROM crm_activities a
+       WHERE a.user_id = ? AND a.lead_id = ?${act.sql ? ` AND ${act.sql}` : ''}`,
+    )
+    .get(ws, id, ...act.args)) as { n: number; u: string };
+  return hash([rowPrint(masked as Record<string, unknown>), Number(acts.n), acts.u]);
 }
 
 function ws(viewer: FieldViewer): string {
@@ -217,4 +324,40 @@ export async function settingsSignature(viewer: FieldViewer, db: Db = getDb()): 
     .map((f) => [f.id, f.entity, f.name, f.label, f.type, f.options, f.position, f.group_name ?? '', f.description ?? '', f.is_unique ?? 0])
     .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   return hash([labels, options, defs]);
+}
+
+/**
+ * Firma del resto de Ajustes › Datos, la que sondea esa pestaña abierta (la de
+ * settingsSignature ya cuenta nombres, opciones y propiedades propias): cambio
+ * automático de etapa, formulario de alta y vistas previas (sin los campos que
+ * la persona no ve, como los arma la página), etiquetas de asociación, tags
+ * (nombre y color: lo que cuentan no, que se mueve con cada registro etiquetado
+ * del workspace), equipos de ventas (la página se los muestra a todos) y, solo
+ * para quien los administra, los permisos de campos. Cuando cambia, la pestaña
+ * recarga y cada panel toma lo nuevo (useSyncedState).
+ */
+export async function dataSettingsSignature(viewer: FieldViewer, db: Db = getDb()): Promise<string> {
+  const ws = viewer.workspaceId;
+  const admin = isUnrestricted(viewer);
+  const [settings, forms, previews, assoc, tags, rules, teams] = await Promise.all([
+    getCrmSettings(ws, db),
+    Promise.all(CREATE_FORM_ENTITIES.map((e) => resolveCreateForm(viewer, e, db))),
+    Promise.all(LAYOUT_ENTITIES.map((e) => resolvePreviewLayout(viewer, e, db))),
+    listAssociationLabels(ws, undefined, db),
+    db.prepare('SELECT id, name, color FROM crm_tags WHERE user_id = ? ORDER BY id').all(ws) as Promise<Array<{ id: string; name: string; color: string }>>,
+    admin ? listFieldPermissions(ws, db) : Promise.resolve([]),
+    listSalesTeams(ws, db),
+  ]);
+  // Por clave: con fechas empatadas (se borran y vuelven a crear al guardar) el orden de SQLite no mueve la firma.
+  const ruleKeys = rules.map((r) => [r.field_id, r.subject, r.access]).sort((a, b) => `${a[0]}\u0000${a[1]}`.localeCompare(`${b[0]}\u0000${b[1]}`));
+  return hash([
+    settings.lifecycleAuto,
+    settings.autoCreateCompany,
+    forms,
+    previews,
+    assoc.map((l) => [l.id, l.pair, l.name, l.inverse_name]),
+    tags.map((t) => [t.id, t.name, t.color]),
+    ruleKeys,
+    teams.map((t) => [t.id, t.name]),
+  ]);
 }

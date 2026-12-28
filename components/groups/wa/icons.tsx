@@ -171,6 +171,19 @@ export const ClockIcon = (p: P) => (
     <path d="M12 7.5V12l3 2" />
   </Svg>
 );
+/** Calendario con un tilde: "Compartir disponibilidad". */
+export const CalendarIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2" />
+    <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+  </Svg>
+);
+export const CalendarCheck = (p: P) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2" />
+    <path d="M3.5 9.5h17M8 3v4M16 3v4M9 15l2 2 4-4" />
+  </Svg>
+);
 export const Play = (p: P) => (
   <svg width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M8 5.5v13l10.5-6.5z" />
@@ -217,6 +230,12 @@ export const ExitIcon = (p: P) => (
 export const Forwarded = (p: P) => (
   <Svg {...p}>
     <path d="M14 5l6 6-6 6M20 11H10a6 6 0 0 0-6 6v1" />
+  </Svg>
+);
+/** Flecha curva a la izquierda: responder (el menú de un mensaje). */
+export const ReplyIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M10 5 4 11l6 6M4 11h10a6 6 0 0 1 6 6v1" />
   </Svg>
 );
 export const MapPin = (p: P) => (
@@ -287,6 +306,13 @@ export const CameraIcon = (p: P) => (
   <Svg {...p}>
     <path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z" />
     <circle cx="12" cy="13" r="3.4" />
+  </Svg>
+);
+/** Videollamada (el link de la llamada de un evento de WhatsApp). */
+export const VideoCallIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="6.5" width="12.5" height="11" rx="2" />
+    <path d="M15.5 10.5 21 7.5v9l-5.5-3" />
   </Svg>
 );
 export const MusicIcon = (p: P) => (
@@ -361,6 +387,13 @@ export const TranslateIcon = (p: P) => (
   <Svg {...p}>
     <path d="M4 6h9M8.5 4v2M6 6c.8 3.4 3 6 6 7.5M11 6c-.8 3.4-3 6-6 7.5" />
     <path d="m13 20 4-9 4 9M14.4 17h5.2" />
+  </Svg>
+);
+/** Etiqueta: una etiqueta colgante (el comando /label). */
+export const LabelIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M3.5 12.1V5a1.5 1.5 0 0 1 1.5-1.5h7.1l8.4 8.4a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z" />
+    <circle cx="8" cy="8" r="1.3" />
   </Svg>
 );
 export const UnreadIcon = (p: P) => (

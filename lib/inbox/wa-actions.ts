@@ -19,6 +19,8 @@ import { inboxMedia } from './media-store';
 import { readTranscript, retryableTranscript, transcribeMessage, type TranscriptDto } from '../wa-extras';
 import { storeReaction } from './wa-meta';
 import { nextForwardScore, type ForwardFlag } from '../wa-forward';
+import { DEFAULT_PIN_SECONDS, pinActive, pinActiveSql, pinDuration, pinUntil } from '../wa-pins';
+import { normalizeEventDraft, type EventDraft, type WaEventInfo } from '../wa-event';
 
 /** WhatsApp deja editar 15 minutos y borrar para todos unas 60 horas. */
 export const EDIT_WINDOW_MS = 15 * 60_000;
@@ -84,14 +86,14 @@ export async function sendWaMessage(owner: string, threadId: string, body: strin
 }
 
 /**
- * Encuesta o tarjetas de contacto (el menú + del chat, como WhatsApp). Sale por el proveedor (Evolution:
- * /message/sendPoll y /message/sendContact) y queda guardada con su meta, como las que llegan: la burbuja
- * es la misma. Un reintento con el mismo clientId no sale dos veces.
+ * Encuesta, tarjetas de contacto o evento (el menú + del chat, como WhatsApp). Sale por el proveedor (Evolution:
+ * /message/sendPoll, /message/sendContact y /message/sendEvent del parche 0015) y queda guardada con su meta, como
+ * las que llegan: la burbuja es la misma. Un reintento con el mismo clientId no sale dos veces.
  */
 export async function sendWaCard(
   owner: string,
   threadId: string,
-  card: { poll: { question: string; options: string[]; multi?: boolean } } | { contacts: Array<{ name?: string; phone: string }> },
+  card: { poll: { question: string; options: string[]; multi?: boolean } } | { contacts: Array<{ name?: string; phone: string }> } | { event: EventDraft },
   clientId?: string,
 ): Promise<void> {
   const [thread, sent] = await Promise.all([getThreadRow(owner, threadId), sentWithClientId(owner, threadId, clientId)]);
@@ -107,25 +109,41 @@ export async function sendWaCard(
           .map((c) => ({ name: (c.name ?? '').trim().slice(0, 100), phone: c.phone.replace(/\D/g, '') }))
           .filter((c) => c.phone.length >= 8 && c.phone.length <= 15)
       : [];
+  let waEvent: WaEventInfo | null = null;
+  if ('event' in card) {
+    try {
+      waEvent = normalizeEventDraft(card.event);
+    } catch {
+      throw new InboxError('invalid_input', 400);
+    }
+  }
   if (poll && (poll.options.length < 2 || !poll.question)) throw new InboxError('invalid_input', 400);
-  if (!poll && !contacts.length) throw new InboxError('invalid_contact_card', 400);
-  if (poll ? !provider.caps.polls || !provider.sendPoll : !provider.sendContact) throw new InboxError('unsupported', 400);
+  if (!poll && !waEvent && !contacts.length) throw new InboxError('invalid_contact_card', 400);
+  if (poll ? !provider.caps.polls || !provider.sendPoll : waEvent ? !provider.caps.events || !provider.sendEvent : !provider.sendContact) {
+    throw new InboxError(waEvent ? 'events_unsupported' : 'unsupported', 400);
+  }
   let id: string;
   try {
-    id = poll ? (await provider.sendPoll!(thread.external_id, poll)).id : (await provider.sendContact!(thread.external_id, contacts)).id;
+    id = poll
+      ? (await provider.sendPoll!(thread.external_id, poll)).id
+      : waEvent
+        ? (await provider.sendEvent!(thread.external_id, waEvent)).id
+        : (await provider.sendContact!(thread.external_id, contacts)).id;
   } catch (err) {
+    // El servidor de WhatsApp todavía no manda eventos (sin el parche 0015 de infra/evolution).
+    if (waEvent && err instanceof ProviderError && err.code === 'unsupported') throw new InboxError('events_unsupported', 400);
     providerFail(err);
   }
   const meta = {
-    ...(poll ? { poll } : { contacts: contacts.map((c) => ({ name: c.name || `+${c.phone}`, phones: [c.phone] })) }),
+    ...(poll ? { poll } : waEvent ? { waEvent } : { contacts: contacts.map((c) => ({ name: c.name || `+${c.phone}`, phones: [c.phone] })) }),
     ...(clientId ? { cid: clientId } : {}),
   };
   await addMessage(thread, {
     externalId: id || `local-${Date.now()}`,
     fromMe: true,
-    body: poll ? poll.question : contacts.map((c) => c.name || `+${c.phone}`).join(', '),
+    body: poll ? poll.question : waEvent ? waEvent.name : contacts.map((c) => c.name || `+${c.phone}`).join(', '),
     status: 'sent',
-    kind: poll ? 'poll' : 'contact',
+    kind: poll ? 'poll' : waEvent ? 'event' : 'contact',
     meta: JSON.stringify(meta),
     ...(clientId ? { clientId } : {}),
   });
@@ -232,27 +250,78 @@ export const MAX_PINNED_MESSAGES = 3;
 
 /**
  * Fijar o desfijar un mensaje del chat. Si el proveedor de la cuenta fija en
- * WhatsApp (caps.pin) también lo hace ahí; si no (la línea administrada,
- * Evolution), queda fijado solo en Inbox. `inWhatsApp`: si salió al teléfono.
+ * WhatsApp (caps.pin) también lo hace ahí: la línea administrada con el
+ * parche 0016 de infra/evolution; sin él, queda fijado solo en Inbox.
+ * `inWhatsApp`: si salió al teléfono.
  */
-export async function pinMessage(owner: string, messageId: string, on: boolean, now = new Date()): Promise<{ inWhatsApp: boolean }> {
+export async function pinMessage(owner: string, messageId: string, on: boolean, now = new Date(), durationSec: number = DEFAULT_PIN_SECONDS): Promise<{ inWhatsApp: boolean }> {
   const { msg, thread, account } = await context(owner, messageId);
   if (on && (msg.revoked_at || (msg as { media_type?: string }).media_type === 'system')) throw new InboxError('not_pinnable', 400);
   const db = getDb();
-  if (on && !msg.pinned_at) {
-    const c = (await db.prepare('SELECT COUNT(*) AS c FROM inbox_messages WHERE thread_id = ? AND owner_id = ? AND pinned_at IS NOT NULL AND hidden_at IS NULL').get(thread.id, owner)) as { c: number };
+  const duration = pinDuration(durationSec);
+  const pinnedUntil = (msg as { pinned_until?: string | null }).pinned_until;
+  // Un pin vencido cuenta como no fijado (como en WhatsApp, se va solo).
+  if (on && !pinActive(msg.pinned_at, pinnedUntil, now.getTime())) {
+    const c = (await db
+      .prepare(`SELECT COUNT(*) AS c FROM inbox_messages WHERE thread_id = ? AND owner_id = ? AND ${pinActiveSql()} AND hidden_at IS NULL`)
+      .get(thread.id, owner, nowIso(now))) as { c: number };
     if (Number(c.c) >= MAX_PINNED_MESSAGES) throw new InboxError('too_many_pins', 400);
   }
-  const inWhatsApp = account.status === 'connected' && !!msg.external_id && PROVIDER_CAPS[account.provider === 'fake' ? 'fake' : 'managed'].pin;
+  let inWhatsApp = account.status === 'connected' && !!msg.external_id && PROVIDER_CAPS[account.provider === 'fake' ? 'fake' : 'managed'].pin;
   if (inWhatsApp) {
+    const fromMe = msg.from_me === 1;
+    const sender = fromMe ? '' : String((msg as { sender_handle?: string }).sender_handle ?? '');
     try {
-      await connected(account).pinMessage(thread.external_id, msg.external_id, on);
+      await connected(account).pinMessage(thread.external_id, msg.external_id, on, { fromMe, ...(sender ? { sender } : {}), ...(on ? { durationSec: duration } : {}) });
     } catch (err) {
-      providerFail(err);
+      // El servidor de WhatsApp sin el parche 0016 todavía no sabe fijar: queda fijado solo en Inbox, como antes.
+      if (!(err instanceof ProviderError && err.code === 'unsupported')) providerFail(err);
+      inWhatsApp = false;
     }
   }
-  await db.prepare('UPDATE inbox_messages SET pinned_at = ? WHERE id = ? AND owner_id = ?').run(on ? msg.pinned_at || nowIso(now) : null, msg.id, owner);
+  // Fijar de nuevo (otra duración, o uno vencido) es un pin nuevo, como en WhatsApp: va primero en la franja.
+  await db
+    .prepare('UPDATE inbox_messages SET pinned_at = ?, pinned_until = ? WHERE id = ? AND owner_id = ?')
+    .run(on ? nowIso(now) : null, on ? pinUntil(duration, now.getTime()) : null, msg.id, owner);
   return { inWhatsApp };
+}
+
+/**
+ * Un pin hecho en WhatsApp (el teléfono, otra persona del chat o el eco de uno de Inbox): lo mismo acá. Como
+ * WhatsApp, con 3 fijados el nuevo saca al más viejo. `chatIds`: los ids de WhatsApp del chat donde puede estar.
+ */
+export async function ingestInboxPin(
+  accountId: string,
+  chatIds: string[],
+  providerMessageId: string,
+  pinned: boolean,
+  at?: string,
+  durationSec?: number,
+): Promise<boolean> {
+  const db = getDb();
+  const marks = chatIds.map(() => '?').join(', ');
+  const msg = (await db
+    .prepare(`SELECT id, owner_id, thread_id, pinned_at, pinned_until, revoked_at FROM inbox_messages WHERE external_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ? AND external_id IN (${marks})) LIMIT 1`)
+    .get(providerMessageId, accountId, ...chatIds)) as
+    | { id: string; owner_id: string; thread_id: string; pinned_at: string | null; pinned_until: string | null; revoked_at: string | null }
+    | undefined;
+  if (!msg || pinActive(msg.pinned_at, msg.pinned_until) === pinned || (pinned && msg.revoked_at)) return false;
+  if (!pinned) {
+    await db.prepare('UPDATE inbox_messages SET pinned_at = NULL, pinned_until = NULL WHERE id = ?').run(msg.id);
+    return true;
+  }
+  const whenMs = at && Number.isFinite(Date.parse(at)) ? Date.parse(at) : Date.now();
+  const when = new Date(whenMs).toISOString();
+  // Con la duración que eligió el teléfono, vence igual que allá; sin ella, no vence.
+  const until = durationSec ? pinUntil(durationSec, whenMs) : null;
+  const others = (await db
+    .prepare(`SELECT id FROM inbox_messages WHERE thread_id = ? AND owner_id = ? AND ${pinActiveSql()} ORDER BY pinned_at ASC`)
+    .all(msg.thread_id, msg.owner_id, nowIso())) as Array<{ id: string }>;
+  for (const old of others.slice(0, Math.max(0, others.length - MAX_PINNED_MESSAGES + 1))) {
+    await db.prepare('UPDATE inbox_messages SET pinned_at = NULL, pinned_until = NULL WHERE id = ?').run(old.id);
+  }
+  await db.prepare('UPDATE inbox_messages SET pinned_at = ?, pinned_until = ? WHERE id = ?').run(when, until, msg.id);
+  return true;
 }
 
 /** Lo que salió y lo que no al reenviar (cada chat por su lado, como WhatsApp). */

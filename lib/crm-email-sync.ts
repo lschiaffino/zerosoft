@@ -23,6 +23,9 @@ import {
 } from './gmail';
 import { BODY_TEXT_MAX, dbNow, htmlToText, sanitizeEmailHtml } from './crm-email';
 import { emitEvent } from './events';
+import { parseBounce } from './crm-email-bounce';
+import { getNeverLogFor, neverLogFilter } from './crm-email-never-log';
+import { contactsByEmails } from './crm-contact-email';
 
 const LOCK_MS = 10 * 60_000;
 const FULL_SYNC_QUERY = 'newer_than:30d -in:chats -in:spam -in:trash';
@@ -84,18 +87,13 @@ async function releaseMailbox(
     .run(personId);
 }
 
-/** Contactos del workspace por email (minúsculas). Nunca cruza workspaces. */
+/**
+ * Contactos del workspace por email (minúsculas → id), por su email principal
+ * o uno adicional (lib/crm-contact-email.ts). Nunca cruza workspaces.
+ */
 export async function contactsByEmail(userId: string, emails: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  if (!emails.length) return out;
-  const rows = (await getDb()
-    .prepare(
-      `SELECT id, lower(trim(email)) AS email FROM crm_contacts
-       WHERE user_id = ? AND lower(trim(email)) IN (${emails.map(() => '?').join(',')})
-       ORDER BY created_at ASC`,
-    )
-    .all(userId, ...emails)) as Array<{ id: string; email: string }>;
-  for (const r of rows) if (!out.has(r.email)) out.set(r.email, r.id);
+  for (const [key, c] of await contactsByEmails(userId, emails)) out.set(key, c.id);
   return out;
 }
 
@@ -118,7 +116,45 @@ export async function storeGmailMessage(
   const cc = parseAddressList(msg.cc);
   const mailbox = mailboxEmail.toLowerCase();
   const outbound = msg.labelIds.includes('SENT') || (from.length > 0 && from[0] === mailbox);
-  const participants = [...new Set([...from, ...to, ...cc])].filter((e) => e !== mailbox);
+  // Un email enviado desde el CRM ya está guardado con su gmail_id: solo se completa.
+  const existing = (await getDb()
+    .prepare('SELECT id FROM crm_emails WHERE user_id = ? AND gmail_id = ?')
+    .get(userId, msg.id)) as { id: string } | undefined;
+  if (existing) {
+    await getDb()
+      .prepare(
+        "UPDATE crm_emails SET thread_id = CASE WHEN thread_id = '' THEN ? ELSE thread_id END, message_id = CASE WHEN message_id = '' THEN ? ELSE message_id END WHERE id = ?",
+      )
+      .run(msg.threadId, msg.messageId, existing.id);
+    return false;
+  }
+  // Ya registrado por la dirección BCC del CRM (lib/crm-bcc.ts), con el mismo Message-ID: no se duplica.
+  if (msg.messageId) {
+    const viaBcc = await getDb()
+      .prepare("SELECT 1 AS x FROM crm_emails WHERE user_id = ? AND message_id = ? AND source = 'bcc' LIMIT 1")
+      .get(userId, msg.messageId.slice(0, 500));
+    if (viaBcc) return false;
+  }
+
+  // Aviso de rebote (MAILER-DAEMON): saca al contacto que rebotó de sus secuencias.
+  if (!outbound) {
+    const failed = parseBounce({ from: msg.from, subject: msg.subject, text: msg.text || msg.snippet });
+    if (failed) {
+      const bouncedId = (await contactsByEmail(userId, [failed])).get(failed);
+      if (bouncedId) {
+        const { exitEnrollmentsForContacts } = await import('./crm-sequences');
+        await exitEnrollmentsForContacts(userId, [bouncedId], 'bounced', now);
+      }
+      return false;
+    }
+  }
+
+  // Lista "Nunca registrar" del workspace y la de la dueña del buzón: sin esas direcciones (o nada, si el remitente está).
+  const participants = neverLogFilter(
+    { from: from[0], outbound, participants: [...new Set([...from, ...to, ...cc])].filter((e) => e !== mailbox) },
+    await getNeverLogFor(userId, personId),
+  );
+  if (!participants) return false;
   const contacts = await contactsByEmail(userId, participants);
   if (!contacts.size) return false;
 
@@ -129,19 +165,6 @@ export async function storeGmailMessage(
   const text = (msg.text || (html ? htmlToText(html) : '') || msg.snippet).slice(0, BODY_TEXT_MAX);
   const sentAt = dbNow(new Date(msg.internalDate));
   const db = getDb();
-
-  // Un email enviado desde el CRM ya está guardado con su gmail_id: solo se completa.
-  const existing = (await db
-    .prepare('SELECT id FROM crm_emails WHERE user_id = ? AND gmail_id = ?')
-    .get(userId, msg.id)) as { id: string } | undefined;
-  if (existing) {
-    await db
-      .prepare(
-        "UPDATE crm_emails SET thread_id = CASE WHEN thread_id = '' THEN ? ELSE thread_id END, message_id = CASE WHEN message_id = '' THEN ? ELSE message_id END WHERE id = ?",
-      )
-      .run(msg.threadId, msg.messageId, existing.id);
-    return false;
-  }
 
   // Enviado desde Gmail/Outlook con "Registrar y trackear" de la extensión: ya
   // existe con su token de tracking (el pixel va en el HTML). Se completa esa fila.

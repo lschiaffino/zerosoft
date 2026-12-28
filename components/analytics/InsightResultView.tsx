@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import type { FunnelPathMode, FunnelQuery, FunnelResult, InsightQuery, InsightResult, PathsResult, RetentionResult, SqlResult, TrendDisplay, TrendsResult } from '@/lib/analytics/types';
+import { TREND_DRILL_BLOCKED, type FunnelPathMode, type FunnelQuery, type FunnelResult, type InsightQuery, type InsightResult, type PathsResult, type RetentionResult, type SqlResult, type TrendDisplay, type TrendsResult } from '@/lib/analytics/types';
 import { retentionMean, retentionRate } from '@/lib/analytics/retention-view';
 import { formatTrendValue } from '@/lib/analytics/trend-core';
 import Chart from './Chart';
@@ -97,10 +97,36 @@ function ProportionBar({ items, format, summary }: { items: Array<{ label: strin
   );
 }
 
-function Trends({ r, display, annotations, onLoadMore, limit }: { r: TrendsResult; display: TrendDisplay; annotations?: Array<{ date: string; content: string }>; onLoadMore?: () => void; limit?: number }) {
+/** Un punto de una tendencia para pedir quiénes están detrás: bucket null es todo el rango. */
+export interface TrendDrillCell {
+  series: number;
+  bucket: string | null;
+  value: string | null;
+}
+
+function Trends({
+  r,
+  display,
+  annotations,
+  onLoadMore,
+  limit,
+  onDrill,
+  canDrill,
+}: {
+  r: TrendsResult;
+  display: TrendDisplay;
+  annotations?: Array<{ date: string; content: string }>;
+  onLoadMore?: () => void;
+  limit?: number;
+  onDrill?: (cell: TrendDrillCell) => Promise<void>;
+  canDrill?: (s: TrendsResult['series'][number]) => boolean;
+}) {
   const t = useTranslations('analytics.result');
   const locale = useLocale();
   const [hidden, setHidden] = useState<Set<number>>(new Set());
+  // Cubeta elegida en el gráfico, cuando hay varias series para elegir.
+  const [picked, setPicked] = useState<number | null>(null);
+  const [drilling, setDrilling] = useState(false);
   const labels = r.buckets.map((b) => bucketLabel(b, locale));
   const names = r.series.map((s) => seriesName(s, t('other'), t('none')));
   const total = r.series.reduce((a, s) => a + s.total, 0);
@@ -121,6 +147,23 @@ function Trends({ r, display, annotations, onLoadMore, limit }: { r: TrendsResul
       return next;
     });
   const many = r.series.length > 1;
+  const drillable = (i: number) => Boolean(onDrill && canDrill?.(r.series[i]));
+  const drill = (i: number, bucket: number | null) => {
+    if (!onDrill || drilling) return;
+    const s = r.series[i];
+    setDrilling(true);
+    void onDrill({ series: s.index ?? 0, bucket: bucket === null ? null : r.buckets[bucket], value: s.breakdownValue }).finally(() => setDrilling(false));
+  };
+  // Acumulado: el punto suma todo lo anterior, no es la gente de esa cubeta.
+  const pickable = Boolean(onDrill) && display !== 'cumulative' && visible.some(({ i }) => drillable(i));
+  const choices = picked === null ? [] : visible.filter(({ s, i }) => drillable(i) && (s.data[picked] ?? 0) > 0);
+  const pick = (index: number) => {
+    const options = visible.filter(({ s, i }) => drillable(i) && (s.data[index] ?? 0) > 0);
+    if (options.length === 1) {
+      setPicked(null);
+      drill(options[0].i, index);
+    } else setPicked(index);
+  };
   return (
     <div className="an-result">
       {r.weekendsHidden && <p className="an-note">{t('weekendsHidden')}</p>}
@@ -174,7 +217,54 @@ function Trends({ r, display, annotations, onLoadMore, limit }: { r: TrendsResul
             hideLegend: o?.hideLegend,
             lastIncomplete: r.lastIncomplete && display !== 'cumulative',
           }}
+          onPick={pickable ? pick : undefined}
+          pickHint={t('drillHint')}
         />
+      )}
+      {picked !== null && picked < r.buckets.length && (
+        <div
+          className="an-drill"
+          role="group"
+          aria-label={t('drillTitle', { date: labels[picked] })}
+          data-testid="an-trend-drill"
+          aria-busy={drilling}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setPicked(null);
+            }
+          }}
+        >
+          <p className="an-drill-title">{t('drillTitle', { date: labels[picked] })}</p>
+          {choices.length ? (
+            <div className="an-row an-wrap">
+              {choices.map(({ s, i }, k) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="btn btn-sm"
+                  data-testid="an-trend-drill-series"
+                  disabled={drilling}
+                  autoFocus={k === 0}
+                  aria-label={t('drillSeries', { name: names[i], date: labels[picked] })}
+                  onClick={() => drill(i, picked)}
+                >
+                  <span className={`an-s${i % 6}`}>
+                    <i className="an-swatch" aria-hidden="true" />
+                  </span>
+                  <span className="an-drill-label">
+                    {names[i]}: {formatted ? format(s.data[picked]) : fmtNumber(s.data[picked], locale)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="an-note">{t('drillNothing')}</p>
+          )}
+          <button type="button" className="btn btn-ghost btn-sm an-self-start" onClick={() => setPicked(null)}>
+            {t('drillClose')}
+          </button>
+        </div>
       )}
       {onLoadMore && limit !== undefined && r.series.filter((x) => x.breakdownValue !== null && x.breakdownValue !== '$other').length >= limit && (
         <button type="button" className="btn btn-sm an-self-start" onClick={onLoadMore}>
@@ -228,7 +318,25 @@ function Trends({ r, display, annotations, onLoadMore, limit }: { r: TrendsResul
                     </>
                   )}
                 </td>
-                <td className="num">{formatted ? format(s.total) : fmtNumber(s.total, locale)}</td>
+                <td className="num">
+                  {drillable(i) && s.total > 0 ? (
+                    <button
+                      type="button"
+                      className="an-drill-total"
+                      data-testid="an-trend-total-drill"
+                      disabled={drilling}
+                      // El número sigue siendo el nombre de la celda; la acción va como descripción.
+                      title={t('drillTotal', { name: names[i] })}
+                      onClick={() => drill(i, null)}
+                    >
+                      {formatted ? format(s.total) : fmtNumber(s.total, locale)}
+                    </button>
+                  ) : formatted ? (
+                    format(s.total)
+                  ) : (
+                    fmtNumber(s.total, locale)
+                  )}
+                </td>
                 {r.series.some((x) => x.compare) && <td className="num">{formatted ? format(s.compareTotal ?? 0) : fmtNumber(s.compareTotal ?? 0, locale)}</td>}
                 {many && (
                   <td className="an-td-action">
@@ -673,34 +781,74 @@ function funnelFromPath(path: string[]): string {
   return `/app/pulse/insights/new?query=${encodeURIComponent(JSON.stringify({ kind: 'funnel', steps }))}`;
 }
 
-function Paths({ r, linkFunnels }: { r: PathsResult; linkFunnels?: boolean }) {
+/** Un paso de un camino (en el paso `step`, desde 0, de `from` a `to`) o un camino entero. */
+export type PathDrillCell = { step: number; from: string; to: string } | { path: string[] };
+
+function Paths({ r, linkFunnels, onDrill }: { r: PathsResult; linkFunnels?: boolean; onDrill?: (cell: PathDrillCell) => Promise<void> }) {
   const t = useTranslations('analytics.result');
   const locale = useLocale();
+  const [pending, setPending] = useState<string | null>(null);
   if (!r.sessions) return <p className="an-empty-result">{t('noData')}</p>;
+  const drill = async (cell: PathDrillCell, key: string) => {
+    if (!onDrill || pending) return;
+    setPending(key);
+    try {
+      await onDrill(cell);
+    } finally {
+      setPending(null);
+    }
+  };
   const steps = [...new Set(r.links.map((l) => l.step))];
   return (
     <div className="an-result">
       <p className="an-note">{t('pathsSessions', { count: r.sessions })}</p>
       <PathsSankey r={r} />
+      {onDrill && (
+        <p className="an-note" data-png-skip="">
+          {t('pathsDrillHint')}
+        </p>
+      )}
       <div className="an-paths">
         {steps.map((s) => {
           const links = r.links.filter((l) => l.step === s).slice(0, 8);
           const max = Math.max(...links.map((l) => l.count), 1);
           return (
-            <section key={s} className="an-paths-step" aria-label={t('stepN', { n: s + 1 })}>
+            <section key={s} className="an-paths-step" data-testid="an-paths-step" aria-label={t('stepN', { n: s + 1 })}>
               <h4 className="an-h4">{t('stepArrow', { from: s + 1, to: s + 2 })}</h4>
               <ul role="list">
-                {links.map((l, i) => (
-                  <li key={i} className="an-path-link">
-                    <span className="an-path-from">{l.from}</span>
-                    <span aria-hidden="true">→</span>
-                    <span className="an-path-to">{l.to}</span>
-                    <span className="an-path-count">{fmtNumber(l.count, locale)}</span>
-                    <span className="an-path-bar" aria-hidden="true">
-                      <span style={{ width: `${(l.count / max) * 100}%` }} />
-                    </span>
-                  </li>
-                ))}
+                {links.map((l, i) => {
+                  const key = `${s}:${i}`;
+                  return (
+                    <li key={i} className="an-path-link">
+                      <span className="an-path-from" title={l.from}>
+                        {l.from}
+                      </span>
+                      <span aria-hidden="true">→</span>
+                      <span className="an-path-to" title={l.to}>
+                        {l.to}
+                      </span>
+                      {onDrill ? (
+                        <button
+                          type="button"
+                          className="an-path-count an-path-drill"
+                          data-testid="an-path-drill"
+                          aria-label={t('pathDrill', { from: l.from, to: l.to, count: l.count })}
+                          title={t('pathDrill', { from: l.from, to: l.to, count: l.count })}
+                          aria-busy={pending === key}
+                          disabled={pending !== null}
+                          onClick={() => void drill({ step: l.step, from: l.from, to: l.to }, key)}
+                        >
+                          {fmtNumber(l.count, locale)}
+                        </button>
+                      ) : (
+                        <span className="an-path-count">{fmtNumber(l.count, locale)}</span>
+                      )}
+                      <span className="an-path-bar" aria-hidden="true">
+                        <span style={{ width: `${(l.count / max) * 100}%` }} />
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           );
@@ -715,6 +863,11 @@ function Paths({ r, linkFunnels }: { r: PathsResult; linkFunnels?: boolean }) {
               <th scope="col" className="num">
                 {t('sessions')}
               </th>
+              {onDrill && (
+                <th scope="col">
+                  <span className="sr-only">{t('people')}</span>
+                </th>
+              )}
               {linkFunnels && (
                 <th scope="col">
                   <span className="sr-only">{t('viewFunnel')}</span>
@@ -727,6 +880,21 @@ function Paths({ r, linkFunnels }: { r: PathsResult; linkFunnels?: boolean }) {
               <tr key={i}>
                 <td className="an-path-cell">{p.path.join(' → ')}</td>
                 <td className="num">{fmtNumber(p.count, locale)}</td>
+                {onDrill && (
+                  <td className="an-td-action">
+                    <button
+                      type="button"
+                      className="an-path-drill"
+                      data-testid="an-top-path-drill"
+                      aria-label={t('topPathDrill', { path: p.path.join(' → ') })}
+                      aria-busy={pending === `p:${i}`}
+                      disabled={pending !== null}
+                      onClick={() => void drill({ path: p.path }, `p:${i}`)}
+                    >
+                      {t('people')}
+                    </button>
+                  </td>
+                )}
                 {linkFunnels && (
                   <td className="an-td-action">
                     <Link href={funnelFromPath(p.path)} className="an-link">
@@ -788,6 +956,8 @@ export default function InsightResultView({
   query,
   onRetentionCell,
   onLoadMore,
+  onTrendDrill,
+  onPathDrill,
 }: {
   result: InsightResult;
   display?: TrendDisplay;
@@ -799,11 +969,21 @@ export default function InsightResultView({
   onRetentionCell?: (cell: { cohort: number; k: number; value?: string | null }) => void;
   /** Traer más valores de una apertura. */
   onLoadMore?: () => void;
+  /** Abrir quiénes están detrás de un punto o del total de una serie de tendencias. */
+  onTrendDrill?: (cell: TrendDrillCell) => Promise<void>;
+  /** Abrir quiénes hicieron un paso de un camino. */
+  onPathDrill?: (cell: PathDrillCell) => Promise<void>;
 }) {
   switch (result.kind) {
     case 'trends':
       return (
         <Trends
+          onDrill={query?.kind === 'trends' ? onTrendDrill : undefined}
+          canDrill={
+            query?.kind === 'trends'
+              ? (s) => s.index !== undefined && s.breakdownValue !== '$other' && Boolean(query.series[s.index]) && !TREND_DRILL_BLOCKED.includes(query.series[s.index].math)
+              : undefined
+          }
           r={result}
           display={display}
           annotations={annotations}
@@ -816,7 +996,7 @@ export default function InsightResultView({
     case 'retention':
       return <Retention r={result} onDrill={onRetentionCell} />;
     case 'paths':
-      return <Paths r={result} linkFunnels={Boolean(query)} />;
+      return <Paths r={result} linkFunnels={Boolean(query)} onDrill={query?.kind === 'paths' ? onPathDrill : undefined} />;
     case 'sql':
       return <Sql r={result} />;
     case 'stickiness':

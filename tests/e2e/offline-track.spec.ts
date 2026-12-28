@@ -137,6 +137,43 @@ test.describe('Sin conexión: Track', () => {
     await panel.getByRole('button', { name: 'Discard' }).click();
     await expect(status).toBeHidden({ timeout: 10_000 });
   });
+
+  test('guardar Track entero: un issue que nunca se abrió se lee sin red', async ({ page, context, request }) => {
+    test.setTimeout(300_000);
+    const p = await ok<Project>(request.post('/api/track/projects', { data: { name: `Entero ${uid()}` } }));
+    const never = await ok<Issue>(request.post(`/api/track/projects/${p.id}/issues`, { data: { title: `Nunca abierto ${uid()}` } }));
+
+    await page.goto('/en/app/settings/offline', { waitUntil: 'networkidle' });
+    // Tamaño chico: la descarga del test es corta (los issues recién creados van primero).
+    await page.locator('#offline-size-light').check();
+    const download = page.getByTestId('track-offline-download');
+    await expect(download).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByTestId('track-offline-last')).toContainText('Not saved');
+    await download.click();
+    await expect(page.getByTestId('track-offline-status')).toContainText('Saved', { timeout: 240_000 });
+    await expect(page.getByTestId('track-offline-last')).toContainText('Last saved');
+    await shot(page, 'offline-track-full');
+
+    // "Mantener al día" queda guardado en este navegador.
+    await page.getByTestId('track-offline-auto').check();
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByTestId('track-offline-auto')).toBeChecked();
+
+    // Sin red, el issue que nunca se abrió abre con su título.
+    await context.setOffline(true);
+    await page.goto(`/en/app/track/issue/${never.identifier}`).catch(() => undefined);
+    await expect(page.getByTestId('track-issue-title')).toHaveValue(never.title, { timeout: 30_000 });
+    await context.setOffline(false);
+  });
+
+  test('la sección de Track entero se ve bien a 390 px y en oscuro', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/en/app/settings/offline', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('track-offline')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await shot(page, 'offline-track-full-390-dark');
+  });
 });
 
 test.describe('Sin conexión: altas que llegan dos veces', () => {

@@ -24,7 +24,11 @@ export async function POST(req: Request, ctx: Ctx) {
   return withOwner(async (owner) => iJson({ transcript: await messageTranscript(owner, id, true, force) }));
 }
 
-/** Reaccionar, editar, destacar, fijar, borrar para mí, reenviar, reportar o votar en la encuesta de un mensaje de WhatsApp. */
+/**
+ * Reaccionar, editar, destacar, fijar, borrar para mí, reenviar, reportar, votar en la encuesta o cambiar o cancelar
+ * el evento propio de un mensaje de WhatsApp; reenviar un correo (forwardEmail: devuelve el hilo nuevo) o darse de
+ * baja de su lista (unsubscribe).
+ */
 export async function PATCH(req: Request, ctx: Ctx) {
   const limited = await limitByIp(req, 'inbox-message-action', 240, 60).catch(() => null);
   if (limited) return limited;
@@ -33,7 +37,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     .clone()
     .json()
     .catch(() => null)) as { action?: unknown } | null;
-  if (peek?.action === 'vote') {
+  if (peek?.action === 'vote' || peek?.action === 'rsvp' || peek?.action === 'event_edit' || peek?.action === 'forwardEmail' || peek?.action === 'unsubscribe') {
     const sendLimited = await limitByIp(req, 'inbox-send', 120, 60).catch(() => null);
     if (sendLimited) return sendLimited;
   }
@@ -55,15 +59,43 @@ export async function PATCH(req: Request, ctx: Ctx) {
         await hideMessage(owner, id);
         break;
       case 'pin':
+        return iJson({ ok: true, ...(await pinMessage(owner, id, true, new Date(), body.duration)) });
       case 'unpin':
-        return iJson({ ok: true, ...(await pinMessage(owner, id, body.action === 'pin')) });
+        return iJson({ ok: true, ...(await pinMessage(owner, id, false)) });
       case 'forward':
         return iJson({ ok: true, ...(await forwardMessage(owner, id, body.to)) });
+      case 'forwardEmail': {
+        const { forwardEmail } = await import('@/lib/inbox/forward');
+        const { getThread } = await import('@/lib/inbox/core');
+        const t = await forwardEmail(owner, id, {
+          to: body.to,
+          cc: body.cc ?? '',
+          bcc: body.bcc ?? '',
+          ...(body.subject !== undefined ? { subject: body.subject } : {}),
+          note: body.body,
+          ...(body.includeAttachments === false ? { includeAttachments: false } : {}),
+          uploads: body.attachments ?? [],
+          ...(typeof body.receipts === 'boolean' ? { receipts: body.receipts } : {}),
+        });
+        return iJson({ ok: true, thread: await getThread(owner, t.id) }, 201);
+      }
       case 'report':
         return iJson({ ok: true, ...(await reportMessage(owner, id, { block: body.block, leave: body.leave })) });
       case 'vote': {
         const { voteOnInboxPoll } = await import('@/lib/inbox/wa-polls');
         return iJson({ ok: true, poll: await voteOnInboxPoll(owner, id, body.options) });
+      }
+      case 'unsubscribe': {
+        const { unsubscribeFromList } = await import('@/lib/inbox/unsubscribe');
+        return iJson({ ok: true, ...(await unsubscribeFromList(owner, id)) });
+      }
+      case 'rsvp': {
+        const { respondToInboxEvent } = await import('@/lib/inbox/wa-polls');
+        return iJson({ ok: true, eventRsvps: await respondToInboxEvent(owner, id, body.response) });
+      }
+      case 'event_edit': {
+        const { editInboxEvent } = await import('@/lib/inbox/wa-polls');
+        return iJson({ ok: true, waEvent: await editInboxEvent(owner, id, body.cancel === true ? { cancel: true } : { event: body.event }) });
       }
     }
     return iJson({ ok: true });

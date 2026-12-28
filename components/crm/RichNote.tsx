@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, useMemo } from 'react';
-import RichEditor, { type RichEditorHandle } from '@/components/track/RichEditor';
+import RichEditor, { type RichEditorHandle, type UploadResult } from '@/components/track/RichEditor';
 import { MarkdownView } from '@/components/track/MarkdownView';
 import type { Mentionable } from '@/lib/crm-mentions';
 import { MentionText } from './MentionTextarea';
@@ -55,11 +55,13 @@ interface NoteEditorProps {
   autoFocus?: boolean;
   /** Comentarios: más bajo. */
   compact?: boolean;
+  /** Pegar, soltar o elegir una imagen (la firma de email): la sube y la deja en el texto. Sin esto, el editor no acepta archivos. */
+  onUpload?: (file: File) => Promise<UploadResult | null>;
 }
 
-/** Editor de notas y comentarios: el de Track con barra de formato fija y sin issues. */
+/** Editor de notas, comentarios y emails: el de Track con barra de formato fija (con color y tamaño de texto) y sin issues. */
 const NoteEditor = forwardRef<RichEditorHandle, NoteEditorProps>(function NoteEditor(
-  { value, onChange, people, ariaLabel, placeholder, testId, onSubmit, onEscape, autoFocus, compact = false },
+  { value, onChange, people, ariaLabel, placeholder, testId, onSubmit, onEscape, autoFocus, compact = false, onUpload },
   ref,
 ) {
   const members = useMemo(() => withEmail(people), [people]);
@@ -75,8 +77,10 @@ const NoteEditor = forwardRef<RichEditorHandle, NoteEditorProps>(function NoteEd
       onSubmit={onSubmit}
       onEscape={onEscape}
       autoFocus={autoFocus}
+      onUpload={onUpload}
       issueRefs={false}
       toolbar
+      textStyle
       compact
       className={`crm-note-editor${compact ? ' is-comment' : ''}`}
     />

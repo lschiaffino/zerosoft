@@ -7,6 +7,7 @@
  * transcripción, hablantes, análisis con IA y vínculo con el CRM.
  */
 import { createHash, randomBytes } from 'crypto';
+import type { KeywordTracker } from './trackers';
 
 export type CallStatus =
   | 'scheduled'
@@ -160,6 +161,8 @@ export interface CallsSettings {
    * GROQ_API_KEY y análisis con un modelo chico; 'premium': el proveedor de Voice y el modelo de la suite.
    */
   costTier: CallsCostTier;
+  /** Trackers de palabras del workspace (lib/calls/trackers.ts). */
+  trackers: KeywordTracker[];
 }
 
 export const CALLS_COST_TIERS = ['economy', 'premium'] as const;
@@ -180,6 +183,7 @@ export const DEFAULT_SETTINGS: CallsSettings = {
   talkChannel: '',
   talkChannelSetBy: null,
   costTier: 'economy',
+  trackers: [],
 };
 
 export function nowIso(): string {
@@ -249,13 +253,15 @@ const FREE_DOMAINS = new Set(['gmail.com', 'googlemail.com', 'hotmail.com', 'out
  * dominio (no gratuito) con quien tiene la reunión.
  */
 export function hasExternalAttendee(attendees: Attendee[], ownEmail: string, memberEmails: Set<string>): boolean {
-  const own = domainOf(ownEmail);
-  return attendees.some((a) => {
-    const e = a.email.toLowerCase();
-    if (!e || memberEmails.has(e) || e === ownEmail.toLowerCase()) return false;
-    const d = domainOf(e);
-    return !(d && d === own && !FREE_DOMAINS.has(d));
-  });
+  return attendees.some((a) => isExternalAttendee(a, ownEmail, memberEmails));
+}
+
+/** Un invitado de afuera (misma regla que hasExternalAttendee). */
+export function isExternalAttendee(a: Attendee, ownEmail: string, memberEmails: Set<string>): boolean {
+  const e = a.email.toLowerCase();
+  if (!e || memberEmails.has(e) || e === ownEmail.toLowerCase()) return false;
+  const d = domainOf(e);
+  return !(d && d === domainOf(ownEmail) && !FREE_DOMAINS.has(d));
 }
 
 /** ¿El bot va a esta reunión? El interruptor de la reunión gana a la regla. */

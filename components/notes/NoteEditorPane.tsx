@@ -68,6 +68,8 @@ interface Props {
   highlight?: string[];
   /** Abre Compartir al entrar (aviso de un pedido de acceso). */
   openShare?: boolean;
+  /** Abre la hoja de atajos de teclado. */
+  onShowShortcuts?: () => void;
 }
 
 const HIGHLIGHT = 'notes-search';
@@ -185,6 +187,7 @@ export default function NoteEditorPane({
   onToggleFocus,
   highlight = [],
   openShare = false,
+  onShowShortcuts,
 }: Props) {
   const t = useTranslations('notes');
   const format = useFormatter();
@@ -696,6 +699,7 @@ export default function NoteEditorPane({
     });
   if (!locked && !offline && !note.trashed) item(t('editor.duplicate'), () => void duplicate());
   if (!locked) item(t('info.open'), () => setInfoOpen(true));
+  if (onShowShortcuts) item(t('shortcuts.open'), onShowShortcuts);
   if (!locked && !offline) item(t('history.open'), () => setHistoryOpen(true));
   if (!locked && !offline) item(t('annotate.open'), () => void openAnnotate());
   if (!locked && !offline) item(t('transcribe.open'), () => void transcribe());

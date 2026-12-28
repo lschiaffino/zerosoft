@@ -18,6 +18,7 @@ import { parseEvent } from '@/lib/wa-group-events';
 /** Línea de sistema del hilo: llamada o evento del historial (asignación, equipo, cierre). */
 export function SystemLine({ m, nameOf }: { m: MessageDto; nameOf: (id: string | null | undefined) => string }) {
   const t = useTranslations('groups.history');
+  const ta = useTranslations('inboxWa.autoReplies');
   const locale = useLocale();
   const time = parseDbUtc(m.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   const meta = m.meta as Record<string, string | number | boolean | undefined>;
@@ -71,6 +72,10 @@ export function SystemLine({ m, nameOf }: { m: MessageDto; nameOf: (id: string |
         break;
       case 'reopened':
         text = t('reopened', { by });
+        break;
+      // El mensaje que sigue lo mandó la línea sola (lib/groups-auto-replies.ts).
+      case 'auto_reply':
+        text = ta(meta.kind === 'away' ? 'historyAway' : 'historyGreeting');
         break;
       default:
         return null;

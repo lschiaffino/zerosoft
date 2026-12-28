@@ -153,6 +153,8 @@ test.describe('un solo menú abierto', () => {
         for (let i = 0; i < 3; i++) {
           await prep?.();
           const loc = target();
+          // El lateral scrollea entero: con muchas filas, el pie (la cuenta) queda abajo y una persona baja hasta él.
+          await loc.evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
           const covered = await loc.evaluate((el) => {
             const r = el.getBoundingClientRect();
             const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);

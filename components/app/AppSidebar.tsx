@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { signOut } from 'next-auth/react';
+import { signOutWithSso } from '@/lib/sso-sign-out';
 import { clearOfflineData } from '@/lib/offline-queue';
 import RecSignOutDialog from '@/components/rec/RecSignOutDialog';
 import NotesSignOutDialog from '@/components/notes/NotesSignOutDialog';
@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { TZ_CHANGED_EVENT } from '@/lib/tz-client';
 import { desktopBridge, desktopHasSettings, type DesktopBridge } from '@/lib/desktop-bridge';
 import { collapsedFrom, denseRoute, storageKey } from '@/lib/sidebar-collapsed';
+import { useSearchParams } from 'next/navigation';
 import { Link, usePathname } from '@/i18n/navigation';
 import Icon from './icons';
 import {
@@ -175,6 +176,8 @@ export default function AppSidebar({
   const [desktop, setDesktop] = useState<DesktopBridge | null>(null);
   useEffect(() => setDesktop(desktopBridge()), []);
   const pathname = usePathname();
+  // La query cuenta para marcar el ítem activo (p. ej. /cycles?team=X es de un team, no la lista general).
+  const search = useSearchParams()?.toString() ?? '';
   const appTour = tourForPath(pathname);
   // En Lines: disponible o ausente para recibir chats, en el menú de la cuenta (con un punto en la foto).
   const presence = useLinesPresence(/^\/app\/lines(\/|$)/.test(pathname));
@@ -212,7 +215,8 @@ export default function AppSidebar({
   const [queueWarn, setQueueWarn] = useState(0);
   const tOffline = useTranslations('common.offline');
   const tTour = useTranslations('common.tour');
-  const doSignOut = () => void clearOfflineData(recOwner ?? undefined).finally(() => signOut({ callbackUrl: '/' }));
+  // Con SSO SAML y single logout, también se sale del IdP (lib/sso-sign-out).
+  const doSignOut = () => void clearOfflineData(recOwner ?? undefined).finally(() => signOutWithSso('/'));
   async function requestSignOut(opts: { skipQueue?: boolean } = {}) {
     if (recOwner && !opts.skipQueue) {
       const queued = await pendingWrites(`${recOwner.userId}:${recOwner.ws}`, () => true, { failed: true }).catch(() => []);
@@ -389,7 +393,7 @@ export default function AppSidebar({
     asideRef.current?.closest('.app-frame')?.classList.toggle('sidebar-collapsed', next);
   }
 
-  const nav = buildNav(product, pathname, labels, { tasksDue: dueCount, unread: unreadCount, allowed: allowedApps, recentApps, mode, staff, chosen: chosenApps, workspaceFeatured: featuredApps });
+  const nav = buildNav(product, pathname, labels, { tasksDue: dueCount, unread: unreadCount, allowed: allowedApps, recentApps, mode, staff, chosen: chosenApps, workspaceFeatured: featuredApps, search });
   const newItems = buildNewItems(product, labels, { docsCanCreate, pathname });
   // Lines e Inbox: "Nuevo" abre el panel de chat nuevo sin pasar por un menú.
   const directNew = directNewItem(product, labels);
@@ -787,7 +791,7 @@ export default function AppSidebar({
                 ))}
               {!folded && group.items.map((item) =>
                 item.branchOnly ? (
-                  <Fragment key={item.href}>{item.branch && <div id="side-branch" className="side-branch" />}</Fragment>
+                  <Fragment key={item.href}>{item.branch && <div id={item.branchSlot ?? 'side-branch'} className="side-branch" />}</Fragment>
                 ) : (
                 <Fragment key={item.href}>
                   <Link

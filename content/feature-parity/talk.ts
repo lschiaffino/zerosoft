@@ -28,7 +28,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Slack',
-  lastReviewed: '2026-11-22',
+  lastReviewed: '2026-12-07',
   areas: [
     { id: 'channels', label: loc(['Channels', 'Canales', 'Canais']) },
     { id: 'dms', label: loc(['Direct messages', 'Mensajes directos', 'Mensagens diretas']) },
@@ -269,8 +269,8 @@ const parity: ProductParity = {
         'O plano grátis mostra 90 dias e apaga o que tem mais de um ano',
       ],
     }),
-    row('sso-scim', 'admin', ['SSO and SCIM', 'SSO y SCIM', 'SSO e SCIM'], 'missing', {
-      detail: ['Google OAuth on Pro, SAML on Business+', 'OAuth de Google en Pro, SAML en Business+', 'OAuth do Google no Pro, SAML no Business+'],
+    row('sso-scim', 'admin', ['SSO and SCIM', 'SSO y SCIM', 'SSO e SCIM'], 'partial', {
+      detail: ['SAML 2.0 SSO (domains proved by DNS, JIT members, optional required SSO) and SCIM 2.0 provisioning for the workspace (Okta, Entra) with an Enterprise license; no SCIM group push or single logout yet, and not yet tried against a live Okta or Entra tenant (Slack: Google OAuth on Pro, SAML on Business+)', 'SSO SAML 2.0 (dominios probados por DNS, altas JIT, SSO exigible) y aprovisionamiento SCIM 2.0 del workspace (Okta, Entra) con licencia Enterprise; todavía sin grupos por SCIM ni single logout, y sin probar contra un tenant real de Okta o Entra (Slack: OAuth de Google en Pro, SAML en Business+)', 'SSO SAML 2.0 (domínios comprovados por DNS, membros no primeiro login, SSO obrigatório) e provisionamento SCIM 2.0 do workspace (Okta, Entra) com licença Enterprise; ainda sem grupos por SCIM nem single logout, e sem teste em um tenant real de Okta ou Entra (Slack: OAuth do Google no Pro, SAML no Business+)'],
     }),
 
     // Apps

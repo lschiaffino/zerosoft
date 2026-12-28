@@ -66,13 +66,21 @@ export function HealthDot({ health, label }: { health: HealthState; label: strin
 }
 
 /** Estado de un plan: círculo como el de los status de issues. */
-export function PlanStatusIcon({ status }: { status: string }) {
+/** Glifo del estado de project por categoría; `color` (estado propio con color elegido) pisa el del tema. */
+export function PlanStatusIcon({ status, color }: { status: string; color?: string | null }) {
   const r = 6;
   const c = 2 * Math.PI * r;
   const fill: Record<string, number> = { backlog: 0, planned: 0, in_progress: 0.5, paused: 0.5, completed: 1, canceled: 1 };
   const f = fill[status] ?? 0;
   return (
-    <svg className={`tp-status-icon tp-status-${status}`} width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+    <svg
+      className={`tp-status-icon tp-status-${status}`}
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      style={color ? { color } : undefined}
+    >
       <circle cx="8" cy="8" r={r} fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray={status === 'backlog' ? '2 2' : undefined} />
       {f > 0 && f < 1 && (
         <circle cx="8" cy="8" r={r / 2} fill="none" stroke="currentColor" strokeWidth={r} strokeDasharray={`${(c / 2) * f} ${c}`} transform="rotate(-90 8 8)" />

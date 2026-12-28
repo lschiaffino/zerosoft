@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { openLine } from './helpers/lines-numbers';
 
 /**
  * Lines: color por línea. Se elige en Ajustes › Números y la bandeja muestra
@@ -51,6 +52,7 @@ async function twoLines(request: APIRequestContext) {
 /** Elige el color número `i` de la paleta (0 = sin color) en la fila de la línea. */
 async function pickColor(page: Page, numberId: string, i: number) {
   const row = page.locator(`[data-number-id="${numberId}"]`);
+  await openLine(row);
   const saved = page.waitForResponse((r) => r.url().endsWith(`/api/groups/numbers/${numberId}`) && r.request().method() === 'PATCH');
   const list = page.getByRole('listbox');
   // El clic puede caer antes de que la página termine de hidratar: se repite hasta que abre la lista.
@@ -81,7 +83,8 @@ test('elegir el color de cada línea lo muestra como punto en la fila del chat',
   await pickColor(page, w.b.id, 3); // orange
   await expect(page.locator(`[data-number-id="${w.b.id}"]`).getByTestId('line-name').getByTestId('line-dot')).toHaveAttribute('data-line-color', 'orange');
 
-  // El menú de colores cierra con Esc y al tocar afuera.
+  // El menú de colores cierra con Esc y al tocar afuera. Se abre un detalle a la vez: vuelve al de A.
+  await openLine(rowA);
   await rowA.getByTestId('line-color-select').click();
   await expect(page.getByRole('listbox')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -131,6 +134,7 @@ test('a 390 px los puntos no rompen la fila ni la pantalla de números', async (
   const timeBox = (await groupRow.locator('.gr-row-time').boundingBox())!;
   expect(dotsBox.x + dotsBox.width).toBeLessThanOrEqual(timeBox.x);
   await page.goto(`/en/app/lines/settings?tab=numbers`, { waitUntil: 'networkidle' });
+  await openLine(page.locator(`[data-number-id="${w.a.id}"]`));
   await expect(page.locator(`[data-number-id="${w.a.id}"]`).getByTestId('line-color-select')).toBeVisible({ timeout: 30_000 });
   expect(await noHorizontalScroll(page)).toBeLessThanOrEqual(0);
 });

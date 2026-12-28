@@ -315,6 +315,23 @@ export function filesFrom(dt: DataTransfer | null): File[] {
   return [...(dt.items ?? [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter((f): f is File => Boolean(f));
 }
 
+/**
+ * Los archivos de un pegado en el campo del chat (Lines e Inbox). Excel, Word, Google Docs o Numbers ponen en el
+ * portapapeles el texto y además una imagen de lo copiado: ahí gana el texto, como en Gmail o Slack (antes se
+ * adjuntaba la foto de la tabla). Si son solo imágenes y viene un texto que no es solo el nombre de los archivos
+ * (un archivo copiado del Finder trae su nombre como texto), no hay archivos: el navegador pega el texto. Una
+ * captura, "Copiar imagen" de la web (sin texto) o un PDF se adjuntan como siempre.
+ */
+export function pastedFiles(dt: DataTransfer | null): File[] {
+  const files = filesFrom(dt);
+  if (!files.length || !dt || !files.every((f) => f.type.startsWith('image/'))) return files;
+  const text = (dt.getData('text/plain') ?? '').trim();
+  if (!text) return files;
+  const names = new Set(files.map((f) => f.name));
+  const onlyNames = text.split(/\r?\n/).every((line) => names.has(line.trim()) || names.has(line.trim().split(/[\\/]/).pop() ?? ''));
+  return onlyNames ? files : [];
+}
+
 export function hasFiles(dt: DataTransfer | null): boolean {
   return Boolean(dt && [...(dt.types ?? [])].includes('Files'));
 }

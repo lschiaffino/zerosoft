@@ -31,3 +31,43 @@ export function parseNewChatPhone(raw: string): NewChatPhone {
   if (digits.length > NEW_CHAT_PHONE_MAX) return { ok: false, error: 'too_long' };
   return { ok: true, phone: digits };
 }
+
+/** Cuántos teléfonos se comprueban de una vez ("¿Tienen WhatsApp?" del envío masivo). */
+export const PHONE_CHECK_MAX = 100;
+
+/**
+ * Una lista pegada (una columna de una planilla, o separada por comas, punto y
+ * coma o tabs) → los valores, sin vacíos. Los espacios de adentro quedan: son
+ * parte de cómo se escribe un número ("+54 9 11 5555-0000").
+ */
+export function splitPhoneList(text: string): string[] {
+  return String(text ?? '')
+    .split(/[\n\r,;\t]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export interface PhoneListParse {
+  /** Teléfonos válidos, sin repetir, en el orden en que llegaron. */
+  phones: string[];
+  /** Lo que no es un teléfono, tal cual se escribió (recortado). */
+  invalid: string[];
+}
+
+/** Separa lo pegado en teléfonos válidos (sin repetir) y lo que no lo es. */
+export function parsePhoneList(values: string[]): PhoneListParse {
+  const phones: string[] = [];
+  const seen = new Set<string>();
+  const invalid: string[] = [];
+  for (const raw of values) {
+    const p = parseNewChatPhone(raw);
+    if (!p.ok) {
+      invalid.push(String(raw).trim().slice(0, 40));
+      continue;
+    }
+    if (seen.has(p.phone)) continue;
+    seen.add(p.phone);
+    phones.push(p.phone);
+  }
+  return { phones, invalid };
+}

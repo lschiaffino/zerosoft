@@ -4,7 +4,7 @@
  * siempre del mismo lado) y las variantes otro hash con sal "variant".
  */
 import { createHash } from 'crypto';
-import type { FlagGroup, FlagVariant, PropertyFilter } from './types';
+import { filterRange, filterValues, type FlagGroup, type FlagVariant, type PropertyFilter } from './types';
 
 const LONG_SCALE = 0xfffffffffffffff;
 
@@ -36,19 +36,39 @@ export function matchProperty(filter: Pick<PropertyFilter, 'key' | 'op' | 'value
     case 'is_not_set':
       return text === null;
     case 'eq':
-      return text !== null && text.toLowerCase() === want.toLowerCase();
-    case 'neq':
-      return text === null || text.toLowerCase() !== want.toLowerCase();
+    case 'neq': {
+      const values = (Array.isArray(filter.value) ? filterValues(filter.value) : [want]).map((v) => v.toLowerCase());
+      const hit = text !== null && values.includes(text.toLowerCase());
+      return filter.op === 'eq' ? hit : !hit;
+    }
     case 'contains':
       return text !== null && text.toLowerCase().includes(want.toLowerCase());
     case 'not_contains':
       return text === null || !text.toLowerCase().includes(want.toLowerCase());
+    case 'starts_with':
+      return text !== null && text.toLowerCase().startsWith(want.toLowerCase());
+    case 'ends_with':
+      return text !== null && text.toLowerCase().endsWith(want.toLowerCase());
     case 'gt':
-    case 'lt': {
+    case 'gte':
+    case 'lt':
+    case 'lte': {
       const a = Number(raw);
-      const b = Number(filter.value);
-      if (!Number.isFinite(a) || !Number.isFinite(b) || text === null) return false;
-      return filter.op === 'gt' ? a > b : a < b;
+      const v = filter.value;
+      const b = Number(v);
+      if (v === null || v === undefined || v === '' || Array.isArray(v) || !Number.isFinite(a) || !Number.isFinite(b) || text === null) return false;
+      if (filter.op === 'gt') return a > b;
+      if (filter.op === 'gte') return a >= b;
+      if (filter.op === 'lt') return a < b;
+      return a <= b;
+    }
+    case 'between':
+    case 'not_between': {
+      const range = filterRange(filter.value);
+      const a = Number(raw);
+      if (!range || text === null || !Number.isFinite(a)) return false;
+      const inside = a >= range[0] && a <= range[1];
+      return filter.op === 'between' ? inside : !inside;
     }
     default:
       return false;

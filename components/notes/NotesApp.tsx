@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { highlightParts, parseNoteQuery } from '@/lib/notes-query';
 import { setTopbarLabel } from '@/components/app/AppTopbar';
 import NotesHome from './NotesHome';
 import { NotesTasksList } from './NoteTasks';
@@ -31,6 +32,7 @@ import NotesIcon from './NotesIcon';
 import NotesTemplatesDialog from './NotesTemplatesDialog';
 import { NotebooksNav, SavedSearchesNav, TagsNav } from './NotesNavSections';
 import { PromptDialog } from './NotesModal';
+import NoteShortcutsDialog from './NoteShortcutsDialog';
 import { usePopover } from './usePopover';
 import {
   SEARCH_OPERATORS,
@@ -60,6 +62,7 @@ import {
 } from './notesOffline';
 import { isRecordingActive } from './NoteCapture';
 import { parseDbUtc } from '@/lib/utils';
+import { pageLeaving, unloadSaveRequest } from '@/lib/notes-unload-save';
 
 export type { NotesFilter } from './notes-ui';
 
@@ -89,6 +92,8 @@ interface Props {
   /** Persona y workspace de la copia offline (IndexedDB). */
   offlineOwner?: OfflineOwner;
   startNew?: boolean;
+  /** Libreta por defecto (Ajustes de Notes): ahí van las notas nuevas sin libreta abierta. */
+  defaultNotebookId?: string | null;
   /** "Ahora" del render del servidor (fechas relativas sin hydration mismatch). */
   serverNow: number;
 }
@@ -137,6 +142,7 @@ export default function NotesApp({
   initialTemplate = null,
   offlineOwner,
   startNew = false,
+  defaultNotebookId = null,
   serverNow,
 }: Props) {
   const t = useTranslations('notes');
@@ -144,9 +150,19 @@ export default function NotesApp({
   const locale = useLocale();
   const [filter, setFilter] = useState<NotesFilter>(initialFilter ?? { kind: 'all' });
   const [q, setQ] = useState(initialQuery);
+  const { titleTerms, bodyTerms } = useMemo(() => {
+    const pq = parseNoteQuery(q);
+    return { titleTerms: [...pq.terms, ...pq.intitle], bodyTerms: pq.terms };
+  }, [q]);
+  const hl = (text: string, terms: string[]) =>
+    terms.length === 0
+      ? text
+      : highlightParts(text, terms).map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>));
   const [sort, setSort] = useState<NotesSort>('updated');
   const [notes, setNotes] = useState<NoteSummary[]>(initialNotes);
   const [notebooks, setNotebooks] = useState<NotebookInfo[]>(initialNotebooks);
+  // Solo vale mientras la libreta exista (si se borra acá, lo nuevo queda sin libreta).
+  const defaultNotebook = defaultNotebookId && notebooks.some((nb) => nb.id === defaultNotebookId) ? defaultNotebookId : null;
   const [tags, setTags] = useState<TagInfo[]>(initialTags);
   const [searches, setSearches] = useState<SavedSearchInfo[]>(initialSearches);
   const [activeSearch, setActiveSearch] = useState<string | null>(initialSearchId);
@@ -906,7 +922,7 @@ export default function NotesApp({
       const content = init?.content.length ? init.content : [{ id: crypto.randomUUID(), type: 'paragraph' as const, content: '' }];
       const created: NoteDetail = {
         id,
-        notebook_id: filter.kind === 'notebook' ? filter.id : null,
+        notebook_id: filter.kind === 'notebook' ? filter.id : defaultNotebook,
         title: init?.title ?? '',
         snippet: init ? makeSnippet(blocksToText(content)) : '',
         tags: filter.kind === 'tag' ? [filter.tag] : [],
@@ -967,13 +983,14 @@ export default function NotesApp({
       setNote(created);
       setPane('editor');
       setFocusTitle((n) => n + 1);
-      if (filter.kind === 'notebook') {
-        setNotebooks((prev) => prev.map((nb) => (nb.id === filter.id ? { ...nb, count: nb.count + 1 } : nb)));
+      if (created.notebook_id) {
+        setNotebooks((prev) => prev.map((nb) => (nb.id === created.notebook_id ? { ...nb, count: nb.count + 1 } : nb)));
       }
     },
-    [filter, t],
+    [defaultNotebook, filter, t],
   );
 
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // Atajos: N = nueva nota, / = buscar (fuera de campos de texto); Esc sale del modo foco o de la selección.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -988,9 +1005,17 @@ export default function NotesApp({
           return;
         }
       }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !e.repeat && e.key === '/' && !document.querySelector('dialog[open]')) {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTypingTarget(e.target)) return;
       if (document.querySelector('dialog[open]')) return;
-      if (e.key === 'n' || e.key === 'N') {
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen(true);
+      } else if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         void createNote();
       } else if (e.key === '/') {
@@ -1017,9 +1042,33 @@ export default function NotesApp({
     }
   }, [startNew, initialTemplate, createNote]);
 
+  // Volvió del bfcache después de un guardado al salir: la lista se pone al día.
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => {
+      if (e.persisted) void refreshListRef.current();
+    };
+    window.addEventListener('pageshow', back);
+    return () => window.removeEventListener('pageshow', back);
+  }, []);
+
+  /** Último guardado al salir de la página: un PATCH con keepalive, sin IndexedDB ni la cola. false = no aplica. */
+  const saveOnUnload = useCallback((id: string, patch: Record<string, unknown>): boolean => {
+    // Sin red va a la copia del dispositivo (asíncrona); una nota que todavía se está creando no tiene dónde ir.
+    if (offlineRef.current || pendingCreates.current.has(id)) return false;
+    const { body, keepalive } = unloadSaveRequest({ patch, base: bases.current.get(id), inFlight: saveChains.current.has(id) });
+    void fetch(`/api/notes/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body, keepalive })
+      .then(async (res) => {
+        const saved = res.ok ? ((await res.json().catch(() => null)) as NoteDetail | null) : null;
+        if (saved?.updated_at) bases.current.set(id, saved.updated_at);
+      })
+      .catch(() => undefined);
+    return true;
+  }, []);
+
   /** Autosave del editor (DocsEditor ya hace debounce de 600 ms). */
   const saveContent = useCallback(
     async (id: string, patch: { title: string; content: DocsBlock[]; lock?: NoteLockEnvelope; lock_proof?: string }) => {
+      if (pageLeaving() && saveOnUnload(id, patch)) return;
       setStatus('saving');
       const creating = pendingCreates.current.get(id);
       if (creating && !(await creating)) {
@@ -1051,7 +1100,7 @@ export default function NotesApp({
       };
       await enqueue(id, () => run(false));
     },
-    [sort, sendPatch, enqueue],
+    [sort, sendPatch, enqueue, saveOnUnload],
   );
 
   /** Cambios de metadatos (tags, libreta, fijada, papelera). null = falló (con aviso). */
@@ -1455,7 +1504,7 @@ export default function NotesApp({
       {/* ---------- Libretas / filtros ---------- */}
       <aside className="notes-nav" aria-label={t('nav.label')}>
         <div className="notes-nav-top">
-          <button type="button" className="btn btn-primary btn-block notes-new" onClick={() => void createNote()} data-tour="notes-new">
+          <button type="button" className="btn btn-primary btn-block notes-new" onClick={() => void createNote()} data-tour="notes-new" data-testid="notes-new-note">
             <NotesIcon name="plus" size={14} />
             {t('actions.newNote')}
             <kbd className="kbd">N</kbd>
@@ -1606,6 +1655,7 @@ export default function NotesApp({
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({
                   title,
+                  notebook_id: defaultNotebook,
                   content: text
                     .split(/\n{2,}/)
                     .slice(0, 500)
@@ -1619,6 +1669,7 @@ export default function NotesApp({
               const created = (await res.json()) as { id: string };
               setFilter({ kind: 'all' });
               void openNote(created.id);
+              if (defaultNotebook) void refreshSide();
               return true;
             }}
           />
@@ -2046,9 +2097,9 @@ export default function NotesApp({
                         <span className="sr-only">{t('lock.itemLabel')}</span>
                       </span>
                     )}
-                    {n.title || <span className="notes-untitled">{t('untitled')}</span>}
+                    {n.title ? hl(n.title, titleTerms) : <span className="notes-untitled">{t('untitled')}</span>}
                   </span>
-                  {n.snippet && <span className="notes-item-snippet">{n.snippet}</span>}
+                  {n.snippet && <span className="notes-item-snippet">{hl(n.snippet, bodyTerms)}</span>}
                   <span className="notes-item-meta">
                     <time dateTime={n.updated_at}>{relTime(n.updated_at)}</time>
                     {n.shared_by && <span className="notes-item-owner">{t('list.sharedBy', { name: n.shared_by })}</span>}
@@ -2105,6 +2156,7 @@ export default function NotesApp({
               setToast(msg ?? t('editor.actionError'));
             }}
             onNotice={setOkToast}
+            onShowShortcuts={() => setShortcutsOpen(true)}
             onOpenNote={openLinkedNote}
             onCreated={addLinkedNote}
             onReload={(id) => void reloadNote(id)}
@@ -2252,6 +2304,8 @@ export default function NotesApp({
         }}
         onCancel={() => setConfirmState(null)}
       />
+
+      {shortcutsOpen && <NoteShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
 
       <div className="ui-toasts" role="status" aria-live="polite">
         {toast && (

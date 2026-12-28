@@ -46,14 +46,16 @@ test('lead record: contact and company pickers search the server', async ({ page
   const lead = await ok<{ id: string }>(request.post('/api/crm/leads', { data: { name: `Assoc lead ${tag}` } }));
   await page.goto(`/en/app/crm/leads/${lead.id}?tab=related`, { waitUntil: 'networkidle' });
 
-  const blocks = page.locator('.record-related .record-block');
-  await searchAndPick(page, blocks.nth(0), 'contact', `Person ${tag}`);
-  await expect(blocks.nth(0).locator(`a[href$="/app/crm/contacts/${s.contact}"]`)).toBeVisible();
+  // La ficha del lead en columnas: contacto y empresa son tarjetas de la derecha.
+  const contactCard = page.locator('[data-card="lead.contact"]');
+  const companyCard = page.locator('[data-card="lead.company"]');
+  await searchAndPick(page, contactCard, 'contact', `Person ${tag}`);
+  await expect(contactCard.locator(`a[href$="/app/crm/contacts/${s.contact}"]`)).toBeVisible();
   // Con el contacto puesto no queda otro "+ Agregar" (el lead tiene uno solo).
-  await expect(blocks.nth(0).getByTestId('assoc-add')).toHaveCount(0);
+  await expect(contactCard.getByTestId('assoc-add')).toHaveCount(0);
 
-  await searchAndPick(page, blocks.nth(1), 'company', `Assoc Co ${tag}`);
-  await expect(blocks.nth(1).locator(`a[href$="/app/crm/companies/${s.company}"]`)).toBeVisible();
+  await searchAndPick(page, companyCard, 'company', `Assoc Co ${tag}`);
+  await expect(companyCard.locator(`a[href$="/app/crm/companies/${s.company}"]`)).toBeVisible();
 });
 
 test('task record: pickers search the server, Esc closes, 390 has no side scroll', async ({ page, request }) => {

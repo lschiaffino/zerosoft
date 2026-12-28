@@ -88,7 +88,15 @@
     "creatorLabel": "Creado por",
     "allCreators": "Cualquiera",
     "byCreator": "por {name}",
-    "statusBlocked": "Bloqueado"
+    "statusBlocked": "Bloqueado",
+    "stateLabel": "Filtrar por estado",
+    "stateAll": "Cualquier estado",
+    "state": {
+      "expired": "Vencidos",
+      "limit": "Límite alcanzado",
+      "blocked": "Bloqueados",
+      "protected": "Con contraseña"
+    }
   },
   "new": {
     "title": "Nuevo link",
@@ -532,7 +540,8 @@
     "search": "Buscar",
     "searchPlaceholder": "Buscar otros links por título, slug o URL",
     "formTitle": "Tu página",
-    "formDesc": "Se publica en /@{handle}.",
+    "formDescLive": "Publicada en <link>/@{handle}</link>.",
+    "formDescDraft": "Sin publicar. Activá Publicar página y guardá para que quede en /@{handle}.",
     "chosen": "{n, plural, =0 {Ningún link elegido} one {# link en la página} other {# links en la página}}",
     "searchEmpty": "Ningún link coincide.",
     "emptyBody": "Creá un link y volvé para sumarlo a la página.",
@@ -575,6 +584,8 @@
     "tag": "Etiquetar",
     "tagPlaceholder": "Etiqueta",
     "applyTag": "Aplicar",
+    "removeTag": "Quitar etiqueta",
+    "untagged": "{count, plural, =0 {Ningún link tenía esa etiqueta} one {Etiqueta quitada de # link} other {Etiqueta quitada de # links}}",
     "clear": "Deseleccionar",
     "confirmDelete": "{count, plural, one {¿Borrar # link?} other {¿Borrar # links?}}",
     "tagPartial": "Se etiquetaron {affected} de {total}. El resto ya tenía esa etiqueta o 5 etiquetas.",

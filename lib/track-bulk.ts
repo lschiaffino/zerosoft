@@ -22,9 +22,10 @@ import {
   updateIssue,
   type TrackIssueWithStatus,
 } from './track-data';
-import { labelsByIds, parseIssueLabels, projectWorkspaceId } from './track-labels';
+import { enforceLabelGroups, labelsByIds, parseIssueLabels, projectWorkspaceId } from './track-labels';
 import { currentTrackViewer, projectVisibleTo } from './track-access';
 import { markIssueDuplicate } from './track-duplicates';
+import { startAssigneeFor } from './track-user-prefs';
 import type { BulkIssuesPayload, IssueUpdatePayload, TriageActionPayload } from './track-schema';
 
 export interface BulkResult {
@@ -138,7 +139,7 @@ export async function validateIssueRefs(
       while (current && !seen.has(current)) {
         if (current === opts.issueId) return 'invalid_parent';
         seen.add(current);
-        const row = (await db.prepare('SELECT parent_id FROM track_issues WHERE id = ?').get(current)) as
+        const row = (await db.prepare('SELECT parent_id FROM track_issues_live WHERE id = ?').get(current)) as
           | { parent_id: string | null }
           | undefined;
         current = row?.parent_id ?? null;
@@ -184,6 +185,11 @@ export async function bulkEditIssues(payload: BulkIssuesPayload, scope: Scope): 
     if (p.statusId !== undefined) patch.statusId = p.statusId;
     if (p.cycleId !== undefined) patch.cycleId = p.cycleId;
     if (p.assigneeId !== undefined) patch.assigneeId = p.assigneeId;
+    else {
+      // Preferencia de la persona: pasar a en curso un issue sin nadie se lo asigna (como Linear).
+      const me = await startAssigneeFor(issue, p, scope.actorId, scope.ownerId);
+      if (me) patch.assigneeId = me;
+    }
     if (p.priority !== undefined) patch.priority = p.priority;
     if (p.releaseId !== undefined) patch.releaseId = p.releaseId;
     if (p.addLabelIds?.length || p.removeLabelIds?.length) {
@@ -195,9 +201,12 @@ export async function bulkEditIssues(payload: BulkIssuesPayload, scope: Scope): 
         continue;
       }
       const remove = new Set(p.removeLabelIds ?? []);
-      const current = parseIssueLabels(issue.labels).filter((l) => !remove.has(l.id));
+      const before = parseIssueLabels(issue.labels);
+      let current = before.filter((l) => !remove.has(l.id));
       const kept = current.length;
       for (const l of add) if (!current.some((c) => c.id === l.id)) current.push(l);
+      // En un grupo de una opción el nuevo reemplaza al que estaba (antes de mirar el tope).
+      if (ws) current = await enforceLabelGroups(ws, current, before.map((l) => l.id));
       // Si el label nuevo no entra (tope de 10) no se recorta en silencio
       // contándolo como actualizado: se informa como salteado.
       if (current.length > 10 && current.length > kept) {
@@ -225,7 +234,7 @@ export async function listTriageIssues(projectId: string, opts: { snoozed?: bool
 export async function countTriage(projectId: string): Promise<number> {
   return (
     (await getDb()
-      .prepare('SELECT COUNT(*) AS c FROM track_issues WHERE project_id = ? AND triage = 1')
+      .prepare('SELECT COUNT(*) AS c FROM track_issues_live WHERE project_id = ? AND triage = 1')
       .get(projectId)) as { c: number }
   ).c;
 }
@@ -255,7 +264,7 @@ export async function findWorkspaceIssueByIdentifier(
   if (!ws) return undefined;
   const rows = (await getDb()
     .prepare(
-      `SELECT i.id FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+      `SELECT i.id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        WHERE COALESCE(p.team_id, p.owner_id) = ? AND UPPER(i.identifier) = ? LIMIT 2`,
     )
     .all(ws, identifier.trim().toUpperCase())) as Array<{ id: string }>;
@@ -303,6 +312,8 @@ export async function resolveTriage(
     }
     if (!(await claimTriage(issue.id))) return { ok: false, reason: 'not_in_triage' };
     if (statusId && statusId !== issue.status_id) await updateIssue(issue.id, { statusId }, actorId);
+    // Un pedido de Slack aceptado sin cambio de estado: su hilo se entera igual (si cambió, lo avisa el cambio).
+    else await (await import('./track-slack-asks')).askAccepted(issue.id);
     return { ok: true, issue: (await getIssue(issue.id)) as TrackIssueWithStatus };
   }
 

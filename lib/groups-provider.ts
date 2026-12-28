@@ -24,6 +24,8 @@ import type { LinkHqRef } from './wa-link-thumb';
 import type { ForwardFlag } from './wa-forward';
 import { createHmac, timingSafeEqual } from 'crypto';
 import type { ContactCard, LocationInfo, MediaInfo, MediaKind } from './groups-media';
+import type { WaEventInfo } from './wa-event';
+import type { WaEventResponse } from './wa-event-rsvps';
 import type { GatewayReceipt } from './wa-receipts';
 
 export type ProviderKind = 'managed' | 'cloud' | 'waha' | 'evolution' | 'sample' | 'fake';
@@ -65,7 +67,10 @@ export interface ProviderCaps {
   edit: boolean;
   /** Borrar para todos un mensaje que mandamos. */
   deleteForAll: boolean;
-  /** Fijar mensajes en el chat de WhatsApp (si no, se fijan solo en Groups). */
+  /**
+   * Fijar mensajes en el chat de WhatsApp (si no, se fijan solo en Groups). WAHA siempre; Evolution con el parche 0016
+   * de infra/evolution (sin él responde 404 y el mensaje queda fijado solo acá).
+   */
   pin: boolean;
   /** Reenvío nativo (con la marca "Reenviado"); si no, se manda una copia. */
   forward: boolean;
@@ -77,29 +82,43 @@ export interface ProviderCaps {
   polls: boolean;
   /**
    * Votar desde la app en una encuesta del chat (sendPollVote). WAHA tiene POST /api/sendPollVote (los motores
-   * GOWS y WEBJS; NOWEB responde que no lo implementa); Evolution 2.3.7 no tiene endpoint para votar; la Cloud API
-   * no tiene encuestas. Sin esto se vota desde el teléfono.
+   * GOWS y WEBJS; NOWEB responde que no lo implementa); Evolution con el parche 0017 de infra/evolution (sin él
+   * responde 404 y la app vuelve a la nota de votar desde el teléfono); la Cloud API no tiene encuestas.
    */
   pollVote: boolean;
   /** Mandar tarjetas de contacto (vCard). */
   contacts: boolean;
+  /** Mandar eventos de WhatsApp (sendEvent). Evolution con el parche 0015 de infra/evolution; WAHA y la Cloud API no. */
+  events?: boolean;
+  /**
+   * Responder a un evento desde la app (Voy, Quizás, No voy; sendEventResponse). Evolution con el parche 0020 de
+   * infra/evolution (sin él responde 404 y la app deja la nota de responder desde el teléfono); WAHA y la Cloud API no.
+   */
+  eventRespond?: boolean;
+  /**
+   * Cambiar o cancelar un evento que mandó la línea (sendEventEdit). Evolution con el parche 0022 de infra/evolution
+   * (sin él responde 404 y la app avisa que se cambia desde el teléfono); WAHA y la Cloud API no.
+   */
+  eventEdit?: boolean;
   /** Pedirle al teléfono el historial de un chat (los mensajes que no llegaron). Evolution con los parches de infra/evolution. */
   fetchHistory?: boolean;
   /** "@all" en grupos: mencionar a todos los participantes (lib/wa-mention-all.ts). Evolution y WAHA; la Cloud API no tiene grupos. */
   mentionAll: boolean;
   /** Sacar la foto de un grupo (WAHA sí; Evolution solo la cambia). */
   pictureRemove?: boolean;
+  /** Vincular con un código de 8 caracteres en el teléfono en vez del QR (WhatsApp › Vincular con el número de teléfono). */
+  pairing?: boolean;
 }
 
 export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   // Cloud API: los mensajes no se editan ni se borran; las llamadas llegan por el webhook "calls" (Calling API).
   cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, pollVote: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
-  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true },
+  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true, pairing: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
-  evolution: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
-  managed: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
-  sample: { groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
-  fake: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true },
+  evolution: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true },
+  managed: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true },
+  sample: { events: true, groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
+  fake: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true, pairing: true },
 };
 
 export type ConnectStatus = 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -244,6 +263,8 @@ export type InboundEvent =
       status?: 'sent' | 'delivered' | 'read';
       /** Encuesta creada en WhatsApp. */
       poll?: { question: string; options: string[]; multi: boolean };
+      /** Evento de WhatsApp (eventMessage): el texto es su nombre (lib/wa-event.ts). */
+      waEvent?: WaEventInfo;
       forwarded?: boolean;
       /** Cuántas veces se reenvió (contextInfo.forwardingScore), si WhatsApp lo dijo. */
       forwardingScore?: number;
@@ -276,6 +297,12 @@ export type InboundEvent =
   | { type: 'contact'; chatId: string; name?: string; pictureUrl?: string; lid?: string; phone?: string; saved?: string }
   /** El chat se archivó o se sacó de archivados en WhatsApp (Evolution: CHATS_UPDATE / CHATS_UPSERT con `archived`). */
   | { type: 'archive'; chatId: string; archived: boolean }
+  /**
+   * El chat se marcó como leído o como no leído en el teléfono (Evolution: CHATS_UPDATE con `unreadCount` 0 o -1).
+   * Abrir un chat 1:1 en el teléfono no pasa por acá: llega como el estado `read` de un mensaje recibido
+   * (lib/wa-phone-read.ts).
+   */
+  | { type: 'read'; chatId: string; read: boolean }
   /** El contacto escribe, graba un audio, está en línea o se fue (Evolution: PRESENCE_UPDATE). */
   | { type: 'presence'; chatId: string; who: string; state: 'composing' | 'recording' | 'available' | 'unavailable' | 'paused' }
   | {
@@ -298,6 +325,11 @@ export type InboundEvent =
   | { type: 'edit'; chatId: string; providerMessageId: string; body: string; at?: string }
   /** Alguien borró un mensaje para todos. */
   | { type: 'revoke'; chatId: string; providerMessageId: string }
+  /**
+   * Alguien fijó o desfijó un mensaje en el chat de WhatsApp (desde el teléfono, otra persona del chat o el eco de uno
+   * de zerosoft): pinInChatMessage. `at`: cuándo, si el proveedor lo dice.
+   */
+  | { type: 'pin'; chatId: string; providerMessageId: string; pinned: boolean; at?: string; durationSec?: number }
   /**
    * WhatsApp entregó un mensaje que no se pudo descifrar (Evolution con el
    * parche 0002: MESSAGES_UPSERT con `zsUndecryptable`). Falta en el chat
@@ -334,6 +366,28 @@ export type InboundEvent =
       /** Opciones elegidas (nombres o índices); vacío = sacó su voto. */
       options: Array<string | number>;
     }
+  /**
+   * Respuesta a un evento de WhatsApp (Voy, Quizás, No voy), ya descifrada por el servidor (parche 0019 de
+   * infra/evolution). Los mismos campos de quién respondió que un voto (lib/wa-event-rsvps.ts).
+   */
+  | {
+      type: 'event_response';
+      chatId: string;
+      /** Id del mensaje del evento en el proveedor. */
+      eventProviderMessageId: string;
+      voterPhone: string;
+      voterName: string;
+      voterLid?: string;
+      fromMe?: boolean;
+      response: WaEventResponse;
+      /** Cuándo respondió (la hora de WhatsApp): una respuesta vieja (del historial) no pisa una más nueva. */
+      at?: string;
+    }
+  /**
+   * Un evento de WhatsApp cambiado o cancelado después de mandarlo, ya descifrado por el servidor (parche 0021 de
+   * infra/evolution): el evento nuevo entero (lib/wa-event-edit.ts). `at`: cuándo se cambió.
+   */
+  | { type: 'event_edit'; chatId: string; eventProviderMessageId: string; waEvent: WaEventInfo; at?: string }
   /**
    * Cambio de participantes de un grupo. `author`: quién lo hizo (teléfono, "<dígitos>@lid" o vacío si
    * WhatsApp no lo dice). Remove de uno mismo es "salió"; add sin autor, "se unió con el link".
@@ -382,6 +436,11 @@ export interface HistoryChat {
   archived?: boolean;
   /** Último mensaje (segundos). */
   lastAt: number;
+  /**
+   * El último mensaje del chat como lo trae la lista de chats del servidor (Evolution: lastMessage). Llega aunque el
+   * servidor no tenga guardado el resto del historial: con él la bandeja muestra la vista previa y la hora reales.
+   */
+  last?: Extract<InboundEvent, { type: 'message' }>;
 }
 
 export interface HistoryContact {
@@ -500,6 +559,17 @@ export interface GroupsProvider {
   /** Presencia propia en un chat (escribiendo, grabando) y suscribirse a la del otro (escribiendo, en línea). */
   sendPresence?(chatId: string, state: 'composing' | 'recording' | 'paused', ms: number): Promise<void>;
   readonly caps: ProviderCaps;
+  /**
+   * Cierra y vuelve a abrir el socket de WhatsApp de la sesión, sin desvincularla (Evolution: /instance/restart).
+   * Al reconectar, WhatsApp entrega lo que tenía retenido. Lo usa lib/wa-delivery-delay.ts con una línea que recibe
+   * en tandas.
+   */
+  restart?(): Promise<void>;
+  /**
+   * Mensajes que el gateway guardó entre dos horas (segundos Unix), del más viejo al más nuevo, hasta `limit`, como
+   * eventos en vivo. Para recuperar lo que no llegó por el webhook mientras una línea recibía con demora.
+   */
+  recentMessages?(fromSec: number, toSec: number, limit: number): Promise<InboundEvent[]>;
   /** Historial guardado en el gateway (solo Evolution y el QR administrado). */
   history?: HistorySource;
   /**
@@ -532,6 +602,12 @@ export interface GroupsProvider {
    */
   setWebhook?(webhookUrl: string, headers: Record<string, string>): Promise<void>;
   state(): Promise<ConnectState>;
+  /**
+   * Código para vincular desde el teléfono sin escanear el QR (WhatsApp › Dispositivos vinculados › Vincular con el
+   * número de teléfono). La sesión tiene que estar arrancada (connect). `phone`: el número de ese teléfono, con
+   * código de país. Solo si caps.pairing.
+   */
+  pairingCode?(phone: string): Promise<string>;
   disconnect(): Promise<void>;
   /** `mentions`: teléfonos mencionados con "@teléfono" en el texto (grupos). */
   /** `linkPreview: false`: sin vista previa del link (la persona la sacó en el composer). */
@@ -544,9 +620,24 @@ export interface GroupsProvider {
   sendPoll?(chatId: string, poll: { question: string; options: string[]; multi: boolean }): Promise<SendResult>;
   /**
    * Vota en una encuesta del chat como la cuenta (solo si caps.pollVote). `options`: los nombres elegidos; vacío
-   * saca el voto. El voto nuevo reemplaza al anterior, como en WhatsApp.
+   * saca el voto. El voto nuevo reemplaza al anterior, como en WhatsApp. `{ confirmed: true }`: ya salió y no va a
+   * volver un eco por el webhook (Evolution con el parche 0017), así que el voto deja de estar "mandándose".
    */
-  sendPollVote?(chatId: string, pollProviderMessageId: string, options: string[]): Promise<void>;
+  sendPollVote?(chatId: string, pollProviderMessageId: string, options: string[]): Promise<void | { confirmed: true }>;
+  /** Evento de WhatsApp (solo si caps.events): nombre, cuándo, dónde y descripción (lib/wa-event.ts). */
+  sendEvent?(chatId: string, event: WaEventInfo): Promise<SendResult>;
+  /**
+   * Responde a un evento del chat como la cuenta (solo si caps.eventRespond). La nueva reemplaza a la anterior, como en
+   * WhatsApp. `{ confirmed: true }`: ya salió y no vuelve un eco (Evolution con el parche 0020). ProviderError
+   * 'not_found': el servidor no tiene el evento (llegó antes de vincular la línea).
+   */
+  sendEventResponse?(chatId: string, eventProviderMessageId: string, response: WaEventResponse): Promise<void | { confirmed: true }>;
+  /**
+   * Cambia o cancela (`event.canceled`) un evento que mandó la cuenta (solo si caps.eventEdit): `event` es el evento
+   * nuevo entero (lib/wa-event.ts, editedEvent). Sale y no vuelve eco. ProviderError 'unsupported': el servidor no lo
+   * sabe hacer (Evolution sin el parche 0022); 'not_found': el servidor no tiene el evento o ya no se puede cambiar.
+   */
+  editEvent?(chatId: string, eventProviderMessageId: string, event: WaEventInfo): Promise<void>;
   /** Tarjeta de contacto (vCard) nativa de WhatsApp. */
   sendContact?(chatId: string, contacts: Array<{ name: string; phone: string }>): Promise<SendResult>;
   /**
@@ -584,8 +675,12 @@ export interface GroupsProvider {
   editMessage(chatId: string, providerMessageId: string, text: string): Promise<void>;
   /** Borra para todos un mensaje propio (caps.deleteForAll). */
   deleteMessage(chatId: string, providerMessageId: string): Promise<void>;
-  /** Fija o desfija un mensaje en WhatsApp (caps.pin). */
-  pinMessage(chatId: string, providerMessageId: string, pin: boolean): Promise<void>;
+  /**
+   * Fija o desfija un mensaje en WhatsApp (caps.pin). `key`: de quién es el mensaje (propio, o el teléfono o lid de
+   * quien lo mandó en un grupo), para el gateway que lo necesita si no lo tiene guardado (Evolution). Un gateway que
+   * no sabe fijar (Evolution sin el parche 0016) tira ProviderError('unsupported') y el mensaje queda fijado solo acá.
+   */
+  pinMessage(chatId: string, providerMessageId: string, pin: boolean, key?: PinKey): Promise<void>;
   /** Reenvío nativo a otro chat (caps.forward). */
   forwardMessage(toChatId: string, fromChatId: string, providerMessageId: string): Promise<SendResult>;
   /** Solo admins escriben, solo admins editan, mensajes temporales. */
@@ -614,6 +709,14 @@ export type ProviderErrorCode =
   /** La línea no puede mandar cambios de app-state (archivar): le falta la clave o su estado se rompió. Se vuelve a vincular. */
   | 'app_state_unavailable'
   | 'unreachable';
+
+/** De quién es el mensaje que se fija: propio, o en un grupo el teléfono (dígitos) o "<dígitos>@lid" de quien lo mandó. */
+export interface PinKey {
+  fromMe: boolean;
+  sender?: string;
+  /** Cuánto dura el pin en WhatsApp (segundos: 24 horas, 7 o 30 días). Sin él, 30 días. */
+  durationSec?: number;
+}
 
 export class ProviderError extends Error {
   constructor(

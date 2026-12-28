@@ -31,7 +31,7 @@ import { LEAD_STATUSES, LIFECYCLE_STAGES, SOURCES } from './crm-constants';
 import { defaultOptionValue, listOptionSets, matchOption, type OptionSets } from './crm-property-options';
 import { coerceCustom, normalizeImportValue, parseImportDate, workspacePeople, type Person } from './crm-import';
 import { createPipeline, listCustomFields, listPipelinesWithStages, mergeFillPatch, parseCustom } from './crm';
-import { emailFreeSql, findContactByEmail, sameContactEmail } from './crm-contact-email';
+import { dropAdditionalEmail, emailFreeSql, findContactByEmail, sameContactEmail } from './crm-contact-email';
 import {
   IMPORT_GROUPS,
   isFatalSourceError,
@@ -55,6 +55,7 @@ import {
 import { HUBSPOT_REQUIRED_SCOPES, HUBSPOT_SCOPES, createHubspotSource } from './crm-import-hubspot';
 import { createPipedriveSource } from './crm-import-pipedrive';
 import { cleanSourceTimeZone } from './crm-contact-props';
+import { COMPANY_PROP_LIMITS, cleanAnnualRevenue, cleanCompanyType } from './crm-company-props';
 import { fakeDatasetFromToken, fakeHubspotFetch, fakeImportAllowed, fakePipedriveFetch, isFakeToken } from './crm-import-fake';
 import {
   ensureMigrated,
@@ -148,8 +149,8 @@ interface Plan {
   defaultStage: { id: string; pipelineId: string } | null;
   owners: Record<string, string>;
   defaultOwnerId: string;
-  /** [empresa nuestra, id ajeno de la madre]: madres que todavía no se importaron. */
-  pendingParents: Array<[string, string]>;
+  /** [empresa nuestra, id ajeno de la madre, id ajeno de la empresa si este import la escribió]: madres que todavía no se importaron. */
+  pendingParents: Array<[string, string, string?]>;
   /** Owners ajenos sin persona en el workspace (id → email): sus registros esperan a que se unan. */
   pendingOwners?: Record<string, string>;
   overwriteLocal?: boolean;
@@ -405,7 +406,7 @@ export async function createImportPreview(
       label: f.label,
       type: f.type,
       existing:
-        ext.has(`${f.entity}:${f.key}`) || defs.some((d) => d.entity === f.entity && d.name === wantedFieldName(provider, f)),
+        ext.has(`${f.entity}:${f.key}`) || defs.some((d) => d.entity === f.entity && d.name === wantedFieldName(provider, f) && !d.calc),
     })),
     pipelines: pipelines.map((p) => ({
       id: p.id,
@@ -647,9 +648,10 @@ async function buildPlan(job: JobRow, source: CrmSource, options: ImportJobOptio
     const { defs, ext } = await existingFieldNames(userId, provider);
     for (const f of srcFields) {
       const extKey = `${f.entity}:${f.key}`;
-      let def = defs.find((d) => d.id === ext.get(extKey));
+      // Una propiedad calculada no recibe valores de afuera (el recálculo los pisaría): se crea otra.
+      let def = defs.find((d) => d.id === ext.get(extKey) && !d.calc);
       const wanted = wantedFieldName(provider, f);
-      def ??= defs.find((d) => d.entity === f.entity && d.name === wanted);
+      def ??= defs.find((d) => d.entity === f.entity && d.name === wanted && !d.calc);
       if (def) {
         // Select reusado: suma las opciones que falten.
         if ((def.type === 'select' || def.type === 'multiselect') && f.options.length) {
@@ -763,6 +765,7 @@ function customRaw(ctx: WriteCtx, entity: SrcField['entity'], raw: Record<string
         .filter(Boolean)
         .join(',');
     } else if (f.type === 'date' && /^\d{11,}$/.test(v)) v = new Date(Number(v)).toISOString().slice(0, 10);
+    else if (f.type === 'datetime' && /^\d{11,}$/.test(v)) v = new Date(Number(v)).toISOString();
     else if (f.type === 'user') continue;
     out[f.name] = v;
   }
@@ -839,6 +842,12 @@ async function writeCompany(ctx: WriteCtx, src: SrcCompany, extMap: Map<string, 
     ['website', src.website.slice(0, 300)],
     ['city', src.city.slice(0, 120)],
     ['country', src.country.slice(0, 120)],
+    ['annual_revenue', cleanAnnualRevenue(src.annualRevenue ?? null)],
+    ['company_type', cleanCompanyType(src.companyType ?? '') ?? ''],
+    ['street_address', (src.streetAddress ?? '').slice(0, COMPANY_PROP_LIMITS.street_address)],
+    ['state', (src.state ?? '').slice(0, COMPANY_PROP_LIMITS.state)],
+    ['postal_code', (src.postalCode ?? '').slice(0, COMPANY_PROP_LIMITS.postal_code)],
+    ['time_zone', cleanSourceTimeZone(src.timeZone ?? '') ?? ''],
     ['lifecycle_stage', lifecycle ?? ''],
     ['owner_id', ownerFor(ctx, src.ownerId)],
   ];
@@ -889,8 +898,12 @@ async function writeCompany(ctx: WriteCtx, src: SrcCompany, extMap: Map<string, 
   extMap.set(src.id, id);
   if (src.parentId) {
     const parent = extMap.get(src.parentId) ?? (await extLookup(db, userId, ctx.provider, 'company', [src.parentId])).get(src.parentId);
-    if (parent) await setParent(ctx, id, parent, src.id);
-    else ctx.plan.pendingParents.push([id, src.parentId]);
+    if (parent) {
+      await setParent(ctx, id, parent, src.id);
+      // Poner la empresa madre también es escritura del import: si no, con un
+      // segundo de diferencia la empresa quedaba "editada en zerosoft".
+      if (touch) await extSet(db, userId, ctx.provider, 'company', src.id, id);
+    } else ctx.plan.pendingParents.push(touch ? [id, src.parentId, src.id] : [id, src.parentId]);
   }
 }
 
@@ -956,6 +969,9 @@ async function writeContact(ctx: WriteCtx, src: SrcContact, extMap: Map<string, 
   } else if (existing) {
     const merged = { ...parseCustom(existing.custom), ...custom };
     await updateRow(db, 'crm_contacts', existing.id, [...nonEmpty(cols), ['custom', JSON.stringify(merged)]]);
+    // Si el email nuevo era uno adicional del contacto, deja de estar repetido en la lista.
+    const newPrimary = cols.find(([c]) => c === 'email')?.[1];
+    if (typeof newPrimary === 'string' && newPrimary) await dropAdditionalEmail(userId, existing.id, newPrimary, db);
     id = existing.id;
     ctx.counts.updated++;
   } else {
@@ -1141,6 +1157,7 @@ async function writeActivity(
     ['due_at', due],
     ['done', done],
     ['done_at', done ? at : null],
+    ['task_status', src.type === 'task' && !done ? (src.taskStatus ?? '') : ''],
     ['direction', src.direction],
     ['outcome', src.outcome.slice(0, 60)],
     ['duration_min', src.durationMin],
@@ -1301,10 +1318,13 @@ async function resolvePendingParents(job: JobRow, plan: Plan, errors: string[]):
   const db = getDb();
   const parents = await extLookup(db, job.user_id, job.provider, 'company', plan.pendingParents.map(([, p]) => p));
   const ctx = { db, userId: job.user_id, errors } as unknown as WriteCtx;
-  for (const [child, parentExt] of plan.pendingParents) {
+  for (const [child, parentExt, childExt] of plan.pendingParents) {
     const parent = parents.get(parentExt);
-    if (parent) await setParent(ctx, child, parent, parentExt);
-    else errors.push(`company ${parentExt}: parent company not found in the import, skipped`);
+    if (parent) {
+      await setParent(ctx, child, parent, parentExt);
+      // Misma razón que en writeCompany: la fecha del import queda después de esta escritura.
+      if (childExt) await extSet(db, job.user_id, job.provider, 'company', childExt, child);
+    } else errors.push(`company ${parentExt}: parent company not found in the import, skipped`);
   }
   plan.pendingParents = [];
 }

@@ -45,6 +45,8 @@ export interface CareersStrings {
   offerAccepted: string;
   offerDeclined: string;
   offerClosed: string;
+  offerValidUntil: string;
+  offerExpired: string;
   offerSignedAs: string;
   privacyTitle: string;
   privacyBody: string;
@@ -89,6 +91,7 @@ const en: CareersStrings = {
     name_mismatch: 'Type your full name exactly as it appears in the offer.',
     agree_required: 'Check the box to accept.',
     offer_closed: 'This offer was already answered or withdrawn.',
+    offer_expired: 'This offer has expired.',
     generic: 'Something went wrong. Try again.',
   },
   workplace: { onsite: 'On-site', hybrid: 'Hybrid', remote: 'Remote' },
@@ -110,6 +113,8 @@ const en: CareersStrings = {
   offerAccepted: 'You accepted the offer. Welcome aboard.',
   offerDeclined: 'You declined the offer. Thanks for letting us know.',
   offerClosed: 'This offer is closed.',
+  offerValidUntil: 'Valid until',
+  offerExpired: 'This offer expired on {date}. Contact the team if you still want to answer it.',
   offerSignedAs: 'Accepted by {name} on {date}.',
   privacyTitle: 'Delete my data',
   privacyBody: 'This deletes your applications, resume and every message we have from you at {company}. It cannot be undone.',
@@ -154,6 +159,7 @@ const es: CareersStrings = {
     name_mismatch: 'Escribí tu nombre completo tal como figura en la oferta.',
     agree_required: 'Marcá la casilla para aceptar.',
     offer_closed: 'Esta oferta ya fue respondida o retirada.',
+    offer_expired: 'Esta oferta venció.',
     generic: 'Algo salió mal. Probá de nuevo.',
   },
   workplace: { onsite: 'Presencial', hybrid: 'Híbrido', remote: 'Remoto' },
@@ -175,6 +181,8 @@ const es: CareersStrings = {
   offerAccepted: 'Aceptaste la oferta. Te damos la bienvenida.',
   offerDeclined: 'Rechazaste la oferta. Gracias por avisarnos.',
   offerClosed: 'Esta oferta está cerrada.',
+  offerValidUntil: 'Válida hasta',
+  offerExpired: 'Esta oferta venció el {date}. Escribile al equipo si todavía querés responderla.',
   offerSignedAs: 'Aceptada por {name} el {date}.',
   privacyTitle: 'Borrar mis datos',
   privacyBody: 'Esto borra tus postulaciones, tu CV y todos los mensajes que tenemos tuyos en {company}. No se puede deshacer.',
@@ -219,6 +227,7 @@ const pt: CareersStrings = {
     name_mismatch: 'Digite seu nome completo como aparece na oferta.',
     agree_required: 'Marque a caixa para aceitar.',
     offer_closed: 'Esta oferta já foi respondida ou retirada.',
+    offer_expired: 'Esta oferta expirou.',
     generic: 'Algo deu errado. Tente de novo.',
   },
   workplace: { onsite: 'Presencial', hybrid: 'Híbrido', remote: 'Remoto' },
@@ -240,6 +249,8 @@ const pt: CareersStrings = {
   offerAccepted: 'Você aceitou a oferta. Boas-vindas.',
   offerDeclined: 'Você recusou a oferta. Obrigado por avisar.',
   offerClosed: 'Esta oferta está encerrada.',
+  offerValidUntil: 'Válida até',
+  offerExpired: 'Esta oferta expirou em {date}. Fale com a equipe se ainda quiser respondê-la.',
   offerSignedAs: 'Aceita por {name} em {date}.',
   privacyTitle: 'Excluir meus dados',
   privacyBody: 'Isso exclui suas candidaturas, seu currículo e todas as mensagens que temos de você na {company}. Não dá para desfazer.',

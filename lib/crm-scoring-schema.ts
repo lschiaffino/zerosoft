@@ -7,6 +7,7 @@
  * ocurrencias en los últimos `days` días.
  */
 import { z } from 'zod';
+import { keepMissing, patchOf } from '@/lib/zod-patch';
 
 export const SCORE_PROPERTY_FIELDS = [
   'lifecycleStage',
@@ -97,10 +98,12 @@ export const thresholdsSchema = z
 
 export const scoreDefSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  thresholds: thresholdsSchema.optional(),
+  thresholds: keepMissing(thresholdsSchema),
   decayDays: z.number().int().min(1).max(730).nullable().optional(),
   decayPct: z.number().int().min(0).max(100).optional(),
 });
+/** PATCH de un score: renombrar, umbrales o decaimiento sin tocar lo que no viene. */
+export const scoreDefPatchSchema = patchOf(scoreDefSchema);
 export type ScoreDefInput = z.infer<typeof scoreDefSchema>;
 
 /** Umbrales válidos y ordenados de menor a mayor (sin labels repetidos). */

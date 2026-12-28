@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { RemoveIcon } from './RowTools';
@@ -8,17 +8,52 @@ import { RemoveIcon } from './RowTools';
 interface Stage {
   id: string;
   name: string;
-  kind: 'open' | 'qualified' | 'disqualified';
+  kind: string;
   position: number;
 }
 
-const KINDS = ['open', 'qualified', 'disqualified'] as const;
+const LEAD_KINDS = ['open', 'qualified', 'disqualified'] as const;
 
-/** Pipeline de leads: renombrar, tipo, orden, alta y baja de etapas (solo admins editan). */
-export default function LeadStagesEditor({ initial, canEdit }: { initial: Stage[]; canEdit: boolean }) {
+/**
+ * Pipeline de leads (o, con `endpoint` y `kinds`, el de tickets): renombrar,
+ * tipo, orden, alta y baja de etapas (solo admins editan).
+ */
+export default function LeadStagesEditor({
+  initial,
+  canEdit,
+  endpoint = '/api/crm/lead-stages',
+  kinds = LEAD_KINDS,
+  kindLabels = 'leads.stageKinds',
+  testId = 'lead-stages',
+  createExtra,
+  onChange,
+}: {
+  initial: Stage[];
+  canEdit: boolean;
+  /** Ruta de las etapas: /api/crm/lead-stages o /api/crm/ticket-stages. */
+  endpoint?: string;
+  /** Tipos de etapa y dónde están sus nombres en crm.json. */
+  kinds?: readonly string[];
+  kindLabels?: string;
+  testId?: string;
+  /** Lo que se suma al alta de una etapa (el pipeline de tickets al que va). */
+  createExtra?: Record<string, string>;
+  /** Avisa las etapas después de cada cambio (el editor de pipelines de tickets las guarda). */
+  onChange?: (stages: Stage[]) => void;
+}) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [stages, setStages] = useState(initial);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    onChangeRef.current?.(stages);
+  }, [stages]);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +80,7 @@ export default function LeadStagesEditor({ initial, canEdit }: { initial: Stage[
   }
 
   async function patch(id: string, body: Partial<Stage>) {
-    if (await call(`/api/crm/lead-stages/${id}`, 'PATCH', body)) {
+    if (await call(`${endpoint}/${id}`, 'PATCH', body)) {
       setStages((prev) => prev.map((s) => (s.id === id ? { ...s, ...body } : s)));
     }
   }
@@ -57,14 +92,14 @@ export default function LeadStagesEditor({ initial, canEdit }: { initial: Stage[
     [next[index], next[j]] = [next[j], next[index]];
     setStages(next);
     // Posiciones correlativas para las dos que cambiaron.
-    await call(`/api/crm/lead-stages/${next[index].id}`, 'PATCH', { position: index });
-    await call(`/api/crm/lead-stages/${next[j].id}`, 'PATCH', { position: j });
+    await call(`${endpoint}/${next[index].id}`, 'PATCH', { position: index });
+    await call(`${endpoint}/${next[j].id}`, 'PATCH', { position: j });
   }
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    const res = await call('/api/crm/lead-stages', 'POST', { name: name.trim() });
+    const res = await call(endpoint, 'POST', { ...createExtra, name: name.trim() });
     if (res) {
       const created = (await res.json()) as Stage;
       setStages((prev) => [...prev, created]);
@@ -73,11 +108,11 @@ export default function LeadStagesEditor({ initial, canEdit }: { initial: Stage[
   }
 
   async function remove(id: string) {
-    if (await call(`/api/crm/lead-stages/${id}`, 'DELETE')) setStages((prev) => prev.filter((s) => s.id !== id));
+    if (await call(`${endpoint}/${id}`, 'DELETE')) setStages((prev) => prev.filter((s) => s.id !== id));
   }
 
   return (
-    <div className="lead-stages" data-testid="lead-stages">
+    <div className="lead-stages" data-testid={testId}>
       <ol className="lead-stages-list">
         {stages.map((s, i) => (
           <li key={s.id} className="lead-stage-row">
@@ -101,11 +136,11 @@ export default function LeadStagesEditor({ initial, canEdit }: { initial: Stage[
               value={s.kind}
               aria-label={t('leads.stageKind')}
               disabled={!canEdit || busy}
-              onChange={(e) => void patch(s.id, { kind: e.target.value as Stage['kind'] })}
+              onChange={(e) => void patch(s.id, { kind: e.target.value })}
             >
-              {KINDS.map((k) => (
+              {kinds.map((k) => (
                 <option key={k} value={k}>
-                  {t(`leads.stageKinds.${k}`)}
+                  {t(`${kindLabels}.${k}` as 'leads.stageKinds.open')}
                 </option>
               ))}
             </select>

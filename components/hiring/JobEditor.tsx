@@ -28,7 +28,21 @@ function critId(label: string, i: number): string {
   );
 }
 
-export default function JobEditor({ detail, people, careersUrl, tab: initialTab, me = '' }: { detail: JobDetail; people: Person[]; careersUrl: string; tab: string; me?: string }) {
+export default function JobEditor({
+  detail,
+  people,
+  careersUrl,
+  tab: initialTab,
+  me = '',
+  canCreate = false,
+}: {
+  detail: JobDetail;
+  people: Person[];
+  careersUrl: string;
+  tab: string;
+  me?: string;
+  canCreate?: boolean;
+}) {
   const t = useTranslations('hiring');
   const router = useRouter();
   const errText = useErrorText();
@@ -47,6 +61,8 @@ export default function JobEditor({ detail, people, careersUrl, tab: initialTab,
   const [docsQ, setDocsQ] = useState('');
   const [docsHits, setDocsHits] = useState<Array<{ id: string; title: string }>>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [dupOpen, setDupOpen] = useState(false);
+  const [dupTitle, setDupTitle] = useState('');
 
   const [approval, setApproval] = useState(detail.approval ?? []);
   const [rejectNote, setRejectNote] = useState('');
@@ -170,6 +186,23 @@ export default function JobEditor({ detail, people, careersUrl, tab: initialTab,
     const res = await api(`/api/hiring/jobs/${job.id}`, { method: 'DELETE' });
     if (!res.ok) return push(errText(res.data.error), 'bad');
     router.push('/app/hiring/jobs');
+    router.refresh();
+  };
+
+  const openDuplicate = () => {
+    setDupTitle(t('jobEditor.duplicateCopyTitle', { title: job.title }).slice(0, 160));
+    setDupOpen(true);
+  };
+  const duplicate = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!dupTitle.trim()) return;
+    setBusy(true);
+    const res = await api<{ job: { id: string } }>(`/api/hiring/jobs/${job.id}/duplicate`, { method: 'POST', json: { title: dupTitle.trim() } });
+    setBusy(false);
+    if (!res.ok) return push(errText(res.data.error), 'bad');
+    setDupOpen(false);
+    push(t('jobEditor.duplicated'));
+    router.push(`/app/hiring/jobs/${res.data.job.id}/edit`);
     router.refresh();
   };
 
@@ -342,6 +375,11 @@ export default function JobEditor({ detail, people, careersUrl, tab: initialTab,
             <button type="button" className="btn btn-ghost" onClick={saveAsTemplate}>
               {t('jobEditor.saveTemplate')}
             </button>
+            {canCreate && (
+              <button type="button" className="btn btn-ghost" data-testid="hiring-duplicate-job" onClick={openDuplicate}>
+                {t('jobEditor.duplicate')}
+              </button>
+            )}
             {job.status === 'closed' && (
               <button type="button" className="btn btn-ghost" onClick={() => saveDetails(undefined, 'archived')}>
                 {t('jobEditor.archive')}
@@ -645,6 +683,26 @@ export default function JobEditor({ detail, people, careersUrl, tab: initialTab,
             </button>
             <button type="submit" className="btn btn-primary">
               {t('common.search')}
+            </button>
+          </div>
+        </form>
+      </HrDialog>
+
+      <HrDialog open={dupOpen} title={t('jobEditor.duplicateTitle')} onClose={() => setDupOpen(false)}>
+        <form onSubmit={duplicate} data-testid="hiring-duplicate-dialog">
+          <div className="ui-modal-body ui-fields">
+            <p className="ui-help">{t('jobEditor.duplicateBody')}</p>
+            <label className="ui-field">
+              <span className="label">{t('jobEditor.duplicateName')}</span>
+              <input className="input" name="duplicateTitle" required maxLength={160} autoFocus value={dupTitle} onChange={(e) => setDupTitle(e.target.value)} />
+            </label>
+          </div>
+          <div className="ui-modal-foot">
+            <button type="button" className="btn btn-ghost" onClick={() => setDupOpen(false)}>
+              {t('common.cancel')}
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={busy || !dupTitle.trim()} data-testid="hiring-duplicate-confirm">
+              {t('jobEditor.duplicate')}
             </button>
           </div>
         </form>

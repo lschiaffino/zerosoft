@@ -5,11 +5,13 @@ import { customFieldCreateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, unauthorized } from '@/lib/crm-http';
 import { getObject } from '@/lib/crm-objects';
 import { fieldAccessFor, sessionFieldViewer, visibleFieldDefinitions } from '@/lib/crm-field-perms';
+import { prepareCalcField } from '@/lib/crm-calc';
+import { auditEntity, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const ENTITIES = ['contacts', 'companies', 'deals', 'leads'] as const;
+const ENTITIES = ['contacts', 'companies', 'deals', 'leads', 'tickets'] as const;
 
 /** ¿La entidad existe en el workspace? (las fijas siempre; `obj:<id>` si el objeto es suyo). */
 async function entityExists(workspaceId: string, entity: string): Promise<boolean> {
@@ -46,7 +48,17 @@ export async function POST(req: NextRequest) {
   if (!(await entityExists(user.id, parsed.data.entity))) return crmError(400, 'invalid_input');
   // Valor único: regla de todo el workspace (y su error dice si hay duplicados): solo owner/admin.
   if (parsed.data.isUnique && !isWorkspaceAdmin(user)) return crmError(403, 'forbidden');
-  const field = await catchRef(createCustomField(user.id, parsed.data));
+  const { calc: spec, format, currency, ...data } = parsed.data;
+  let input: Parameters<typeof createCustomField>[1] = data;
+  if (spec !== undefined) {
+    // Propiedad de cálculo o rollup: configuración de todo el workspace, solo owner/admin.
+    if (!isWorkspaceAdmin(user)) return crmError(403, 'forbidden');
+    const prepared = await catchRef(prepareCalcField(user.id, { entity: data.entity, name: data.name, spec, format, currency }));
+    if (prepared instanceof CrmRefError) return crmError(400, prepared.code);
+    input = { ...data, ...prepared, isUnique: false };
+  }
+  const field = await catchRef(createCustomField(user.id, input));
   if (field instanceof CrmRefError) return crmError(400, field.code);
+  await logCrmAudit(user, 'settings.property_created', { entity: auditEntity(parsed.data.entity), target: field.label, headers: req.headers });
   return NextResponse.json(field, { status: 201 });
 }

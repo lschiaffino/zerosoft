@@ -177,13 +177,14 @@ test('Inbox: un video muestra su primer cuadro con su proporción y se reproduce
   const res = await request.post(`/api/inbox/webhook/${acc.id}/${acc.webhook_secret}`, { data: { events: events('inbox', phone, name) } });
   expect(res.ok(), await res.text()).toBe(true);
   const [th] = await sql('SELECT id FROM inbox_threads WHERE account_id = ? AND external_id = ?', [String(acc.id), `${phone}@s.whatsapp.net`]);
+  // El hilo por su rol (no por clase): una copia oculta del HTML en streaming no cuenta (ver el test de Lines).
+  const thread = page.getByRole('region', { name, exact: true });
   const open = async () => {
     // Volver a la misma URL puede cortarse (ERR_ABORTED) si la app la reemplaza al cargar: se espera el chat igual.
     await page.goto(`/en/app/inbox?t=${String(th.id)}`, { waitUntil: 'domcontentloaded' }).catch(() => page.goto(`/en/app/inbox?t=${String(th.id)}`, { waitUntil: 'domcontentloaded' }));
-    await expect(page.locator('.ib-wa-thread').getByRole('heading', { level: 2, name })).toBeVisible({ timeout: 30_000 });
+    await expect(thread.getByRole('heading', { level: 2, name })).toBeVisible({ timeout: 30_000 });
   };
   await open();
-  const thread = page.locator('.ib-wa-thread');
   const a = await checkAll(page, thread, 1280);
   await checkPlays(page, a);
   await sizesAndThemes(page, context, request, baseURL!, thread, 'inbox', open);
@@ -214,12 +215,14 @@ test('Lines: un video muestra su primer cuadro con su proporción y se reproduce
         return chatId;
       })
       .not.toBe('');
+    // El hilo por su rol: recién cargada la página, React puede tener todavía una copia oculta del chat (el HTML que
+    // llegó en streaming, en un <div hidden> hasta que se revela); un selector CSS la cuenta y choca en modo estricto.
+    const thread = page.getByRole('region', { name, exact: true });
     const open = async () => {
       await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'domcontentloaded' });
-      await expect(page.locator('.wa-thread .gr-msg', { hasText: 'Así quedó el pasillo' })).toBeVisible({ timeout: 30_000 });
+      await expect(thread.locator('.gr-msg', { hasText: 'Así quedó el pasillo' })).toBeVisible({ timeout: 30_000 });
     };
     await open();
-    const thread = page.locator('.wa-thread');
     const a = await checkAll(page, thread, 1280);
     await checkPlays(page, a);
     await sizesAndThemes(page, context, request, baseURL!, thread, 'lines', open);

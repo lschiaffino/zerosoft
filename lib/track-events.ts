@@ -1,10 +1,12 @@
 /**
  * Track — reparte cada cambio de issues, comentarios y proyectos a:
- *   1. el audit log (lib/track-audit),
+ *   1. el audit log (lib/track-audit): issues, comentarios (también
+ *      ediciones y borrados), relaciones entre issues y proyectos,
  *   2. los webhooks salientes (issue.created desde fuera de la app,
  *      issue.deleted, comment.created, project.*; issue.updated y
  *      issue.status_changed ya los emite updateIssue),
- *   3. Slack (avisos por canal e hilos sincronizados), los tickets de
+ *   3. Slack (avisos por canal e hilos sincronizados), Microsoft Teams
+ *      (avisos por canal, lib/track-msteams), los tickets de
  *      soporte vinculados (Sentry, Zendesk, Intercom) y la sincronización con
  *      Linear (lib/track-linear-sync), por la cola con reintentos de
  *      lib/track-integrations.
@@ -14,7 +16,7 @@
  * y nunca lanza.
  */
 import { after } from 'next/server';
-import type { TrackProjectRow } from './db';
+import { getDb, type TrackProjectRow } from './db';
 import type { TrackIssueWithStatus } from './track-data';
 import { currentTrackVia, currentTrackViewer, trackEventAudience, type TrackVia } from './track-access';
 import { recordAudit } from './track-audit';
@@ -31,8 +33,18 @@ export type TrackEventInput =
       /** Cambio automático (hoy GitHub): pisa el camino del request. */
       via?: TrackVia;
     }
-  | { type: 'issue.deleted'; issue: TrackIssueWithStatus; actorId?: string | null; count: number }
+  | { type: 'issue.deleted'; issue: TrackIssueWithStatus; actorId?: string | null; count: number; /** El issue y sus sub-issues borrados. */ ids?: string[] }
   | { type: 'comment.created'; issueId: string; commentId: string; actorId: string; body: string }
+  /** El autor editó el texto de un comentario: audit log y sincronización con Linear. */
+  | { type: 'comment.updated'; issueId: string; commentId: string; actorId: string }
+  /** Un comentario borrado (con sus respuestas, `commentIds`): audit log y sincronización con Linear. */
+  | { type: 'comment.deleted'; issueId: string; projectId: string; commentIds: string[]; actorId: string }
+  /** Una relación entre issues creada o borrada: audit log y sincronización con Linear. */
+  | { type: 'relation.created'; issueId: string; relationId: string; actorId: string }
+  | { type: 'relation.deleted'; issueId: string; relatedIssueId: string; relationType: string; relationId: string; actorId: string }
+  /** Un link (track_external_refs) agregado o quitado desde el panel del issue: hoy solo lo usa la sincronización con Linear. */
+  | { type: 'link.added'; issueId: string; refId: string; actorId: string }
+  | { type: 'link.removed'; issueId: string; refId: string; externalId: string; actorId: string }
   | { type: 'project.created' | 'project.updated' | 'project.deleted'; project: TrackProjectRow; actorId?: string | null; changes?: string[] };
 
 export interface TrackEventContext {
@@ -106,7 +118,11 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
       entityId: e.project.id,
       entityLabel: e.project.name,
       projectId: e.type === 'project.deleted' ? null : e.project.id,
-      data: e.changes?.length ? { changes: e.changes } : {},
+      data: {
+        ...(e.changes?.length ? { changes: e.changes } : {}),
+        // Un team privado borrado: el audit log no muestra sus filas a quien no las hizo (lib/track-audit).
+        ...(e.type === 'project.deleted' && e.project.visibility === 'private' ? { private: true } : {}),
+      },
     });
     if (e.project.owner_id) {
       await emitWebhook(e.project.owner_id, e.type, { project: toApiProject(e.project), changes: e.changes ?? [] }, trackEventAudience(e.project));
@@ -134,6 +150,110 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
         issue: { id: event.issue.id, identifier: event.issue.identifier, title: event.issue.title },
         project: { id: project.id, name: project.name },
       }, trackEventAudience(project));
+    }
+    // Linear: los que tenían par van a su papelera.
+    try {
+      const { linearOnTrackDelete } = await import('./track-linear-sync');
+      if ((await linearOnTrackDelete(ws, event.ids?.length ? event.ids : [event.issue.id], ctx)) > 0) await drainNewOutbox(ws);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] linear delete', err instanceof Error ? err.name : 'error');
+    }
+    return;
+  }
+
+  if (event.type === 'relation.created' || event.type === 'relation.deleted') {
+    const from = await getIssue(event.issueId);
+    const fromProject = from ? await getProject(from.project_id) : null;
+    if (!from || !fromProject) return;
+    // El otro issue y el tipo: al crear se leen de la fila; al borrar vienen en el evento.
+    const rel =
+      event.type === 'relation.created'
+        ? ((await getDb()
+            .prepare('SELECT related_issue_id, type FROM track_issue_relations WHERE id = ?')
+            .get(event.relationId)) as { related_issue_id: string; type: string } | undefined)
+        : { related_issue_id: event.relatedIssueId, type: event.relationType };
+    const other = rel ? await getIssue(rel.related_issue_id) : null;
+    await recordAudit({
+      workspaceId: workspaceOf(fromProject),
+      actorId: event.actorId ?? viewer,
+      via: ctx.via,
+      action: event.type,
+      entityType: 'issue',
+      entityId: from.id,
+      entityLabel: `${from.identifier} ${from.title}`,
+      projectId: fromProject.id,
+      data: rel ? { relation: rel.type, related: other ? other.identifier : rel.related_issue_id } : {},
+    });
+    try {
+      const { linearOnRelationEvent } = await import('./track-linear-sync');
+      if ((await linearOnRelationEvent(workspaceOf(fromProject), event, ctx)) > 0) await drainNewOutbox(workspaceOf(fromProject));
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] linear relation', err instanceof Error ? err.name : 'error');
+    }
+    return;
+  }
+
+  if (event.type === 'link.added' || event.type === 'link.removed') {
+    const linked = await getIssue(event.issueId);
+    const linkedProject = linked ? await getProject(linked.project_id) : null;
+    if (!linkedProject) return;
+    try {
+      const { linearOnLinkEvent } = await import('./track-linear-sync');
+      if ((await linearOnLinkEvent(workspaceOf(linkedProject), event, ctx)) > 0) await drainNewOutbox(workspaceOf(linkedProject));
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] linear link', err instanceof Error ? err.name : 'error');
+    }
+    return;
+  }
+
+  if (event.type === 'comment.deleted') {
+    const project = await getProject(event.projectId);
+    if (!project) return;
+    const onIssue = await getIssue(event.issueId);
+    await recordAudit({
+      workspaceId: workspaceOf(project),
+      actorId: event.actorId ?? viewer,
+      via: ctx.via,
+      action: 'comment.deleted',
+      entityType: 'comment',
+      entityId: event.commentIds[0] ?? null,
+      entityLabel: onIssue ? `${onIssue.identifier} ${onIssue.title}` : null,
+      projectId: project.id,
+      data: event.commentIds.length > 1 ? { withReplies: event.commentIds.length - 1 } : {},
+    });
+    try {
+      const { linearOnCommentDelete } = await import('./track-linear-sync');
+      if ((await linearOnCommentDelete(workspaceOf(project), event.issueId, event.commentIds, ctx)) > 0) await drainNewOutbox(workspaceOf(project));
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] linear comment delete', err instanceof Error ? err.name : 'error');
+    }
+    return;
+  }
+
+  if (event.type === 'comment.updated') {
+    const edited = await getIssue(event.issueId);
+    const editedProject = edited ? await getProject(edited.project_id) : null;
+    if (!edited || !editedProject) return;
+    await recordAudit({
+      workspaceId: workspaceOf(editedProject),
+      actorId: event.actorId ?? viewer,
+      via: ctx.via,
+      action: 'comment.updated',
+      entityType: 'comment',
+      entityId: event.commentId,
+      entityLabel: `${edited.identifier} ${edited.title}`,
+      projectId: editedProject.id,
+    });
+    try {
+      const { linearOnTrackEvent } = await import('./track-linear-sync');
+      if ((await linearOnTrackEvent(workspaceOf(editedProject), event, ctx, edited)) > 0) await drainNewOutbox(workspaceOf(editedProject));
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] linear comment edit', err instanceof Error ? err.name : 'error');
     }
     return;
   }
@@ -214,6 +334,26 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
     }
   }
 
+  // Vistas suscriptas (como Linear): aviso en la bandeja cuando el issue entra a la vista.
+  if (event.type === 'issue.created' || event.type === 'issue.updated') {
+    try {
+      const { notifyViewSubscribers } = await import('./track-view-subscriptions');
+      const actorId = event.actorId ?? viewer;
+      const { getUserById } = await import('./db');
+      const actor = actorId ? await getUserById(actorId) : undefined;
+      await notifyViewSubscribers({
+        issue,
+        before: event.type === 'issue.updated' ? event.before : null,
+        project,
+        actorId,
+        actorName: actor ? actor.name || actor.email : null,
+      });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] view subscriptions', err instanceof Error ? err.name : 'error');
+    }
+  }
+
   // Slack y soporte: encolan llamadas (con reintentos) y se intentan ya.
   let queued = 0;
   try {
@@ -223,12 +363,40 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
     // eslint-disable-next-line no-console
     console.error('[track-events] slack', err);
   }
+  // Microsoft Teams: avisos a los canales (webhooks entrantes) del team.
+  try {
+    const { msteamsOnTrackEvent } = await import('./track-msteams');
+    queued += await msteamsOnTrackEvent(ws, event, ctx, issue, project);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('[track-events] msteams', err instanceof Error ? err.name : 'error');
+  }
+  // Vistas que publican en un canal de Slack (como Linear): solo issues de teams abiertos a todo el workspace.
+  if (event.type === 'issue.created' || event.type === 'issue.updated') {
+    try {
+      const { postViewChannels } = await import('./track-view-slack-channels');
+      queued += await postViewChannels({ issue, before: event.type === 'issue.updated' ? event.before : null, project });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] view channels', err instanceof Error ? err.name : 'error');
+    }
+  }
   try {
     const { supportOnTrackEvent } = await import('./track-support');
     queued += await supportOnTrackEvent(ws, event, ctx, issue);
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error('[track-events] support', err);
+  }
+  // Entrada por email: al completar o cancelar el issue, la respuesta automática a quien lo pidió (si corresponde).
+  if (event.type === 'issue.updated' && event.before.status_id !== event.after.status_id) {
+    try {
+      const { autoReplyOnStatusChange } = await import('./track-email-reply');
+      await autoReplyOnStatusChange(issue.id, event.before.status_category, event.after.status_category);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] email auto reply', err instanceof Error ? err.name : 'error');
+    }
   }
   // Linear (sincronización en vivo): lo que no vino de Linear se encola para mandarlo.
   try {

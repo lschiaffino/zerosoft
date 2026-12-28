@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import LocalText from '@/components/ui/LocalText';
-import { OUTBOUND_OBJECT_NAMES, emptyOutboundCounts, type OutboundObjectName, type OutboundView } from '@/lib/crm-hubspot-sync/outbound-types';
+import { OUTBOUND_COUNT_NAMES, emptyOutboundCounts, type OutboundCountName, type OutboundView } from '@/lib/crm-hubspot-sync/outbound-types';
 
 /**
  * CRM › Ajustes › Integraciones › Sync con HubSpot: la escritura del CRM en
@@ -149,9 +149,9 @@ export default function HubspotOutboundSync({ locale }: { locale: string }) {
   const nf = new Intl.NumberFormat(locale);
   const fieldLabel = (f: string) => (f.startsWith('custom.') ? f.slice(7) : tf.has(f) ? tf(f) : f);
   const preview = view.preview;
-  const previewTotal = preview ? OUTBOUND_OBJECT_NAMES.reduce((n, o) => n + (preview.objects[o]?.records ?? 0) + (preview.objects[o]?.create ?? 0), 0) : 0;
+  const previewTotal = preview ? OUTBOUND_COUNT_NAMES.reduce((n, o) => n + (preview.objects[o]?.records ?? 0) + (preview.objects[o]?.create ?? 0), 0) : 0;
   const failure = view.failure && t.has(`failures.${view.failure}`) ? t(`failures.${view.failure}`) : t('failures.provider_error');
-  const objectsOn = OUTBOUND_OBJECT_NAMES.filter((o) => view.objects[o]);
+  const objectsOn = OUTBOUND_COUNT_NAMES.filter((o) => view.objects[o]);
 
   return (
     <div role="group" className="hsync-card" data-testid="hubspot-sync-outbound" data-state={view.state} aria-label={t('title')}>
@@ -212,7 +212,7 @@ export default function HubspotOutboundSync({ locale }: { locale: string }) {
               </tr>
             </thead>
             <tbody>
-              {OUTBOUND_OBJECT_NAMES.map((o) => {
+              {OUTBOUND_COUNT_NAMES.map((o) => {
                 const counts = view.counts[o] ?? emptyOutboundCounts();
                 return (
                   <tr key={o}>
@@ -259,7 +259,7 @@ export default function HubspotOutboundSync({ locale }: { locale: string }) {
             </p>
           ) : (
             <ul className="hsync-list">
-              {OUTBOUND_OBJECT_NAMES.filter((o) => preview.objects[o]).map((o) => {
+              {OUTBOUND_COUNT_NAMES.filter((o) => preview.objects[o]).map((o) => {
                 const p = preview.objects[o]!;
                 const fields = Object.entries(p.fields).sort((a, b) => b[1] - a[1]);
                 return (
@@ -348,7 +348,7 @@ export default function HubspotOutboundSync({ locale }: { locale: string }) {
               <li key={`${e.at}:${e.code}:${i}`}>
                 <LocalText>{formatDate(e.at, locale)}</LocalText>
                 {' · '}
-                {e.object && t.has(`objects.${e.object}`) ? `${t(`objects.${e.object as OutboundObjectName}`)} · ` : ''}
+                {e.object && t.has(`objects.${e.object}`) ? `${t(`objects.${e.object as OutboundCountName}`)} · ` : ''}
                 {t.has(`codes.${e.code}`) ? t(`codes.${e.code}`) : t('codes.other')}
                 {e.count > 1 ? ` (${nf.format(e.count)})` : ''}
               </li>
@@ -359,7 +359,7 @@ export default function HubspotOutboundSync({ locale }: { locale: string }) {
       <details className="hsync-bucket" data-testid="hubspot-sync-outbound-rules">
         <summary>{t('rules.title')}</summary>
         <ul className="hsync-list">
-          {(['what', 'conflict', 'echo', 'create', 'associations', 'deletes', 'pause'] as const).map((k) => (
+          {(['what', 'conflict', 'echo', 'create', 'associations', 'tasks', 'deletes', 'pause'] as const).map((k) => (
             <li key={k}>{t(`rules.${k}`)}</li>
           ))}
         </ul>

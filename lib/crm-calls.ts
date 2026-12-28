@@ -14,8 +14,43 @@
  * muestran tal cual.
  */
 
-export const CALL_CHANNELS = ['', 'whatsapp'] as const;
+import { formatPhone } from '@/components/inbox/wa/util';
+
+/**
+ * Canal de un toque registrado como `call`: '' = llamada de teléfono, y los otros canales que HubSpot deja
+ * registrar a mano (WhatsApp, SMS, mensaje de LinkedIn y correo postal). 'browser' (llamadas desde el
+ * navegador, lib/voice) lo pone el server y no se elige.
+ */
+export const CALL_CHANNELS = ['', 'whatsapp', 'sms', 'linkedin', 'postal'] as const;
 export type CallChannel = (typeof CALL_CHANNELS)[number];
+
+/** Resultados de un SMS o un mensaje de LinkedIn (claves de los de WhatsApp, que la UI ya traduce). */
+const SMS_OUTCOMES = ['replied', 'delivered'] as const;
+const LINKEDIN_OUTCOMES = ['replied', 'read_no_reply', 'delivered'] as const;
+
+/**
+ * Resultados que ofrece el composer del timeline para ese canal: los de siempre de llamadas o de WhatsApp,
+ * un subconjunto para SMS y LinkedIn, y ninguno para el correo postal.
+ */
+export function channelOutcomes(channel: string): readonly string[] {
+  if (channel === 'whatsapp') return DEFAULT_WHATSAPP_OUTCOMES;
+  if (channel === 'sms') return SMS_OUTCOMES;
+  if (channel === 'linkedin') return LINKEDIN_OUTCOMES;
+  if (channel === 'postal') return [];
+  return DEFAULT_CALL_OUTCOMES;
+}
+
+/** Solo una llamada (de teléfono o del navegador) tiene duración. */
+export function channelHasDuration(channel: string): boolean {
+  return channel === '' || channel === 'browser';
+}
+
+/** Ícono del toque en el timeline (components/crm/CrmIcon.tsx). */
+export function channelIcon(channel: string): 'phone' | 'message' | 'mail' {
+  if (channel === 'whatsapp' || channel === 'sms' || channel === 'linkedin') return 'message';
+  if (channel === 'postal') return 'mail';
+  return 'phone';
+}
 
 export const DEFAULT_CALL_OUTCOMES = ['connected', 'left_voicemail', 'no_answer', 'busy', 'wrong_number'] as const;
 export type DefaultCallOutcome = (typeof DEFAULT_CALL_OUTCOMES)[number];
@@ -120,8 +155,10 @@ function formatArgentina(d: string): string {
  * Teléfono para leer, en todos lados la misma función. Lo internacional (con
  * +, aunque venga con espacios o guiones) se agrupa por país: Norteamérica
  * +1 415 555 0132, Argentina +54 9 11 5555-0100, Brasil +55 11 91234-5678,
- * México +52 55 1234 5678 y el resto código de país y grupos de a 4 desde el
- * final. Un número local sin + queda como lo escribió la persona.
+ * México +52 55 1234 5678, Chile, Colombia, Uruguay, España y Reino Unido
+ * como en Lines e Inbox; otro país con los grupos que escribió la persona o,
+ * si vino todo junto, código de país y grupos de a 4 desde el final. Un número
+ * local sin + queda como lo escribió la persona.
  */
 export function formatPhoneDisplay(phone: string | null | undefined): string {
   const raw = (phone ?? '').trim();
@@ -143,7 +180,12 @@ export function formatPhoneDisplay(phone: string | null | undefined): string {
     const sub = n.slice(areaLen);
     return `+52 ${n.slice(0, areaLen)} ${sub.slice(0, -4)} ${sub.slice(-4)}`;
   }
-  const cc = d.startsWith('7') ? '7' : TWO_DIGIT_CC.has(d.slice(0, 2)) ? d.slice(0, 2) : d.slice(0, 3);
+  // Chile, Colombia, Uruguay, España y Reino Unido: igual que en Lines e Inbox.
+  const wa = formatPhone(d);
+  if (wa !== `+${d}`) return wa;
+  // Otro país escrito con sus grupos (código y al menos dos más): queda como lo escribió la persona.
+  if ((raw.match(/\d+/g) ?? []).length >= 3) return raw.replace(/\s+/g, ' ');
+  const cc = /^[17]/.test(d) ? d[0] : TWO_DIGIT_CC.has(d.slice(0, 2)) ? d.slice(0, 2) : d.slice(0, 3);
   let rest = d.slice(cc.length);
   const groups: string[] = [];
   while (rest.length > 4) {

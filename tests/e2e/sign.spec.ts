@@ -256,3 +256,64 @@ test('Sign: la firma pública se ve bien a 390px', async ({ request, browser, ba
   expect(scroll).toBeLessThanOrEqual(inner + 1);
   await ctx.close();
 });
+
+test('Sign: a 390px en modo oscuro la fecha entra en su campo y la casilla se ve en claro', async ({ request, browser, baseURL }) => {
+  const s = { name: 'Elena Campos', email: `elena-${uid()}@example.com` };
+  const created = (await (await request.post('/api/sign/envelopes', { data: { title: `Fields ${uid()}` } })).json()) as { envelope: { id: string } };
+  const id = created.envelope.id;
+  expect((await request.post(`/api/sign/envelopes/${id}/document`, { multipart: { file: { name: 'doc.pdf', mimeType: 'application/pdf', buffer: await pdf(1) } } })).ok()).toBe(true);
+  expect((await request.patch(`/api/sign/envelopes/${id}`, { data: { otpRequired: false } })).ok()).toBe(true);
+  const rec = (await (await request.put(`/api/sign/envelopes/${id}/recipients`, { data: { recipients: [{ role: 'signer', ...s, routingOrder: 1 }] } })).json()) as {
+    envelope: { recipients: Array<{ id: string }> };
+  };
+  const rid = rec.envelope.recipients[0].id;
+  // Campos angostos: con la letra fija de antes, la fecha larga se cortaba en un teléfono.
+  const fields = [
+    { recipientId: rid, kind: 'signature', page: 1, x: 0.1, y: 0.6, w: 0.3, h: 0.06 },
+    { recipientId: rid, kind: 'date', page: 1, x: 0.55, y: 0.75, w: 0.15, h: 0.035 },
+    { recipientId: rid, kind: 'checkbox', page: 1, x: 0.1, y: 0.75, w: 0.04, h: 0.03 },
+  ];
+  expect((await request.put(`/api/sign/envelopes/${id}/fields`, { data: { fields } })).ok()).toBe(true);
+  expect((await request.post(`/api/sign/envelopes/${id}/actions`, { data: { action: 'send' } })).ok()).toBe(true);
+  const link = await waitMail(s.email, LINK);
+
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'zs_theme', value: 'dark', url: baseURL! }]);
+  const p = await ctx.newPage();
+  await p.goto(`/es${link}`, { waitUntil: 'networkidle' });
+  const date = p.getByTestId('sign-auto-date');
+  await expect(date).toBeVisible();
+  const fits = await date.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  expect(fits).toBe(true);
+  // La página del PDF es papel blanco: la casilla no toma los colores del modo oscuro.
+  const box = p.locator('.sg-pdf-page').getByRole('checkbox');
+  await expect(box).toBeVisible();
+  expect(await box.evaluate((el) => getComputedStyle(el).colorScheme)).toBe('light');
+  await ctx.close();
+});
+
+test('Sign: las tarjetas del detalle del sobre tienen margen interior (1280 y 390)', async ({ request, browser, baseURL }) => {
+  const s = { name: 'Elena Margen', email: `elena-${uid()}@example.com` };
+  const id = await apiEnvelope(request, { otp: false, order: 'sequential', signers: [s] });
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    const ctx = await browser.newContext({ baseURL, viewport });
+    const p = await ctx.newPage();
+    await p.goto(`/en/app/sign/envelopes/${id}`, { waitUntil: 'networkidle' });
+    const regions = p.locator('main').getByRole('region');
+    await expect(regions.first()).toBeVisible();
+    const count = await regions.count();
+    expect(count).toBeGreaterThanOrEqual(3);
+    for (let i = 0; i < count; i++) {
+      const region = regions.nth(i);
+      const heading = region.getByRole('heading').first();
+      if (!(await heading.count())) continue;
+      const [r, h] = await Promise.all([region.boundingBox(), heading.boundingBox()]);
+      // Antes el título tocaba el borde de la tarjeta (0 px): .ui-section sin .ui-section-body no tiene padding.
+      expect(h!.x - r!.x, `region ${i} a ${viewport.width}px`).toBeGreaterThanOrEqual(12);
+      expect(h!.y - r!.y, `region ${i} a ${viewport.width}px`).toBeGreaterThanOrEqual(12);
+    }
+    const { scroll, inner } = await p.evaluate(() => ({ scroll: document.scrollingElement!.scrollWidth, inner: window.innerWidth }));
+    expect(scroll).toBeLessThanOrEqual(inner + 1);
+    await ctx.close();
+  }
+});

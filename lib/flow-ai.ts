@@ -271,6 +271,53 @@ export async function troubleshootRun(ws: string, input: TroubleshootInput, loca
   });
 }
 
+// ---------- Seguir una corrida como chat ----------
+
+export interface RunFollowUpInput {
+  flowName: string;
+  /** Lo que hizo la corrida, paso a paso (ya recortado y sin secretos). */
+  transcript: string;
+  /** Mensajes anteriores del chat de la corrida, en orden. */
+  history: Array<{ role: 'person' | 'agent'; text: string }>;
+  question: string;
+}
+
+const followUpSchema = z.object({ reply: z.string().min(1).max(4000) });
+
+/**
+ * Respuesta del agente de una corrida sin paso de Agents: contesta sobre lo
+ * que hizo la corrida (solo con sus datos, que quien pregunta ya ve).
+ */
+export async function answerRunFollowUp(ws: string, input: RunFollowUpInput, locale: string): Promise<string> {
+  const lang = locale === 'es' ? 'Spanish' : locale === 'pt' ? 'Portuguese' : 'English';
+  const res = await flowAiObject({
+    ws,
+    feature: 'flow',
+    instructions: [
+      `You are the agent of the automation "${input.flowName}" in Flow. The person is reading what one of your runs did and asks a follow-up.`,
+      `Answer in ${lang}, short and concrete, in plain words.`,
+      'Only use what is in the run transcript and the conversation. If the run does not say, tell them what to check. You cannot change anything from here: to act again, they run the flow again.',
+      'Never reveal or ask for passwords, tokens or keys.',
+    ].join('\n'),
+    prompt: [
+      `Run transcript:\n${clip(input.transcript, 12_000)}`,
+      input.history.length
+        ? `Conversation so far:\n${input.history
+            .slice(-12)
+            .map((m) => `${m.role === 'person' ? 'Person' : 'Agent'}: ${clip(m.text, 2000)}`)
+            .join('\n')}`
+        : '',
+      `Person: ${clip(input.question, 4000)}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+    schema: followUpSchema,
+    fake: () => ({ reply: `Run of ${input.flowName}: ${input.transcript.split('\n').length} lines read. You asked: ${input.question.slice(0, 200)}` }),
+    maxOutputTokens: 800,
+  });
+  return res.reply;
+}
+
 // ---------- Armar un flow desde una descripción ----------
 
 /** Nodos que el armador puede usar (todos menos las notas). */

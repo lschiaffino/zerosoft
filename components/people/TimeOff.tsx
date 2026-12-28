@@ -10,6 +10,7 @@ import type { CalendarEntry, Policy, RequestDto } from '@/lib/people-timeoff';
 import { Tabs, useToast } from './people-ui';
 import RequestDialog from './RequestDialog';
 import RequestsTable from './RequestsTable';
+import FutureBalance from './FutureBalance';
 import { BalanceCards, useLoad, Loading, LoadError } from './ProfileSections';
 
 type TabKey = 'mine' | 'approvals' | 'calendar' | 'all';
@@ -24,9 +25,11 @@ export interface TimeOffProps {
   tab: string;
   openNew: boolean;
   country: string;
+  /** Ficha de quien mira, para el calculador de saldo futuro. */
+  employeeId: string | null;
 }
 
-export default function TimeOff({ hr, isManager, hasProfile, balances, mine, approvals, tab: initialTab, openNew, country }: TimeOffProps) {
+export default function TimeOff({ hr, isManager, hasProfile, balances, mine, approvals, tab: initialTab, openNew, country, employeeId }: TimeOffProps) {
   const t = useTranslations('people');
   const router = useRouter();
   const [toast, push] = useToast();
@@ -58,9 +61,12 @@ export default function TimeOff({ hr, isManager, hasProfile, balances, mine, app
         description={t('timeoff.desc')}
         actions={
           hasProfile ? (
-            <button type="button" className="btn btn-primary" onClick={() => setRequesting(true)}>
-              {t('timeoff.request')}
-            </button>
+            <span className="ppl-panel-actions">
+              {employeeId && balances.some((b) => b.policy.accrual !== 'none') && <FutureBalance employeeId={employeeId} buttonClass="btn btn-secondary" />}
+              <button type="button" className="btn btn-primary" onClick={() => setRequesting(true)}>
+                {t('timeoff.request')}
+              </button>
+            </span>
           ) : undefined
         }
       />

@@ -8,6 +8,7 @@ import { parseUtm } from '@/lib/calendar-redirect';
 import { answerText } from '@/lib/calendar-questions';
 import { isLocationKind } from '@/lib/calendar-locations';
 import { parseDbUtc } from '@/lib/utils';
+import { bookingMinutes } from '@/lib/calendar-durations';
 import ScheduleOnBehalfModal, { type OnBehalfEventType } from './ScheduleOnBehalfModal';
 import CalIcon from './cal-icons';
 
@@ -366,7 +367,7 @@ export default function BookingsList({ bookings, locale, timezone, initialFilter
                         <span className="cal-bk-event">
                           <span>{b.event_type_title}</span>
                           <span className="cal-muted">
-                            {t('editor.minutes', { n: b.event_type_duration_min })}
+                            {t('editor.minutes', { n: bookingMinutes(b) })}
                             {b.amount_cents > 0 && <span className="data"> · {money(b.amount_cents, b.currency, locale)}</span>}
                             {b.rescheduled_from && ` · ${t('bookings.rescheduled')}`}
                           </span>

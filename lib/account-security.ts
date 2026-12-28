@@ -39,7 +39,7 @@ export async function requestContext(): Promise<{ ip: string | null; userAgent: 
 export const SESSION_MAX_AGE_SEC = 30 * 24 * 60 * 60;
 const TOUCH_EVERY_MS = 5 * 60 * 1000;
 
-export type LoginMethod = 'google' | 'email' | 'desktop' | '';
+export type LoginMethod = 'google' | 'email' | 'desktop' | 'saml' | '';
 
 export interface SessionRow {
   id: string;
@@ -52,19 +52,43 @@ export interface SessionRow {
   expires_at: string;
   mfa_at: string | null;
   revoked_at: string | null;
+  /** La sesión entró por el SAML de este workspace (ee/saml); null en las demás. */
+  sso_team_id?: string | null;
+  /** NameID, formato y SessionIndex del IdP en ese login SAML (para el single logout). */
+  sso_name_id?: string | null;
+  sso_name_id_format?: string | null;
+  sso_session_index?: string | null;
+}
+
+/** Quién es la persona para el IdP SAML (ee/saml). */
+export interface SsoSubject {
+  nameId: string | null;
+  nameIdFormat: string | null;
+  sessionIndex: string | null;
 }
 
 export async function createSession(
   userId: string,
-  opts: { method: LoginMethod; mfaVerified?: boolean; ip?: string | null; userAgent?: string | null; maxAgeSec?: number },
+  opts: {
+    method: LoginMethod;
+    mfaVerified?: boolean;
+    ip?: string | null;
+    userAgent?: string | null;
+    maxAgeSec?: number;
+    ssoTeamId?: string | null;
+    ssoSubject?: SsoSubject | null;
+  },
 ): Promise<string> {
   const ctx = opts.ip === undefined && opts.userAgent === undefined ? await requestContext() : { ip: opts.ip ?? null, userAgent: opts.userAgent ?? null };
   const id = randomBytes(24).toString('base64url');
   const now = new Date();
+  const sso = opts.ssoTeamId
+    ? [opts.ssoTeamId, opts.ssoSubject?.nameId ?? null, opts.ssoSubject?.nameIdFormat ?? null, opts.ssoSubject?.sessionIndex ?? null]
+    : [];
   await getDb()
     .prepare(
-      `INSERT INTO user_sessions (id, user_id, method, ip, user_agent, created_at, last_seen_at, expires_at, mfa_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO user_sessions (id, user_id, method, ip, user_agent, created_at, last_seen_at, expires_at, mfa_at${sso.length ? ', sso_team_id, sso_name_id, sso_name_id_format, sso_session_index' : ''})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?${sso.length ? ', ?, ?, ?, ?' : ''})`,
     )
     .run(
       id,
@@ -76,6 +100,7 @@ export async function createSession(
       now.toISOString(),
       new Date(now.getTime() + (opts.maxAgeSec ?? SESSION_MAX_AGE_SEC) * 1000).toISOString(),
       opts.mfaVerified ? now.toISOString() : null,
+      ...sso,
     );
   return id;
 }
@@ -97,6 +122,8 @@ export function mfaEnabled(user: Pick<UserRow, 'mfa_enabled_at'>): boolean {
  * todas o tenga dos pasos).
  */
 export function sessionState(user: UserRow, sid: string | null, row: SessionRow | null, now = Date.now()): SessionState {
+  // Cuenta suspendida por el staff (lib/account-suspension.ts): ninguna sesión vale.
+  if (user.suspended_at) return 'invalid';
   if (!sid) {
     if (user.sessions_revoked_at || mfaEnabled(user)) return 'invalid';
     return 'ok';
@@ -417,6 +444,13 @@ export const SECURITY_ACTIONS = [
   'workspace.delete_requested',
   'workspace.delete_cancelled',
   'workspace.deleted',
+  'account.suspended',
+  'account.unsuspended',
+  'outbound.resumed',
+  'outbound.trusted',
+  'outbound.untrusted',
+  'platform_app.on',
+  'platform_app.off',
 ] as const;
 export type SecurityAction = (typeof SECURITY_ACTIONS)[number];
 

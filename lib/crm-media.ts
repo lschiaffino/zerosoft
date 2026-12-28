@@ -359,8 +359,8 @@ export async function trackDocumentView(
       });
       await db.prepare('UPDATE crm_document_views SET activity_id = ? WHERE id = ?').run(act.id, id);
     }
-    const { createNotification } = await import('./notifications');
-    await createNotification({
+    const { createCrmNotification } = await import('./crm-notify-prefs');
+    await createCrmNotification('documentView', {
       userId: who?.owner ?? link.created_by ?? link.user_id,
       type: 'crm_document',
       title: localized('documentOpened', { who: who?.label, name: link.name }),
@@ -587,8 +587,8 @@ export async function trackVideoView(
       });
       await db.prepare('UPDATE crm_video_views SET activity_id = ? WHERE id = ?').run(act.id, id);
     }
-    const { createNotification } = await import('./notifications');
-    await createNotification({
+    const { createCrmNotification } = await import('./crm-notify-prefs');
+    await createCrmNotification('documentView', {
       userId: who?.owner ?? v.created_by ?? v.user_id,
       type: 'crm_video',
       title: localized('videoWatching', { who: who?.label, name: v.title }),

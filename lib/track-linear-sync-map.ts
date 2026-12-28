@@ -19,8 +19,39 @@ import { normalizePriority } from './track-import-map';
 
 export const SYNC_FIELDS = ['title', 'description', 'priority', 'estimate', 'status', 'assignee', 'labels', 'dueDate', 'parent', 'project', 'milestone', 'cycle'] as const;
 export type SyncField = (typeof SYNC_FIELDS)[number];
-/** Los cycles de Linear son de cada team y se crean allá: entran a Track, no salen. */
-export const PUSH_FIELDS: SyncField[] = SYNC_FIELDS.filter((f) => f !== 'cycle');
+/**
+ * Todo sale a Linear. El cycle sale solo si el de Track tiene par en el team
+ * de Linear (importado o con las mismas fechas): Linear ya no deja crear
+ * cycles por API, así que uno que existe solo en Track se queda en Track.
+ */
+export const PUSH_FIELDS: SyncField[] = [...SYNC_FIELDS];
+
+/** Valor canónico de un cycle de Track sin par en Linear ("track:<id>"). */
+export const TRACK_ONLY_CYCLE = 'track:';
+
+export function isTrackOnlyCycle(v: unknown): boolean {
+  return typeof v === 'string' && v.startsWith(TRACK_ONLY_CYCLE);
+}
+
+/** Fecha (YYYY-MM-DD) de un instante, para comparar cycles: Linear guarda la hora, Track el día. */
+function dayOf(v: string): number {
+  return Date.parse(`${String(v).slice(0, 10)}T00:00:00Z`);
+}
+
+/**
+ * El cycle de Linear que corresponde a uno de Track creado en Track: el del
+ * mismo team con el mismo inicio y fin (un día de margen por la zona horaria).
+ */
+export function matchLinearCycle<C extends { startsAt?: string | null; endsAt?: string | null }>(
+  track: { start_at: string; end_at: string },
+  cycles: C[],
+): C | null {
+  const s = dayOf(track.start_at);
+  const e = dayOf(track.end_at);
+  if (!Number.isFinite(s) || !Number.isFinite(e)) return null;
+  const near = (a: number, b: number) => Math.abs(a - b) <= 86_400_000;
+  return cycles.find((c) => c.startsAt && c.endsAt && near(dayOf(c.startsAt), s) && near(dayOf(c.endsAt), e)) ?? null;
+}
 
 export type CanonValue = string | number | string[] | null;
 export type Canon = Record<SyncField, CanonValue>;

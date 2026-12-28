@@ -39,8 +39,9 @@ import {
   type MessageRow,
   type NumberRow,
 } from './groups';
-import { PROVIDER_CAPS, phoneDigits, type InboundEvent } from './groups-provider';
+import { PROVIDER_CAPS, ProviderError, phoneDigits, type InboundEvent } from './groups-provider';
 import { nextForwardScore, type ForwardFlag } from './wa-forward';
+import { DEFAULT_PIN_SECONDS, pinActive, pinActiveSql, pinDuration, pinUntil } from './wa-pins';
 import type { MediaInfo, MediaKind } from './groups-media';
 import {
   MAX_FORWARD_TARGETS,
@@ -284,6 +285,19 @@ export async function starMessage(ws: string, messageId: string, star: boolean):
 }
 
 /**
+ * "Borrar para mí" de WhatsApp: el mensaje deja de verse solo para `member` (en el hilo y en la búsqueda del chat).
+ * El resto del equipo lo sigue viendo y en WhatsApp no cambia nada. Mensajes de WhatsApp (recibidos o enviados), no
+ * notas internas ni avisos del grupo: una nota se borra para todos con su propia acción.
+ */
+export async function hideMessageForMember(ws: string, member: string, messageId: string): Promise<void> {
+  const msg = await getMessageRow(ws, messageId);
+  if (!msg || (msg.direction !== 'in' && msg.direction !== 'out')) throw new GroupsError('not_found', 404);
+  await getDb()
+    .prepare('INSERT OR IGNORE INTO groups_message_hidden (member_id, message_id, user_id, hidden_at) VALUES (?, ?, ?, ?)')
+    .run(member, msg.id, ws, nowIso());
+}
+
+/**
  * "Reportar" de WhatsApp: el mensaje recibido queda marcado (meta.reported, con
  * quién y cuándo) y en el log del chat. Ningún proveedor de la línea (Evolution,
  * WAHA, Cloud API) expone el reporte a WhatsApp, así que no sale de acá. Como en
@@ -326,41 +340,80 @@ export async function reportMessage(
 }
 
 /**
- * Fija o desfija. Si el proveedor fija en WhatsApp (WAHA) también lo hace
- * ahí; si no (Cloud API, Evolution, notas), queda fijado solo en Groups.
+ * Fija o desfija. Si el proveedor fija en WhatsApp (WAHA, Evolution con el parche
+ * 0016) también lo hace ahí; si no (Cloud API, Evolution sin el parche, notas),
+ * queda fijado solo en Lines.
  */
 export async function pinMessage(
   ws: string,
   actor: string,
   messageId: string,
   pin: boolean,
+  durationSec: number = DEFAULT_PIN_SECONDS,
 ): Promise<{ message: MessageDto; inWhatsApp: boolean }> {
   const { msg, chat, number, caps } = await messageContext(ws, messageId);
   if (pin && !actionsFor(msg, caps, { me: actor, isAdmin: true }).pin) throw new GroupsError('not_pinnable');
   const db = getDb();
-  if (pin && !msg.pinned_at) {
-    const count = (await db.prepare('SELECT COUNT(*) AS c FROM groups_messages WHERE chat_id = ? AND pinned_at IS NOT NULL').get(chat.id)) as { c: number };
+  const duration = pinDuration(durationSec);
+  // Un pin vencido cuenta como no fijado (como en WhatsApp, se va solo).
+  if (pin && !pinActive(msg.pinned_at, msg.pinned_until)) {
+    const count = (await db.prepare(`SELECT COUNT(*) AS c FROM groups_messages WHERE chat_id = ? AND ${pinActiveSql()}`).get(chat.id, nowIso())) as { c: number };
     if (Number(count.c) >= MAX_PINNED) throw new GroupsError('too_many_pins');
   }
-  const inWhatsApp = caps.pin && msg.direction !== 'note' && Boolean(msg.provider_message_id);
+  let inWhatsApp = caps.pin && msg.direction !== 'note' && msg.direction !== 'system' && Boolean(msg.provider_message_id);
   if (inWhatsApp) {
     try {
-      await providerFor(number).pinMessage(chat.provider_chat_id, msg.provider_message_id as string, pin);
+      await providerFor(number).pinMessage(chat.provider_chat_id, msg.provider_message_id as string, pin, {
+        fromMe: msg.direction === 'out',
+        ...(msg.direction === 'in' && msg.sender_phone ? { sender: msg.sender_phone } : {}),
+        ...(pin ? { durationSec: duration } : {}),
+      });
     } catch (err) {
-      throw new GroupsError(providerErrorCode(err), 502);
+      // Un gateway que todavía no sabe fijar (Evolution sin el parche 0016): queda fijado solo en Lines, como antes.
+      if (!(err instanceof ProviderError && err.code === 'unsupported')) throw new GroupsError(providerErrorCode(err), 502);
+      inWhatsApp = false;
     }
   }
+  // Fijar de nuevo (otra duración, o uno vencido) es un pin nuevo, como en WhatsApp: va primero en la franja.
   await db
-    .prepare('UPDATE groups_messages SET pinned_at = ?, pinned_by = ? WHERE id = ?')
-    .run(pin ? msg.pinned_at || nowIso() : null, pin ? actor : null, msg.id);
+    .prepare('UPDATE groups_messages SET pinned_at = ?, pinned_until = ?, pinned_by = ? WHERE id = ?')
+    .run(pin ? nowIso() : null, pin ? pinUntil(duration) : null, pin ? actor : null, msg.id);
   return { message: await freshDto(ws, msg.id), inWhatsApp };
+}
+
+/**
+ * Un pin hecho en WhatsApp (el teléfono de la línea, otra persona del chat, o el eco de uno de Lines). Como WhatsApp:
+ * con 3 fijados, el nuevo saca al más viejo. Lo que no está en Lines, o ya está así, no cambia nada.
+ */
+export async function ingestPin(number: NumberRow, ev: Extract<InboundEvent, { type: 'pin' }>): Promise<boolean> {
+  const db = getDb();
+  const msg = (await db
+    .prepare("SELECT id, chat_id, pinned_at, pinned_until, deleted_at FROM groups_messages WHERE number_id = ? AND provider_message_id = ? AND direction IN ('in', 'out')")
+    .get(number.id, ev.providerMessageId)) as { id: string; chat_id: string; pinned_at: string | null; pinned_until: string | null; deleted_at: string | null } | undefined;
+  if (!msg || pinActive(msg.pinned_at, msg.pinned_until) === ev.pinned || (ev.pinned && msg.deleted_at)) return false;
+  if (!ev.pinned) {
+    await db.prepare('UPDATE groups_messages SET pinned_at = NULL, pinned_until = NULL, pinned_by = NULL WHERE id = ?').run(msg.id);
+    return true;
+  }
+  const atMs = ev.at && Number.isFinite(Date.parse(ev.at)) ? Date.parse(ev.at) : Date.now();
+  const at = new Date(atMs).toISOString();
+  // Con la duración que eligió el teléfono, vence igual que allá; sin ella, no vence.
+  const until = ev.durationSec ? pinUntil(ev.durationSec, atMs) : null;
+  const pinned = (await db
+    .prepare(`SELECT id FROM groups_messages WHERE chat_id = ? AND ${pinActiveSql()} ORDER BY pinned_at ASC`)
+    .all(msg.chat_id, nowIso())) as Array<{ id: string }>;
+  for (const old of pinned.slice(0, Math.max(0, pinned.length - MAX_PINNED + 1))) {
+    await db.prepare('UPDATE groups_messages SET pinned_at = NULL, pinned_until = NULL, pinned_by = NULL WHERE id = ?').run(old.id);
+  }
+  await db.prepare('UPDATE groups_messages SET pinned_at = ?, pinned_until = ?, pinned_by = NULL WHERE id = ?').run(at, until, msg.id);
+  return true;
 }
 
 /** Mensajes fijados del chat (los más nuevos primero). */
 export async function listPinned(ws: string, chatId: string): Promise<MessageDto[]> {
   const rows = (await getDb()
-    .prepare('SELECT * FROM groups_messages WHERE chat_id = ? AND user_id = ? AND pinned_at IS NOT NULL ORDER BY pinned_at DESC LIMIT ?')
-    .all(chatId, ws, MAX_PINNED)) as MessageRow[];
+    .prepare(`SELECT * FROM groups_messages WHERE chat_id = ? AND user_id = ? AND ${pinActiveSql()} ORDER BY pinned_at DESC LIMIT ?`)
+    .all(chatId, ws, nowIso(), MAX_PINNED)) as MessageRow[];
   const out = rows.map(toMessageDto);
   // Como en la conversación: "@<dígitos>" → "@Nombre".
   if (rows.length) {
@@ -475,7 +528,7 @@ export function forwardMedia(url: string, msg: Pick<MessageRow, 'media_type' | '
 // Acciones en masa sobre chats
 // ======================================================================
 
-export const BULK_ACTIONS = ['close', 'reopen', 'read', 'unread', 'pin', 'unpin', 'assign'] as const;
+export const BULK_ACTIONS = ['close', 'reopen', 'read', 'unread', 'pin', 'unpin', 'archive', 'unarchive', 'assign', 'label_add', 'label_remove'] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
 
 export async function bulkChats(
@@ -486,6 +539,12 @@ export async function bulkChats(
   value?: string | null,
 ): Promise<{ updated: number; failed: number }> {
   if (!(BULK_ACTIONS as readonly string[]).includes(action)) throw new GroupsError('invalid_action');
+  const isLabel = action === 'label_add' || action === 'label_remove';
+  if (isLabel) {
+    // `value` es la etiqueta: tiene que ser de este workspace.
+    const known = value ? await getDb().prepare('SELECT 1 AS x FROM groups_labels WHERE id = ? AND user_id = ?').get(value, ws) : null;
+    if (!known) throw new GroupsError('not_found', 404);
+  }
   const patch: ChatPatch =
     action === 'close'
       ? { status: 'closed' }
@@ -499,13 +558,36 @@ export async function bulkChats(
               ? { pinned: true }
               : action === 'unpin'
                 ? { pinned: false }
-                : { assignedTo: value || null };
+                : action === 'archive'
+                  ? { archived: true }
+                  : action === 'unarchive'
+                    ? { archived: false }
+                    : { assignedTo: value || null };
+  const MAX_LABELS = 20;
   let updated = 0;
   let failed = 0;
   // Como un cambio de a uno: auditoría, eventos (webhooks, Flow) y push al asignado.
   const { patchChatAs } = await import('./groups-chat-ops');
   for (const id of [...new Set(chatIds)].slice(0, 200)) {
     try {
+      if (isLabel) {
+        // Suma o saca una etiqueta sin tocar las otras del chat.
+        const current = await chatLabelIds(id);
+        const has = current.includes(value as string);
+        if (action === 'label_add' ? has : !has) {
+          updated++;
+          continue;
+        }
+        if (action === 'label_add' && current.length >= MAX_LABELS) {
+          failed++;
+          continue;
+        }
+        await patchChatAs(ws, { id: actor }, id, {
+          labelIds: action === 'label_add' ? [...current, value as string] : current.filter((l) => l !== value),
+        });
+        updated++;
+        continue;
+      }
       await patchChatAs(ws, { id: actor }, id, patch);
       updated++;
     } catch (err) {

@@ -1,6 +1,6 @@
 // Generado por scripts/mcp-catalog.mjs: no editar a mano.
-import * as r0 from "@/app/api/feedback/route";
+import * as r_feedback_034e64 from "@/app/api/feedback/route";
 
 export const routes: Record<string, unknown> = {
-  "/api/feedback": r0,
+  "/api/feedback": r_feedback_034e64,
 };

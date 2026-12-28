@@ -20,8 +20,9 @@
  * - lin_api_fake_sync: el workspace de lin_api_fake para la sincronización en
  *   vivo (lib/track-linear-sync.ts), con su propio estado.
  *
- * Mutations (issueCreate, issueUpdate, commentCreate, webhookCreate,
- * webhookDelete): cambian un estado en memoria por key (resetLinearFake lo
+ * Mutations (issueCreate, issueUpdate, issueDelete, issueRelationCreate,
+ * issueRelationDelete, commentCreate, commentUpdate, commentDelete,
+ * attachmentCreate, attachmentDelete, webhookCreate, webhookDelete): cambian un estado en memoria por key (resetLinearFake lo
  * limpia) y, como Linear, mandan un webhook firmado a cada webhook creado con
  * webhookCreate, después de responder (también por los cambios que hace la
  * sincronización: así se prueba que no rebota). Los tests pueden recibirlos en
@@ -280,6 +281,11 @@ export function linearFakeWorkspace(token: string, now = Date.now()): Record<str
     teams: [eng, des],
     issueLabels: [bug, feature, perf],
     projects,
+    // Dependencias entre projects: el milestone Beta de Mobile bloquea a Billing, y otra entre los mismos dos con los projects enteros (en Track queda una sola, la primera, anclada a Beta).
+    projectRelations: [
+      { id: 'prel-1', type: 'dependency', anchorType: 'milestone', relatedAnchorType: 'start', createdAt: day(-8, base), project: { id: 'p-mobile' }, relatedProject: { id: 'p-billing' }, projectMilestone: { id: 'pm-beta' }, relatedProjectMilestone: null },
+      { id: 'prel-2', type: 'dependency', anchorType: 'end', relatedAnchorType: 'start', createdAt: day(-7, base), project: { id: 'p-mobile' }, relatedProject: { id: 'p-billing' }, projectMilestone: null, relatedProjectMilestone: null },
+    ],
     cycles,
     issues,
     comments,
@@ -295,6 +301,121 @@ export function linearFakeWorkspace(token: string, now = Date.now()): Record<str
         updatedAt: v2 ? day(0, base) : day(-5, base),
         project: { id: 'p-mobile' },
       },
+      {
+        id: 'doc-launch-brief',
+        title: 'Launch brief',
+        content: '# Launch brief\n\nWho is in, and the launch date.',
+        icon: null,
+        createdAt: day(-24, base),
+        updatedAt: day(-6, base),
+        initiative: { id: 'in-launch' },
+      },
+    ],
+    // Vistas guardadas (custom views): de un team y del workspace, personales y compartidas, y una de projects (no se importa).
+    customViews: [
+      {
+        id: 'cv-bugs',
+        name: 'Open bugs',
+        modelName: 'Issue',
+        shared: true,
+        team: teamRef(eng),
+        owner: users.ana,
+        updatedAt: v2 ? day(0, base) : day(-4, base),
+        filterData: { and: [{ labels: { some: { id: { in: ['l-bug'] } } } }, { state: { type: { nin: ['completed', 'canceled'] } } }] },
+        viewPreferencesValues: { layout: 'board', issueGrouping: 'workflowState', issueSubGrouping: null, viewOrdering: 'priority', showSubIssues: true, showCompletedIssues: 'all' },
+      },
+      {
+        id: 'cv-mine',
+        name: 'My next two weeks',
+        modelName: 'Issue',
+        shared: false,
+        team: null,
+        owner: users.ana,
+        updatedAt: day(-3, base),
+        filterData: { assignee: { isMe: { eq: true } }, state: { type: { in: ['unstarted', 'started'] } }, dueDate: { lt: 'P2W' } },
+        viewPreferencesValues: { layout: 'list', issueGrouping: 'project', issueSubGrouping: null, viewOrdering: 'dueDate', showSubIssues: false, showCompletedIssues: 'none' },
+      },
+      {
+        id: 'cv-hot',
+        name: 'Urgent or mobile',
+        modelName: 'Issue',
+        shared: true,
+        team: null,
+        owner: users.bo,
+        updatedAt: day(-2, base),
+        filterData: { or: [{ priority: { eq: 1 } }, { project: { id: { eq: 'p-mobile' } } }] },
+        viewPreferencesValues: { layout: 'list', issueGrouping: 'team', issueSubGrouping: 'assignee', viewOrdering: 'createdAt', showSubIssues: true, showCompletedIssues: 'all' },
+      },
+      {
+        id: 'cv-beta',
+        name: 'Beta in this cycle',
+        modelName: 'Issue',
+        shared: true,
+        team: teamRef(eng),
+        owner: users.ana,
+        updatedAt: day(-2, base),
+        filterData: { projectMilestone: { id: { eq: 'pm-beta' } }, cycle: { id: { eq: 'c-42' } } },
+        viewPreferencesValues: { layout: 'list', issueGrouping: 'noGrouping', issueSubGrouping: null, viewOrdering: 'manual', showSubIssues: true, showCompletedIssues: 'all' },
+      },
+      {
+        id: 'cv-roadmap',
+        name: 'Roadmap',
+        modelName: 'Project',
+        shared: true,
+        team: null,
+        owner: users.ana,
+        updatedAt: day(-2, base),
+        filterData: {},
+        viewPreferencesValues: { layout: 'timeline' },
+      },
+    ],
+    // Plantillas: una de issue del team ENG (templateData como string JSON, descripción ProseMirror),
+    // una de issue del workspace (objeto, descripción markdown) y una de project (no se importa).
+    templates: [
+      {
+        id: 'tpl-bug',
+        name: 'Bug report',
+        type: 'issue',
+        description: 'For crashes and regressions',
+        updatedAt: day(-5, base),
+        team: teamRef(eng),
+        templateData: JSON.stringify({
+          title: 'Bug: ',
+          descriptionData: {
+            type: 'doc',
+            content: [
+              { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Steps' }] },
+              { type: 'orderedList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Open the app' }] }] }] },
+              { type: 'paragraph', content: [{ type: 'text', text: 'Expected and actual result.' }] },
+            ],
+          },
+          priority: 2,
+          estimate: 1,
+          stateId: 's-todo',
+          assigneeId: 'u-ana',
+          labelIds: ['l-bug'],
+          subIssues: [
+            { title: 'Reproduce the bug', priority: 1, assigneeId: 'u-ana' },
+            { templateData: { title: 'Add a regression test', estimate: 2, description: 'Cover the case in CI.' } },
+          ],
+        }),
+      },
+      {
+        id: 'tpl-feature',
+        name: 'Feature',
+        type: 'issue',
+        description: null,
+        updatedAt: v2 ? day(0, base) : day(-4, base),
+        team: null,
+        templateData: {
+          title: '',
+          description: '## Problem\n\n## Proposal',
+          priority: 0,
+          labelIds: ['l-feature'],
+          children: [{ title: 'Design review' }, ...(v2 ? [{ title: 'Write the docs' }] : [])],
+        },
+      },
+      { id: 'tpl-project', name: 'Launch project', type: 'project', description: null, updatedAt: day(-4, base), team: null, templateData: { name: 'Launch' } },
     ],
     initiatives: [
       {
@@ -355,6 +476,16 @@ interface FakeStore {
   patches: Map<string, Node>;
   created: Node[];
   comments: Node[];
+  /** Comentarios editados (commentUpdate), por id. */
+  commentPatches: Map<string, Node>;
+  /** Comentarios borrados (commentDelete): ya no se devuelven. */
+  deletedComments: Set<string>;
+  /** Relaciones creadas y borradas (issueRelationCreate / issueRelationDelete). */
+  relations: Node[];
+  deletedRelations: Set<string>;
+  /** Attachments creados y borrados (attachmentCreate / attachmentDelete). */
+  attachments: Node[];
+  deletedAttachments: Set<string>;
   webhooks: Array<{ id: string; url: string; secret: string; resourceTypes: string[] }>;
   seq: number;
 }
@@ -367,7 +498,7 @@ const stores = (g.__zsLinearFake ??= new Map<string, FakeStore>());
 function store(token: string): FakeStore {
   let s = stores.get(token);
   if (!s) {
-    s = { patches: new Map(), created: [], comments: [], webhooks: [], seq: 0 };
+    s = { patches: new Map(), created: [], comments: [], commentPatches: new Map(), deletedComments: new Set(), relations: [], deletedRelations: new Set(), attachments: [], deletedAttachments: new Set(), webhooks: [], seq: 0 };
     stores.set(token, s);
   }
   return s;
@@ -390,7 +521,11 @@ function currentWorkspace(token: string): Record<string, Node[] | Node> {
   const st = stores.get(token);
   if (!st) return ws;
   ws.issues = [...(ws.issues as Node[]).map((i) => (st.patches.has(i.id as string) ? { ...i, ...st.patches.get(i.id as string) } : i)), ...st.created];
-  ws.comments = [...(ws.comments as Node[]), ...st.comments];
+  ws.comments = [...(ws.comments as Node[]), ...st.comments]
+    .filter((c) => !st.deletedComments.has(c.id as string))
+    .map((c) => (st.commentPatches.has(c.id as string) ? { ...c, ...st.commentPatches.get(c.id as string) } : c));
+  ws.issueRelations = [...(ws.issueRelations as Node[]), ...st.relations].filter((r) => !st.deletedRelations.has(r.id as string));
+  ws.attachments = [...(ws.attachments as Node[]), ...st.attachments].filter((a) => !st.deletedAttachments.has(a.id as string));
   return ws;
 }
 
@@ -409,7 +544,7 @@ function issueRef(ws: Record<string, Node[] | Node>, id: unknown): Node | null {
   return i ? { id: i.id, identifier: i.identifier, team: i.team } : null;
 }
 
-const FLAT: Record<string, string> = { state: 'stateId', assignee: 'assigneeId', parent: 'parentId', project: 'projectId', projectMilestone: 'projectMilestoneId', labels: 'labelIds' };
+const FLAT: Record<string, string> = { cycle: 'cycleId', state: 'stateId', assignee: 'assigneeId', parent: 'parentId', project: 'projectId', projectMilestone: 'projectMilestoneId', labels: 'labelIds' };
 
 /** IssueCreateInput / IssueUpdateInput → campos del nodo. */
 function issueFieldsFromInput(ws: Record<string, Node[] | Node>, input: Node): Node {
@@ -424,6 +559,7 @@ function issueFieldsFromInput(ws: Record<string, Node[] | Node>, input: Node): N
     const ids = (input.labelIds as string[] | null) ?? [];
     out.labels = { nodes: (ws.issueLabels as Node[]).filter((l) => ids.includes(l.id as string)) };
   }
+  if ('cycleId' in input) out.cycle = (ws.cycles as Node[]).find((c) => c.id === input.cycleId) ?? null;
   if ('parentId' in input) out.parent = input.parentId ? issueRef(ws, input.parentId) : null;
   if ('projectId' in input) {
     const p = (ws.projects as Node[]).find((x) => x.id === input.projectId);
@@ -447,11 +583,12 @@ function webhookData(node: Node): Node {
     projectId: ref('project'),
     parentId: ref('parent'),
     issueId: ref('issue'),
+    relatedIssueId: ref('relatedIssue'),
     labelIds: ((node.labels as Node | undefined)?.nodes as Node[] | undefined)?.map((l) => l.id) ?? undefined,
   };
 }
 
-function deliver(token: string, type: 'Issue' | 'Comment', action: 'create' | 'update', node: Node, updatedFrom?: Node): void {
+function deliver(token: string, type: 'Issue' | 'Comment' | 'IssueRelation' | 'Attachment', action: 'create' | 'update' | 'remove', node: Node, updatedFrom?: Node): void {
   const st = stores.get(token);
   if (!st?.webhooks.length) return;
   for (const hook of st.webhooks) {
@@ -509,6 +646,36 @@ function runMutation(token: string, ws: Record<string, Node[] | Node>, f: GqlFie
       if (Object.keys(updatedFrom).length) deliver(token, 'Issue', 'update', updated, { ...updatedFrom, updatedAt: current.updatedAt });
       return { ok: true, value: { success: true, lastSyncId: st.seq, issue: updated } };
     }
+    case 'issueDelete': {
+      // Como Linear: el issue va a la papelera (archivado y trashed), sigue respondiendo a issue(id) y avisa con "remove".
+      const current = (ws.issues as Node[]).find((i) => i.id === f.args.id);
+      if (!current) return { ok: false, res: gqlError('Entity not found: Issue') };
+      const at = stamp(st);
+      const fields = { trashed: true, archivedAt: at, updatedAt: at };
+      const updated = { ...current, ...fields };
+      if (st.created.some((c) => c.id === current.id)) st.created = st.created.map((c) => (c.id === current.id ? updated : c));
+      else st.patches.set(current.id as string, { ...(st.patches.get(current.id as string) ?? {}), ...fields });
+      deliver(token, 'Issue', 'remove', updated);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, entity: updated } };
+    }
+    case 'commentUpdate': {
+      const current = (ws.comments as Node[]).find((c) => c.id === f.args.id);
+      if (!current) return { ok: false, res: gqlError('Entity not found: Comment') };
+      if (typeof input.body !== 'string') return { ok: false, res: gqlError('body must be a string') };
+      const fields = { body: input.body, updatedAt: stamp(st), editedAt: new Date().toISOString() };
+      st.commentPatches.set(current.id as string, { ...(st.commentPatches.get(current.id as string) ?? {}), ...fields });
+      const updated = { ...current, ...fields };
+      deliver(token, 'Comment', 'update', updated, { body: current.body, updatedAt: current.updatedAt });
+      return { ok: true, value: { success: true, lastSyncId: st.seq, comment: updated } };
+    }
+    case 'commentDelete': {
+      const current = (ws.comments as Node[]).find((c) => c.id === f.args.id);
+      if (!current) return { ok: false, res: gqlError('Entity not found: Comment') };
+      st.deletedComments.add(current.id as string);
+      stamp(st);
+      deliver(token, 'Comment', 'remove', current);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, entityId: current.id } };
+    }
     case 'issueCreate': {
       const team = (ws.teams as Node[]).find((t) => t.id === input.teamId);
       if (!team) return { ok: false, res: gqlError('Entity not found: Team') };
@@ -560,6 +727,58 @@ function runMutation(token: string, ws: Record<string, Node[] | Node>, f: GqlFie
       deliver(token, 'Comment', 'create', node);
       return { ok: true, value: { success: true, lastSyncId: st.seq, comment: node } };
     }
+    case 'issueRelationCreate': {
+      const issue = issueRef(ws, input.issueId);
+      const related = issueRef(ws, input.relatedIssueId);
+      if (!issue || !related) return { ok: false, res: gqlError('Entity not found: Issue') };
+      if (issue.id === related.id) return { ok: false, res: gqlError('An issue cannot relate to itself') };
+      if (!['blocks', 'duplicate', 'related', 'similar'].includes(String(input.type))) return { ok: false, res: gqlError('type must be an IssueRelationType') };
+      const at = stamp(st);
+      const node: Node = { id: typeof input.id === 'string' && input.id ? input.id : crypto.randomUUID(), type: input.type, issue, relatedIssue: related, createdAt: at, updatedAt: at, archivedAt: null };
+      st.relations.push(node);
+      deliver(token, 'IssueRelation', 'create', node);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, issueRelation: node } };
+    }
+    case 'issueRelationDelete': {
+      const current = (ws.issueRelations as Node[]).find((r) => r.id === f.args.id);
+      if (!current) return { ok: false, res: gqlError('Entity not found: IssueRelation') };
+      st.deletedRelations.add(current.id as string);
+      stamp(st);
+      deliver(token, 'IssueRelation', 'remove', current);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, entityId: current.id } };
+    }
+    case 'attachmentCreate': {
+      const issue = issueRef(ws, input.issueId);
+      if (!issue) return { ok: false, res: gqlError('Entity not found: Issue') };
+      if (typeof input.url !== 'string' || !/^https?:\/\//.test(input.url)) return { ok: false, res: gqlError('url must be a URL address') };
+      if (typeof input.title !== 'string' || !input.title) return { ok: false, res: gqlError('title must be a string') };
+      // Como Linear: un attachment por URL en cada issue; si ya está, se devuelve ese.
+      const same = (ws.attachments as Node[]).find((a) => (a.issue as Node | null)?.id === issue.id && a.url === input.url);
+      if (same) return { ok: true, value: { success: true, lastSyncId: st.seq, attachment: same } };
+      const at = stamp(st);
+      const node: Node = {
+        id: typeof input.id === 'string' && input.id ? input.id : crypto.randomUUID(),
+        title: input.title,
+        subtitle: typeof input.subtitle === 'string' ? input.subtitle : null,
+        url: input.url,
+        sourceType: null,
+        createdAt: at,
+        updatedAt: at,
+        archivedAt: null,
+        issue,
+      };
+      st.attachments.push(node);
+      deliver(token, 'Attachment', 'create', node);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, attachment: node } };
+    }
+    case 'attachmentDelete': {
+      const current = (ws.attachments as Node[]).find((a) => a.id === f.args.id);
+      if (!current) return { ok: false, res: gqlError('Entity not found: Attachment') };
+      st.deletedAttachments.add(current.id as string);
+      stamp(st);
+      deliver(token, 'Attachment', 'remove', current);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, entityId: current.id } };
+    }
     case 'webhookCreate': {
       if (typeof input.url !== 'string' || !/^https?:\/\//.test(input.url)) return { ok: false, res: gqlError('url must be a URL address') };
       const hook = {
@@ -581,7 +800,7 @@ function runMutation(token: string, ws: Record<string, Node[] | Node>, f: GqlFie
   }
 }
 
-/** filter de Linear, lo que usa la sincronización: updatedAt.gt, team.id.in, id.eq. */
+/** filter de Linear, lo que usa la sincronización: updatedAt.gt, team.id.in, id.eq, id.in. */
 function matchesFilter(row: Node, filter: unknown): boolean {
   if (!filter || typeof filter !== 'object') return true;
   const fl = filter as Node;
@@ -591,6 +810,8 @@ function matchesFilter(row: Node, filter: unknown): boolean {
   if (Array.isArray(teamIn) && !teamIn.includes((row.team as Node | undefined)?.id)) return false;
   const idEq = (fl.id as Node | undefined)?.eq;
   if (typeof idEq === 'string' && row.id !== idEq) return false;
+  const idIn = (fl.id as Node | undefined)?.in;
+  if (Array.isArray(idIn) && !idIn.includes(row.id)) return false;
   return true;
 }
 
@@ -621,7 +842,24 @@ export function fakeLinearGraphql(token: string, query: string, variables: Recor
     if (f.name === 'issue') {
       const row = (ws.issues as Node[]).find((i) => i.id === f.args.id || i.identifier === f.args.id);
       if (!row) return gqlError('Entity not found: Issue');
-      data.issue = shape(row, f.selection);
+      const rels = ws.issueRelations as Node[];
+      const withRelations = {
+        ...row,
+        relations: { nodes: rels.filter((r) => (r.issue as Node).id === row.id) },
+        inverseRelations: { nodes: rels.filter((r) => (r.relatedIssue as Node).id === row.id) },
+      };
+      data.issue = shape(withRelations, f.selection);
+      continue;
+    }
+    if (f.name === 'issueRelation') {
+      const row = (ws.issueRelations as Node[]).find((r) => r.id === f.args.id);
+      if (!row) return gqlError('Entity not found: IssueRelation');
+      data.issueRelation = shape(row, f.selection);
+      continue;
+    }
+    // Query.templates es una lista, no una conexión.
+    if (f.name === 'templates') {
+      data.templates = shape(ws.templates, f.selection);
       continue;
     }
     const src = ws[f.name];
@@ -633,6 +871,21 @@ export function fakeLinearGraphql(token: string, query: string, variables: Recor
     if (first > 250) return { status: 400, body: { errors: [{ message: 'first must be <= 250', extensions: { code: 'INVALID_INPUT' } }] } };
     let rows = src;
     if (f.name === 'issues' && f.args.includeArchived !== true) rows = rows.filter((r) => !(r as Node).archivedAt);
+    // Cada issue de la lista con sus relaciones y attachments (lo que lee el barrido de la sincronización).
+    if (f.name === 'issues') {
+      const rels = ws.issueRelations as Node[];
+      const atts = ws.attachments as Node[];
+      const conn = (nodes: Node[]) => ({ nodes, pageInfo: { hasNextPage: false, endCursor: null } });
+      rows = rows.map((r) => {
+        const row = r as Node;
+        return {
+          ...row,
+          relations: conn(rels.filter((x) => (x.issue as Node).id === row.id)),
+          inverseRelations: conn(rels.filter((x) => (x.relatedIssue as Node).id === row.id)),
+          attachments: conn(atts.filter((x) => (x.issue as Node | null)?.id === row.id)),
+        };
+      });
+    }
     if (f.args.filter) rows = rows.filter((r) => matchesFilter(r as Node, f.args.filter));
     const start = decode(f.args.after);
     const nodes = rows.slice(start, start + first);

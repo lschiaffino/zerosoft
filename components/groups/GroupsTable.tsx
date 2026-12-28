@@ -36,6 +36,7 @@ import PropertyInput, { filterOptions, PropertyValueText } from './PropertyInput
 import { useHubspotSchema } from './hubspot-client';
 import { ChatPlate, LabelTag, Modal, api, useErrorText, useRelativeTime, useToast } from './ui';
 import { FilterIcon } from './wa/icons';
+import { lineLabelText } from '@/lib/line-label';
 
 const VIEW_STORE = 'zs-groups-view-v1';
 /** Columnas de propiedades de la tabla anterior (solo claves). */
@@ -126,7 +127,8 @@ export default function GroupsTable({
   const hubspotOn = Boolean(data?.hubspot ?? initial.hubspot);
   const { schema } = useHubspotSchema(hubspotOn);
   const hsDefs = useMemo(() => new Map((schema?.props ?? []).map((d) => [d.name, d])), [schema]);
-  const lineName = useMemo(() => new Map(numbers.map((n) => [n.id, n.name || (n.phone ? `+${n.phone}` : n.id)])), [numbers]);
+  // Como en el selector de la bandeja (lib/line-label.ts).
+  const lineName = useMemo(() => new Map(numbers.map((n) => [n.id, lineLabelText({ name: n.name, phone: n.phone, status: 'connected' }) || n.id])), [numbers]);
 
   // La vista guardada en este navegador (columnas, orden, filtros).
   useEffect(() => {
@@ -672,7 +674,7 @@ export default function GroupsTable({
                   <td className="gr-grid-pin gr-grid-pin-last" data-col="name">
                     <Link href={`/app/lines/list/${r.chatId}`} className="gr-table-name">
                       <ChatPlate name={r.name} kind="group" />
-                      <span className="gr-gt-name">{r.name}</span>
+                      <span className="gr-gt-name" title={r.name} data-testid="groups-name">{r.name}</span>
                       {r.leftAt ? (
                         <span className="badge badge-outline">{t('groupSettings.leftTag')}</span>
                       ) : (

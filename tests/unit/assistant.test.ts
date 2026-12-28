@@ -164,16 +164,25 @@ describe('asistente: confirmación de escrituras', () => {
   it('si a la persona le sacan la app entre la propuesta y el clic, no se ejecuta', async () => {
     const owner = await makeUser('own');
     const person = await makeUser('mem');
-    const withCrm = asMember(owner, person, 'member', ['crm']);
+    // Crear pipelines es de admins: un admin con el CRM propone y después le sacan la app.
+    const withCrm = asMember(owner, person, 'admin', ['crm']);
     const { events } = await turn(withCrm, 'pipeline', [{ tool: 'propose_crm_create_pipeline', input: { name: 'Lost access', stages: ['A'] } }, { text: 'ok' }]);
     const action = events.find((e): e is Extract<AssistantEvent, { type: 'action' }> => e.type === 'action')!.action;
-    const withoutCrm = asMember(owner, person, 'member', ['docs']);
+    const withoutCrm = asMember(owner, person, 'admin', ['docs']);
     const res = await decideAction({ user: withoutCrm, locale: 'en', id: action.id, decision: 'confirm' });
     expect('error' in res && res.error).toBe('forbidden');
     expect((await listPipelinesWithStages(owner.id)).some((p) => p.name === 'Lost access')).toBe(false);
     // Otra persona del workspace no ve ni confirma la acción ajena.
     const other = asMember(owner, await makeUser('other'), 'admin', '*');
     expect(await decideAction({ user: other, locale: 'en', id: action.id, decision: 'confirm' })).toEqual({ error: 'not_found' });
+  });
+
+  it('un member no puede proponer un pipeline nuevo (configuración de admins, como la API)', async () => {
+    const owner = await makeUser('own-pipe');
+    const member = asMember(owner, await makeUser('mem-pipe'), 'member', ['crm']);
+    const { events } = await turn(member, 'pipeline', [{ tool: 'propose_crm_create_pipeline', input: { name: 'Member pipe', stages: ['A'] } }, { text: 'ok' }]);
+    expect(events.some((e) => e.type === 'action')).toBe(false);
+    expect((await listPipelinesWithStages(owner.id)).some((p) => p.name === 'Member pipe')).toBe(false);
   });
 
   it('un member sin CRM: el modelo no puede llamar herramientas del CRM', async () => {

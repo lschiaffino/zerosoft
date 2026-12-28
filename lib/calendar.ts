@@ -45,6 +45,7 @@ import {
   type PeriodLimits,
 } from './calendar-limits';
 import { sanitizeUtm } from './calendar-redirect';
+import { rescheduleDuration, resolveDuration } from './calendar-durations';
 import { parseTracking } from './calendar-tracking';
 import { parseConferencing, parseLocations, pickLocation, resolveLocation, type LocationOption } from './calendar-locations';
 
@@ -294,7 +295,7 @@ export async function getEventTypeByHandle(
   const row = (await getDb()
     .prepare(
       `SELECT e.* FROM calendar_event_types e JOIN users u ON u.id = e.user_id
-       WHERE u.handle = ? AND e.slug = ? AND e.active = 1`,
+       WHERE u.handle = ? AND e.slug = ? AND e.active = 1 AND u.suspended_at IS NULL`,
     )
     .get(handle.toLowerCase(), slug)) as CalendarEventTypeRow | undefined;
   return row ? decorateEventType(row) : undefined;
@@ -317,7 +318,7 @@ export async function getPublicProfile(
   members: Array<{ id: string; name: string; eventTypeIds: string[] }>;
 } | null> {
   const user = (await getDb()
-    .prepare('SELECT id, name, email, handle FROM users WHERE handle = ?')
+    .prepare('SELECT id, name, email, handle FROM users WHERE handle = ? AND suspended_at IS NULL')
     .get(handle.toLowerCase())) as { id: string; name: string | null; email: string; handle: string } | undefined;
   if (!user) return null;
   const brand = await getWorkspaceBrand(user.id);
@@ -694,6 +695,77 @@ export async function deleteEventType(userId: string, id: string): Promise<boole
   return true;
 }
 
+/**
+ * Slug libre para una copia: `<slug>-copy`, `<slug>-copy-2`… (sin apilar
+ * "-copy-copy" al duplicar una copia). Corta la base para no pasar 64.
+ */
+export async function nextCopySlug(userId: string, slug: string): Promise<string> {
+  const base = slug.replace(/-copy(-\d+)?$/, '') || 'event';
+  for (let n = 1; n <= 50; n++) {
+    const suffix = n === 1 ? '-copy' : `-copy-${n}`;
+    const candidate = `${base.slice(0, 64 - suffix.length).replace(/-+$/, '')}${suffix}`;
+    if (!(await slugExists(userId, candidate))) return candidate;
+  }
+  return `${base.slice(0, 50)}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+// Columnas que la copia no hereda: identidad, URL, nombre y el estado de uso.
+const COPY_OVERRIDES = new Set(['id', 'slug', 'title', 'used_at', 'rr_cursor', 'created_at', 'updated_at']);
+
+/**
+ * Duplica un tipo de evento del workspace con todo lo que lo define: reglas,
+ * preguntas, ubicaciones, precio, marca, horario (el reutilizable o sus reglas
+ * propias), hosts y, si `withWorkflows`, los pasos de workflow. La copia tiene
+ * slug nuevo y queda sin usar (un link de un solo uso vuelve a estar libre).
+ * Las encuestas y las entrevistas de Hiring no se duplican desde acá.
+ */
+export async function duplicateEventType(
+  userId: string,
+  id: string,
+  opts: { title: string; withWorkflows: boolean },
+): Promise<EventTypeWithRules | undefined> {
+  const source = await getEventType(userId, id);
+  if (!source || source.kind === 'poll' || source.kind === 'hiring') return undefined;
+  const db = getDb();
+  const newId = crypto.randomUUID();
+  const ts = now();
+  const slug = await nextCopySlug(userId, source.slug);
+  // Todas las columnas (también las que se agreguen después) salvo las propias de la copia.
+  const cols = ((await db.prepare("SELECT name FROM pragma_table_info('calendar_event_types')").all()) as Array<{ name: string }>)
+    .map((c) => c.name)
+    .filter((c) => !COPY_OVERRIDES.has(c));
+  const quoted = cols.map((c) => `"${c}"`).join(', ');
+  await db
+    .prepare(
+      `INSERT INTO calendar_event_types (id, slug, title, used_at, rr_cursor, created_at, updated_at, ${quoted})
+       SELECT ?, ?, ?, NULL, 0, ?, ?, ${quoted} FROM calendar_event_types WHERE id = ? AND user_id = ?`,
+    )
+    .run(newId, slug, opts.title.slice(0, 200), ts, ts, id, userId);
+
+  for (const rule of await listAvailability(id)) {
+    await db
+      .prepare('INSERT INTO calendar_availability (id, event_type_id, day_of_week, start_time, end_time) VALUES (?, ?, ?, ?, ?)')
+      .run(crypto.randomUUID(), newId, rule.day_of_week, rule.start_time, rule.end_time);
+  }
+  const hosts = await listEventHosts(id);
+  if (hosts.length > 0) await setEventHosts(newId, hosts.map((h) => h.user_id));
+  if (opts.withWorkflows) {
+    const steps = (await db
+      .prepare('SELECT * FROM calendar_workflow_steps WHERE event_type_id = ? ORDER BY position, created_at')
+      .all(id)) as Array<Record<string, unknown>>;
+    for (const step of steps) {
+      const stepCols = Object.keys(step).filter((c) => c !== 'id' && c !== 'event_type_id' && c !== 'created_at');
+      await db
+        .prepare(
+          `INSERT INTO calendar_workflow_steps (id, event_type_id, ${stepCols.map((c) => `"${c}"`).join(', ')})
+           VALUES (?, ?, ${stepCols.map(() => '?').join(', ')})`,
+        )
+        .run(crypto.randomUUID(), newId, ...stepCols.map((c) => step[c] as string | number | null));
+    }
+  }
+  return getEventType(userId, newId);
+}
+
 // ---------- Hosts (team scheduling / round-robin) ----------
 
 /**
@@ -927,14 +999,14 @@ export async function getAvailableDays(
   eventTypeId: string,
   timezone: string,
   month: string,
-  opts: { excludeBookingId?: string; hostId?: string | null } = {},
+  opts: SlotOpts = {},
 ): Promise<string[]> {
   const m = /^(\d{4})-(\d{2})$/.exec(month);
   if (!m) return [];
   const year = Number(m[1]);
   const mon = Number(m[2]);
   if (mon < 1 || mon > 12) return [];
-  const ctx = await loadSlotContext(eventTypeId, opts.excludeBookingId, opts.hostId);
+  const ctx = await loadSlotContext(eventTypeId, opts);
   if (!ctx) return [];
   const daysInMonth = new Date(Date.UTC(year, mon, 0)).getUTCDate();
   const first = `${m[1]}-${m[2]}-01`;
@@ -968,7 +1040,7 @@ export async function findOfferedSlot(
   eventTypeId: string,
   start: Date,
   timezone: string,
-  opts: { excludeBookingId?: string; hostId?: string | null } = {},
+  opts: SlotOpts = {},
 ): Promise<TimeRange | null> {
   const slots = await getAvailableSlots(eventTypeId, timezone, localDate(start, timezone), opts);
   return slots.find((s) => Math.abs(s.start.getTime() - start.getTime()) < 60_000) ?? null;
@@ -1444,7 +1516,10 @@ export async function createBooking(
   const picked = pickLocation(parseLocations(eventType.locations), payload.location);
   if (picked && 'error' in picked) throw new CalendarError(picked.error, 400);
 
-  const end = new Date(start.getTime() + eventType.duration_min * 60_000);
+  // Duración elegida por el invitado (una de las que ofrece el evento) o la principal.
+  const durationMin = resolveDuration(eventType, payload.durationMin);
+  if (durationMin === null) throw new CalendarError('invalid_duration', 400);
+  const end = new Date(start.getTime() + durationMin * 60_000);
   const assignment = await pickFreeHost(eventType, { start, end }, undefined, null, opts.hostId ?? null);
   if (!assignment) throw new CalendarError('slot_unavailable', 409);
   // Envío de un routing form del mismo workspace (embudo); otro id se ignora.
@@ -1941,7 +2016,8 @@ export async function rescheduleBooking(id: string, newStart: Date): Promise<Cal
   if (!eventType) throw new CalendarError('not_found', 404);
   if (Number.isNaN(newStart.getTime()) || newStart.getTime() < Date.now()) throw new CalendarError('invalid_input', 400);
 
-  const newEnd = new Date(newStart.getTime() + eventType.duration_min * 60_000);
+  // Mantiene el largo que eligió el invitado mientras el evento lo siga ofreciendo.
+  const newEnd = new Date(newStart.getTime() + rescheduleDuration(eventType, booking) * 60_000);
   const assignment = await pickFreeHost(eventType, { start: newStart, end: newEnd }, id, booking.host_user_id);
   if (!assignment) throw new CalendarError('slot_unavailable', 409);
   const hostUserId = assignment.host;
@@ -2334,6 +2410,22 @@ export function registerBusyProvider(provider: ExternalBusyProvider): void {
 }
 
 /**
+ * Lo más que se espera a un calendario externo. Google y Outlook no tienen
+ * timeout propio (un fetch colgado esperaba minutos) y se consultaban uno
+ * detrás del otro: "Compartir disponibilidad" quedaba cargando hasta cortar.
+ */
+export const EXTERNAL_BUSY_DEADLINE_MS = 8_000;
+
+/** La promesa, o `fallback` si no termina en `ms` (la consulta sigue de fondo y su resultado se descarta). */
+export function withDeadline<T>(p: Promise<T>, ms: number, fallback: () => T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback()), ms);
+  });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
+
+/**
  * Horarios ocupados de una PERSONA (no de un event type): todas sus reservas
  * confirmadas en cualquier event type, sus bloqueos y calendarios externos.
  * `buffer`: los buffers del slot que se va a comparar (estirado con
@@ -2355,6 +2447,8 @@ export async function listBusyRanges(
      * calendario externo, donde cada lugar tiene su evento.
      */
     seatEventTypeId?: string;
+    /** Un calendario externo falló o no contestó a tiempo: lo ocupado puede estar incompleto. */
+    onExternalError?: () => void;
   } = {},
 ): Promise<TimeRange[]> {
   const db = getDb();
@@ -2403,13 +2497,24 @@ export async function listBusyRanges(
         .get(opts.excludeBookingId, userId)) as { starts_at: string; ends_at: string } | undefined)
     : undefined;
   const cuts = [...(own ? [{ start: new Date(own.starts_at), end: new Date(own.ends_at) }] : []), ...ownSeats];
-  for (const provider of externalBusyProviders) {
-    try {
-      const external = await provider(userId, from, to);
-      ranges.push(...external.flatMap((r) => cuts.reduce<TimeRange[]>((acc, cut) => acc.flatMap((x) => subtractRange(x, cut)), [r])));
-    } catch {
-      // Un calendario externo caído no puede dejar la agenda sin slots.
+  // Todos a la vez y con un tope cada uno: un calendario externo caído o colgado no deja la agenda sin slots
+  // ni hace esperar al resto.
+  const FAILED = Symbol('failed');
+  const external = await Promise.all(
+    externalBusyProviders.map((provider) =>
+      withDeadline<TimeRange[] | typeof FAILED>(
+        provider(userId, from, to).catch(() => FAILED),
+        EXTERNAL_BUSY_DEADLINE_MS,
+        () => FAILED,
+      ),
+    ),
+  );
+  for (const list of external) {
+    if (list === FAILED) {
+      opts.onExternalError?.();
+      continue;
     }
+    ranges.push(...list.flatMap((r) => cuts.reduce<TimeRange[]>((acc, cut) => acc.flatMap((x) => subtractRange(x, cut)), [r])));
   }
   return ranges;
 }
@@ -2473,6 +2578,19 @@ interface SlotContext {
   collective: boolean;
   /** Lugares por horario (0 = evento normal). */
   seats: number;
+  /** Cada cuánto arranca un slot: el intervalo del evento o su duración principal (también con otra duración elegida). */
+  stepMin: number;
+}
+
+/**
+ * `excludeBookingId`: horarios para mover esa reserva. `hostId`: solo la
+ * agenda de esa persona del pool. `durationMin`: la duración que eligió el
+ * invitado (una que el evento ofrece; si no, no hay slots).
+ */
+export interface SlotOpts {
+  excludeBookingId?: string;
+  hostId?: string | null;
+  durationMin?: number | null;
 }
 
 /**
@@ -2480,13 +2598,20 @@ interface SlotContext {
  * del mismo event type). Reprogramar no es una reserva nueva: vale aunque el
  * evento esté desactivado o sea un link de un solo uso ya consumido.
  */
-async function loadSlotContext(eventTypeId: string, excludeBookingId?: string, onlyHost?: string | null): Promise<SlotContext | null> {
-  const eventType = await getEventTypeById(eventTypeId);
-  if (!eventType) return null;
-  if (!(excludeBookingId && (await isReschedulableBooking(excludeBookingId, eventTypeId)))) {
-    if (eventType.active !== 1) return null;
-    if (eventType.single_use === 1 && eventType.used_at) return null;
+async function loadSlotContext(eventTypeId: string, opts: SlotOpts = {}): Promise<SlotContext | null> {
+  const { excludeBookingId, hostId: onlyHost } = opts;
+  const baseEventType = await getEventTypeById(eventTypeId);
+  if (!baseEventType) return null;
+  const moving = excludeBookingId ? await reschedulableBooking(excludeBookingId, eventTypeId) : null;
+  if (!moving) {
+    if (baseEventType.active !== 1) return null;
+    if (baseEventType.single_use === 1 && baseEventType.used_at) return null;
   }
+  // Duración del slot: la elegida, o al reprogramar la de la propia reserva (si el evento todavía la ofrece).
+  const durationMin =
+    opts.durationMin != null || !moving ? resolveDuration(baseEventType, opts.durationMin) : rescheduleDuration(baseEventType, moving);
+  if (durationMin === null) return null;
+  const eventType = durationMin === baseEventType.duration_min ? baseEventType : { ...baseEventType, duration_min: durationMin };
 
   const calendarUser = await getCalendarUser(eventType.user_id);
   const rules = getBookingRules(eventType);
@@ -2520,15 +2645,20 @@ async function loadSlotContext(eventTypeId: string, excludeBookingId?: string, o
     maxFutureDays: effectiveMaxFutureDays(eventType, calendarUser),
     limits: limitConfigFor(eventType, calendarUser, scheduleTimezone),
     offered: parseOneOffTimes(eventType.one_off_times),
+    stepMin: slotStepMin(baseEventType.duration_min, rules.slotIntervalMin),
   };
 }
 
 /** La reserva existe, está confirmada y es de ese event type (se puede reprogramar). */
 export async function isReschedulableBooking(bookingId: string, eventTypeId: string): Promise<boolean> {
+  return (await reschedulableBooking(bookingId, eventTypeId)) !== null;
+}
+
+async function reschedulableBooking(bookingId: string, eventTypeId: string): Promise<{ starts_at: string; ends_at: string } | null> {
   const row = (await getDb()
-    .prepare(`SELECT 1 AS one FROM calendar_bookings WHERE id = ? AND event_type_id = ? AND status = 'confirmed'`)
-    .get(bookingId, eventTypeId)) as { one: number } | undefined;
-  return row?.one === 1;
+    .prepare(`SELECT starts_at, ends_at FROM calendar_bookings WHERE id = ? AND event_type_id = ? AND status = 'confirmed'`)
+    .get(bookingId, eventTypeId)) as { starts_at: string; ends_at: string } | undefined;
+  return row ?? null;
 }
 
 /** Máximo de días para reservar: la regla del evento o, si no tiene, la del workspace. */
@@ -2581,7 +2711,7 @@ function slotsForDay(
     weekly: ctx.weekly,
     overrides: ctx.overrides,
     durationMin: ctx.eventType.duration_min,
-    stepMin: slotStepMin(ctx.eventType.duration_min, getBookingRules(ctx.eventType).slotIntervalMin),
+    stepMin: ctx.stepMin,
     minStart: ctx.minStart,
     isFree,
   });
@@ -2632,10 +2762,10 @@ export async function getAvailableSlots(
   eventTypeId: string,
   timezone: string,
   date: string,
-  opts: { excludeBookingId?: string; hostId?: string | null } = {},
+  opts: SlotOpts = {},
 ): Promise<OfferedSlot[]> {
   if (!parseDate(date)) return [];
-  const ctx = await loadSlotContext(eventTypeId, opts.excludeBookingId, opts.hostId);
+  const ctx = await loadSlotContext(eventTypeId, opts);
   if (!ctx) return [];
   // Margen de 1 día por buffers.
   const dayStart = localToUtc(date, '00:00:00', timezone);

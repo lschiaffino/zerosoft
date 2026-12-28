@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { PHONE, settle } from './responsive-audit';
 
 /**
  * Track, planificación (como Linear): plans con updates, initiatives,
@@ -7,6 +8,8 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 
 async function ok<T = Record<string, unknown>>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
   const r = await res;
@@ -128,6 +131,8 @@ test('initiative: sumar un plan, progreso y página', async ({ page, request }) 
   const planName = (await ok<{ plan: { name: string } }>(request.get(`/api/track/plans/${plan.id}`))).plan.name;
   const name = `Goal ${uid()}`;
   await page.goto('/en/app/track/initiatives', { waitUntil: 'networkidle' });
+  // "New initiative" va en la cabecera de la página, como "New project" en Projects.
+  await expect(page.locator('.ui-page-actions').getByTestId('tp-new-initiative')).toBeVisible();
   await page.getByTestId('tp-new-initiative').click();
   await page.getByTestId('tp-new-initiative-modal').getByLabel('Name').fill(name);
   await page.keyboard.press('Enter');
@@ -144,7 +149,7 @@ test('cycle: métricas con burn-up, scope creep y capacidad', async ({ page, req
   const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   const cycle = await ok<{ id: string }>(request.post(`/api/track/projects/${t.id}/cycles`, { data: { name: `Sprint ${uid()}`, startAt: day(-4), endAt: day(9) } }));
   await ok(request.post(`/api/track/projects/${t.id}/issues`, { data: { title: 'en el cycle', cycleId: cycle.id, statusId: t.status('done') } }));
-  await page.goto(`/en/app/track/cycles/${cycle.id}`, { waitUntil: 'networkidle' });
+  await page.goto(`/en/app/track/cycles/${cycle.id}?tab=progress`, { waitUntil: 'networkidle' });
   await expect(page.getByTestId('tp-cycle-detail')).toBeVisible();
   await expect(page.getByTestId('tp-stat-completed')).toContainText('1');
   await expect(page.getByRole('img', { name: 'Burn-up' })).toBeVisible();
@@ -156,6 +161,8 @@ test('cycle: métricas con burn-up, scope creep y capacidad', async ({ page, req
 test('insights → dashboard: medida, CSV y agregar como widget', async ({ page, request }) => {
   const t = await team(request);
   await ok(request.post(`/api/track/projects/${t.id}/issues`, { data: { title: `Insight ${uid()}`, priority: 'high' } }));
+  const closed = await ok<{ id: string; identifier: string }>(request.post(`/api/track/projects/${t.id}/issues`, { data: { title: `Insight done ${uid()}` } }));
+  await ok(request.patch(`/api/track/issues/${closed.id}`, { data: { statusId: t.status('done') } }));
   await page.goto(`/en/app/track/insights?team=${t.id}`, { waitUntil: 'networkidle' });
   await expect(page.getByTestId('tp-insight-table')).toBeVisible();
   await page.getByTestId('tp-segment').selectOption('priority');
@@ -165,15 +172,62 @@ test('insights → dashboard: medida, CSV y agregar como widget', async ({ page,
   expect((await download).suggestedFilename()).toBe('track-insights.csv');
   await page.getByTestId('tp-measure').selectOption('lead_time');
   await expect(page.getByTestId('tp-segment')).toBeDisabled();
+  // Scatter: un punto por issue terminado; el punto abre el issue.
+  await expect(page.getByTestId('tp-scatter-dot')).toHaveCount(1);
+  // En los cinco aspectos, claro y oscuro, a 1280 y 390: sin scroll lateral y con capturas para mirar.
+  for (const size of [{ width: 1280, height: 860 }, PHONE]) {
+    await page.setViewportSize(size);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const look of LOOKS) {
+        await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+        await settle(page);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        await page.getByTestId('tp-scatter').scrollIntoViewIfNeeded();
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-insights-scatter-${size.width}-${look}-${scheme}.png` });
+      }
+    }
+  }
+  await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.getByTestId('tp-scatter-dot').click();
+  await expect(page).toHaveURL(new RegExp(`/app/track/issue/${closed.identifier}(/|$)`));
+  await page.goBack({ waitUntil: 'networkidle' });
+  await expect(page).toHaveURL(/measure=lead_time/);
+  // La vuelta atrás es del router del cliente: se espera a que Insights esté de nuevo con su gráfico (si no, la vuelta
+  // termina después del cambio de medida y la deja en Lead time, y el dashboard recibía esa medida).
+  await expect(page.getByTestId('tp-scatter-dot')).toHaveCount(1);
   await page.getByTestId('tp-measure').selectOption('count');
+  await expect(page).not.toHaveURL(/measure=/);
+  await expect(page.getByTestId('tp-measure')).toHaveValue('count');
+  await expect(page.getByTestId('tp-scatter')).toHaveCount(0);
 
   const dash = `Weekly ${uid()}`;
   await page.getByTestId('tp-add-to-dashboard').click();
   const modal = page.getByTestId('tp-add-dashboard-modal');
   await modal.getByLabel('Dashboards').selectOption('new');
   await page.getByTestId('tp-add-dashboard-name').fill(dash);
+  // Si la consulta cambia con el diálogo abierto (una vuelta atrás que termina tarde), lo elegido se conserva y se agrega
+  // la consulta vigente. Estado propio (no el del router): Next ignora el replaceState que lleva su marca __NA.
+  await page.evaluate(() => {
+    const u = new URL(window.location.href);
+    u.searchParams.set('slice', 'priority');
+    window.history.replaceState({}, '', u.toString());
+  });
+  await expect(page.getByTestId('tp-slice')).toHaveValue('priority');
+  await expect(page.getByTestId('tp-add-dashboard-target')).toHaveValue('new');
+  await expect(page.getByTestId('tp-add-dashboard-name')).toHaveValue(dash);
+  // Crea el dashboard y después el widget: se espera esa respuesta (la señal que espera la persona), no un tiempo fijo.
+  const added = page.waitForResponse(
+    (r) => /^\/api\/track\/dashboards\/[^/]+\/widgets$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST',
+    { timeout: 30_000 },
+  );
   await page.getByTestId('tp-add-dashboard-confirm').click();
-  await expect(page.getByText(`Added to ${dash}`)).toBeVisible();
+  const addedRes = await added;
+  expect(addedRes.ok()).toBe(true);
+  expect((addedRes.request().postDataJSON() as { query: { measure: string; slice: string } }).query).toMatchObject({ measure: 'count', slice: 'priority' });
+  await expect(page.getByRole('status').filter({ hasText: dash })).toBeVisible();
 
   await page.goto('/en/app/track/dashboards', { waitUntil: 'networkidle' });
   await page.getByRole('link', { name: dash }).click();

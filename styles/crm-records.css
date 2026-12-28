@@ -189,6 +189,30 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .assoc-meta { font-size: 0.8125rem; color: var(--brand-gray-2); overflow-wrap: anywhere; }
 .assoc-row-meta { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .assoc-label-select { width: auto; height: 28px; padding-top: 0; padding-bottom: 0; font-size: 0.8125rem; }
+/* Etiquetas de una asociación: botón con las elegidas y un panel de casillas. */
+/* El panel se ancla a la fila entera (no al botón): en la columna angosta de la
+   ficha, que corta lo que se sale, queda adentro y no debajo de la del medio. */
+.assoc-row:has(.assoc-labels) { position: relative; }
+.assoc-labels { display: inline-flex; min-width: 0; }
+.assoc-labels-btn { gap: 4px; max-width: 220px; min-width: 0; height: 28px; padding: 0 6px; border: 1px solid var(--line); font-size: 0.8125rem; font-weight: 400; }
+.assoc-labels-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assoc-labels-pop {
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 0;
+  right: 0;
+  z-index: 46;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-1);
+  background: var(--bg);
+  box-shadow: 0 12px 32px var(--ui-shadow, rgba(0, 0, 0, 0.12));
+}
+.assoc-labels-set { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.assoc-labels-option { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 6px; border-radius: var(--radius-1); font-size: 0.8125rem; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+.assoc-labels-option:hover { background: var(--brand-enamel); }
 .assoc-remove { flex-shrink: 0; color: var(--brand-gray-2); }
 .assoc-remove:hover:not(:disabled) { color: var(--bad-ink); }
 @media (hover: hover) {
@@ -205,6 +229,8 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
   .assoc-row-meta { order: 3; width: 100%; padding-left: 0; }
   /* El label ocupa la fila entera: los nombres largos no se cortan a 140px. */
   .assoc-row-meta .assoc-label-select { flex: 1 1 auto; width: auto; min-width: 0; max-width: 100%; }
+  .assoc-row-meta .assoc-labels { flex: 1 1 auto; }
+  .assoc-row-meta .assoc-labels-btn { flex: 1 1 auto; max-width: 100%; justify-content: space-between; }
 }
 
 /* ---------- Menú "Más" ---------- */
@@ -325,11 +351,53 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 .prop-btn:hover { background: var(--ui-hover); text-decoration: none; }
 .prop-btn.empty { color: var(--brand-gray-3); }
+/* Texto de varias líneas: los saltos se ven. */
+.prop-multiline { white-space: pre-wrap; }
 .prop-row .prop-edit { opacity: 0; }
 .prop-row:hover .prop-edit, .prop-row:focus-within .prop-edit { opacity: 1; }
 .prop-row .saved-note { font-size: 0.75rem; color: var(--ok-ink); }
 .prop-view-all { margin-top: 12px; }
 @media (hover: none) { .prop-row .prop-edit { opacity: 1; } }
+
+/* ---------- Email del contacto: principal y "+N" con los adicionales ---------- */
+.prop-row .prop-value.has-extra { display: flex; align-items: center; gap: 6px; }
+.prop-row .prop-value.has-extra > .prop-link,
+.prop-row .prop-value.has-extra > .prop-btn { flex: 0 1 auto; width: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contact-emails { position: relative; display: inline-flex; flex: none; }
+.contact-emails-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+.contact-emails-toggle:hover, .contact-emails-toggle[aria-expanded='true'] { background: var(--ui-hover); }
+.contact-emails-toggle.is-empty { color: var(--dim); border-color: transparent; }
+.prop-row .contact-emails-toggle.is-empty { opacity: 0; }
+.prop-row:hover .contact-emails-toggle.is-empty,
+.prop-row:focus-within .contact-emails-toggle.is-empty,
+.contact-emails-toggle.is-empty[aria-expanded='true'] { opacity: 1; }
+@media (hover: none) { .prop-row .contact-emails-toggle.is-empty { opacity: 1; } }
+.contact-emails-panel { left: 0; right: auto; width: min(340px, calc(100vw - 32px)); padding: 10px; gap: 8px; }
+.contact-emails-title { margin: 0; font-size: 0.75rem; color: var(--dim); }
+.contact-emails-empty { margin: 0; font-size: 0.8125rem; }
+.contact-emails-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.contact-emails-row { display: flex; align-items: center; gap: 8px; min-height: 36px; border-bottom: 1px solid var(--line); }
+.contact-emails-address { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--ink); }
+.contact-emails-tag { flex: none; font-size: 0.75rem; color: var(--dim); }
+.contact-emails-actions { display: inline-flex; flex: none; align-items: center; gap: 2px; }
+.contact-emails-add { display: flex; gap: 6px; }
+.contact-emails-add .input { flex: 1 1 auto; min-width: 0; }
+.contact-emails-panel .ui-error { margin: 0; }
 @media (max-width: 520px) {
   .prop-row { grid-template-columns: minmax(0, 1fr) 28px; gap: 0 8px; padding: 6px 0; }
   .prop-row .prop-label { grid-column: 1; }
@@ -383,6 +451,9 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
   cursor: pointer;
 }
 .stage-step-btn:disabled { cursor: progress; }
+/* Etapa a la que las reglas del pipeline no dejan ir: el nombre en gris (el segmento conserva el progreso). */
+.stage-step-btn[data-blocked] { cursor: not-allowed; }
+.stage-step[data-state='done'] .stage-step-btn[data-blocked] { color: var(--dim); }
 /* Cada etapa es un segmento: hechas y la actual en el color del CRM. */
 .stage-seg {
   display: block;
@@ -550,6 +621,12 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .stage-rules legend { padding: 0 4px; }
 .stage-rules-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 16px; margin-top: 8px; }
 .stage-rules-btn { white-space: nowrap; }
+/* Reglas de pipeline: la lista propia de quién edita en una etapa, debajo de su casilla. */
+.stage-rules-own-list { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.stage-rules-own { margin-top: 8px; min-width: 0; }
+.stage-rules-own-body { margin: 4px 0 0 6px; padding-left: 12px; border-left: 2px solid var(--line); min-width: 0; }
+/* Error de la celda de etapa en la tabla (p. ej. las reglas del pipeline): en su propia línea, sin ensanchar la columna. */
+.cell-inline-error { display: block; white-space: normal; min-width: 18ch; max-width: 32ch; margin-top: 4px; }
 .stage-req-multi { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .trash-merged { font-weight: 400; }
 
@@ -630,6 +707,22 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .badge.lead-kind-qualified { border-color: var(--ok); color: var(--ok); }
 .badge.lead-kind-disqualified { color: var(--dim); }
 .lead-col.kind-disqualified .kb-card { opacity: 0.75; }
+/* Tickets: badge de etapa cerrada, prioridad con color (como las tareas) y la descripción del resumen. */
+.badge.ticket-kind-closed { color: var(--dim); }
+.ticket-col.kind-closed .kb-card { opacity: 0.8; }
+.ticket-priority { font-weight: 500; white-space: nowrap; }
+/* Editar columnas y Exportar la vista, arriba a la derecha de la tabla de tickets. */
+.tickets-table-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin: 8px 0; }
+@media (max-width: 640px) {
+  .tickets-table-tools > * { flex: 1 1 0; justify-content: center; min-height: 40px; }
+}
+.ticket-priority.priority-low { color: var(--dim); }
+.ticket-priority.priority-high { color: var(--warn-ink); }
+.ticket-priority.priority-urgent { color: var(--bad-ink); }
+.ticket-description { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
+/* Convertir sin pipelines: el aviso y el botón para crear uno, en lugar del formulario. */
+.lead-convert-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.lead-convert-empty p { margin: 0; }
 
 /* Camino de etapas del lead (arriba de las pestañas). */
 .lead-path-wrap { margin: -8px 0 4px; min-width: 0; }
@@ -668,13 +761,28 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
   .lead-stage-row .filter-select { grid-column: 1; }
 }
 
+/* Ajustes: pipelines de tickets (elegir, renombrar, borrar y sumar; las etapas abajo). */
+.ticket-pipelines { display: flex; flex-direction: column; gap: 14px; }
+.ticket-pipelines-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.ticket-pipelines-pick { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 0 1 220px; }
+.ticket-pipelines-pick .filter-select { width: 100%; }
+.ticket-pipelines-edit { display: flex; gap: 4px; align-items: center; flex: 1 1 220px; min-width: 0; }
+.ticket-pipelines-edit .input { flex: 1 1 auto; min-width: 0; }
+.ticket-pipelines-add { padding-top: 12px; border-top: 1px solid var(--line); }
+/* Tickets: el filtro de etapa con "Pipeline · Etapa" no se estira hasta el ancho de la opción más larga. */
+.crm-tickets-page [data-testid='tickets-filter-stage'] { max-width: 240px; }
+
 /* Ajustes: labels de asociación. */
 .assoc-labels { display: flex; flex-direction: column; gap: 18px; }
 .assoc-labels-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .assoc-labels-title { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--brand-ink); }
 .assoc-labels-empty { margin: 0; }
 .assoc-labels-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.assoc-labels-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.assoc-labels-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: center; }
+/* Etiquetas pareadas: el nombre de cada lado en su columna, con su título arriba. */
+.assoc-labels-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; font-size: 0.75rem; color: var(--dim); }
+.assoc-labels-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assoc-labels-paired { margin: 0; }
 .assoc-labels-add { display: flex; gap: 8px; flex-wrap: wrap; }
 .assoc-labels-add .input { flex: 1 1 200px; min-width: 0; }
 
@@ -753,6 +861,43 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
   .field-perms-count { display: none; }
 }
 
+/* Ajustes: lógica condicional de propiedades. */
+.prop-cond-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.prop-cond-toolbar .filter-select { max-width: 100%; }
+.prop-cond-empty { margin: 4px 0 0; }
+.prop-cond-text { flex: 1 1 auto; min-width: 0; font-size: 0.875rem; line-height: 1.45; overflow-wrap: anywhere; }
+.prop-cond-text strong { font-weight: 600; }
+.prop-cond-opts { font-size: 0.8125rem; }
+.prop-cond-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.prop-cond-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 4px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface-1);
+}
+.prop-cond-editor .ui-field { margin: 0; }
+.prop-cond-editor .filter-select { width: 100%; max-width: 360px; }
+.prop-cond-choices { display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0; border: 0; padding: 0; }
+.prop-cond-choices legend { margin-bottom: 4px; padding: 0; }
+.prop-cond-choices .ui-help { flex-basis: 100%; margin: 0 0 2px; }
+.prop-cond-choices .ui-check { min-width: 0; overflow-wrap: anywhere; }
+.prop-cond-editor .form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 520px) {
+  .prop-cond-row .field-perms-head { flex-wrap: wrap; }
+}
+
+/* Ajustes: propiedades de cálculo y rollup (mismo editor que la lógica condicional). */
+.calc-operand-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.calc-operand-row .filter-select { flex: 1 1 200px; }
+.calc-editor .calc-const { width: 140px; max-width: 100%; }
+.calc-editor .calc-currency { flex: 0 1 110px; }
+.calc-preview { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.calc-summary { font-size: 0.8125rem; }
+
 /* Propiedad de solo lectura (permisos por campo). */
 .prop-readonly { display: inline-block; color: var(--ink); }
 .prop-readonly.empty { color: var(--dim); }
@@ -765,6 +910,10 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .list-rules-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; width: 100%; }
 .list-rule { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .list-rule-join { font-size: 12px; color: var(--dim); }
+/* Grupo de filtros anidado de una lista dinámica ("A y (B o C)"): sus reglas con su propio Y u O. */
+.list-group { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; width: 100%; margin: 0; padding: 0 0 0 12px; border: 0; border-left: 1px solid var(--line); }
+.list-group-legend { padding: 0; font-size: 0.75rem; font-weight: 500; color: var(--dim); }
+.list-group-remove, .list-group-add { align-self: flex-start; }
 .list-rule .filter-builder-row { flex-wrap: wrap; }
 .list-rule .filter-builder-row > .select,
 .list-rule .filter-builder-row > .input { width: auto; min-width: 0; }
@@ -960,6 +1109,12 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .task-title-sub { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 0 32px; font-size: 0.8125rem; }
 .task-table td.cell-task-card { display: none; }
 .task-card-meta { color: var(--brand-gray-1); }
+/* Estado de la tarea (como hs_task_status de HubSpot): el select del sistema, compacto en la fila,
+   así cada aspecto lo dibuja como sus campos. Hecha y postergada, en gris: ya no piden nada hoy. */
+.task-table .task-status-select { width: auto; min-width: 0; max-width: 18ch; min-height: 30px; padding-block: 2px; font-size: 0.8125rem; }
+.task-status-select[data-status='completed'],
+.task-status-select[data-status='deferred'] { color: var(--brand-gray-2); }
+.task-status-select[data-status='in_progress'] { font-weight: 500; }
 @media (min-width: 641px) {
   /* La fila de tarea vieja era una grilla: en la tabla vuelve a ser una fila. */
   .task-table tr.task-row { display: table-row; min-height: 0; padding: 0; }
@@ -981,6 +1136,9 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
   .task-toolbar .task-filters .select { flex: 1 1 calc(50% - 4px); min-width: 0; }
   .task-start-view { width: 100%; margin-left: 0; justify-content: center; }
   .task-title-sub { margin-left: 0; }
+  /* El estado en la tarjeta: su propia línea bajo el título, con área táctil de 40px. */
+  .crm-cards tbody td[data-card='status'] { grid-column: 2 / -1; }
+  .task-table .task-status-select { min-height: 40px; max-width: 100%; }
   /* Los links bajo el título (de dónde viene la tarea) con área táctil propia, lejos del check. */
   .task-title-sub a { display: inline-flex; align-items: center; min-height: 40px; }
   /* El check y el título de la fila, con su propia área táctil de 40px: el link de origen de
@@ -1000,3 +1158,212 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
 }
 .task-digest-toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .task-digest-toggle input { margin: 0; }
+
+/* ---------- Listas: carpetas (columna a la izquierda, barra de la carpeta abierta, mover) ---------- */
+.crm-lists-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
+.crm-lists-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; container-type: inline-size; }
+/* Sin lugar para todas las columnas, la fecha de creación se va antes que cortar la tabla (se ve en la ficha). */
+@container (max-width: 860px) {
+  .crm-lists-table .cell-date,
+  .table-wrap.table-stack.crm-lists-table .table td.cell-date { display: none; }
+}
+.crm-lf-nav { display: flex; flex-direction: column; gap: 4px; min-width: 0; position: sticky; top: 16px; }
+.crm-lf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.crm-lf-head {
+  margin: 12px 0 4px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--brand-gray-2);
+}
+.crm-lf-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--ui-dur) var(--ease);
+}
+.crm-lf-item:hover { background: var(--ui-hover); }
+a.crm-lf-item { text-decoration: none; }
+.crm-lf-item.is-active { background: var(--ui-selected); font-weight: 600; }
+.crm-lf-item svg { flex: none; color: var(--brand-gray-2); }
+.crm-lf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-lf-count { flex: none; font-variant-numeric: tabular-nums; font-size: 0.75rem; color: var(--brand-gray-2); font-weight: 400; }
+/* Árbol de subcarpetas: sangría por nivel y la flecha que pliega (no se lleva el clic de la fila). */
+.crm-lf-tree .crm-lf-item { gap: 6px; padding-left: calc(4px + var(--d, 0) * 14px); }
+.crm-lf-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-1);
+  color: var(--brand-gray-2);
+}
+.crm-lf-chevron:not(.is-leaf):hover { background: var(--ui-hover); color: var(--ink); }
+.crm-lf-chevron svg { transition: transform var(--ui-dur) var(--ease); }
+.crm-lf-chevron.is-open svg { transform: rotate(90deg); }
+.crm-lf-count-total { display: none; }
+.crm-lf-new { align-self: flex-start; margin-top: 6px; gap: 6px; }
+/* Subcarpeta nueva: debajo de la barra de la carpeta abierta. */
+.crm-lf-create.is-sub { margin-top: 0; max-width: 420px; }
+.crm-lf-create-hint { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 0; font-size: 0.8125rem; color: var(--brand-gray-1); }
+.crm-lf-create-hint span { min-width: 0; overflow-wrap: anywhere; }
+.crm-lf-create-hint svg { flex: none; color: var(--brand-gray-2); }
+.crm-lf-create { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.crm-lf-create .input { width: 100%; }
+.crm-lf-create-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.crm-lf-create .ui-error, .crm-lf-rename .ui-error { margin: 0; flex-basis: 100%; }
+
+/* Barra de la carpeta abierta: nombre, renombrar y borrar. */
+.crm-lf-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; min-height: 36px; }
+.crm-lf-heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.crm-lf-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 0; padding: 0; list-style: none; font-size: 0.75rem; }
+.crm-lf-crumbs li { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--brand-gray-2); }
+.crm-lf-crumbs svg { flex: none; }
+.crm-lf-crumb {
+  min-width: 0;
+  max-width: 220px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-gray-1);
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.crm-lf-crumb:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.crm-lf-title { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; font-size: 1rem; font-weight: 600; }
+.crm-lf-title span { min-width: 0; overflow-wrap: anywhere; }
+.crm-lf-title svg { flex: none; color: var(--brand-gray-2); }
+.crm-lf-bar-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.crm-lf-bar-actions .btn { gap: 6px; }
+.crm-lf-delete:hover:not(:disabled) { color: var(--bad-ink); }
+.crm-lf-rename { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.crm-lf-rename .input { flex: 1 1 220px; min-width: 0; max-width: 360px; }
+.crm-lf-notice { margin: 0; font-size: 0.8125rem; color: var(--brand-gray-1); }
+
+/* Carpeta de cada lista en la tabla y en la cabecera de la lista. */
+.crm-lf-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+}
+.crm-lf-cell span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--brand-gray-3); text-underline-offset: 3px; }
+.crm-lf-cell:hover span { text-decoration-color: currentColor; }
+.crm-lf-cell svg, .crm-lf-meta svg { flex: none; color: var(--brand-gray-2); }
+.crm-lf-meta { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); text-decoration: none; }
+.crm-lf-meta:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.crm-lists-table .crm-lf-cell { max-width: 180px; }
+/* La tabla de listas entra en el ancho que deja la columna de carpetas (sin el mínimo de 900 px de las otras tablas del CRM). */
+.crm-lists-table .crm-table { min-width: 0; }
+.crm-lists-table .crm-table .cell-name { max-width: 220px; }
+/* Subcarpetas arriba de las listas de la carpeta abierta (como en HubSpot). */
+.crm-lists-table .crm-lf-subname {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.crm-lf-subname svg { flex: none; color: var(--brand-gray-2); }
+.crm-lf-subname span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-lf-subname:hover span { text-decoration: underline; text-underline-offset: 3px; }
+/* Seleccionar todo en el teléfono (la cabecera de la tabla no se ve con las tarjetas). */
+.crm-lists-selectall { display: none; }
+.crm-lists-hit { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; cursor: pointer; }
+.row-move { color: var(--brand-gray-2); }
+.row-move:hover:not(:disabled) { color: var(--ink); }
+@media (hover: hover) {
+  .crm-table .row-move { opacity: 0; transition: opacity var(--ui-dur) var(--ease); }
+  .crm-table tr:hover .row-move,
+  .crm-table tr:focus-within .row-move { opacity: 1; }
+}
+
+@media (max-width: 760px) {
+  /* En el teléfono las carpetas van arriba, en renglones que se acomodan al ancho. */
+  .crm-lists-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .crm-lf-nav { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .crm-lf-list { flex-direction: row; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
+  .crm-lf-list > li { min-width: 0; max-width: 100%; }
+  .crm-lf-head { display: none; }
+  .crm-lf-item { width: auto; max-width: 100%; min-height: 40px; border: 1px solid var(--line); }
+  .crm-lf-new { margin-top: 0; min-height: 40px; }
+  .crm-lf-create { flex-basis: 100%; }
+  .crm-lists-table .crm-lf-cell { max-width: 100%; }
+  .crm-lists-table .crm-table .cell-name { max-width: none; }
+  /* Tarjeta seleccionada: el fondo en la tarjeta entera, no en franjas por celda. */
+  .table-wrap.crm-lists-table tbody tr.is-selected > td { background: none; }
+  .table-wrap.crm-lists-table tbody tr.is-selected { background: color-mix(in srgb, var(--ink) 4%, var(--bg)); }
+  .crm-lf-cell { min-height: 40px; }
+  .crm-lists-table .cell-actions .btn-icon { width: 40px; height: 40px; }
+  /* Las subcarpetas se recorren desde la tabla de la carpeta abierta: en la columna, solo el primer nivel y el total de cada rama. */
+  .crm-lf-tree .crm-lf-node:not([data-depth='0']) { display: none; }
+  .crm-lf-tree .crm-lf-item { padding-left: 10px; }
+  .crm-lf-tree .crm-lf-chevron { display: none; }
+  .crm-lf-count-own { display: none; }
+  .crm-lf-count-total { display: inline; }
+  .crm-lists-table .crm-lf-subname { min-height: 40px; }
+  /* Para el dedo: 40 px en la ruta y en las acciones de la carpeta abierta. */
+  .crm-lf-crumb { line-height: 40px; margin: -10px 0; }
+  .crm-lf-bar-actions .btn { --btn-h: 40px; min-height: 40px; }
+}
+@media (max-width: 640px) {
+  .crm-lists-selectall {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8125rem;
+    color: var(--brand-gray-1);
+    cursor: pointer;
+  }
+  .crm-lists-selectall .row-check { width: 20px; height: 20px; }
+  /* Casilla de cada tarjeta: 20 px a la vista y 40 px para el dedo, sin correr el nombre. */
+  .crm-lists-hit { width: 40px; height: 40px; margin: -10px; }
+  .crm-lists-hit .row-check { width: 20px; height: 20px; margin: 0; }
+  /* La de la cabecera (solo para lectores de pantalla con las tarjetas) sobra: una sola casilla. */
+  .crm-lists-table thead .row-check { display: none; }
+  /* Hover de la tarjeta entera, no en franjas por celda. */
+  .table-wrap.crm-lists-table tbody tr:hover > td { background: none; }
+  /* Tarjeta de subcarpeta: nombre y cuántas listas tiene a la izquierda, mover a la derecha. */
+  .table-wrap.table-stack.crm-lists-table .table tr.crm-lf-subrow { grid-template-columns: minmax(0, 1fr) auto; align-items: center; row-gap: 0; }
+  .table-wrap.table-stack.crm-lists-table .table tr.crm-lf-subrow > td { grid-column: 1; display: block; font-weight: 400; }
+  .table-wrap.table-stack.crm-lists-table .table tr.crm-lf-subrow > td:empty { display: none; }
+  .table-wrap.table-stack.crm-lists-table .table tr.crm-lf-subrow > td.table-stack-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; }
+  .crm-lf-subkind { font-size: 0.8125rem; padding-left: 24px; }
+}
+.assoc-hidden { font-size: 12px; margin: 6px 0 0; }
+@media (pointer: coarse) {
+  /* Quitar un asociado y "Hacer principal": 40px para el dedo. */
+  .assoc-row .assoc-remove { min-width: 40px; min-height: 40px; }
+  .assoc-row .assoc-row-meta .btn { min-height: 40px; }
+}

@@ -20,7 +20,7 @@ import { getTaskDigest } from '@/lib/crm-task-digest';
 import ViewTabs from '@/components/crm/ViewTabs';
 import CrmPager from '@/components/crm/CrmPager';
 import { loadListViews } from '@/components/crm/viewTabsData';
-import { primaryLink } from '@/lib/tasks-shared';
+import { primaryLink, taskStatusOf } from '@/lib/tasks-shared';
 import { taskLinksFor } from '@/lib/tasks';
 
 export const dynamic = 'force-dynamic';
@@ -111,6 +111,7 @@ export default async function TasksPage(props: TasksPageProps) {
       created: fmtDay(a.created_at),
       repeat: a.repeat && a.repeat !== 'none' && a.done !== 1 ? a.repeat : undefined,
       priority: a.priority === 'low' || a.priority === 'medium' || a.priority === 'high' ? a.priority : undefined,
+      status: taskStatusOf(a),
       source: (() => {
         const l = primaryLink(links.get(a.id));
         return l && l.href ? { href: l.href, app: l.app, label: l.label } : undefined;

@@ -2,6 +2,11 @@
  * Inbox: tipos y funciones puras (sin base ni red). Las comparte el cliente.
  */
 
+import type { QuoteKind } from '../wa-quote';
+import type { LastReactionDto } from '../wa-reaction-preview';
+import type { WaEventInfo } from '../wa-event';
+import type { PublicUnsub, UnsubMethod } from './unsubscribe-header';
+
 export type InboxChannel = 'whatsapp' | 'gmail';
 export type ThreadKind = 'dm' | 'group' | 'email';
 export type AccountStatus = 'disconnected' | 'pending' | 'qr' | 'connected' | 'error';
@@ -10,9 +15,13 @@ export type AccountStatus = 'disconnected' | 'pending' | 'qr' | 'connected' | 'e
  * 'removed': los sacados de Inbox (se recuperan o se borran del todo; lib/inbox/removed.ts).
  * Vistas fijas de la barra (como los splits de Superhuman). Las carpetas propias van aparte.
  * `calendar` son los correos con una invitación de calendario (un adjunto .ics), como el split Calendario de Superhuman.
+ * `newsletters` son los correos de boletines y listas (alguno trae List-Unsubscribe); "Por responder" los deja afuera.
+ * `drafts` son los chats con un borrador (escrito por la persona o por la IA), en cualquier lugar, como Borradores de
+ * Superhuman y Gmail.
+ * `sent` son los chats donde escribiste, por tu último mensaje (como Enviados de Superhuman y Gmail), en cualquier lugar.
  * `nofolder` ("Sin carpeta") son los chats de la bandeja que no están en ninguna carpeta (ni a mano ni por regla).
  */
-export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'calendar', 'internal', 'pinned', 'snoozed', 'scheduled', 'done', 'archived', 'nofolder', 'removed'] as const;
+export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'calendar', 'newsletters', 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'done', 'archived', 'nofolder', 'removed', 'locked'] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];
 
 export function isInboxView(v: unknown): v is InboxView {
@@ -44,8 +53,28 @@ export interface InboxAccountDto {
   backfilling: boolean;
   /** WhatsApp: archivar no llega al teléfono y viceversa; hay que volver a vincular. */
   archiveSyncBroken?: boolean;
+  /**
+   * WhatsApp: recibe los mensajes en tandas atrasadas y reiniciar la conexión no lo arregló; hay que volver a
+   * vincularla (lib/wa-delivery-delay.ts). `maxMin`: el mayor atraso visto, en minutos. null si recibe bien.
+   */
+  deliveryDelay?: { maxMin: number } | null;
+  /** Cuenta de correo: con quién habla ('gmail' o 'outlook'; lib/inbox/email-provider.ts). */
+  mail?: 'gmail' | 'outlook';
   /** Gmail: la firma que va al final de lo que se manda. */
   signature?: string;
+  /** Gmail: lo que se manda lleva confirmación de lectura (lib/inbox/read-receipts.ts). */
+  readReceipts?: boolean;
+  /** Correo: recordatorios automáticos, a los cuántos días (0 = apagados; lib/inbox/auto-remind.ts). */
+  autoRemindDays?: number;
+  /** Correo: la IA deja un borrador de respuesta en los correos que piden respuesta (lib/inbox/auto-drafts.ts). */
+  autoDrafts?: boolean;
+  /**
+   * Correo: la respuesta automática de ausencia (lib/inbox/away.ts). `active`: contestando ahora (prendida y dentro de
+   * las fechas).
+   */
+  away?: { on: boolean; text: string; from: string | null; until: string | null; active: boolean };
+  /** Gmail con alias "Enviar como": las direcciones desde las que puede salir una respuesta, la de la cuenta primero (lib/inbox/send-as.ts). */
+  sendAs?: Array<{ email: string; name: string }>;
 }
 
 export interface ThreadDto {
@@ -60,6 +89,8 @@ export interface ThreadDto {
   preview: string;
   lastMessageAt: string | null;
   lastFromMe: boolean;
+  /** Solo en la vista Enviados: cuándo escribiste por última vez. */
+  lastOutboundAt?: string | null;
   unread: number;
   /** Grupo de WhatsApp con un no leído que te menciona o responde a un mensaje tuyo: el "@" de la lista (lib/wa-unread-mentions.ts). */
   mentioned?: boolean;
@@ -68,6 +99,12 @@ export interface ThreadDto {
   favorite?: boolean;
   /** La persona del chat (1:1 o correo) es VIP: entra en la división VIP. Solo si lo es. */
   vip?: boolean;
+  /** Correo: el hilo en una línea (lib/inbox/wa-summary.ts). En la lista solo si sigue al día; en el chat abierto también uno viejo. */
+  summary?: string;
+  /** Correo, chat abierto: llegaron correos después del resumen. */
+  summaryStale?: boolean;
+  /** Correo: quien escribe está bloqueado (lib/inbox/subscriptions.ts). Solo en el chat abierto y solo si lo está. */
+  blocked?: boolean;
   /** La persona del chat (1:1 o correo) es interna: del equipo o de la empresa (lib/internal-contacts.ts). Solo si lo es. */
   internal?: boolean;
   done: boolean;
@@ -90,6 +127,8 @@ export interface ThreadDto {
   lastSender: string;
   /** Tipo de media del último mensaje (image, video, audio, voice, document, sticker, location, contact, poll). */
   lastKind: string;
+  /** Lo último del chat es una reacción: la fila la muestra en lugar del último mensaje, como WhatsApp (y Lines). */
+  lastReaction?: LastReactionDto;
   /** Tildes del último mensaje propio (sent, delivered, read, failed). */
   lastStatus: string;
   /**
@@ -105,6 +144,8 @@ export interface ThreadDto {
   lastSeenAt: string | null;
   /** Último mensaje con foto o video (su miniatura en la fila). */
   lastMediaId?: string | null;
+  /** Segundos de la nota de voz, si el último mensaje es una (la fila muestra "🎤 0:07", como WhatsApp Web). */
+  lastDuration?: number;
   /** WhatsApp: le falta un mensaje que no se pudo entregar; al abrirlo se pide el historial (lib/wa-history-gaps.ts). */
   historyGap?: boolean;
   /** WhatsApp, grupos: la cuenta ya no está en el grupo (salió o la sacaron). El chat queda de solo lectura, como en WhatsApp. */
@@ -112,6 +153,8 @@ export interface ThreadDto {
   /** Solo en "Sacados de Inbox": cuándo se sacó y cuándo se borra solo (lib/inbox/removed.ts). */
   removedAt?: string;
   purgeAt?: string;
+  /** Solo en Sacados de Inbox: el correo salió porque se mandó a la papelera o se reportó como spam. */
+  bin?: 'trash' | 'spam';
   /**
    * El mismo chat en otras cuentas de WhatsApp (lib/inbox/same-chat.ts): la bandeja lo lista una vez, con `unread`
    * sumado, y la conversación junta los mensajes de todas. Solo si está en más de una cuenta.
@@ -123,6 +166,20 @@ export interface ThreadDto {
 export interface WaMessageMeta {
   /** Correo: los adjuntos (nombre, tipo, tamaño en bytes). Se bajan por /api/inbox/media/<id>?att=<índice>. */
   attachments?: Array<{ name: string; type: string; size: number }>;
+  /** Correo mío cuyo HTML guardó Inbox al mandarlo (con imágenes o un reenvío): se ve con formato en el hilo. */
+  ownHtml?: boolean;
+  /** Correo mío: a quién fue en copia oculta (Cco). Solo en los míos; lo ve quien lo mandó y su equipo en un hilo compartido. */
+  bcc?: string;
+  /** Correo mío que salió desde un alias "Enviar como" de la cuenta (lib/inbox/send-as.ts). Sin el campo, desde la dirección de la cuenta. */
+  from?: string;
+  /** Correo recibido de una lista: cómo darse de baja y si ya se pidió (List-Unsubscribe; lib/inbox/unsubscribe.ts). */
+  unsub?: PublicUnsub;
+  /** Correo mío: la respuesta automática de ausencia (lib/inbox/away.ts), no una escrita por la persona. */
+  away?: boolean;
+  /** Correo recibido que mandó una máquina (Auto-Submitted, Precedence bulk; lib/inbox/away-rules.ts). */
+  auto?: boolean;
+  /** WhatsApp mío: el mensaje automático de bienvenida o de ausencia del número (lib/inbox/wa-auto-replies.ts). */
+  autoReply?: 'greeting' | 'away';
   /** Aviso del grupo (media_type 'system'; lib/wa-group-events.ts): "Creaste el grupo", "Ana te agregó". */
   sys?: unknown;
   width?: number;
@@ -139,7 +196,7 @@ export interface WaMessageMeta {
   viewOnce?: boolean;
   /** Sticker animado, o video que WhatsApp reproduce como GIF (gifPlayback). */
   animated?: boolean;
-  /** Sticker Lottie: no se puede dibujar, se muestra el lugar del sticker. */
+  /** Sticker Lottie (application/was): se dibuja con lottie-web (lib/wa-lottie.ts). */
   lottie?: boolean;
   /** SHA-256 (hex) del sticker: la colección no lo baja de nuevo si ya lo tiene. */
   sha?: string;
@@ -151,6 +208,8 @@ export interface WaMessageMeta {
   /** Tarjetas de contacto; `picture`: la foto guardada de esa persona (lib/wa-contact-pictures.ts), si hay. */
   contacts?: Array<{ name: string; phones: string[]; picture?: string }>;
   poll?: { question: string; options: string[]; multi: boolean };
+  /** Evento de WhatsApp (nombre, cuándo, dónde; lib/wa-event.ts). */
+  waEvent?: WaEventInfo;
   /** Vista previa del link (título, descripción, miniatura). */
   link?: {
     url: string;
@@ -185,6 +244,8 @@ export interface ParticipantDto {
   me: boolean;
   /** Es interna: del equipo o de la empresa (lib/internal-contacts.ts). Solo si lo es. */
   internal?: boolean;
+  /** El nombre es el de perfil (no está agendada): WhatsApp lo muestra con "~" adelante. Solo si lo es. */
+  pushName?: true;
 }
 
 /** Info del contacto o del grupo (panel de la derecha y subtítulo de la cabecera). */
@@ -242,6 +303,10 @@ export interface MessageQuote {
   senderHandle: string;
   body: string;
   mediaType: string;
+  /** Qué es, si no es solo texto (lib/wa-quote.ts): el ícono de la cita. */
+  kind?: QuoteKind;
+  /** Tiene archivo guardado: fotos, videos y stickers muestran su miniatura en la cita. */
+  hasMedia?: boolean;
   /** A quién son las menciones del texto citado ("@<dígitos>" → nombre y teléfono), si se sabe. */
   mentionNames?: MentionNames;
   /** Respuesta en privado: el mensaje citado es de otro chat (el grupo), con su nombre y su id. */
@@ -256,9 +321,15 @@ export interface MessageDto {
   subject: string;
   body: string;
   emailTo: string;
+  /** Con copia (Cc) de un correo, tal como vino. */
+  emailCc: string;
   mediaType: string;
   mediaName: string;
   hasMedia: boolean;
+  /** Correo recibido con HTML: se ve en un marco aislado (/api/inbox/media/<id>?html=1). */
+  hasHtml?: boolean;
+  /** Correo que mandé con confirmación de lectura: cuántas veces se abrió, la primera y la última (lib/inbox/read-receipts.ts). */
+  receipt?: { opens: number; firstOpenAt: string | null; lastOpenAt: string | null };
   status: string;
   edited: boolean;
   revoked: boolean;
@@ -270,6 +341,8 @@ export interface MessageDto {
   starred?: boolean;
   /** Fijado en el chat (como en WhatsApp): cuándo. */
   pinnedAt?: string;
+  /** Cuándo vence el pin (sin él: no vence). */
+  pinnedUntil?: string;
   meta?: WaMessageMeta | null;
   /** A quién son las menciones del texto ("@<dígitos>" → nombre y teléfono), si se sabe. */
   mentionNames?: MentionNames;
@@ -277,6 +350,12 @@ export interface MessageDto {
   threadId?: string;
   /** Encuesta (meta.poll) con sus votos y si la cuenta vota desde acá (lib/inbox/wa-polls.ts). */
   poll?: import('../groups-polls').PollDto;
+  /** Quién va a un evento de WhatsApp (meta.waEvent), si alguien respondió (lib/wa-event-rsvps.ts). */
+  eventRsvps?: import('../wa-event-rsvps').WaEventRsvps;
+  /** Si la cuenta responde al evento desde acá (Voy, Quizás, No voy; lib/inbox/wa-polls.ts). */
+  eventCanRespond?: boolean;
+  /** En un evento propio: si la cuenta lo cambia o cancela desde acá (lib/inbox/wa-polls.ts, editInboxEvent). */
+  eventCanEdit?: boolean;
 }
 
 /** Una página de mensajes de WhatsApp trae, aparte, a quién son las menciones ("@<dígitos>" → nombre y teléfono). */
@@ -289,6 +368,17 @@ export interface FolderRule {
   from?: string;
 }
 
+/**
+ * Etiqueta por IA de una carpeta (como las de Superhuman, Shortwave o Gmail): la IA lee cada correo que entra y, si
+ * encaja con `prompt` (lenguaje natural: "Facturas y recibos de proveedores"), lo pone en la carpeta. Con `skipInbox`
+ * además lo archiva (saltea la bandeja) y con `markRead` lo marca leído. Solo correo.
+ */
+export interface FolderAi {
+  prompt: string;
+  skipInbox: boolean;
+  markRead: boolean;
+}
+
 export interface FolderDto {
   id: string;
   name: string;
@@ -297,6 +387,8 @@ export interface FolderDto {
   position: number;
   parentId: string | null;
   rule: FolderRule | null;
+  /** Etiqueta por IA (lib/inbox/ai-labels.ts): los correos que entran y encajan con la descripción caen acá solos. */
+  ai: FolderAi | null;
   /** Chats sin leer de la carpeta y sus subcarpetas (sin repetir). */
   count: number;
   /** Chats sin leer de la carpeta sola. */
@@ -308,6 +400,14 @@ export interface SnippetDto {
   shortcut: string;
   title: string;
   body: string;
+  /** Compartido con el equipo del workspace activo. */
+  shared: boolean;
+  /** Lo creó quien mira (solo así se edita o se borra). */
+  mine: boolean;
+  /** De otra persona del equipo: su nombre (o email). */
+  author?: string;
+  /** Foto, video o documento que sale con el texto (se baja por /api/inbox/snippets/<id>/media). */
+  media?: { name: string; type: string; size: number };
 }
 
 export type ScheduledStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'missed' | 'cancelled';
@@ -339,12 +439,22 @@ export interface ScheduledDto {
   replyTo: string;
   /** Menciones del texto ("@label" → teléfono), en grupos de WhatsApp. */
   mentions: Array<{ phone: string; label: string }>;
+  /** Correo: false sale solo a quien escribió (se eligió así al programarlo); true, a todos. */
+  replyAll: boolean;
+  /** Correo: quienes salen en Cco (se pasaron a Cco en el campo de respuesta). */
+  bcc: string[];
+  /** Correo: el alias "Enviar como" desde el que sale. Sin el campo, desde la dirección de la cuenta. */
+  from?: string;
+  /** Si la otra persona escribe antes de que salga, lo que falta de la secuencia se cancela. */
+  stopOnReply: boolean;
 }
 
 export const FOLDER_COLORS = ['#3d5a80', '#0e9f6e', '#7b4dff', '#e23d7f', '#c2700a', '#0284c7', '#6b7280', '#b91c1c'] as const;
 
 export const LIMITS = {
   folderName: 60,
+  /** Descripción de una etiqueta por IA. */
+  folderAiPrompt: 400,
   snippetTitle: 80,
   snippetShortcut: 24,
   snippetBody: 5000,
@@ -357,9 +467,12 @@ export const LIMITS = {
 } as const;
 
 /** Texto plano corto para la vista previa de la lista. */
-export function previewOf(body: string, mediaType = ''): string {
+export function previewOf(body: string, mediaType = '', mediaName = ''): string {
   const clean = body.replace(/\s+/g, ' ').trim();
   if (clean) return clean.slice(0, 160);
+  // Un documento sin texto: su nombre, como WhatsApp Web y Lines ("📄 informe.pdf"), no solo "Documento".
+  const name = mediaType === 'document' ? mediaName.replace(/\s+/g, ' ').trim() : '';
+  if (name) return name.slice(0, 160);
   return mediaType ? `[${mediaType}]` : '';
 }
 
@@ -409,6 +522,15 @@ export function parseRule(raw: unknown): FolderRule | null {
   return Object.keys(out).length ? out : null;
 }
 
+/** La etiqueta por IA guardada o pedida (sin descripción no hay etiqueta). */
+export function parseFolderAi(raw: unknown): FolderAi | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const prompt = typeof r.prompt === 'string' ? r.prompt.replace(/\s+/g, ' ').trim().slice(0, LIMITS.folderAiPrompt) : '';
+  if (!prompt) return null;
+  return { prompt, skipInbox: r.skipInbox === true, markRead: r.markRead === true };
+}
+
 /** Atajo de un snippet: letras, números y guiones, sin espacios ("gracias", "cbu"). */
 export function cleanShortcut(raw: string): string {
   return raw
@@ -425,10 +547,12 @@ export function cleanShortcut(raw: string): string {
  */
 export function fillSnippet(body: string, chatTitle: string): string {
   const name = chatTitle.trim();
-  const first = name.split(/\s+/)[0] ?? '';
+  const [first = '', ...rest] = name.split(/\s+/);
+  // Las demás llaves ("{fecha}") quedan: son campos para completar al insertarlo (lib/snippet-fields.ts).
   return body
     .replace(/\{(nombre|name|nome)\}/gi, name)
-    .replace(/\{(primer_nombre|first_name|primeiro_nome)\}/gi, first);
+    .replace(/\{(primer_nombre|first_name|primeiro_nome)\}/gi, first)
+    .replace(/\{(apellido|last_name|sobrenome)\}/gi, rest.join(' '));
 }
 
 // Los presets de "cuándo" (posponer, recordar, enviar más tarde) son comunes a
@@ -436,6 +560,9 @@ export function fillSnippet(body: string, chatTitle: string): string {
 export { presetDate, SNOOZE_PRESETS, type SnoozePreset } from '../when-presets';
 
 /** Atajos de teclado (como Superhuman). Se muestran en la ayuda (?) y en Ajustes. */
+/** Cuántos números de WhatsApp puede vincular una persona en Inbox (cada uno es una instancia en el servidor). */
+export const MAX_WHATSAPP_ACCOUNTS = 3;
+
 export const SHORTCUTS: ReadonlyArray<{ keys: string; id: string }> = [
   { keys: 'j / k', id: 'navigate' },
   { keys: 'Enter', id: 'open' },
@@ -443,6 +570,8 @@ export const SHORTCUTS: ReadonlyArray<{ keys: string; id: string }> = [
   { keys: 'e', id: 'done' },
   { keys: '⇧E', id: 'undone' },
   { keys: 'h', id: 'snooze' },
+  { keys: '#', id: 'trash' },
+  { keys: '!', id: 'spam' },
   { keys: 'f', id: 'followUp' },
   { keys: 'r', id: 'reply' },
   { keys: 'c', id: 'compose' },
@@ -455,6 +584,29 @@ export const SHORTCUTS: ReadonlyArray<{ keys: string; id: string }> = [
   { keys: ';', id: 'snippet' },
   { keys: '/', id: 'commands' },
   { keys: '⌘Enter', id: 'send' },
+  { keys: '⌘⌥Enter', id: 'sendDone' },
   { keys: 'z', id: 'undo' },
   { keys: '?', id: 'help' },
 ];
+
+/** Una suscripción de correo (boletín o lista) para "Administrar suscripciones" (lib/inbox/subscriptions.ts). */
+export interface SubscriptionDto {
+  /** La dirección (en minúsculas). */
+  handle: string;
+  name: string;
+  /** Correos de la lista que llegaron (los que se guardaron). */
+  count: number;
+  lastAt: string;
+  /** El hilo del último correo. */
+  threadId: string;
+  /** El correo con el que se pide la baja (el último que todavía no la tiene pedida, si no el último). */
+  messageId: string;
+  method: UnsubMethod | null;
+  /** El link de la baja, solo si hay que abrirlo en el navegador. */
+  url?: string;
+  /** Cuándo pediste la baja (el pedido más nuevo). */
+  unsubAt?: string;
+  /** Correos de esa dirección que llegaron después de la baja. */
+  after: number;
+  blocked: boolean;
+}

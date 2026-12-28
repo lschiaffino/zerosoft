@@ -183,6 +183,148 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   escritura por tanda de 2 s (en vez de una por confirmación); en zerosoft, un pedido por apertura de la Info.
   Para ver cómo va: `globalThis.__zsReceipts` (encoladas, descartadas, escritas, fallidas).
 
+- `0015-send-event.patch`: mandar eventos de WhatsApp (el "Evento" del menú de adjuntar del teléfono). Evolution 2.3.7
+  no tenía endpoint; Baileys 7.0.0-rc.9 ya arma el `eventMessage` (`sendMessage(jid, { event })`, con su
+  `messageSecret`). Ahora:
+  - `POST /message/sendEvent/{instance}` (mismo `apikey`) con `{ number, name, description?, startTime, endTime?,
+    location?: { name }, extraGuestsAllowed?, quoted?, mentioned?, delay? }` (`startTime` y `endTime` en segundos
+    Unix; el fin, después del inicio). Responde como `/message/sendPoll`: el mensaje mandado con su `key`;
+  - el evento no pasa por el reenvío que Evolution usa para lo que no es texto (igual que las encuestas), sale con el
+    `event` de Baileys.
+
+  Sin link de llamada (Baileys lo pide con `getCallLink`, que Evolution no le pasa) y sin respuestas de quién va
+  (llegan cifradas con el secreto del evento). zerosoft lo usa desde el menú de adjuntar de Lines e Inbox
+  (`sendEvent` en lib/groups-provider-bridge.ts); un Evolution sin este parche responde 404 y la app avisa que hace
+  falta el servidor actualizado.
+
+- `0016-pin-message.patch`: fijar y desfijar mensajes en el chat de WhatsApp, como el teléfono. Evolution 2.3.7 no
+  tenía endpoint; Baileys 7.0.0-rc.9 ya arma el `pinInChatMessage` (`sendMessage(jid, { pin: key, type, time })`).
+  Ahora:
+  - `POST /message/sendPin/{instance}` (mismo `apikey`) con `{ number, key: { id, fromMe?, participant? }, pin,
+    duration? }`. `pin: true` fija por `duration` segundos (86400, 604800 o 2592000, las opciones del teléfono; 7
+    días si no dice) y `false` desfija. Responde el mensaje del pin;
+  - WhatsApp necesita la key completa del mensaje fijado (en un grupo, quién lo mandó): se busca por id en la tabla
+    `Message` de la instancia, y si no está (llegó antes de volver a vincular la línea) se usa `fromMe` y
+    `participant` del pedido. Un mensaje de otra persona en un grupo sin `participant` responde 400.
+
+  Los pins que llegan (del teléfono o de otra persona del chat) ya salían por `MESSAGES_UPSERT` como un mensaje con
+  `pinInChatMessage`; zerosoft los lee en `parseEvolutionWebhook` (`{ type: 'pin' }`). zerosoft fija desde el menú del
+  mensaje de Lines e Inbox (`pinMessage` en lib/groups-provider-bridge.ts, 30 días como en WAHA); un Evolution sin
+  este parche responde 404 y el mensaje queda fijado solo en zerosoft, como antes.
+
+- `0017-poll-vote.patch`: votar en una encuesta desde zerosoft, como el teléfono. Evolution 2.3.7 no tenía endpoint y
+  Baileys 7.0.0-rc.9 solo sabe descifrar votos, no armarlos. Ahora:
+  - `POST /message/sendPollVote/{instance}` (mismo `apikey`) con `{ number, pollMessageId, options }`: `options` son
+    los nombres de las opciones elegidas (vacío saca el voto; hasta 12). Responde la key del voto;
+  - busca la encuesta en la tabla `Message` (su `messageSecret` y sus opciones; 404 si no está o no tiene secreto,
+    400 si una opción no existe o hay más que las que deja elegir), cifra el `PollVoteMessage` como WhatsApp Web
+    (HKDF-SHA256 del secreto con `pollId + creador + votante + "Poll Vote"`, AES-256-GCM con IV de 12 bytes y AAD
+    `pollId\0votante`, opciones como SHA-256 de su nombre) y lo manda con `relayMessage` como `pollUpdateMessage`
+    (`type="poll"` en la stanza). Creador y votante van como LID si el chat usa LID y se conocen los dos, si no como
+    número; los teléfonos prueban los dos pares al descifrar.
+
+  Probado con una vuelta completa contra `decryptPollVote` de Baileys rc.9; falta probarlo con un teléfono real.
+  WhatsApp no devuelve el voto propio como eco, así que zerosoft lo da por confirmado cuando el endpoint responde
+  bien (`sendPollVote` en lib/groups-provider-bridge.ts). Un Evolution sin este parche responde 404 y la app vuelve a
+  mostrar la nota de votar desde el teléfono.
+
+- `0018-gif-playback.patch`: los GIF de la pestaña GIFs llegan como GIF. WhatsApp manda un GIF como un video MP4 con
+  `videoMessage.gifPlayback` (mudo, en loop y con la marca GIF); Evolution 2.3.7 lo fijaba siempre en `false`, así que
+  llegaba como un video común. Ahora `/message/sendMedia` con `mediatype: 'video'` acepta `gifPlayback: true` (también
+  como texto `'true'` en multipart) y lo pasa al mensaje; sin el campo sigue en `false` como antes. La rama `develop`
+  de Evolution ya lo lee del pedido: el parche se saca al pasar a una versión que lo traiga. zerosoft lo manda desde
+  hace tiempo al mandar un GIF o reenviar uno (`sendMedia` en lib/groups-provider-bridge.ts, Lines e Inbox); un
+  Evolution sin este parche lo ignora.
+
+- `0019-event-response.patch`: quién va a un evento (Voy, Quizás, No voy). Cada respuesta llega como
+  `encEventResponseMessage`, cifrada con el `messageSecret` del evento (como un voto de encuesta, con
+  `"Event Response"`). Baileys rc.9 la descifra solo si `getMessage` le da el secreto como bytes, y Evolution lo
+  guarda como texto; además el resultado salía por `messages.update` y Evolution no lo mandaba al webhook. Ahora, en
+  `messages.upsert`, se busca el evento en la tabla `Message`, se prueban los pares creador/quien responde (LID y
+  teléfono, como en los votos) con `decryptEventResponse` de Baileys y el resultado va en el mismo `MESSAGES_UPSERT`:
+  `message.encEventResponseMessage.zsResponse = { response: 'GOING' | 'NOT_GOING' | 'MAYBE', timestampMs,
+  extraGuestCount }`. Si no se puede descifrar (el evento llegó antes de vincular la línea, falta el secreto), sale
+  como antes y queda un aviso en el log. zerosoft lo lee en `parseEvolutionWebhook` (`{ type: 'event_response' }`,
+  lib/wa-event-rsvps.ts) y lo muestra en la tarjeta del evento en Lines e Inbox; un Evolution sin este parche manda la
+  respuesta cifrada y zerosoft la ignora, como antes.
+
+- `0020-event-response-send.patch`: responder a un evento desde zerosoft (Voy, Quizás, No voy), como el teléfono, y
+  quién va también en el historial. Evolution 2.3.7 no tenía endpoint y Baileys 7.0.0-rc.9 solo sabe descifrar
+  respuestas, no armarlas. Ahora:
+  - `POST /message/sendEventResponse/{instance}` (mismo `apikey`) con `{ number, eventMessageId, response }`
+    (`response`: `GOING`, `NOT_GOING` o `MAYBE`). Responde `{ key, eventMessageId, response }`;
+  - busca el evento en la tabla `Message` (400 `event_not_found` si no está, por ejemplo si llegó antes de vincular la
+    línea; `event_secret_missing` sin su `messageSecret`; `event_canceled` si se canceló), cifra el
+    `EventResponseMessage { response, timestampMs, extraGuestCount: 0 }` como el voto de 0017 pero con
+    `"Event Response"` (HKDF-SHA256 del secreto con `eventId + creador + quien responde + "Event Response"`,
+    AES-256-GCM con IV de 12 bytes y AAD `eventId\0quien responde`) y lo manda con `relayMessage` como
+    `encEventResponseMessage` (stanza `type="text"`, como WhatsApp Web y whatsmeow). Creador y quien responde van como
+    LID si el chat usa LID y se conocen los dos, si no como número;
+  - en `messaging-history.set` (el historial al vincular y el que se pide con `/chat/fetchHistory`), las respuestas a
+    eventos se descifran como en vivo (0019) antes de salir por `MESSAGES_SET`: el evento se busca primero en la misma
+    tanda (todavía no está guardado) y después en la tabla. Antes llegaban cifradas y zerosoft no sabía quién iba.
+
+  Probado con una vuelta completa contra `decryptEventResponse` de Baileys rc.9 (los tres tipos, y que el par
+  equivocado no descifra); falta probarlo con un teléfono real. WhatsApp no devuelve la respuesta propia como eco, así
+  que zerosoft la da por confirmada cuando el endpoint responde bien (`sendEventResponse` en
+  lib/groups-provider-bridge.ts, Lines e Inbox). Un Evolution sin este parche responde 404 y la app deja los botones
+  deshabilitados con la nota de responder desde el teléfono.
+
+- `0021-event-edit.patch`: un evento cambiado o cancelado después de mandarlo (nombre, descripción, cuándo, dónde,
+  cancelado). WhatsApp manda un `secretEncryptedMessage { targetMessageKey, encPayload, encIv, secretEncType:
+  EVENT_EDIT }` cifrado con el `messageSecret` del evento, que Baileys 7.0.0-rc.9 no lee: el cambio se veía solo en el
+  teléfono. Ahora, en `messages.upsert` y en `messaging-history.set` (con el evento de la misma tanda si vino), se
+  busca el evento, se prueban los pares creador/quien lo cambió (LID y teléfono) y se descifra como whatsmeow
+  (`msgsecret.go`): HKDF-SHA256 del secreto con sal de 32 ceros e info `eventId + creador + quien lo cambió +
+  "Event Edit"`, AES-256-GCM sin AAD. El texto plano es un `Message` con el `eventMessage` nuevo entero, que sale en el
+  mismo webhook como `message.secretEncryptedMessage.zsEventEdit = { eventMessage }` (int64 como número). zerosoft lo
+  lee en `parseEvolutionWebhook` (`{ type: 'event_edit' }`, lib/wa-event-edit.ts) y actualiza la tarjeta en Lines e
+  Inbox (tachada si se canceló, sin los botones de responder). Si no se puede descifrar sale como antes, con un aviso
+  en el log; un Evolution sin este parche lo manda cifrado y zerosoft lo ignora. No toca la fila del evento en la
+  base de Evolution. Falta probarlo con un teléfono real.
+
+- `0022-event-edit-send.patch`: cambiar o cancelar desde zerosoft un evento que mandó la línea, como el teléfono.
+  `POST /message/sendEventEdit/{instance}` con `{ number, eventMessageId, name, description?, startTime, endTime?,
+  location? }` (el evento nuevo entero, segundos Unix) o `{ number, eventMessageId, isCanceled: true }`. Arma lo que
+  lee 0021 al revés: un `Message { eventMessage }` con el evento nuevo (lo que no se edita, como la dirección y el
+  punto del mapa de un lugar que no cambió, el link de la llamada o los invitados extra, sale del evento guardado),
+  cifrado con el `messageSecret` del evento (HKDF-SHA256, sal de 32 ceros, info `eventId + yo + yo + "Event Edit"`,
+  AES-256-GCM sin AAD; el LID propio en grupos y chats por LID, el teléfono en los demás, como 0020) y mandado como
+  `secretEncryptedMessage { secretEncType: EVENT_EDIT }` con la stanza de whatsmeow (`type="event"`, `edit="1"`,
+  `<meta event_type="edit"/>`). Después guarda el evento nuevo en la fila del mensaje, así la próxima respuesta o el
+  próximo cambio parten de ahí. Solo eventos con `fromMe` y que no estén cancelados (400 si no; 400 también si el
+  evento no está guardado o no tiene secreto). No vuelve eco por el webhook: zerosoft actualiza la tarjeta cuando el
+  endpoint responde bien (`editEvent` en lib/groups-provider-bridge.ts). Un Evolution sin el parche responde 404 y la
+  app avisa que hay que cambiarlo desde el teléfono. Falta probarlo con un teléfono real.
+
+- `0023-ack-status-stanza.patch` (sobre el `Dockerfile`, porque Baileys vive en `node_modules`): confirma (ack) los
+  nodos `<status>` que Baileys 7.0.0-rc.9 no conoce. WhatsApp empezó a mandar los estados (historias) de los contactos
+  a algunas cuentas como un `<status>` suelto en vez de `<message from="status@broadcast">`. Sin confirmarlo, WhatsApp
+  retiene todo lo demás detrás (el socket sigue "abierto" y no llega nada), a los 50 minutos corta el stream
+  (`stream errored out` con `<ack class="status" type="media">`), al reconectar entrega de golpe lo retenido y vuelve
+  a mandar el mismo `<status>`. Pasó en la línea de Inbox del dueño desde el 7/12: webhooks en tandas cada 50
+  minutos, con el mismo id de estado pedido una y otra vez. Volver a vincular no lo arregla (el próximo estado de
+  un contacto lo repite). Es [Baileys #2858](https://github.com/WhiskeySockets/Baileys/issues/2858), arreglado en
+  Baileys 7.0.1 (#2958); Evolution 2.3.8 sigue con rc.9, así que actualizar Evolution no alcanza. Acá solo se
+  confirma el `<status>` (sin leerlo, guardarlo ni mandarlo al webhook), también los que llegan en la tanda offline
+  (por `processNode`, con `status` en el mapa de nodos offline, envuelto en `try/catch` para no trabar la cola).
+  Cuenta en `globalThis.__zsStatusAcks`. El build falla si cambian las líneas de referencia. Se saca al pasar a una
+  versión de Evolution con Baileys 7.0.1 o posterior. Del lado de la app, lib/wa-delivery-delay.ts detecta una línea
+  que recibe en tandas, la reinicia sola (`/instance/restart`, hasta 3 veces) y si no alcanza pide volver a
+  vincularla.
+
+- `0024-offline-queue-survives-bad-node.patch` (sobre el `Dockerfile`): la tanda offline (lo que WhatsApp guardó
+  mientras el socket estaba caído) se procesa en una cola de a un nodo, y en Baileys 7.0.0-rc.9 un nodo que tira error
+  la traba para siempre (`isProcessing` queda en `true`): nada de lo que viene detrás se confirma, WhatsApp retiene
+  todo, a los 50 minutos corta el stream (`stream errored out` con `<ack class="notification" type="encrypt">`), al
+  reconectar manda la misma tanda y se vuelve a trabar. Mismo síntoma que 0023, otra causa. El nodo que lo disparó el
+  16/12 (con `zs31`): un "cambió de número" en un grupo (notificación `modify`), que Baileys arma con los JID crudos en
+  `messageStubParameters` y después lee con `JSON.parse` (`Unexpected non-whitespace character after JSON at position
+  15`, en `process-message.js`). Reiniciar no lo arregla: la tanda vuelve igual. Acá un error en un nodo offline se
+  anota (`unexpected error in 'processing offline node <tipo>'`, cuenta en `globalThis.__zsOfflineNodeErrors`) y la
+  cola sigue, y los parámetros que no son JSON se leen como el JID que son (`{ id, phoneNumber }`). El build falla si
+  cambian las líneas de referencia. Se saca al pasar a una versión de Evolution con un Baileys que lo resuelva.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`

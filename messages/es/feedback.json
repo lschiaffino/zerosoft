@@ -42,7 +42,10 @@
       "inbox": "Inbox",
       "calls": "Calls",
       "fleet": "Fleet",
-      "time": "Time"
+      "time": "Time",
+      "crew": "Crew",
+      "relay": "Relay",
+      "browser": "Browser"
     },
     "messageLabel": "Mensaje",
     "placeholder": {

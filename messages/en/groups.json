@@ -8,7 +8,35 @@
     "settings": "Settings",
     "tasks": "Tasks",
     "templates": "Templates",
-    "contacts": "Contacts"
+    "contacts": "Contacts",
+    "drafts": "Drafts",
+    "sent": "Sent"
+  },
+  "sent": {
+    "pageTitle": "Sent",
+    "desc": "Chats where you wrote from zerosoft, newest message first. Bulk sends, the AI and messages sent from the phone are not listed.",
+    "you": "You:",
+    "attachment": "Attachment",
+    "awaitingReply": "Awaiting reply",
+    "openLabel": "Open the chat with {name}",
+    "error": "Could not load the chats you wrote in.",
+    "emptyTitle": "Nothing sent yet",
+    "emptyBody": "The chats where you write show up here, newest first, so you can follow up.",
+    "emptyAction": "Go to chats"
+  },
+  "drafts": {
+    "pageTitle": "Drafts",
+    "desc": "Chats where you wrote something and did not send it, in this tab. Sending it or clearing the field takes it off the list.",
+    "open": "Open",
+    "openLabel": "Open the chat with {name}",
+    "discard": "Discard",
+    "discardLabel": "Discard the draft for {name}",
+    "discarded": "Draft discarded",
+    "undo": "Undo",
+    "error": "Could not load your drafts.",
+    "emptyTitle": "No drafts",
+    "emptyBody": "What you write in a chat and do not send shows up here, so you can pick it up later.",
+    "emptyAction": "Go to chats"
   },
   "common": {
     "retry": "Try again",
@@ -40,7 +68,8 @@
     "resizeDetails": "Resize details panel",
     "resizeHint": "Drag to resize. Double-click to reset.",
     "search": "Search chats and messages",
-    "searchPlaceholder": "Search chats and messages  /",
+    "searchPlaceholder": "Search (/)",
+    "searchPlaceholderTouch": "Search",
     "filters": "Filters",
     "kind": "Type",
     "kindAll": "Chats and groups",
@@ -121,6 +150,13 @@
     "closed": "Closed",
     "groups": "Groups"
   },
+  "instantReplies": {
+    "label": "Quick replies",
+    "loading": "Suggesting replies",
+    "pickHint": "Put this reply in the field to review it before sending",
+    "error": "Could not suggest replies.",
+    "retry": "Try again"
+  },
   "thread": {
     "back": "Chats",
     "groupMeta": "{n, plural, one {# member} other {# members}}",
@@ -131,6 +167,7 @@
     "summaryBusy": "Reading the conversation...",
     "close": "Close",
     "reopen": "Reopen",
+    "sentClosed": "Sent and closed",
     "details": "Details",
     "flaggedBanner": "A customer message has waited longer than your limit.",
     "waitingBanner": "Waiting for a reply.",
@@ -188,7 +225,7 @@
     "forward": "Forward",
     "pin": "Pin",
     "unpin": "Unpin",
-    "copy": "Copy text",
+    "copy": "Copy",
     "deleteNote": "Delete note",
     "deleteForAll": "Delete for everyone",
     "deleteNoteTitle": "Delete this note?",
@@ -420,6 +457,7 @@
     "closed": "Closed"
   },
   "broadcasts": {
+    "warmup": "This line was linked {days, plural, =0 {today} one {# day ago} other {# days ago}}. We suggest up to {n} broadcast messages a day for now, and this one goes to {count}. A new number that sends a lot at once can be banned by WhatsApp: split it over several days.",
     "mentionAll": "Mention everyone in each group ({word})",
     "mentionAllHelp": "Every member of each group gets notified. In one-on-one chats the word is left out.",
     "title": "Broadcasts",
@@ -463,7 +501,27 @@
     "cancelTitle": "Cancel the rest of this broadcast?",
     "cancelBody": "{n} messages that have not gone out yet are cancelled. What was sent stays sent.",
     "failedN": "{n} failed",
-    "noNumbersBody": "Connect a WhatsApp number to send broadcasts to your groups."
+    "noNumbersBody": "Connect a WhatsApp number to send broadcasts to your groups.",
+    "phoneCheck": {
+      "open": "Add by phone number",
+      "title": "Check numbers on WhatsApp",
+      "phones": "Phone numbers",
+      "phonesHelp": "One per line, or separated by commas, with the country code. Up to {max}. Nothing is sent to anyone.",
+      "check": "Check",
+      "checking": "Checking…",
+      "summary": "{on, plural, one {# has WhatsApp} other {# have WhatsApp}}, {off, plural, one {# does not} other {# do not}}",
+      "unknown": "{n, plural, one {# number did not get an answer from WhatsApp. Try again later.} other {# numbers did not get an answer from WhatsApp. Try again later.}}",
+      "invalid": "Not phone numbers: {list}",
+      "statusOn": "WhatsApp",
+      "statusOff": "No WhatsApp",
+      "statusUnknown": "No answer",
+      "results": "Results",
+      "copyOff": "Copy the ones without WhatsApp",
+      "copied": "Copied",
+      "edit": "Edit the list",
+      "add": "{n, plural, one {Add # chat to the recipients} other {Add # chats to the recipients}}",
+      "failed": "{n, plural, one {# chat could not be opened.} other {# chats could not be opened.}}"
+    }
   },
   "broadcastStatus": {
     "scheduled": "Scheduled",
@@ -661,9 +719,11 @@
     "title": "Lines settings",
     "desc": "Numbers, labels, quick replies, properties, assignment and ticket rules.",
     "tabs": {
+      "exports": "Exports",
       "numbers": "Numbers",
       "labels": "Labels",
       "quick": "Quick replies",
+      "catalog": "Catalog",
       "properties": "Properties",
       "tickets": "Tickets and SLA",
       "api": "API and MCP",
@@ -704,10 +764,31 @@
     }
   },
   "numbers": {
+    "warmup": "New number: we suggest up to {n} broadcast messages a day while WhatsApp gets to know it (until {date}).",
+    "rename": "Rename",
+    "renameTitle": "Rename line",
+    "ownerOnlyControls": "Connecting, sharing and deleting this line are up to its owner or a workspace admin.",
     "colLine": "Line",
     "colStatus": "Status",
     "colLastMessage": "Last message",
     "colOpenChats": "Open chats",
+    "colNumber": "Number",
+    "searchPlaceholder": "Search lines",
+    "searchLabel": "Search lines by name, number, status or owner",
+    "noMatch": "No line matches the search.",
+    "sortBy": "Sort by {col}",
+    "sortLabel": "Sort",
+    "sortDefault": "Default order",
+    "sortCol": {"name": "Line (A-Z)", "number": "Number", "owner": "Owner (A-Z)", "status": "Status (down first)", "last": "Last message (newest first)", "chats": "Open chats (most first)"},
+    "detail": "Details",
+    "openDetail": "Show details for {name}",
+    "renameOf": "Rename {name}",
+    "nameOf": "Name of {name}",
+    "renameHint": "Enter saves, Esc cancels",
+    "noPhone": "No number yet",
+    "warningLabel": "Warning: {text}",
+    "detailGroup": "Line group",
+    "historyOnce": "WhatsApp only sends history when a device is linked. To bring in older messages for a number that was already linked, open its details and link it again.",
     "colActions": "Actions",
     "sinceRel": "for {time}",
     "sinceNow": "since just now",
@@ -781,7 +862,16 @@
     "openInbox": "Go to inbox",
     "deleteBodyManaged": "Its chats, groups, messages and tickets are deleted from Lines and the linked session on the phone is logged out.",
     "adminOnly": "Only workspace admins, or people an admin allowed to connect numbers, add and connect numbers.",
-    "memberNote": "The numbers you add are yours and private: only you and the workspace admins see their chats until you share them with Access."
+    "memberNote": "The numbers you add are yours and private: only you and the workspace admins see their chats until you share them with Access.",
+    "twinConnected": "This number is also connected in {workspace}. Keep one connection so messages arrive in one place.",
+    "twinConnectedHidden": "This number is also connected in another workspace. Messages will arrive in both.",
+    "twinDropped": "This number is connected in {workspace}. Move the line here instead of scanning the QR again.",
+    "twinDroppedHidden": "This number is connected in another workspace you are not part of. You can delete this copy, or scan the QR here too and get messages in both.",
+    "twinMoveHere": "Move the line here",
+    "twinKeepThere": "Keep it in {workspace}",
+    "twinRemoveHere": "Delete this copy",
+    "twinScanAnyway": "Scan the QR here too",
+    "twinDroppedNoMove": "This number is connected in {workspace}, where you can't manage lines. You can delete this copy, or scan the QR here too and get messages in both."
   },
   "providers": {
     "cloud": {
@@ -925,6 +1015,18 @@
     "waiting": "Waiting for reply"
   },
   "errors": {
+    "export_no_recipients": "Pick at least one person to send it to.",
+    "export_too_many_recipients": "Pick up to 10 people.",
+    "invalid_export_kind": "Pick what to export.",
+    "invalid_recipients": "Some of the people picked are no longer admins of the workspace. Pick again.",
+    "too_many_exports": "You can have up to 10 scheduled exports. Delete one to add another.",
+    "too_soon": "It just went out. Try again in a minute.",
+    "personal_space_hidden": "Your lines go in your team's workspace. Open the workspace and add the line there.",
+    "event_name": "Write the event name.",
+    "event_start": "Pick when the event starts.",
+    "event_end": "The end has to be after the start.",
+    "invalid_event": "Check the event: it needs a name and a start, and the end has to be after the start.",
+    "events_unsupported": "This WhatsApp server can’t send events yet. Events created on the phone still show here.",
     "hubspot_no_ticket_pipeline": "HubSpot has no ticket pipeline. Create one in HubSpot and try again.",
     "periskope_auth": "Periskope did not accept the API key. Check it and try again.",
     "periskope_rate_limited": "Periskope is limiting requests. Wait a minute and try again.",
@@ -986,6 +1088,8 @@
     "not_a_group": "This is a 1:1 chat, not a group.",
     "groups_unsupported": "This number uses the official API, which does not manage groups here.",
     "invalid_phones": "Add at least one valid phone with country code.",
+    "check_unsupported": "This line cannot check numbers: the Meta Cloud API and WAHA do not offer it. Lines connected by QR with Evolution can.",
+    "too_many_phones": "Up to 100 numbers at a time.",
     "empty": "The file has no rows.",
     "too_many_groups": "Up to 50 groups at a time.",
     "missing_name_column": "The CSV needs a name column.",
@@ -1001,6 +1105,7 @@
     "not_editable": "It already started sending.",
     "invalid_number": "Pick a number.",
     "ai_disabled": "AI is off in this workspace. An admin can turn it on in settings.",
+    "ai_blocked": "An admin turned off AI in Lines for you.",
     "quota_exceeded": "This month's AI quota is used up.",
     "no_messages": "No messages in the last days to summarize.",
     "whatsapp_403": "Their privacy settings block being added. Send the invite link.",
@@ -1046,6 +1151,13 @@
     "poll_too_many_options": "Up to 12 options.",
     "invalid_poll": "Invalid poll.",
     "poll_vote_unsupported": "This line can’t vote from here. Vote from the phone.",
+    "event_rsvp_unsupported": "This line can’t answer events from here. Answer from the phone.",
+    "event_unknown": "This event arrived before the line was linked, so WhatsApp doesn’t know it here. Answer from the phone.",
+    "event_canceled": "This event was canceled.",
+    "event_edit_unsupported": "This line can’t change events from here. Change it from the phone.",
+    "event_edit_unknown": "This event was sent before the line was linked, so it can’t be changed from here. Change it from the phone.",
+    "event_not_mine": "Only events this line sent can be changed.",
+    "invalid_event_response": "Pick Going, Maybe or Not going.",
     "invalid_recurrence": "Pick how it repeats.",
     "invalid_time": "Invalid time.",
     "invalid_days": "Pick at least one day.",
@@ -1116,7 +1228,8 @@
     "join_no_access": "The line joined the group, but you don’t have access to that chat. Ask an admin.",
     "history_rate_limited": "You already asked for this chat’s messages a moment ago. Try again in a minute.",
     "history_failed": "Your phone did not answer. Check that it is online and try again.",
-    "voice_too_short": "Record at least one second to schedule it."
+    "voice_too_short": "Record at least one second to schedule it.",
+    "line_not_elsewhere": "This number is no longer connected anywhere else. Reload the page."
   },
   "media": {
     "image": "Image",
@@ -1130,7 +1243,9 @@
     "gif": "GIF",
     "location": "Location",
     "contact": "Contact",
-    "viewOnce": "View once message"
+    "poll": "Poll",
+    "viewOnce": "View once message",
+    "event": "Event"
   },
   "langs": {
     "en": "English",
@@ -1188,6 +1303,8 @@
     "unread": "Mark unread",
     "pin": "Pin",
     "unpin": "Unpin",
+    "addLabel": "Add label",
+    "removeLabel": "Remove label",
     "assign": "Assign to",
     "clear": "Clear",
     "select": "Select chat {name}",
@@ -1332,12 +1449,25 @@
     "exampleVar": "company",
     "exampleSuffix": "Support"
   },
+  "cover": {
+    "label": "How {name} organizes it",
+    "enter": "View as {name} organizes it",
+    "exit": "Back to my own setup",
+    "banner": "You are viewing this line the way {name} organizes it today: their lists and folders, read-only. To filter, move or edit your own way, make your copy: {name}'s setup stays as it is.",
+    "views": "{name}'s lists",
+    "folders": "{name}'s folders",
+    "readOnly": "{name}'s list, read-only.",
+    "copy": "Copy to my lists",
+    "copied": "Copied {name} to your lists.",
+    "copyAll": "Make my own copy to change it",
+    "copiedAll": "Your copy of {name}'s setup is ready: {lists, plural, =0 {no new lists} one {# list} other {# lists}} and {folders, plural, =0 {no folders} one {# folder} other {# folders}}. They are yours: change anything, {name}'s setup stays as it is."
+  },
   "lists": {
     "sidebar": "Saved lists",
     "pick": "Saved list",
     "allChats": "All chats",
     "sharedTag": "Shared with the team",
-    "privateTag": "Only you",
+    "privateTag": "Private",
     "saveChanges": "Save changes",
     "rename": "Rename",
     "moreFilters": "More filters",
@@ -1355,7 +1485,7 @@
     "name": "List name",
     "namePlaceholder": "Pro clients waiting",
     "shared": "Share with the team",
-    "saveHelp": "Saves the search and every filter that is on right now. The list shows in the sidebar and in ⌘K, and works as a broadcast audience.",
+    "saveHelp": "Saves the search and every filter that is on right now. The list shows in the sidebar and in ⌘K, and works as a broadcast audience. If a line is in your name, people with access to that line can see your private lists that are not about another line, to cover for you, without changing them.",
     "broadcast": "Broadcast"
   },
   "tasks": {
@@ -1407,7 +1537,11 @@
       "high": "High"
     },
     "fromCrm": "From the CRM",
-    "fromCrmHint": "Task on this chat’s contact or company in the CRM"
+    "fromCrmHint": "Task on this chat’s contact or company in the CRM",
+    "unlessReply": "Only if they don't reply",
+    "unlessReplyHint": "If the chat writes before that time, the task is marked done and nobody gets a reminder. In a group, any member's message counts.",
+    "ifNoReply": "If no reply",
+    "replied": "Done: they replied"
   },
   "ticketFields": {
     "filter": "Filter by field",
@@ -1458,7 +1592,13 @@
     "maskIntro": "Numbers show as +54 ••• 00 for the roles you pick. The workspace owner always sees them.",
     "mask_member": "Hide for members",
     "mask_admin": "Hide for admins",
-    "maskNote": "Also hidden in CSV exports, the API, the MCP server and push notifications. People with hidden numbers cannot remove or promote group members by phone."
+    "maskNote": "Also hidden in CSV exports, the API, the MCP server and push notifications. People with hidden numbers cannot remove or promote group members by phone.",
+    "aiTitle": "AI over chats",
+    "aiIntro": "Who can use AI on Lines chats: the AI tab, Help me write, summaries, translation, the daily digest and the assistant with Lines chats.",
+    "ai_everyone": "Everyone who sees the chat",
+    "ai_admins": "Only the owner and admins",
+    "ai_off": "Nobody",
+    "aiNote": "Rules an admin sets up keep working: AI that flags questions and the agent that answers chats have their own settings."
   },
   "audit": {
     "title": "Activity",
@@ -1473,6 +1613,7 @@
     "empty": "Nothing logged yet.",
     "emptyFiltered": "Nothing matches these filters.",
     "filter": {
+      "cleared": "Chat cleared",
       "assigned": "Assigned",
       "unassigned": "Unassigned",
       "closed": "Closed",
@@ -1487,9 +1628,12 @@
       "ticket_deleted": "Ticket deleted",
       "reported": "Reported",
       "poll_voted": "Poll votes",
+      "event_responded": "Event answers",
+      "event_edited": "Event changes",
       "hubspot_company": "HubSpot company"
     },
     "actions": {
+      "cleared": "cleared the chat ({count} messages)",
       "assigned": "assigned the chat to {to}",
       "unassigned": "removed the assignee",
       "closed": "closed the chat",
@@ -1513,6 +1657,9 @@
       "reported": "reported a message",
       "poll_voted": "voted in a poll for the line",
       "poll_unvoted": "removed the line’s vote in a poll",
+      "event_responded": "answered an event for the line",
+      "event_edited": "changed an event for the line",
+      "event_canceled": "canceled an event for the line",
       "reportedBlocked": "reported a message and blocked the contact",
       "reportedLeft": "reported a message and exited the group",
       "imported": "imported from Periskope: {kind}, {applied} rows"
@@ -1633,6 +1780,9 @@
     "howIos": "iPhone: Share in Safari, then Add to Home Screen. Notifications work from the installed app (iOS 16.4 or later).",
     "pushTitle": "Notifications",
     "pushIntro": "A notification when a chat assigned to you gets a message, or when someone assigns you a chat.",
+    "soundTitle": "Sound",
+    "soundLabel": "Play a sound when a message arrives",
+    "soundHelp": "On this browser. A short tone when a message arrives in a chat that is not muted, and the unread count on the tab. With the chat open in front of you it stays quiet.",
     "pushDisabled": "Push notifications are not configured on this server (VAPID keys).",
     "unsupported": "This browser does not support push notifications.",
     "onHere": "On in this browser",
@@ -1752,7 +1902,11 @@
     "voicePlay": "Listen to the voice note",
     "voiceStop": "Pause",
     "voicePlayFailed": "The audio could not be played.",
-    "voiceTooShort": "Record at least one second to schedule it."
+    "voiceTooShort": "Record at least one second to schedule it.",
+    "stopOnReply": "Cancel if they reply",
+    "stopOnReplyHint": "If the chat writes before the scheduled time, this message is not sent. In a group, any member's message counts.",
+    "stopOnReplyOn": "It will be cancelled if they reply first.",
+    "stopOnReplyOff": "It will be sent even if they reply."
   },
   "polls": {
     "button": "Poll",
@@ -1802,6 +1956,176 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "clearChat": {"title": "Clear the chat with {name}?", "body": "The messages are deleted here. Your phone and the other person keep them.", "bodyShared": "The messages are deleted here for everyone on your team. The phone of the line and the other person keep them. Team notes stay.", "keepStarred": "Keep starred messages", "action": "Clear chat", "menu": "Clear chat", "done": "Chat cleared"},
+    "catalog": {"title": "Catalog", "attach": "Catalog", "introLines": "Products to send in a chat, like the WhatsApp Business catalog: in a chat, Attach › Catalog sends the photo with the name, price, description and link. The whole team shares this catalog.", "introInbox": "Products to send in a chat, like the WhatsApp Business catalog: in a chat, Attach › Catalog sends the photo with the name, price, description and link. Only you see this catalog.", "add": "Add product", "newTitle": "New product", "editTitle": "Edit product", "edit": "Edit", "editLabel": "Edit {name}", "delete": "Delete", "deleteLabel": "Delete {name}", "deleteTitle": "Delete product", "deleteBody": "{name} leaves the catalog. Messages already sent stay as they are.", "name": "Name", "price": "Price", "pricePlaceholder": "$ 25", "description": "Description", "link": "Link", "linkPlaceholder": "example.com/product", "photo": "Photo", "photoAdd": "Add a photo", "photoHelp": "An image up to 4 MB. It goes out with the name, price and link as its caption.", "save": "Save", "cancel": "Cancel", "retry": "Try again", "loading": "Loading the catalog", "empty": "No products yet. Add the ones you send the most.", "loadError": "Could not load the catalog.", "photoError": "Could not attach the product photo. Try again.", "pickTitle": "Send a product", "search": "Search products", "noResults": "No product matches that search.", "pickEmpty": "The catalog is empty. Add products from Edit catalog.", "manage": "Edit catalog", "errors": {"invalid_input": "The product needs a name.", "invalid_url": "Check the link: it has to be a web address.", "too_many": "The catalog is full (500 products). Delete some first.", "not_image": "The photo has to be an image.", "file_too_large": "The photo is larger than 4 MB.", "not_found": "That product no longer exists.", "conflict": "The product changed in the meantime. Try again.", "generic": "Something went wrong. Try again."}},
+    "reactionPreview": {
+      "me": "You reacted {emoji} to \"{text}\"",
+      "named": "{name} reacted {emoji} to \"{text}\"",
+      "them": "Reacted {emoji} to \"{text}\"",
+      "message": "Message"
+    },
+    "firstUp": {
+      "title": "First up",
+      "subtitle": "The three chats waiting on you the most: oldest first, with VIPs and questions ahead.",
+      "empty": "Nobody is waiting on your reply.",
+      "error": "Could not load the chats waiting on you.",
+      "retry": "Try again",
+      "waiting": "Waiting {when}",
+      "reason": {
+        "vip": "VIP",
+        "question": "Question",
+        "mine": "Yours"
+      },
+      "done": "Done",
+      "doneLabel": "Mark {name} as done",
+      "close": "Close chat",
+      "closeLabel": "Close the chat with {name}",
+      "doneToast": "{name} marked as done.",
+      "closed": "Chat with {name} closed.",
+      "undo": "Undo"
+    },
+    "tone": {
+      "label": "Notification tone",
+      "help": "Plays when a message arrives here with the tab in the background. Only in this browser.",
+      "mutedHelp": "This chat is muted: it does not play until you unmute it.",
+      "tones": {
+        "default": "Default",
+        "chime": "Chime",
+        "pop": "Pop",
+        "bell": "Bell",
+        "ping": "Ping",
+        "none": "None (no sound, not muted)"
+      }
+    },
+    "exports": {
+      "title": "Scheduled exports",
+      "introLines": "A CSV of chats, tickets or tasks by email every day, week or month. Each person gets what they can see in Lines when it goes out.",
+      "introInbox": "A CSV of your chats, or of the messages of the period, sent to your email every day, week or month.",
+      "new": "New export",
+      "newTitle": "New scheduled export",
+      "editTitle": "Edit export",
+      "empty": "No scheduled exports yet.",
+      "loading": "Loading exports…",
+      "error": "Could not load the exports.",
+      "retry": "Try again",
+      "kind": {
+        "chats": "Chats",
+        "tickets": "Tickets",
+        "tasks": "Tasks",
+        "messages": "Messages"
+      },
+      "kindMessagesPeriod": "Messages of the period",
+      "freq": {
+        "daily": "Every day",
+        "weekly": "Every week",
+        "monthly": "Every month"
+      },
+      "summary": {
+        "daily": "every day at {time}",
+        "weekly": "every {weekday} at {time}",
+        "monthly": "day {day} of every month at {time}"
+      },
+      "to": "To {names}",
+      "toMe": "To your email",
+      "formerAdmin": "former admin",
+      "next": "Next: {when}",
+      "last": {
+        "sent": "Last sent {when}, {n, plural, one {# row} other {# rows}}",
+        "failed": "The last one ({when}) could not be sent",
+        "no_recipients": "The last one ({when}) had nobody to go to"
+      },
+      "send": "Send now",
+      "sending": "Sending…",
+      "sent": "Export sent",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteTitle": "Delete this export?",
+      "deleteBody": "It stops arriving by email. You can still download the CSV from here.",
+      "deleted": "Export deleted",
+      "saved": "Export saved",
+      "cancel": "Cancel",
+      "save": "Save",
+      "what": "What to export",
+      "often": "How often",
+      "weekday": "Day of the week",
+      "day": "Day of the month",
+      "time": "Time",
+      "timezone": "Times are in {tz}.",
+      "recipients": "Send to",
+      "recipientsHelp": "Admins of the workspace. If someone stops being an admin, they stop getting it.",
+      "inboxTo": "It goes to the email of your account.",
+      "download": "Download now",
+      "downloadHelpLines": "The same CSV, right now, with what you can see.",
+      "downloadHelpInbox": "The same CSV, right now.",
+      "downloadKind": "{what} (CSV)",
+      "downloadMessages": "Messages, last 7 days (CSV)",
+      "email": {
+        "subject": "{app}: {what} export, {often}",
+        "heading": "{app}: {what}",
+        "intro": "Attached is the CSV of {what} from {app}. This export goes out {often}.",
+        "rows": "It has {n, plural, one {# row} other {# rows}}.",
+        "empty": "There was nothing to export this time: the file only has the header row.",
+        "manage": "Change or stop this export in {app} settings",
+        "what": {
+          "chats": "chats",
+          "tickets": "tickets",
+          "tasks": "tasks",
+          "messages": "messages"
+        },
+        "often": {
+          "daily": "every day",
+          "weekly": "every week",
+          "monthly": "every month"
+        }
+      }
+    },
+    "deleteMessage": {
+      "action": "Delete",
+      "title": "Delete message?",
+      "forMe": "Delete for me",
+      "forEveryone": "Delete for everyone",
+      "cancel": "Cancel"
+    },
+    "availability": {
+      "menu": "Share availability",
+      "title": "Share availability",
+      "prev": "Previous days",
+      "next": "Next days",
+      "days": "Days",
+      "slots": "Free times",
+      "picked": "{n, plural, one {# time picked} other {# times picked}}",
+      "wholeDay": "Pick the whole day",
+      "clearDay": "Clear this day",
+      "empty": "No free time between {from} and {to} this day.",
+      "error": "Your calendar could not be read.",
+      "retry": "Try again",
+      "incomplete": "A connected calendar did not answer in time, so some busy times may be missing.",
+      "noCalendar": "No calendar connected in Cal, so only your Cal bookings count as busy.",
+      "connect": "Connect a calendar",
+      "preview": "Goes into the message",
+      "hint": "Pick the times that work for you. Busy times from your calendars are left out.",
+      "intro": "Here are some times that work for me ({zone}):",
+      "localTime": "my local time",
+      "insert": "Insert",
+      "cancel": "Cancel"
+    },
+    "groupName": {"edit": "Edit group name", "field": "Group name", "save": "Save", "cancel": "Cancel", "saved": "Group name changed"},
+    "shortcuts": {
+      "title": "Same as WhatsApp Web",
+      "nextChat": "Next chat",
+      "prevChat": "Previous chat",
+      "search": "Search chats",
+      "searchChat": "Search in the chat",
+      "newChat": "New chat",
+      "unread": "Mark read or unread",
+      "pin": "Pin or unpin",
+      "archive": "Archive or unarchive",
+      "mute": "Mute or unmute",
+      "editLast": "Edit your last message (with the message field empty)",
+      "sendDone": "Send and close the chat",
+      "sendDoneInbox": "Send and mark the chat done",
+      "mac": "On a Mac, Ctrl+Option or Cmd+Ctrl."
+    },
     "readMore": "Read more",
     "clearSearch": "Clear search",
     "leftGroupBar": "You can't send messages to this group because you're no longer a member.",
@@ -1818,6 +2142,11 @@
       "partial": "Message reported. {error}",
       "reported": "Reported"
     },
+    "viewers": {
+      "replying": "{names} {count, plural, one {is} other {are}} replying",
+      "viewing": "{names} {count, plural, one {is} other {are}} also viewing",
+      "more": "{n} more"
+    },
     "chatSearch": {
       "open": "Search messages",
       "shortcut": "Ctrl+Shift+F",
@@ -1833,7 +2162,12 @@
       "countMore": "{n} messages or more",
       "more": "Show older results",
       "you": "You",
-      "note": "Note"
+      "note": "Note",
+      "dateOpen": "Go to a date",
+      "dateLabel": "Date",
+      "dateGo": "Go",
+      "dateNone": "No messages on that day.",
+      "dateError": "Could not go to that date. Try again."
     },
     "info": {"title": "Message info", "close": "Close", "readBy": "Read by", "deliveredTo": "Delivered to", "playedBy": "Played by", "read": "Read", "delivered": "Delivered", "played": "Played", "sent": "Sent", "by": "Sent by", "notYet": "Not yet", "noTime": "Time not reported", "more": "{count} more", "less": "Show less", "nobody": "Not delivered to anyone yet.", "unavailable": "This line doesn't report who received or read group messages yet.", "loading": "Loading message info", "error": "Couldn't load message info.", "retry": "Try again", "today": "Today", "yesterday": "Yesterday", "at": "{day}, {time}"},
     "events": {"someone": "Someone", "createdMe": "You created group “{subject}”", "created": "{by} created group “{subject}”", "createdUnknown": "Group “{subject}” was created", "createdMeNoName": "You created this group", "createdNoName": "{by} created this group", "createdUnknownNoName": "This group was created", "addedYou": "{by} added you", "addedYouUnknown": "You were added", "addedMe": "You added {who}", "added": "{by} added {who}", "addedUnknown": "{who} was added", "removedYou": "{by} removed you", "removedYouUnknown": "You were removed", "removedMe": "You removed {who}", "removed": "{by} removed {who}", "removedUnknown": "{who} was removed", "leftMe": "You left", "left": "{who} left", "joinedMe": "You joined using this group's invite link", "joined": "{who} joined using this group's invite link", "promotedYou": "You're now an admin", "promoted": "{who} is now an admin", "demotedYou": "You're no longer an admin", "demoted": "{who} is no longer an admin", "subjectMe": "You changed the group name to “{subject}”", "subject": "{by} changed the group name to “{subject}”", "subjectUnknown": "The group name changed to “{subject}”", "descriptionMe": "You changed the group description", "description": "{by} changed the group description", "descriptionUnknown": "The group description changed", "iconMe": "You changed this group's icon", "icon": "{by} changed this group's icon", "iconUnknown": "This group's icon changed", "announceOnMe": "You changed this group's settings to allow only admins to send messages", "announceOn": "{by} changed this group's settings to allow only admins to send messages", "announceOnUnknown": "Only admins can send messages to this group now", "announceOffMe": "You changed this group's settings to allow all members to send messages", "announceOff": "{by} changed this group's settings to allow all members to send messages", "announceOffUnknown": "All members can send messages to this group now", "lockedOnMe": "You changed this group's settings to allow only admins to edit the group info", "lockedOn": "{by} changed this group's settings to allow only admins to edit the group info", "lockedOnUnknown": "Only admins can edit the group info now", "lockedOffMe": "You changed this group's settings to allow all members to edit the group info", "lockedOff": "{by} changed this group's settings to allow all members to edit the group info", "lockedOffUnknown": "All members can edit the group info now", "ephemeralOnMe": "You turned on disappearing messages. New messages will disappear from this chat {span, select, day {24 hours after they are sent} week {7 days after they are sent} quarter {90 days after they are sent} other {after the time set}}.", "ephemeralOn": "{by} turned on disappearing messages. New messages will disappear from this chat {span, select, day {24 hours after they are sent} week {7 days after they are sent} quarter {90 days after they are sent} other {after the time set}}.", "ephemeralOnUnknown": "Disappearing messages were turned on. New messages will disappear from this chat {span, select, day {24 hours after they are sent} week {7 days after they are sent} quarter {90 days after they are sent} other {after the time set}}.", "ephemeralOffMe": "You turned off disappearing messages.", "ephemeralOff": "{by} turned off disappearing messages.", "ephemeralOffUnknown": "Disappearing messages were turned off."},
@@ -1873,13 +2207,28 @@
     "unmuted": "Notifications on",
     "mute": "Mute notifications",
     "unmute": "Unmute notifications",
+    "mutedUntil": "Muted until {when}",
+    "pinDialog": {"title": "Choose how long the pin lasts", "body": "It stays at the top of the chat until then. You can unpin it at any time.", "86400": "24 hours", "604800": "7 days", "2592000": "30 days", "action": "Pin"},
+    "muteDialog": {
+      "title": "Mute notifications",
+      "body": "This chat sends no notifications until then. No one in the chat sees that it is muted.",
+      "8h": "8 hours",
+      "week": "1 week",
+      "always": "Always",
+      "action": "Mute",
+      "done8h": "Muted for 8 hours",
+      "doneWeek": "Muted for 1 week",
+      "doneAlways": "Muted"
+    },
     "createTicket": "Create ticket",
     "someone": "Someone",
+    "clickGroupInfo": "click here for group info",
     "you": "You",
     "whatsappContact": "WhatsApp contact",
     "openInfo": "Info about {name}",
     "loadOlder": "Load older messages",
     "toEnd": "Go to the latest message",
+    "toMention": "{n, plural, one {Go to the unread mention} other {Go to the next of # unread mentions}}",
     "composeAs": "Write as",
     "typeMessage": "Type a message",
     "recording": "Recording voice note",
@@ -1918,6 +2267,26 @@
     "importStatus": "Import: {status}",
     "viewOnce": "View once message. Open it on the phone.",
     "liveLocation": "Live location",
+    "eventCanceled": "Canceled",
+    "eventJoinCall": "Join call",
+    "eventAddToCalendar": "Add to calendar",
+    "eventGoing": "{n} going",
+    "eventMaybe": "{n} maybe",
+    "eventNotGoing": "{n} not going",
+    "eventRsvpsShow": "See who is going",
+    "eventRsvpsHide": "Hide",
+    "eventRsvpsTitle": "Who is going",
+    "eventAnswerGoing": "Going",
+    "eventAnswerMaybe": "Maybe",
+    "eventAnswerNotGoing": "Not going",
+    "eventRespondLabel": "Your answer",
+    "eventRespondFromPhone": "Answer from the phone: this line can’t answer events from here.",
+    "eventRespondFromPhoneAccount": "Answer from the phone: this WhatsApp can’t answer events from here.",
+    "eventEdit": "Edit event",
+    "eventEditFromPhone": "Change it from the phone: this line can’t change events from here.",
+    "eventEditFromPhoneAccount": "Change it from the phone: this WhatsApp can’t change events from here.",
+    "eventEdited": "Event updated",
+    "eventCanceledDone": "Event canceled",
     "retry": "Retry sending",
     "unsent": "A message to {name} was not sent. Open the chat to try again.",
     "deleteQueued": "Delete before it sends",
@@ -1967,6 +2336,9 @@
     "sendFiles": "{n, plural, one {Send # file} other {Send # files}}",
     "importNothingNew": "Everything was already imported ({chats, plural, one {# chat} other {# chats}}).",
     "online": "online",
+    "lastSeenToday": "last seen today at {time}",
+    "lastSeenYesterday": "last seen yesterday at {time}",
+    "lastSeenOn": "last seen {date} at {time}",
     "typing": "typing…",
     "typingBy": "{name} is typing…",
     "recordingAudio": "recording audio…",
@@ -2002,7 +2374,10 @@
     "deletedNote": "Chats deleted from Lines keep their history. Restore puts one back in the list; a new message also brings it back. An admin can delete a chat for good from its info.",
     "restoreChat": "Restore chat",
     "chatRestored": "Chat restored",
-    "lineDropped": "{name} lost its WhatsApp connection. New messages won’t arrive until you reconnect it.",
+    "lineDropped": "{name} disconnected. Reconnect it to receive messages.",
+    "lineDelayed": "{name} is receiving messages late: they arrive in batches, up to an hour behind. Reconnecting it automatically didn’t help. Disconnect it and link it again with the QR code.",
+    "relinkDelayed": "Link again",
+    "lineDelayedHere": "This line is receiving messages late: they arrive in batches, up to an hour behind, and reconnecting it automatically didn’t help. Disconnect it and link it again with the QR code.",
     "archiveBroken": "WhatsApp archiving is not syncing on this line: archiving here doesn't reach the phone, and archiving on the phone doesn't show up here. Disconnect the line and link it again to fix it.",
     "line": "Your line",
     "rescan": "Scan the QR again",
@@ -2010,9 +2385,12 @@
     "openNewWindow": "Open in new window",
     "contactInfo": "Contact info",
     "copyPhone": "Copy number",
+    "phoneChat": "Chat with {phone}",
     "phoneCopied": "Number copied",
     "groupInfo": "Group info",
     "exportChat": "Export chat",
+    "copyChatLink": "Copy link to chat",
+    "chatLinkCopied": "Link to chat copied",
     "selectMessages": "Select messages",
     "stickers": {
       "tab": "Stickers",
@@ -2164,6 +2542,20 @@
         "groupMentions": "{n, plural, one {mention in a group} other {mentions in groups}}"
       },
       "emailOn": "Emailed to you every morning. Change",
+      "clear": "Nothing is waiting on you right now.",
+      "digest": {
+        "run": "Summarize {n, plural, one {today's chat} other {today's # chats}} with AI",
+        "show": "Show the summary of the day",
+        "title": "Summary of the day",
+        "hide": "Hide",
+        "working": "Reading today's chats…",
+        "noMessages": "There are no messages in your chats today yet.",
+        "partial": "From the {n} most recently active chats, out of {total} today.",
+        "pending": "Pending: {text}",
+        "privacy": "Made with AI from only the messages you can see today. Nothing is saved.",
+        "again": "Summarize again",
+        "retry": "Try again"
+      },
       "emailOff": "Get this by email every morning",
       "email": {
         "subject": "Your day in zerosoft",
@@ -2314,7 +2706,8 @@
         "kindLabel": "Create as",
         "kind": {
           "task": "Task",
-          "ticket": "Ticket"
+          "ticket": "Ticket",
+          "issue": "Track issue"
         },
         "priorityLabel": "Priority",
         "priority": {
@@ -2327,10 +2720,19 @@
         "dismiss": "Dismiss",
         "createdTask": "Task created:",
         "createdTicket": "Ticket created:",
+        "createdIssue": "Issue created:",
         "createError": "Couldn't create it. Try again.",
-        "whereLines": "Nothing is created until you press Create. Tasks go to this chat's Tasks tab and to CRM › Tasks; tickets go to Tickets.",
-        "whereInbox": "Nothing is created until you press Create. Tasks go to CRM › Tasks, assigned to you; anyone who can see your CRM tasks will see them.",
-        "crmOff": "The CRM app is off for you, so these can't be created as tasks here."
+        "whereLines": "Nothing is created until you press Create. Tasks go to this chat's Tasks tab and to CRM › Tasks; tickets go to Tickets; issues go to the Track team you pick, with a link back to this chat.",
+        "whereInbox": "Nothing is created until you press Create. Tasks go to CRM › Tasks, assigned to you; anyone who can see your CRM tasks will see them. Issues go to the Track team you pick, with a link back to this chat.",
+        "crmOff": "The CRM app is off for you, so these can't be created as tasks here.",
+        "issueStill": "You can still create them as Track issues.",
+        "issueFrom": "From a WhatsApp chat:",
+        "issueChatLink": "open the chat",
+        "teamLabel": "Track team",
+        "teamsLoading": "Loading Track teams…",
+        "teamsError": "Couldn't load your Track teams.",
+        "retry": "Try again",
+        "noTeams": "You have no Track team to create issues in. Create one in Track first."
       }
     },
     "contactSheet": {
@@ -2442,7 +2844,15 @@
       "error": "Couldn't load who reacted.",
       "retry": "Try again",
       "more": "More emoji"
-    }
+    },
+    "lineElsewhere": "{name} is connected in {workspace}, so messages arrive there.",
+    "lineElsewhereHidden": "{name} is connected in another workspace, so messages arrive there.",
+    "personalWorkspace": "Personal",
+    "moveHere": "Move it here",
+    "lineOptions": "See options",
+    "moveTitle": "Move {name} here?",
+    "moveBody": "The line in {workspace} is deleted, with its chats there, and new messages arrive in this workspace. Conversations come back here from WhatsApp. Notes, labels and assignments made in {workspace} are not moved.",
+    "moved": "{name} is connected here"
   },
   "swipe": {
     "read": "Read",
@@ -2462,6 +2872,8 @@
   "lines": {
     "selectorLabel": "Line",
     "all": "All lines",
+    "unnamedLine": "New line",
+    "notConnected": "Not connected",
     "accessGroupNote": "This line is in the group {group}: the people and teams who have that group see it too.",
     "groupLines": "{n, plural, one {# line} other {# lines}}",
     "allChats": "All chats",
@@ -2529,9 +2941,8 @@
     "filterOwner": "Filter by owner",
     "allOwners": "All owners",
     "branch": {
-      "branchEmpty": "You have no folders yet. Only you see the ones you create.",
+      "mineTip": "Only you see your folders.",
       "newTeam": "New team folder",
-      "teamEmpty": "No team folders yet. Everyone in the workspace sees the ones you create here.",
       "teamLabel": "Team folders",
       "mineLabel": "My folders",
       "new": "New folder",
@@ -2551,7 +2962,19 @@
         "delete": "Delete"
       }
     },
-    "ownerFixed": "You are the owner of this line. Only an admin can pass it to someone else."
+    "ownerFixed": "You are the owner of this line. Only an admin can pass it to someone else.",
+    "scopePersonal": "Your personal space: you see the lines added here. Lines in a workspace are listed in that workspace.",
+    "scopeSolo": "You see every line added here.",
+    "strandedPersonal": "{count, plural, one {You have # line in your personal space, which is now hidden. Your team doesn't see it here.} other {You have # lines in your personal space, which is now hidden. Your team doesn't see them here.}}",
+    "scopeAdmin": "You see every line in {workspace}, as an admin.",
+    "scopeThisWorkspace": "this workspace",
+    "scopeMember": "You see the lines open to everyone in {workspace}, the ones you own and the ones shared with you.",
+    "bulkOwnerCount": "{count, plural, one {# line has no owner.} other {# lines have no owner.}}",
+    "bulkOwnerPick": "Owner for the lines without one",
+    "bulkOwnerChoose": "Choose a person",
+    "bulkOwnerApply": "{count, plural, one {Assign owner to # line} other {Assign owner to # lines}}",
+    "bulkOwnerSaving": "Assigning…",
+    "bulkOwnerSaved": "{count, plural, one {{name} now owns # line} other {{name} now owns # lines}}"
   },
   "lineGroups": {
     "title": "Line groups",
@@ -2913,6 +3336,12 @@
     }
   },
   "slash": {
+    "catalog": {"name": "catalog", "desc": "Send a product from the catalog", "keys": "products product price shop store"},
+    "availability": {
+      "name": "availability",
+      "desc": "Share the times you are free",
+      "keys": "calendar free times slots meeting schedule"
+    },
     "assign": {
       "name": "assign",
       "desc": "Assign this chat to someone",
@@ -3121,6 +3550,7 @@
     "until": "Snoozed until {when}"
   },
   "migrate": {
+    "changes": {"titlePreview": "What would change:", "titleDone": "What changed:", "row": "Row", "chat": "Chat", "what": "Changes", "more": "and {n} more", "labels": "Labels: {names}", "property": "{name}: {value}", "assignee": "Assigned to {name}", "name": "Name: {name}", "moreRows": "{n, plural, one {# more row with changes} other {# more rows with changes}}.", "unchanged": "{n, plural, one {# row already matches its chats and changes nothing} other {# rows already match their chats and change nothing}}."},
     "intro": "Bring your work from Periskope into Lines. Messages come from WhatsApp when you connect each line by QR; this import adds what Periskope keeps on top of them.",
     "csvTitle": "Import CSV files",
     "history": {"title": "Bring over the message history", "intro": "Brings every message from your Periskope chats and groups, starting with the first one. It runs in the background: you can close this screen and it keeps going. If it stops, it resumes where it left off. Messages that already arrived through WhatsApp are not duplicated.", "what": "It brings text, files, photos, audio, quoted replies, reactions, who wrote each message and the original date, plus each chat's private notes.", "private": "Files are saved in your private Lines storage. A public link is never created. The key is stored encrypted and deleted when it finishes or when you cancel.", "limits": "Only chats from lines you already connected in Lines come in (the line's phone must match the one in Periskope). Messages deleted for everyone come in marked as deleted. If Periskope keeps files private and the key cannot download them, the message comes in without the file.", "keyHelp": "Stored encrypted only while the import runs.", "media": "Also bring the files (photos, audio, videos, documents)", "start": "Bring over history", "resume": "Resume", "cancel": "Cancel", "progress": "History progress", "state": {"queued": "Queued", "running": "Importing history", "done": "History imported", "error": "Stopped", "cancelled": "Cancelled (what was imported stays)"}, "chats": "Chats: {done} of {total} ({skipped} without a line in Lines)", "messages": "Messages: {n} new, {dup} already there", "files": "Files: {saved} saved, {failed} without file", "extras": "Reactions: {reactions}. Private notes: {notes}."},
@@ -3131,13 +3561,13 @@
     "kind": "What the file has",
     "kinds": {
       "chats": "Chats (labels, assignee, properties)",
-      "contacts": "Contacts (names and labels)",
+      "contacts": "Contacts or any list with phones (labels, assignee, properties)",
       "labels": "Labels",
       "quick_replies": "Quick replies"
     },
     "columns": {
       "chats": "Columns: Chat ID (required), Chat Name, Chat Type, Org Phone, Labels, Assigned To (email), and one column per custom property with its name.",
-      "contacts": "Columns: Phone (required), Name, Labels. Applies to the 1:1 chats with that phone.",
+      "contacts": "Columns: Phone (required; also WhatsApp, Mobile or Teléfono), Name, Labels, Assigned To (email), and one column per custom property with its name. Applies to the 1:1 chats with that phone, so any sheet with your clients' phones works.",
       "labels": "Columns: Name (required), Color (name or hex).",
       "quick_replies": "Columns: Command (required, like /hello), Message (required)."
     },
@@ -3148,7 +3578,8 @@
     "import": "Import",
     "previewResult": "{applied} of {rows} rows would be applied.",
     "done": "Imported: {applied} of {rows} rows.",
-    "created": "New labels: {labels}. New quick replies: {replies}.",
+    "createdLabels": "New labels: {labels}.",
+    "createdReplies": "New quick replies: {replies}.",
     "ignored": "Columns not used: {cols}.",
     "issueLine": "Row {line}: {reason}",
     "issues": {
@@ -3213,5 +3644,30 @@
     "stageNamePlaceholder": "For example: Onboarding",
     "stageColor": "Color",
     "mineHelp": "Only you see your stages and where you put each chat."
+  },
+  "events": {
+    "button": "Event",
+    "title": "New event",
+    "send": "Send",
+    "name": "Event name",
+    "namePlaceholder": "Weekly check-in",
+    "description": "Description (optional)",
+    "start": "Starts",
+    "startDate": "Start date",
+    "startTime": "Start time",
+    "withEnd": "Add end time",
+    "end": "Ends",
+    "endDate": "End date",
+    "endTime": "End time",
+    "place": "Location (optional)",
+    "placePlaceholder": "Address or place",
+    "hint": "Times are in your time zone. On WhatsApp, each person sees them in theirs.",
+    "editTitle": "Edit event",
+    "save": "Save",
+    "cancelEvent": "Cancel event",
+    "cancelConfirm": "Cancel this event? Everyone in the chat will see it as canceled, and it can’t be undone.",
+    "keepEvent": "Keep event",
+    "editHint": "Times are in your time zone. Everyone in the chat sees the change on WhatsApp.",
+    "unsupported": "This line can’t send events. They need a line linked by QR code."
   }
 }

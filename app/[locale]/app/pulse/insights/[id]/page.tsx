@@ -57,6 +57,7 @@ export default async function AnalyticsInsightPage(props: { params: Promise<{ lo
         dashboards={dashboards.map((d) => ({ id: d.id, name: d.name, insightIds: d.insightIds }))}
         cohorts={cohorts.map((c) => ({ id: c.id, name: c.name }))}
         hasInternalFilters={parseTestFilters(ctx.project.test_filters).length > 0}
+        internalDefault={ctx.project.internal_default === 1}
         canShare={ctx.canManage}
         annotations={annotations.map((a) => ({ date: a.date, content: a.content }))}
       />

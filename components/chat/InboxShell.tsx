@@ -488,16 +488,6 @@ export default function InboxShell({
                 <option value="web">{t('channels.web')}</option>
                 <option value="email">{t('channels.email')}</option>
               </select>
-              <label className="sr-only" htmlFor="chat-sort">
-                {t('inbox.sort.label')}
-              </label>
-              <select id="chat-sort" className="select" value={sort} onChange={(e) => setSort(e.target.value as InboxSort)}>
-                {INBOX_SORTS.map((s) => (
-                  <option key={s} value={s}>
-                    {t(`inbox.sort.${s}`)}
-                  </option>
-                ))}
-              </select>
               {tags.length > 0 && (
                 <>
                   <label className="sr-only" htmlFor="chat-filter-tag">
@@ -513,6 +503,16 @@ export default function InboxShell({
                   </select>
                 </>
               )}
+              <label className="sr-only" htmlFor="chat-sort">
+                {t('inbox.sort.label')}
+              </label>
+              <select id="chat-sort" className="select chat-inbox-sort" value={sort} onChange={(e) => setSort(e.target.value as InboxSort)}>
+                {INBOX_SORTS.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`inbox.sort.${s}`)}
+                  </option>
+                ))}
+              </select>
             </div>
             {(view ? viewChanged : hasCustomFilters({ ...filters, q: q.trim() })) && !saving && (
               <div className="chat-view-actions">

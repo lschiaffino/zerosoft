@@ -29,7 +29,8 @@ the person who opens the pull request must understand and test the change.
 - Crons: `app/api/cron/minute` (every minute), `app/api/cron/tick` (hourly),
   `app/api/cron/robots` (every 5 minutes), `app/api/cron/send-render` (every
   minute), `app/api/cron/calls` (every minute: Calls scheduling, the recording
-  bot and transcription).
+  bot and transcription), `app/api/cron/cost-report` (11:30 and 17:30 UTC:
+  the daily Vercel cost email, `lib/vercel-cost-report.ts`).
 - Separate services: `services/calls-bot/` (the Calls meeting bot, Docker on
   Railway; protocol in `docs/calls-bot.md`). Not part of the Next.js build.
 - Enterprise code: `ee/`. Do not edit it in outside contributions.
@@ -75,10 +76,13 @@ specs against `next dev` with what `CI=1` turns on: the test-persona login
 (the `zs_e2e_as` cookie) and the "coming soon" apps open to test accounts
 (`lib/e2e-env.ts`). It sets `NODE_OPTIONS=--max-old-space-size=3072` on the
 server and longer timeouts, since dev compiles each route on first request.
-CI keeps `next start`. On the zerosoft Mac mini, wrap it in `heavy.sh`:
+If the dev server restarts mid-run for lack of memory, raise the cap with
+`E2E_DEV_HEAP_MB` (whole MB between 1024 and 16384; anything else keeps 3072,
+see `tests/e2e/dev-heap.ts`). CI keeps `next start` and ignores it. On the
+zerosoft Mac mini, use 5120 and wrap it in `heavy.sh`:
 
 ```bash
-/Users/lautamacmini1/.zerosoft-watcher/heavy.sh sh -c 'cd <worktree> && E2E_DEV=1 E2E_PORT=<port> npx playwright test tests/e2e/<spec>'
+/Users/lautamacmini1/.zerosoft-watcher/heavy.sh sh -c 'cd <worktree> && E2E_DEV=1 E2E_DEV_HEAP_MB=5120 E2E_PORT=<port> npx playwright test tests/e2e/<spec>'
 ```
 
 A few specs behave differently under `next dev`; CI is the reference.
@@ -91,6 +95,11 @@ blind sleep or a retry. A flaky test you can't fix in your change goes to
 which reports but doesn't block the merge. An entry expires after 21 days
 (`tests/unit/e2e-quarantine.test.ts` fails): by then the cause is fixed and
 the entry removed, or the test is deleted.
+
+To change the look in a spec that walks the five looks, use
+`switchLook(page, look)` from `tests/e2e/helpers/look.ts`, followed by a
+`page.goto`. It leaves the app (about:blank) before the change: a page left
+open reloads itself and aborts the next `goto` (`net::ERR_ABORTED`).
 
 ## Definition of done
 
@@ -149,9 +158,18 @@ it should be here too.
   Older files without a time (`YYYY-MM-DD-short-id.ts`) still work and sort
   after the timed ones of their day.
   Don't add to the list in `content/changelog.ts` any more: every pull request
-  clashed there. The generated lists (`*.generated.ts`) are not committed;
+  clashed there. The generated fragment lists (`content/*.generated.ts`,
+  `lib/schema/*.generated.ts`) are not committed;
   `next.config.mjs`, vitest and `npm run typecheck`/`lint` build them (run
   `npm run gen:fragments` if you call `tsc` directly).
+- **MCP catalog.** `lib/mcp/*.generated.ts` and `lib/mcp/routes/` are committed. When
+  you add, remove or change an API route (or what its schema comes from: a shared type
+  or zod schema, `lib/mcp/excludes.mjs`, `lib/mcp/hand-schemas.mjs`), run
+  `NODE_OPTIONS=--max-old-space-size=6144 node scripts/mcp-catalog.mjs` and commit what
+  it writes; CI regenerates it and fails if it is out of date. Every file lists one entry
+  per line in a stable order (imports named after their route), so changes to different
+  routes merge without conflicts. If two changes still conflict, take either side and
+  regenerate.
 - **Crons.** Work done from a cron claims each row first (compare-and-set) so
   two overlapping runs never do the same thing twice.
 - **ee/ boundary.** Core code imports from `ee/` only through
@@ -159,6 +177,10 @@ it should be here too.
   carries the `SPDX-License-Identifier: LicenseRef-Zerosoft-EE` header.
 - **Design.** Reuse existing components and tokens. No pill shapes or large
   radii.
+- **Settings.** Complex or rarely used configuration goes behind a collapsed
+  "Advanced" section or a secondary page. The main settings screen shows only
+  what most people need, with sensible defaults. Simplify by hiding, never by
+  removing features.
 - **Copy.** Plain and concrete. No em dashes, no "it's not X, it's Y", no
   "no X, no Y, no Z" triads, no "free forever", no invented metrics or
   testimonials, and no claims about features that don't exist. Voice guide:
@@ -196,7 +218,8 @@ it should be here too.
 - On a pull request CI runs only the e2e of the areas the change touches,
   plus a core set (`scripts/e2e-select.mjs`, map in `scripts/e2e-areas.json`).
   Shared code, or a file the map doesn't know, runs the full suite; content,
-  docs, `desktop/` and Markdown run no e2e. Every push to `main` and a nightly
+  docs, `desktop/`, Markdown and the workflows other than `ci.yml` run no
+  e2e. Every push to `main` and a nightly
   run test everything, and a failure there opens the issue "CI: main is red".
   A new spec needs a home in `scripts/e2e-areas.json`
   (`tests/unit/e2e-select.test.ts` fails otherwise). Parts are split by

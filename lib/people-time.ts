@@ -44,6 +44,14 @@ export function addDays(isoDate: string, days: number): string {
   return iso(new Date(toDate(isoDate).getTime() + days * DAY));
 }
 
+/** Hasta cuántos días adelante calcula el saldo futuro (dos años). */
+export const FORECAST_MAX_DAYS = 730;
+
+/** Fecha válida para el calculador de saldo futuro: después de hoy y como mucho dos años adelante. */
+export function isForecastDate(asOf: unknown, today: string): asOf is string {
+  return isIsoDate(asOf) && asOf > today && diffDays(today, asOf) <= FORECAST_MAX_DAYS;
+}
+
 export function diffDays(a: string, b: string): number {
   return Math.round((toDate(b).getTime() - toDate(a).getTime()) / DAY);
 }

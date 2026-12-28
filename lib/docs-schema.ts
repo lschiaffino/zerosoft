@@ -2,7 +2,7 @@
  * Docs — schemas zod para payloads de rutas API.
  */
 import { z } from 'zod';
-import { DOCS_BLOCK_COLORS, DOCS_MAX_INDENT, type DocsBlockColor } from './docs-types';
+import { DOCS_BLOCK_COLORS, DOCS_MAX_INDENT, DOCS_PAGE_FONTS, type DocsBlockColor } from './docs-types';
 
 /** Topes de un PATCH de página: el editor los chequea antes de mandar. */
 export const DOCS_BLOCK_MAX = 20000;
@@ -43,6 +43,7 @@ const docsBlockType = z.enum([
   'toc',
   'button',
   'breadcrumb',
+  'subpage',
   'meeting',
 ]);
 
@@ -87,7 +88,7 @@ const dbTarget = z.object({ page_id: z.string().max(64), block_id: z.string().ma
 /** Acción de un botón o automatización (lib/docs-db-ops.ts). */
 const dbAction = z.discriminatedUnion('type', [
   z.object({ id: dbId, type: z.literal('set_prop'), prop: dbId, value: dbValue, mode: z.enum(['set', 'add', 'remove']).optional() }),
-  z.object({ id: dbId, type: z.literal('add_row'), target: dbTarget, title: z.string().max(500).optional(), values: z.record(dbValue).optional() }),
+  z.object({ id: dbId, type: z.literal('add_row'), target: dbTarget, title: z.string().max(500).optional(), values: z.record(z.string(), dbValue).optional() }),
   z.object({
     id: dbId,
     type: z.literal('notify'),
@@ -213,7 +214,7 @@ const dbView = z.object({
   sorts: z.array(z.object({ property: dbId, direction: z.enum(['asc', 'desc']) })).max(10).optional(),
   group_by: dbId.nullish(),
   hidden: z.array(dbId).max(40).optional(),
-  widths: z.record(z.number().min(40).max(2000)).optional(),
+  widths: z.record(z.string(), z.number().min(40).max(2000)).optional(),
   sub_group_by: dbId.nullish(),
   date_by: dbId.nullish(),
   end_by: dbId.nullish(),
@@ -258,6 +259,13 @@ const docsBaseBlockSchema = z.object({
   // Notas de reunión (sanitizeBlocks lo descarta si el bloque no es meeting).
   meeting_id: z.string().max(64).optional(),
   header_row: z.boolean().optional(),
+  header_col: z.boolean().optional(),
+  col_widths: z.array(z.number().min(0).max(2000)).max(20).optional(),
+  // Tabla simple con celdas en HTML-lite; sin esto son texto plano (lib/docs-table-cells.ts).
+  cells: z.literal('html').optional(),
+  cell_bg: z.array(z.array(z.string().max(16)).max(20)).max(200).optional(),
+  // Celdas combinadas: [fila, columna, filas, columnas] (sanitizeBlocks descarta las que no entran o se pisan).
+  cell_merges: z.array(z.array(z.number().int().min(0).max(200)).length(4)).max(400).optional(),
   color: z.enum(DOCS_BLOCK_COLORS as [DocsBlockColor, ...DocsBlockColor[]]).optional(),
 });
 
@@ -271,9 +279,9 @@ const dbFile = z.object({
 
 const dbRow = z.object({
   id: dbId,
-  values: z.record(dbValue),
+  values: z.record(z.string(), dbValue),
   body: z.array(docsBaseBlockSchema).max(500).optional(),
-  files: z.record(z.array(dbFile).max(20)).optional(),
+  files: z.record(z.string(), z.array(dbFile).max(20)).optional(),
   created_at: z.string().max(40),
   updated_at: z.string().max(40),
   created_by: dbId.optional(),
@@ -304,7 +312,7 @@ export const docsDatabaseSchema = z.object({
       z.object({
         id: dbId,
         name: shortText,
-        values: z.record(dbValue),
+        values: z.record(z.string(), dbValue),
         body: z.array(docsBaseBlockSchema).max(500).optional(),
       }),
     )
@@ -342,10 +350,10 @@ export const docsDbOpSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('add_row'),
     id: dbId.optional(),
-    values: z.record(dbValue).optional(),
+    values: z.record(z.string(), dbValue).optional(),
     title: z.string().max(500).optional(),
     body: z.array(docsBaseBlockSchema).max(500).optional(),
-    files: z.record(z.array(dbFile).max(20)).optional(),
+    files: z.record(z.string(), z.array(dbFile).max(20)).optional(),
     before: dbId.nullish(),
   }),
   z.object({ op: z.literal('delete_rows'), rows: z.array(dbId).max(2000) }),
@@ -375,7 +383,7 @@ export const docsDbRunSchema = z.object({
   row_id: dbId,
   prop_id: dbId,
   /** La fila como la ve el editor (puede no estar guardada todavía): para el mensaje y el webhook. */
-  row: z.object({ title: z.string().max(2000), values: z.record(z.string().max(2000)) }).optional(),
+  row: z.object({ title: z.string().max(2000), values: z.record(z.string(), z.string().max(2000)) }).optional(),
   actions: z.array(dbAction).max(10),
 });
 
@@ -411,10 +419,13 @@ export const docPageUpdateSchema = z.object({
   cover_url: shortText.nullish(),
   content: z.array(docsBlockSchema).optional(),
   parent_id: id.nullish(),
+  /** Con parent_id: el bloque de la página nueva después del cual va la fila de la subpágina ('' = arriba). */
+  subpage_after: z.string().max(64).regex(/^[A-Za-z0-9_-]*$/).optional(),
   is_public: z.boolean().optional(),
   published: z.boolean().optional(),
   archived: z.boolean().optional(),
   small_text: z.boolean().optional(),
+  font: z.enum(DOCS_PAGE_FONTS).optional(),
   full_width: z.boolean().optional(),
   inherit_shares: z.boolean().optional(),
   cover_position: z.number().min(0).max(100).optional(),

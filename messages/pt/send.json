@@ -3,7 +3,8 @@
     "documents": "Documentos",
     "spaces": "Espaços",
     "new": "Novo documento",
-    "analytics": "Análises"
+    "analytics": "Análises",
+    "contacts": "Contatos"
   },
   "common": {
     "cancel": "Cancelar",
@@ -83,7 +84,12 @@
     "simplified_word": "Convertido com layout simplificado: texto, títulos, listas, tabelas e imagens, em páginas simples. Confira a prévia. Para uma cópia exata, exporte para PDF e substitua o arquivo.",
     "simplified_slides": "Convertido com desenho simplificado: gráficos, SmartArt, degradês e efeitos não aparecem, e todo o texto usa uma só família de fonte. Confira a prévia. Para uma cópia exata, exporte para PDF e substitua o arquivo.",
     "deleteTitle": "Excluir este documento?",
-    "deleteBody": "Os links param de funcionar agora, e os arquivos, versões e números são excluídos. Não dá para desfazer."
+    "deleteBody": "Os links param de funcionar agora, e os arquivos, versões e números são excluídos. Não dá para desfazer.",
+    "notes": "Nota interna",
+    "notesPlaceholder": "Contexto para a equipe: para quem é, o que mudou, o que enviar depois.",
+    "notesHelp": "Só as pessoas do workspace que veem este documento leem. Quem abre um link nunca vê.",
+    "notesSaving": "Salvando…",
+    "notesSaved": "Salva"
   },
   "versions": {
     "title": "Versões",
@@ -184,7 +190,12 @@
     "buttonLabel": "Texto do botão",
     "buttonLabelPlaceholder": "Agendar uma conversa",
     "buttonUrl": "Link do botão",
-    "buttonHelp": "Mostra um botão no visor que abre este endereço em outra aba, por exemplo sua página de agendamento. Os cliques aparecem nos números. Deixe os dois vazios para não mostrar botão."
+    "buttonHelp": "Mostra um botão no visor que abre este endereço em outra aba, por exemplo sua página de agendamento. Os cliques aparecem nos números. Deixe os dois vazios para não mostrar botão.",
+    "agreement": "Acordo de um clique antes de ver",
+    "agreementHelp": "A pessoa lê este texto e toca em \"Aceito\" antes de ver qualquer coisa. O email dela e a hora em que aceitou aparecem nas visitas. Deixe vazio para não pedir.",
+    "agreementPlaceholder": "Ao tocar em \"Aceito\" você se compromete a manter este material confidencial e a não compartilhá-lo com ninguém fora da sua empresa.",
+    "agreementCount": "{count} de {max} caracteres",
+    "tagAgreement": "Acordo"
   },
   "visits": {
     "loadError": "Os números não carregaram.",
@@ -234,7 +245,9 @@
     "closedDisabled": "Link desativado",
     "closedExpired": "Link expirado",
     "buttonClick": "Botão: {label}",
-    "clickedButton": "Clicou no botão: {label}"
+    "clickedButton": "Clicou no botão: {label}",
+    "agreed": "Aceitou",
+    "agreedAt": "Aceitou em {date}"
   },
   "spaces": {
     "title": "Espaços",
@@ -288,6 +301,24 @@
     "numbered": "Numerar pastas e documentos",
     "numberedHelp": "Mostra 1, 2, 2.1 antes de cada pasta e documento, aqui e para quem abre um link, para que possam citá-los pelo número. Quem visita pode baixar o índice.",
     "downloadIndex": "Baixar índice"
+  },
+  "contacts": {
+    "title": "Contatos",
+    "desc": "Cada pessoa que abriu um link com o email, em todos os seus documentos e espaços.",
+    "search": "Buscar por email",
+    "noMatch": "Nenhum contato corresponde a essa busca.",
+    "emptyTitle": "Ainda não há contatos",
+    "emptyBody": "Um contato aparece quando alguém abre um dos seus links e digita o email. Peça um email nas opções do link.",
+    "colContact": "Contato",
+    "colDocuments": "Documentos",
+    "lastOpened": "Último aberto: {title}",
+    "since": "Primeira visita em {date}",
+    "openCrm": "Abrir no CRM",
+    "totalTime": "Tempo total",
+    "documentsTitle": "Documentos que abriu",
+    "visitsTitle": "Últimas visitas",
+    "colWhere": "Dispositivo e lugar",
+    "completion": "{pct}% lido"
   },
   "settings": {
     "title": "Ajustes do Send",
@@ -353,7 +384,18 @@
     "linkTo": "Abrir {url}",
     "linkToPage": "Ir para a página {page}",
     "buttonTitle": "Abre {host} em outra aba",
-    "downloadIndex": "Baixar índice"
+    "downloadIndex": "Baixar índice",
+    "agreeTitle": "Aceite o acordo para continuar",
+    "agreeBody": "Leia antes de ver. Seu email e a hora em que você aceita ficam registrados.",
+    "agreeAs": "Aceitando como {email}",
+    "agreeCta": "Aceito",
+    "jumpTo": "Página {page} de {total}. Ir para uma página",
+    "jumpTitle": "Ir para uma página",
+    "pageInput": "Número da página, de 1 a {total}",
+    "zoom": "Zoom",
+    "zoomIn": "Aproximar",
+    "zoomOut": "Afastar",
+    "zoomReset": "Ajustar à largura"
   },
   "errors": {
     "generic": "Algo deu errado. Tente de novo.",
@@ -405,9 +447,11 @@
     "logo_https": "O logo precisa de um endereço https://: o visor só carrega imagens seguras.",
     "page_too_complex": "Uma página deste arquivo é pesada demais para preparar. Imprima em um novo PDF, ou reduza o detalhe, e envie esse.",
     "csv_too_large": "Esse arquivo passa de 1 MB. Uma lista de emails é bem menor.",
+    "notes_too_long": "A nota é longa demais. Ela precisa ter menos de 2.000 caracteres.",
     "too_many_entries": "A lista tem mais de 500 entradas.",
     "invalid_button_label": "Escreva o texto do botão, até 40 caracteres.",
-    "invalid_button_url": "O botão precisa de um endereço web, como https://acme.com/demo."
+    "invalid_button_url": "O botão precisa de um endereço web, como https://acme.com/demo.",
+    "agreement_too_long": "O acordo é longo demais. Ele precisa ter menos de 5.000 caracteres."
   },
   "analytics": {
     "title": "Análises",

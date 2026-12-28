@@ -22,6 +22,7 @@ import type {
   RoutingRuleCreatePayload,
   RoutingRuleUpdatePayload,
 } from './calendar-schema';
+import { hasEmailSql } from './crm-contact-email';
 
 // ---------- Helpers ----------
 
@@ -569,8 +570,8 @@ export interface CrmContactMatch {
 /** Contacto del CRM del workspace con ese email (el más viejo si hay duplicados). */
 export async function findCrmContact(workspaceId: string, email: string): Promise<CrmContactMatch | null> {
   const row = (await getDb()
-    .prepare('SELECT id, owner_id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?)) ORDER BY created_at ASC, id ASC LIMIT 1')
-    .get(workspaceId, email.trim().toLowerCase())) as { id: string; owner_id: string | null } | undefined;
+    .prepare(`SELECT id, owner_id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')} ORDER BY created_at ASC, id ASC LIMIT 1`)
+    .get(workspaceId, email, email)) as { id: string; owner_id: string | null } | undefined;
   return row ? { id: row.id, ownerId: row.owner_id } : null;
 }
 

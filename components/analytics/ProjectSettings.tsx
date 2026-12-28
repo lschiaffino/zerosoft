@@ -354,13 +354,14 @@ function InternalFilters({ project, canManage }: { project: ProjectDto; canManag
   const router = useRouter();
   const meta = useProjectMeta(project.id);
   const [filters, setFilters] = useState<PropertyFilter[]>(project.testFilters);
+  const [byDefault, setByDefault] = useState(project.internalDefault);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const save = async () => {
     setBusy(true);
     setMsg(null);
     try {
-      await api(`/api/analytics/projects/${project.id}`, { method: 'PATCH', body: { testFilters: cleanFilters(filters) } });
+      await api(`/api/analytics/projects/${project.id}`, { method: 'PATCH', body: { testFilters: cleanFilters(filters), internalDefault: byDefault } });
       setMsg({ ok: true, text: t('saved') });
       router.refresh();
     } catch {
@@ -380,6 +381,12 @@ function InternalFilters({ project, canManage }: { project: ProjectDto; canManag
       <fieldset className="ui-section-body ui-fields" disabled={!canManage}>
         <p className="an-note">{t('internalExample')}</p>
         <FilterList filters={filters} onChange={setFilters} meta={meta} />
+        <div className="an-form-tight">
+          <label className="ui-check">
+            <input type="checkbox" data-testid="an-internal-default" checked={byDefault} onChange={(e) => setByDefault(e.target.checked)} /> {t('internalDefault')}
+          </label>
+          <span className="ui-help">{t('internalDefaultHelp')}</span>
+        </div>
         {canManage && (
           <div className="an-row">
             <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void save()}>

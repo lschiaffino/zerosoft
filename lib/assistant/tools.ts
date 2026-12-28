@@ -13,8 +13,9 @@ import { appFromPath, ensureWorkspace, listTeamPeople, userCanUseApp } from '../
 import { canManage } from '../teams-http';
 import { getMemberRole, removeMember } from '../teams';
 import { inviteMany } from '../workspace-invites';
-import { createContact, createDeal, createPipeline, createStage, deleteContact, listPipelinesWithStages, listTasks, searchAll } from '../crm';
-import { canSeeEntity, ownerScopeSql, scopeAnd, sessionScope } from '../crm-visibility';
+import { createContact, createDeal, createPipeline, createStage, dealCreateStageAllowed, deleteContact, listPipelinesWithStages, listTasks, searchAll } from '../crm';
+import { createRuleOf, creatableStageIds } from '../crm-pipeline-rules';
+import { canSeeEntity, canSeePipeline, ownerScopeSql, scopeAnd, sessionScope } from '../crm-visibility';
 import { catchEmailTaken, ContactEmailTakenError, emailTakenInfo, findContactByEmail } from '../crm-contact-email';
 import { listImportJobs as listCrmImportJobs } from '../crm-import-jobs';
 import { listWorkspaceImportJobs } from '../import-jobs';
@@ -68,6 +69,7 @@ import { attachmentTools } from './tools-attachments';
 import { folderTools } from './tools-folders';
 import { chatTools } from './tools-chats';
 import { chatActionTools } from './tools-chat-actions';
+import { knowledgeTools } from './tools-knowledge';
 import { requestTools } from './tools-requests';
 
 // ---------- Utilidades ----------
@@ -388,8 +390,10 @@ const crm: AssistantTool[] = [
     description: 'CRM pipelines with their stages and the open deals in each stage (count and amount).',
     input: z.object({}),
     run: async (ctx) => {
-      const pipelines = await listPipelinesWithStages(ctx.workspaceId);
-      const scope = scopeAnd('d', await crmScope(ctx));
+      const visibility = await crmScope(ctx);
+      // Sin los pipelines limitados a otras personas o equipos.
+      const pipelines = await listPipelinesWithStages(ctx.workspaceId, visibility);
+      const scope = scopeAnd('d', visibility);
       const counts = (await getDb()
         .prepare(`SELECT d.stage_id, COUNT(*) AS n, COALESCE(SUM(d.amount), 0) AS amount FROM crm_deals d WHERE d.user_id = ?${scope.sql} GROUP BY d.stage_id`)
         .all(ctx.workspaceId, ...scope.args)) as Array<{ stage_id: string; n: number; amount: number }>;
@@ -428,6 +432,8 @@ const crm: AssistantTool[] = [
       stages: z.array(z.string().trim().min(1).max(100)).min(1).max(20),
     }),
     prepare: async (ctx, { name, stages }) => {
+      // Crear pipelines es configuración del workspace: solo owners y admins (como la API).
+      if (!ctx.isAdmin) return { error: 'forbidden' };
       const existing = await listPipelinesWithStages(ctx.workspaceId);
       if (existing.some((p) => norm(p.name) === norm(name))) return { error: 'pipeline_name_taken' };
       return {
@@ -437,6 +443,7 @@ const crm: AssistantTool[] = [
       };
     },
     execute: async (ctx, input) => {
+      if (!ctx.isAdmin) return { ok: false, error: 'forbidden' };
       const stages = (input.stages as string[]) ?? [];
       const p = await createPipeline(ctx.workspaceId, String(input.name));
       // createPipeline arma etapas por defecto: se reemplazan por las pedidas si las hay.
@@ -502,11 +509,17 @@ const crm: AssistantTool[] = [
       closeDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     }),
     prepare: async (ctx, input) => {
-      const pipelines = await listPipelinesWithStages(ctx.workspaceId);
+      // Solo los pipelines que la persona ve (los limitados a otras no existen para ella).
+      const pipelines = await listPipelinesWithStages(ctx.workspaceId, await crmScope(ctx));
       const p = input.pipeline ? byName(pipelines, input.pipeline, (x) => x.name) : pipelines[0];
       if (!p) return { error: 'pipeline_not_found', hint: pipelines.map((x) => x.name) };
-      const s = input.stage ? byName(p.stages, input.stage, (x) => x.name) : p.stages[0];
+      // "Crear solo en estas etapas": sin etapa pedida, la primera permitida; los no admins no crean en otra.
+      const allowed = creatableStageIds(p.stages, createRuleOf(p));
+      const s = input.stage ? byName(p.stages, input.stage, (x) => x.name) : (p.stages.find((x) => !allowed || allowed.has(x.id)) ?? p.stages[0]);
       if (!s) return { error: 'stage_not_found', hint: p.stages.map((x) => x.name) };
+      if (!ctx.isAdmin && allowed && !allowed.has(s.id)) {
+        return { error: 'pipeline_rule_create', hint: p.stages.filter((x) => allowed.has(x.id)).map((x) => x.name) };
+      }
       return {
         summary: `Create deal "${input.name}" in ${p.name} / ${s.name}`,
         details: [
@@ -519,6 +532,10 @@ const crm: AssistantTool[] = [
       };
     },
     execute: async (ctx, input) => {
+      if (!canSeePipeline(await crmScope(ctx), String(input.pipelineId))) return { ok: false, error: 'pipeline_not_found' };
+      if (!ctx.isAdmin && !(await dealCreateStageAllowed(ctx.workspaceId, String(input.pipelineId), String(input.stageId)))) {
+        return { ok: false, error: 'pipeline_rule_create' };
+      }
       const res = await createDeal(ctx.workspaceId, {
         name: String(input.name),
         amount: typeof input.amount === 'number' ? input.amount : undefined,
@@ -1209,11 +1226,27 @@ const social: AssistantTool[] = [
   }),
 ];
 
-export const ALL_TOOLS: AssistantTool[] = [...platform, ...crm, ...track, ...content, ...automate, ...comms, ...shopTools, ...analytics, ...social, ...hiringTools, ...peopleTools, ...booksTools, ...signTools, ...formsTools, ...sendTools, ...catalogTools, ...attachmentTools, ...folderTools, ...chatTools, ...chatActionTools, ...requestTools];
+export const ALL_TOOLS: AssistantTool[] = [...knowledgeTools, ...platform, ...crm, ...track, ...content, ...automate, ...comms, ...shopTools, ...analytics, ...social, ...hiringTools, ...peopleTools, ...booksTools, ...signTools, ...formsTools, ...sendTools, ...catalogTools, ...attachmentTools, ...folderTools, ...chatTools, ...chatActionTools, ...requestTools];
 
 /** Herramientas que la sesión puede usar (rol y apps del workspace activo). */
 export function toolsFor(user: Pick<SessionUser, 'role' | 'apps'>): AssistantTool[] {
   return ALL_TOOLS.filter((t) => canUseTool(user, t));
+}
+
+/**
+ * Lo de toolsFor más lo que depende del workspace: sin las herramientas de Lines (leer, buscar y proponer acciones
+ * sobre sus chats) si un admin le apagó la IA de Lines a quien pide (Lines › Ajustes › Acceso).
+ */
+export async function toolsForSession(user: SessionUser): Promise<AssistantTool[]> {
+  const tools = toolsFor(user);
+  if (!tools.some((t) => t.app === 'groups')) return tools;
+  return (await linesAiBlocked(user)) ? tools.filter((t) => t.app !== 'groups') : tools;
+}
+
+/** ¿Un admin le apagó la IA de Lines a esta sesión? */
+export async function linesAiBlocked(user: SessionUser): Promise<boolean> {
+  const viewer = await groupsViewer(user.id, user.actingUser?.id ?? user.id, user.role);
+  return viewer.noAi === true;
 }
 
 /** Para la UI y los tests: nombre, app y tipo. */

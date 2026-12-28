@@ -4,6 +4,7 @@ import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { listTrash, purgeTrash, TRASH_ENTITIES, type TrashEntity } from '@/lib/crm-trash';
 import { crmError, forbidden, unauthorized } from '@/lib/crm-http';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,5 +36,6 @@ export async function DELETE(req: NextRequest) {
   const parsed = purgeSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return crmError(400, 'invalid_input');
   const count = await purgeTrash(user.id, 'all' in parsed.data ? 'all' : parsed.data.ids);
+  await logCrmAudit(user, 'delete.purged', { count, meta: { all: 'all' in parsed.data }, headers: req.headers });
   return NextResponse.json({ count });
 }

@@ -15,7 +15,7 @@
 import { getWorkspace, workspaceTeamId } from './workspace';
 import { getDb, type CrmActivityRow } from './db';
 import { escapeHtml, renderBrandedHtml, sendEmail } from './email';
-import { createNotification } from './notifications';
+import { createCrmNotification, getCrmNotifyPrefs } from './crm-notify-prefs';
 import { listMembers } from './teams';
 import { findMentions, newMentions, type Mentionable } from './crm-mentions';
 import { activityBodyText, noteMarkdownToText } from './crm-note-format';
@@ -80,11 +80,16 @@ export async function mentionablePeople(
 }
 
 /** Path de la actividad en la app: la tarea, o el registro donde está la nota. */
-export function activityHref(a: Pick<CrmActivityRow, 'id' | 'type' | 'contact_id' | 'company_id' | 'deal_id'>): string {
+export function activityHref(
+  a: Pick<CrmActivityRow, 'id' | 'type' | 'contact_id' | 'company_id' | 'deal_id'> & Partial<Pick<CrmActivityRow, 'lead_id' | 'ticket_id'>>,
+): string {
   if (a.type === 'task') return `/app/crm/tasks/${a.id}`;
   if (a.deal_id) return `/app/crm/deals/${a.deal_id}`;
   if (a.contact_id) return `/app/crm/contacts/${a.contact_id}`;
   if (a.company_id) return `/app/crm/companies/${a.company_id}`;
+  // Una nota de un ticket o de un lead: a su ficha (el aviso solo le llega a quien la ve).
+  if (a.ticket_id) return `/app/crm/tickets/${a.ticket_id}`;
+  if (a.lead_id) return `/app/crm/leads/${a.lead_id}`;
   return '/app/crm/tasks';
 }
 
@@ -110,7 +115,7 @@ async function recordLabel(a: Pick<CrmActivityRow, 'contact_id' | 'company_id' |
 
 /** La actividad con lo que decide quién la ve. */
 type MentionActivity = Pick<CrmActivityRow, 'id' | 'type' | 'subject' | 'body' | 'contact_id' | 'company_id' | 'deal_id'> &
-  Partial<Pick<CrmActivityRow, 'lead_id' | 'object_record_id' | 'body_format'>>;
+  Partial<Pick<CrmActivityRow, 'lead_id' | 'ticket_id' | 'object_record_id' | 'body_format'>>;
 
 interface NotifyOpts {
   activity: MentionActivity;
@@ -211,7 +216,8 @@ export async function notifyMentionsDetailed(opts: NotifyOpts): Promise<{ notifi
     notified.push(id);
     // Una tarea de un chat de Lines: a quien se le ocultan los teléfonos, el aviso y el email tampoco los traen.
     const excerptFor = await excerptForPerson(opts.workspaceId, activity.id, person.id, excerpt, opts.locale);
-    await createNotification({
+    const prefs = (await getCrmNotifyPrefs(id)).mention;
+    await createCrmNotification('mention', {
       userId: id,
       type: 'mention',
       title: fill(L.subject, { actor: actorName, kind }),
@@ -221,6 +227,7 @@ export async function notifyMentionsDetailed(opts: NotifyOpts): Promise<{ notifi
       sourceId: activity.id,
       meta: { actorId: actor.id, actorName, record },
     }).catch(() => null);
+    if (!prefs.email) continue;
     const vars = { actor: escapeHtml(actorName), kind: escapeHtml(kind), record: escapeHtml(record) };
     await sendEmail({
       to: person.email,

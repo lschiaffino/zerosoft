@@ -26,6 +26,7 @@ import { signPayload } from '../webhooks';
 import { personCanAccess, settingsOf, type FormRow } from './core';
 import { answerDisplay, escapeHtml, pipe } from './engine';
 import type { Answers, FormDefinition } from './types';
+import { hasEmailSql } from '../crm-contact-email';
 
 export interface CompletedResponse {
   id: string;
@@ -82,7 +83,7 @@ export async function syncCrmContact(row: Pick<FormRow, 'workspace_id' | 'name' 
     .join('\n')
     .slice(0, 8000);
   const { createActivity } = await import('../crm');
-  const existing = (await getDb().prepare('SELECT id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?)) LIMIT 1').get(row.workspace_id, email)) as { id: string } | undefined;
+  const existing = (await getDb().prepare(`SELECT id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')} LIMIT 1`).get(row.workspace_id, email, email)) as { id: string } | undefined;
   if (existing) {
     // Email que cualquiera pudo escribir: nadie pisa ni anota el contacto de otra persona.
     await createActivity(row.workspace_id, { type: 'note', subject: `Forms: ${row.name} (${email}, unverified)`, body: note });
@@ -150,7 +151,7 @@ export async function afterResponse(row: FormRow, def: FormDefinition, r: Comple
           const { sendEmail } = await import('../email');
           const html = `<p>New response to <strong>${escapeHtml(row.name)}</strong>.</p><table>${def.questions
             .filter((q) => r.answers[q.id] !== undefined)
-            .map((q) => `<tr><td style="padding:4px 8px;color:#555">${escapeHtml(q.title || q.ref)}</td><td style="padding:4px 8px">${escapeHtml(answerDisplay(q, r.answers[q.id]))}</td></tr>`)
+            .map((q) => `<tr><td style="padding:4px 8px;color:#555">${escapeHtml(pipe(q.title, def, { answers: r.answers }) || q.ref)}</td><td style="padding:4px 8px">${escapeHtml(answerDisplay(q, r.answers[q.id]))}</td></tr>`)
             .join('')}</table><p><a href="${escapeHtml(`${baseUrl()}/en${href}`)}">Open in Forms</a></p>`;
           for (const to of s.notifyEmails) {
             if (!(await rateLimit(`forms-notify:${row.id}`, NOTIFY_EMAILS_PER_DAY, 86_400)).ok) break;

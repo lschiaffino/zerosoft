@@ -28,6 +28,7 @@ const patchSchema = z.object({
   cookieless: z.boolean().optional(),
   tzName: z.string().max(64).refine(isTimeZone, 'invalid_time_zone').nullable().optional(),
   testFilters: z.array(propertyFilterSchema).max(20).optional(),
+  internalDefault: z.boolean().optional(),
 });
 
 export async function GET(req: NextRequest, ctx: Ctx) {

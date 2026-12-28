@@ -1,6 +1,7 @@
 import { createHmac } from 'crypto';
 import http from 'http';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { settle } from './responsive-audit';
 
 /**
  * Track T4: API v1 + webhooks con log, MCP, Slack (fake), Sentry (fake),
@@ -9,6 +10,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 
 async function ok<T>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
   const r = await res;
@@ -69,6 +72,19 @@ test('API v1 de Track, webhook firmado con log de entregas y MCP', async ({ page
     expect(patched.status(), await patched.text()).toBe(200);
     await expect.poll(() => rx.got.some((g) => g.headers['zerosoft-event'] === 'issue.status_changed'), { timeout: 15_000 }).toBe(true);
 
+    // Un deploy avisado desde el CI: crea el release por versión con el issue mencionado en un commit.
+    const version = `v-${uid()}`;
+    const sync = await ok<{ release: { id: string; status: string }; added: string[] }>(
+      request.post('/api/v1/track/releases/sync', {
+        headers: auth,
+        data: { teamId: project.slug.toUpperCase(), version, commits: [`Fix (${issue.identifier.toLowerCase()})`], status: 'released' },
+      }),
+    );
+    expect(sync.added).toEqual([issue.identifier]);
+    expect(sync.release.status).toBe('released');
+    await page.goto('/en/app/track/releases');
+    await expect(page.locator(`[data-testid="track-release-row"][data-release-id="${sync.release.id}"]`)).toBeVisible();
+
     // MCP: tools/list y una búsqueda.
     const list = await ok<{ result: { tools: Array<{ name: string }> } }>(
       request.post('/api/mcp/track', { headers: auth, data: { jsonrpc: '2.0', id: 1, method: 'tools/list' } }),
@@ -94,8 +110,24 @@ test('API v1 de Track, webhook firmado con log de entregas y MCP', async ({ page
     // La pestaña API y MCP de Track.
     await page.goto('/en/app/track/settings?tab=api');
     await expect(page.getByTestId('track-mcp-url')).toContainText('/api/mcp/track');
-    await page.setViewportSize({ width: 390, height: 844 });
-    await noHorizontalScroll(page);
+    // El paso de CI para avisar deploys a los releases apunta a la ruta de la API.
+    await expect(page.getByTestId('track-api-releases-ci')).toContainText('/api/v1/track/releases/sync');
+    // En los cinco aspectos, claro y oscuro, a 1280 y 390: sin scroll lateral, con capturas del paso.
+    for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        for (const look of LOOKS) {
+          await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+          await settle(page);
+          await noHorizontalScroll(page);
+          await page.getByTestId('track-api-releases-ci').scrollIntoViewIfNeeded();
+          if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-api-releases-ci-${size.width}-${look}-${scheme}.png` });
+        }
+      }
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.request.delete(`/api/webhooks/${hook.id}`);
   } finally {
     rx.close();
@@ -105,17 +137,23 @@ test('API v1 de Track, webhook firmado con log de entregas y MCP', async ({ page
 test('Slack (fake): conectar, aviso a canal, /track firmado y vista en el log', async ({ page, request }) => {
   const project = await newProject(request, `Slack ${uid()}`);
   await page.goto('/en/app/track/settings?tab=integrations');
-  await page.getByTestId('track-slack-connect').click();
-  await expect(page.getByTestId('track-slack-settings')).toBeVisible();
+  // Un reintento encuentra Slack ya conectado: conectar solo si hace falta.
+  const settings = page.getByTestId('track-slack-settings');
+  const connect = page.getByTestId('track-slack-connect');
+  await expect(settings.or(connect).first()).toBeVisible();
+  if (await connect.isVisible()) await connect.click();
+  await expect(settings).toBeVisible();
 
-  const form = page.getByRole('form', { name: 'Add channel' });
-  await form.getByLabel('Team').selectOption(project.id);
-  await form.getByLabel('Channel').selectOption('C_ENG');
+  // Por testid: Teams también tiene un formulario para agregar canal.
+  const form = page.getByTestId('track-slack-add-form');
+  await form.getByLabel('Team', { exact: true }).selectOption(project.id);
+  await form.getByLabel('Channel', { exact: true }).selectOption('C_ENG');
   await page.getByTestId('track-slack-add-channel').click();
   await expect(page.getByTestId('track-slack-subs')).toContainText('#eng');
 
   // Slash command firmado como lo haría Slack.
-  const body = new URLSearchParams({ team_id: 'T_FAKE', user_id: 'U1', text: `From Slack ${uid()}` }).toString();
+  const typed = `From Slack ${uid()}`;
+  const body = new URLSearchParams({ team_id: 'T_FAKE', user_id: 'U1', text: typed }).toString();
   const ts = Math.floor(Date.now() / 1000);
   const sig = `v0=${createHmac('sha256', 'fake-signing-secret').update(`v0:${ts}:${body}`).digest('hex')}`;
   const res = await request.post('/api/track/slack/commands', {
@@ -131,7 +169,10 @@ test('Slack (fake): conectar, aviso a canal, /track firmado y vista en el log', 
   expect(bad.status()).toBe(401);
 
   await page.reload();
-  await expect(page.getByTestId('track-slack-settings')).toContainText('/track From Slack');
+  // El log registra el comando, sin lo que se escribió.
+  const log = page.getByTestId('track-slack-settings').locator('.track-int-log');
+  await expect(log.locator('.track-int-log-text', { hasText: /^\/track$/ }).first()).toBeVisible();
+  await expect(log).not.toContainText(typed);
 
   // Claro y oscuro, y 390px.
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -172,9 +213,14 @@ test('Sentry (fake) crea el issue y el issue muestra sus vínculos y el embed de
   await expect(embed).toBeVisible();
   await embed.getByRole('button', { name: 'Preview' }).click();
   await expect(embed.locator('iframe')).toHaveAttribute('src', /figma\.com\/embed/);
-  // Un link que no es de ningún servicio: error claro.
+  // Cualquier otra página queda como link común (como en Linear).
   await links.getByTestId('track-issue-link-add').click();
   await links.getByTestId('track-issue-link-url').fill('https://example.com/x');
+  await links.getByTestId('track-issue-link-url').press('Enter');
+  await expect(links.getByTestId('track-issue-link').filter({ has: page.locator('a[href="https://example.com/x"]') })).toHaveCount(1);
+  // Lo que no es una dirección web http(s): error claro.
+  await links.getByTestId('track-issue-link-add').click();
+  await links.getByTestId('track-issue-link-url').fill('ftp://example.com/x');
   await links.getByTestId('track-issue-link-url').press('Enter');
   await expect(links.getByRole('alert')).toBeVisible();
   await links.getByTestId('track-issue-link-url').press('Escape');
@@ -193,6 +239,75 @@ test('GitHub App (fake) y reglas por proyecto', async ({ page, request }) => {
   await rule.getByLabel('Custom rules').check();
   await expect(rule.getByLabel('PR merged')).toBeVisible();
   await expect(rule.getByRole('status')).toContainText('Saved');
+  const projectId = (await rule.locator('select').first().getAttribute('id'))!.replace(/^gh-onDraft-/, '');
+
+  // Como Linear: PR aprobado y una regla por rama destino (staging), guardadas y de vuelta al recargar.
+  const ruleOf = page.getByTestId('track-github-rule').filter({ has: page.locator(`#gh-onApproved-${projectId}`) });
+  await expect(ruleOf.locator(`#gh-onApproved-${projectId}`)).toBeVisible();
+  const branches = ruleOf.getByTestId('track-github-branch-rules');
+  // Arranca sin reglas de rama (un reintento en la misma base las pudo dejar).
+  await ok(request.put('/api/track/github/rules', { data: { projectId, onMerge: null } }));
+  await page.reload();
+  await expect(branches.getByTestId('track-github-branch-rule')).toHaveCount(0);
+  await branches.getByTestId('track-github-branch-add').click();
+  const branchRule = branches.getByTestId('track-github-branch-rule');
+  await expect(branchRule).toHaveCount(1);
+  await branchRule.getByTestId('track-github-branch-pattern').fill('release/*');
+  const mergeSelect = branchRule.getByTestId('track-github-branch-onMerge');
+  const statusValue = await mergeSelect.locator('option').nth(1).getAttribute('value');
+  await mergeSelect.selectOption(statusValue!);
+  const approvedValue = await ruleOf.locator(`#gh-onApproved-${projectId} option`).nth(1).getAttribute('value');
+  await ruleOf.locator(`#gh-onApproved-${projectId}`).selectOption(approvedValue!);
+  const saved = page.waitForResponse((r) => r.url().includes('/api/track/github/rules') && r.request().method() === 'PUT');
+  await ruleOf.getByTestId('track-github-rule-save').click();
+  expect((await saved).ok()).toBeTruthy();
+  const stored = (await ok<{ rows: Array<{ projectId: string; onApproved: string | null; branchRules: Array<{ pattern: string; onMerge: string | null }> }> }>(
+    request.get('/api/track/github/rules'),
+  )).rows.find((r) => r.projectId === projectId)!;
+  expect(stored.onApproved).toBe(approvedValue);
+  expect(stored.branchRules).toEqual([expect.objectContaining({ pattern: 'release/*', onMerge: statusValue })]);
+
+  await page.reload();
+  const reloaded = page.getByTestId('track-github-rule').filter({ has: page.locator(`#gh-onApproved-${projectId}`) });
+  await expect(reloaded.getByTestId('track-github-branch-pattern')).toHaveValue('release/*');
+  await expect(reloaded.getByTestId('track-github-branch-onMerge')).toHaveValue(statusValue!);
+  await expect(reloaded.locator(`#gh-onApproved-${projectId}`)).toHaveValue(approvedValue!);
+
+  // Un nombre de rama repetido: error claro y nada cambia.
+  await reloaded.getByTestId('track-github-branch-add').click();
+  await reloaded.getByTestId('track-github-branch-pattern').nth(1).fill('release/*');
+  await reloaded.getByTestId('track-github-rule-save').click();
+  await expect(page.getByTestId('track-github-rules').getByRole('alert')).toBeVisible();
+
+  // En los cinco aspectos, claro y oscuro, a 1280 y 390: sin scroll lateral, con capturas.
+  for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const look of LOOKS) {
+        await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+        await settle(page);
+        await noHorizontalScroll(page);
+        await page.getByTestId('track-github-branch-rules').first().scrollIntoViewIfNeeded();
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-github-branch-rules-${size.width}-${look}-${scheme}.png` });
+      }
+    }
+  }
+  await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  // Quitar la regla la borra.
+  await page.reload();
+  const again = page.getByTestId('track-github-rule').filter({ has: page.locator(`#gh-onApproved-${projectId}`) });
+  await again.getByTestId('track-github-branch-remove').click();
+  await expect(again.getByTestId('track-github-branch-rule')).toHaveCount(0);
+  const removed = page.waitForResponse((r) => r.url().includes('/api/track/github/rules') && r.request().method() === 'PUT');
+  await again.getByTestId('track-github-rule-save').click();
+  expect((await removed).ok()).toBeTruthy();
+  const after = (await ok<{ rows: Array<{ projectId: string; branchRules: unknown[] }> }>(request.get('/api/track/github/rules'))).rows.find(
+    (r) => r.projectId === projectId,
+  )!;
+  expect(after.branchRules).toEqual([]);
   // Deja el workspace demo como estaba (otras suites esperan GitHub sin conectar).
   await request.delete('/api/track/github');
 });
@@ -224,6 +339,16 @@ test('Acceso: proyecto privado con candado, invitado y audit log con export', as
     const csv = await request.get(href!);
     expect(csv.headers()['content-type']).toContain('text/csv');
     expect(await csv.text()).toContain('access.guest_set');
+    // Filtro por persona (quien hizo los cambios) y por días: un rango de hace años no trae nada.
+    const actor = page.getByTestId('track-audit-actor');
+    await expect(actor.locator('option')).toHaveCount(2);
+    await actor.selectOption({ index: 1 });
+    await expect(page.getByTestId('track-audit-row')).toHaveCount(1);
+    await expect(page.getByTestId('track-audit-export')).toHaveAttribute('href', /actor=/);
+    await page.getByTestId('track-audit-to').fill('2001-01-31');
+    await expect(page.getByTestId('track-audit-row')).toHaveCount(0);
+    await page.getByTestId('track-audit-to').fill('');
+    await expect(page.getByTestId('track-audit-row')).toHaveCount(1);
     await page.setViewportSize({ width: 390, height: 844 });
     await noHorizontalScroll(page);
     await request.delete(`/api/track/projects/${project.id}`);

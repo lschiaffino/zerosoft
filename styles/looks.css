@@ -109,11 +109,35 @@
   --side-bg: rgb(255 255 255 / 0.5);
   --chrome-bg: rgb(255 255 255 / 0.6);
   --card-shadow: inset 0 1px 0 var(--glass-hi), 0 1px 3px rgb(0 0 0 / 0.06);
-  /* El fondo es un degradé (--wall): la tapa lisa de las pestañas que no entran se vería como un
-     bloque en los bordes. Sin tapa ni sombra; el corte de la última pestaña ya dice que sigue. */
-  --tabs-edge-cover: transparent;
-  --tabs-edge-shade: transparent;
-  --tabs-edge-shade-soft: transparent;
+  /* Botón secundario: vidrio con el borde del vidrio. */
+  --glass-btn: var(--glass);
+  --glass-btn-line: var(--glass-line);
+  --glass-btn-hover: var(--glass-strong);
+  --glass-btn-line-hover: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+/* Pestañas que no entran: la sombra del borde que sigue es la de todos los aspectos (styles/app-shared.css).
+   Sin animaciones atadas al scroll (Firefox) esa sombra usa una tapa lisa del color de la página, que sobre
+   el degradé (--wall) se vería como un bloque en los bordes: sin tapa ni sombra, y las filas que marcan de
+   qué lado hay más (SettingsTabs: data-more-left/right) esfuman ese borde. */
+@supports not (animation-timeline: scroll()) {
+  :root[data-look='liquid'] {
+    --tabs-edge-cover: transparent;
+    --tabs-edge-shade: transparent;
+    --tabs-edge-shade-soft: transparent;
+  }
+  :root[data-look='liquid'] .ui-tabs[data-more-right] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+  :root[data-look='liquid'] .ui-tabs[data-more-left] {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+  }
+  :root[data-look='liquid'] .ui-tabs[data-more-left][data-more-right] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -131,6 +155,14 @@
     --side-bg: rgb(22 21 20 / 0.55);
     --chrome-bg: rgb(18 17 16 / 0.6);
     --card-shadow: inset 0 1px 0 var(--glass-hi);
+    /* El vidrio oscuro sobre el fondo oscuro casi no se veía (borde al 10 % de blanco): la secundaria se
+       aclara un poco y su borde sale de la tinta, así se lee como botón en cualquier panel. */
+    --glass-btn: color-mix(in srgb, var(--ink) 9%, var(--glass));
+    --glass-btn-line: color-mix(in srgb, var(--ink) 24%, transparent);
+    --glass-btn-hover: color-mix(in srgb, var(--ink) 15%, var(--glass));
+    --glass-btn-line-hover: color-mix(in srgb, var(--ink) 36%, transparent);
+    /* La caja de vidrio oscura tiene el mismo tono que el esmalte: la etiqueta (etapa, estado) perdía su fondo. */
+    --badge-bg: color-mix(in srgb, var(--ink) 12%, transparent);
   }
 }
 :root[data-look='liquid'][data-theme='dark'] {
@@ -147,6 +179,14 @@
   --side-bg: rgb(22 21 20 / 0.55);
   --chrome-bg: rgb(18 17 16 / 0.6);
   --card-shadow: inset 0 1px 0 var(--glass-hi);
+  /* El vidrio oscuro sobre el fondo oscuro casi no se veía (borde al 10 % de blanco): la secundaria se
+     aclara un poco y su borde sale de la tinta, así se lee como botón en cualquier panel. */
+  --glass-btn: color-mix(in srgb, var(--ink) 9%, var(--glass));
+  --glass-btn-line: color-mix(in srgb, var(--ink) 24%, transparent);
+  --glass-btn-hover: color-mix(in srgb, var(--ink) 15%, var(--glass));
+  --glass-btn-line-hover: color-mix(in srgb, var(--ink) 36%, transparent);
+  /* La caja de vidrio oscura tiene el mismo tono que el esmalte: la etiqueta (etapa, estado) perdía su fondo. */
+  --badge-bg: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 /* Sin desenfoque (navegador viejo) o con transparencia reducida: el vidrio es opaco. */
@@ -184,12 +224,12 @@
   .bulk-multi-menu, .wq-menu, .cp-list, .dz-pop-body, .docs-db-popover, .docs-ai-menu, .docs-menu, .docs-block-menu,
   .docs-bmenu-sub, .docs-command-menu, .docs-mention-popover, .docs-format-toolbar, .docs-link-popover, .docs-format-menu,
   .docs-comment-mentions, .docs-media-toolbar, .flow-var-menu, .gr-menu-list, .gr-columns-menu, .gr-emoji-picker,
-  .wa-emoji-suggest, .wa-mention-pop, .gr-crm-results, .gr-hs-suggest, .gr-hs-results, .ib-menu, .ib-snippets, .grf-menu,
+  .wa-emoji-suggest, .wa-mention-pop, .wa-format-bar, .gr-crm-results, .gr-hs-suggest, .gr-hs-results, .ib-menu, .ib-snippets, .ib-agenda-pop, .grf-menu,
   .notes-pop, .notes-nav-menu, .rec-menu, .robots-menu, .slash-menu, .talk-bookmark-menu, .talk-bookmark-overflow,
   .talk-msg-actions, .talk-menu, .talk-suggest, .track-rte-toolbar, .track-bulk-bar, .track-request-options, .track-menu,
   .track-md-menu, .track-display-panel, .track-display-choice-menu, .track-context-menu, .track-filter-menu,
   .track-saved-views-menu, .track-mention-dropdown, .vc-rec-indicator-menu, .vc-transforms, .vc-recipe-menu, .vc-pop,
-  .an-sv-pop, .flow-groups-results, .zs-app-update, .zs-tour, .st-search-pop, dialog.ui-filter-panel
+  .an-sv-pop, .flow-groups-results, .zs-tour, .st-search-pop, dialog.ui-filter-panel
 ) {
   background-color: var(--pop-bg);
   border: 1px solid var(--pop-edge);
@@ -206,12 +246,12 @@
   .bulk-multi-menu, .wq-menu, .cp-list, .dz-pop-body, .docs-db-popover, .docs-ai-menu, .docs-menu, .docs-block-menu,
   .docs-bmenu-sub, .docs-command-menu, .docs-mention-popover, .docs-format-toolbar, .docs-link-popover, .docs-format-menu,
   .docs-comment-mentions, .docs-media-toolbar, .flow-var-menu, .gr-menu-list, .gr-columns-menu, .gr-emoji-picker,
-  .wa-emoji-suggest, .wa-mention-pop, .gr-crm-results, .gr-hs-suggest, .gr-hs-results, .ib-menu, .ib-snippets, .grf-menu,
+  .wa-emoji-suggest, .wa-mention-pop, .wa-format-bar, .gr-crm-results, .gr-hs-suggest, .gr-hs-results, .ib-menu, .ib-snippets, .ib-agenda-pop, .grf-menu,
   .notes-pop, .notes-nav-menu, .rec-menu, .robots-menu, .slash-menu, .talk-bookmark-menu, .talk-bookmark-overflow,
   .talk-msg-actions, .talk-menu, .talk-suggest, .track-rte-toolbar, .track-bulk-bar, .track-request-options, .track-menu,
   .track-md-menu, .track-display-panel, .track-display-choice-menu, .track-context-menu, .track-filter-menu,
   .track-saved-views-menu, .track-mention-dropdown, .vc-rec-indicator-menu, .vc-transforms, .vc-recipe-menu, .vc-pop,
-  .an-sv-pop, .flow-groups-results, .zs-app-update, .zs-tour, .st-search-pop, dialog.ui-filter-panel, .cmdk
+  .an-sv-pop, .flow-groups-results, .zs-tour, .st-search-pop, dialog.ui-filter-panel, .cmdk
 ) {
   background-image: var(--glass-sheen);
   -webkit-backdrop-filter: var(--pop-blur);
@@ -338,29 +378,12 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 1px 2px rgb(0 0 0 / 0.14), 0 6px 16px color-mix(in srgb, var(--btn-bg) 28%, transparent);
 }
 :root[data-look='liquid'] :where(.btn-secondary, .btn-outline, .btn:not(.btn-primary, .btn-solid, .btn-ghost, .btn-chrome, .btn-chrome-outline, .btn-invert, .btn-invert-solid, .btn-danger)):not([aria-pressed='true'], [aria-selected='true'], [aria-current='page'], [aria-current='true']) {
-  --btn-bg: var(--glass);
-  --btn-bd: var(--glass-line);
-  --btn-bg-hover: var(--glass-strong);
-  --btn-bd-hover: color-mix(in srgb, var(--ink) 22%, transparent);
+  --btn-bg: var(--glass-btn);
+  --btn-bd: var(--glass-btn-line);
+  --btn-bg-hover: var(--glass-btn-hover);
+  --btn-bd-hover: var(--glass-btn-line-hover);
   box-shadow: inset 0 1px 0 var(--glass-hi), 0 1px 2px rgb(0 0 0 / 0.06);
 }
-/* Liquid oscuro: el vidrio oscuro sobre el fondo oscuro casi no se veía (borde al 10 % de blanco). La
-   secundaria se aclara un poco y su borde sale de la tinta, así se lee como botón en cualquier panel. */
-:root[data-look='liquid'][data-theme='dark'] :where(.btn-secondary, .btn-outline, .btn:not(.btn-primary, .btn-solid, .btn-ghost, .btn-chrome, .btn-chrome-outline, .btn-invert, .btn-invert-solid, .btn-danger)):not([aria-pressed='true'], [aria-selected='true'], [aria-current='page'], [aria-current='true']) {
-  --btn-bg: color-mix(in srgb, var(--ink) 9%, var(--glass));
-  --btn-bd: color-mix(in srgb, var(--ink) 24%, transparent);
-  --btn-bg-hover: color-mix(in srgb, var(--ink) 15%, var(--glass));
-  --btn-bd-hover: color-mix(in srgb, var(--ink) 36%, transparent);
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-look='liquid']:not([data-theme='light']) :where(.btn-secondary, .btn-outline, .btn:not(.btn-primary, .btn-solid, .btn-ghost, .btn-chrome, .btn-chrome-outline, .btn-invert, .btn-invert-solid, .btn-danger)):not([aria-pressed='true'], [aria-selected='true'], [aria-current='page'], [aria-current='true']) {
-    --btn-bg: color-mix(in srgb, var(--ink) 9%, var(--glass));
-    --btn-bd: color-mix(in srgb, var(--ink) 24%, transparent);
-    --btn-bg-hover: color-mix(in srgb, var(--ink) 15%, var(--glass));
-    --btn-bd-hover: color-mix(in srgb, var(--ink) 36%, transparent);
-  }
-}
-
 /* ---------- Campos ---------- */
 
 /* Lines: al enfocar, el borde pasa al color de la app (tinta fuera de una app). */
@@ -430,10 +453,20 @@
   background-color: var(--glass-strong);
   border-color: var(--glass-line);
 }
+/* La sombra de la tabla que sigue a un costado (styles/app-shared.css) usa una tapa lisa del color de la
+   página: sobre el vidrio dejaba una franja de otro color en cada borde de toda tabla (blanca en claro,
+   negra en oscuro). Como en las pestañas: sin tapa ni sombra. */
+:root[data-look='liquid'] .table-wrap { background-image: none; }
 /* El vacío compacto y el quieto son texto dentro de una sección: sin el fondo de la caja (sobre el vidrio
    quedaba un recuadro blanco con el texto pegado al borde). */
 :root[data-look='liquid'] :is(.ui-empty-compact, .ui-empty-quiet) { background: transparent; }
 :root[data-look='liquid'] .table th { background: transparent; }
+/* Teléfono: las listas del CRM que pasan a tarjetas no scrollean de costado, así que su primera celda (la casilla)
+   no necesita el fondo opaco de la columna fija (ui.css): sobre el vidrio quedaba un bloque de otro color (blanco
+   en claro, negro en oscuro) al lado de la casilla de "todas" y detrás de la de cada fila. */
+@media (max-width: 640px) {
+  :root[data-look='liquid'] .table-wrap > .crm-cards :is(thead th, tbody td):first-child { background: transparent; }
+}
 :root[data-look='liquid'] .ui-section-foot { background: transparent; }
 
 /* ---------- Shell ---------- */
@@ -464,6 +497,20 @@
 @media (max-width: 1023px) {
   /* Cajón del teléfono: opaco, sin backdrop-filter (los menús fijos de adentro se ubican contra la ventana). */
   :root[data-look='liquid'] .side { background: var(--bg); }
+}
+/* La flecha de "hay más abajo" del sidebar (styles/app.css) tapa el ítem recortado con el fondo del sidebar. En
+   Líquido ese fondo es vidrio translúcido: el ítem se veía a través de la flecha, gris como deshabilitado (en Lines,
+   "Ajustes" debajo de la flecha). Lleva lo mismo que hay detrás (el fondo de .app-frame, fijo a la ventana) con el
+   vidrio del sidebar encima: tapa sin cambiar el color. */
+@media (min-width: 1024px) {
+  :root[data-look='liquid'] .side-line[data-more-below]::after {
+    background:
+      linear-gradient(var(--side-bg), var(--side-bg)),
+      radial-gradient(1100px 640px at 0% 0%, color-mix(in srgb, var(--accent) var(--wall-tint), transparent), transparent 70%),
+      radial-gradient(900px 700px at 100% 100%, color-mix(in srgb, var(--accent) calc(var(--wall-tint) * 0.7), transparent), transparent 70%),
+      var(--wall);
+    background-attachment: fixed;
+  }
 }
 :root[data-look='liquid'] .side-link.active {
   background: var(--glass-strong);

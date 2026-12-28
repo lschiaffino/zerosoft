@@ -19,11 +19,14 @@ export default function GroupSettingsSection({
   caps,
   onChange,
   showToast,
+  photo = true,
 }: {
   chat: ChatDto;
   caps: ProviderCaps;
   onChange: (c: ChatDto) => void;
   showToast: (msg: string, bad?: boolean) => void;
+  /** La fila de la foto. En el panel del chat la foto se cambia desde la de arriba, como en WhatsApp (ChatThread). */
+  photo?: boolean;
 }) {
   const t = useTranslations('groups');
   const errText = useErrorText();
@@ -103,35 +106,37 @@ export default function GroupSettingsSection({
   return (
     <section className="gr-detail-section" aria-busy={busy || undefined} data-testid="lines-group-settings">
       <h3 className="gr-detail-title">{t('groupSettings.title')}</h3>
-      <div className="gr-group-photo">
-        {chat.pictureUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={chat.pictureUrl} alt={t('groupSettings.photoAlt')} width={48} height={48} />
-        ) : (
-          <span className="gr-group-photo-empty" aria-hidden="true" />
-        )}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          hidden
-          aria-label={t('groupSettings.addPhoto')}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (f) void picture(f);
-          }}
-        />
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => fileRef.current?.click()} disabled={busy || !canInfo}>
-          {chat.pictureUrl ? t('groupSettings.changePhoto') : t('groupSettings.addPhoto')}
-        </button>
-        {/* Sacar la foto: solo si el servidor de WhatsApp de la línea puede (Evolution solo la cambia). */}
-        {chat.pictureUrl && caps.pictureRemove && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void save({ picture: null })} disabled={busy || !canInfo}>
-            {t('common.remove')}
+      {photo && (
+        <div className="gr-group-photo" data-testid="lines-group-photo-row">
+          {chat.pictureUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={chat.pictureUrl} alt={t('groupSettings.photoAlt')} width={48} height={48} />
+          ) : (
+            <span className="gr-group-photo-empty" aria-hidden="true" />
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            hidden
+            aria-label={t('groupSettings.addPhoto')}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) void picture(f);
+            }}
+          />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => fileRef.current?.click()} disabled={busy || !canInfo}>
+            {chat.pictureUrl ? t('groupSettings.changePhoto') : t('groupSettings.addPhoto')}
           </button>
-        )}
-      </div>
+          {/* Sacar la foto: solo si el servidor de WhatsApp de la línea puede (Evolution solo la cambia). */}
+          {chat.pictureUrl && caps.pictureRemove && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void save({ picture: null })} disabled={busy || !canInfo}>
+              {t('common.remove')}
+            </button>
+          )}
+        </div>
+      )}
       <label className="gr-check-label">
         <input type="checkbox" className="ui-check" data-testid="lines-group-announce" checked={chat.announce} disabled={busy || !admin} onChange={(e) => void save({ announce: e.target.checked })} />
         {t('groupSettings.announce')}

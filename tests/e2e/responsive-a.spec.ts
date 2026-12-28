@@ -91,7 +91,7 @@ const APPS: Record<string, string[]> = {
   crm: [
     '/en/app/crm', '/en/app/crm/contacts', '/en/app/crm/contacts/{contact}', '/en/app/crm/companies', '/en/app/crm/companies/{company}',
     '/en/app/crm/deals', '/en/app/crm/deals/{deal}', '/en/app/crm/leads', '/en/app/crm/leads/{lead}', '/en/app/crm/tasks',
-    '/en/app/crm/tasks/queue', '/en/app/crm/lists', '/en/app/crm/sequences', '/en/app/crm/templates', '/en/app/crm/workflows',
+    '/en/app/crm/tasks/queue', '/en/app/crm/meetings', '/en/app/crm/lists', '/en/app/crm/sequences', '/en/app/crm/templates', '/en/app/crm/workflows',
     '/en/app/crm/workflows/new', '/en/app/crm/reports', '/en/app/crm/reports/custom/{crmReport}', '/en/app/crm/dashboards',
     '/en/app/crm/forecast', '/en/app/crm/quotes', '/en/app/crm/products', '/en/app/crm/documents', '/en/app/crm/videos',
     '/en/app/crm/playbooks', '/en/app/crm/playbooks/{playbook}', '/en/app/crm/forms', '/en/app/crm/objects', '/en/app/crm/approvals',

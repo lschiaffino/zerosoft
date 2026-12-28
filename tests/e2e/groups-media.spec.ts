@@ -2,6 +2,10 @@ import http from 'http';
 import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
+// El teléfono del servidor falso, propio de cada corrida: con uno fijo, la línea de otro spec (u otro intento)
+// con el mismo número cuenta como el mismo WhatsApp conectado en otro lado (lib/groups-line-twins.ts).
+const SELF = `5491100${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}`;
+
 /**
  * Groups, media por el QR administrado contra un Evolution API simulado en
  * PORT + 31 (playwright.config.ts apunta GROUPS_BRIDGE_URL ahí): subir y
@@ -53,7 +57,7 @@ function startEvolution(inbound: Record<string, { base64: string; mimetype: stri
       if (p === '/instance/create') return json(201, { instance: { instanceName: body?.instanceName }, hash: 'x' });
       if (p.startsWith('/webhook/set/')) return json(201, {});
       if (p.startsWith('/instance/connectionState/')) return json(200, { instance: { state: 'open' } });
-      if (p.startsWith('/instance/fetchInstances')) return json(200, [{ ownerJid: '5491100007777@s.whatsapp.net' }]);
+      if (p.startsWith('/instance/fetchInstances')) return json(200, [{ ownerJid: `${SELF}@s.whatsapp.net` }]);
       if (p.startsWith('/group/fetchAllGroups/')) return json(200, []);
       if (p.startsWith('/message/sendText/') || p.startsWith('/message/sendMedia/') || p.startsWith('/message/sendWhatsAppAudio/'))
         return json(201, { key: { id: `OUT-${++n}`, fromMe: true } });
@@ -124,8 +128,16 @@ test('media por Evolution: subir y mandar imagen y documento, recibir imagen, no
     expect(multiBody.files.map((f) => f.filename)).toEqual(['logo.png', 'brief.pdf']);
     expect(multiBody.errors).toEqual([]);
     const svg = await ctx.request.post('/api/groups/upload', { multipart: { file: { name: 'x.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') } } });
-    expect(svg.status()).toBe(415);
-    expect(((await svg.json()) as { error: string }).error).toBe('file_type_not_allowed');
+    // Cualquier tipo, como WhatsApp: un SVG entra como documento genérico y solo se baja (nunca se muestra en línea).
+    expect(svg.status()).toBe(201);
+    const svgBody = (await svg.json()) as { url: string; mimetype: string; filename: string };
+    expect(svgBody).toMatchObject({ mimetype: 'application/octet-stream', filename: 'x.svg' });
+    const svgGet = await ctx.request.get(svgBody.url);
+    expect(svgGet.status()).toBe(200);
+    expect(svgGet.headers()['content-type']).toBe('application/octet-stream');
+    expect(svgGet.headers()['content-disposition']).toMatch(/^attachment;/);
+    expect(svgGet.headers()['x-content-type-options']).toBe('nosniff');
+    expect(svgGet.headers()['content-security-policy']).toContain('sandbox');
 
     // Mandar una imagen con texto.
     const img = await upload(ctx.request, 'foto.png', 'image/png', PNG);

@@ -9,6 +9,7 @@
  * lista/tags/secuencia, avisa al owner y a los emails configurados y dispara
  * el trigger de workflows `form_submitted` y el evento de Flow `form.submitted`.
  */
+import { ownerSuspended } from './account-suspension';
 import { localized } from './notification-copy';
 import { typedCustomValues } from './crm-custom-fields';
 import { dropTakenUniqueValues } from './crm-unique';
@@ -34,7 +35,7 @@ import { isAllowedOption, isBuiltinValue, listOptionSets, optionRank, type Optio
 import { isWorkspacePerson } from './crm-refs';
 import { emitEvent } from './events';
 import { csvCell, looksLikeSpam } from './form-engine';
-import type { OwnerScope } from './crm-visibility';
+import { ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { fieldAccessFor, hiddenFieldSets, isUnrestricted, type FieldViewer } from './crm-field-perms';
 import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
 
@@ -110,7 +111,8 @@ export async function getPublicForm(key: string, db: Db = getDb()): Promise<CrmF
   const row = (await db
     .prepare("SELECT * FROM crm_forms WHERE (token = ? OR slug = ?) AND status != 'archived' LIMIT 1")
     .get(key, key.toLowerCase())) as CrmFormRow | undefined;
-  return row ? toForm(row) : null;
+  // Workspace suspendido (lib/account-suspension.ts): el form no existe.
+  return row && !(await ownerSuspended(row.user_id)) ? toForm(row) : null;
 }
 
 /** Lo que ve un visitante: sin owner, lista, tags ni emails de aviso. */
@@ -213,7 +215,7 @@ async function cleanSettings(workspaceId: string, patch: Partial<FormSettings>, 
   const out = { ...patch };
   if (out.ownerId && !(await isWorkspacePerson(workspaceId, out.ownerId, db))) throw new FormError('invalid_owner');
   if (out.listId) {
-    const ok = await db.prepare("SELECT 1 FROM crm_lists WHERE id = ? AND user_id = ? AND kind = 'static'").get(out.listId, workspaceId);
+    const ok = await db.prepare("SELECT 1 FROM crm_lists WHERE id = ? AND user_id = ? AND kind = 'static' AND entity NOT IN ('companies', 'deals')").get(out.listId, workspaceId);
     if (!ok) throw new FormError('invalid_list');
   }
   if (out.sequenceId) {
@@ -351,13 +353,9 @@ export async function listSubmissions(
   const args: Array<string | number> = [workspaceId, formId];
   if (opts.ownerScope) {
     // Visibilidad por owner: envíos sin contacto o de contactos visibles.
-    if (!opts.ownerScope.length) where.push('s.contact_id IS NULL');
-    else {
-      where.push(
-        `(s.contact_id IS NULL OR COALESCE(c.owner_id, c.user_id) IN (${opts.ownerScope.map(() => '?').join(',')}))`,
-      );
-      args.push(...opts.ownerScope);
-    }
+    const c = ownerScopeSql('c', opts.ownerScope);
+    where.push(`(s.contact_id IS NULL OR ${c.sql})`);
+    args.push(...c.args);
   }
   const whereSql = where.join(' AND ');
   const total = (
@@ -599,8 +597,11 @@ export async function submitForm(
     crm.listCustomFields(workspaceId, 'contacts'),
     crm.listCustomFields(workspaceId, 'companies'),
   ]);
-  const contactCustomRaw = typedCustomValues(contactDefs, mapped.contactCustom);
-  const companyCustomRaw = typedCustomValues(companyDefs, mapped.companyCustom);
+  // Las propiedades calculadas no se llenan desde un formulario (el recálculo las pisaría).
+  const notComputed = (defs: typeof contactDefs, raw: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(raw).filter(([k]) => !defs.some((d) => d.name === k && d.calc)));
+  const contactCustomRaw = typedCustomValues(contactDefs, notComputed(contactDefs, mapped.contactCustom));
+  const companyCustomRaw = typedCustomValues(companyDefs, notComputed(companyDefs, mapped.companyCustom));
   // Valores únicos que ya tiene otro registro: se descartan sin avisar (el
   // formulario es público y un error diría que el valor existe en el CRM).
   const companyCustom = await dropTakenUniqueValues(workspaceId, 'companies', null, companyCustomRaw, {}, db);
@@ -749,8 +750,8 @@ export async function submitForm(
       utm,
     });
     if (s.notifyOwner) {
-      const { createNotification } = await import('./notifications');
-      await createNotification({
+      const { createCrmNotification } = await import('./crm-notify-prefs');
+      await createCrmNotification('form', {
         userId: workspaceId,
         type: 'crm_form',
         title: localized('crmFormSubmitted', { who: email, name: form.name }),
@@ -846,8 +847,8 @@ export async function submitForm(
   // Avisos
   const contactName = `${contact.first_name} ${contact.last_name}`.trim() || contact.email || 'Someone';
   if (s.notifyOwner) {
-    const { createNotification } = await import('./notifications');
-    await createNotification({
+    const { createCrmNotification } = await import('./crm-notify-prefs');
+    await createCrmNotification('form', {
       userId: contact.owner_id ?? workspaceId,
       type: 'crm_form',
       title: localized('crmFormSubmitted', { who: contactName, name: form.name }),

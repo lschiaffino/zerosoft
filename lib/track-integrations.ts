@@ -16,7 +16,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from './db';
 import { open, seal } from './secret-box';
 
-export type IntegrationProvider = 'slack' | 'sentry' | 'zendesk' | 'intercom' | 'github' | 'figma' | 'linear';
+export type IntegrationProvider = 'slack' | 'sentry' | 'zendesk' | 'intercom' | 'github' | 'figma' | 'linear' | 'msteams';
 
 // ---------- Config por workspace ----------
 
@@ -209,7 +209,9 @@ export interface ExternalRefView {
 }
 
 export function refView(r: ExternalRef): ExternalRefView {
-  return { id: r.id, provider: r.provider, externalId: r.external_id, url: r.url, title: r.title, state: r.state, meta: parseObj(r.meta), createdAt: r.created_at };
+  // Un ticket con varios issues guarda `<ticket>~<issue>` (lib/track-support.ts linkTicket): se muestra el número.
+  const externalId = r.provider === 'zendesk' || r.provider === 'intercom' ? r.external_id.split('~')[0] : r.external_id;
+  return { id: r.id, provider: r.provider, externalId, url: r.url, title: r.title, state: r.state, meta: parseObj(r.meta), createdAt: r.created_at };
 }
 
 export async function upsertExternalRef(input: {
@@ -281,6 +283,7 @@ type OutboxHandler = (workspaceId: string, kind: string, payload: Record<string,
 async function handlerFor(provider: string): Promise<OutboxHandler | null> {
   if (provider === 'slack') return (await import('./track-slack')).runSlackOutbox;
   if (provider === 'linear') return (await import('./track-linear-sync')).runLinearOutbox;
+  if (provider === 'msteams') return (await import('./track-msteams')).runMsteamsOutbox;
   if (provider === 'sentry' || provider === 'zendesk' || provider === 'intercom') {
     return (await import('./track-support')).runSupportOutbox;
   }

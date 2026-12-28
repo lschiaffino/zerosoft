@@ -12,9 +12,14 @@
 import type { InboundEvent, ChatInfo, MemberRole } from '../groups-provider';
 import { isLidJid, lidDigits, phoneDigits } from '../groups-provider';
 import { contactPhone } from '../wa-contact-phone';
+import { cleanEvent } from '../wa-event';
+import { quoteKind, quoteName } from '../wa-quote';
+import { nextLastReaction } from '../wa-reaction-preview';
 import { safeFetch } from '../safe-fetch';
 import { getDb } from '../db';
+import { urlsIn } from '../wa-url-end';
 import { listAccounts, nowIso, type AccountRow, type ThreadRow } from './core';
+import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from '../wa-presence-write';
 import { InboxError, type MessageReaction, type ParticipantDto, type WaDetailsDto, type WaMessageMeta } from './types';
 import { cleanLids, reportedLids, resolveLidMembers } from '../wa-lid-members';
 import { waProviderFor } from './whatsapp';
@@ -62,6 +67,11 @@ export function messageMeta(e: MessageEvent): { meta: string; kind: string } {
     kind = 'contact';
   }
   if (e.link) out.link = { url: e.link.url, title: e.link.title, ...(e.link.description ? { description: e.link.description } : {}), ...(e.link.thumbnail ? { thumb: e.link.thumbnail } : {}), ...(e.link.hq ? { hqRef: e.link.hq } : {}) };
+  const waEvent = e.waEvent ? cleanEvent(e.waEvent) : null;
+  if (waEvent) {
+    out.waEvent = waEvent;
+    kind = 'event';
+  }
   if (e.poll) {
     out.poll = { question: e.poll.question.slice(0, 300), options: e.poll.options.slice(0, 12).map((o) => o.slice(0, 100)), multi: !!e.poll.multi };
     kind = 'poll';
@@ -95,19 +105,64 @@ function readReactions(raw: string | null | undefined): MessageReaction[] {
 }
 
 /** Guarda una reacción sobre un mensaje del chat (por id del proveedor). */
+interface ReactionTargetRow {
+  id: string;
+  reactions: string;
+  thread_id: string;
+  body: string;
+  media_type: string;
+  media_name: string;
+  meta: string | null;
+  from_me: number;
+  revoked_at: string | null;
+}
+
+/**
+ * La reacción pasa a la fila de la lista si es lo último del chat, como WhatsApp y Lines (lib/wa-reaction-preview.ts).
+ * Compare-and-set sobre el valor leído: dos reacciones a la vez no se pisan (la que pierde no cambia nada).
+ */
+async function recordInboxLastReaction(msg: ReactionTargetRow, r: { emoji: string; by: string; name: string; at?: string }): Promise<void> {
+  const db = getDb();
+  const thread = (await db.prepare('SELECT last_reaction, last_message_at FROM inbox_threads WHERE id = ?').get(msg.thread_id)) as
+    | { last_reaction: string | null; last_message_at: string | null }
+    | undefined;
+  if (!thread) return;
+  let meta: { ptt?: boolean; animated?: boolean; poll?: { question?: string }; waEvent?: { name?: string }; location?: { name?: string; address?: string }; contacts?: Array<{ name?: string }> } = {};
+  try {
+    meta = msg.meta ? (JSON.parse(msg.meta) as typeof meta) : {};
+  } catch {
+    meta = {};
+  }
+  const src = { mediaType: msg.media_type, ptt: !!meta.ptt, animated: !!meta.animated, poll: meta.poll ?? null, waEvent: meta.waEvent ?? null, location: meta.location ?? null, contacts: Array.isArray(meta.contacts) ? meta.contacts : null };
+  const kind = msg.revoked_at ? 'deleted' : quoteKind(src);
+  // Sin texto: lo que nombra al mensaje (la pregunta, el lugar, el contacto, el archivo) o, si no, su tipo.
+  const body = msg.revoked_at ? '' : msg.body.trim() || quoteName(src) || (kind === 'document' ? msg.media_name.trim() : '');
+  const next = nextLastReaction(
+    thread.last_reaction,
+    { emoji: r.emoji, by: r.by === 'me' ? 'me' : r.by, name: r.name, at: r.at || nowIso(), target: { body, kind, fromMe: msg.from_me === 1 } },
+    thread.last_message_at,
+  );
+  if (next === undefined) return;
+  await db.prepare('UPDATE inbox_threads SET last_reaction = ? WHERE id = ? AND last_reaction IS ?').run(next, msg.thread_id, thread.last_reaction);
+}
+
 export async function storeReaction(account: Pick<AccountRow, 'id'>, chatId: string, target: string, r: { emoji: string; by: string; name: string; at?: string }): Promise<boolean> {
   const db = getDb();
   const row = (await db
     .prepare(
-      'SELECT m.id, m.reactions FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE t.account_id = ? AND t.external_id = ? AND m.external_id = ?',
+      `SELECT m.id, m.reactions, m.thread_id, m.body, m.media_type, m.media_name, m.meta, m.from_me, m.revoked_at
+       FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE t.account_id = ? AND t.external_id = ? AND m.external_id = ?`,
     )
-    .get(account.id, chatId, target)) as { id: string; reactions: string } | undefined;
+    .get(account.id, chatId, target)) as ReactionTargetRow | undefined;
   if (!row) return false;
   const next = applyReaction(readReactions(row.reactions), r);
   // Compare-and-set sobre el valor leído: dos reacciones a la vez no se pisan (la segunda reintenta).
   for (let i = 0; i < 3; i++) {
     const res = await db.prepare('UPDATE inbox_messages SET reactions = ? WHERE id = ? AND reactions = ?').run(JSON.stringify(next), row.id, row.reactions);
-    if (res.changes) return true;
+    if (res.changes) {
+      await recordInboxLastReaction(row, r);
+      return true;
+    }
     const fresh = (await db.prepare('SELECT reactions FROM inbox_messages WHERE id = ?').get(row.id)) as { reactions: string } | undefined;
     if (!fresh) return false;
     row.reactions = fresh.reactions;
@@ -120,16 +175,22 @@ export async function storeReaction(account: Pick<AccountRow, 'id'>, chatId: str
 // Presencia
 // ---------------------------------------------------------------------------
 
-/** Escribiendo, grabando, en línea o se fue (con la hora de "últ. vez"). */
-export async function storePresence(account: Pick<AccountRow, 'id'>, e: Extract<InboundEvent, { type: 'presence' }>, now = new Date()): Promise<void> {
+/**
+ * Escribiendo, grabando, en línea o se fue (con la hora de "últ. vez"). El mismo aviso repetido (WhatsApp lo
+ * manda cada pocos segundos) no se reescribe hasta que su hora queda vieja (lib/wa-presence-write.ts).
+ * Devuelve si escribió.
+ */
+export async function storePresence(account: Pick<AccountRow, 'id'>, e: Extract<InboundEvent, { type: 'presence' }>, now = new Date()): Promise<boolean> {
   const at = nowIso(now);
-  await getDb()
+  const who = e.who ?? '';
+  const res = await getDb()
     .prepare(
       `UPDATE inbox_threads SET presence = ?, presence_who = ?, presence_at = ?,
          last_seen_at = CASE WHEN ? = 'unavailable' THEN ? ELSE last_seen_at END
-       WHERE account_id = ? AND external_id = ?`,
+       WHERE account_id = ? AND external_id = ? AND ${PRESENCE_CHANGED_SQL}`,
     )
-    .run(e.state, e.who ?? '', at, e.state, at, account.id, e.chatId);
+    .run(e.state, who, at, e.state, at, account.id, e.chatId, e.state, who, presenceRefreshCutoff(e.state, now));
+  return res.changes > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -390,7 +451,13 @@ export async function avatarFor(owner: string, threadId: string): Promise<{ data
 export async function waDetails(owner: string, thread: ThreadRow, account: AccountRow): Promise<WaDetailsDto> {
   const info = parseThreadInfo(thread.info);
   const myPhone = phoneDigits(account.address);
-  const participants = thread.kind === 'group' ? (await groupParticipants(owner, thread, myPhone)).slice(0, 1000) : [];
+  // Lo que no depende entre sí va junto (en Turso cada consulta es una ida y vuelta).
+  // Los grupos en común no van acá: recorren la info de cada grupo de la cuenta y frenaban abrir un 1:1. El panel
+  // de info los pide aparte (threadCommonGroups, ?part=common).
+  const [participants, phone] = await Promise.all([
+    thread.kind === 'group' ? groupParticipants(owner, thread, myPhone).then((l) => l.slice(0, 1000)) : Promise.resolve([]),
+    thread.kind === 'dm' ? threadPhone(owner, thread) : Promise.resolve(''),
+  ]);
   // Quienes solo se ven por su lid: se mencionan por su nombre, nunca con un teléfono (lib/wa-lid-members.ts).
   const lidMembers =
     thread.kind === 'group' && info.lids?.length
@@ -406,8 +473,7 @@ export async function waDetails(owner: string, thread: ThreadRow, account: Accou
     ...(lidMembers.length ? { lidMembers } : {}),
     infoAt: thread.info_at ?? null,
     blocked: !!info.blocked,
-    commonGroups: thread.kind === 'dm' && thread.handle ? await commonGroups(owner, thread) : [],
-    phone: thread.kind === 'dm' ? await threadPhone(owner, thread) : '',
+    phone,
     ...(thread.kind === 'group' ? { settings: (await import('./wa-group-members')).groupSettingsOf(thread, account) } : {}),
   };
 }
@@ -417,6 +483,19 @@ async function threadPhone(owner: string, thread: Pick<ThreadRow, 'handle' | 'ex
   const lid = isLidJid(thread.external_id) ? lidDigits(thread.external_id) : '';
   const lidPhone = lid && !thread.handle ? await phoneForLid(inboxScope({ id: thread.account_id, owner_id: owner }), lid).catch(() => '') : '';
   return contactPhone({ phone: thread.handle, chatId: thread.external_id, lidPhone });
+}
+
+/**
+ * Los grupos en común de un chat 1:1 de la persona, para el panel de info (aparte de abrir el chat). Un grupo o
+ * un chat de correo: ninguno. Un chat que no es de la persona: 404.
+ */
+export async function threadCommonGroups(owner: string, threadId: string): Promise<NonNullable<WaDetailsDto['commonGroups']>> {
+  const thread = (await getDb()
+    .prepare('SELECT handle, account_id, kind, channel FROM inbox_threads WHERE id = ? AND owner_id = ? AND removed_at IS NULL')
+    .get(threadId, owner)) as Pick<ThreadRow, 'handle' | 'account_id' | 'kind' | 'channel'> | undefined;
+  if (!thread) throw new InboxError('not_found', 404);
+  if (thread.channel !== 'whatsapp' || thread.kind !== 'dm' || !thread.handle) return [];
+  return commonGroups(owner, thread);
 }
 
 /** Grupos en común: los grupos de la cuenta donde está este teléfono (según los participantes guardados). */
@@ -565,8 +644,6 @@ export async function inboxPeople(owner: string, accountId: string, keys: string
 
 export type SharedKind = 'media' | 'docs' | 'links' | 'starred';
 
-const URL_RE = /\bhttps?:\/\/[^\s<>"']+/gi;
-
 /** Lo compartido en el chat para el panel de info: fotos y videos, documentos, links o destacados (lo más nuevo primero). */
 export async function sharedContent(owner: string, threadId: string, kind: SharedKind): Promise<
   Array<{ id: string; mediaType: string; mediaName: string; body: string; sentAt: string; fromMe: boolean; senderName: string; senderHandle: string; size?: number; urls?: string[] }>
@@ -618,7 +695,7 @@ export async function sharedContent(owner: string, threadId: string, kind: Share
       senderName: r.sender_name,
       senderHandle: r.sender_handle,
       ...(size ? { size } : {}),
-      ...(kind === 'links' ? { urls: [...new Set(r.body.match(URL_RE) ?? [])].map((u) => u.replace(/[).,;:!?]+$/, '')).slice(0, 5) } : {}),
+      ...(kind === 'links' ? { urls: urlsIn(r.body).slice(0, 5) } : {}),
     };
   });
 }
@@ -669,28 +746,41 @@ export async function groupParticipants(owner: string, thread: ThreadRow, myPhon
   if (!phones.length) return [];
   const db = getDb();
   const marks = phones.map(() => '?').join(',');
-  const dms = (await db
-    .prepare(`SELECT id, title, handle, avatar_url FROM inbox_threads WHERE owner_id = ? AND account_id = ? AND kind = 'dm' AND removed_at IS NULL AND handle IN (${marks})`)
-    .all(owner, thread.account_id, ...phones)) as Array<{ id: string; title: string; handle: string; avatar_url: string }>;
+  // Las tres juntas, cada una por su índice (parciales: de ahí el canal y el sender_handle no vacío, que ya se
+  // cumplen): los 1:1 por (owner_id, handle) y los nombres con que escribieron por (owner_id, sender_handle, thread_id). Sin forzarlo, SQLite recorría todos los chats de la persona y todos los
+  // mensajes del grupo.
+  const [dms, senders, rows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT id, title, handle, avatar_url FROM inbox_threads INDEXED BY idx_inbox_threads_same_handle WHERE owner_id = ? AND account_id = ? AND channel = 'whatsapp' AND kind = 'dm' AND removed_at IS NULL AND handle IN (${marks})`,
+      )
+      .all(owner, thread.account_id, ...phones) as Promise<Array<{ id: string; title: string; handle: string; avatar_url: string }>>,
+    // El nombre del mensaje más nuevo de cada uno (MAX: SQLite toma las otras columnas de esa fila).
+    db
+      .prepare(
+        `SELECT sender_handle, sender_name, MAX(sent_at) AS last_at FROM inbox_messages INDEXED BY idx_inbox_messages_sender
+         WHERE owner_id = ? AND sender_handle IN (${marks}) AND thread_id = ? AND from_me = 0 AND sender_handle <> '' AND sender_name <> '' GROUP BY sender_handle`,
+      )
+      .all(owner, ...phones, thread.id) as Promise<Array<{ sender_handle: string; sender_name: string }>>,
+    // La libreta de la cuenta: nombres de contactos y de perfil de toda la cuenta (también de quien nunca escribió acá).
+    lookupContacts(inboxScope({ id: thread.account_id, owner_id: owner }), phones).catch(() => new Map<string, ContactRow>()),
+  ]);
   const byPhone = new Map(dms.map((d) => [d.handle, d]));
-  const senders = (await db
-    .prepare(
-      `SELECT sender_handle, sender_name FROM inbox_messages WHERE thread_id = ? AND from_me = 0 AND sender_handle IN (${marks}) AND sender_name <> '' GROUP BY sender_handle`,
-    )
-    .all(thread.id, ...phones)) as Array<{ sender_handle: string; sender_name: string }>;
   const sent = new Map(senders.map((s) => [s.sender_handle, s.sender_name]));
-  // La libreta de la cuenta: nombres de contactos y de perfil de toda la cuenta (también de quien nunca escribió acá).
-  const rows = await lookupContacts(inboxScope({ id: thread.account_id, owner_id: owner }), phones).catch(() => new Map<string, ContactRow>());
   const rank = { superadmin: 0, admin: 1, member: 2 } as const;
   return info.participants
     .map((p) => {
       const phone = phoneDigits(p.phone);
       const dm = byPhone.get(phone);
       const me = !!myPhone && phone === myPhone;
+      // El agendado (la libreta o el nombre de su chat 1:1) antes que el de perfil, como las reacciones.
+      const c = rows.get(phone);
+      const known = me ? { name: '', pushName: false } : reactorName({ saved: [dm?.title && dm.title !== phone ? dm.title : '', c?.saved_name], push: [c?.push_name, sent.get(phone)] });
       return {
         phone,
         role: p.role,
-        name: me ? '' : (dm?.title && dm.title !== phone ? dm.title : '') || displayName(rows.get(phone)) || sent.get(phone) || '',
+        name: known.name,
+        ...(known.pushName ? { pushName: true as const } : {}),
         threadId: dm?.id ?? null,
         // La foto guardada de la persona (lib/wa-contact-pictures.ts); si no, la de su chat 1:1.
         avatar: rows.get(phone)?.picture || (dm?.avatar_url ? `/api/inbox/avatar/${dm.id}` : ''),

@@ -36,6 +36,10 @@ export const planCreateSchema = z.object({
   summary: z.string().trim().max(255).optional(),
   description: markdown.optional(),
   status: z.enum(PLAN_STATUSES).optional(),
+  /** Estado propio del project (GET /api/track/plan-statuses); manda sobre `status`, que es su categoría. */
+  statusId: id.optional(),
+  /** Team líder (uno de sus teams): define qué estados de project aplican, como en Linear. */
+  leadTeamId: id.nullish(),
   priority: z.enum(PLAN_PRIORITIES).optional(),
   leadId: id.nullish(),
   memberIds: z.array(id).max(100).optional(),
@@ -121,6 +125,58 @@ export const planUpdateReactionSchema = z.object({
 
 export const planFollowSchema = z.object({ following: z.boolean() });
 
+/**
+ * Dependencia con otro project (como Linear): `blocked_by` = el otro bloquea a
+ * este; `blocking` = este bloquea al otro.
+ */
+export const PLAN_DEPENDENCY_TYPES = ['blocked_by', 'blocking'] as const;
+export type PlanDependencyType = (typeof PLAN_DEPENDENCY_TYPES)[number];
+export const planDependencySchema = z.object({
+  otherId: id,
+  type: z.enum(PLAN_DEPENDENCY_TYPES),
+  /** Ancla del lado del que bloquea: un milestone suyo en lugar de su final (null = el project entero). */
+  blockerMilestoneId: id.nullish(),
+  /** Ancla del lado del bloqueado: un milestone suyo en lugar de su inicio (null = el project entero). */
+  blockedMilestoneId: id.nullish(),
+});
+
+/**
+ * Documento de un project o iniciativa: `pageId` suma una página de Docs que
+ * ya existe; sin `pageId`, crea una nueva con `title` (puede ir vacío).
+ */
+export const entityDocumentSchema = z.object({
+  pageId: id.optional(),
+  title: z.string().trim().max(200).optional(),
+});
+
+// ---------- Estados de project propios ----------
+
+const statusName = z.string().trim().max(60);
+
+/** Crear un estado (del workspace o, con teamId, de un team que tiene los suyos), o pasar un team a tener propios o heredar. */
+export const planStatusCreateSchema = z.union([
+  z.object({
+    category: z.enum(PLAN_STATUSES),
+    name: statusName.min(1),
+    color: hexColor.nullish(),
+    teamId: id.nullish(),
+  }),
+  z.object({
+    /** own: el team pasa a tener sus propios estados (copia los del workspace); inherit: vuelve a los del workspace. */
+    teamMode: z.enum(['own', 'inherit']),
+    teamId: id,
+  }),
+]);
+
+/** Renombrar ('' vuelve al nombre de fábrica), recolorear (null vuelve al de la categoría), reordenar o archivar. */
+export const planStatusUpdateSchema = z.object({
+  name: statusName.optional(),
+  color: hexColor.nullish(),
+  /** Nuevo orden del alcance del estado (ids de su workspace o team). */
+  order: z.array(id).max(200).optional(),
+  archived: z.literal(true).optional(),
+});
+
 // ---------- Initiatives ----------
 
 export const initiativeCreateSchema = z.object({
@@ -132,6 +188,9 @@ export const initiativeCreateSchema = z.object({
   targetDate: day.nullish(),
   parentId: id.nullish(),
   planIds: z.array(id).max(200).optional(),
+  /** Recordatorio de update al responsable (como en Linear): frecuencia y día (1 = lunes). */
+  updateCadence: z.enum(UPDATE_CADENCES).optional(),
+  updateDay: z.number().int().min(1).max(7).optional(),
 });
 
 export const initiativeUpdateSchema = initiativeCreateSchema.partial();

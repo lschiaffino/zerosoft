@@ -15,6 +15,8 @@ import SpacesList from '@/components/send/SpacesList';
 import SpaceDetail from '@/components/send/SpaceDetail';
 import SendSettings from '@/components/send/SendSettings';
 import SendAnalytics from '@/components/send/SendAnalytics';
+import { SendContactPage, SendContactsList } from '@/components/send/SendContacts';
+import { getContact, listContacts } from '@/lib/send/contacts';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +25,7 @@ type Props = { params: Promise<{ locale: string; zs?: string[] }>; searchParams:
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { locale, zs = [] } = await props.params;
   const t = await getTranslations({ locale, namespace: 'send' });
-  const key = zs[0] === 'spaces' ? 'nav.spaces' : zs[0] === 'new' ? 'nav.new' : zs[0] === 'analytics' ? 'nav.analytics' : 'nav.documents';
+  const key = zs[0] === 'spaces' ? 'nav.spaces' : zs[0] === 'contacts' ? 'nav.contacts' : zs[0] === 'new' ? 'nav.new' : zs[0] === 'analytics' ? 'nav.analytics' : 'nav.documents';
   return { title: `${t(key)} · Send` };
 }
 
@@ -40,7 +42,7 @@ async function orNotFound<T>(fn: () => Promise<T>): Promise<T> {
 /**
  * Send en una sola ruta (presupuesto de rutas): /app/send (?q), /app/send/new,
  * /app/send/documents/<id> (?tab), /app/send/spaces (?q), /app/send/spaces/<id> y
- * /app/send/analytics y /app/send/settings.
+ * /app/send/contacts (?q), /app/send/contacts/<email>, /app/send/analytics y /app/send/settings.
  */
 export default async function SendPage(props: Props) {
   const { locale, zs = [] } = await props.params;
@@ -62,7 +64,7 @@ export default async function SendPage(props: Props) {
       const versions = await listVersions(d.id);
       return (
         <DocumentDetail
-          document={{ id: d.id, title: d.title, sharing: d.sharing, canEdit: canEditDocument(actor, d), currentVersionId: d.current_version_id }}
+          document={{ id: d.id, title: d.title, sharing: d.sharing, notes: d.notes ?? '', canEdit: canEditDocument(actor, d), currentVersionId: d.current_version_id }}
           versions={versions.map((v) => versionDto(v, d.current_version_id))}
           links={await listLinks(actor, { documentId: d.id })}
           templates={await templates()}
@@ -86,6 +88,18 @@ export default async function SendPage(props: Props) {
           admin={actor.admin}
         />
       );
+    }
+    case 'contacts': {
+      if (!id) return <SendContactsList items={await listContacts(actor, { q: sp.q ?? '' })} q={sp.q ?? ''} />;
+      let email = '';
+      try {
+        email = decodeURIComponent(id);
+      } catch {
+        notFound();
+      }
+      const contact = await getContact(actor, email);
+      if (!contact) notFound();
+      return <SendContactPage contact={contact} />;
     }
     case 'analytics':
       if (id) notFound();

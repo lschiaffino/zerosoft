@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { deleteTemplate, templateSchema, updateTemplate } from '@/lib/hiring/comms';
+import { deleteTemplate, templatePatchSchema, updateTemplate } from '@/lib/hiring/comms';
 import { hFail, hiringActor, hJson, readJson } from '@/lib/hiring/http';
 import { HiringError } from '@/lib/hiring/types';
 
@@ -12,7 +12,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   const a = await hiringActor();
   if ('res' in a) return a.res;
   try {
-    const parsed = templateSchema.omit({ kind: true }).partial().safeParse(await readJson(req));
+    const parsed = templatePatchSchema.safeParse(await readJson(req));
     if (!parsed.success) throw new HiringError('invalid_input');
     return hJson({ template: await updateTemplate(a.actor, (await params).id, parsed.data) });
   } catch (err) {

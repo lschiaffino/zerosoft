@@ -33,6 +33,9 @@ export function customBulkFields(
         return { ...base, type: 'number' };
       case 'date':
         return { ...base, type: 'date' };
+      case 'datetime':
+        // Fecha y hora: en la hora local de quien edita, guardada como instante en UTC.
+        return { ...base, type: 'datetime' };
       default:
         return { ...base, type: 'text' };
     }

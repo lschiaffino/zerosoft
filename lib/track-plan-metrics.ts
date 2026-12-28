@@ -110,7 +110,7 @@ export async function loadPlanProgressSeries(
   const db = getDb();
   const rows = (await db
     .prepare(
-      `SELECT i.id, i.estimate, i.created_at, s.category FROM track_issues i
+      `SELECT i.id, i.estimate, i.created_at, s.category FROM track_issues_live i
        LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.plan_id = ? AND i.triage = 0 AND i.archived_at IS NULL LIMIT 2000`,
     )
@@ -126,7 +126,7 @@ export async function loadPlanProgressSeries(
   const statuses = (await db
     .prepare(
       `SELECT DISTINCT s.name, s.category FROM track_statuses s
-       WHERE s.project_id IN (SELECT project_id FROM track_issues WHERE plan_id = ?)`,
+       WHERE s.project_id IN (SELECT project_id FROM track_issues_live WHERE plan_id = ?)`,
     )
     .all(plan.id)) as Array<{ name: string; category: StatusCategory }>;
   const byName = new Map(statuses.map((s) => [s.name, s.category]));

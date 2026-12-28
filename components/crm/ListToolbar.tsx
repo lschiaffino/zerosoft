@@ -10,6 +10,7 @@ export interface ToolbarSelect {
   options: Array<{ value: string; label: string }>;
   /** Valor actual ('' = todos). */
   value: string;
+  testId?: string;
 }
 
 interface ListToolbarProps {
@@ -72,6 +73,7 @@ export default function ListToolbar({ searchLabel, q, selects, query }: ListTool
           aria-label={s.label}
           value={s.value}
           onChange={(e) => go({ [s.param]: e.target.value })}
+          data-testid={s.testId}
         >
           {s.options.map((o) => (
             <option key={o.value} value={o.value}>

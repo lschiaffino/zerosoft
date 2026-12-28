@@ -139,12 +139,18 @@ export async function auditView(page: Page, opts: { tap?: boolean } = {}): Promi
         if (r.width >= vw * 0.9 && r.height >= vh * 0.5 && !(el.textContent ?? '').trim()) continue;
         // Escondido arriba hasta recibir foco (el "saltar al contenido"; a veces el foco cae ahí al cerrar un overlay).
         if ((r.bottom <= 0 && window.scrollY === 0) || el.classList.contains('skip-link')) continue;
-        // Tapado por un overlay (una hoja de acciones encima de la tabla): no se puede tocar, no compite.
+        // Tapado por un overlay (una hoja de acciones encima de la tabla, o la barra de selección masiva fija
+        // abajo, para lo que queda debajo de ella): no se puede tocar, no compite.
         const cx = r.left + r.width / 2;
         const cy = r.top + r.height / 2;
         if (cx >= 0 && cx <= vw && cy >= 0 && cy <= vh) {
           const hit = document.elementFromPoint(cx, cy);
-          if (hit && !target.contains(hit) && !hit.contains(target) && hit.closest('[role="menu"], [role="dialog"], .dash-add-menu, .record-more-menu, .book-meeting-menu')) continue;
+          if (hit && !target.contains(hit) && !hit.contains(target)) {
+            if (hit.closest('[role="menu"], [role="dialog"], .dash-add-menu, .record-more-menu, .book-meeting-menu')) continue;
+            if (hit.closest('.bulk-bar') && !target.closest('.bulk-bar')) continue;
+            // Debajo de la banda fija de arriba (la página scrolleó y quedó tapado): no se toca ahí.
+            if (hit.closest('.app-band') && !target.closest('.app-band')) continue;
+          }
         }
         const field = el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || (isInput && !['checkbox', 'radio', 'range', 'color', 'submit', 'button', 'reset', 'image'].includes(type));
         targets.push({ el, t: target, r, field });
@@ -162,8 +168,15 @@ export async function auditView(page: Page, opts: { tap?: boolean } = {}): Promi
           continue;
         }
         if (r.height >= 39.5 && r.width >= 39.5) continue;
-        // La pestaña flotante de feedback se corre al hacer scroll: no cuenta como vecina del contenido.
-        const crowd = targets.find((o) => o !== x && !o.t.contains(x.t) && !x.t.contains(o.t) && !o.el.closest('.fl-root') && near(r, o.r));
+        // La pestaña flotante de feedback se corre al hacer scroll: no cuenta como vecina del contenido,
+        // ni el contenido como vecino suyo (vive en el margen de 16px; con el puntero grueso mide 40×40).
+        if (x.el.closest('.fl-root')) continue;
+        // La banda fija de arriba tampoco: el contenido pasa por debajo al scrollear y quedar pegado
+        // a ella depende de dónde quedó el scroll, no del diseño.
+        const inBand = !!x.el.closest('.app-band');
+        const crowd = targets.find(
+          (o) => o !== x && !o.t.contains(x.t) && !x.t.contains(o.t) && !o.el.closest('.fl-root') && !!o.el.closest('.app-band') === inBand && near(r, o.r),
+        );
         if (crowd) issues.push({ kind: 'tap', what: describe(x.el), detail: `${Math.round(r.width)}x${Math.round(r.height)} junto a ${describe(crowd.el).slice(0, 40)}` });
       }
     }

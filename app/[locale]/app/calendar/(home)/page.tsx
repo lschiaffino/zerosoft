@@ -9,6 +9,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import EventTypesView, { NewEventTypeButton } from '@/components/calendar/EventTypesView';
 import { publicOrigin, toListItems } from '@/components/calendar/event-type-items';
 import { parseDbUtc } from '@/lib/utils';
+import { bookingMinutes } from '@/lib/calendar-durations';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,7 +68,7 @@ export default async function CalendarLandingPage(props: { params: Promise<{ loc
                 </span>
                 <span className="cal-bk-event">
                   <span>{b.event_type_title}</span>
-                  <span className="cal-muted">{t('editor.minutes', { n: b.event_type_duration_min })}</span>
+                  <span className="cal-muted">{t('editor.minutes', { n: bookingMinutes(b) })}</span>
                 </span>
               </li>
             ))}

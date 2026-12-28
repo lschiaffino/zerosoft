@@ -200,6 +200,16 @@
       "a": "Quais agentes estão esperando por mim?",
       "b": "Quais pull requests têm checks falhando?",
       "c": "O que está em deploy agora?"
+    },
+    "crew": {
+      "a": "Quais tarefas ainda estão rodando?",
+      "b": "Quais tarefas falharam e por quê?",
+      "c": "Quais tarefas terminadas ainda não têm pull request?"
+    },
+    "relay": {
+      "a": "De quais números posso enviar?",
+      "b": "Como envio um WhatsApp pela API?",
+      "c": "Quais webhooks este workspace tem?"
     }
   },
   "page": {
@@ -323,6 +333,7 @@
     "proposeOk": "Pronto para confirmar: {summary}",
     "proposeFailed": "Não foi possível preparar a mudança",
     "names": {
+      "find_features": "as funções do zerosoft",
       "search_workspace": "a busca do workspace",
       "list_members": "a lista de membros",
       "list_webhooks": "os webhooks",
@@ -396,6 +407,7 @@
     "ok": "Verificou {tool}",
     "attention": "Verificando o que espera no {app}",
     "readChats": "Lendo suas conversas do {app}",
+    "searchMessages": "Buscando nas suas mensagens do {app}",
     "waitingPermission": "Esperando sua permissão para ler o {app}",
     "inboxActions": "Preparando mudanças no Inbox",
     "featureRecorded": "Registrou um pedido para a equipe: {title}",

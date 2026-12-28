@@ -44,16 +44,26 @@ async function openAssociations(page: Page, width: number) {
 }
 
 /**
- * Elige un label y espera a que el servidor lo guarde. Si la página todavía no
- * hidrató (en `next dev` compila al primer pedido), el cambio no llega: se
- * reintenta pasando por otra opción para que el select vuelva a cambiar.
+ * Marca exactamente `values` en el panel de etiquetas del botón (varias por
+ * vínculo, como HubSpot) y espera a que el servidor lo guarde. Si la página
+ * todavía no hidrató (en `next dev` compila al primer pedido), el clic no abre
+ * el panel: se reintenta. Cierra con Esc.
  */
-async function pickLabel(select: Locator, value: string, other: string, saved: () => Promise<string | undefined>) {
+async function pickLabels(page: Page, button: Locator, values: string[], saved: () => Promise<string[] | undefined>) {
   await expect(async () => {
-    if ((await select.inputValue()) === value) await select.selectOption(other);
-    await select.selectOption(value);
-    await expect.poll(saved, { timeout: 5_000 }).toBe(value);
+    if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+    const pop = page.getByTestId('assoc-labels-pop');
+    await expect(pop).toBeVisible({ timeout: 3_000 });
+    for (const box of await pop.getByTestId('assoc-label-option').all()) {
+      const want = values.includes((await box.getAttribute('data-value')) ?? '');
+      if ((await box.isChecked()) === want) continue;
+      await box.setChecked(want);
+      await expect(box).toBeEnabled();
+    }
+    await expect.poll(async () => ((await saved()) ?? []).slice().sort(), { timeout: 5_000 }).toEqual(values.slice().sort());
   }).toPass({ timeout: 60_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('assoc-labels-pop')).toHaveCount(0);
 }
 
 interface Seed {
@@ -155,15 +165,16 @@ test('la ficha pone labels propios en contacto ↔ empresa y deal ↔ contacto (
       await page.goto(`/en/app/crm/contacts/${s.ids.contact}`, { waitUntil: 'networkidle' });
       await openAssociations(page, width);
       const companies = card(page, 'contact.companies');
-      const companySelect = companies.getByRole('combobox', { name: `Label ${s.companyName}` });
-      const value = width === 1280 ? `custom:${s.labels.billing.id}` : 'decision_maker';
-      await pickLabel(companySelect, value, 'employee', async () => {
-        const a = await ok<{ companies: Array<{ id: string; label: string }> }>(
+      const companyLabels = companies.getByRole('button', { name: `Label ${s.companyName}` });
+      // A 1280 dos etiquetas en el mismo vínculo (una propia y una de fábrica); a 390 solo una de fábrica.
+      const values = width === 1280 ? [`custom:${s.labels.billing.id}`, 'decision_maker'] : ['decision_maker'];
+      await pickLabels(page, companyLabels, values, async () => {
+        const a = await ok<{ companies: Array<{ id: string; labels?: string[] }> }>(
           request.get(`/api/crm/associations?type=contact&id=${s.ids.contact}`),
         );
-        return a.companies.find((c) => c.id === s.ids.company)?.label;
+        return a.companies.find((c) => c.id === s.ids.company)?.labels;
       });
-      await expect(companySelect).toHaveValue(value);
+      await expect(companyLabels).toHaveAttribute('data-labels', new RegExp(values.map((v) => `(?=.*${v})`).join('')));
       expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
       await companies.scrollIntoViewIfNeeded();
       await shot(page, info, `d3-contact-${width}`);
@@ -172,13 +183,13 @@ test('la ficha pone labels propios en contacto ↔ empresa y deal ↔ contacto (
       await page.goto(`/en/app/crm/deals/${s.ids.deal}`, { waitUntil: 'networkidle' });
       await openAssociations(page, width);
       const contacts = card(page, 'deal.contacts');
-      const contactSelect = contacts.getByRole('combobox', { name: `Label ${s.contactName}` });
-      const dealValue = width === 1280 ? `custom:${s.labels.decider.id}` : '';
-      await pickLabel(contactSelect, dealValue, dealValue ? '' : `custom:${s.labels.decider.id}`, async () => {
-        const a = await ok<{ contacts: Array<{ id: string; label: string }> }>(
+      const contactLabels = contacts.getByRole('button', { name: `Label ${s.contactName}` });
+      const dealValues = width === 1280 ? [`custom:${s.labels.decider.id}`] : [];
+      await pickLabels(page, contactLabels, dealValues, async () => {
+        const a = await ok<{ contacts: Array<{ id: string; labels?: string[] }> }>(
           request.get(`/api/crm/associations?type=deal&id=${s.ids.deal}`),
         );
-        return a.contacts.find((c) => c.id === s.ids.contact)?.label;
+        return a.contacts.find((c) => c.id === s.ids.contact)?.labels;
       });
       expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
       const box = (await contacts.boundingBox())!;
@@ -224,7 +235,7 @@ test('labels en los cinco aspectos, claro a 1280 y oscuro a 390', async ({ brows
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await openAssociations(page, width);
         const contacts = card(page, 'deal.contacts');
-        await expect(contacts.getByRole('combobox', { name: `Label ${s.contactName}` })).toHaveValue(`custom:${s.labels.decider.id}`);
+        await expect(contacts.getByRole('button', { name: `Label ${s.contactName}` })).toHaveAttribute('data-labels', `custom:${s.labels.decider.id}`);
         expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
         await contacts.scrollIntoViewIfNeeded();
         await shot(page, info, `d3-looks-deal-${look}-${theme}-${width}`);

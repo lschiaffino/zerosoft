@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Zapier',
   alsoCompared: ['n8n'],
-  lastReviewed: '2026-11-29',
+  lastReviewed: '2026-12-11',
   areas: [
     { id: 'editing', label: { en: 'Editing and data model', es: 'Edición y modelo de datos', pt: 'Edição e modelo de dados' } },
     { id: 'collaboration', label: { en: 'Collaboration', es: 'Colaboración', pt: 'Colaboração' } },
@@ -360,7 +360,8 @@ const parity: ProductParity = {
       id: 'sso',
       area: 'admin',
       label: { en: 'SSO and SAML', es: 'SSO y SAML', pt: 'SSO e SAML' },
-      status: 'missing',
+      detail: { en: 'SAML 2.0 SSO for the workspace (Okta, Entra or another SAML 2.0 identity provider) with an Enterprise license: domains proved by DNS, sign-in from the work email, JIT members and optional required SSO with owner emergency access; not yet tried against a live Okta or Entra tenant', es: 'SSO SAML 2.0 del workspace (Okta, Entra u otro proveedor SAML 2.0) con licencia Enterprise: dominios probados por DNS, entrar desde el email de trabajo, altas JIT y SSO exigible con acceso de emergencia del owner; todavía sin probar contra un tenant real de Okta o Entra', pt: 'SSO SAML 2.0 do workspace (Okta, Entra ou outro provedor SAML 2.0) com licença Enterprise: domínios comprovados por DNS, entrada pelo e-mail de trabalho, membros no primeiro login e SSO obrigatório com acesso de emergência do owner; ainda não testado em um tenant real de Okta ou Entra' },
+      status: 'partial',
       competitorHas: true,
     },
     {
@@ -555,7 +556,7 @@ const parity: ProductParity = {
       id: 'step-test',
       area: 'ux',
       label: { en: 'Test a step with sample data', es: 'Probar un paso con datos de ejemplo', pt: 'Testar uma etapa com dados de exemplo' },
-      detail: { en: 'Pinned data per node and a test run with sample JSON', es: 'Datos fijados por nodo y prueba del flow con JSON de muestra', pt: 'Dados fixados por nó e teste do flow com JSON de exemplo' },
+      detail: { en: 'Pinned data per node and a test run with sample JSON, or a dry run where actions only show what they would do', es: 'Datos fijados por nodo y prueba del flow con JSON de muestra, o en seco: las acciones solo muestran qué harían', pt: 'Dados fixados por nó e teste do flow com JSON de exemplo, ou a seco: as ações só mostram o que fariam' },
       status: 'have',
       competitorHas: true,
       weight: 2,

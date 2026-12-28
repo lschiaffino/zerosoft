@@ -1,6 +1,7 @@
 'use server';
 
-import { getCurrentUser } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
+import { leadChangeBlock } from '@/lib/crm-object-rules';
 import { canSeeEntity, canSeeOwner, sessionScope } from '@/lib/crm-visibility';
 import { getLead, updateLead } from '@/lib/crm-leads';
 import { CrmRefError } from '@/lib/crm-refs';
@@ -16,6 +17,8 @@ async function setRef(leadId: string, kind: 'contact' | 'company', id: string | 
   const lead = await getLead(user.id, leadId);
   if (!lead || !canSeeOwner(scope, lead.owner_id, user.id)) throw new Error('not_found');
   if (id && !(await canSeeEntity(user.id, kind, id, scope))) throw new Error('not_found');
+  // "Limitar quién edita leads en estas etapas".
+  if (!isWorkspaceAdmin(user) && (await leadChangeBlock(user.id, lead.stage_id, null, realUserId(user)))) return { error: 'lead_stage_locked' };
   try {
     await updateLead(user.id, leadId, kind === 'contact' ? { contactId: id } : { companyId: id });
   } catch (e) {

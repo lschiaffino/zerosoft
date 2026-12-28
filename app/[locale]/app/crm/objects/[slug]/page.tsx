@@ -1,10 +1,15 @@
 import { getTranslations } from 'next-intl/server';
+import { canExportCrm } from '@/lib/crm-export-access';
+import ExportViewButton from '@/components/crm/ExportViewButton';
+import { getUserTimeZone } from '@/lib/user-tz';
 import { midSentence } from '@/lib/crm-object-text';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
-import { getObjectBySlug, listRecords, objectEntity } from '@/lib/crm-objects';
+import { getObjectBySlug, listObjects, listRecords, objectEntity } from '@/lib/crm-objects';
+import { objectAssocKey, type AssocFilterKind } from '@/lib/crm-filter-model';
+import { assocLabelOptions, listAssociationLabels, objectLabelPair } from '@/lib/crm-assoc-labels';
 import { parseCustom, parseFilterRules } from '@/lib/crm';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { fieldOptions } from '@/lib/crm-custom-fields';
@@ -17,17 +22,21 @@ import CrmPager from '@/components/crm/CrmPager';
 import FilterBuilder, { type FilterBuilderField } from '@/components/crm/FilterBuilder';
 import ListToolbar from '@/components/crm/ListToolbar';
 import ObjectRecordCreate from '@/components/crm/ObjectRecordCreate';
+import { ObjectPreviewHost, ObjectRecordNameCell } from '@/components/crm/ObjectRecordsPreview';
 import CustomFieldsPanel from '@/components/crm/CustomFieldsPanel';
 import DangerDelete from '@/components/crm/DangerDelete';
 import { ObjectDefinitionForm, ObjectImport } from '@/components/crm/ObjectSettings';
 import { customBuilderFields, customCells, customFilterTypes } from '@/components/crm/customFieldViews';
 import { listCustomFields } from '@/lib/crm';
+import { customFieldUsage, listArchivedProperties } from '@/lib/crm-property-archive';
 
 export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 25;
 const SORTS = ['newest', 'oldest', 'name', 'name_desc'] as const;
 type Sort = (typeof SORTS)[number];
+/** Objetos de fábrica por cuyos registros asociados se filtra un registro. */
+const ASSOC_KINDS: readonly AssocFilterKind[] = ['contact', 'company', 'deal', 'lead', 'ticket'];
 /** Columnas de propiedades que se muestran en la tabla (el resto, en la ficha). */
 const MAX_COLUMNS = 4;
 
@@ -37,7 +46,8 @@ function one(v: string | string[] | undefined): string | undefined {
 
 /**
  * Lista de registros de un objeto propio: búsqueda, owner, orden, filtro
- * avanzado por propiedades y paginación. Con ?settings=1 (admins) muestra la
+ * avanzado por propiedades y paginación. Un clic en el nombre abre la vista
+ * previa lateral (ObjectRecordsPreview.tsx). Con ?settings=1 (admins) muestra la
  * definición del objeto, sus propiedades, el import CSV y el borrado.
  */
 export default async function ObjectRecordsPage(props: {
@@ -62,11 +72,16 @@ export default async function ObjectRecordsPage(props: {
   const rawFilters = one(sp.filters) ?? '';
   const settingsOpen = admin && one(sp.settings) === '1';
 
-  const [access, owners, scope] = await Promise.all([
+  const [access, owners, scope, allObjects, labelRows] = await Promise.all([
     fieldAccessFor(sessionFieldViewer(user), entity),
     ownerOptions(user),
     sessionScope(user),
+    listObjects(user.id),
+    listAssociationLabels(user.id),
   ]);
+  // Las etiquetas de asociación: las de este objeto en todos sus vínculos y, con registros de otro objeto, también las de ese.
+  const labelsOf = (objectId: string) => assocLabelOptions(objectLabelPair(objectId), labelRows, () => '');
+  const ownLabels = labelsOf(object.id);
   const defs = access.visible;
   const customTypes = customFilterTypes(defs);
   const rules = parseFilterRules(rawFilters).filter((r) => !r.f.startsWith('custom:') || r.f.slice(7) in customTypes);
@@ -86,13 +101,37 @@ export default async function ObjectRecordsPage(props: {
   );
   const hasFilters = !!(q || owner || rules.length);
 
-  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])) };
+  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])), timeZone: await getUserTimeZone() };
   const columns = defs.slice(0, MAX_COLUMNS);
   const builderFields: FilterBuilderField[] = [
     { key: 'name', label: primaryLabel, type: 'text' },
     { key: 'owner', label: t('objects.owner'), type: 'select', options: owners },
     { key: 'created', label: t('objects.created'), type: 'date' },
     ...customBuilderFields(defs, { yes: t('common.yes'), no: t('common.no') }, owners),
+    // Por sus asociados, como en HubSpot: nombre, owner y cantidad de contactos, empresas, deals, leads y tickets,
+    // y nombre y cantidad de los registros de cada objeto propio (lib/crm.ts recordAssocFilterFields).
+    ...ASSOC_KINDS.flatMap((kind): FilterBuilderField[] => {
+      const prefix = t(`filters.assoc.${kind}`);
+      return [
+        ...(ownLabels.length
+          ? [{ key: `assoc.${kind}.label`, label: `${prefix}: ${t('filters.assocLabel')}`, type: 'select' as const, options: ownLabels }]
+          : []),
+        { key: `assoc.${kind}.name`, label: `${prefix}: ${t('filters.field.name')}`, type: 'text' },
+        { key: `assoc.${kind}.owner`, label: `${prefix}: ${t('filters.field.owner')}`, type: 'select', options: owners },
+        { key: `assoc.${kind}.count`, label: t(`filters.assocCount.${kind}`), type: 'number' },
+      ];
+    }),
+    ...allObjects.flatMap((o): FilterBuilderField[] => {
+      const values = { name: o.singular, plural: o.plural };
+      const labels = o.id === object.id ? ownLabels : [...ownLabels, ...labelsOf(o.id)];
+      return [
+        ...(labels.length
+          ? [{ key: objectAssocKey(o.id, 'label'), label: `${t('filters.assocObject', values)}: ${t('filters.assocLabel')}`, type: 'select' as const, options: labels }]
+          : []),
+        { key: objectAssocKey(o.id, 'name'), label: `${t('filters.assocObject', values)}: ${o.primary_label || t('filters.field.name')}`, type: 'text' },
+        { key: objectAssocKey(o.id, 'count'), label: t('filters.assocCountObject', values), type: 'number' },
+      ];
+    }),
   ];
   const createFields = defs
     .filter((d) => d.access === 'edit')
@@ -119,6 +158,11 @@ export default async function ObjectRecordsPage(props: {
   let settings: React.ReactNode = null;
   if (settingsOpen) {
     const allFields = await listCustomFields(user.id, entity);
+    // Ajustes del objeto: solo admins (settingsOpen), que ven el uso y el archivo de propiedades.
+    const [fieldUsage, archivedFields] = await Promise.all([
+      customFieldUsage(user.id, allFields),
+      listArchivedProperties(user.id).then((rows) => rows.filter((r) => r.entity === entity)),
+    ]);
     settings = (
       <div role="region" className="obj-settings" aria-label={t('objects.settingsTitle', { plural: object.plural })} data-testid="object-settings">
         <FormSection title={t('objects.settingsTitle', { plural: object.plural })} description={object.description || undefined}>
@@ -133,7 +177,13 @@ export default async function ObjectRecordsPage(props: {
           />
         </FormSection>
         <FormSection title={t('objects.propertiesTitle')} description={t('objects.propertiesDesc', { singular: object.singular })}>
-          <CustomFieldsPanel initialFields={allFields} entities={[{ value: entity, label: object.plural }]} />
+          <CustomFieldsPanel
+            initialFields={allFields}
+            entities={[{ value: entity, label: object.plural }]}
+            canArchive={admin}
+            usage={fieldUsage}
+            archived={archivedFields}
+          />
         </FormSection>
         <FormSection title={t('objects.import.title')}>
           <ObjectImport
@@ -183,30 +233,33 @@ export default async function ObjectRecordsPage(props: {
 
       {settings}
 
-      <ListToolbar
-        searchLabel={t('objects.search', { plural: midSentence(object.plural, locale) })}
-        q={q}
-        query={query}
-        selects={[
-          {
-            param: 'owner',
-            label: t('objects.owner'),
-            value: owner,
-            options: [{ value: '', label: t('objects.allOwners') }, ...owners],
-          },
-          {
-            param: 'sort',
-            label: t('common.sortBy'),
-            value: sort === 'newest' ? '' : sort,
-            options: [
-              { value: '', label: t('objects.sortNewest') },
-              { value: 'oldest', label: t('objects.sortOldest') },
-              { value: 'name', label: t('objects.sortName') },
-              { value: 'name_desc', label: t('objects.sortNameDesc') },
-            ],
-          },
-        ]}
-      />
+      <div className="leads-bar crm-objects-bar">
+        <ListToolbar
+          searchLabel={t('objects.search', { plural: midSentence(object.plural, locale) })}
+          q={q}
+          query={query}
+          selects={[
+            {
+              param: 'owner',
+              label: t('objects.owner'),
+              value: owner,
+              options: [{ value: '', label: t('objects.allOwners') }, ...owners],
+            },
+            {
+              param: 'sort',
+              label: t('common.sortBy'),
+              value: sort === 'newest' ? '' : sort,
+              options: [
+                { value: '', label: t('objects.sortNewest') },
+                { value: 'oldest', label: t('objects.sortOldest') },
+                { value: 'name', label: t('objects.sortName') },
+                { value: 'name_desc', label: t('objects.sortNameDesc') },
+              ],
+            },
+          ]}
+        />
+        {canExportCrm(user) && <ExportViewButton entity={`obj:${object.id}`} />}
+      </div>
       <FilterBuilder fields={builderFields} initial={rules} baseQuery={query} />
 
       {rows.length === 0 ? (
@@ -224,7 +277,12 @@ export default async function ObjectRecordsPage(props: {
           />
         )
       ) : (
-        <>
+        <ObjectPreviewHost
+          ids={rows.map((r) => r.id)}
+          object={{ id: object.id, slug: object.slug, singular: object.singular, primaryLabel: object.primary_label }}
+          locale={locale}
+          owners={owners}
+        >
           <div className="table-wrap table-stack">
             <table className="table crm-table" data-testid="object-records">
               <caption className="sr-only">{object.plural}</caption>
@@ -249,11 +307,7 @@ export default async function ObjectRecordsPage(props: {
                   const cells = customCells(columns, parseCustom(r.custom), cellCtx);
                   return (
                     <tr key={r.id}>
-                      <td>
-                        <Link href={`${base}/${r.id}`} className="cell-name">
-                          {r.name}
-                        </Link>
-                      </td>
+                      <ObjectRecordNameCell id={r.id} href={`${base}/${r.id}`} name={r.name} />
                       {columns.map((c) => {
                         const cell = cells[`custom:${c.name}`];
                         return (
@@ -281,7 +335,7 @@ export default async function ObjectRecordsPage(props: {
             </table>
           </div>
           <CrmPager pathname={base} query={query} page={Math.min(page, pages)} pages={pages} total={total} locale={locale} />
-        </>
+        </ObjectPreviewHost>
       )}
     </div>
   );

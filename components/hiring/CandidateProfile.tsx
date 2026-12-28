@@ -241,7 +241,7 @@ export default function CandidateProfile({
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [schedule, setSchedule] = useState({ durationMin: 45, sendEmail: true });
   const [offerOpen, setOfferOpen] = useState(false);
-  const [offerDraft, setOfferDraft] = useState({ title: app.job.title, salary: '', currency: 'USD', startDate: '' });
+  const [offerDraft, setOfferDraft] = useState({ title: app.job.title, salary: '', currency: 'USD', startDate: '', expiresAt: '' });
   const [offerLink, setOfferLink] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -376,6 +376,21 @@ export default function CandidateProfile({
                   {t('profile.note')}
                 </label>
                 <textarea id="hr-note" className="textarea" rows={2} placeholder={t('profile.notePlaceholder')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={10000} />
+                {app.mentionable.length > 0 && (
+                  <div className="hr-mention-row" role="group" aria-label={t('profile.mentionLabel')} data-testid="hr-mention-row">
+                    {app.mentionable.map((p) => (
+                      <button
+                        key={p.userId}
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        data-testid="hr-mention-btn"
+                        onClick={() => setNote((n) => `${n}${n && !/\s$/.test(n) ? ' ' : ''}@${p.name} `)}
+                      >
+                        @{p.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="hr-actions-row">
                   <button type="submit" className="btn btn-secondary btn-sm" disabled={!note.trim() || busy}>
                     {t('profile.addNote')}
@@ -578,6 +593,11 @@ export default function CandidateProfile({
                           {t(`offers.status.${o.status}`)}
                         </span>
                       </div>
+                      {o.expiresAt && (
+                        <p className="ui-help" data-testid="hr-offer-expiry" data-expired={o.expired ? 'true' : 'false'}>
+                          {o.expired ? `${t('offers.expired')} · ${o.expiresAt}` : t('offers.validUntil', { date: o.expiresAt })}
+                        </p>
+                      )}
                       <pre className="hr-letter">{o.body}</pre>
                       {o.status === 'accepted' && <p className="ui-help">{t('offers.signed', { name: o.signedName ?? '', date: date(o.respondedAt), ip: o.signedIp ?? '' })}</p>}
                       {o.status === 'declined' && o.declineReason && <p className="ui-help">{o.declineReason}</p>}
@@ -1025,7 +1045,7 @@ export default function CandidateProfile({
             const done = await act(
               `/api/hiring/applications/${app.id}/offers`,
               'POST',
-              { title: offerDraft.title, salary: offerDraft.salary ? Math.round(Number(offerDraft.salary)) : null, currency: offerDraft.currency, startDate: offerDraft.startDate || null },
+              { title: offerDraft.title, salary: offerDraft.salary ? Math.round(Number(offerDraft.salary)) : null, currency: offerDraft.currency, startDate: offerDraft.startDate || null, expiresAt: offerDraft.expiresAt || null },
               t('offers.created'),
             );
             if (done) {
@@ -1053,6 +1073,11 @@ export default function CandidateProfile({
             <label className="ui-field">
               <span className="label">{t('offers.startDate')}</span>
               <input className="input" type="date" value={offerDraft.startDate} onChange={(e) => setOfferDraft({ ...offerDraft, startDate: e.target.value })} />
+            </label>
+            <label className="ui-field">
+              <span className="label">{t('offers.expiresAt')}</span>
+              <input className="input" type="date" data-testid="hr-offer-expires" value={offerDraft.expiresAt} onChange={(e) => setOfferDraft({ ...offerDraft, expiresAt: e.target.value })} />
+              <span className="ui-help">{t('offers.expiresHelp')}</span>
             </label>
             <p className="ui-help">{t('offers.help')}</p>
           </div>

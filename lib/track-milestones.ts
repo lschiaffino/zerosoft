@@ -22,8 +22,8 @@ export async function listMilestones(projectId: string): Promise<TrackMilestoneW
   return (await getDb()
     .prepare(
       `SELECT m.*,
-         (SELECT COUNT(*) FROM track_issues i WHERE i.milestone_id = m.id AND i.triage = 0) AS total,
-         (SELECT COUNT(*) FROM track_issues i JOIN track_statuses s ON s.id = i.status_id
+         (SELECT COUNT(*) FROM track_issues_live i WHERE i.milestone_id = m.id AND i.triage = 0) AS total,
+         (SELECT COUNT(*) FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id
             WHERE i.milestone_id = m.id AND i.triage = 0 AND s.category IN ('done', 'cancelled')) AS done
        FROM track_milestones m
        WHERE m.project_id = ?

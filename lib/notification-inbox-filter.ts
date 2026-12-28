@@ -15,9 +15,13 @@ const KIND_OF_TYPE: Record<string, InboxKind> = {
   issue_update: 'update',
   subtask: 'update',
   relation: 'update',
+  // Un issue entró a una vista que la persona sigue (lib/track-view-subscriptions).
+  track_view: 'update',
   comment: 'comment',
   track_reminder: 'reminder',
   project_update: 'project',
+  // El resumen de updates (Pulse): de projects e iniciativas.
+  track_pulse: 'project',
 };
 
 export function inboxKind(type: string): InboxKind {
@@ -170,18 +174,26 @@ export type InboxReason =
   | 'updated'
   | 'subissue'
   | 'relation'
+  | 'unblocked'
+  | 'blocked'
   | 'reminder'
+  | 'due_soon'
+  | 'overdue'
   | 'triage'
   | 'sla_risk'
   | 'sla_breach'
   | 'agent'
   | 'project'
   | 'approval'
+  | 'pulse'
+  | 'view'
   | 'other';
 
 /** Tipos que siempre son Priority, de cualquier app. */
 const PRIORITY_TYPES = new Set([
   'mention',
+  // Pide algo a la persona: confirmar su cuenta de Slack para que vuelvan los DMs de Track.
+  'track_slack_dm',
   'assigned',
   'track_reminder',
   'talk_mention',
@@ -221,7 +233,8 @@ export function inboxReason(n: ReasonInput): InboxReason {
     case 'comment':
       return 'commented';
     case 'status_change':
-      return 'status';
+      // Se cerró o se quitó lo que lo bloqueaba, o alguien lo marcó como bloqueado (lib/track-unblocked.ts).
+      return kind === 'unblocked' ? 'unblocked' : kind === 'blocked' ? 'blocked' : 'status';
     case 'issue_update':
       return changesOf(n.meta).includes('priority') ? 'priority' : 'updated';
     case 'subtask':
@@ -229,9 +242,16 @@ export function inboxReason(n: ReasonInput): InboxReason {
     case 'relation':
       return 'relation';
     case 'track_reminder':
+      // Avisos de vencimiento (lib/track-due-notices.ts).
+      if (kind === 'overdue') return 'overdue';
+      if (kind === 'due_tomorrow' || kind === 'due_today') return 'due_soon';
       return 'reminder';
     case 'project_update':
       return 'project';
+    case 'track_view':
+      return 'view';
+    case 'track_pulse':
+      return 'pulse';
     default:
       return n.source_type === 'track_plan' ? 'project' : 'other';
   }
@@ -240,7 +260,7 @@ export function inboxReason(n: ReasonInput): InboxReason {
 export function inboxTab(n: ReasonInput): InboxTab {
   if (PRIORITY_TYPES.has(n.type)) return 'priority';
   const reason = inboxReason(n);
-  return reason === 'triage' || reason === 'sla_risk' || reason === 'sla_breach' || reason === 'status' || reason === 'priority' || reason === 'approval'
+  return reason === 'triage' || reason === 'sla_risk' || reason === 'sla_breach' || reason === 'status' || reason === 'unblocked' || reason === 'blocked' || reason === 'priority' || reason === 'approval'
     ? 'priority'
     : 'other';
 }

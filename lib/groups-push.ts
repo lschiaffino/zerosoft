@@ -169,6 +169,11 @@ export async function notifyPerson(ws: string, personId: string, n: Notification
     const { workspaceRole } = await import('./api-auth');
     const viewer = await groupsViewer(ws, personId, await workspaceRole(ws, personId));
     const clean = (t: string) => (viewer.mask ? maskPhoneText(t) : t);
+    // Un chat que la persona bloqueó: el aviso no dice quién ni qué (como WhatsApp con "Bloquear chat", lib/chat-lock.ts).
+    if (n.chatId) {
+      const { isChatLocked, LOCKED_PUSH } = await import('./chat-lock');
+      if (await isChatLocked('lines', personId, n.chatId)) n = { ...n, title: LOCKED_PUSH.title, body: LOCKED_PUSH.body };
+    }
     await db
       .prepare('INSERT INTO groups_notifications (id, user_id, person_id, chat_id, title, body, url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(
@@ -260,6 +265,15 @@ export async function takePending(ws: string, personId: string, limit = 5): Prom
     if (r.chat_id && r.url.startsWith('/app/lines/')) {
       const { personCanSeeChat } = await import('./groups-access');
       if (!(await personCanSeeChat(ws, personId, r.chat_id).catch(() => false))) {
+        await db.prepare('DELETE FROM groups_notifications WHERE id = ?').run(r.id).catch(() => undefined);
+        continue;
+      }
+    }
+    // Push de Track (lib/track-push.ts): chat_id guarda el id del aviso; solo si sigue sin leer y la persona todavía
+    // ve lo que nombra (pudo leerlo en la app o perder el acceso después de encolarse).
+    if (r.chat_id && /^\/(?:[a-z]{2}\/)?app\/track(?:\/|$)/.test(r.url)) {
+      const { trackPushStillWanted } = await import('./track-push');
+      if (!(await trackPushStillWanted(personId, r.chat_id).catch(() => false))) {
         await db.prepare('DELETE FROM groups_notifications WHERE id = ?').run(r.id).catch(() => undefined);
         continue;
       }

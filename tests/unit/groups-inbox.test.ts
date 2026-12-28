@@ -137,14 +137,15 @@ describe('proveedores: editar, borrar, fijar, reenviar y llamadas', () => {
     expect(fw.id).toBe('true_fw');
   });
 
-  it('Evolution edita y borra para todos; no fija', async () => {
+  it('Evolution edita, borra para todos y fija (parche 0016)', async () => {
     const { f, calls } = mockFetch(() => ({}));
     const p = evolutionProvider({ baseUrl: 'https://evo.example.com', apiKey: 'k', session: 'acme' }, { fetch: f });
     await p.editMessage('549@s.whatsapp.net', 'ABC', 'nuevo');
     await p.deleteMessage('549@s.whatsapp.net', 'ABC');
     expect(calls[0]).toMatchObject({ url: 'https://evo.example.com/chat/updateMessage/acme', body: { key: { id: 'ABC', fromMe: true }, text: 'nuevo' } });
     expect(calls[1]).toMatchObject({ method: 'DELETE', url: 'https://evo.example.com/chat/deleteMessageForEveryone/acme', body: { id: 'ABC', fromMe: true } });
-    await expect(p.pinMessage('549@s.whatsapp.net', 'ABC', true)).rejects.toThrow('unsupported');
+    await p.pinMessage('549@s.whatsapp.net', 'ABC', true);
+    expect(calls[2]).toMatchObject({ method: 'POST', url: 'https://evo.example.com/message/sendPin/acme', body: { number: '549@s.whatsapp.net', key: { id: 'ABC' }, pin: true } });
   });
 
   it('webhooks: ediciones, borrados y llamadas de WAHA y Evolution', () => {
@@ -351,6 +352,47 @@ describe('asignación, historial y acciones en masa', () => {
     expect(res).toEqual({ updated: 3, failed: 0 });
     expect((await listChats(user.id, user.id)).rows).toHaveLength(0);
     expect((await listChats(user.id, user.id, { filter: 'closed' })).rows).toHaveLength(3);
+  });
+
+  it('en masa: archivar y desarchivar (Llegar a cero y su Deshacer)', async () => {
+    const { user, row } = await setup('inbox-bulk-archive');
+    await ingestEvents(row, [inbound('5491100000008@c.us', 'Y-1', 'uno'), inbound('5491100000009@c.us', 'Y-2', 'dos')]);
+    const ids = (await listChats(user.id, user.id)).rows.map((r) => r.id);
+    expect(ids).toHaveLength(2);
+    expect(await bulkChats(user.id, user.id, ids, 'archive')).toEqual({ updated: 2, failed: 0 });
+    expect((await listChats(user.id, user.id)).rows).toHaveLength(0);
+    expect((await listChats(user.id, user.id, { archived: true })).rows.map((r) => r.id).sort()).toEqual([...ids].sort());
+    expect(await bulkChats(user.id, user.id, ids, 'unarchive')).toEqual({ updated: 2, failed: 0 });
+    expect((await listChats(user.id, user.id)).rows.map((r) => r.id).sort()).toEqual([...ids].sort());
+  });
+});
+
+describe('etiquetas en masa', () => {
+  it('suma y saca una etiqueta sin tocar las otras, y rechaza una de otro workspace', async () => {
+    const { user, row } = await setup('inbox-bulk-label');
+    await ingestEvents(row, [inbound('5491100000021@c.us', 'L-1', 'uno'), inbound('5491100000022@c.us', 'L-2', 'dos')]);
+    const ids = (await listChats(user.id, user.id)).rows.map((r) => r.id);
+    const vip = await createLabel(user.id, { name: 'VIP' });
+    const late = await createLabel(user.id, { name: 'Atrasado' });
+    await updateChat(user.id, ids[0], { labelIds: [late.id] }, user.id);
+
+    expect(await bulkChats(user.id, user.id, ids, 'label_add', vip.id)).toEqual({ updated: 2, failed: 0 });
+    const labelsOf = async (id: string) => ((await listChats(user.id, user.id)).rows.find((r) => r.id === id)!.labels.map((l) => l.name)).sort();
+    expect(await labelsOf(ids[0])).toEqual(['Atrasado', 'VIP']);
+    expect(await labelsOf(ids[1])).toEqual(['VIP']);
+
+    // Sumarla de nuevo no duplica ni falla.
+    expect(await bulkChats(user.id, user.id, ids, 'label_add', vip.id)).toEqual({ updated: 2, failed: 0 });
+    expect(await labelsOf(ids[1])).toEqual(['VIP']);
+
+    expect(await bulkChats(user.id, user.id, ids, 'label_remove', vip.id)).toEqual({ updated: 2, failed: 0 });
+    expect(await labelsOf(ids[0])).toEqual(['Atrasado']);
+    expect(await labelsOf(ids[1])).toEqual([]);
+
+    const other = await makeUser('inbox-bulk-label-other');
+    const foreign = await createLabel(other.id, { name: 'Ajena' });
+    await expect(bulkChats(user.id, user.id, ids, 'label_add', foreign.id)).rejects.toMatchObject({ code: 'not_found' });
+    await expect(bulkChats(user.id, user.id, ids, 'label_add', null)).rejects.toMatchObject({ code: 'not_found' });
   });
 });
 

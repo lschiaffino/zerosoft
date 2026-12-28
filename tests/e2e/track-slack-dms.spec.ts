@@ -15,7 +15,10 @@ import { PHONE, settle } from './responsive-audit';
  * DM queda mandado (la cola de Slack, por el Slack de este workspace); un
  * comentario, que no eligió, no sale. A 1280 y a 390 sin scroll lateral, con
  * áreas de 40 px y capturas en los cinco aspectos, claro y oscuro (esperando
- * la confirmación, confirmando y prendida).
+ * la confirmación, confirmando y prendida). Un vínculo de antes de la
+ * confirmación queda en pausa: un solo aviso en la bandeja de la persona, sus
+ * Ajustes ofrecen confirmarlo (el pedido de siempre) y la pantalla de
+ * confirmar muestra el nombre del Slack que dio Slack y la cuenta.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -66,6 +69,25 @@ async function tallEnough(target: Locator) {
   const box = await target.boundingBox();
   expect(box, 'visible').not.toBeNull();
   expect(box!.height).toBeGreaterThanOrEqual(40);
+}
+
+/** Sin scroll lateral, áreas de 40 px y una captura por aspecto, claro y oscuro (a 390, en el teléfono). */
+async function phoneShots(p: Page, name: string, buttons: string[]) {
+  const section = p.getByTestId('track-slack-dm');
+  await section.scrollIntoViewIfNeeded();
+  for (const scheme of ['light', 'dark'] as const) {
+    await p.emulateMedia({ colorScheme: scheme });
+    for (const look of LOOKS) {
+      await p.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+      await settle(p);
+      await noHorizontalScroll(p);
+      for (const b of buttons) await tallEnough(p.getByTestId(b));
+      await section.scrollIntoViewIfNeeded();
+      await shot(p, `track-slack-dms-390-${name}-${look}-${scheme}`);
+    }
+  }
+  await p.evaluate(() => document.documentElement.removeAttribute('data-look'));
+  await p.emulateMedia({ colorScheme: 'light' });
 }
 
 /** Un clic en "Yes, it's me" firmado como lo manda Slack (block_actions a Interactivity). */
@@ -282,25 +304,6 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
     await phoneShots(p, 'pending', ['track-slack-dm-resend', 'track-slack-dm-cancel']);
   }
 
-  /** Sin scroll lateral, áreas de 40 px y una captura por aspecto, claro y oscuro. */
-  async function phoneShots(p: Page, name: string, buttons: string[]) {
-    const section = p.getByTestId('track-slack-dm');
-    await section.scrollIntoViewIfNeeded();
-    for (const scheme of ['light', 'dark'] as const) {
-      await p.emulateMedia({ colorScheme: scheme });
-      for (const look of LOOKS) {
-        await p.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
-        await settle(p);
-        await noHorizontalScroll(p);
-        for (const b of buttons) await tallEnough(p.getByTestId(b));
-        await section.scrollIntoViewIfNeeded();
-        await shot(p, `track-slack-dms-390-${name}-${look}-${scheme}`);
-      }
-    }
-    await p.evaluate(() => document.documentElement.removeAttribute('data-look'));
-    await p.emulateMedia({ colorScheme: 'light' });
-  }
-
   async function runPhone(p: Page) {
     const section = p.getByTestId('track-slack-dm');
     await expect(section).toHaveAttribute('data-state', 'on', { timeout: 60_000 });
@@ -327,6 +330,103 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
     }
     await p.evaluate(() => document.documentElement.removeAttribute('data-look'));
     await p.emulateMedia({ colorScheme: 'light' });
+  }
+});
+
+test('Slack DMs: una cuenta vinculada antes de la confirmación queda en pausa hasta confirmarla (390)', async ({ request, browser, baseURL }) => {
+  test.setTimeout(600_000);
+  const install = await request.get('/api/track/slack/install', { maxRedirects: 0 });
+  expect(install.status(), await install.text()).toBeGreaterThanOrEqual(300);
+  const slackRow = (await sql(
+    "SELECT workspace_id, slack_team_id, slack_team_name FROM track_slack WHERE installed_by = (SELECT id FROM users WHERE email = 'demo@zerosoft.ai') LIMIT 1",
+  ))[0];
+  expect(slackRow?.workspace_id).toBeTruthy();
+  const email = `slackre-${uid()}@example.test`;
+  const person = await joinAs(request, browser, baseURL!, email);
+  const contexts = [person.ctx];
+  // La cuenta que el Slack falso tiene para ese email (lib/track-slack, fakeResponse de users.lookupByEmail).
+  const slackUser = `U${createHash('sha256').update(email).digest('hex').slice(0, 10).toUpperCase()}`;
+  const handle = email.split('@')[0].replace(/[^a-z0-9._-]/g, '').slice(0, 21);
+  const notices = () => sql("SELECT href, read_at FROM notifications WHERE user_id = ? AND source_type = 'track_slack_dm'", [person.id]);
+  try {
+    // Un vínculo como los de antes de la confirmación (solo por email, sin confirmed_at), con los DMs prendidos.
+    await sql(
+      "INSERT INTO track_slack_links (user_id, workspace_id, slack_team_id, slack_user_id, slack_handle, created_at) VALUES (?, ?, ?, ?, ?, datetime('now', '-2 days'))",
+      [person.id, String(slackRow.workspace_id), String(slackRow.slack_team_id), slackUser, handle],
+    );
+    await sql(
+      "INSERT INTO track_notify_prefs (user_id, email_mode, slack_enabled, slack_cursor_at) VALUES (?, 'off', 1, ?) ON CONFLICT(user_id) DO UPDATE SET slack_enabled = 1",
+      [person.id, new Date().toISOString()],
+    );
+
+    // El cron le deja un solo aviso en Track (aunque vuelva a correr), con el link a Ajustes › Avisos.
+    await expect
+      .poll(
+        async () => {
+          // Con next dev, compilar el cron puede reiniciar el servidor: ese pedido se corta y se vuelve a pedir.
+          await request.get('/api/cron/minute', { headers: CRON, timeout: 150_000 }).catch(() => null);
+          return (await notices()).length;
+        },
+        { timeout: 300_000, intervals: [3_000, 5_000, 5_000] },
+      )
+      .toBeGreaterThan(0);
+    await request.get('/api/cron/minute', { headers: CRON, timeout: 150_000 }).catch(() => null);
+    const settingsHref = `/app/track/settings?tab=notifications&ws=${encodeURIComponent(String(slackRow.workspace_id))}`;
+    expect((await notices()).map((n) => [n.href, n.read_at])).toEqual([[settingsHref, null]]);
+    // Lo ve ella en su bandeja; el demo, del mismo workspace, no.
+    type InboxRows = { rows: Array<{ source_type: string | null; href: string | null }> };
+    const mine = await ok<InboxRows>(person.ctx.request.get('/api/notifications/inbox?limit=100'));
+    expect(mine.rows.filter((r) => r.source_type === 'track_slack_dm').map((r) => r.href)).toEqual([settingsHref]);
+    const demo = await ok<InboxRows>(request.get('/api/notifications/inbox?limit=100'));
+    expect(demo.rows.filter((r) => r.source_type === 'track_slack_dm')).toHaveLength(0);
+    // Nada salió a esa cuenta: ni avisos ni el DM de confirmación (no lo pidió).
+    expect(await dmRows(person.id)).toHaveLength(0);
+    expect(await requestRow(person.id)).toBeUndefined();
+
+    // 390 en un teléfono: "Confirmá tu cuenta de Slack", sin scroll lateral, áreas de 40 px y los cinco aspectos.
+    const phoneCtx = await browser.newContext({ baseURL, viewport: PHONE, hasTouch: true, isMobile: true });
+    await phoneCtx.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL! }]);
+    contexts.push(phoneCtx);
+    const p = await phoneCtx.newPage();
+    await expect(async () => {
+      await p.goto('/en/app/track/settings?tab=notifications', { waitUntil: 'networkidle' });
+      await expect(p.getByTestId('track-slack-dm')).toHaveAttribute('data-state', 'reconfirm', { timeout: 15_000 });
+    }).toPass({ timeout: 120_000 });
+    await expect(p.getByTestId('track-slack-dm-paused')).toBeVisible();
+    await phoneShots(p, 'reconfirm', ['track-slack-dm-reconfirm', 'track-slack-dm-disconnect']);
+
+    // El botón arranca el pedido de siempre: un DM de confirmación a esa cuenta y queda esperando.
+    const asked = p.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'POST');
+    await p.getByTestId('track-slack-dm-reconfirm').click();
+    expect((await asked).status()).toBe(200);
+    await expect(p.getByTestId('track-slack-dm')).toHaveAttribute('data-state', 'pending');
+    expect(await requestRow(person.id)).toMatchObject({ workspace_id: slackRow.workspace_id, slack_user_id: slackUser });
+
+    // Su sesión abre el link del DM: ve el workspace de Slack (el nombre que dio Slack) y la cuenta, y confirma.
+    const token = randomBytes(32).toString('base64url');
+    await sql('UPDATE track_slack_link_requests SET token_hash = ? WHERE user_id = ?', [createHash('sha256').update(token).digest('hex'), person.id]);
+    await expect(async () => {
+      await p.goto('about:blank');
+      await p.goto(`/en/app/track/settings?tab=notifications#slack-confirm=${token}`, { waitUntil: 'networkidle' });
+      await expect(p.getByTestId('track-slack-dm')).toHaveAttribute('data-state', 'confirm', { timeout: 15_000 });
+    }).toPass({ timeout: 120_000 });
+    await expect(p.getByTestId('track-slack-dm-confirm-team')).toHaveText(String(slackRow.slack_team_name));
+    await expect(p.getByTestId('track-slack-dm-confirm-handle')).toHaveText(`@${handle}`);
+    await phoneShots(p, 'reconfirm-confirm', ['track-slack-dm-confirm', 'track-slack-dm-not-me']);
+    const confirmed = p.waitForResponse((r) => r.url().endsWith(`${API}/confirm`) && r.request().method() === 'POST');
+    await p.getByTestId('track-slack-dm-confirm').click();
+    expect((await confirmed).status()).toBe(200);
+    await expect(p.getByTestId('track-slack-dm')).toHaveAttribute('data-state', 'on');
+    const link = (await sql('SELECT slack_user_id, confirmed_at FROM track_slack_links WHERE user_id = ?', [person.id]))[0];
+    expect(link?.slack_user_id).toBe(slackUser);
+    expect(link?.confirmed_at).toBeTruthy();
+    // El aviso de la pausa queda leído.
+    expect((await notices()).every((n) => n.read_at)).toBe(true);
+  } finally {
+    for (const c of contexts) await c.close().catch(() => undefined);
+    await request.delete('/api/track/integrations/slack');
+    await sql("DELETE FROM team_members WHERE team_id IN (SELECT id FROM teams WHERE owner_id = 'demo') AND user_id = ?", [person.id]);
+    await sql("UPDATE team_invites SET status = 'revoked' WHERE email = ?", [email]);
   }
 });
 

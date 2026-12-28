@@ -287,6 +287,8 @@
           if (!(res.data && res.data.duplicate)) refresh(true);
         } else if (res.error === 'no_contact') {
           status.textContent = t('logNoContact');
+        } else if (res.error === 'never_log') {
+          status.textContent = t('logNeverLog');
         } else {
           status.textContent = errorText(res.error);
         }
@@ -597,6 +599,8 @@
         bodyEl.insertAdjacentHTML('beforeend', Z.pixelHtml(res.data.pixelUrl));
         showToast(t('trackDone'));
         if (current && data.to.indexOf(current.email) >= 0) refresh(true);
+      } else if (res.error === 'never_log') {
+        showToast(t('trackNeverLog'));
       } else {
         showToast(t('trackFailed'), 'error');
       }

@@ -533,7 +533,8 @@ describe('Disparadores de Notes, Board, Agents, tareas, Chat y Cal', () => {
     // + people.hired, people.timeoff.approved y people.offboarded (People).
     // + books.invoice.paid y books.invoice.overdue (Books).
     // + forms.response.submitted (Forms).
-    expect(FLOW_EVENT_TYPES).toHaveLength(32 + NEW_EVENTS.length + 10 + 5 + 1 + 1 + 2 + 2 + 4 + 3 + 3 + 2 + 2 + 1);
+    // + track.project.*, track.cycle.* y track.initiative.* (Track: created, updated y status_changed/completed).
+    expect(FLOW_EVENT_TYPES).toHaveLength(32 + NEW_EVENTS.length + 10 + 5 + 1 + 1 + 2 + 2 + 4 + 3 + 3 + 2 + 2 + 1 + 9);
     for (const ev of ['link.lead', 'link.sale'] as const) {
       expect(EVENT_SAMPLES[ev], ev).toBeTruthy();
       for (const l of ['en', 'es', 'pt']) {

@@ -11,6 +11,7 @@
  * no deja leer el teléfono a quien lo tiene oculto.
  */
 import { createHash } from 'crypto';
+import { searchDigits, searchWords } from './chat-search-rank';
 
 /** Dónde aparece una persona. */
 export interface PersonSighting {
@@ -175,13 +176,21 @@ export function mergePeople(sightings: PersonSighting[], book: BookEntry[], skip
   });
 }
 
-/** Búsqueda en la lista: por nombre (sin acentos) o, si se puede ver el teléfono, por sus dígitos. */
+/**
+ * Búsqueda en la lista: por nombre (sin acentos, todas las palabras en cualquier orden, como la
+ * búsqueda de chats: "perez jose" encuentra a "José Pérez") o, si se puede ver el teléfono, por sus
+ * dígitos. Por teléfono solo si lo escrito parece un teléfono (searchDigits): "57ng3p" no busca
+ * "573" en los teléfonos.
+ */
 export function personMatches(p: Pick<Person, 'name' | 'phone'>, q: string, canSeePhone: boolean): boolean {
   const query = fold(q.trim());
   if (!query) return true;
-  if (fold(p.name).includes(query)) return true;
-  const digits = q.replace(/\D/g, '');
-  return canSeePhone && digits.length >= 3 && p.phone.includes(digits);
+  const name = fold(p.name);
+  if (name.includes(query)) return true;
+  const words = searchWords(query);
+  if (words.length > 1 && words.every((w) => name.includes(w))) return true;
+  const digits = canSeePhone ? searchDigits(q) : '';
+  return digits !== '' && p.phone.includes(digits);
 }
 
 function fold(s: string): string {

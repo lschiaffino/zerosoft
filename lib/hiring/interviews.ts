@@ -16,7 +16,7 @@ import { getDb } from '../db';
 import { createEventType } from '../calendar';
 import type { EventTypeCreatePayload } from '../calendar-schema';
 import { HiringError, type HiringActor } from './types';
-import { appBase, ensureSettings, listStages, newId, nowIso, stageDto } from './core';
+import { appBase, ensureSettings, listStages, newId, nowIso, stageDto, visibleAppsSql } from './core';
 import { addEvent } from './events';
 import { personName, requireManageApp } from './candidates';
 import { resolveTemplate, sendCandidateEmail } from './comms';
@@ -108,13 +108,14 @@ export async function createSchedulingLink(actor: HiringActor, appId: string, in
 }
 
 /** Busca en Cal la reserva del candidato para cada invitación abierta y actualiza horario y estado. */
-export async function syncInterviews(ws: string, appId?: string): Promise<number> {
+export async function syncInterviews(ws: string, appId?: string, opts: { onlyInvited?: boolean; limit?: number } = {}): Promise<number> {
   const db = getDb();
   const rows = (await db
     .prepare(
       `SELECT i.id, i.application_id, i.event_type_id, i.booking_id, i.status, i.starts_at, i.created_at, i.stage_id, c.email, c.id AS candidate_id
        FROM hiring_interviews i JOIN hiring_applications a ON a.id = i.application_id JOIN hiring_candidates c ON c.id = a.candidate_id
-       WHERE a.workspace_id = ? ${appId ? 'AND i.application_id = ?' : ''} AND i.status != 'cancelled' ORDER BY i.created_at DESC LIMIT 200`,
+       WHERE a.workspace_id = ? ${appId ? 'AND i.application_id = ?' : ''} AND ${opts.onlyInvited ? "i.status = 'invited'" : "i.status != 'cancelled'"}
+       ORDER BY i.created_at DESC LIMIT ${Math.max(1, Math.min(200, opts.limit ?? 200))}`,
     )
     .all(...(appId ? [ws, appId] : [ws]))) as Array<Record<string, string | null>>;
   let changed = 0;
@@ -163,6 +164,75 @@ export async function listInterviews(ws: string, appId: string): Promise<Intervi
     endsAt: r.ends_at,
     link: r.status === 'invited' && handle && r.slug ? bookingLink(handle, r.slug, settings.locale, String(r.id)) : null,
     createdAt: String(r.created_at),
+  }));
+}
+
+export interface UpcomingInterview {
+  id: string;
+  applicationId: string;
+  candidateId: string;
+  candidateName: string;
+  jobId: string;
+  jobTitle: string;
+  stageName: string;
+  startsAt: string;
+  endsAt: string | null;
+  /** Anfitrión de la reserva en Cal, si lo hay. */
+  hostName: string | null;
+  /** Link de la videollamada de la reserva (solo http/https). */
+  meetingUrl: string | null;
+}
+
+/** Solo links http(s): el valor viene de la reserva y termina en un href. */
+export function safeMeetingUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Próximas entrevistas reservadas que la persona ve (visibleAppsSql: admins
+ * todo; el resto, las de sus puestos como recruiter o hiring manager y las que
+ * le asignaron evaluar), de la más cercana a la más lejana. Antes busca en Cal
+ * las reservas nuevas de las invitaciones abiertas (pocas: el cron horario
+ * sincroniza el resto).
+ */
+export async function upcomingInterviews(actor: HiringActor, opts: { now?: Date; limit?: number } = {}): Promise<UpcomingInterview[]> {
+  await syncInterviews(actor.ws, undefined, { onlyInvited: true, limit: 25 }).catch(() => 0);
+  const now = (opts.now ?? new Date()).toISOString();
+  const limit = Math.max(1, Math.min(50, opts.limit ?? 8));
+  const vis = visibleAppsSql(actor);
+  const rows = (await getDb()
+    .prepare(
+      `SELECT i.id, i.application_id, i.starts_at, i.ends_at, a.candidate_id, c.name AS candidate_name, j.id AS job_id, j.title AS job_title,
+              s.name AS stage_name, b.meeting_url, u.name AS host_name, u.email AS host_email
+       FROM hiring_interviews i
+       JOIN hiring_applications a ON a.id = i.application_id
+       JOIN hiring_candidates c ON c.id = a.candidate_id
+       JOIN hiring_jobs j ON j.id = a.job_id
+       LEFT JOIN hiring_stages s ON s.id = i.stage_id
+       LEFT JOIN calendar_bookings b ON b.id = i.booking_id
+       LEFT JOIN users u ON u.id = b.host_user_id
+       WHERE ${vis.sql} AND i.status = 'scheduled' AND i.starts_at IS NOT NULL AND COALESCE(i.ends_at, i.starts_at) >= ? AND a.status = 'active'
+       ORDER BY i.starts_at ASC LIMIT ${limit}`,
+    )
+    .all(...vis.args, now)) as Array<Record<string, string | null>>;
+  return rows.map((r) => ({
+    id: String(r.id),
+    applicationId: String(r.application_id),
+    candidateId: String(r.candidate_id),
+    candidateName: String(r.candidate_name ?? ''),
+    jobId: String(r.job_id),
+    jobTitle: String(r.job_title ?? ''),
+    stageName: String(r.stage_name ?? ''),
+    startsAt: String(r.starts_at),
+    endsAt: r.ends_at,
+    hostName: r.host_name || r.host_email || null,
+    meetingUrl: safeMeetingUrl(r.meeting_url),
   }));
 }
 

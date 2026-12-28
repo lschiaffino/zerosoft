@@ -357,7 +357,16 @@ function WidgetMenu({
   const [title, setTitle] = useState(widget.title);
   return (
     <>
-      <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen(true)} aria-label={t('dashboards.editWidget', { name: widget.title })}>
+      <button
+        type="button"
+        className="btn btn-sm btn-ghost"
+        onClick={() => {
+          // Cada apertura parte del título guardado: un borrador cancelado no queda para la próxima.
+          setTitle(widget.title);
+          setOpen(true);
+        }}
+        aria-label={t('dashboards.editWidget', { name: widget.title })}
+      >
         {t('common.edit')}
       </button>
       <Modal

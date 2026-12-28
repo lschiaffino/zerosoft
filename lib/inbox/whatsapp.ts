@@ -33,7 +33,7 @@ import {
   type AccountRow,
   type ThreadRow,
 } from './core';
-import { InboxError, normalizeWaJid, waKindOf, type AccountStatus } from './types';
+import { InboxError, MAX_WHATSAPP_ACCOUNTS, normalizeWaJid, waKindOf, type AccountStatus } from './types';
 import { messageMeta, storePresence, storeReaction } from './wa-meta';
 import { contactInput, inboxScope, learnFromEvents, senderPhoneFor } from './wa-names';
 import { contactsFromMessage, lidPhonePairs, lookupContacts, displayName, phoneForLid, resolveLidChats, type ContactInput } from '../wa-contacts';
@@ -106,7 +106,7 @@ function statusOf(s: ConnectState['status']): AccountStatus {
   return s === 'connected' ? 'connected' : s === 'qr' ? 'qr' : s === 'error' ? 'error' : s === 'pending' ? 'pending' : 'disconnected';
 }
 
-/** La cuenta de WhatsApp de la persona (una por persona), creándola si no existe. */
+/** La primera cuenta de WhatsApp de la persona, creándola si no existe. */
 export async function ensureWhatsappAccount(owner: string): Promise<AccountRow> {
   const existing = (await listAccounts(owner)).find((a) => a.kind === 'whatsapp');
   if (existing) return existing;
@@ -114,13 +114,39 @@ export async function ensureWhatsappAccount(owner: string): Promise<AccountRow> 
 }
 
 /**
+ * La cuenta de WhatsApp a la que apunta un pedido: `accountId` (de la persona y de WhatsApp; otra es 404), o la
+ * primera si no viene. null si la persona no tiene ninguna.
+ */
+export async function whatsappAccountFor(owner: string, accountId?: string | null): Promise<AccountRow | null> {
+  const list = (await listAccounts(owner)).filter((a) => a.kind === 'whatsapp');
+  if (!accountId) return list[0] ?? null;
+  const found = list.find((a) => a.id === accountId);
+  if (!found) throw new InboxError('not_found', 404);
+  return found;
+}
+
+/**
+ * "Agregar otro número": una cuenta de WhatsApp nueva para vincular. Reusa una que la persona agregó y nunca
+ * vinculó (sin servidor), así cerrar el QR y volver a tocar el botón no deja cuentas vacías. Hasta
+ * MAX_WHATSAPP_ACCOUNTS.
+ */
+export async function addWhatsappAccount(owner: string): Promise<AccountRow> {
+  const list = (await listAccounts(owner)).filter((a) => a.kind === 'whatsapp');
+  const unused = list.find((a) => !a.provider && a.status !== 'connected' && !a.address);
+  if (unused) return unused;
+  if (list.length >= MAX_WHATSAPP_ACCOUNTS) throw new InboxError('whatsapp_limit', 409);
+  return createAccount(owner, { kind: 'whatsapp', provider: '', label: 'WhatsApp' });
+}
+
+/**
  * Arranca la vinculación por QR: crea la instancia (o reusa la que hay) y
  * devuelve el estado con el QR. La persona lo escanea desde WhatsApp ›
- * Dispositivos vinculados.
+ * Dispositivos vinculados. `accountId`: una cuenta en particular (la persona
+ * tiene varios números); `add`: un número más. Sin ninguno, la primera.
  */
-export async function connectWhatsapp(owner: string): Promise<{ account: AccountRow; state: ConnectState }> {
+export async function connectWhatsapp(owner: string, opts: { accountId?: string | null; add?: boolean } = {}): Promise<{ account: AccountRow; state: ConnectState }> {
   if (!whatsappAvailable()) throw new InboxError('whatsapp_unavailable', 503);
-  let account = await ensureWhatsappAccount(owner);
+  let account = opts.add ? await addWhatsappAccount(owner) : ((await whatsappAccountFor(owner, opts.accountId)) ?? (await ensureWhatsappAccount(owner)));
   if (!account.provider || (account.provider === 'managed' && !validManagedConfig(readAccountConfig(account)))) {
     if (fakeProviderAllowed()) {
       await setAccountState(account.id, { provider: 'fake' });
@@ -128,7 +154,7 @@ export async function connectWhatsapp(owner: string): Promise<{ account: Account
       await writeAccountConfig(account.id, newManagedInstance());
       await setAccountState(account.id, { provider: 'managed' });
     }
-    account = (await ensureWhatsappAccount(owner))!;
+    account = (await whatsappAccountFor(owner, account.id))!;
   }
   // Empieza una vinculación (la primera, o la línea se volvió a vincular): lo que entre desde ahora es "nuevo"; los
   // chats que ya estaban conservan lo que la persona hizo (isFreshThread). Con la cuenta ya conectada no cambia.
@@ -147,6 +173,26 @@ export async function connectWhatsapp(owner: string): Promise<{ account: Account
   }
   await applyState(account, state);
   return { account, state };
+}
+
+/**
+ * Código para vincular desde el teléfono en vez de escanear el QR (WhatsApp › Dispositivos vinculados › Vincular con
+ * el número de teléfono). La vinculación ya arrancó (connectWhatsapp); `phone`: el de ese teléfono, con código de país.
+ */
+export async function pairWhatsapp(account: AccountRow, phone: string): Promise<{ code: string }> {
+  const digits = phoneDigits(phone);
+  if (digits.length < 8 || digits.length > 15) throw new InboxError('invalid_phone', 400);
+  if (!account.provider) throw new InboxError('not_connected', 409);
+  const provider = waProviderFor(account);
+  if (!provider.caps.pairing || !provider.pairingCode) throw new InboxError('pairing_unsupported', 400);
+  try {
+    if ((await provider.state()).status === 'connected') throw new InboxError('already_connected', 409);
+    return { code: await provider.pairingCode(digits) };
+  } catch (err) {
+    if (err instanceof InboxError) throw err;
+    if (err instanceof ProviderError && err.code === 'invalid_phone') throw new InboxError('invalid_phone', 400);
+    throw new InboxError(err instanceof ProviderError && err.code === 'unreachable' ? 'whatsapp_unreachable' : 'whatsapp_error', 502);
+  }
 }
 
 /** Estado actual (para el QR que se refresca): lo pide al servidor y lo guarda. */
@@ -218,6 +264,8 @@ export async function disconnectWhatsapp(account: AccountRow): Promise<void> {
   // La instancia y sus claves se borraron: la próxima vinculación arranca limpia y el aviso de archivado ya no vale.
   const { clearArchiveSyncError } = await import('../wa-archive-sync');
   await clearArchiveSyncError('inbox', account.id).catch(() => null);
+  const { clearDelay } = await import('../wa-delivery-delay');
+  await clearDelay('inbox', account.id).catch(() => null);
 }
 
 /**
@@ -251,6 +299,7 @@ async function ingestMessage(account: AccountRow, e: MessageEvent, history: bool
   if (!body && e.location) body = [e.location.name, e.location.address].filter(Boolean).join(' · ') || '📍';
   if (!body && e.contacts?.length) body = e.contacts.map((c) => c.name).filter(Boolean).join(', ');
   if (!body && e.poll) body = e.poll.question;
+  if (!body && e.waEvent) body = e.waEvent.name;
   const { meta, kind } = messageMeta(e);
   // Una sola ida a la base: el chat, el mensaje y el chat al tope de la lista (lo que avisa a la pantalla).
   const { thread, added, id: savedId } = await addMessageToChat(account, input, {
@@ -292,6 +341,15 @@ async function ingestMessage(account: AccountRow, e: MessageEvent, history: bool
   }
   // Quien tenga Inbox abierto en esta instancia se entera ya (lib/wa-live.ts).
   if (added) pokeLive('inbox', account.owner_id);
+  // Un mensaje nuevo de otro (no el historial): el aviso push, si la persona lo prendió (lib/inbox/push.ts).
+  if (added && !e.fromMe && !history && !e.history) {
+    const msg = { threadId: thread.id, sentAt: e.timestamp ?? new Date().toISOString(), body, kind, sender: e.senderName || senderPhone, messageId: savedId };
+    await afterResponse(() => import('./push').then((p) => p.notifyInboxMessage(account.owner_id, msg)));
+    // Etiquetas por IA (lib/inbox/ai-labels.ts): a la cola, si la persona tiene alguna; el cron la vacía.
+    await import('./ai-labels')
+      .then((l) => l.enqueueIncomingChat(thread, msg.sentAt))
+      .catch((err) => console.error('[inbox] ai labels enqueue', (err as Error)?.name ?? 'error'));
+  }
   // Fleet: lo que escribiste en tu propio chat citando el aviso de un agente va a la cola de ese agente.
   if (added && e.fromMe && e.replyToProviderId && !history && !e.history) {
     await import('../fleet/link')
@@ -329,7 +387,7 @@ async function ingestMessage(account: AccountRow, e: MessageEvent, history: bool
 
 /** ¿La tanda trae a alguien solo con su lid, o contactos? Entonces la libreta va antes de guardar los mensajes. */
 function needsBookFirst(e: InboundEvent): boolean {
-  if (e.type !== 'message') return e.type === 'contact' || e.type === 'archive';
+  if (e.type !== 'message') return e.type === 'contact' || e.type === 'archive' || e.type === 'read';
   const m = e as { chatId: string; senderPhone?: string; senderLid?: string; chatLid?: string };
   return isLidJid(m.chatId) || Boolean(m.chatLid) || (Boolean(m.senderLid) && !m.senderPhone);
 }
@@ -415,6 +473,10 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
   // persona; va a ese chat y la libreta aprende el par (lib/wa-dedupe-run.ts).
   const resolved = slice;
   slice = await routeLidByKnownMessages('inbox', { ...inboxScope(account), ownerId: account.owner_id }, slice).catch(() => resolved);
+  // Las respuestas y los cambios a eventos van al final: en el historial, el evento puede venir más adelante en la
+  // misma tanda (y si viene en otra, la respuesta lo espera: lib/wa-event-waiting.ts; cambios: lib/wa-event-edit.ts).
+  const late = (e: InboundEvent) => e.type === 'event_response' || e.type === 'event_edit';
+  if (slice.some(late)) slice = [...slice.filter((e) => !late(e)), ...slice.filter(late)];
   // Mensajes ya guardados: lo que falle después de guardarlos (el nombre del chat) no pide reintento.
   const stored = new Set<string>();
   for (const e of slice) {
@@ -433,6 +495,14 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
         case 'archive':
           await applyPhoneArchive(account, e.chatId, e.archived);
           break;
+        case 'read': {
+          // Marcado como leído o no leído en el teléfono (lib/wa-phone-read.ts). No crea chats.
+          const t = await findPhoneThread(account, e.chatId);
+          if (!t) break;
+          const { inboxPhoneRead } = await import('../wa-phone-read');
+          await inboxPhoneRead(t.id, e.read);
+          break;
+        }
         case 'participants':
         case 'group': {
           // Avisos del grupo (lo crearon, me agregaron, salió alguien): fila de sistema y, si es nuevo para mí, el chat (lib/wa-group-system.ts).
@@ -452,14 +522,22 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           // Las tildes no vuelven atrás (llega "entregado" después de "leído").
           const rank = "CASE status WHEN 'read' THEN 3 WHEN 'delivered' THEN 2 WHEN 'sent' THEN 1 ELSE 0 END";
           const next = { sent: 1, delivered: 2, read: 3, failed: 0 }[e.status] ?? 0;
-          const guard = e.status === 'failed' ? "status IN ('', 'sent')" : `${rank} < ${next}`;
+          // Un "error" de WhatsApp después de que el servidor aceptó el mensaje no lo vuelve no enviado: en un grupo
+          // llega si falla la entrega a un solo participante, y el mensaje salió (lib/wa-ack.ts).
+          const guard = e.status === 'failed' ? "status = ''" : `${rank} < ${next}`;
           // La hora de cada estado queda en meta.ack, en la misma escritura (Info del mensaje de un 1:1, lib/inbox/wa-receipts.ts).
-          await db
+          const ticked = await db
             .prepare(
               `UPDATE inbox_messages SET status = ?, meta = json_set(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.ack.' || ?, ?)
                WHERE external_id = ? AND from_me = 1 AND ${guard} AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ?)`,
             )
             .run(e.status, e.status, nowIso(), e.providerMessageId, account.id);
+          // Un "leído" que no era de un mensaje propio: puede ser de uno recibido que se leyó en el teléfono. La
+          // conversación queda leída hasta ahí (lib/wa-phone-read.ts). Con las tildes de siempre no se consulta nada más.
+          if (e.status === 'read' && ticked.changes === 0) {
+            const { inboxPhoneReadUpTo } = await import('../wa-phone-read');
+            await inboxPhoneReadUpTo(account, e.providerMessageId);
+          }
           // Un audio escuchado (llega como 'read' después de "leído"): su hora, una sola vez.
           if (e.played) {
             await db
@@ -470,14 +548,17 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
               )
               .run(nowIso(), e.providerMessageId, account.id);
           }
-          // Las tildes de la fila de la lista, si es el último mensaje del chat.
+          // Las tildes de la fila de la lista, si es el último mensaje del chat y cambiaron: la misma tilde otra vez
+          // (un reintento, un "leído" de un mensaje viejo) no reescribe el chat ni dispara sus triggers.
+          const lastStatus = '(SELECT m.status FROM inbox_messages m WHERE m.thread_id = inbox_threads.id AND m.external_id = ?)';
           await db
             .prepare(
-              `UPDATE inbox_threads SET last_status = (SELECT m.status FROM inbox_messages m WHERE m.thread_id = inbox_threads.id AND m.external_id = ?)
+              `UPDATE inbox_threads SET last_status = ${lastStatus}
                WHERE account_id = ? AND last_from_me = 1
-                 AND id IN (SELECT m.thread_id FROM inbox_messages m WHERE m.external_id = ? AND m.from_me = 1 AND m.sent_at = inbox_threads.last_message_at)`,
+                 AND id IN (SELECT m.thread_id FROM inbox_messages m WHERE m.external_id = ? AND m.from_me = 1 AND m.sent_at = inbox_threads.last_message_at)
+                 AND last_status IS NOT ${lastStatus}`,
             )
-            .run(e.providerMessageId, account.id, e.providerMessageId);
+            .run(e.providerMessageId, account.id, e.providerMessageId, e.providerMessageId);
           break;
         }
         case 'reaction':
@@ -492,11 +573,29 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           await ingestInboxVote(account, e);
           break;
         }
+        case 'event_edit': {
+          // Un evento cambiado o cancelado en el teléfono: la tarjeta pasa a ser el evento de ahora.
+          const { applyInboxEventEdit } = await import('../wa-event-edit');
+          await applyInboxEventEdit(account, e);
+          break;
+        }
+        case 'event_response': {
+          // Quién va a un evento: una respuesta por persona, guardada como un voto (lib/wa-event-rsvps.ts).
+          const { ingestInboxEventResponse } = await import('./wa-polls');
+          await ingestInboxEventResponse(account, e);
+          break;
+        }
         case 'edit':
           await db
             .prepare('UPDATE inbox_messages SET body = ?, edited = 1 WHERE external_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ? AND external_id IN (?, ?))')
             .run(e.body.slice(0, 100_000), e.providerMessageId, account.id, e.chatId, botChatFor(account, e.chatId));
           break;
+        case 'pin': {
+          // Fijado o desfijado en WhatsApp (el teléfono o alguien del chat): lo mismo acá.
+          const { ingestInboxPin } = await import('./wa-actions');
+          await ingestInboxPin(account.id, [e.chatId, botChatFor(account, e.chatId)], e.providerMessageId, e.pinned, e.at, e.durationSec);
+          break;
+        }
         case 'revoke':
           // Se marca y se conserva el contenido: solo lo ve la persona dueña de la cuenta.
           await db
@@ -533,6 +632,9 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
   // Llegó historial de estos chats: si se había pedido "Traer mensajes que faltan", el teléfono respondió.
   const pastChats = slice.flatMap((e) => (e.type === 'message' && e.history ? [e.chatId] : []));
   if (pastChats.length) await import('../wa-history-gaps').then((g) => g.noteHistoryArrived('inbox', account.id, pastChats)).catch(() => null);
+  // Respuestas a eventos que llegaron antes que su evento (lib/wa-event-waiting.ts): si la tanda guardó el evento, entran.
+  // Solo si la tanda trajo un evento: el resto de los mensajes no paga ni una consulta más.
+  if (messages > 0 && slice.some((e) => e.type === 'message' && e.waEvent)) await import('./wa-polls').then((m) => m.adoptWaitingInboxResponses(account)).catch(() => 0);
   // Tildes, reacciones, ediciones, escribiendo: quien mira en esta instancia se entera ya.
   if (slice.length) pokeLive('inbox', account.owner_id);
   return failed ? { messages, failed } : { messages };
@@ -648,11 +750,11 @@ export async function scheduleWhatsappBackfill(accountId: string, now = Date.now
  * pide el historial completo y devuelve el QR para escanear de nuevo. Los
  * chats guardados quedan (no se duplican: el id de cada mensaje es el mismo).
  */
-export async function resyncWhatsapp(owner: string): Promise<{ account: AccountRow; state: ConnectState }> {
-  const account = (await listAccounts(owner)).find((a) => a.kind === 'whatsapp');
+export async function resyncWhatsapp(owner: string, accountId?: string | null): Promise<{ account: AccountRow; state: ConnectState }> {
+  const account = await whatsappAccountFor(owner, accountId);
   if (!account) throw new InboxError('not_connected', 409);
   await disconnectWhatsapp(account);
-  return connectWhatsapp(owner);
+  return connectWhatsapp(owner, { accountId: account.id });
 }
 
 /** Manda un texto al chat y lo guarda como enviado. */
@@ -706,11 +808,11 @@ export async function sendWhatsappText(
   return id;
 }
 
-/** Chat nuevo con un número (con código de país). */
-export async function startWhatsappChat(owner: string, phone: string): Promise<ThreadRow> {
+/** Chat nuevo con un número (con código de país), desde `accountId` (uno de los números de la persona) o el primero. */
+export async function startWhatsappChat(owner: string, phone: string, accountId?: string | null): Promise<ThreadRow> {
   const digits = phoneDigits(phone);
   if (digits.length < 8 || digits.length > 15) throw new InboxError('invalid_phone', 400);
-  const account = (await listAccounts(owner)).find((a) => a.kind === 'whatsapp');
+  const account = await whatsappAccountFor(owner, accountId);
   if (!account || account.status !== 'connected') throw new InboxError('not_connected', 409);
   return upsertThread(account, { externalId: `${digits}@s.whatsapp.net`, kind: 'dm', handle: digits });
 }

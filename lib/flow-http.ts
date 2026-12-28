@@ -102,7 +102,7 @@ export async function runFlowNow(
   flowId: string,
   input: Record<string, unknown> | undefined,
   viewer?: FlowRunViewer,
-  opts: { draft?: boolean; draftRev?: number } = {},
+  opts: { draft?: boolean; draftRev?: number; dryRun?: boolean } = {},
 ) {
   const row = await getFlowRow(workspaceId, flowId);
   if (!row) return { ok: false as const, error: 'not_found' };
@@ -121,6 +121,8 @@ export async function runFlowNow(
     status: 'running',
     lockMs: 5 * 60_000,
     ...(actAs ? { capturedBy: actAs } : {}),
+    // En seco: las acciones solo muestran qué harían (runsInDryRun).
+    dryRun: opts.dryRun === true,
   });
   if (!runId) return { ok: false as const, error: 'rate_limited' };
   if (actAs) {

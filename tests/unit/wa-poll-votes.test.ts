@@ -11,16 +11,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
 import { SEND_RATE, connectNumber, createNumber, getNumberRowById, ingestEvents, listChats, listMessages, sendMessage, type NumberRow } from '@/lib/groups';
 import { PROVIDER_CAPS, type FetchLike, type InboundEvent } from '@/lib/groups-provider';
-import { parseEvolutionWebhook, parseWahaWebhook, wahaProvider } from '@/lib/groups-provider-bridge';
+import { evolutionProvider, parseEvolutionWebhook, parseWahaWebhook, wahaProvider } from '@/lib/groups-provider-bridge';
 import { fakeSent, resetFakeProvider } from '@/lib/groups-provider-fake';
 import { POLL_ME, POLL_PENDING_MS, normalizePoll, pollVoterKey, pollWithVotes, toggleVote, withMyVote } from '@/lib/groups-polls';
-import { castOwnVote, storeIncomingVote, undoOwnVote } from '@/lib/wa-poll-votes';
+import { castOwnVote, confirmOwnVote, storeIncomingVote, undoOwnVote } from '@/lib/wa-poll-votes';
 import migration from '@/lib/schema/migration-files/20261129_0311_wa_poll_votes';
 import { getClient } from '@/lib/db';
 import { ingestLinesVote, voteOnPoll } from '@/lib/groups-poll-votes';
 import { listMessages as listInboxMessages, listThreads, type AccountRow } from '@/lib/inbox/core';
 import { connectWhatsapp, ingestWhatsappEvents } from '@/lib/inbox/whatsapp';
-import { ingestInboxVote, voteOnInboxPoll } from '@/lib/inbox/wa-polls';
+import { inboxCanVote, ingestInboxVote, voteOnInboxPoll } from '@/lib/inbox/wa-polls';
 import { sendWaCard } from '@/lib/inbox/wa-actions';
 import { rememberContacts } from '@/lib/wa-contacts';
 import { makeUser } from './helpers';
@@ -395,10 +395,10 @@ describe('Lines: votos guardados', () => {
     expect(await getDb().prepare("SELECT voted_by FROM groups_poll_votes WHERE message_id = ? AND voter = 'me'").get(p.messageId)).toEqual({ voted_by: null });
   });
 
-  it('solo las líneas que pueden votar: Cloud API, Evolution y los datos de ejemplo no', async () => {
-    expect(Object.fromEntries(Object.entries(PROVIDER_CAPS).map(([k, c]) => [k, c.pollVote]))).toEqual({ cloud: false, waha: true, evolution: false, managed: false, sample: false, fake: true });
+  it('solo las líneas que pueden votar: la Cloud API y los datos de ejemplo no', async () => {
+    expect(Object.fromEntries(Object.entries(PROVIDER_CAPS).map(([k, c]) => [k, c.pollVote]))).toEqual({ cloud: false, waha: true, evolution: true, managed: true, sample: false, fake: true });
     const p = await linesPoll('lpv-caps');
-    for (const provider of ['cloud', 'evolution', 'managed', 'sample']) {
+    for (const provider of ['cloud', 'sample']) {
       await getDb().prepare('UPDATE groups_numbers SET provider = ? WHERE id = ?').run(provider, p.row.id);
       await expect(voteOnPoll(p.ws, p.ws, p.messageId, ['Lunes'])).rejects.toMatchObject({ code: 'poll_vote_unsupported' });
     }
@@ -427,6 +427,35 @@ describe('WAHA sendPollVote', () => {
     await expect(p.sendPollVote!(GROUP, 'x', ['Martes'])).rejects.toMatchObject({ code: 'unsupported' });
     status = 500;
     await expect(p.sendPollVote!(GROUP, 'x', ['Martes'])).rejects.toMatchObject({ code: 'provider_error' });
+  });
+});
+
+describe('Evolution sendPollVote (parche 0017)', () => {
+  it('manda el chat, el id de la encuesta y las opciones; sin el parche (404) es "no se puede"; sale confirmado', async () => {
+    const calls: Array<{ url: string; body: unknown }> = [];
+    let status = 201;
+    const f: FetchLike = async (url, init = {}) => {
+      calls.push({ url, body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined });
+      return new Response(JSON.stringify(status < 300 ? { key: { id: 'V1' } } : { status, error: 'x' }), { status, headers: { 'content-type': 'application/json' } });
+    };
+    const p = evolutionProvider({ baseUrl: 'https://evo.example.com', apiKey: 'k', session: 'acme' }, { fetch: f });
+    expect(p.caps.pollVote).toBe(true);
+    await expect(p.sendPollVote!(GROUP, '3EB0POLL', ['Martes'])).resolves.toEqual({ confirmed: true });
+    expect(calls[0]).toEqual({ url: 'https://evo.example.com/message/sendPollVote/acme', body: { number: GROUP, pollMessageId: '3EB0POLL', options: ['Martes'] } });
+    status = 404;
+    await expect(p.sendPollVote!(GROUP, 'x', [])).rejects.toMatchObject({ code: 'unsupported' });
+    status = 400;
+    await expect(p.sendPollVote!(GROUP, 'x', [])).rejects.not.toMatchObject({ code: 'unsupported' });
+  });
+
+  it('confirmar el voto propio lo saca de pendiente, solo si sigue siendo ese voto', async () => {
+    const p = await linesPoll('lpv-confirm');
+    const first = await castOwnVote('groups_poll_votes', p.messageId, ['Lunes'], p.ws);
+    const second = await castOwnVote('groups_poll_votes', p.messageId, ['Martes'], p.ws, new Date(Date.now() + 1000).toISOString());
+    await confirmOwnVote('groups_poll_votes', p.messageId, first);
+    expect(await getDb().prepare("SELECT pending FROM groups_poll_votes WHERE message_id = ? AND voter = 'me'").get(p.messageId)).toEqual({ pending: 1 });
+    await confirmOwnVote('groups_poll_votes', p.messageId, second);
+    expect(await getDb().prepare("SELECT pending FROM groups_poll_votes WHERE message_id = ? AND voter = 'me'").get(p.messageId)).toEqual({ pending: 0 });
   });
 });
 
@@ -490,12 +519,12 @@ describe('Inbox: votos guardados y votar', () => {
     expect((await voteOnInboxPoll(p.owner, own.id, ['11'])).mine).toEqual(['11']);
   });
 
-  it('el Evolution administrado no vota desde acá: la encuesta lo dice y votar da el error', async () => {
+  it('el Evolution administrado vota desde acá (parche 0017); una cuenta sin proveedor, no', async () => {
     const p = await inboxPoll('ipv-managed');
     await getDb().prepare("UPDATE inbox_accounts SET provider = 'managed' WHERE id = ?").run(p.account.id);
-    expect((await inboxDto(p.owner, p.threadId, p.messageId)).canVote).toBe(false);
-    await expect(voteOnInboxPoll(p.owner, p.messageId, ['Lunes'])).rejects.toMatchObject({ code: 'poll_vote_unsupported' });
-    expect(fakeSent(`inbox-${p.account.id}`).some((s) => s.kind === 'vote')).toBe(false);
+    expect((await inboxDto(p.owner, p.threadId, p.messageId)).canVote).toBe(true);
+    expect(inboxCanVote('managed')).toBe(true);
+    expect(inboxCanVote('')).toBe(false);
   });
 });
 

@@ -41,6 +41,8 @@ export default function Chart({
   height = 260,
   annotations = [],
   extras = {},
+  onPick,
+  pickHint,
 }: {
   series: ChartSeries[];
   labels: string[];
@@ -50,6 +52,10 @@ export default function Chart({
   /** Marcas sobre el eje x: índice de la cubeta y texto. */
   annotations?: Array<{ index: number; text: string }>;
   extras?: ChartExtras;
+  /** Clic en una cubeta (por ejemplo, para ver quiénes están detrás). */
+  onPick?: (index: number) => void;
+  /** Texto al pie del tooltip cuando se puede hacer clic. */
+  pickHint?: string;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [w, setW] = useState<number | null>(null);
@@ -213,7 +219,17 @@ export default function Chart({
                 width={stepX || iw}
                 height={ih}
                 fill="transparent"
+                className={onPick ? 'an-chart-pick' : undefined}
+                data-testid={onPick ? 'an-chart-pick' : undefined}
                 onMouseEnter={() => setHover(i)}
+                onClick={
+                  onPick
+                    ? () => {
+                        setHover(i);
+                        onPick(i);
+                      }
+                    : undefined
+                }
               />
             ))}
         </svg>
@@ -232,6 +248,7 @@ export default function Chart({
                 {a.text}
               </span>
             ))}
+            {onPick && pickHint && <span className="an-tip-hint">{pickHint}</span>}
           </div>
         )}
       </div>

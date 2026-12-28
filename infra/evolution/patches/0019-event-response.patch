@@ -1,0 +1,94 @@
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index 8fceed0..00e334e 100644
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -104,6 +104,7 @@ import makeWASocket, {
+   Chat,
+   ConnectionState,
+   Contact,
++  decryptEventResponse,
+   decryptPollVote,
+   delay,
+   DisconnectReason,
+@@ -1485,6 +1486,11 @@ export class BaileysStartupService extends ChannelStartupService {
+             }
+           }
+ 
++          // zerosoft (patches/0019): quién va a un evento. La respuesta llega cifrada con el secreto del evento.
++          if (messageRaw.messageType === 'encEventResponseMessage') {
++            await this.zsEventResponse(messageRaw, received);
++          }
++
+           const isMedia =
+             received?.message?.imageMessage ||
+             received?.message?.videoMessage ||
+@@ -5353,6 +5359,69 @@ export class BaileysStartupService extends ChannelStartupService {
+     return out;
+   }
+ 
++  // zerosoft (patches/0019): la respuesta a un evento (Voy, No voy, Quizás) llega como encEventResponseMessage, cifrada
++  // con el messageSecret del evento (como un voto de encuesta, con "Event Response"). Baileys rc.9 la descifra solo si
++  // getMessage le da el secreto como bytes, y Evolution lo guarda como texto y no manda el resultado al webhook. Acá se
++  // busca el evento en la tabla Message, se prueban los pares creador/quien responde (LID y teléfono, como en los votos)
++  // y el resultado va en `encEventResponseMessage.zsResponse = { response: 'GOING' | 'NOT_GOING' | 'MAYBE',
++  // timestampMs, extraGuestCount }` del MESSAGES_UPSERT. Si no se puede descifrar, el mensaje sale como antes.
++  private async zsEventResponse(messageRaw: any, received: proto.IWebMessageInfo) {
++    try {
++      const enc = received?.message?.encEventResponseMessage;
++      const out = messageRaw?.message?.encEventResponseMessage;
++      const creationKey = enc?.eventCreationMessageKey;
++      if (!enc?.encPayload || !enc?.encIv || !creationKey?.id || !out) return;
++      const row = (await this.getMessage(creationKey, true)) as any;
++      if (!row?.key || !row?.message) return;
++      const raw = this.zsRevive(row.message);
++      if (!raw.eventMessage) return;
++      let secret: any = raw.messageContextInfo?.messageSecret ?? row.messageContextInfo?.messageSecret;
++      if (typeof secret === 'string') secret = Buffer.from(secret, 'base64');
++      if (secret instanceof Uint8Array && secret.length === 44) secret = Buffer.from(Buffer.from(secret).toString('utf8'), 'base64');
++      if (!(secret instanceof Uint8Array) || secret.length !== 32) return;
++
++      const me = [this.instance.wuid, this.client.user?.id, this.client.user?.lid];
++      const ids = (list: Array<string | null | undefined>) => [
++        ...new Set(
++          list
++            .filter((x): x is string => typeof x === 'string' && x.length > 0 && !isJidGroup(x))
++            .map((x) => jidNormalizedUser(x)),
++        ),
++      ];
++      const ek = row.key as any;
++      const rk = received.key as any;
++      const creators = ids(ek.fromMe ? me : [ek.participant, ek.participantAlt, ek.remoteJid, ek.remoteJidAlt]);
++      const responders = ids(rk.fromMe ? me : [rk.participant, rk.participantAlt, rk.remoteJid, rk.remoteJidAlt]);
++      const payload = { encPayload: this.zsRevive(enc.encPayload), encIv: this.zsRevive(enc.encIv) };
++
++      for (const creator of creators) {
++        for (const responder of responders) {
++          let res: proto.Message.EventResponseMessage;
++          try {
++            res = decryptEventResponse(payload, {
++              eventCreatorJid: creator,
++              eventMsgId: creationKey.id,
++              eventEncKey: Buffer.from(secret),
++              responderJid: responder,
++            });
++          } catch {
++            continue;
++          }
++          out.zsResponse = {
++            response: proto.Message.EventResponseMessage.EventResponseType[res.response ?? 0] ?? 'UNKNOWN',
++            // int64: número o Long.
++            timestampMs: Number(res.timestampMs?.toString() ?? 0) || 0,
++            extraGuestCount: Number(res.extraGuestCount ?? 0) || 0,
++          };
++          return;
++        }
++      }
++      this.logger.warn(`zerosoft event response: could not decrypt the response to ${creationKey.id}`);
++    } catch (error) {
++      this.logger.warn(`zerosoft event response: ${error?.message ?? error}`);
++    }
++  }
++
+   /**
+    * El original de un reenvío, si está guardado en esta instancia y es lo mismo que se pide mandar (mismo tipo, mismo
+    * texto o pie, nota de voz o no). Un archivo solo si tiene su clave y su ruta en WhatsApp y es de los últimos 7 días

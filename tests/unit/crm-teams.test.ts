@@ -25,7 +25,7 @@ import {
   visibleIds,
 } from '@/lib/crm-visibility';
 import { createApiKey } from '@/lib/api-auth';
-import { hasScope, parseScopes, serializeScopes, API_SCOPES } from '@/lib/api-scopes';
+import { hasScope, parseScopes, serializeScopes, API_SCOPES, DEFAULT_SCOPES } from '@/lib/api-scopes';
 import { assignNewLead, listAssignmentHistory, pickNextOwner, saveAssignmentRule, setAvailability } from '@/lib/crm-assignment';
 import { createForm, submitForm } from '@/lib/crm-forms';
 import { addLineItem, createQuote, listQuotes } from '@/lib/crm-products';
@@ -193,6 +193,55 @@ describe('visibilidad por owner', () => {
     expect((await contactRoute.GET(get('http://x'), ctx(created.id))).status).toBe(200);
   });
 
+  it('⌘K encuentra reuniones (también sin registro asociado) solo si la persona las ve', async () => {
+    const w = await workspace();
+    await setMemberVisibility(w.owner.id, 'mine');
+    const loose = await createActivity(w.owner.id, { type: 'meeting', subject: 'Roadmap sync', dueAt: '2026-12-01 10:00', ownerId: w.m1.id });
+    const onOne = await createActivity(w.owner.id, { type: 'meeting', subject: 'Roadmap demo', dueAt: '2026-12-02 10:00', contactId: w.c1.id });
+    const onTwo = await createActivity(w.owner.id, { type: 'meeting', subject: 'Roadmap review', dueAt: '2026-12-03 10:00', contactId: w.c2.id });
+    const meetingsFor = async () => {
+      const res = (await (await searchRoute.GET(nextReq('http://x/api/search?q=roadmap'))).json()) as {
+        items: Array<{ id: string; group: string; href: string; label: string }>;
+      };
+      return res.items.filter((i) => i.group === 'crmMeetings');
+    };
+    actAs(w.owner, w.owner, 'owner');
+    const all = await meetingsFor();
+    expect(all.map((i) => i.id).sort()).toEqual([loose.id, onOne.id, onTwo.id].sort());
+    const looseItem = all.find((i) => i.id === loose.id)!;
+    expect(looseItem.label).toBe('Roadmap sync');
+    expect(looseItem.href).toBe(`/app/crm/meetings?sv=all&meeting=${loose.id}`);
+    // Un member con "mine": la del contacto ajeno no aparece.
+    actAs(w.owner, w.m1, 'member');
+    const mine = (await meetingsFor()).map((i) => i.id);
+    expect(mine).toContain(onOne.id);
+    expect(mine).not.toContain(onTwo.id);
+  });
+
+  it('⌘K encuentra llamadas de cualquier canal solo si la persona las ve, y las abre en Llamadas', async () => {
+    const w = await workspace();
+    await setMemberVisibility(w.owner.id, 'mine');
+    const onOne = await createActivity(w.owner.id, { type: 'call', subject: 'Pricing call', dueAt: '2026-12-02 10:00', contactId: w.c1.id });
+    const onTwo = await createActivity(w.owner.id, { type: 'call', subject: 'Pricing follow-up', dueAt: '2026-12-03 10:00', contactId: w.c2.id });
+    const whatsapp = await createActivity(w.owner.id, { type: 'call', subject: 'Pricing ping', channel: 'whatsapp', contactId: w.c1.id });
+    const callsFor = async () => {
+      const res = (await (await searchRoute.GET(nextReq('http://x/api/search?q=pricing'))).json()) as {
+        items: Array<{ id: string; group: string; href: string; label: string }>;
+      };
+      return res.items.filter((i) => i.group === 'crmCalls');
+    };
+    actAs(w.owner, w.owner, 'owner');
+    const all = await callsFor();
+    expect(all.map((i) => i.id).sort()).toEqual([onOne.id, onTwo.id, whatsapp.id].sort());
+    const item = all.find((i) => i.id === onOne.id)!;
+    expect(item.label).toBe('Pricing call');
+    expect(item.href).toBe(`/app/crm/calls?sv=all&call=${onOne.id}`);
+    actAs(w.owner, w.m1, 'member');
+    const mine = (await callsFor()).map((i) => i.id);
+    expect(mine).toContain(onOne.id);
+    expect(mine).not.toContain(onTwo.id);
+  });
+
   it('API v1: la key actúa como su creador (sin fugas) y la del admin ve todo', async () => {
     const w = await workspace();
     await setMemberVisibility(w.owner.id, 'team');
@@ -342,9 +391,14 @@ describe('visibilidad: asociaciones y tags', () => {
 
 describe('scopes de API keys', () => {
   it('parse / serialize / hasScope', () => {
-    expect(parseScopes('*')).toEqual([...API_SCOPES]);
+    // '*' no incluye los opt-in (Inbox, personal): hay que tildarlos a propósito.
+    expect(parseScopes('*')).toEqual([...DEFAULT_SCOPES]);
+    expect(parseScopes('*')).not.toContain('inbox:read');
+    expect(parseScopes('* inbox:read')).toEqual([...DEFAULT_SCOPES, 'inbox:read']);
     expect(parseScopes('crm:read links:write bogus')).toEqual(['crm:read', 'links:write']);
-    expect(serializeScopes([...API_SCOPES])).toBe('*');
+    expect(serializeScopes([...DEFAULT_SCOPES])).toBe('*');
+    expect(serializeScopes([...API_SCOPES])).toBe('* inbox:read inbox:write');
+    expect(parseScopes(serializeScopes([...API_SCOPES])).sort()).toEqual([...API_SCOPES].sort());
     expect(serializeScopes(['links:write', 'crm:read'])).toBe('crm:read links:write');
     expect(hasScope(['crm:write'], 'crm:read')).toBe(true);
     expect(hasScope(['crm:read'], 'crm:write')).toBe(false);

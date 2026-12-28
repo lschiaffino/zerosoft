@@ -11,8 +11,11 @@
  * navegador: la ficha ya trae todo y no vuelve a pedirlo.
  */
 
+import { isCustomTabId, type CustomTabId } from '@/lib/crm-record-layout-shared';
+
 export const LAYOUT_TABS = ['overview', 'activity', 'properties', 'related'] as const;
-export type LayoutTab = (typeof LAYOUT_TABS)[number];
+/** Una pestaña de la ficha: las de fábrica o una pestaña propia del medio (`tab_<id>`, Ajustes › Datos › Ficha de registro). */
+export type LayoutTab = (typeof LAYOUT_TABS)[number] | CustomTabId;
 
 /** Pestañas que existen solo en una columna; en tres columnas ya están a la vista. */
 export const NARROW_ONLY_TABS: readonly LayoutTab[] = ['properties', 'related'];
@@ -24,18 +27,22 @@ export const NARROW_ONLY_TABS: readonly LayoutTab[] = ['properties', 'related'];
 export const WIDE_MIN_PX = 1240;
 export const WIDE_QUERY = `(min-width: ${WIDE_MIN_PX}px)`;
 
+export type MiddlePanel = 'overview' | 'activity' | CustomTabId;
+
 /**
- * `?tab=` → pestaña válida. Sin parámetro (o con cualquier otra cosa) abre el
- * Resumen, como HubSpot. `activities` vale como `activity`.
+ * `?tab=` → pestaña válida. Sin parámetro (o con cualquier otra cosa) abre la
+ * primera pestaña del medio de la vista (`first`): el Resumen salvo que el
+ * admin haya puesto Actividad primero (Ajustes › Datos › Ficha de registro).
+ * `activities` vale como `activity`.
  */
-export function parseLayoutTab(value: string | string[] | undefined): LayoutTab {
+export function parseLayoutTab(value: string | string[] | undefined, first: MiddlePanel = 'overview', custom: readonly string[] = []): LayoutTab {
   if (value === 'activities') return 'activity';
+  // Una pestaña propia solo si la vista la tiene (una borrada vuelve a la primera).
+  if (isCustomTabId(value)) return custom.includes(value) ? value : first;
   return typeof value === 'string' && (LAYOUT_TABS as readonly string[]).includes(value)
     ? (value as LayoutTab)
-    : 'overview';
+    : first;
 }
-
-export type MiddlePanel = 'overview' | 'activity';
 
 /**
  * Qué muestra la columna del medio. Con `properties` y `related` (pestañas de
@@ -43,6 +50,7 @@ export type MiddlePanel = 'overview' | 'activity';
  * productos y las cotizaciones de los links guardados (`?tab=related#quotes`).
  */
 export function middlePanelFor(tab: LayoutTab): MiddlePanel {
+  if (isCustomTabId(tab)) return tab;
   return tab === 'activity' ? 'activity' : 'overview';
 }
 
@@ -51,9 +59,16 @@ export function shownTab(tab: LayoutTab, wide: boolean): LayoutTab {
   return wide && NARROW_ONLY_TABS.includes(tab) ? middlePanelFor(tab) : tab;
 }
 
-/** Href a una pestaña del mismo registro; el Resumen es la ruta sin parámetros. */
-export function layoutTabHref(base: string, tab: LayoutTab): string {
-  return tab === 'overview' ? base : `${base}?tab=${tab}`;
+/** Href a una pestaña del mismo registro; la primera pestaña de la vista (`first`) es la ruta sin parámetros. */
+export function layoutTabHref(base: string, tab: LayoutTab, first: MiddlePanel = 'overview'): string {
+  return tab === first ? base : `${base}?tab=${tab}`;
+}
+
+/** Pestañas en el orden de la nav: las del medio como las ordenó la vista y después las de una columna. */
+export function orderedLayoutTabs(middle: readonly MiddlePanel[]): LayoutTab[] {
+  const out: LayoutTab[] = middle.filter((x, i) => (x === 'overview' || x === 'activity' || isCustomTabId(x)) && middle.indexOf(x) === i);
+  for (const tab of ['overview', 'activity'] as const) if (!out.includes(tab)) out.push(tab);
+  return [...out, ...NARROW_ONLY_TABS];
 }
 
 /** Anclas que viven en el Resumen: un link viejo a ellas abre esa pestaña. */

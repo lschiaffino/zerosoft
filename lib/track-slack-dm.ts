@@ -16,6 +16,19 @@
  * encuentra, no se prende. Los invitados (del workspace o de Track) no se
  * vinculan.
  *
+ * Vínculos de antes de la confirmación (track_slack_links.confirmed_at NULL,
+ * hechos solo por email): no sirven para mandar. No sale ningún DM a esa
+ * cuenta (ni lo que ya estaba en la cola) hasta que la persona lo confirma una
+ * vez: sus Ajustes muestran "Confirmá tu cuenta de Slack" con un botón que
+ * arranca el pedido de siempre (DM con el link, confirmar en Track). La fila
+ * queda para eso. El cron le deja un aviso en Track, uno por vínculo
+ * (reconfirm_notice_at, compare-and-set), solo a esa persona y si todavía
+ * tiene Track en ese workspace.
+ *
+ * Lo que se muestra de Slack (el nombre del Slack, los handles) sale de Slack
+ * (el nombre lo dio oauth.v2.access al conectar), nunca del nombre del
+ * workspace de zerosoft, y sin caracteres de control ni de dirección.
+ *
  * Envío: el cron de cada minuto (sendSlackNotifications) reclama la ventana de
  * cada persona moviendo track_notify_prefs.slack_cursor_at con compare-and-set,
  * igual que el email inmediato. Cada aviso sale solo por el bot del workspace
@@ -24,6 +37,12 @@
  * sale por el Slack de otro. Va por la cola de integraciones (reintentos) y al
  * mandarse se vuelve a mirar todo: vínculo, preferencias, tipo, workspace y si
  * la persona todavía ve lo que nombra (lib/notification-access).
+ *
+ * Vistas suscriptas (lib/track-view-subscriptions): su aviso no es una casilla
+ * de los ajustes; sale por DM si esa suscripción pide Slack ("También en
+ * Slack" en el menú de vistas). Se mira al encolar y otra vez al mandar (la
+ * suscripción pudo apagarse o borrarse), con los mismos chequeos de vínculo,
+ * workspace y acceso al issue que el resto.
  *
  * Si Slack rechaza la cuenta guardada (no existe o está desactivada), se busca
  * de nuevo por email: si ese email ahora es de otra cuenta o ya no está, se
@@ -36,8 +55,9 @@ import { getDb } from './db';
 import { DEFAULT_EMAIL_MODE, describeItem, itemUrl, mailLocale, type TrackMailItem, type TrackMailLocale } from './track-notify';
 import { chunks, initiativeIdOf, issueIdOf, notificationAccess, planIdOf, type LinesAccessCache } from './notification-access';
 import { enqueueOutbox, IntegrationSkip, logIntegrationEvent, runOutboxItem, workspaceOwnerId } from './track-integrations';
-import { getSlackConnection, slackCall, slackConfigured, slackEscape } from './track-slack';
+import { SLACK_PAUSE_SOURCE, clearSlackPauseNotices, getSlackConnection, slackCall, slackConfigured, slackEscape } from './track-slack';
 import { siteUrl } from './board-urls';
+import { slackViewSubscriptions, VIEW_NOTIFICATION_TYPE, viewSubscriptionKey } from './track-view-subscriptions';
 import en from '@/messages/en/track.json';
 import es from '@/messages/es/track.json';
 import pt from '@/messages/pt/track.json';
@@ -57,8 +77,13 @@ export const SLACK_DM_CONFIRM_TTL_MS = 24 * 60 * 60_000;
 export const SLACK_DM_CONFIRM_ACTION = 'track_dm_confirm';
 /** El token va en el fragmento (#) del link: el navegador no lo manda a ningún servidor. */
 export const SLACK_DM_CONFIRM_FRAGMENT = 'slack-confirm';
+/**
+ * Lo que puede salir por DM: las casillas de los ajustes y 'views' (un issue entró a una vista suscripta), que no es
+ * una casilla: lo decide cada suscripción.
+ */
+export type DmCategory = SlackDmType | 'views';
 /** Qué va primero cuando hay más que el tope. */
-const DM_PRIORITY: Record<SlackDmType, number> = { assigned: 0, mentions: 1, reminders: 2, comments: 3, status: 4 };
+const DM_PRIORITY: Record<DmCategory, number> = { assigned: 0, mentions: 1, reminders: 2, comments: 3, status: 4, views: 5 };
 
 /** Avisos de Track que pueden ir por Slack (issues, comentarios, SLA, projects e iniciativas). */
 const DM_SOURCES = ['track_issue', 'track_comment', 'track_sla', 'track_plan', 'track_initiative'];
@@ -74,7 +99,7 @@ const DM: Record<TrackMailLocale, DmStrings> = {
 // ---------- Tipos de aviso ----------
 
 /** Casilla de un aviso (null = ese aviso no va por Slack). */
-export function dmCategory(n: { type: string; source_type?: string | null }): SlackDmType | null {
+export function dmCategory(n: { type: string; source_type?: string | null }): DmCategory | null {
   if (!n.source_type || !DM_SOURCES.includes(n.source_type)) return null;
   if (n.source_type === 'track_sla') return 'reminders';
   switch (n.type) {
@@ -88,6 +113,8 @@ export function dmCategory(n: { type: string; source_type?: string | null }): Sl
       return 'status';
     case 'track_reminder':
       return 'reminders';
+    case VIEW_NOTIFICATION_TYPE:
+      return n.source_type === 'track_issue' ? 'views' : null;
     default:
       return null;
   }
@@ -101,6 +128,27 @@ export function parseDmTypes(raw: string | null | undefined): SlackDmType[] {
   } catch {
     return [...SLACK_DM_TYPES];
   }
+}
+
+/** La suscripción de la que salió el aviso de una vista (meta viewKind/viewId), como viewSubscriptionKey. */
+function viewKeyOf(meta: string | null | undefined): string | null {
+  try {
+    const m = JSON.parse(meta || '{}') as Record<string, unknown>;
+    return typeof m.viewKind === 'string' && typeof m.viewId === 'string' && m.viewId ? viewSubscriptionKey(m.viewKind, m.viewId) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** ¿Este aviso va por Slack según lo que eligió la persona? Las casillas, o la suscripción de la vista. */
+function dmWanted(item: { type: string; source_type?: string | null; meta?: string | null }, types: readonly SlackDmType[], slackViews: ReadonlySet<string>): DmCategory | null {
+  const c = dmCategory(item);
+  if (!c) return null;
+  if (c === 'views') {
+    const key = viewKeyOf(item.meta);
+    return key && slackViews.has(key) ? c : null;
+  }
+  return types.includes(c) ? c : null;
 }
 
 // ---------- Preferencias y vínculos ----------
@@ -124,17 +172,58 @@ export interface SlackLink {
   slack_team_id: string;
   slack_user_id: string;
   slack_handle: string;
-  /** Cuándo quedó vinculada esa cuenta: lo encolado antes de un cambio de cuenta no sale. */
+  /** Cuándo se confirmó esa cuenta: lo encolado antes (otra cuenta, o antes de confirmar) no sale. */
   linked_at: string;
 }
 
-const LINK_COLS = 'user_id, workspace_id, slack_team_id, slack_user_id, slack_handle, COALESCE(confirmed_at, created_at) AS linked_at';
+const LINK_COLS = 'user_id, workspace_id, slack_team_id, slack_user_id, slack_handle, confirmed_at AS linked_at';
 
-/** El vínculo (confirmado) de la persona en ese workspace. */
+/**
+ * El vínculo confirmado de la persona en ese workspace. Uno de antes de la
+ * confirmación (confirmed_at NULL) no cuenta: hay que confirmarlo una vez.
+ */
 export async function getSlackLink(userId: string, workspaceId: string): Promise<SlackLink | undefined> {
   return (await getDb()
-    .prepare(`SELECT ${LINK_COLS} FROM track_slack_links WHERE user_id = ? AND workspace_id = ?`)
+    .prepare(`SELECT ${LINK_COLS} FROM track_slack_links WHERE user_id = ? AND workspace_id = ? AND confirmed_at IS NOT NULL`)
     .get(userId, workspaceId)) as SlackLink | undefined;
+}
+
+/** La fila del vínculo tal cual, confirmado o no (los Ajustes muestran uno sin confirmar para confirmarlo). */
+async function getSlackLinkRow(
+  userId: string,
+  workspaceId: string,
+): Promise<{ slack_team_id: string; slack_handle: string; confirmed_at: string | null } | undefined> {
+  return (await getDb()
+    .prepare('SELECT slack_team_id, slack_handle, confirmed_at FROM track_slack_links WHERE user_id = ? AND workspace_id = ?')
+    .get(userId, workspaceId)) as { slack_team_id: string; slack_handle: string; confirmed_at: string | null } | undefined;
+}
+
+/**
+ * Texto que viene de Slack para mostrarlo (el nombre del Slack, un handle):
+ * sin caracteres de control ni de formato (los de dirección pueden dar vuelta
+ * cómo se lee), espacios juntos y con tope. React y next-intl lo escapan.
+ */
+export function slackShownText(text: string | null | undefined, max = 80): string {
+  const clean = (text ?? '')
+    .replace(/\s+/g, ' ')
+    .replace(/[\p{Cc}\p{Cf}]/gu, '')
+    .replace(/ {2,}/g, ' ')
+    .trim();
+  // El tope por caracteres (no por unidades UTF-16): un emoji en el borde no queda partido.
+  return Array.from(clean).slice(0, max).join('');
+}
+
+/** El nombre del Slack conectado tal como lo dio Slack (o su id si vino vacío). */
+function slackTeamLabel(conn: { teamId: string; teamName: string }): string {
+  return slackShownText(conn.teamName) || slackShownText(conn.teamId) || 'Slack';
+}
+
+/** El aviso en Track de que los mensajes de Slack están en pausa: origen y tipo (uno por persona y workspace). */
+const PAUSE_SOURCE = SLACK_PAUSE_SOURCE;
+
+/** Marca leído el aviso de pausa de la persona en ese workspace (ya confirmó o desvinculó). */
+async function clearPauseNotice(userId: string, workspaceId: string): Promise<void> {
+  await clearSlackPauseNotices(workspaceId, { userId });
 }
 
 /** Un pedido de vínculo que espera la confirmación de la persona. */
@@ -156,9 +245,13 @@ async function getLinkRequest(userId: string, workspaceId: string): Promise<Slac
     .get(userId, workspaceId)) as SlackLinkRequest | undefined;
 }
 
-/** Borra el vínculo de la persona en ese workspace; si no le queda ninguno, apaga los DMs. */
+/**
+ * Borra el vínculo de la persona en ese workspace; si no le queda ninguno, apaga los DMs. El aviso de confirmar (si
+ * quedó sin leer) se da por leído: ya no hay nada que confirmar (pasa a invitada, la cuenta cambió, se desvinculó).
+ */
 async function unlink(userId: string, workspaceId: string): Promise<void> {
   const db = getDb();
+  await clearPauseNotice(userId, workspaceId).catch(() => undefined);
   await db.prepare('DELETE FROM track_slack_links WHERE user_id = ? AND workspace_id = ?').run(userId, workspaceId);
   await db
     .prepare('UPDATE track_notify_prefs SET slack_enabled = 0 WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM track_slack_links l WHERE l.user_id = ?)')
@@ -231,6 +324,7 @@ export async function slackDmAccess(workspaceId: string, personId: string): Prom
 export interface SlackDmState {
   available: boolean;
   reason: 'not_configured' | 'not_connected' | 'guest' | 'no_access' | null;
+  /** El nombre del Slack conectado al workspace, tal como lo dio Slack (nunca el del workspace de zerosoft). */
   teamName: string | null;
   /** El email de la persona (el que se busca en Slack). */
   email: string | null;
@@ -238,6 +332,8 @@ export interface SlackDmState {
   link: { handle: string } | null;
   /** La cuenta a la que se le mandó el DM para confirmar, mientras no venza. */
   pending: { handle: string } | null;
+  /** Un vínculo de antes de la confirmación: no recibe nada hasta que la persona lo confirme. */
+  reconfirm: { handle: string } | null;
   enabled: boolean;
   types: SlackDmType[];
 }
@@ -245,24 +341,27 @@ export interface SlackDmState {
 /** Lo que muestran los ajustes de la persona en este workspace. */
 export async function slackDmState(workspaceId: string, personId: string, now = new Date()): Promise<SlackDmState> {
   const prefs = await getSlackDmPrefs(personId);
-  const base = { teamName: null, email: null, link: null, pending: null, enabled: false, types: prefs.types };
+  const base = { teamName: null, email: null, link: null, pending: null, reconfirm: null, enabled: false, types: prefs.types };
   if (!slackConfigured()) return { ...base, available: false, reason: 'not_configured' };
   const access = await slackDmAccess(workspaceId, personId);
   if (access !== 'ok') return { ...base, available: false, reason: access };
   const conn = await getSlackConnection(workspaceId);
   if (!conn) return { ...base, available: false, reason: 'not_connected' };
-  const link = await getSlackLink(personId, workspaceId);
-  const linked = link && link.slack_team_id === conn.teamId ? link : null;
+  const row = await getSlackLinkRow(personId, workspaceId);
+  const sameTeam = row && row.slack_team_id === conn.teamId ? row : null;
+  const linked = sameTeam?.confirmed_at ? sameTeam : null;
+  const unconfirmed = sameTeam && !sameTeam.confirmed_at ? sameTeam : null;
   const request = await getLinkRequest(personId, workspaceId);
   const pending = request && request.slack_team_id === conn.teamId && request.expires_at > now.toISOString() ? request : null;
   const user = (await getDb().prepare('SELECT email FROM users WHERE id = ?').get(personId)) as { email: string | null } | undefined;
   return {
     available: true,
     reason: null,
-    teamName: conn.teamName || conn.teamId,
+    teamName: slackTeamLabel(conn),
     email: user?.email ?? null,
-    link: linked ? { handle: linked.slack_handle } : null,
-    pending: pending ? { handle: pending.slack_handle } : null,
+    link: linked ? { handle: slackShownText(linked.slack_handle) } : null,
+    pending: pending ? { handle: slackShownText(pending.slack_handle) } : null,
+    reconfirm: unconfirmed ? { handle: slackShownText(unconfirmed.slack_handle) } : null,
     enabled: Boolean(linked) && prefs.enabled,
     types: prefs.types,
   };
@@ -462,6 +561,9 @@ export async function confirmSlackDmLink(
   const locale = mailLocale(opts.locale ?? (await getSlackDmPrefs(personId)).locale);
   // Cada vínculo arranca de ahora: lo que quedó sin mandar mientras no estaba vinculada no llega de golpe.
   await db.prepare('UPDATE track_notify_prefs SET slack_cursor_at = ? WHERE user_id = ?').run(nowTs, personId);
+  // El aviso de "en pausa hasta que confirmes" (si lo tenía) ya no corresponde.
+  // El vínculo ya cambió: si marcar el aviso falla, no se informa como error.
+  await clearPauseNotice(personId, workspaceId).catch(() => undefined);
   if (request.dm_channel && request.dm_ts) {
     const text = DM[locale].confirmed;
     await slackCall(
@@ -479,10 +581,11 @@ export async function cancelSlackDmRequest(workspaceId: string, personId: string
   await getDb().prepare('DELETE FROM track_slack_link_requests WHERE user_id = ? AND workspace_id = ?').run(personId, workspaceId);
 }
 
-/** Desvincula la cuenta de Slack de la persona en este workspace y cancela el pedido pendiente. */
+/** Desvincula la cuenta de Slack de la persona en este workspace (confirmada o no) y cancela el pedido pendiente. */
 export async function disconnectSlackDm(workspaceId: string, personId: string): Promise<void> {
   await cancelSlackDmRequest(workspaceId, personId);
   await unlink(personId, workspaceId);
+  await clearPauseNotice(personId, workspaceId).catch(() => undefined);
 }
 
 // ---------- Workspace de cada aviso ----------
@@ -492,7 +595,7 @@ export async function notificationWorkspaces(rows: ReadonlyArray<{ id: string; s
   const db = getDb();
   const out = new Map<string, string>();
   const groups: Array<{ ids: Map<string, string[]>; sql: (marks: string) => string }> = [
-    { ids: new Map(), sql: (m) => `SELECT i.id, COALESCE(p.team_id, p.owner_id) AS ws FROM track_issues i JOIN track_projects p ON p.id = i.project_id WHERE i.id IN (${m})` },
+    { ids: new Map(), sql: (m) => `SELECT i.id, COALESCE(p.team_id, p.owner_id) AS ws FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id WHERE i.id IN (${m})` },
     { ids: new Map(), sql: (m) => `SELECT id, COALESCE(team_id, owner_id) AS ws FROM track_plans WHERE id IN (${m})` },
     { ids: new Map(), sql: (m) => `SELECT id, COALESCE(team_id, owner_id) AS ws FROM track_initiatives WHERE id IN (${m})` },
   ];
@@ -555,9 +658,75 @@ export async function purgeStaleSlackDmPending(now = new Date()): Promise<number
 }
 
 /**
+ * Vínculos de antes de la confirmación: un aviso en Track a la persona, uno
+ * por vínculo, diciéndole que sus mensajes de Slack están en pausa hasta que
+ * confirme (con link a Ajustes › Avisos). Cada vínculo se reclama primero
+ * (reconfirm_notice_at, compare-and-set): dos corridas a la vez dejan un solo
+ * aviso. Solo para quien tenía los DMs prendidos, al dueño del vínculo y si
+ * todavía tiene Track en ese workspace (una invitada se desvincula, como al
+ * mandar). Si crear el aviso falla, se suelta el reclamo y lo intenta la
+ * próxima corrida. Devuelve cuántos avisos creó.
+ */
+export async function noticeUnconfirmedSlackLinks(opts: { now?: Date; limit?: number } = {}): Promise<number> {
+  if (!slackConfigured()) return 0;
+  const now = opts.now ?? new Date();
+  const ts = now.toISOString();
+  const db = getDb();
+  const rows = (await db
+    .prepare(
+      `SELECT l.user_id, l.workspace_id, l.slack_team_id FROM track_slack_links l
+       WHERE l.confirmed_at IS NULL AND l.reconfirm_notice_at IS NULL
+         AND EXISTS (SELECT 1 FROM track_notify_prefs p WHERE p.user_id = l.user_id AND p.slack_enabled = 1)
+       LIMIT ?`,
+    )
+    .all(Math.min(Math.max(opts.limit ?? 200, 1), 1000))) as Array<{ user_id: string; workspace_id: string; slack_team_id: string }>;
+  let created = 0;
+  for (const r of rows) {
+    const claimed = await db
+      .prepare('UPDATE track_slack_links SET reconfirm_notice_at = ? WHERE user_id = ? AND workspace_id = ? AND confirmed_at IS NULL AND reconfirm_notice_at IS NULL')
+      .run(ts, r.user_id, r.workspace_id);
+    if (!claimed.changes) continue;
+    try {
+      const conn = await getSlackConnection(r.workspace_id);
+      // Un vínculo de otro Slack (o sin Slack) no está en pausa: no sirve (se borra al reconectar).
+      if (!conn || conn.teamId !== r.slack_team_id) continue;
+      const access = await slackDmAccess(r.workspace_id, r.user_id);
+      if (access === 'guest') await unlink(r.user_id, r.workspace_id);
+      if (access !== 'ok') continue;
+      const { createNotificationUnlessUnread } = await import('./notifications');
+      const { localized } = await import('./notification-copy');
+      // Si ya hay uno sin leer (un reintento después de un error a medias), no se repite.
+      await createNotificationUnlessUnread({
+        userId: r.user_id,
+        type: 'track_slack_dm',
+        title: localized('slackDmPaused'),
+        body: localized('slackDmPausedBody', { team: slackTeamLabel(conn) }),
+        // Con el workspace: quien está en varios abre los ajustes de ese (o se le ofrece cambiar).
+        href: `/app/track/settings?tab=notifications&ws=${encodeURIComponent(r.workspace_id)}`,
+        sourceType: PAUSE_SOURCE,
+        sourceId: r.workspace_id,
+        meta: { kind: 'slack_reconfirm' },
+      });
+      // Si el vínculo se borró mientras tanto (se desconectó Slack, se desvinculó), el aviso no pide nada.
+      const still = await db
+        .prepare('SELECT 1 FROM track_slack_links WHERE user_id = ? AND workspace_id = ? AND confirmed_at IS NULL')
+        .get(r.user_id, r.workspace_id);
+      if (!still) await clearPauseNotice(r.user_id, r.workspace_id).catch(() => undefined);
+      else created += 1;
+    } catch {
+      await db
+        .prepare('UPDATE track_slack_links SET reconfirm_notice_at = NULL WHERE user_id = ? AND workspace_id = ? AND confirmed_at IS NULL AND reconfirm_notice_at = ?')
+        .run(r.user_id, r.workspace_id, ts);
+    }
+  }
+  return created;
+}
+
+/**
  * DMs de Slack (cron de cada minuto). Devuelve cuántos se encolaron. Cada
  * persona se reclama moviendo slack_cursor_at (compare-and-set): dos corridas
- * a la vez no mandan nada dos veces.
+ * a la vez no mandan nada dos veces. Solo por vínculos confirmados; antes,
+ * el aviso a quien tiene uno de antes de la confirmación.
  */
 export async function sendSlackNotifications(opts: { now?: Date; limit?: number; budgetMs?: number } = {}): Promise<number> {
   const now = opts.now ?? new Date();
@@ -567,11 +736,12 @@ export async function sendSlackNotifications(opts: { now?: Date; limit?: number;
   const deadline = Date.now() + (opts.budgetMs ?? 20_000);
   const db = getDb();
   await purgeStaleSlackDmPending(now);
+  await noticeUnconfirmedSlackLinks({ now, limit: opts.limit }).catch(() => 0);
   const users = (await db
     .prepare(
       `SELECT p.user_id, p.slack_cursor_at, p.slack_types FROM track_notify_prefs p
        WHERE p.slack_enabled = 1
-         AND EXISTS (SELECT 1 FROM track_slack_links l WHERE l.user_id = p.user_id)
+         AND EXISTS (SELECT 1 FROM track_slack_links l WHERE l.user_id = p.user_id AND l.confirmed_at IS NOT NULL)
          AND EXISTS (
            SELECT 1 FROM notifications n
            WHERE n.user_id = p.user_id AND ${DM_ROWS} AND n.created_at > COALESCE(p.slack_cursor_at, '') AND n.created_at <= ?
@@ -587,6 +757,7 @@ export async function sendSlackNotifications(opts: { now?: Date; limit?: number;
       .run(cutoff, u.user_id, u.slack_cursor_at ?? '');
     if (!claimed.changes) continue;
     const types = parseDmTypes(u.slack_types);
+    const slackViews = await slackViewSubscriptions(u.user_id);
     const rows = (await db
       .prepare(
         `SELECT n.id, n.type, n.source_type, n.source_id, n.title, n.body, n.href, n.meta, n.created_at FROM notifications n
@@ -598,8 +769,8 @@ export async function sendSlackNotifications(opts: { now?: Date; limit?: number;
     // primero lo más importante (asignaciones y menciones), así un cambio de estado en masa no deja afuera una
     // asignación. Lo que queda afuera sigue en la bandeja y en el email.
     const wanted = rows
-      .map((r) => ({ r, c: dmCategory(r) }))
-      .filter((x): x is { r: TrackMailItem; c: SlackDmType } => x.c !== null && types.includes(x.c))
+      .map((r) => ({ r, c: dmWanted(r, types, slackViews) }))
+      .filter((x): x is { r: TrackMailItem; c: DmCategory } => x.c !== null)
       .sort((a, b) => DM_PRIORITY[a.c] - DM_PRIORITY[b.c] || a.r.created_at.localeCompare(b.r.created_at))
       .map((x) => x.r);
     if (!wanted.length) continue;
@@ -609,8 +780,9 @@ export async function sendSlackNotifications(opts: { now?: Date; limit?: number;
     );
     const visible = wanted.filter((r) => !access.hidden.has(r.id));
     const wsOf = await notificationWorkspaces(visible.map((r) => ({ id: r.id, source_type: r.source_type ?? null, source_id: r.source_id ?? null, href: r.href })));
+    // Solo los confirmados: uno de antes de la confirmación no recibe nada (ni ahora ni después, el cursor sigue).
     const links = (await db
-      .prepare('SELECT workspace_id, COALESCE(confirmed_at, created_at) AS linked_at FROM track_slack_links WHERE user_id = ?')
+      .prepare('SELECT workspace_id, confirmed_at AS linked_at FROM track_slack_links WHERE user_id = ? AND confirmed_at IS NOT NULL')
       .all(u.user_id)) as Array<{ workspace_id: string; linked_at: string }>;
     const linked = new Map(links.map((l) => [l.workspace_id, l.linked_at]));
     const ids: string[] = [];
@@ -684,9 +856,13 @@ export async function runSlackDm(workspaceId: string, payload: Record<string, un
   const userId = typeof payload.userId === 'string' ? payload.userId : '';
   if (!notificationId || !userId) throw new IntegrationSkip('invalid_payload');
   const link = await getSlackLink(userId, workspaceId);
-  if (!link) throw new IntegrationSkip('not_linked');
-  // Encolado para otra cuenta (antes de volver a vincularse): no va a la cuenta nueva.
-  if (typeof payload.linkedAt === 'string' && payload.linkedAt !== link.linked_at) throw new IntegrationSkip('link_changed');
+  if (!link) {
+    // Un vínculo de antes de la confirmación: nada sale a esa cuenta hasta que la persona lo confirme.
+    throw new IntegrationSkip((await getSlackLinkRow(userId, workspaceId)) ? 'not_confirmed' : 'not_linked');
+  }
+  // Encolado para otra cuenta o antes de confirmar esta (sin linkedAt: de antes de que existiera la confirmación):
+  // no va a la cuenta confirmada.
+  if (typeof payload.linkedAt !== 'string' || payload.linkedAt !== link.linked_at) throw new IntegrationSkip('link_changed');
   const conn = await getSlackConnection(workspaceId);
   if (!conn) throw new IntegrationSkip('slack_not_connected');
   if (conn.teamId !== link.slack_team_id) {
@@ -700,8 +876,9 @@ export async function runSlackDm(workspaceId: string, payload: Record<string, un
     .get(notificationId, userId)) as DmItem | undefined;
   if (!item) throw new IntegrationSkip('gone');
   if (item.read_at) throw new IntegrationSkip('read');
-  const category = dmCategory(item);
-  if (!category || !prefs.types.includes(category)) throw new IntegrationSkip('type_off');
+  // La casilla, o que la suscripción de la vista siga pidiendo Slack (pudo apagarse o borrarse desde que se encoló).
+  const slackViews = dmCategory(item) === 'views' ? await slackViewSubscriptions(userId) : new Set<string>();
+  if (!dmWanted(item, prefs.types, slackViews)) throw new IntegrationSkip('type_off');
   const access = await slackDmAccess(workspaceId, userId);
   if (access !== 'ok') {
     if (access === 'guest') await unlink(userId, workspaceId);
@@ -717,4 +894,33 @@ export async function runSlackDm(workspaceId: string, payload: Record<string, un
   const current = issueId ? seen.issues.get(issueId) : undefined;
   if (issueId && !current) throw new IntegrationSkip('not_visible');
   await postDm(workspaceId, link, slackDmMessage(item, prefs.locale ?? 'en', current ?? null));
+}
+
+/**
+ * Track › Ajustes › Avisos abierto desde el aviso de Slack (?ws=): el workspace de ese link, si no es el activo
+ * (`current`) y la persona (`realId`) es parte de él, con a cuál cambiar (/api/teams/switch) y su nombre. El id es el
+ * de Track: el del equipo, o el de quien es dueño (workspaces de después de 128 y el espacio personal). Si es el
+ * activo, o la persona no es parte, null: no se dice nada de un workspace ajeno.
+ */
+export async function slackNoticeWorkspace(opts: { realId: string; current: string; ws: string; personalLabel: string }): Promise<{ teamId: string | null; name: string } | null> {
+  const { realId, current, ws } = opts;
+  if (!ws || ws.length > 128 || ws === current) return null;
+  const { listMyWorkspaces, teamKeyed } = await import('./workspace');
+  const entries = await listMyWorkspaces({ id: realId });
+  const ids = entries.map((e) => e.teamId).filter((id): id is string => Boolean(id));
+  const teams = ids.length
+    ? ((await getDb()
+        .prepare(`SELECT id, owner_id, keyed_by, name FROM teams WHERE id IN (${ids.map(() => '?').join(',')})`)
+        .all(...ids)) as Array<{ id: string; owner_id: string; keyed_by: 'team' | 'owner' | null; name: string }>)
+    : [];
+  const byId = new Map(teams.map((t) => [t.id, t]));
+  for (const e of entries) {
+    // El propio (teamId null): en Track es el id de la persona. Los demás: el del equipo, o el de su dueño.
+    const team = e.teamId ? byId.get(e.teamId) : undefined;
+    if (e.teamId && !team) continue;
+    const trackId = team ? (teamKeyed(team as never) ? team.id : team.owner_id) : realId;
+    if (trackId !== ws) continue;
+    return { teamId: e.teamId, name: team?.name || e.name || opts.personalLabel };
+  }
+  return null;
 }

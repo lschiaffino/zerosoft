@@ -6,9 +6,9 @@ import { evolutionProvider } from '@/lib/groups-provider-bridge';
 import { connectNumber, createNumber, getChatRow, getNumberRowById, ingestEvents, listChats, sendMessage, type NumberRow } from '@/lib/groups';
 import { groupsViewer, updatePlatformSettings } from '@/lib/groups-access';
 import { setLineAccess } from '@/lib/groups-lines';
-import { dmChatId, newChatDirectory, startChat } from '@/lib/groups-new-chat';
+import { checkPhones, dmChatId, newChatDirectory, openPhoneChats, startChat } from '@/lib/groups-new-chat';
 import type { GroupsViewer } from '@/lib/groups-access';
-import { looksLikePhone, parseNewChatPhone } from '@/lib/groups-new-chat-shared';
+import { looksLikePhone, parseNewChatPhone, parsePhoneList, splitPhoneList } from '@/lib/groups-new-chat-shared';
 import { rememberContacts } from '@/lib/wa-contacts';
 import { makeUser } from './helpers';
 
@@ -313,5 +313,44 @@ describe('acceso', () => {
     const r = await startChat(ruth, { numberId: w.pub.id, contactId: book.contactId });
     expect(r.created).toBe(true);
     expect((await getChatRow(w.owner.id, r.id))!.phone).toBe('5491133330012');
+  });
+});
+
+describe('"Agregar por número" del envío masivo', () => {
+  it('separa lo pegado por líneas, comas, punto y coma o tabs, sin repetir y apartando lo que no es un teléfono', () => {
+    const values = splitPhoneList('+54 9 11 5555-0001\n5491155550001, hola; +52 55 5555 0002\t\n\n');
+    expect(values).toEqual(['+54 9 11 5555-0001', '5491155550001', 'hola', '+52 55 5555 0002']);
+    expect(parsePhoneList(values)).toEqual({ phones: ['5491155550001', '525555550002'], invalid: ['hola'] });
+  });
+
+  it('dice cuáles tienen WhatsApp sin crear chats, y abre solo los pedidos', async () => {
+    const ws = await makeUser('nc-check');
+    const n = await line(ws.id, 'Ventas');
+    const v = await groupsViewer(ws.id, ws.id, 'owner');
+    const before = await chatCount(n.id);
+    // El proveedor falso: un teléfono que termina en 0000000 no tiene WhatsApp.
+    const res = await checkPhones(v, n.id, ['+54 9 11 4444-0003', '5491140000000', 'nada', '5491144440003']);
+    expect(res.rows).toEqual([
+      { phone: '5491144440003', status: 'on' },
+      { phone: '5491140000000', status: 'off' },
+    ]);
+    expect(res.invalid).toEqual(['nada']);
+    expect(await chatCount(n.id)).toBe(before);
+
+    const opened = await openPhoneChats(v, n.id, ['5491144440003', '5491140000000']);
+    expect(opened.chatIds).toHaveLength(1);
+    expect(opened.failed).toEqual(['5491140000000']);
+    expect((await getChatRow(ws.id, opened.chatIds[0]))!.phone).toBe('5491144440003');
+  });
+
+  it('rechaza una lista sin teléfonos, demasiado larga o en una línea desconectada', async () => {
+    const ws = await makeUser('nc-check-err');
+    const n = await line(ws.id, 'Ventas');
+    const v = await groupsViewer(ws.id, ws.id, 'owner');
+    await expect(checkPhones(v, n.id, ['hola'])).rejects.toMatchObject({ code: 'invalid_phones' });
+    const many = Array.from({ length: 101 }, (_, i) => `54911${String(1000000 + i)}1`);
+    await expect(checkPhones(v, n.id, many)).rejects.toMatchObject({ code: 'too_many_phones' });
+    await getDb().prepare("UPDATE groups_numbers SET status = 'disconnected' WHERE id = ?").run(n.id);
+    await expect(checkPhones(v, n.id, ['5491144440004'])).rejects.toMatchObject({ code: 'not_connected' });
   });
 });

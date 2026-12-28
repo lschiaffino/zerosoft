@@ -33,13 +33,20 @@ interface Range {
   end: Date;
 }
 
+/** Lo más que se espera a Google por pedido: sin tope, un pedido colgado dejaba esperando a quien llamó. */
+const GOOGLE_TIMEOUT_MS = 15_000;
+
 function gfetch(url: string, init: RequestInit): Promise<Response> {
-  return fakeGoogleCalendarAllowed() ? fakeGoogleFetch(url, init) : fetch(url, init);
+  if (fakeGoogleCalendarAllowed()) return fakeGoogleFetch(url, init);
+  return fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(GOOGLE_TIMEOUT_MS) });
 }
 
 async function tokenFor(userId: string): Promise<string | null> {
   const row = await getIntegration(userId, GOOGLE_CALENDAR_PROVIDER);
   if (!row) return null;
+  // Google falso: su token vence a la hora como uno de verdad, y refrescarlo iba al Google real (con red
+  // restringida, el pedido quedaba colgado). El falso acepta cualquier token suyo.
+  if (fakeGoogleCalendarAllowed() && row.access_token?.startsWith('fake-gcal-access')) return row.access_token;
   return getValidAccessToken(row);
 }
 
@@ -274,15 +281,37 @@ export interface ExternalMeetingEvent {
   endsAt: string;
   attendees: Array<{ name: string; email: string }>;
   meetingUrl: string | null;
+  /**
+   * Evento de todo el día (solo si se pidió con `allDay`): sus fechas, sin hora ni zona (`end` es el día
+   * siguiente al último, como en Google). startsAt/endsAt quedan en la medianoche UTC de esas fechas.
+   */
+  allDay?: AllDayDates;
+}
+
+export interface AllDayDates {
+  start: string;
+  end: string;
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Las fechas de un evento de todo el día; null si no lo son (o vienen mal). */
+export function allDayDates(start: string | undefined, end: string | undefined): AllDayDates | null {
+  if (!start || !DAY_RE.test(start)) return null;
+  // Sin fin (o uno que no avanza): un solo día.
+  const next = new Date(Date.parse(`${start}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const last = end && DAY_RE.test(end) && end > start ? end : next;
+  return { start, end: last };
 }
 
 /**
  * Próximos eventos de los calendarios elegidos de la persona (los mismos que
  * revisa Cal), con sus asistentes y el link de la videollamada. Sin eventos
- * de todo el día, cancelados o rechazados. [] si no hay Google conectado o
- * no responde. Usa el scope calendar.events que ya pide Cal.
+ * cancelados o rechazados, y sin los de todo el día salvo con `allDay` (la
+ * agenda de Inbox los muestra; Voice y Calls no los quieren). [] si no hay
+ * Google conectado o no responde. Usa el scope calendar.events que ya pide Cal.
  */
-export async function listGoogleEvents(userId: string, from: Date, to: Date): Promise<ExternalMeetingEvent[]> {
+export async function listGoogleEvents(userId: string, from: Date, to: Date, opts: { allDay?: boolean } = {}): Promise<ExternalMeetingEvent[]> {
   const token = await tokenFor(userId);
   if (!token) return [];
   const calendars = checkedCalendars(await getPersonCalendars(userId), 'google');
@@ -313,9 +342,23 @@ export async function listGoogleEvents(userId: string, from: Date, to: Date): Pr
       }>;
     } | null;
     for (const e of data?.items ?? []) {
-      if (e.status === 'cancelled' || !e.start?.dateTime || !e.end?.dateTime) continue;
+      if (e.status === 'cancelled') continue;
       const me = e.attendees?.find((a) => a.self);
       if (me?.responseStatus === 'declined') continue;
+      const day = opts.allDay && !e.start?.dateTime ? allDayDates(e.start?.date, e.end?.date) : null;
+      if (day) {
+        out.push({
+          id: e.id,
+          title: e.summary ?? '',
+          startsAt: `${day.start}T00:00:00.000Z`,
+          endsAt: `${day.end}T00:00:00.000Z`,
+          attendees: [],
+          meetingUrl: null,
+          allDay: day,
+        });
+        continue;
+      }
+      if (!e.start?.dateTime || !e.end?.dateTime) continue;
       const url =
         e.hangoutLink ??
         e.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri ??
@@ -333,4 +376,73 @@ export async function listGoogleEvents(userId: string, from: Date, to: Date): Pr
     }
   }
   return out;
+}
+
+// ---------- Invitaciones recibidas por correo (Inbox) ----------
+
+export type InviteResponse = 'accepted' | 'tentative' | 'declined';
+
+export interface CalendarInvite {
+  /** Id del evento en el calendario principal. */
+  id: string;
+  /** La respuesta de la persona en su calendario (needsAction si todavía no respondió). */
+  myStatus: 'accepted' | 'tentative' | 'declined' | 'needsAction';
+  /** La persona organiza el evento: no tiene a quién responder. */
+  organizer: boolean;
+}
+
+interface GoogleInviteItem {
+  id: string;
+  status?: string;
+  organizer?: { self?: boolean };
+  attendees?: Array<{ email?: string; self?: boolean; responseStatus?: string } & Record<string, unknown>>;
+}
+
+async function googleInviteItem(token: string, iCalUID: string): Promise<GoogleInviteItem | null> {
+  const qs = new URLSearchParams({ iCalUID, maxResults: '5' });
+  const res = await gfetch(`${API}/calendars/primary/events?${qs.toString()}`, { headers: { authorization: `Bearer ${token}` } }).catch(() => null);
+  if (!res?.ok) return null;
+  const data = (await res.json().catch(() => null)) as { items?: GoogleInviteItem[] } | null;
+  return data?.items?.find((e) => e.status !== 'cancelled') ?? null;
+}
+
+function myGoogleStatus(e: GoogleInviteItem): CalendarInvite['myStatus'] {
+  const s = e.attendees?.find((a) => a.self)?.responseStatus;
+  return s === 'accepted' || s === 'tentative' || s === 'declined' ? s : 'needsAction';
+}
+
+/**
+ * La invitación (por su UID del .ics) en el calendario principal de Google de
+ * la persona: Gmail la agrega sola cuando llega. null si no hay Google
+ * conectado, no está o la persona no figura como invitada.
+ */
+export async function findGoogleInvite(userId: string, iCalUID: string): Promise<CalendarInvite | null> {
+  const token = await tokenFor(userId);
+  if (!token) return null;
+  const e = await googleInviteItem(token, iCalUID);
+  if (!e) return null;
+  const organizer = e.organizer?.self === true;
+  if (!organizer && !e.attendees?.some((a) => a.self)) return null;
+  return { id: e.id, myStatus: myGoogleStatus(e), organizer };
+}
+
+/**
+ * Responde la invitación en Google como la persona (sendUpdates=all: quien
+ * organiza recibe la respuesta, como al responder desde Gmail). Usa el scope
+ * calendar.events que ya pide Cal. Devuelve el estado nuevo o null si no se pudo.
+ */
+export async function respondGoogleInvite(userId: string, iCalUID: string, response: InviteResponse): Promise<CalendarInvite | null> {
+  const token = await tokenFor(userId);
+  if (!token) return null;
+  const e = await googleInviteItem(token, iCalUID);
+  if (!e?.attendees || e.organizer?.self || !e.attendees.some((a) => a.self)) return null;
+  invalidateBusyCache(userId);
+  const res = await gfetch(`${API}/calendars/primary/events/${encodeURIComponent(e.id)}?sendUpdates=all`, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ attendees: e.attendees.map((a) => (a.self ? { ...a, responseStatus: response } : a)) }),
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  const updated = (await res.json().catch(() => null)) as GoogleInviteItem | null;
+  return { id: e.id, myStatus: updated?.attendees ? myGoogleStatus(updated) : response, organizer: false };
 }

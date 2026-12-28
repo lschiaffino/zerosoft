@@ -34,6 +34,7 @@ const TriagePanel = dynamic(() => import('./TriagePanel'));
 const TriageSettingsPanel = dynamic(() => import('./triage/TriageSettingsPanel'));
 const EmailIntakeSettings = dynamic(() => import('./EmailIntakeSettings'));
 const CyclesPanel = dynamic(() => import('./CyclesPanel'));
+const EntityDocuments = dynamic(() => import('./planning/EntityDocuments'));
 
 interface ProjectPageClientProps {
   project: TrackProjectRow;
@@ -53,10 +54,14 @@ interface ProjectPageClientProps {
   initialTemplates?: TrackIssueTemplateRow[];
   initialRecurring?: TrackRecurringIssueRow[];
   initialTriage?: TrackIssueWithStatus[];
+  /** Sub-teams (todos los niveles) que ve quien mira: sus issues suben a la lista, como en Linear. */
+  subTeams?: TrackProjectMeta[];
 }
 
-/** Agrupados de la lista de un team (por team no tiene sentido acá), como Linear. */
+/** Agrupados de la lista de un team (por team solo con sub-teams), como Linear. */
 const TEAM_GROUPS: readonly IssueGroupBy[] = ['none', 'status', 'assignee', 'priority', 'plan', 'cycle', 'label', 'release'];
+const PARENT_TEAM_GROUPS: readonly IssueGroupBy[] = ['none', 'status', 'assignee', 'priority', 'project', 'plan', 'cycle', 'label', 'release'];
+const NO_SUB_TEAMS: TrackProjectMeta[] = [];
 const TEAM_LAYOUTS: readonly ListLayout[] = ['list', 'board', 'calendar', 'gantt'];
 // Agrupada por estado y en orden Manual como el resto de las listas: el issue nuevo queda abajo de su grupo.
 const TEAM_DEFAULTS = { group: 'status' as const, sort: 'manual' as const, props: ['id', 'priority', 'labels', 'cycle', 'due', 'assignee'] as Array<'id' | 'priority' | 'labels' | 'cycle' | 'due' | 'assignee'> };
@@ -90,6 +95,7 @@ export default function ProjectPageClient({
   initialTemplates,
   initialRecurring,
   initialTriage,
+  subTeams = NO_SUB_TEAMS,
 }: ProjectPageClientProps) {
   const t = useTranslations('track');
   const tt = useTranslations('track.ux.team');
@@ -117,7 +123,11 @@ export default function ProjectPageClient({
     window.setTimeout(() => settingsButton.current?.focus(), 0);
   }, []);
   const [notice, setNotice] = useState<string | null>(null);
-  const [tab, setTab] = useState<'issues' | 'triage'>(() => (searchParams.get('tab') === 'triage' ? 'triage' : 'issues'));
+  // Pestañas propias del team junto a las de la lista: Triage y Documentos (como los team documents de Linear).
+  const [tab, setTab] = useState<'issues' | 'triage' | 'documents'>(() => {
+    const q = searchParams.get('tab');
+    return q === 'triage' || q === 'documents' ? q : 'issues';
+  });
 
   const reloadCycles = useCallback(async () => {
     const rows = await api<{ rows: CycleWithProgress[] }>(`/api/track/projects/${projectId}/cycles`).then((r) => r.rows).catch(() => null);
@@ -186,8 +196,8 @@ export default function ProjectPageClient({
   };
 
   const initialProjects = useMemo<TrackProjectMeta[]>(
-    () => [{ id: project.id, name: project.name, icon: project.icon, statuses, members }],
-    [project.id, project.name, project.icon, statuses, members],
+    () => [{ id: project.id, name: project.name, icon: project.icon, statuses, members }, ...subTeams],
+    [project.id, project.name, project.icon, statuses, members, subTeams],
   );
   const team = useMemo<TrackListTeam>(
     () => ({
@@ -198,10 +208,11 @@ export default function ProjectPageClient({
       templates,
       views: initialViews,
       estimateScale: (project as TrackProjectRow & { estimate_scale?: string }).estimate_scale,
+      subTeamIds: subTeams.map((s) => s.id),
     }),
-    [projectId, href, cycles, milestones, templates, initialViews, project],
+    [projectId, href, cycles, milestones, templates, initialViews, project, subTeams],
   );
-  const extraParams = useMemo(() => (tab === 'triage' ? { tab: 'triage' } : undefined), [tab]);
+  const extraParams = useMemo(() => (tab === 'issues' ? undefined : { tab }), [tab]);
 
   const current = activeCycle(cycles, today);
   const nextMilestone = upcomingMilestone(milestones, today);
@@ -222,7 +233,8 @@ export default function ProjectPageClient({
             {project.name}
           </h1>
           {current && (
-            <span className="track-team-meta" data-testid="track-active-cycle">
+            // El cycle en curso abre su vista de trabajo (como Current cycle en Linear).
+            <Link href={`/app/track/cycles/${current.id}`} className="track-team-meta track-team-meta-link" data-testid="track-active-cycle">
               <TrackIcon name="cycle" size={11} />
               {t('project.activeCycleMeta', {
                 name: current.name,
@@ -230,7 +242,7 @@ export default function ProjectPageClient({
                 total: current.total ?? 0,
                 end: formatDay(current.end_at.slice(0, 10), locale, today),
               })}
-            </span>
+            </Link>
           )}
           {nextMilestone && (
             <span className="track-team-meta" data-testid="track-next-milestone">
@@ -247,6 +259,16 @@ export default function ProjectPageClient({
           )}
         </nav>
         <div className="track-team-actions">
+          {/* Borrados hace poco: lo que se borró en el team en los últimos 30 días, para restaurar. */}
+          <Link
+            href={`${href}/deleted`}
+            className="btn btn-ghost btn-sm btn-icon"
+            aria-label={t('trash.title')}
+            title={t('trash.title')}
+            data-testid="track-team-deleted"
+          >
+            <TrackIcon name="archive" />
+          </Link>
           <button
             type="button"
             className="btn btn-ghost btn-sm btn-icon"
@@ -272,7 +294,7 @@ export default function ProjectPageClient({
         scope={{ projectId }}
         viewKey={`team:${projectId}`}
         userId={userId}
-        groups={TEAM_GROUPS}
+        groups={subTeams.length ? PARENT_TEAM_GROUPS : TEAM_GROUPS}
         defaults={TEAM_DEFAULTS}
         layouts={TEAM_LAYOUTS}
         initialProjects={initialProjects}
@@ -288,7 +310,8 @@ export default function ProjectPageClient({
           refreshProgress();
         }}
         tabsEnd={
-          showTriageTab ? (
+          <>
+          {showTriageTab ? (
             <button
               type="button"
               role="tab"
@@ -300,10 +323,26 @@ export default function ProjectPageClient({
               {t('triage.tab')}
               {triageIssues.length > 0 && <span className="track-team-tab-count">{triageIssues.length}</span>}
             </button>
-          ) : undefined
+          ) : null}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'documents'}
+              className={`track-team-tab${tab === 'documents' ? ' is-on' : ''}`}
+              onClick={() => setTab('documents')}
+              data-testid="track-team-docs-tab"
+            >
+              <TrackIcon name="doc" size={12} />
+              {t('project.documentsTab')}
+            </button>
+          </>
         }
         override={
-          tab === 'triage' ? (
+          tab === 'documents' ? (
+            <div className="track-team-docs">
+              <EntityDocuments type="team" entityId={projectId} />
+            </div>
+          ) : tab === 'triage' ? (
             <TriagePanel
               projectId={projectId}
               issues={triageIssues}

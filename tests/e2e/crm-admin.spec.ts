@@ -7,13 +7,14 @@ import { expect, test } from '@playwright/test';
  */
 const uid = () => Math.random().toString(36).slice(2, 8);
 
-test('ajustes: seis pestañas, cada una con lo suyo; la moneda ya no trae la regla de cotizaciones', async ({ page }) => {
+test('ajustes: siete pestañas, cada una con lo suyo; la moneda ya no trae la regla de cotizaciones', async ({ page }) => {
   await page.goto('/en/app/crm/settings', { waitUntil: 'networkidle' });
   const nav = page.getByRole('navigation', { name: 'Settings' });
-  await expect(nav.getByRole('link')).toHaveCount(6);
+  await expect(nav.getByRole('link')).toHaveCount(7);
   await expect(nav.getByRole('link', { name: 'Sales' })).toHaveAttribute('aria-current', 'page');
   await expect(nav.getByRole('link', { name: 'Team' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Pipelines' })).toBeVisible();
+  // exact: "Ticket pipelines" también es un título de esta pestaña.
+  await expect(page.getByRole('heading', { name: 'Pipelines', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Quotes' })).toBeVisible();
   await expect(page.getByTestId('quote-moves-deal')).toBeVisible();
 

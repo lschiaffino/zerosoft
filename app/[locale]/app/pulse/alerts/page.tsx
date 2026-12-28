@@ -28,7 +28,7 @@ export default async function AnalyticsAlertsPage(props: { params: Promise<{ loc
       items={alerts.map((a) => ({
         id: a.id,
         name: a.name,
-        meta: `${t(a.enabled ? `states.${a.state}` : 'states.off')} · ${a.insightName}`,
+        meta: `${t(a.enabled ? `states.${a.state}` : 'states.off')} · ${a.insightName}${a.webhook ? ` · ${t(`webhookKinds.${a.webhook.kind}`)}` : ''}`,
         href: `/app/pulse/insights/${a.insightId}`,
       }))}
     />

@@ -1,0 +1,36 @@
+name: Playwright Chromium
+description: >
+  Instala Chromium de Playwright con sus dependencias de apt. Algunas máquinas de
+  ubuntu-latest (26.04, imagen 20261207) arrancan con apt viendo solo el repo de
+  Microsoft: sin el archivo de Ubuntu, las fuentes de universe no existen y la
+  instalación sale con el código 100. Antes de instalar se mira que apt vea el
+  archivo (con reintentos y, si sigue sin verlo, sumándolo a mano); la
+  instalación también se reintenta.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -uo pipefail
+        # fonts-freefont-ttf es de universe y Playwright la pide: si tiene candidato, apt ve el archivo de Ubuntu.
+        sees_ubuntu() { apt-cache policy fonts-freefont-ttf 2>/dev/null | grep -q 'Candidate: [0-9]'; }
+        for i in 1 2 3; do
+          sudo apt-get update -q || true
+          sees_ubuntu && break
+          echo "::warning::apt no ve el archivo de Ubuntu (intento $i de 3)"
+          ls -la /etc/apt/sources.list.d/ /etc/apt/apt-mirrors.txt 2>&1 || true
+          sleep $((i * 10))
+        done
+        if ! sees_ubuntu; then
+          . /etc/os-release
+          echo "::warning::se suma el archivo de Ubuntu para $VERSION_CODENAME a mano"
+          printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu\nSuites: %s %s-updates %s-backports\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n\nTypes: deb\nURIs: http://security.ubuntu.com/ubuntu\nSuites: %s-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+            "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" | sudo tee /etc/apt/sources.list.d/zz-ubuntu-archive.sources >/dev/null
+          sudo apt-get update -q || true
+        fi
+        for i in 1 2 3; do
+          npx playwright install --with-deps chromium && exit 0
+          echo "::warning::falló la instalación de Playwright (intento $i de 3)"
+          sleep $((i * 15))
+        done
+        exit 1

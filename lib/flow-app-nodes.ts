@@ -9,6 +9,7 @@ import { getDb } from './db';
 import { StepError } from './flow-errors';
 import { CRM_UPDATE_FIELDS, type CrmUpdateEntity } from './flow-schema';
 import { renderString, renderValue, stringify, toDate } from './flow-template';
+import { hasEmailSql } from './crm-contact-email';
 
 type Cfg = Record<string, unknown>;
 type Ctx = Record<string, unknown>;
@@ -93,8 +94,8 @@ export async function crmUpdateNode(ws: string, cfg: Cfg, tctx: Ctx, actorEmail 
     if (email) {
       if (!EMAIL_RE.test(email)) throw new StepError('invalid_email');
       const row = (await db
-        .prepare('SELECT id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?)) ORDER BY created_at ASC, id ASC LIMIT 1')
-        .get(ws, email)) as { id: string } | undefined;
+        .prepare(`SELECT id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')} ORDER BY created_at ASC, id ASC LIMIT 1`)
+        .get(ws, email, email)) as { id: string } | undefined;
       if (!row) throw new StepError('record_not_found');
       id = row.id;
     }
@@ -131,8 +132,8 @@ export async function crmUpdateNode(ws: string, cfg: Cfg, tctx: Ctx, actorEmail 
     const key = crmFieldKey(rawKey);
     if (!allowed.includes(key)) throw new StepError(`unknown_property (${rawKey.slice(0, 40)})`);
     const str = stringify(value).trim();
-    if (key === 'amount' || key === 'employees') {
-      if (str === '' && key === 'employees') patch[key] = null;
+    if (key === 'amount' || key === 'employees' || key === 'annualRevenue') {
+      if (str === '' && key !== 'amount') patch[key] = null;
       else {
         const n = Number(str.replace(/,/g, ''));
         if (!Number.isFinite(n)) throw new StepError(`invalid_value (${key})`);
@@ -203,8 +204,8 @@ async function contactRef(ws: string, raw: string): Promise<string | null> {
   if (!raw) return null;
   if (!raw.includes('@')) return raw;
   const row = (await getDb()
-    .prepare('SELECT id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?)) ORDER BY created_at ASC, id ASC LIMIT 1')
-    .get(ws, raw.toLowerCase())) as { id: string } | undefined;
+    .prepare(`SELECT id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')} ORDER BY created_at ASC, id ASC LIMIT 1`)
+    .get(ws, raw, raw)) as { id: string } | undefined;
   if (!row) throw new StepError('invalid_contact');
   return row.id;
 }
@@ -263,7 +264,7 @@ export async function trackUpdateNode(ws: string, actorId: string, cfg: Cfg, tct
   if (/^[A-Za-z][A-Za-z0-9]*-\d+$/.test(ref)) {
     const row = (await db
       .prepare(
-        `SELECT i.id FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+        `SELECT i.id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
          WHERE p.owner_id = ? AND i.identifier = ? LIMIT 1`,
       )
       .get(ws, ref.toUpperCase())) as { id: string } | undefined;
@@ -422,6 +423,59 @@ export async function docsPageFlowNode(ws: string, actorId: string, cfg: Cfg, tc
   }
   if (op === 'page_archive') return { ...out(await docsCall(() => platform.updatePage(actor, pageId, { archived: true }))), archived: true };
   throw new StepError('invalid_operation');
+}
+
+/**
+ * Track: escribe en un documento de un project o una iniciativa, como los
+ * Loops de Linear que editan documentos. Busca entre sus documentos uno con
+ * ese título (sin mayúsculas) que la persona del flow pueda editar y le
+ * agrega o reemplaza el contenido; si no hay, crea la página en Docs y la
+ * suma al project o la iniciativa.
+ */
+export async function trackDocumentFlowNode(ws: string, actorId: string, cfg: Cfg, tctx: Ctx) {
+  const type = cfg.entityType === 'track_initiative' ? 'initiative' : 'plan';
+  const entityId = text(cfg, 'entityId', tctx);
+  if (!entityId) throw new StepError('missing_track_entity');
+  const title = text(cfg, 'title', tctx).slice(0, 300);
+  if (!title) throw new StepError('missing_title');
+  const content = renderString(cfg.content ?? '', tctx);
+  if (!content.trim()) throw new StepError('missing_content');
+  const replace = cfg.mode === 'doc_replace';
+  const db = getDb();
+  const entity = (await db
+    .prepare(`SELECT id, name, team_id, owner_id FROM ${type === 'plan' ? 'track_plans' : 'track_initiatives'} WHERE id = ? AND owner_id = ?`)
+    .get(entityId, ws)) as { id: string; name: string; team_id: string | null; owner_id: string } | undefined;
+  // Un invitado de Track no ve projects ni iniciativas.
+  const { isGuest } = await import('./track-access');
+  if (!entity || (await isGuest(entity.team_id ?? entity.owner_id, actorId))) throw new StepError('track_entity_not_found');
+  const platform = await import('./docs-platform');
+  const actor = await flowDocsActor(ws, actorId);
+  const result = (page: { id: string; title: string; url: string }, created: boolean) => ({
+    document: { id: page.id, title: page.title, url: page.url },
+    created,
+    [type === 'plan' ? 'project' : 'initiative']: { id: entity.id, name: entity.name },
+  });
+  const matches = (await db
+    .prepare(
+      `SELECT d.id FROM track_documents td JOIN docs_pages d ON d.id = td.page_id
+       WHERE td.entity_type = ? AND td.entity_id = ? AND d.archived = 0 AND lower(trim(d.title)) = lower(?)
+       ORDER BY td.created_at ASC LIMIT 5`,
+    )
+    .all(type, entity.id, title)) as Array<{ id: string }>;
+  for (const m of matches) {
+    try {
+      const page = await platform.updatePage(actor, m.id, replace ? { markdown: content } : { appendMarkdown: content });
+      return result(page, false);
+    } catch (err) {
+      // Una que la persona no puede editar: se prueba la siguiente.
+      if (!(err instanceof platform.DocsPlatformError) || !['not_found', 'forbidden', 'locked'].includes(err.code)) throw err;
+    }
+  }
+  if (matches.length) throw new StepError('forbidden');
+  const page = await docsCall(() => platform.createPage(actor, { title, markdown: content, ownedByActor: true }));
+  const { linkEntityDocument } = await import('./track-documents');
+  await linkEntityDocument(type, entity.id, page.id, ws, actorId);
+  return result(page, true);
 }
 
 export function databaseRef(raw: string): { pageId: string; blockId: string } {

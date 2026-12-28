@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSyncedState } from './useSyncedState';
 import { useTranslations } from 'next-intl';
 import { RemoveIcon } from './RowTools';
 import DealCardFields, { type CardCustomDef } from './DealCardFields';
@@ -15,6 +16,9 @@ import {
   MAX_PREVIEW_PROPERTIES,
   PREVIEW_PROPERTIES,
   PREVIEW_SECTIONS,
+  defaultPreviewLayout,
+  isStandardLayoutEntity,
+  previewKind,
   previewLabelKey,
   sectionLabelKey,
   type CardLayout,
@@ -30,30 +34,39 @@ export interface LayoutCustomField {
   options?: string | null;
 }
 
-type Status = { kind: 'saved' | 'error'; text: string } | null;
+export type Status = { kind: 'saved' | 'error'; text: string } | null;
 
 /** Lista ordenada de propiedades con subir, bajar, quitar y agregar (como el formulario de alta). */
-function KeyList({
+export function KeyList({
   id,
   keys,
   available,
   labelOf,
   max,
+  min = 0,
+  minLabel,
   canEdit,
   busy,
   onChange,
+  labels,
 }: {
   id: string;
   keys: string[];
   available: string[];
   labelOf: (key: string) => string;
   max: number;
+  /** Cuántas tienen que quedar como mínimo: con esas, "Quitar" se desactiva (y dice `minLabel`). */
+  min?: number;
+  minLabel?: string;
   canEdit: boolean;
   busy: boolean;
   onChange: (next: string[]) => void;
+  /** Textos de una lista que no es de propiedades (las tarjetas de una pestaña propia). */
+  labels?: { empty: string; pick: string; add: string; allAdded: string; full: string };
 }) {
   const t = useTranslations('crm');
   const [adding, setAdding] = useState('');
+  const atMin = keys.length <= min;
   const move = (i: number, delta: number) => {
     const next = [...keys];
     const j = i + delta;
@@ -65,7 +78,7 @@ function KeyList({
   return (
     <>
       {keys.length === 0 ? (
-        <p className="muted layout-empty">{t('layouts.noProps')}</p>
+        <p className="muted layout-empty">{labels?.empty ?? t('layouts.noProps')}</p>
       ) : (
         <ol className="create-form-list" data-testid={`${id}-list`}>
           {keys.map((k, i) => (
@@ -101,9 +114,9 @@ function KeyList({
                       type="button"
                       className="btn btn-ghost btn-danger btn-sm btn-icon"
                       onClick={() => onChange(keys.filter((x) => x !== k))}
-                      disabled={busy}
+                      disabled={busy || atMin}
                       aria-label={`${t('layouts.remove')}: ${labelOf(k)}`}
-                      title={t('layouts.remove')}
+                      title={atMin && minLabel ? minLabel : t('layouts.remove')}
                       data-testid={`${id}-remove-${k}`}
                     >
                       <RemoveIcon />
@@ -129,11 +142,13 @@ function KeyList({
             className="select"
             value={adding}
             onChange={(e) => setAdding(e.target.value)}
-            aria-label={t('layouts.addLabel')}
+            aria-label={labels?.add ?? t('layouts.addLabel')}
             disabled={busy || !available.length || full}
             data-testid={`${id}-add-select`}
           >
-            <option value="">{full ? t('layouts.full', { max }) : available.length ? t('createForm.pick') : t('layouts.allAdded')}</option>
+            <option value="">
+              {full ? (labels?.full ?? t('layouts.full', { max })) : available.length ? (labels?.pick ?? t('createForm.pick')) : (labels?.allAdded ?? t('layouts.allAdded'))}
+            </option>
             {available.map((k) => (
               <option key={k} value={k}>
                 {labelOf(k)}
@@ -149,7 +164,7 @@ function KeyList({
   );
 }
 
-function StatusLine({ status }: { status: Status }) {
+export function StatusLine({ status }: { status: Status }) {
   if (!status) return null;
   return (
     <p className={status.kind === 'error' ? 'ui-error' : 'ui-help'} role={status.kind === 'error' ? 'alert' : 'status'}>
@@ -163,59 +178,111 @@ function StatusLine({ status }: { status: Status }) {
  * sidebar" de HubSpot: por objeto, qué propiedades muestra "Acerca de" y qué
  * tarjetas siguen debajo, en qué orden. Se guarda con cada cambio. Solo
  * owner y admins lo cambian; a los demás se les muestra tal cual.
+ *
+ * Además de la vista por defecto, cada vista de equipo de la ficha (Ajustes ›
+ * Datos › Ficha de registro) puede tener su vista previa: la ve quien ve esa
+ * ficha. Mientras no tenga una propia usa la de por defecto; el primer cambio
+ * la crea y "Usar la de por defecto" la borra.
  */
 export function PreviewLayoutPanel({
   initial,
   customFields,
   canEdit,
   initialEntity = 'contacts',
+  teamViews,
+  objects = [],
 }: {
-  initial: Record<LayoutEntity, PreviewLayout>;
+  /** La vista previa por defecto de cada objeto (un objeto propio sin ella usa la de siempre). */
+  initial: Partial<Record<LayoutEntity, PreviewLayout>>;
   customFields: LayoutCustomField[];
   canEdit: boolean;
   initialEntity?: LayoutEntity;
+  /** Vistas de equipo de la ficha de cada objeto: cada una puede tener su vista previa. */
+  teamViews?: Partial<Record<LayoutEntity, Array<{ id: string; name: string }>>>;
+  /** Objetos propios del workspace (`obj:<id>`): cada uno tiene su vista previa. */
+  objects?: Array<{ entity: `obj:${string}`; name: string; primaryLabel: string }>;
 }) {
   const t = useTranslations('crm');
-  const [entity, setEntity] = useState<LayoutEntity>(initialEntity);
-  const [layouts, setLayouts] = useState(initial);
+  const [entity, setEntity] = useState<LayoutEntity>(
+    isStandardLayoutEntity(initialEntity) || objects.some((o) => o.entity === initialEntity) ? initialEntity : 'contacts',
+  );
+  const [layouts, setLayouts] = useSyncedState(initial);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
+  // '' = la vista previa por defecto; si no, el id de una vista de equipo de la ficha.
+  const [viewId, setViewId] = useState('');
+  const [teamLayouts, setTeamLayouts] = useState<Record<string, { layout: PreviewLayout; own: boolean }>>({});
+  const [loadError, setLoadError] = useState(false);
+  const views = teamViews?.[entity] ?? [];
+  const teamKey = `${entity}:${viewId}`;
+  const team = viewId ? teamLayouts[teamKey] : undefined;
 
-  const layout = layouts[entity];
+  // Al elegir una vista de equipo, su vista previa (la propia o la de por defecto).
+  useEffect(() => {
+    if (!viewId || teamLayouts[teamKey]) return;
+    let cancelled = false;
+    setLoadError(false);
+    fetch(`/api/crm/layouts?kind=preview&entity=${encodeURIComponent(entity)}&view=${encodeURIComponent(viewId)}`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ layout: PreviewLayout; own: boolean }>) : null))
+      .catch(() => null)
+      .then((d) => {
+        if (cancelled) return;
+        if (!d) setLoadError(true);
+        else setTeamLayouts((m) => ({ ...m, [teamKey]: { layout: d.layout, own: d.own } }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [entity, viewId, teamKey, teamLayouts]);
+
+  const base = layouts[entity] ?? defaultPreviewLayout(entity);
+  const layout = viewId ? (team?.layout ?? base) : base;
+  const loading = !!viewId && !team;
   const customs = customFields.filter((f) => f.entity === entity);
   const customLabel = new Map(customs.map((f) => [`custom.${f.name}`, f.label]));
-  const labelOf = (k: string) => customLabel.get(k) ?? (t.has(previewLabelKey(entity, k)) ? t(previewLabelKey(entity, k)) : k);
-  const available = [...PREVIEW_PROPERTIES[entity], ...customs.map((f) => `custom.${f.name}`)].filter((k) => !layout.properties.includes(k));
-  const hiddenSections = PREVIEW_SECTIONS[entity].filter((s) => !layout.sections.includes(s));
+  const objectDef = objects.find((o) => o.entity === entity);
+  const labelOf = (k: string) =>
+    customLabel.get(k) ??
+    (objectDef && k === 'name' && objectDef.primaryLabel ? objectDef.primaryLabel : t.has(previewLabelKey(entity, k)) ? t(previewLabelKey(entity, k)) : k);
+  const kind = previewKind(entity);
+  const available = [...PREVIEW_PROPERTIES[kind], ...customs.map((f) => `custom.${f.name}`)].filter((k) => !layout.properties.includes(k));
+  const hiddenSections = PREVIEW_SECTIONS[kind].filter((s) => !layout.sections.includes(s));
 
   async function save(next: PreviewLayout) {
     const prev = layouts[entity];
-    setLayouts((l) => ({ ...l, [entity]: next }));
+    const prevTeam = team;
+    if (viewId) setTeamLayouts((m) => ({ ...m, [teamKey]: { layout: next, own: true } }));
+    else setLayouts((l) => ({ ...l, [entity]: next }));
     setBusy(true);
     setStatus(null);
     const res = await fetch('/api/crm/layouts', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ kind: 'preview', entity, ...next }),
+      body: JSON.stringify({ kind: 'preview', entity, ...next, ...(viewId ? { viewId } : {}) }),
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) {
-      setLayouts((l) => ({ ...l, [entity]: prev }));
+      if (viewId) setTeamLayouts((m) => (prevTeam ? { ...m, [teamKey]: prevTeam } : m));
+      else setLayouts((l) => ({ ...l, [entity]: prev ?? defaultPreviewLayout(entity) }));
       setStatus({ kind: 'error', text: t('errors.generic') });
       return;
     }
     const saved = (await res.json().catch(() => null)) as { layout?: PreviewLayout } | null;
-    if (saved?.layout) setLayouts((l) => ({ ...l, [entity]: saved.layout! }));
+    if (saved?.layout) {
+      if (viewId) setTeamLayouts((m) => ({ ...m, [teamKey]: { layout: saved.layout!, own: true } }));
+      else setLayouts((l) => ({ ...l, [entity]: saved.layout! }));
+    }
     setStatus({ kind: 'saved', text: t('createForm.saved') });
   }
 
   async function reset() {
     setBusy(true);
     setStatus(null);
-    const res = await fetch(`/api/crm/layouts?kind=preview&entity=${entity}`, { method: 'DELETE' }).catch(() => null);
+    const query = `kind=preview&entity=${encodeURIComponent(entity)}&view=${encodeURIComponent(viewId)}`;
+    const res = await fetch(`/api/crm/layouts?${query}`, { method: 'DELETE' }).catch(() => null);
     const fresh = res?.ok
-      ? await fetch(`/api/crm/layouts?kind=preview&entity=${entity}`)
-          .then((r) => (r.ok ? (r.json() as Promise<{ layout: PreviewLayout }>) : null))
+      ? await fetch(`/api/crm/layouts?${query}`)
+          .then((r) => (r.ok ? (r.json() as Promise<{ layout: PreviewLayout; own?: boolean }>) : null))
           .catch(() => null)
       : null;
     setBusy(false);
@@ -223,7 +290,8 @@ export function PreviewLayoutPanel({
       setStatus({ kind: 'error', text: t('errors.generic') });
       return;
     }
-    setLayouts((l) => ({ ...l, [entity]: fresh.layout }));
+    if (viewId) setTeamLayouts((m) => ({ ...m, [teamKey]: { layout: fresh.layout, own: false } }));
+    else setLayouts((l) => ({ ...l, [entity]: fresh.layout }));
     setStatus({ kind: 'saved', text: t('createForm.saved') });
   }
 
@@ -247,6 +315,7 @@ export function PreviewLayoutPanel({
           value={entity}
           onChange={(e) => {
             setEntity(e.target.value as LayoutEntity);
+            setViewId('');
             setStatus(null);
           }}
         >
@@ -255,20 +324,53 @@ export function PreviewLayoutPanel({
               {t(`settings.entities.${en}`)}
             </option>
           ))}
+          {objects.map((o) => (
+            <option key={o.entity} value={o.entity}>
+              {o.name}
+            </option>
+          ))}
         </select>
       </div>
+      {views.length > 0 && (
+        <div className="ui-field create-form-object">
+          <label className="label" htmlFor="preview-layout-view">
+            {t('recordLayout.view')}
+          </label>
+          <select
+            id="preview-layout-view"
+            className="select"
+            value={viewId}
+            onChange={(e) => {
+              setViewId(e.target.value);
+              setStatus(null);
+            }}
+          >
+            <option value="">{t('recordLayout.defaultView')}</option>
+            {views.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name || t('recordLayout.untitled')}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {viewId && (
+        <p className="ui-help layout-sub-help" data-testid="preview-layout-view-state" data-own={team?.own ? 'true' : 'false'}>
+          {loadError ? t('errors.generic') : team?.own ? t('layouts.teamOwn') : t('layouts.teamInherits')}
+        </p>
+      )}
 
-      <h3 className="layout-sub">{t(`layouts.about.${entity}`)}</h3>
+      <h3 className="layout-sub">{isStandardLayoutEntity(entity) ? t(`layouts.about.${entity}`) : t('layouts.aboutObject')}</h3>
       <p className="ui-help layout-sub-help">{t('layouts.aboutHelp')}</p>
       <KeyList
-        key={`props-${entity}`}
+        key={`props-${entity}-${viewId}-${loading ? 'l' : 'r'}`}
         id="preview-layout-props"
         keys={layout.properties}
         available={available}
         labelOf={labelOf}
         max={MAX_PREVIEW_PROPERTIES}
         canEdit={canEdit}
-        busy={busy}
+        busy={busy || loading}
         onChange={(properties) => void save({ ...layout, properties })}
       />
 
@@ -344,9 +446,12 @@ export function PreviewLayoutPanel({
 
       {canEdit ? (
         <div className="layout-foot">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void reset()} disabled={busy} data-testid="preview-layout-reset">
-            {t('createForm.reset')}
-          </button>
+          {/* Una vista de equipo que todavía usa la de por defecto no tiene nada que restablecer. */}
+          {(!viewId || team?.own) && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void reset()} disabled={busy} data-testid="preview-layout-reset">
+              {t('createForm.reset')}
+            </button>
+          )}
           <p className="ui-help">{t('layouts.privacyHelp')}</p>
         </div>
       ) : (

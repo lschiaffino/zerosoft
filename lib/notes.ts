@@ -15,7 +15,7 @@ import { pageLinkIds, resolveBlocksPageLinks } from './docs-page-links';
 import { isDocsUploadUrl, isFileBlockType, stripFileUrls } from './docs-files';
 import { deleteUploads } from './uploads';
 import { AiError, aiEnabled, aiGenerateText } from './ai';
-import { isEmptyNoteQuery, parseNoteQuery, type NoteQuery } from './notes-query';
+import { caseInsensitiveGlob, isEmptyNoteQuery, parseNoteQuery, type NoteQuery } from './notes-query';
 import { getNoteVersion, maybeAutoSnapshotNote, snapshotBeforeRestore } from './notes-versions';
 import { getNoteReminder } from './notes-reminders';
 import { bodyWithFileText, clearNoteFileQueue, syncNoteFileQueue } from './notes-file-text';
@@ -177,6 +177,10 @@ export async function deleteNotebook(owner: NoteOwner, id: string): Promise<bool
     )
     .run(now, id, ...ownerArgs(owner));
   await db.prepare(`DELETE FROM note_notebooks WHERE id = ? AND ${OWNER_WHERE}`).run(id, ...ownerArgs(owner));
+  // Era la libreta por defecto: lo nuevo vuelve a quedar sin libreta.
+  await db
+    .prepare(`UPDATE note_prefs SET default_notebook_id = NULL WHERE default_notebook_id = ? AND ${OWNER_WHERE}`)
+    .run(id, ...ownerArgs(owner));
   return true;
 }
 
@@ -308,20 +312,20 @@ function applyQueryOperators(query: NoteQuery, where: string[], args: Array<stri
   };
   for (const tag of query.tags) tagCond(tag, false);
   for (const tag of query.notTags) tagCond(tag, true);
-  // Libreta por nombre (sin distinguir mayúsculas), siempre de la misma persona.
+  // Libreta por nombre (sin distinguir mayúsculas, también con acentos), siempre de la misma persona.
   const inNotebook =
-    'n.notebook_id IN (SELECT id FROM note_notebooks WHERE workspace_id = n.workspace_id AND person_id = n.person_id AND lower(name) = lower(?))';
+    'n.notebook_id IN (SELECT id FROM note_notebooks WHERE workspace_id = n.workspace_id AND person_id = n.person_id AND name GLOB ?)';
   for (const nb of query.notebooks) {
     where.push(inNotebook);
-    args.push(nb);
+    args.push(caseInsensitiveGlob(nb));
   }
   for (const nb of query.notNotebooks) {
     where.push(`(n.notebook_id IS NULL OR NOT ${inNotebook})`);
-    args.push(nb);
+    args.push(caseInsensitiveGlob(nb));
   }
   for (const t of query.intitle) {
-    where.push("lower(n.title) LIKE ? ESCAPE '\\'");
-    args.push(likeArg(t));
+    where.push('n.title GLOB ?');
+    args.push(`*${caseInsensitiveGlob(t)}*`);
   }
   if (query.createdFrom) {
     where.push('n.created_at >= ?');

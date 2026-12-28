@@ -9,7 +9,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { parseDbUtc } from '@/lib/utils';
 
 const TONE: Record<string, string> = { done: 'badge-ok', failed: 'badge-bad', running: 'badge-info', waiting: 'badge-info', pending: '', unenrolled: '' };
-const RECORD_PATH = { contact: 'contacts', company: 'companies', deal: 'deals' } as const;
+const RECORD_PATH = { contact: 'contacts', company: 'companies', deal: 'deals', ticket: 'tickets' } as const;
 const ACTIVE = new Set(['waiting', 'running', 'pending']);
 
 /**
@@ -148,7 +148,9 @@ export default function WorkflowRuns({ runs, workflowId, canEdit = false }: { ru
                                   <li key={i} className="wf-run-step" data-outcome={s.outcome}>
                                     <span className="wf-run-step-name">{actionLabel(s.type)}</span>
                                     <span className="wf-run-step-outcome">
-                                      {s.branch
+                                      {s.branch === 'path'
+                                        ? t('runLog.branch.path', { n: s.path ?? 1 })
+                                        : s.branch
                                         ? t(`runLog.branch.${s.branch}`)
                                         : s.outcome === 'waited' && s.minutes
                                           ? waited(s.minutes)

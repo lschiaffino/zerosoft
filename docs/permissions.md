@@ -31,6 +31,9 @@ una regla, actualizá esta tabla. Revisado: 2026-11-08.
   persona en `getMembership`. Un admin solo toca conjuntos con apps que tiene.
   Sacar a alguien le saca sus asignaciones. Dar una app por gestión delegada
   no prende capacidades de un conjunto (eso lo hace un admin).
+- **Invitaciones al aceptarlas:** valen mientras quien las hizo pueda hacerlas hoy
+  (`acceptInvite`, lib/teams.ts): sigue en el workspace, con dos pasos si se piden,
+  con el rol y las apps. Las del owner valen siempre.
 - **Corte central** (`lib/session.ts` `loadCurrentUser`): la API de una app que
   la persona no tiene responde como sin sesión (401); la página cae a su
   workspace propio con `blockedApp` y el layout la manda a `/app?blocked=<app>`,
@@ -54,7 +57,7 @@ una regla, actualizá esta tabla. Revisado: 2026-11-08.
 | Invitar members y guests (también en lote, hasta 50) | Sí | Sí | Con `<app>.invite`: solo members, solo a esas apps, sin equipos | No |
 | Dar o quitar una app a un member | Sí | Sí, apps que tiene | Con `<app>.people`: solo esa app, solo a members | No |
 | Invitar admins / nombrar admins | Sí | No | No | No |
-| Revocar o reenviar invitaciones | Sí | Sí | No | No |
+| Revocar o reenviar invitaciones | Sí | Sí | Las delegadas que hizo (reenviar, solo si todavía puede invitar a esas apps) | No |
 | Cambiar rol, apps y subequipos de alguien | Sí (a cualquiera menos a sí) | Solo a members y guests | No | No |
 | Sacar a alguien (con traspaso de sus issues de Track y registros del CRM) | Sí | Solo members y guests | No | No |
 | Sumar de nuevo a alguien que se sacó (mismo rol, apps y equipos) | Sí | Solo members y guests, con apps que tiene | No | No |
@@ -63,10 +66,10 @@ una regla, actualizá esta tabla. Revisado: 2026-11-08.
 | Salir del workspace | No (el owner no sale) | Sí, en Miembros | Sí, en Miembros | Sí, en Ajustes › Miembros de su cuenta (`/api/teams/guest-of`) |
 | Subequipos (crear, editar, borrar) | Sí | Sí | Solo ver | No |
 | Aprobar pedidos de ingreso por dominio | Sí | Sí | No | No |
-| Recibir y responder "pide acceso" | Sí | Solo de members y guests, por apps que tiene | No | No |
+| Recibir y responder "pide acceso" | Sí | Solo de members y guests, por apps que tiene | Con `<app>.people`: de otros members, solo por esa app | No |
 | Recibir "pide sumarse" | Sí | Sí | No | No |
 | Dar apps (invitar, editar acceso, aprobar, apps por dominio) | Todas | Solo las que tiene; puede quitar | No | No |
-| Reenviar una invitación o ver su link | Todas | Solo las que podría haber hecho (nunca de admins ni con apps que no tiene) | No | No |
+| Reenviar una invitación o ver su link | Todas | Solo las que podría haber hecho (nunca de admins ni con apps que no tiene); al reenviarla pasa a ser suya | No | No |
 | Abrir una invitación a otro email | Todas | Solo las que hizo | No | No |
 | API keys | Ve y revoca todas | Ve y revoca todas | Crea las suyas (scopes de sus apps), ve y revoca solo las suyas | No |
 | Webhooks | Sí | Si tiene todas las apps | No | No |
@@ -104,7 +107,7 @@ excepciones. "Admin" incluye al owner.
 | Board | Ve y edita los boards abiertos | Gestionar acceso de cualquier board | Boards restringidos: creador, admins e invitados. Link de invitado para editar sin cuenta |
 | Notes | Sus notas | Consola: cortar links públicos, transferir notas de quien se fue | Las notas son privadas de quien las escribe, también para el owner |
 | Talk | Canales públicos, sus privados y DMs; exporta sus canales | Ajustes, exportar canales públicos, invitados, comandos, campos de perfil | Nadie lee DMs ajenos. Invitados de Talk: solo sus canales |
-| Lines | Chats según etiquetas si el acceso por etiqueta está prendido | Ajustes, números, accesos, integraciones, reglas, equipos, quitar chats de Lines | Teléfonos enmascarados por rol (nunca para el owner) |
+| Lines | Chats según etiquetas si el acceso por etiqueta está prendido. Con `lines.admin` (admin de Lines): las líneas que ve (en las ajenas, solo renombrar y traer grupos), campos, tickets y SLA (sin los emails extra ni el agente); queda en el registro | Accesos y visibilidad, compartir líneas ajenas, equipos, reglas, integraciones (mandan chats de todas las líneas afuera), webhooks, contactos internos, exportar, importar, quitar chats de Lines | Teléfonos enmascarados por rol (nunca para el owner) |
 | People | Edita sus campos de autoservicio; managers aprueban licencias de su línea | Fichas, licencias, documentos, evaluaciones y reportes, sin sueldos | Sueldos y exportación de nómina: owner, HR admins marcados (los nombra solo el owner) y la persona. Un admin sin marca no los lee, no cambia el email de trabajo de una ficha sin cuenta o con sueldo, no cambia el período de pago ni borra una ficha con sueldo. La cuenta enlazada decide quién ve el sueldo: si no coincide con el email de la ficha, el owner o un HR admin la confirman antes de cargarlo. Desempeño: también su línea |
 | Books | Lector por defecto; un admin lo hace ventas o contador | Roles, pagos, factura electrónica | Admins son siempre contador |
 | Design | Sus diseños y los compartidos | Plantillas del workspace, kit de marca | Diseños privados: ni los admins los ven |

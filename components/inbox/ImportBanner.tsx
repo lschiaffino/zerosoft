@@ -10,7 +10,7 @@ import { api, notifyInboxChanged } from './api';
 const ACTIVE = new Set(['running', 'waiting']);
 
 /**
- * El avance de la importación de WhatsApp o Gmail arriba de la lista, como en
+ * El avance de la importación de WhatsApp, Gmail u Outlook arriba de la lista, como en
  * Lines: mientras corre, cuántos chats van; si está frenada o se cortó, lo
  * dice; al terminar avisa y se va solo. Siempre se puede cerrar. Lee lo mismo
  * que Ajustes › Importar (/api/inbox/import).
@@ -26,7 +26,7 @@ export default function ImportBanner() {
     const load = async () => {
       const r = await api<{ imports: ImportJobDto[] }>('/api/inbox/import');
       if (stop) return;
-      const list = r.ok ? r.data.imports.filter((j) => j.kind === 'whatsapp' || j.kind === 'gmail') : [];
+      const list = r.ok ? r.data.imports.filter((j) => j.kind === 'whatsapp' || j.kind === 'gmail' || j.kind === 'outlook') : [];
       setJobs(list);
       // Lo que terminó mientras se miraba: la lista se actualiza sola.
       for (const j of list) {
@@ -49,23 +49,23 @@ export default function ImportBanner() {
   const latest = notices.filter((n, i) => notices.findIndex((o) => o.source === n.source) === i || importNoticeBusy(n));
 
   const text = (n: ImportNotice) => {
-    const gmail = n.source === 'gmail';
+    const mail = n.source === 'gmail' || n.source === 'outlook';
     switch (n.kind) {
       case 'done':
       case 'nothingNew':
-        return t(gmail ? 'importDoneGmail' : 'importDone', { chats: n.total, messages: n.messages });
+        return t(mail ? 'importDoneGmail' : 'importDone', { chats: n.total, messages: n.messages });
       case 'failed':
         return t('importFailed');
       case 'stalled':
         return t('importStalled');
       case 'paused':
-        return t(gmail ? 'importPausedGmail' : 'importPaused');
+        return t(n.source === 'outlook' ? 'importPausedOutlook' : mail ? 'importPausedGmail' : 'importPaused');
       case 'waiting':
         return t('importWaiting');
       case 'counting':
         return t('importCounting');
       default:
-        return t(gmail ? 'importGmail' : 'importWa', { done: n.done, total: n.total });
+        return t(n.unit === 'emails' ? 'importOutlook' : mail ? 'importGmail' : 'importWa', { done: n.done, total: n.total });
     }
   };
 

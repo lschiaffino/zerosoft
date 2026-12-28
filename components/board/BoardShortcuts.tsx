@@ -2,12 +2,14 @@
 
 import { useTranslations } from 'next-intl';
 import { usePopover } from '@/components/notes/usePopover';
-import { BOARD_SHORTCUTS } from '@/lib/board-shortcuts';
+import { BOARD_SHORTCUTS, modKeyLabel } from '@/lib/board-shortcuts';
 
 /** Hoja con los atajos propios de Board (sticky, minimapa, presentar). */
 export default function BoardShortcuts() {
   const t = useTranslations('board.shortcuts');
   const pop = usePopover();
+  // La hoja solo se dibuja abierta (en el cliente), así que leer navigator no rompe la hidratación.
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   return (
     <div className="board-shortcuts-wrap" ref={pop.wrapRef}>
       <button
@@ -37,7 +39,7 @@ export default function BoardShortcuts() {
                       {it.keys.map((combo, i) => (
                         <span key={i} className="board-shortcuts-combo">
                           {combo.map((k) => (
-                            <kbd key={k}>{k}</kbd>
+                            <kbd key={k}>{modKeyLabel(k, isMac)}</kbd>
                           ))}
                         </span>
                       ))}

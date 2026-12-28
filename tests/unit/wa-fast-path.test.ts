@@ -21,6 +21,7 @@ import { addMessage, getThreadRow, listThreads, type AccountRow } from '@/lib/in
 import { fakeSent, resetFakeProvider } from '@/lib/groups-provider-fake';
 import { makeUser } from './helpers';
 import { planOf, roundTrips, scansOf, tableScans } from './read-probe';
+import { rateLimit } from '@/lib/rate-limit';
 
 const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
 vi.mock('@/lib/session', async (orig) => ({
@@ -233,6 +234,9 @@ describe('mandar', () => {
     const { POST } = await import('@/lib/routes/groups/chats/[id]/messages/route');
     let atProvider = -1;
     let body: Record<string, unknown> = {};
+    // La limpieza perezosa de rate_limits (una vez por minuto por instancia) ya corrió: antes la disparaba el webhook
+    // de arriba, que ya no usa la base para su límite.
+    await rateLimit(`warm:${crypto.randomUUID()}`, 1, 60);
     const seen = await roundTrips(async () => {
       const before = fakeSent(number.id).length;
       const started = Date.now();

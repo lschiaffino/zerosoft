@@ -13,6 +13,7 @@ import { getDb } from '../db';
 import type { SessionUser } from '../session';
 import { userCanUseApp } from '../workspace';
 import { canSeeRecord, scopeAnd, sessionScope } from '../crm-visibility';
+import { hasEmailSql } from '../crm-contact-email';
 import { crmDealsFor, type ChatCrmDeal } from '../groups-crm-deals';
 import { getThreadRow, nowIso, type ThreadRow } from './core';
 import { InboxError } from './types';
@@ -100,9 +101,9 @@ async function contactsByEmail(user: SessionUser, ws: string, email: string): Pr
   const rows = (await getDb()
     .prepare(
       `SELECT c.id, TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) AS name, c.email FROM crm_contacts c
-       WHERE c.user_id = ? AND LOWER(c.email) = ?${cond.sql} ORDER BY c.created_at ASC LIMIT 3`,
+       WHERE c.user_id = ? AND ${hasEmailSql('c')}${cond.sql} ORDER BY c.created_at ASC LIMIT 3`,
     )
-    .all(ws, e, ...cond.args)) as Array<{ id: string; name: string; email: string | null }>;
+    .all(ws, e, e, ...cond.args)) as Array<{ id: string; name: string; email: string | null }>;
   return rows.map((r) => ({ id: r.id, name: r.name || r.email || '' }));
 }
 

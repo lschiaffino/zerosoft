@@ -56,7 +56,17 @@ function writeOffset(f: File, n: number | null) {
  * servidor (cron) y se pueden pausar; con la pantalla abierta avanzan más
  * rápido porque la pantalla también pide pasos.
  */
-export default function ImportPanel({ whatsappConnected, gmailConnected = false, onDone }: { whatsappConnected: boolean; gmailConnected?: boolean; onDone: () => void }) {
+export default function ImportPanel({
+  whatsappConnected,
+  gmailConnected = false,
+  outlookConnected = false,
+  onDone,
+}: {
+  whatsappConnected: boolean;
+  gmailConnected?: boolean;
+  outlookConnected?: boolean;
+  onDone: () => void;
+}) {
   const t = useTranslations('inbox.settings.import');
   const te = useTranslations('inbox.errors');
   const locale = useLocale();
@@ -66,7 +76,7 @@ export default function ImportPanel({ whatsappConnected, gmailConnected = false,
   const [err, setErr] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [legacy, setLegacy] = useState<ExportFile | null>(null);
-  const [busy, setBusy] = useState<'' | 'upload' | 'local' | 'legacy' | 'start' | 'gmail'>('');
+  const [busy, setBusy] = useState<'' | 'upload' | 'local' | 'legacy' | 'start' | 'gmail' | 'outlook'>('');
   const [progress, setProgress] = useState<{ done: number; total: number; unit: 'bytes' | 'parts' } | null>(null);
   const [result, setResult] = useState<Counts | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -302,10 +312,11 @@ export default function ImportPanel({ whatsappConnected, gmailConnected = false,
   const mb = (n: number) => (n / (1024 * 1024)).toLocaleString(locale, { maximumFractionDigits: 1 });
   const waJob = jobs?.find((j) => j.kind === 'whatsapp' && (ACTIVE.has(j.status) || j.status === 'paused'));
   const gmailJob = jobs?.find((j) => j.kind === 'gmail' && (ACTIVE.has(j.status) || j.status === 'paused'));
-  const startGmail = async () => {
+  const outlookJob = jobs?.find((j) => j.kind === 'outlook' && (ACTIVE.has(j.status) || j.status === 'paused'));
+  const startMail = async (action: 'gmail' | 'outlook') => {
     setErr('');
-    setBusy('gmail');
-    const r = await api<{ import: ImportJobDto }>('/api/inbox/import', { method: 'POST', json: { action: 'gmail' } });
+    setBusy(action);
+    const r = await api<{ import: ImportJobDto }>('/api/inbox/import', { method: 'POST', json: { action } });
     setBusy('');
     if (!r.ok) {
       setErr(errText(r.data.error));
@@ -336,10 +347,27 @@ export default function ImportPanel({ whatsappConnected, gmailConnected = false,
         <h3 className="ib-h3">{t('gmailTitle')}</h3>
         <p className="ib-help">{t('gmailHelp')}</p>
         <div className="ib-row">
-          <button type="button" className="btn btn-secondary btn-sm" data-testid="inbox-import-gmail" onClick={() => void startGmail()} disabled={!gmailConnected || busy === 'gmail' || !!gmailJob}>
+          <button type="button" className="btn btn-secondary btn-sm" data-testid="inbox-import-gmail" onClick={() => void startMail('gmail')} disabled={!gmailConnected || busy === 'gmail' || !!gmailJob}>
             {busy === 'gmail' ? t('starting') : t('gmailStart')}
           </button>
           {!gmailConnected && <span className="ib-help">{t('gmailNeedsLink')}</span>}
+        </div>
+      </div>
+
+      <div className="ib-import-block">
+        <h3 className="ib-h3">{t('outlookTitle')}</h3>
+        <p className="ib-help">{t('outlookHelp')}</p>
+        <div className="ib-row">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            data-testid="inbox-import-outlook"
+            onClick={() => void startMail('outlook')}
+            disabled={!outlookConnected || busy === 'outlook' || !!outlookJob}
+          >
+            {busy === 'outlook' ? t('starting') : t('outlookStart')}
+          </button>
+          {!outlookConnected && <span className="ib-help">{t('outlookNeedsLink')}</span>}
         </div>
       </div>
 
@@ -439,7 +467,9 @@ function JobRow({ job, onAct }: { job: ImportJobDto; onAct: (a: 'pause' | 'resum
       ? Math.floor(((p.bytes ?? 0) / Math.max(p.total ?? 1, 1)) * 100)
       : job.status === 'done'
         ? 100
-        : p.chats
+        : job.kind === 'outlook' && p.total
+          ? Math.floor(((p.scanned ?? 0) / Math.max(p.total, 1)) * 100)
+          : p.chats
           ? Math.floor(((p.chatsDone ?? 0) / Math.max(p.chats, 1)) * 100)
           : 0;
   const detail =
@@ -447,26 +477,36 @@ function JobRow({ job, onAct }: { job: ImportJobDto; onAct: (a: 'pause' | 'resum
       ? t('jobFile', { messages: p.messages ?? 0, pct })
       : job.kind === 'gmail'
         ? t('jobGmail', { done: p.chatsDone ?? 0, chats: Math.max(p.chats ?? 0, p.chatsDone ?? 0), messages: p.messages ?? 0 })
+        : job.kind === 'outlook'
+          ? job.status !== 'done' && p.total
+            ? t('jobOutlook', { scanned: p.scanned ?? 0, total: p.total, chats: p.chatsDone ?? 0, messages: p.messages ?? 0 })
+            : t('jobOutlookDone', { chats: p.chatsDone ?? 0, messages: p.messages ?? 0 })
         : t('jobWa', { done: p.chatsDone ?? 0, chats: p.chats ?? 0, messages: p.messages ?? 0 });
-  const why =
-    job.error === 'history_syncing'
-      ? t('whySyncing')
-      : job.error === 'not_connected'
-        ? t(job.kind === 'gmail' ? 'whyGmailNotConnected' : 'whyNotConnected')
-        : job.error === 'rate_limited' && job.kind === 'gmail'
-          ? t('whyGmailSlow')
-          : job.error
-            ? te.has(job.error)
-              ? te(job.error)
-              : te('generic')
-            : '';
+  const mail = job.kind === 'gmail' || job.kind === 'outlook';
+  const why = ((): string => {
+    if (!job.error) return '';
+    if (job.error === 'history_syncing') return t('whySyncing');
+    if (job.error === 'not_connected') return t(job.kind === 'gmail' ? 'whyGmailNotConnected' : job.kind === 'outlook' ? 'whyOutlookNotConnected' : 'whyNotConnected');
+    if (mail && job.error === 'rate_limited') return t(job.kind === 'outlook' ? 'whyOutlookSlow' : 'whyGmailSlow');
+    // En una importación, "no disponible" es que el proveedor no respondió (la cuenta sí está conectada).
+    if (mail && job.error === `${job.kind}_unavailable`) return t(job.kind === 'outlook' ? 'whyOutlookDown' : 'whyGmailDown');
+    return te.has(job.error) ? te(job.error) : te('generic');
+  })();
+  const name =
+    job.kind === 'whatsapp'
+      ? t('waTitle')
+      : job.kind === 'gmail'
+        ? t('gmailJobName', { address: job.sourceName })
+        : job.kind === 'outlook'
+          ? t('outlookJobName', { address: job.sourceName })
+          : job.sourceName;
   return (
-    <li className={`ib-job is-${job.status}`}>
+    <li className={`ib-job is-${job.status}`} data-testid="inbox-import-job" data-kind={job.kind} data-status={job.status}>
       <div className="ib-job-head">
-        <strong className="ib-job-name">{job.kind === 'whatsapp' ? t('waTitle') : job.kind === 'gmail' ? t('gmailJobName', { address: job.sourceName }) : job.sourceName}</strong>
+        <strong className="ib-job-name">{name}</strong>
         <span className="ib-job-status">{t(`status.${job.status}`)}</span>
       </div>
-      {job.status !== 'cancelled' && <progress max={100} value={pct} aria-label={t('progressOf', { name: job.kind === 'whatsapp' ? t('waTitle') : job.sourceName })} />}
+      {job.status !== 'cancelled' && <progress max={100} value={pct} aria-label={t('progressOf', { name })} />}
       <p className="ib-help">
         {detail}
         {job.finishedAt ? ` · ${longWhen(job.finishedAt, locale)}` : ''}

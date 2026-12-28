@@ -78,6 +78,8 @@ interface DealsTableProps {
   /** Borrar y exportar en masa: solo admins (el server lo vuelve a chequear). */
   canDelete?: boolean;
   canExport?: boolean;
+  /** Listas estáticas del objeto que la persona ve (Agregar a lista). */
+  lists?: Array<{ id: string; name: string }>;
   /** Cuántos deals muestra el listado (para "Seleccionar todos los que coinciden"). */
   total?: number;
 }
@@ -94,6 +96,7 @@ export default function DealsTable({
   owners = [],
   canDelete = false,
   canExport = false,
+  lists = [],
   total = 0,
 }: DealsTableProps) {
   const t = useTranslations('crm');
@@ -167,6 +170,7 @@ export default function DealsTable({
     lastActivity: H('lastActivity', t('activityDates.lastActivity'), { asc: 'last_activity_asc', desc: 'last_activity', className: 'num cell-date' }),
     lastContacted: H('lastContacted', t('activityDates.lastContacted'), { asc: 'last_contacted_asc', desc: 'last_contacted', className: 'num cell-date' }),
     nextActivity: H('nextActivity', t('activityDates.nextActivity'), { asc: 'next_activity', desc: 'next_activity_desc', className: 'num cell-date' }),
+    recordId: H('recordId', t('recordId.label')),
   };
   for (const c of customColumns) {
     const name = c.id.startsWith('custom:') ? c.id.slice(7) : c.id;
@@ -267,6 +271,8 @@ export default function DealsTable({
         return <td className="num muted cell-date">{row.lastContacted || '—'}</td>;
       case 'nextActivity':
         return <td className="num muted cell-date">{row.nextActivity || '—'}</td>;
+      case 'recordId':
+        return <td className="num muted cell-sub" data-testid="record-id-cell">{row.id}</td>;
       default: {
         const c = customById.get(id);
         if (!c) return null;
@@ -365,6 +371,7 @@ export default function DealsTable({
           owners={owners}
           bulkFields={bulkFields}
           allTags={allTags}
+          lists={lists}
           canDelete={canDelete}
           canExport={canExport}
           onClear={() => {

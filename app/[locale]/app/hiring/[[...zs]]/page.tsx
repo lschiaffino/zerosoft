@@ -10,6 +10,7 @@ import type { RejectConfig } from '@/components/hiring/ui';
 import { getCandidateProfile, listApplications, visibleTags } from '@/lib/hiring/candidates';
 import { myPendingEvaluations } from '@/lib/hiring/evaluation';
 import { myPendingApprovals } from '@/lib/hiring/approvals';
+import { upcomingInterviews } from '@/lib/hiring/interviews';
 import { listTemplates, repliesEnabled } from '@/lib/hiring/comms';
 import { hiringReport } from '@/lib/hiring/reports';
 import { jobTemplates } from '@/lib/hiring/builtin';
@@ -67,8 +68,25 @@ export default async function HiringPage(props: Props) {
 
   if (!section) {
     if (sp.new === '1') redirect(`/${locale}/app/hiring/jobs/new`);
-    const [jobs, pending, recent, approvals] = await Promise.all([listJobs(actor, { status: 'published' }), myPendingEvaluations(actor), listApplications(actor, { status: 'active', limit: 8 }), myPendingApprovals(actor)]);
-    return <HiringOverview jobs={jobs} pending={pending} recent={recent} approvals={approvals} careersUrl={careersUrl} published={settings.published === 1} canCreate={canCreateJobs(actor, settings)} />;
+    const [jobs, pending, recent, approvals, upcoming] = await Promise.all([
+      listJobs(actor, { status: 'published' }),
+      myPendingEvaluations(actor),
+      listApplications(actor, { status: 'active', limit: 8 }),
+      myPendingApprovals(actor),
+      upcomingInterviews(actor).catch(() => []),
+    ]);
+    return (
+      <HiringOverview
+        jobs={jobs}
+        pending={pending}
+        recent={recent}
+        approvals={approvals}
+        upcoming={upcoming}
+        careersUrl={careersUrl}
+        published={settings.published === 1}
+        canCreate={canCreateJobs(actor, settings)}
+      />
+    );
   }
 
   switch (section) {
@@ -86,7 +104,7 @@ export default async function HiringPage(props: Props) {
       if (!detail) notFound();
       if (sub === 'edit') {
         if (!detail.canManage) notFound();
-        return <JobEditor detail={detail} people={await hiringPeople(actor.ws)} careersUrl={careersUrl} tab={sp.tab ?? 'details'} me={actor.person} />;
+        return <JobEditor key={detail.job.id} detail={detail} people={await hiringPeople(actor.ws)} careersUrl={careersUrl} tab={sp.tab ?? 'details'} me={actor.person} canCreate={canCreateJobs(actor, settings)} />;
       }
       if (sub) notFound();
       const apps = detail.canManage ? await listApplications(actor, { jobId: id, status: sp.status ?? 'active' }) : [];

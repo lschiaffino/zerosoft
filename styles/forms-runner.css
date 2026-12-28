@@ -100,6 +100,8 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+/* El título recibe el foco por código en cada pantalla (para lectores de pantalla): no es un control y no lleva marco. */
+.fr-title:focus { outline: none; }
 .fr-desc { margin: 0; color: var(--fr-dim); font-size: 1.05rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 
 .fr-question { display: flex; flex-direction: column; gap: 14px; }
@@ -141,6 +143,8 @@
 .fr-input:focus-visible { box-shadow: 0 2px 0 0 var(--fr-accent); }
 .fr-input[aria-invalid='true'] { border-bottom-color: #d93a3a; }
 .fr-textarea { resize: vertical; min-height: 96px; line-height: 1.45; }
+.fr-count { margin: 6px 0 0; text-align: right; font-size: 0.8rem; color: var(--fr-dim); font-variant-numeric: tabular-nums; }
+.fr-count[data-near] { color: var(--fr-fg); font-weight: 600; }
 .fr-select { font-size: 1.1rem; background: var(--fr-bg); border: 1px solid var(--fr-line); border-radius: 3px; padding: 10px; }
 .fr-date { max-width: 260px; }
 
@@ -245,7 +249,11 @@
 .fr-check { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; max-width: 560px; overflow-wrap: anywhere; }
 .fr-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--fr-accent); flex: none; }
 .fr-check input:focus-visible { outline: 2px solid var(--fr-accent); outline-offset: 2px; }
-.fr-partial { font-size: 0.85rem; color: var(--fr-dim); }
+.fr-partial-wrap { display: flex; flex-direction: column; gap: 4px; }
+/* La fila entera es el blanco del toque (40 px). */
+.fr-partial { font-size: 0.85rem; color: var(--fr-dim); align-items: center; min-height: 40px; cursor: pointer; }
+.fr-partial input { margin-top: 0; }
+.fr-partial-note { margin: 0; font-size: 0.85rem; color: var(--fr-dim); max-width: 560px; overflow-wrap: anywhere; }
 
 .fr-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fr-btn {

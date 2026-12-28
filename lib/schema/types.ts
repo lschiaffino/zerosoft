@@ -25,6 +25,9 @@ export interface UserRow {
   sessions_revoked_at?: string | null;
   /** Aspecto de la interfaz (lib/look.ts, 20261117_0610_user_ui_look). Sin valor, el default. */
   ui_look?: string | null;
+  /** Suspendida por el staff (20261217_0407_account_suspension): no entra ni sirve sus páginas públicas. */
+  suspended_at?: string | null;
+  suspended_reason?: string | null;
   created_at: string;
 }
 
@@ -203,6 +206,15 @@ export interface CrmCompanyRow {
   facebook_url?: string;
   instagram_url?: string;
   founded_year?: number | null;
+  /** Propiedades de fábrica de HubSpot (lib/crm-company-props.ts). NULL / '' = sin valor. */
+  annual_revenue?: number | null;
+  /** '' | COMPANY_TYPES. */
+  company_type?: string;
+  street_address?: string;
+  state?: string;
+  postal_code?: string;
+  /** Zona horaria IANA o ''. */
+  time_zone?: string;
   enriched_at?: string | null;
   custom: string; // JSON object
   created_at: string;
@@ -219,6 +231,16 @@ export interface CrmPipelineRow {
   name: string;
   position: number;
   created_at: string;
+  /** Regla "no saltear etapas": '' (sin regla), 'all' o JSON de ids de etapas (lib/crm-pipeline-rules.ts). */
+  skip_rule?: string;
+  /** Regla "no volver atrás": '' (sin regla), 'all' o JSON de ids de etapas. */
+  back_rule?: string;
+  /** Etapas donde se crean deals: '' (cualquiera) o JSON de ids de etapas (lib/crm-pipeline-rules.ts). */
+  create_rule?: string;
+  /** Quién edita deals en ciertas etapas: '' (sin regla) o JSON {stageIds, people} (lib/crm-pipeline-rules.ts). */
+  edit_rule?: string;
+  /** Quién ve el pipeline: '' (todos) o JSON {people, teams} (lib/crm-pipeline-rules.ts → accessRuleOf). */
+  access_rule?: string;
 }
 
 export interface CrmStageRow {
@@ -294,6 +316,8 @@ export interface CrmActivityRow {
   /** Lead y registro de objeto propio del timeline (072). */
   lead_id?: string | null;
   object_record_id?: string | null;
+  /** Ticket del timeline (lib/crm-tickets.ts). */
+  ticket_id?: string | null;
   /** Repetición de tareas (lib/crm-task-repeat.ts). */
   repeat?: 'none' | 'daily' | 'weekly' | 'monthly';
   /** Tipo de tarea (077): '' = to-do, 'call' o 'email'. Cuenta como contacto al completarse. */
@@ -309,6 +333,10 @@ export interface CrmActivityRow {
   /** Recordatorio a quien tiene la tarea (A3, lib/crm-task-reminders.ts), en UTC. */
   reminder_at?: string | null;
   reminder_sent_at?: string | null;
+  /** Reunión agendada con invitación (lib/crm-meeting-invite.ts): JSON de emails ('' = sin invitación), SEQUENCE y último envío. */
+  invite_to?: string;
+  invite_seq?: number;
+  invite_sent_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -353,6 +381,7 @@ export interface CrmRecordFileRow {
   contact_id: string | null;
   company_id: string | null;
   deal_id: string | null;
+  ticket_id?: string | null;
   filename: string;
   content_type: string;
   size: number;
@@ -380,6 +409,8 @@ export interface CrmListRow {
   entity: string;
   kind: 'static' | 'dynamic';
   filter: string; // JSON ContactFilter subset
+  /** Carpeta de la lista (crm_list_folders); null = sin carpeta. */
+  folder_id: string | null;
   created_at: string;
 }
 
@@ -399,10 +430,14 @@ export interface CrmCustomFieldRow {
   description?: string;
   /** 1 = valor único entre los registros del objeto (lib/crm-unique.ts). */
   is_unique?: number;
+  /** Fórmula de una propiedad de cálculo o rollup (JSON, lib/crm-calc-shared.ts); '' = propiedad común. */
+  calc?: string;
 }
 
 export const CRM_CUSTOM_FIELD_TYPES = [
   'text', 'number', 'date', 'select', 'boolean', 'multiselect', 'url', 'phone', 'currency', 'user',
+  // C8: texto de varias líneas y fecha con hora (un instante, ISO en UTC).
+  'textarea', 'datetime',
 ] as const;
 export type CrmCustomFieldType = (typeof CRM_CUSTOM_FIELD_TYPES)[number];
 
@@ -455,6 +490,48 @@ export interface CrmLeadRow {
   deal_id: string | null;
   converted_at: string | null;
   custom: string; // JSON object
+  created_at: string;
+  updated_at: string;
+}
+
+/** Pipeline de tickets (lib/crm-tickets.ts). */
+export interface CrmTicketPipelineRow {
+  id: string;
+  user_id: string;
+  name: string;
+  position: number;
+  created_at: string;
+}
+
+/** Etapa de un pipeline de tickets (lib/crm-tickets.ts). */
+export interface CrmTicketStageRow {
+  id: string;
+  user_id: string;
+  pipeline_id: string | null;
+  name: string;
+  position: number;
+  kind: 'open' | 'closed';
+}
+
+/** Ticket del CRM (lib/crm-tickets.ts). */
+export interface CrmTicketRow {
+  id: string;
+  user_id: string;
+  owner_id: string | null;
+  name: string;
+  description: string;
+  stage_id: string;
+  position: number;
+  /** '' (sin prioridad), low, medium, high o urgent. */
+  priority: string;
+  /** '' (sin fuente), email, chat, phone, form u other. */
+  source: string;
+  contact_id: string | null;
+  company_id: string | null;
+  deal_id: string | null;
+  custom: string; // JSON object
+  /** Cuándo pasó a una etapa cerrada (null si está abierto). */
+  closed_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -568,6 +645,12 @@ export interface CrmEmailRow {
   message_id: string;
   in_reply_to: string;
   cc_emails: string;
+  /** Copia oculta de un email mandado desde el CRM (vacío en los sincronizados). */
+  bcc_emails: string;
+  /** Adjuntos de un email mandado desde el CRM: JSON de archivos del registro (lib/crm-email-attachments.ts). */
+  attachments?: string | null;
+  /** El cuerpo con formato (markdown) de un email mandado desde el composer con formato; vacío en los demás. */
+  body_md?: string | null;
   /** Persona dueña del buzón (sync) o que envió el email desde el CRM. */
   person_id: string | null;
   activity_id: string | null;
@@ -665,6 +748,8 @@ export interface CrmEmailTemplateRow {
   name: string;
   subject: string;
   body: string;
+  /** 'md' = el cuerpo es markdown (negrita, listas, links); 'text' = texto plano (los de antes). */
+  body_format: 'text' | 'md';
   created_at: string;
   updated_at: string;
 }
@@ -796,10 +881,15 @@ export interface CrmSettingsRow {
   quote_accept_moves_deal: number;
   /** Qué ven los members: 'all' | 'mine' | 'team' (admins/owner ven todo). */
   member_visibility: string;
+  /** Qué editan y qué borran los members: 'all' | 'team' | 'mine' | 'none' (lib/crm-record-access.ts). */
+  member_edit?: string;
+  member_delete?: string;
   /** JSON string[] con los resultados de llamada; NULL = los de siempre. */
   call_outcomes?: string | null;
   /** 1 = el lifecycle de contactos y empresas avanza solo con sus deals (C2). */
   lifecycle_auto?: number;
+  /** 1 = un contacto con un dominio sin empresa crea la empresa y queda asociado. */
+  auto_create_company?: number;
   updated_at: string;
 }
 
@@ -821,6 +911,15 @@ export interface CrmProductRow {
   currency: string;
   recurring: 'none' | 'monthly' | 'yearly';
   tax_pct: number;
+  /** Costo de una unidad en la moneda del producto; NULL = sin cargar (migración 20261216_2200). */
+  unit_cost: number | null;
+  /** Carpeta del catálogo (crm_product_folders); NULL = sin carpeta (migración 20261217_1906). */
+  folder_id: string | null;
+  /**
+   * Precio en otras monedas, sin la principal ({ EUR: 90 }). En la base es JSON (migración
+   * 20261218_1915); lib/crm-products.ts lo devuelve ya leído.
+   */
+  prices: Record<string, number>;
   active: number;
   created_at: string;
   updated_at: string;
@@ -838,6 +937,12 @@ export interface CrmLineItemRow {
   unit_price: number;
   discount_pct: number;
   tax_pct: number;
+  /** Costo de una unidad en la moneda del deal; NULL = sin cargar. Interno: no va al quote. */
+  unit_cost: number | null;
+  /** Descuento fijo por unidad (y por período) en la moneda del deal; 0 = sin descuento fijo. */
+  discount_amount: number;
+  /** Plazo en meses de una línea recurrente; NULL = un período. */
+  term_months: number | null;
   recurring: string;
   position: number;
   created_at: string;
@@ -916,6 +1021,8 @@ export interface TeamRow {
   updated_at?: string | null;
   /** 1 = cada miembro (no guest) necesita la verificación en dos pasos para entrar (297_account_security). */
   require_mfa?: number | null;
+  /** Dominios (JSON) a los que el workspace exige entrar por SAML (ee/saml); null = no exige (20261207_1652_saml_sso). */
+  sso_required_domains?: string | null;
 }
 
 export interface TeamMemberRow {
@@ -967,12 +1074,16 @@ export interface DocsPageRow {
   synced_base?: string | null;
   /** Quién guardó el contenido por última vez (migración 094). */
   content_by?: string | null;
+  /** Quién creó la página (la persona). NULL en las páginas anteriores a la columna. */
+  created_by?: string | null;
   is_public: 0 | 1;
   archived: 0 | 1;
   /** Orden manual entre hermanos (NULL = sin orden manual). */
   position?: number | null;
   small_text?: 0 | 1;
   full_width?: 0 | 1;
+  /** Tipografía de la página: 'serif', 'mono' o NULL (la de siempre). */
+  font?: string | null;
   /** Publicada en el centro de ayuda (/h/<handle>/<slug>). */
   published?: 0 | 1;
   slug?: string | null;
@@ -1337,11 +1448,23 @@ export interface TrackProjectRow {
   auto_close_children?: number;
   /** Escala de estimación del team: fibonacci, linear, exponential, tshirt o none (migración 115). */
   estimate_scale?: string;
+  /** Team padre (sub-teams, como Linear): hereda sus estados de project si no tiene propios. */
+  parent_id?: string | null;
   /** 1 = Track crea los cycles solo (cada `cycle_weeks` semanas) y arrastra lo sin terminar. */
   cycle_auto?: number;
   cycle_weeks?: number;
   /** Prefijo del nombre de los cycles automáticos ("Cycle" → "Cycle 4"). */
   cycle_name?: string;
+  /** Semanas de enfriamiento entre cycles automáticos (0 = ninguno), como el cooldown de Linear. */
+  cycle_cooldown?: number;
+  /** Cuántos cycles próximos tener ya creados (1 por defecto). */
+  cycle_upcoming?: number;
+  /** Día de la semana en que empiezan los cycles automáticos (0 domingo a 6 sábado); null = cualquiera. */
+  cycle_start_day?: number | null;
+  /** 1 = un issue sin cycle que pasa a empezado entra al cycle en curso (como Linear). */
+  cycle_add_started?: number;
+  /** 1 = un issue sin cycle que pasa a terminado entra al cycle en curso (como Linear). */
+  cycle_add_completed?: number;
   /** Último día (UTC) en que el tick revisó los cycles automáticos. */
   cycle_auto_day?: string | null;
   /** 'private' = solo lo ven los miembros del proyecto (track_project_access). */
@@ -1436,6 +1559,8 @@ export interface TrackIssueTemplateRow {
   is_default: number;
   /** JSON TrackFormField[] (lib/track-forms.ts); '[]' = plantilla sin formulario. */
   fields: string;
+  /** JSON TemplateSubIssue[] (lib/track-template-sub-issues.ts); '[]' = sin sub-issues. */
+  sub_issues: string;
   created_at: string;
   updated_at: string;
 }
@@ -1837,6 +1962,8 @@ export interface FlowFlowRow {
   error_flow_id: string | null; // flow que corre cuando una corrida falla
   failure_alerts?: number; // 0 | 1: email al dueño cuando una corrida falla
   auto_replay?: number; // 0 | 1: replay automático de corridas fallidas
+  /** 0 | 1: los miembros que no son admins lo pueden correr desde Track (⌘K › Run flow…). */
+  member_runnable?: number;
   failure_email_at?: string | null; // último aviso de falla (tope: uno por hora)
   pinned_data?: string; // JSON { nodeId: salida fijada } para probar un paso solo
   folder_id?: string | null; // carpeta (flow_folders)
@@ -1915,9 +2042,25 @@ export interface FlowRunRow {
   captured_by?: string | null;
   /** 1 = retenida por la protección ante avalanchas (queued sin correr hasta que alguien la libere). */
   held?: number;
+  /** 1 = corrida en seco: las acciones muestran qué harían sin ejecutarse. */
+  dry_run?: number;
+  /** Issue de Track de los datos del trigger (lib/flow runIssueId). */
+  issue_id?: string | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+}
+
+/** Mensaje de seguimiento de una corrida (chat con su agente, lib/flow-run-chat). */
+export interface FlowRunMessageRow {
+  id: string;
+  run_id: string;
+  user_id: string;
+  author_id: string | null;
+  role: 'person' | 'agent';
+  text: string;
+  meta: string; // JSON
+  created_at: string;
 }
 
 export type FlowStepStatus = 'running' | 'success' | 'failed' | 'skipped' | 'waiting';

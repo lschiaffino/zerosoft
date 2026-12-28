@@ -19,6 +19,8 @@ import { linkHqOf } from './wa-link-thumb';
 import { evolutionForward, forwardScoreOf } from './wa-forward';
 import { groupAddressing, waMentionPayload, type MentionGroup } from './wa-mention-jids';
 import { receiptTime, type GatewayReceipt } from './wa-receipts';
+import { eventFrom, type WaEventInfo } from './wa-event';
+import { eventResponseOf, evolutionEventResponse } from './wa-event-rsvps';
 import {
   evolutionFileName,
   evolutionStickerBody,
@@ -63,6 +65,7 @@ import {
   type ParticipantAction,
   type PrivacySettings,
   type ParticipantResult,
+  type PinKey,
   type ProviderKind,
   type WebhookRequest,
 } from './groups-provider';
@@ -228,6 +231,28 @@ function roleOf(raw: unknown): MemberRole {
   if (r === 'superadmin') return 'superadmin';
   if (r === 'admin' || r === 'true') return 'admin';
   return 'member';
+}
+
+/**
+ * Un participante de WAHA (GET /api/{session}/groups/{id}/participants), con las formas de cada motor: WEBJS
+ * ({ id: "<tel>@c.us" | "<lid>@lid", isAdmin, isSuperAdmin }), NOWEB ({ id, phoneNumber?, lid?, admin }), GOWS
+ * ({ JID, PhoneNumber, LID, IsAdmin, IsSuperAdmin, DisplayName }) y la normalizada ({ id, role }). Quien solo viene por
+ * su lid (grupos con los teléfonos ocultos) sale con phone '' y su lid: no entra en la lista de miembros, pero se
+ * menciona (lib/wa-lid-members.ts). Sin teléfono ni lid, nada.
+ */
+export function wahaParticipant(raw: unknown): Participant[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const p = raw as Json;
+  const ids = [p.id, p.JID, p.PhoneNumber, p.phoneNumber, p.pn, p.LID, p.lid].map(idString).filter(Boolean);
+  const phone = ids.map((id) => (isLidJid(id) ? '' : phoneDigits(id))).find((d) => /^\d{8,15}$/.test(d)) ?? '';
+  // El lid: un id "@lid" o el campo lid/LID (a veces solo los dígitos).
+  const bare = [p.LID, p.lid].map(idString).find((v) => /^\d{5,20}$/.test(v)) ?? '';
+  const lid = ids.map((id) => (isLidJid(id) ? lidDigits(id) : '')).find(Boolean) || bare;
+  if (!phone && !lid) return [];
+  const role: MemberRole =
+    p.isSuperAdmin || p.IsSuperAdmin ? 'superadmin' : p.isAdmin || p.IsAdmin ? 'admin' : roleOf(p.role ?? p.admin);
+  const name = cleanPushName(p.DisplayName ?? p.pushName ?? p.notify ?? p.name);
+  return [{ phone, role, ...(lid ? { lid } : {}), ...(name ? { name } : {}) }];
 }
 
 /** announce / restrict de la metadata del grupo (WAHA y Evolution usan los nombres de WhatsApp). */
@@ -485,6 +510,12 @@ export function wahaProvider(
   return {
     kind: 'waha',
     caps: PROVIDER_CAPS.waha,
+    async pairingCode(phone) {
+      const r = (await api(`/api/${session}/auth/request-code`, 'POST', { phoneNumber: phoneDigits(phone) })) as Json;
+      const code = String(r.code ?? '').trim();
+      if (!code) throw new ProviderError('provider_error');
+      return code;
+    },
     async connect(webhookUrl, headers) {
       const config = wahaConfig(webhookUrl, headers);
       try {
@@ -566,6 +597,18 @@ export function wahaProvider(
         throw err;
       }
     },
+    /**
+     * /api/contacts/block y /api/contacts/unblock: bloquea o desbloquea el contacto en WhatsApp, como "Bloquear" en
+     * el teléfono. Un motor de WAHA que no lo tiene responde 501: "no se puede" (la info lo dice, nada queda marcado).
+     */
+    async blockContact(chatId, block) {
+      try {
+        await api(`/api/contacts/${block ? 'block' : 'unblock'}`, 'POST', { contactId: chatId, session: cfg.session || 'default' });
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 501) throw new ProviderError('unsupported', 501);
+        throw err;
+      }
+    },
     sendTemplate: async () => {
       throw new ProviderError('unsupported');
     },
@@ -590,9 +633,7 @@ export function wahaProvider(
     },
     async participants(groupId): Promise<Participant[]> {
       const rows = (await api(`/api/${session}/groups/${gid(groupId)}/participants`)) as Json[];
-      return (Array.isArray(rows) ? rows : [])
-        .filter((p) => String(p.role ?? '') !== 'left')
-        .map((p) => ({ phone: phoneDigits(idString(p.id)), role: p.isSuperAdmin ? 'superadmin' : p.isAdmin ? 'admin' : roleOf(p.role) }));
+      return (Array.isArray(rows) ? rows : []).filter((p) => String(p.role ?? '') !== 'left').flatMap((p) => wahaParticipant(p));
     },
     updateParticipants(groupId, action, phones) {
       const path = { add: 'participants/add', remove: 'participants/remove', promote: 'admin/promote', demote: 'admin/demote' }[action];
@@ -615,9 +656,9 @@ export function wahaProvider(
     async deleteMessage(chatId, messageId) {
       await api(`/api/${session}/chats/${gid(chatId)}/messages/${gid(messageId)}`, 'DELETE');
     },
-    async pinMessage(chatId, messageId, pin) {
-      // WhatsApp pide una duración: 30 días (lo máximo). Desfijar no lleva cuerpo.
-      await api(`/api/${session}/chats/${gid(chatId)}/messages/${gid(messageId)}/${pin ? 'pin' : 'unpin'}`, 'POST', pin ? { duration: 2592000 } : undefined);
+    async pinMessage(chatId, messageId, pin, key) {
+      // WhatsApp pide una duración: la elegida (24 horas, 7 o 30 días), o 30 días. Desfijar no lleva cuerpo.
+      await api(`/api/${session}/chats/${gid(chatId)}/messages/${gid(messageId)}/${pin ? 'pin' : 'unpin'}`, 'POST', pin ? { duration: key?.durationSec || WA_PIN_SECONDS } : undefined);
     },
     async forwardMessage(toChatId, _fromChatId, messageId) {
       const r = (await api('/api/forwardMessage', 'POST', { session: cfg.session || 'default', chatId: toChatId, messageId })) as Json;
@@ -827,6 +868,8 @@ interface BaileysContent {
   /** protocolMessage: edición (texto nuevo) o borrado para todos del mensaje `target`. */
   protocol?: { kind: 'edit' | 'revoke'; target: string; body: string };
   poll?: { question: string; options: string[]; multi: boolean };
+  /** Evento de WhatsApp (eventMessage): el texto es su nombre (lib/wa-event.ts). */
+  waEvent?: WaEventInfo;
   forwarded?: boolean;
   /** contextInfo.forwardingScore: cuántas veces se reenvió. */
   forwardScore?: number;
@@ -916,6 +959,11 @@ export function baileysContent(raw: Json, topContext?: unknown): BaileysContent 
     const question = String(pollMsg.name ?? '');
     return withCtx({ body: question, poll: { question, options, multi: Number(pollMsg.selectableOptionsCount ?? 1) !== 1 } }, pollMsg.contextInfo);
   }
+  const eventMsg = message.eventMessage as Json | undefined;
+  if (eventMsg && typeof eventMsg === 'object') {
+    const waEvent = eventFrom(eventMsg);
+    if (waEvent) return withCtx({ body: waEvent.name, waEvent }, eventMsg.contextInfo);
+  }
   const replyOf = (m: Json) => withCtx({ body: '' }, m.contextInfo).replyTo;
   for (const key of BAILEYS_MEDIA) {
     const m = message[key] as Json | undefined;
@@ -970,8 +1018,10 @@ function inboundEvolutionMedia(
   remoteJid: string,
   fromMe: boolean,
 ): NonNullable<Extract<InboundEvent, { type: 'message' }>['media']> {
-  // Un sticker Lottie (application/was) no se puede dibujar en el navegador: queda el lugar del sticker, sin bajarlo.
-  const fetchable = media.size <= MAX_INBOUND_MEDIA && !media.info.viewOnce && !media.info.lottie;
+  // Un sticker Lottie (application/was) se baja como los demás y el navegador lo dibuja con lottie-web
+  // (components/groups/wa/LottieSticker.tsx). Evolution no abre el envoltorio lottieStickerMessage al buscarlo por la
+  // key: sin la clave del archivo (wire) para pedirlo directo, queda el lugar del sticker.
+  const fetchable = media.size <= MAX_INBOUND_MEDIA && !media.info.viewOnce && (!media.info.lottie || Boolean(media.wire));
   return {
     url: fetchable ? `evo:${id}` : '',
     type: media.type,
@@ -1012,6 +1062,80 @@ function storedStatus(m: Json): 'sent' | 'delivered' | 'read' | undefined {
  * Un mensaje de Evolution (webhook messages.upsert / messages.set, o un
  * registro de findMessages) → eventos. `history`: viene del historial.
  */
+/** Cuánto dura un pin en WhatsApp: 30 días, lo más que deja el teléfono (lo mismo que se le pide a WAHA). */
+export const WA_PIN_SECONDS = 2592000;
+
+/**
+ * Cuerpo de /message/sendPin (parche 0016). El gateway busca la key del mensaje en su base; `fromMe` y `participant`
+ * (quien lo mandó en un grupo, como jid) sirven si no lo tiene guardado.
+ */
+export function evolutionPinBody(chatId: string, messageId: string, pin: boolean, key?: PinKey): Json {
+  const sender = key && !key.fromMe && isGroupJid(chatId) ? String(key.sender ?? '') : '';
+  const participant = /@lid$/.test(sender) ? sender : /^\d{5,20}$/.test(sender) ? `${sender}@s.whatsapp.net` : '';
+  return {
+    number: chatId,
+    key: { id: messageId, ...(key ? { fromMe: key.fromMe } : {}), ...(participant ? { participant } : {}) },
+    pin,
+    ...(pin ? { duration: key?.durationSec || WA_PIN_SECONDS } : {}),
+  };
+}
+
+/**
+ * Un pin hecho en el teléfono (o por otra persona del chat): pinInChatMessage con la key del mensaje y el tipo
+ * (1 o PIN_FOR_ALL fija, 2 o UNPIN_FOR_ALL desfija). null si no es un pin.
+ */
+export function pinInChatOf(message: Json): { target: string; pinned: boolean; durationSec?: number } | null {
+  const p = message.pinInChatMessage as Json | undefined;
+  if (!p || typeof p !== 'object') return null;
+  const target = String(((p.key ?? {}) as Json).id ?? '');
+  const type = String(p.type ?? '').toUpperCase();
+  const pinned = type === '1' || type === 'PIN_FOR_ALL' ? true : type === '2' || type === 'UNPIN_FOR_ALL' ? false : null;
+  if (!target || pinned === null) return null;
+  // Cuánto dura (24 horas, 7 o 30 días): WhatsApp la manda en messageContextInfo.messageAddOnDurationInSecs.
+  const dur = Number(((message.messageContextInfo ?? {}) as Json).messageAddOnDurationInSecs);
+  return { target, pinned, ...(pinned && Number.isFinite(dur) && dur > 0 && dur <= 2592000 ? { durationSec: Math.round(dur) } : {}) };
+}
+
+/**
+ * encEventResponseMessage de Evolution → event_response. undefined: no es una respuesta a un evento; null: lo es pero
+ * no se sabe qué respondió (sin el parche 0019, o no se pudo descifrar) o de quién.
+ */
+export function eventResponseEvent(
+  m: Json,
+  chatId: string,
+  who: { fromMe: boolean; isGroup: boolean; participant: string; pushName: string; senderLid: string },
+): InboundEvent | null | undefined {
+  const enc = unwrapBaileys((m.message ?? {}) as Json).message.encEventResponseMessage as Json | undefined;
+  if (!enc || typeof enc !== 'object') return undefined;
+  const target = String(((enc.eventCreationMessageKey ?? {}) as Json).id ?? '');
+  const response = eventResponseOf(((enc.zsResponse ?? {}) as Json).response);
+  if (!target || !response) return null;
+  const ts = Number(m.messageTimestamp);
+  const at = Number.isFinite(ts) && ts > 0 ? { at: new Date(ts > 1e12 ? ts : ts * 1000).toISOString() } : {};
+  const base = { type: 'event_response' as const, chatId, eventProviderMessageId: target, response, ...at };
+  if (who.fromMe) return { ...base, voterPhone: '', voterName: '', fromMe: true };
+  const voterPhone = phoneDigits(who.isGroup ? who.participant : chatId);
+  const voterLid = who.senderLid || lidDigits(who.isGroup ? who.participant : chatId);
+  if (!voterPhone && !voterLid) return null;
+  return { ...base, voterPhone, voterName: who.pushName, ...(voterLid ? { voterLid } : {}) };
+}
+
+/**
+ * secretEncryptedMessage de Evolution → event_edit. undefined: no es un mensaje cifrado con el secreto de otro; null:
+ * lo es pero no se sabe qué dice (sin el parche 0021, otro tipo de cambio, o no se pudo descifrar).
+ */
+export function eventEditEvent(m: Json, chatId: string): InboundEvent | null | undefined {
+  const enc = unwrapBaileys((m.message ?? {}) as Json).message.secretEncryptedMessage as Json | undefined;
+  if (!enc || typeof enc !== 'object') return undefined;
+  const target = String(((enc.targetMessageKey ?? {}) as Json).id ?? '');
+  const edited = ((enc.zsEventEdit ?? {}) as Json).eventMessage as Json | undefined;
+  const waEvent = edited && typeof edited === 'object' ? eventFrom(edited) : null;
+  if (!target || !waEvent) return null;
+  const ts = Number(m.messageTimestamp);
+  const at = Number.isFinite(ts) && ts > 0 ? { at: new Date(ts > 1e12 ? ts : ts * 1000).toISOString() } : {};
+  return { type: 'event_edit', chatId, eventProviderMessageId: target, waEvent, ...at };
+}
+
 export function evolutionMessageEvents(m: Json, history = false): InboundEvent[] {
   const key = (m.key ?? {}) as Json;
   // Chats con id "@lid": se usa el id con teléfono cuando Evolution lo da.
@@ -1049,6 +1173,29 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
         voterName: pushName,
         ...(voterLid ? { voterLid } : {}),
         options: selected,
+      },
+    ];
+  }
+  // La respuesta a un evento (Voy, Quizás, No voy): con el parche 0019 llega descifrada en zsResponse; sin él (o si
+  // el servidor no la pudo descifrar) no dice nada y no es un mensaje del chat.
+  const rsvp = eventResponseEvent(m, chatId, { fromMe, isGroup, participant, pushName, senderLid });
+  if (rsvp !== undefined) return rsvp ? [rsvp] : [];
+  // Un evento cambiado o cancelado después de mandarlo: con el parche 0021 llega descifrado en zsEventEdit.
+  const evEdit = eventEditEvent(m, chatId);
+  if (evEdit !== undefined) return evEdit ? [evEdit] : [];
+  // Un pin hecho en el teléfono o por otra persona del chat (el del historial no: puede haber vencido).
+  const pinIn = pinInChatOf(unwrapBaileys((m.message ?? {}) as Json).message);
+  if (pinIn) {
+    if (history) return [];
+    const pinTs = Number(m.messageTimestamp);
+    return [
+      {
+        type: 'pin',
+        chatId,
+        providerMessageId: pinIn.target,
+        pinned: pinIn.pinned,
+        ...(pinIn.durationSec ? { durationSec: pinIn.durationSec } : {}),
+        ...(Number.isFinite(pinTs) && pinTs > 0 ? { at: new Date(pinTs > 1e12 ? pinTs : pinTs * 1000).toISOString() } : {}),
       },
     ];
   }
@@ -1100,6 +1247,7 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
     ...(history ? { history: true } : {}),
     ...(fromMe ? { status: storedStatus(m) } : {}),
     ...(content.poll ? { poll: content.poll } : {}),
+    ...(content.waEvent ? { waEvent: content.waEvent } : {}),
     ...(content.forwarded ? { forwarded: true } : {}),
     ...(content.forwarded && content.forwardScore ? { forwardingScore: content.forwardScore } : {}),
     ...(content.link ? { link: content.link } : {}),
@@ -1245,11 +1393,16 @@ export function parseEvolutionWebhook(body: unknown): InboundEvent[] {
       return evolutionContactEvents(Array.isArray(d) ? (d as Json[]) : [d]);
     case 'chats.update': {
       // Archivar o desarchivar desde el teléfono: la fila trae `archived` (o `archive`).
+      // Marcar como leído o no leído desde el teléfono: `unreadCount` 0 o -1 (lib/wa-phone-read.ts). Un número
+      // positivo es la cuenta que WhatsApp lleva por cada mensaje que llega: esa la llevamos acá.
       const rows = Array.isArray(d) ? (d as Json[]) : [d];
       return rows.flatMap((c): InboundEvent[] => {
         const jid = String(c.remoteJid ?? c.id ?? '');
+        if (!jid || /@(broadcast|newsletter)$/.test(jid)) return [];
         const flag = typeof c.archived === 'boolean' ? c.archived : typeof c.archive === 'boolean' ? c.archive : null;
-        return jid && flag !== null && !/@(broadcast|newsletter)$/.test(jid) ? [{ type: 'archive', chatId: jid, archived: flag }] : [];
+        const out: InboundEvent[] = flag !== null ? [{ type: 'archive', chatId: jid, archived: flag }] : [];
+        if (typeof c.unreadCount === 'number' && c.unreadCount <= 0) out.push({ type: 'read', chatId: jid, read: c.unreadCount === 0 });
+        return out;
       });
     }
     case 'chats.set':
@@ -1536,7 +1689,21 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
         const name = cleanPushName(c.pushName) || (!isGroup && lk.fromMe !== true ? cleanPushName(last.pushName) : '');
         const ts = Number(last.messageTimestamp);
         const pic = typeof c.profilePicUrl === 'string' && /^https:\/\//.test(c.profilePicUrl) ? c.profilePicUrl : '';
-        return [{ remoteJid, chatId, isGroup, name, pictureUrl: pic, unread: Math.max(0, Number(c.unreadCount) || 0), archived: c.archived === true || c.archive === true, lastAt: Number.isFinite(ts) ? ts : 0 }];
+        // El último mensaje, para la vista previa del chat aunque el servidor no guarde su historial.
+        const lastMsg = lk.id ? evolutionMessageEvents(last, true).find((e): e is Extract<InboundEvent, { type: 'message' }> => e.type === 'message') : undefined;
+        return [
+          {
+            remoteJid,
+            chatId,
+            isGroup,
+            name,
+            pictureUrl: pic,
+            unread: Math.max(0, Number(c.unreadCount) || 0),
+            archived: c.archived === true || c.archive === true,
+            lastAt: Number.isFinite(ts) ? ts : 0,
+            ...(lastMsg ? { last: lastMsg } : {}),
+          },
+        ];
       });
     },
     async messagePage(remoteJid, size, page) {
@@ -1605,6 +1772,13 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
   return {
     kind: 'evolution',
     caps: PROVIDER_CAPS.evolution,
+    /** /instance/connect con el número devuelve, además del QR, el código para vincular desde el teléfono. */
+    async pairingCode(phone) {
+      const r = (await api(`/instance/connect/${instance}?number=${phoneDigits(phone)}`)) as Json;
+      const code = String(r.pairingCode ?? '').trim();
+      if (!code) throw new ProviderError('provider_error');
+      return code;
+    },
     history,
     async connect(webhookUrl, headers) {
       const webhook = evolutionWebhook(webhookUrl, headers);
@@ -1702,6 +1876,26 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
     },
     async disconnect() {
       await api(`/instance/logout/${instance}`, 'DELETE').catch(() => null);
+    },
+    /** Cierra el socket y reconecta con la misma sesión (no pide QR). Evolution responde 200 con `error` si falla. */
+    async restart() {
+      const r = (await api(`/instance/restart/${instance}`, 'POST')) as Json;
+      if (r && r.error === true) throw new ProviderError('provider_error');
+    },
+    async recentMessages(fromSec, toSec, limit) {
+      const iso = (s: number) => new Date(Math.floor(s) * 1000).toISOString();
+      const r = (await api(
+        `/chat/findMessages/${instance}`,
+        'POST',
+        { where: { messageTimestamp: { gte: iso(fromSec), lte: iso(toSec) } }, offset: Math.max(1, Math.min(Math.floor(limit), 500)), page: 1 },
+        { maxBytes: 16 * 1024 * 1024 },
+      )) as Json;
+      const records = ((r.messages ?? {}) as Json).records;
+      const list = Array.isArray(records) ? (records as Json[]) : [];
+      return list
+        .slice()
+        .sort((a, b) => Number(a.messageTimestamp ?? 0) - Number(b.messageTimestamp ?? 0))
+        .flatMap((m) => evolutionMessageEvents(m, false));
     },
     /**
      * /chat/sendPresence: Evolution se suscribe a la presencia del chat (llegan
@@ -1832,8 +2026,8 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
           ...(kind === 'audio' ? {} : { caption: m ? m.text : caption }),
           ...(m?.mentioned.length ? { mentioned: m.mentioned } : {}),
           ...(kind !== 'audio' && caption && media.mentionAll && isGroupJid(chatId) ? { mentionsEveryOne: true } : {}),
-          // Un GIF (lib/wa-gifs.ts). Evolution lo lee desde la rama develop (después de 2.3.7); las versiones
-          // anteriores ignoran el campo y fijan gifPlayback en false, así que llega como un video común.
+          // Un GIF (lib/wa-gifs.ts). Nuestro Evolution lo lee con el parche 0018 (infra/evolution); uno sin el
+          // parche ignora el campo y fija gifPlayback en false, así que llega como un video común.
           ...(kind === 'video' && media.gifPlayback ? { gifPlayback: true } : {}),
           ...extra,
         })) as Json;
@@ -1853,6 +2047,88 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
         values: poll.options,
       })) as Json;
       return { id: String(((r.key ?? {}) as Json).id ?? '') };
+    },
+    /**
+     * /message/sendEvent (parche 0015 de infra/evolution): Baileys arma el eventMessage. Un Evolution sin el parche
+     * responde 404: 'unsupported', y la app avisa que hace falta el servidor actualizado.
+     */
+    async sendEvent(chatId, ev) {
+      const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+      let r: Json;
+      try {
+        r = (await api(`/message/sendEvent/${instance}`, 'POST', {
+          number: chatId,
+          name: ev.name,
+          ...(ev.description ? { description: ev.description } : {}),
+          startTime: seconds(ev.start),
+          ...(ev.end ? { endTime: seconds(ev.end) } : {}),
+          ...(ev.location?.name ? { location: { name: ev.location.name } } : {}),
+        })) as Json;
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 404) throw new ProviderError('unsupported', 404);
+        throw err;
+      }
+      const id = String(((r.key ?? {}) as Json).id ?? '');
+      if (!id) throw new ProviderError('provider_error');
+      return { id };
+    },
+    /**
+     * /message/sendPollVote (parche 0017 de infra/evolution): el gateway cifra el voto con el secreto de la encuesta
+     * que tiene guardado y lo manda como el teléfono. Sin el parche responde 404: 'unsupported', y la app vuelve a la
+     * nota de votar desde el teléfono. Una encuesta que el gateway no tiene (o sin su secreto) responde 400.
+     */
+    async sendPollVote(chatId, pollMessageId, options) {
+      try {
+        await api(`/message/sendPollVote/${instance}`, 'POST', { number: chatId, pollMessageId, options });
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 404) throw new ProviderError('unsupported', 404);
+        throw err;
+      }
+      // El gateway lo manda con relayMessage: no vuelve como eco por el webhook.
+      return { confirmed: true as const };
+    },
+    /**
+     * /message/sendEventResponse (parche 0020 de infra/evolution): el gateway cifra la respuesta con el secreto del
+     * evento que tiene guardado y la manda como el teléfono. Sin el parche responde 404: 'unsupported', y la app deja la
+     * nota de responder desde el teléfono. Un evento que el gateway no tiene (llegó antes de vincular la línea, o sin
+     * su secreto) responde 400: 'not_found'.
+     */
+    async sendEventResponse(chatId, eventMessageId, response) {
+      try {
+        await api(`/message/sendEventResponse/${instance}`, 'POST', { number: chatId, eventMessageId, response: evolutionEventResponse(response) });
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 404) throw new ProviderError('unsupported', 404);
+        if (err instanceof ProviderError && err.httpStatus === 400) throw new ProviderError('not_found', 400);
+        throw err;
+      }
+      // Como el voto: sale con relayMessage y no vuelve como eco por el webhook.
+      return { confirmed: true as const };
+    },
+    /**
+     * /message/sendEventEdit (parche 0022 de infra/evolution): el gateway cifra el evento nuevo con el secreto del
+     * evento y lo manda como el teléfono. Sin el parche responde 404: 'unsupported'. Un evento que el gateway no tiene,
+     * que no es de la línea o que ya se canceló responde 400: 'not_found'.
+     */
+    async editEvent(chatId, eventMessageId, ev) {
+      const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+      const body = ev.canceled
+        ? { number: chatId, eventMessageId, isCanceled: true }
+        : {
+            number: chatId,
+            eventMessageId,
+            name: ev.name,
+            ...(ev.description ? { description: ev.description } : {}),
+            startTime: seconds(ev.start),
+            ...(ev.end ? { endTime: seconds(ev.end) } : {}),
+            ...(ev.location?.name ? { location: { name: ev.location.name } } : {}),
+          };
+      try {
+        await api(`/message/sendEventEdit/${instance}`, 'POST', body);
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 404) throw new ProviderError('unsupported', 404);
+        if (err instanceof ProviderError && err.httpStatus === 400) throw new ProviderError('not_found', 400);
+        throw err;
+      }
     },
     /** /message/sendContact: una vCard por contacto (Evolution arma el waid con los dígitos). */
     async sendContact(chatId, contacts) {
@@ -1942,8 +2218,17 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
     async deleteMessage(chatId, messageId) {
       await api(`/chat/deleteMessageForEveryone/${instance}`, 'DELETE', { id: messageId, remoteJid: chatId, fromMe: true });
     },
-    pinMessage: async () => {
-      throw new ProviderError('unsupported');
+    /**
+     * /message/sendPin (parche 0016 de infra/evolution): el pin sale al chat de WhatsApp como desde el teléfono. Un
+     * Evolution sin el parche responde 404: 'unsupported', y el mensaje queda fijado solo en zerosoft.
+     */
+    async pinMessage(chatId, messageId, pin, key) {
+      try {
+        await api(`/message/sendPin/${instance}`, 'POST', evolutionPinBody(chatId, messageId, pin, key));
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 404) throw new ProviderError('unsupported', 404);
+        throw err;
+      }
     },
     forwardMessage: async () => {
       throw new ProviderError('unsupported');

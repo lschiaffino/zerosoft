@@ -16,7 +16,8 @@
  * sus campos ocultos), nunca con quien creó el dashboard.
  */
 import { getDb, type CrmDashboardRow, type CrmDashboardWidgetRow, type Db } from './db';
-import type { OwnerScope, Viewer } from './crm-visibility';
+import { canSeePipeline, hiddenPipelinesOf, makeScope, primaryTeamMap, scopeHasOwner, type OwnerScope, type Viewer } from './crm-visibility';
+import { salesTeamParents, withDescendants } from './crm-team-tree';
 import type { FieldViewer } from './crm-field-perms';
 import { listMembers, roleAtLeast } from './teams';
 import { drillReport, getCustomReport, reportForViewer, runReport, ReportError } from './crm-custom-reports';
@@ -579,7 +580,7 @@ export async function listReportOwners(user: SessionUser, scope?: OwnerScope): P
     ? await listMembers(workspaceTeamId(user)!)
     : [{ user_id: user.id, email: user.email, name: user.name ?? null }];
   return members
-    .filter((m) => !scope || scope.includes(m.user_id))
+    .filter((m) => scopeHasOwner(scope, m.user_id))
     .map((m) => ({ id: m.user_id, email: m.email, name: m.name }));
 }
 
@@ -596,22 +597,20 @@ export interface TileViewer {
 /** Contexto de los reportes: filtros del dashboard ya validados contra el workspace. */
 export async function reportContext(tv: TileViewer, filters: DashboardFilters, db: Db = getDb()): Promise<ReportContext> {
   const ws = tv.viewer.workspaceId;
-  const pipelines = (await db
+  // Los pipelines limitados a otras personas no existen para quien mira (ni sus etapas).
+  const pipelines = ((await db
     .prepare('SELECT id FROM crm_pipelines WHERE user_id = ? ORDER BY position ASC, created_at ASC')
-    .all(ws)) as Array<{ id: string }>;
+    .all(ws)) as Array<{ id: string }>).filter((p) => canSeePipeline(tv.scope, p.id));
   // Un pipeline de otro workspace no existe acá: no se lee ni el nombre de sus etapas.
   const pipelineId = filters.pipelineId && pipelines.some((p) => p.id === filters.pipelineId) ? filters.pipelineId : null;
   let ownerIds: string[] | null = null;
   // Un owner guardado que la persona no puede nombrar (fuera de su alcance) no filtra: ve lo suyo, sin pantallas en cero sin explicación.
-  if (filters.ownerId && (!tv.scope || tv.scope.includes(filters.ownerId))) ownerIds = [filters.ownerId];
+  if (filters.ownerId && scopeHasOwner(tv.scope, filters.ownerId)) ownerIds = [filters.ownerId];
   else if (filters.teamId && !filters.ownerId) {
-    const rows = (await db
-      .prepare(
-        `SELECT m.person_id FROM crm_sales_team_members m JOIN crm_sales_teams t ON t.id = m.team_id
-         WHERE t.id = ? AND t.user_id = ? AND m.user_id = ?`,
-      )
-      .all(filters.teamId, ws, ws)) as Array<{ person_id: string }>;
-    ownerIds = rows.map((r) => r.person_id);
+    // El equipo con sus subequipos (como el filtro por equipo de HubSpot). Sigue cruzándose con el alcance.
+    // Cuenta quien tiene uno de esos de equipo principal: los equipos extra dan acceso, no suman al reporte.
+    const teams = withDescendants([filters.teamId], await salesTeamParents(ws, db));
+    ownerIds = [...(await primaryTeamMap(ws, db))].filter(([, team]) => teams.has(team)).map(([person]) => person);
   }
   return {
     workspaceId: ws,
@@ -639,7 +638,11 @@ export function widgetReportKey(w: Pick<CrmDashboardWidgetRow, 'type' | 'config'
 export function narrowScope(scope: OwnerScope | undefined, ownerIds: string[] | null): OwnerScope | undefined {
   if (!ownerIds) return scope;
   if (!scope) return ownerIds;
-  return ownerIds.filter((id) => scope.includes(id));
+  // Sigue sin ver los pipelines limitados a otros.
+  return makeScope(
+    ownerIds.filter((id) => scopeHasOwner(scope, id)),
+    hiddenPipelinesOf(scope),
+  );
 }
 
 async function tileData(w: CrmDashboardWidgetRow, ctx: ReportContext, tv: TileViewer, db: Db): Promise<TileData> {

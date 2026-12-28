@@ -18,6 +18,7 @@
 import { getDb } from './db';
 import { seal } from './secret-box';
 import { credsOf, personMayPublish, providerFor, recomputePostStatus, sendBackToApproval } from './social';
+import { clearSocialDashboardCache } from './social-dashboard';
 import { NETWORK_SPECS, socialFake, textFor, type MediaItem, type SocialNetwork } from './social-networks';
 import { SocialApiError, type AccountCreds } from './social-providers';
 import { backoffMs, isPermanentError, MAX_ATTEMPTS } from './social-schedule';
@@ -406,6 +407,9 @@ export async function runSocialCron(opts: { budgetMs?: number } = {}) {
   const tokens = await refreshTokens().catch(() => null);
   const inbox = await pollInbox({ budgetMs: left() }).catch(() => null);
   const metrics = await pullMetrics({ budgetMs: left() }).catch(() => null);
+  // La analítica guarda el tablero 45 s en memoria: con publicaciones o métricas nuevas, la próxima
+  // visita lee la base (si no, lo recién publicado no aparecía en "Por publicación" hasta que vencía).
+  if (publish.attempted || metrics?.accounts) clearSocialDashboardCache();
   // Estados de OAuth vencidos y eventos de webhooks viejos.
   await db().prepare('DELETE FROM social_oauth_states WHERE expires_at < ?').run(iso()).catch(() => undefined);
   await db().prepare('DELETE FROM social_webhook_events WHERE created_at < ?').run(iso(Date.now() - 3 * 86_400_000)).catch(() => undefined);

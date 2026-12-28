@@ -6,7 +6,7 @@ import SearchClear from '@/components/app/SearchClear';
 import type { EmojiCategory } from './emoji-data';
 import StickerPanel, { type StickerTab } from './StickerPanel';
 import GifPanel, { type GifTab } from './GifPanel';
-import { recentWithDefaults } from './emoji-recent';
+import { ALIASES, readRecent, recentWithDefaults, saveRecent } from './emoji-recent';
 import { useDismiss } from './useDismiss';
 
 /** Íconos de las pestañas Emoji | GIF | Stickers (como las de WhatsApp: ícono arriba del nombre). */
@@ -30,7 +30,6 @@ const StickerTabIcon = () => (
   </svg>
 );
 
-export const RECENT_KEY = 'zs-groups-emoji-recent';
 /** Última pestaña del panel (Emoji, GIFs o Stickers), como WhatsApp Web la recuerda. */
 const PANEL_KEY = 'zs-wa-expression-tab';
 const CATS: Array<{ key: 'recent' | EmojiCategory; icon: string }> = [
@@ -45,34 +44,8 @@ const CATS: Array<{ key: 'recent' | EmojiCategory; icon: string }> = [
   { key: 'flags', icon: '🏳️' },
 ];
 
-/** Palabras en español y portugués para buscar los más usados (los nombres de Unicode están en inglés). */
-export const ALIASES: Record<string, string> = {
-  corazon: 'heart', coração: 'heart', risa: 'joy laughing', riso: 'joy laughing', llorar: 'crying', chorar: 'crying', ok: 'ok thumbs up',
-  gracias: 'folded hands', obrigado: 'folded hands', fuego: 'fire', fogo: 'fire', fiesta: 'party', festa: 'party', beso: 'kiss', beijo: 'kiss',
-  feliz: 'smiling grinning', triste: 'sad frowning', enojo: 'angry pouting', raiva: 'angry pouting', perro: 'dog', cachorro: 'dog', gato: 'cat',
-  sol: 'sun', lluvia: 'rain', chuva: 'rain', cafe: 'coffee', café: 'coffee', pizza: 'pizza', cerveza: 'beer', cerveja: 'beer', auto: 'car', carro: 'car',
-  casa: 'house', dinero: 'money', dinheiro: 'money', reloj: 'clock watch', relogio: 'clock watch', telefono: 'telephone phone', telefone: 'telephone phone',
-  mano: 'hand', mão: 'hand', aplauso: 'clapping', aplausos: 'clapping', check: 'check mark', estrella: 'star', estrela: 'star', regalo: 'gift', presente: 'gift',
-  bandera: 'flag', bandeira: 'flag', argentina: 'flag ar', brasil: 'flag br', mexico: 'flag mx', españa: 'flag es', espanha: 'flag es',
-};
-
-export function readRecent(): string[] {
-  try {
-    const raw = window.localStorage.getItem(RECENT_KEY);
-    const v = raw ? (JSON.parse(raw) as unknown) : null;
-    return Array.isArray(v) ? (v as string[]).filter((x) => typeof x === 'string').slice(0, 32) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveRecent(list: string[]) {
-  try {
-    window.localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 32)));
-  } catch {
-    // Sin storage: sin recientes.
-  }
-}
+// Recientes y alias de búsqueda viven en ./emoji-recent (los usa el composer sin cargar el panel).
+export { ALIASES, RECENT_KEY, readRecent, saveRecent } from './emoji-recent';
 
 type Panel = 'emoji' | 'gifs' | 'stickers';
 

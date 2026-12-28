@@ -17,6 +17,7 @@ export interface LibraryFilters {
   from: string;
   to: string;
   duration: string;
+  tracker: string;
 }
 
 
@@ -25,6 +26,7 @@ export default function CallsLibrary({
   items,
   reps,
   deals,
+  trackers,
   filters,
   botConfigured,
   openNew,
@@ -32,6 +34,7 @@ export default function CallsLibrary({
   items: CallListItem[];
   reps: Array<{ id: string; name: string }>;
   deals: Array<{ id: string; name: string }>;
+  trackers: Array<{ id: string; name: string }>;
   filters: LibraryFilters;
   botConfigured: boolean;
   openNew: boolean;
@@ -42,7 +45,7 @@ export default function CallsLibrary({
   const dur = useDuration();
   const [f, setF] = useState<LibraryFilters>(filters);
   const [newOpen, setNewOpen] = useState(openNew);
-  const filtered = Boolean(filters.q || filters.owner || filters.deal || filters.from || filters.to || filters.duration);
+  const filtered = Boolean(filters.q || filters.owner || filters.deal || filters.from || filters.to || filters.duration || filters.tracker);
 
   // Llamadas en curso: la lista se actualiza sola (cada 6 s, solo con la pestaña visible).
   const moving = items.some((c) => MOVING.includes(c.status));
@@ -77,6 +80,7 @@ export default function CallsLibrary({
     if (filters.deal) sp.set('deal', filters.deal);
     if (filters.from) sp.set('from', filters.from);
     if (filters.to) sp.set('to', filters.to);
+    if (filters.tracker) sp.set('tracker', filters.tracker);
     const r = durationRange(filters.duration);
     if (r.minMinutes) sp.set('minMinutes', String(r.minMinutes));
     if (r.maxMinutes) sp.set('maxMinutes', String(r.maxMinutes));
@@ -123,6 +127,16 @@ export default function CallsLibrary({
               ))}
             </select>
           )}
+          {trackers.length > 0 && (
+            <select className="select" value={f.tracker} onChange={(e) => set('tracker', e.target.value)} aria-label={t('library.tracker')} data-testid="calls-filter-tracker">
+              <option value="">{t('library.anyTracker')}</option>
+              {trackers.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          )}
           <select className="select" value={f.duration} onChange={(e) => set('duration', e.target.value)} aria-label={t('library.duration')} data-testid="calls-filter-duration">
             <option value="">{t('library.anyDuration')}</option>
             <option value="short">{t('library.short')}</option>
@@ -142,7 +156,7 @@ export default function CallsLibrary({
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={() => {
-                const empty = { q: '', owner: '', deal: '', from: '', to: '', duration: '' };
+                const empty = { q: '', owner: '', deal: '', from: '', to: '', duration: '', tracker: '' };
                 setF(empty);
                 apply(empty);
               }}

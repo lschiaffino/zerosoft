@@ -26,6 +26,21 @@ async function ok<T = Record<string, unknown>>(res: Promise<APIResponse>): Promi
   return (await r.json().catch(() => ({}))) as T;
 }
 
+/**
+ * Mensaje del visitante por la API pública. Esa ruta tiene un tope por IP (30 por minuto) que comparten todos los
+ * specs de Chat del mismo shard: con 429 espera lo que dice retry-after (la señal del servidor) y vuelve a mandarlo.
+ */
+async function visitorPost(r: APIRequestContext, data: Record<string, unknown>): Promise<APIResponse> {
+  for (let i = 0; ; i++) {
+    const res = await r.post('/api/chat/messages', { data });
+    if (res.status() !== 429 || i >= 2) return res;
+    const wait = Number(res.headers()['retry-after'] ?? '60');
+    await new Promise((done) => setTimeout(done, Math.min(Math.max(wait, 1), 61) * 1000));
+  }
+}
+// Margen para esperar el tope de arriba una vez dentro de un test.
+test.setTimeout(180_000);
+
 // La persona demo (y su workspace) existe recién cuando entra a la app: si este archivo corre primero en su parte del
 // e2e, la crea antes de que demoTeam la busque (si no, el team de abajo no tiene dueño).
 test.beforeEach(async ({ request }) => {
@@ -74,7 +89,7 @@ async function setup(request: APIRequestContext, team: string): Promise<Setup> {
   const visitorName = `SECRETNAME${uid()}`;
   const visitorEmail = `secret${uid()}@x.io`;
   const m = await ok<{ conversation: { id: string }; visitor: { id: string } }>(
-    request.post('/api/chat/messages', { data: { widgetId: widget.id, visitorId: visitorKey, body, name: visitorName, email: visitorEmail } }),
+    visitorPost(request, { widgetId: widget.id, visitorId: visitorKey, body, name: visitorName, email: visitorEmail }),
   );
   return { team, widget: { id: widget.id, name }, conversationId: m.conversation.id, visitorId: m.visitor.id, visitorKey, body, visitorName, visitorEmail };
 }
@@ -164,7 +179,7 @@ test('notificaciones: mención, seguidor y asignado viejo que quedan afuera no r
   const inside = await person(browser, baseURL!, team, 'member');
   await ok(out.ctx.request.post(`/api/chat/conversations/${s.conversationId}/follow`, { data: { follow: true } }));
   await sql('UPDATE chat_conversations SET assigned_to = ? WHERE id = ?', [out.id, s.conversationId]);
-  await ok(request.post('/api/chat/messages', { data: { widgetId: s.widget.id, visitorId: s.visitorKey, body: 'antes de restringir' } }));
+  await ok(visitorPost(request, { widgetId: s.widget.id, visitorId: s.visitorKey, body: 'antes de restringir' }));
   expect((await sql('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND source_id = ?', [out.id, s.conversationId]))[0].n).not.toBe(0);
 
   await restrict(request, s.widget.id, [inside.id]);
@@ -174,7 +189,7 @@ test('notificaciones: mención, seguidor y asignado viejo que quedan afuera no r
   // Un seguidor o asignado que reaparece igual no recibe.
   await sql('INSERT OR IGNORE INTO chat_conversation_followers (conversation_id, user_id) VALUES (?, ?)', [s.conversationId, out.id]);
   await sql('UPDATE chat_conversations SET assigned_to = ? WHERE id = ?', [out.id, s.conversationId]);
-  await ok(request.post('/api/chat/messages', { data: { widgetId: s.widget.id, visitorId: s.visitorKey, body: 'DESPUES SECRETO' } }));
+  await ok(visitorPost(request, { widgetId: s.widget.id, visitorId: s.visitorKey, body: 'DESPUES SECRETO' }));
   await ok(
     request.post(`/api/chat/conversations/${s.conversationId}/messages`, { data: { body: 'nota con mención', note: true, mentions: [out.id, inside.id] } }),
   );
@@ -256,7 +271,7 @@ test('Agents: lista, detalle, export, analítica y sugerencias no muestran una b
   // La analítica pide varias conversaciones con la misma palabra para armar un tema.
   const ids: string[] = [];
   for (let i = 0; i < 4; i++) {
-    const m = await ok<{ conversation: { id: string } }>(request.post('/api/chat/messages', { data: { widgetId: s.widget.id, visitorId: `ag-${uid()}`, body: 'agente' } }));
+    const m = await ok<{ conversation: { id: string } }>(visitorPost(request, { widgetId: s.widget.id, visitorId: `ag-${uid()}`, body: 'agente' }));
     const id = `ac-${uid()}`;
     ids.push(id);
     await sql(
@@ -329,8 +344,8 @@ test('Flow: una bandeja restringida no dispara flows y el nodo no escribe en ell
   const sent = async (id: string) => Number((await sql("SELECT COUNT(*) AS n FROM chat_messages WHERE conversation_id = ? AND body = 'FLOWSENT'", [id]))[0].n);
   const trigger = await mkFlow('message.received');
   try {
-    await ok(request.post('/api/chat/messages', { data: { widgetId: open.widget.id, visitorId: open.visitorKey, body: 'abierta' } }));
-    await ok(request.post('/api/chat/messages', { data: { widgetId: closed.widget.id, visitorId: closed.visitorKey, body: 'cerrada' } }));
+    await ok(visitorPost(request, { widgetId: open.widget.id, visitorId: open.visitorKey, body: 'abierta' }));
+    await ok(visitorPost(request, { widgetId: closed.widget.id, visitorId: closed.visitorKey, body: 'cerrada' }));
     // Control: en la abierta el flow corre; si no, la otra mitad no probaría nada.
     await expect
       .poll(async () => {
@@ -396,7 +411,7 @@ test('restringir: avisa antes, reparte en el momento y guardar sin cambios no bo
   const out = await person(browser, baseURL!, team, 'member');
   const inside = await person(browser, baseURL!, team, 'member');
   await ok(inside.ctx.request.post(`/api/chat/conversations/${s.conversationId}/follow`, { data: { follow: true } }));
-  await ok(request.post('/api/chat/messages', { data: { widgetId: s.widget.id, visitorId: s.visitorKey, body: 'avisar a quien sigue' } }));
+  await ok(visitorPost(request, { widgetId: s.widget.id, visitorId: s.visitorKey, body: 'avisar a quien sigue' }));
   await ok(request.post(`/api/chat/widgets/${s.widget.id}/rules`, { data: { name: 'Reparto', matchType: 'round_robin' } }));
   await sql('UPDATE chat_conversations SET assigned_to = ? WHERE id = ?', [out.id, s.conversationId]);
 
@@ -456,7 +471,7 @@ test('stream: solo avisa de bandejas visibles y al reconectar recupera lo perdid
     return text;
   };
   const last = Number((await sql('SELECT MAX(id) AS id FROM chat_events'))[0].id);
-  await ok(request.post('/api/chat/messages', { data: { widgetId: s.widget.id, visitorId: s.visitorKey, body: 'mientras no estaba' } }));
+  await ok(visitorPost(request, { widgetId: s.widget.id, visitorId: s.visitorKey, body: 'mientras no estaba' }));
   expect(await read(inside.ctx, last)).toContain(s.conversationId);
   expect(await read(out.ctx, last)).not.toContain(s.conversationId);
   await out.ctx.close();

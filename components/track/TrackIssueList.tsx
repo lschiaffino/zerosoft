@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
-import { useRouter } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import dynamic from 'next/dynamic';
 import type { TrackCycleRow, TrackIssueTemplateRow, TrackStatusRow } from '@/lib/db';
 import type { TrackIssueWithStatus, TrackProjectMeta } from '@/lib/track-data';
@@ -12,6 +12,8 @@ import { EMPTY_FILTERS, normalizeFilter } from '@/lib/track-filter';
 import { formatDay, inversePatch, parseQuickTitle, type IssuePatch } from '@/lib/track-tasks';
 import {
   BOARD_GROUPS,
+  BOARD_ROW_GROUPS,
+  BOARD_ONLY_GROUPS,
   ISSUE_SORTS,
   STATUS_NAME_KEY,
   TEAM_SCOPES,
@@ -59,15 +61,19 @@ import { pushNotice, pushUndo, scheduleDelete } from './trackUndo';
 import { requestRename } from './InlineTitleEdit';
 import { revealIssue } from './revealIssue';
 import { requestMarkDuplicate, undoMarkDuplicate } from './duplicateApi';
+import { requestConvertToProject } from './convertToProjectApi';
+import { projectPath } from '@/lib/track-routes';
 import { TRACK_ISSUES_CHANGED } from './trackEvents';
 import { useTrackLive } from './useTrackLive';
 import { releaseLabel, useReleases } from './useReleases';
 import { useIssuePages } from './useIssuePages';
-import { useListViews, type ListViewsSource } from './useListViews';
+import { useListViews, useViewChannels, useViewSubscriptions, type ListViewsSource } from './useListViews';
 import { buildTrackUiLabels } from './ui-labels';
 import type { QuickIssueDefaults } from './QuickIssueModal';
+import { issueCopyDefaults } from './issueCopy';
 
 const IssuesBoard = dynamic(() => import('./IssuesBoard'));
+const BoardLanes = dynamic(() => import('./BoardLanes'));
 const IssuesCalendar = dynamic(() => import('./IssuesCalendar'));
 const IssuesGantt = dynamic(() => import('./IssuesGantt'));
 const QuickIssueModal = dynamic(() => import('./QuickIssueModal'));
@@ -88,6 +94,8 @@ export interface TrackListTeam {
   /** Vistas del team (las mías y las de equipo), del server. */
   views: TrackSavedView[];
   estimateScale?: string;
+  /** Sub-teams del team (todos los niveles, los que ve quien mira): sus issues suben a la lista. */
+  subTeamIds?: string[];
 }
 
 export interface TrackIssueListProps {
@@ -104,12 +112,13 @@ export interface TrackIssueListProps {
   /** Teams donde se crea por defecto (p. ej. los del project); el primero es el elegido. */
   createTeamIds?: string[];
   /** Valores que lleva todo lo creado acá (project, asignado). */
-  createDefaults?: { planId?: string; planName?: string; assigneeId?: string };
+  createDefaults?: { planId?: string; planName?: string; assigneeId?: string; cycleId?: string; labels?: Array<{ id: string; name: string; color: string }> };
   /** Milestones del project: agrupar y filtrar por milestone. */
   milestones?: Array<{ id: string; name: string }>;
   /** Pestañas de la página, a la izquierda de Filter y Display (cabecera compacta de Linear). */
   tabs?: ReactNode;
-  empty: { title: string; body?: string };
+  /** action: un link en lugar de "Nuevo issue" (null, ninguno), para listas donde crear un issue no tiene sentido. */
+  empty: { title: string; body?: string; action?: { label: string; href: string; testId?: string } | null };
   /** Cantidad de issues (contadores de pestañas). */
   onCount?: (n: number) => void;
   testId?: string;
@@ -131,8 +140,33 @@ export interface TrackIssueListProps {
   extraParams?: Record<string, string>;
   /** Cambios de otros (en vivo): la página recarga lo suyo. */
   onLiveChange?: () => void;
+  /**
+   * Cycles de un team cuando la lista no es la de ese team (la vista de un cycle): el composer muestra el cycle,
+   * y ⇧C, el menú de la fila y la barra de selección dejan pasar issues a otro cycle.
+   */
+  teamCycles?: { projectId: string; cycles: Array<{ id: string; name: string; start_at: string; end_at: string }> };
+  /** Los issues cargados cambiaron (alta, edición, carga): para resúmenes de la página que salen de la lista. */
+  onIssuesChange?: (issues: TrackIssueWithStatus[]) => void;
   /** C abre el composer (no con un panel encima). */
   createEnabled?: boolean;
+}
+
+/** El alta en línea lleva también los labels de la página (la de un label): no desaparece al crearlo. */
+function withDefaultLabels(draft: IssueDraft, labels: Array<{ id: string }> | undefined): IssueDraft {
+  if (!labels?.length) return draft;
+  const have = draft.labels ?? [];
+  const missing = labels.filter((l) => !have.some((h) => h.id === l.id)).map((l) => ({ id: l.id }));
+  return missing.length ? { ...draft, labels: [...have, ...missing] } : draft;
+}
+
+/** Ids de los labels de un issue (la copia JSON de track_issues.labels). */
+function labelIdsOf(raw: string | null | undefined): string[] {
+  try {
+    const list = JSON.parse(raw || '[]') as Array<{ id?: unknown }>;
+    return Array.isArray(list) ? list.map((l) => (typeof l?.id === 'string' ? l.id : '')).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -171,6 +205,8 @@ export default function TrackIssueList({
   onListTab,
   extraParams,
   onLiveChange,
+  onIssuesChange,
+  teamCycles,
   createEnabled = true,
 }: TrackIssueListProps) {
   const t = useTranslations('track');
@@ -188,6 +224,9 @@ export default function TrackIssueList({
   const [notice, setNotice] = useState<string | null>(null);
 
   // ---------- Preferencias (filtros y display) y vista guardada activa ----------
+
+  // Lo que se recuerda y se guarda en una vista: los agrupados de la lista y los que solo tiene el tablero.
+  const savedGroups = useMemo<readonly IssueGroupBy[]>(() => [...groups, ...BOARD_ONLY_GROUPS.filter((g) => !groups.includes(g))], [groups]);
 
   const fallback: ListPrefs = useMemo(
     () => ({
@@ -224,6 +263,22 @@ export default function TrackIssueList({
     sharedOn: team ? tx('views.sharedOn') : tx('views.workspace.sharedOn'),
     sharedOff: tx('views.sharedOff'),
   });
+  // Seguir una vista: aviso en el Inbox cuando un issue entra (lib/track-view-subscriptions).
+  const viewSubs = useViewSubscriptions(viewsSource ? (team ? 'team' : 'list') : null, {
+    on: (name) => tx('views.subscribedOn', { name }),
+    off: (name) => tx('views.subscribedOff', { name }),
+    error: tx('views.subscribeError'),
+    slackOn: (name) => tx('views.slackOnDone', { name }),
+    slackOff: (name) => tx('views.slackOffDone', { name }),
+    slackSetup: tx('views.slackSetup'),
+  });
+  // Canal de Slack de una vista: publica ahí los issues nuevos (lib/track-view-slack-channels).
+  const viewChannels = useViewChannels(viewsSource ? (team ? 'team' : 'list') : null, locale, {
+    set: (view, channel) => tx('views.channelSetDone', { view, channel }),
+    removed: (view) => tx('views.channelRemoved', { view }),
+    error: tx('views.channelError'),
+    privateTeam: tx('views.channelPrivate'),
+  });
 
   const stateOf = (p: ListPrefs): ViewState => ({
     layout: p.layout,
@@ -237,10 +292,10 @@ export default function TrackIssueList({
   });
   const applyView = useCallback(
     (base: ListPrefs, view: TrackSavedView): ListPrefs => {
-      const s = viewToState(view, groups, fallback.group);
+      const s = viewToState(view, savedGroups, fallback.group);
       return { ...base, ...s, layout: layouts.includes(s.layout) ? s.layout : 'list' };
     },
-    [groups, fallback.group, layouts],
+    [savedGroups, fallback.group, layouts],
   );
 
   // Al abrir: ?savedView= (link compartido o favorita) › estado en la URL (team) › vista por defecto (team) › lo recordado.
@@ -249,12 +304,12 @@ export default function TrackIssueList({
     const sp = initialParams.current;
     const linked = sp.get('savedView');
     if ((linked || team) && !lv.ready) return;
-    let next = readListPrefs(viewKey, fallback, groups);
+    let next = readListPrefs(viewKey, fallback, savedGroups);
     if (!layouts.includes(next.layout)) next = { ...next, layout: 'list' };
     let nextScope: TeamScope = 'all';
     let active: string | undefined;
     const linkedView = linked ? lv.views.find((v) => v.id === linked) : undefined;
-    const fromUrl = team ? stateFromParams(sp, groups) : null;
+    const fromUrl = team ? stateFromParams(sp, savedGroups) : null;
     if (linkedView) {
       next = applyView(next, linkedView);
       active = linkedView.id;
@@ -274,7 +329,7 @@ export default function TrackIssueList({
     setTeamScope(nextScope);
     setActiveViewId(active);
     setPrefsReady(true);
-  }, [prefsReady, lv.ready, lv.views, viewKey, fallback, groups, layouts, team, applyView]);
+  }, [prefsReady, lv.ready, lv.views, viewKey, fallback, savedGroups, layouts, team, applyView]);
 
   const activeView = lv.views.find((v) => v.id === activeViewId);
   const viewDirty = activeView ? viewSignature(stateOf(prefs)) !== viewSignature(stateOf(applyView(prefs, activeView))) : false;
@@ -319,11 +374,15 @@ export default function TrackIssueList({
           {
             ...p,
             labels: labelsList,
-            ...(team && p.id === team.projectId ? { cycles: team.cycles, milestones: team.milestones, templates: team.templates } : {}),
+            ...(team && p.id === team.projectId
+              ? { cycles: team.cycles, milestones: team.milestones, templates: team.templates }
+              : teamCycles && p.id === teamCycles.projectId
+                ? { cycles: teamCycles.cycles }
+                : {}),
           },
         ]),
       ),
-    [projects, labelsList, team],
+    [projects, labelsList, team, teamCycles],
   );
   const updatedLabel = useCallback(
     (what: string, count: number) => (count === 1 ? tx('undo.updatedOne', { id: what }) : tx('undo.updatedMany', { count })),
@@ -341,10 +400,15 @@ export default function TrackIssueList({
   // ---------- Agrupado y consulta ----------
 
   const listGroup: IssueGroupBy = groups.includes(prefs.group) ? prefs.group : groups[0];
-  const boardGroups = groups.filter((g) => (BOARD_GROUPS as readonly string[]).includes(g)) as BoardGroupBy[];
-  const boardGroup: BoardGroupBy = (boardGroups as readonly string[]).includes(listGroup) ? (listGroup as BoardGroupBy) : 'status';
+  const boardGroups = savedGroups.filter((g) => (BOARD_GROUPS as readonly string[]).includes(g)) as BoardGroupBy[];
+  const boardGroup: BoardGroupBy = (boardGroups as readonly string[]).includes(prefs.group) ? (prefs.group as BoardGroupBy) : 'status';
+  // Tablero por padre: trae los sub-issues aunque Display los oculte (son lo que llena cada columna).
+  const withSub = prefs.showSub || (prefs.layout === 'board' && boardGroup === 'parent');
   const subGroup: IssueGroupBy =
     prefs.layout === 'list' && listGroup !== 'none' && prefs.subGroup && prefs.subGroup !== listGroup && groups.includes(prefs.subGroup) ? prefs.subGroup : 'none';
+  // Filas del tablero (swimlanes): el sub-agrupado de la vista, cuando es un campo de un solo valor por issue.
+  const boardRowOptions = (BOARD_ROW_GROUPS as readonly IssueGroupBy[]).filter((g) => g !== boardGroup && (groups as readonly IssueGroupBy[]).includes(g));
+  const boardRows: IssueGroupBy = prefs.layout === 'board' && prefs.subGroup && boardRowOptions.includes(prefs.subGroup) ? prefs.subGroup : 'none';
   const countGroup: IssueGroupBy = prefs.layout === 'list' ? listGroup : prefs.layout === 'board' ? boardGroup : 'none';
 
   // Orden propio de grupos y columnas (arrastrar el asa o el menú del encabezado), recordado por
@@ -382,22 +446,34 @@ export default function TrackIssueList({
     [setPrefs, tx],
   );
 
-  const teamStatuses = team ? (projectMap[team.projectId]?.statuses ?? []) : [];
+  // Team padre (como Linear): sus issues y los de sus sub-teams, salvo que Display lo apague.
+  const hasSubTeams = Boolean(team?.subTeamIds?.length);
+  const withSubTeams = hasSubTeams && prefs.subTeams !== false;
+  const listScope = useMemo<ListScope>(() => (withSubTeams ? { ...scope, subTeams: true } : scope), [scope, withSubTeams]);
+  const teamStatuses = team
+    ? [team.projectId, ...(withSubTeams ? (team.subTeamIds ?? []) : [])].flatMap((id) => projectMap[id]?.statuses ?? [])
+    : [];
   const scopeIds = team ? scopeStatusIds(teamStatuses, teamScope, true) : null;
   const scopeKey = scopeIds?.join(',') ?? '';
   const query = useMemo(
     () =>
-      listQuery(scope, { ...prefs.filters, rules: expandStatusFilter(prefs.filters.rules, allStatuses) }, prefs.sort, today, {
+      listQuery(listScope, { ...prefs.filters, rules: expandStatusFilter(prefs.filters.rules, allStatuses) }, prefs.sort, today, {
         statusIds: scopeKey ? scopeKey.split(',') : null,
-        topLevel: !prefs.showSub,
+        topLevel: !withSub,
         groupBy: countGroup,
-        subGroupBy: subGroup,
+        // Tablero con filas: el total real de cada fila sale del mismo conteo que el sub-agrupado de la lista.
+        subGroupBy: boardRows !== 'none' ? boardRows : subGroup,
         completed: prefs.completed,
       }),
-    [scope, prefs.filters, prefs.sort, prefs.showSub, prefs.completed, allStatuses, today, scopeKey, countGroup, subGroup],
+    [listScope, prefs.filters, prefs.sort, withSub, prefs.completed, allStatuses, today, scopeKey, countGroup, subGroup, boardRows],
   );
   const issuesRef = useRef(store.issues);
   issuesRef.current = store.issues;
+  const issuesChangeRef = useRef(onIssuesChange);
+  issuesChangeRef.current = onIssuesChange;
+  useEffect(() => {
+    issuesChangeRef.current?.(store.issues);
+  }, [store.issues]);
   const pages = useIssuePages(query, setIssues, { enabled: prefsReady && projects !== null, loaded: () => issuesRef.current.length });
   const { reload } = pages;
 
@@ -405,7 +481,8 @@ export default function TrackIssueList({
   const liveRef = useRef(onLiveChange);
   liveRef.current = onLiveChange;
   useTrackLive(
-    scope.projectId ? { projectId: scope.projectId } : { workspace: true },
+    // Con sub-teams los cambios pueden venir de cualquiera de ellos: se escucha el workspace.
+    scope.projectId && !withSubTeams ? { projectId: scope.projectId } : { workspace: true },
     () => {
       void reload();
       liveRef.current?.();
@@ -418,7 +495,16 @@ export default function TrackIssueList({
     return () => window.removeEventListener(TRACK_ISSUES_CHANGED, onChanged);
   }, [reload]);
 
-  const visible = useMemo(() => filterCompleted(store.issues, prefs.completed, today), [store.issues, prefs.completed, today]);
+  const visible = useMemo(() => {
+    // En la vista de un cycle, un issue que se pasó a otro cycle sale de la lista en el momento (el server ya no lo traería).
+    let inScope = scope.cycleId ? store.issues.filter((i) => i.cycle_id === scope.cycleId) : store.issues;
+    // En la página de un label, lo mismo con un issue al que le sacan el label.
+    if (scope.labelIds?.length) {
+      const want = new Set(scope.labelIds);
+      inScope = inScope.filter((i) => labelIdsOf(i.labels).some((id) => want.has(id)));
+    }
+    return filterCompleted(inScope, prefs.completed, today);
+  }, [store.issues, prefs.completed, today, scope.cycleId, scope.labelIds]);
   const shownTotal = pages.hasMore ? pages.total : visible.length;
   useEffect(() => {
     onCount?.(shownTotal);
@@ -444,10 +530,11 @@ export default function TrackIssueList({
   }, [projects]);
   const cycles = useMemo(() => {
     if (team) return team.cycles as unknown as TrackCycleRow[];
+    if (teamCycles) return teamCycles.cycles as unknown as TrackCycleRow[];
     const seen = new Map<string, TrackCycleRow>();
     for (const i of store.issues) if (i.cycle_id && i.cycle_name) seen.set(i.cycle_id, { id: i.cycle_id, name: i.cycle_name } as TrackCycleRow);
     return [...seen.values()];
-  }, [store.issues, team]);
+  }, [store.issues, team, teamCycles]);
   // Projects del workspace para el filtro (no solo los de los issues cargados); en la pestaña de un project no hace falta.
   const [workspacePlans, setWorkspacePlans] = useState<Array<{ id: string; name: string }>>([]);
   useEffect(() => {
@@ -571,11 +658,13 @@ export default function TrackIssueList({
     return (projects ?? []).filter((p) => ids.includes(p.id)).map((p) => ({ id: p.id, name: p.name }));
   }, [createTeamIds, scope.projectId, projects]);
   const create = (projectId: string, draft: IssueDraft) =>
-    store.create(projectId, { planId: createDefaults?.planId, assigneeId: createDefaults?.assigneeId, ...draft }, prefs.sort).then((created) => {
+    store.create(projectId, { planId: createDefaults?.planId, assigneeId: createDefaults?.assigneeId, cycleId: createDefaults?.cycleId, ...draft }, prefs.sort).then((created) => {
       if (created) {
         pages.adjustTotal(1);
         // Queda donde lo pone el orden de la vista (Manual: abajo de su grupo); se lo trae a la vista y se marca.
         if (!isPendingIssue(created)) revealIssue(created.id, () => pushNotice(tx('created.offscreen', { id: created.identifier })));
+        // Copia con sub-issues: los creó el servidor debajo de la copia; la lista se vuelve a pedir para mostrarlos.
+        if (draft.copySubIssuesOf && !isPendingIssue(created)) void reload();
       }
       return created;
     });
@@ -593,7 +682,7 @@ export default function TrackIssueList({
     const teamId = projectId || defaultTeam;
     if (!parsed.title || !teamId) return;
     const extra = fromPreset(preset, teamId);
-    void create(teamId, { ...extra, title: parsed.title, priority: parsed.priority ?? extra.priority, dueDate: parsed.dueDate });
+    void create(teamId, withDefaultLabels({ ...extra, title: parsed.title, priority: parsed.priority ?? extra.priority, dueDate: parsed.dueDate }, createDefaults?.labels));
   };
 
   const [composer, setComposer] = useState<QuickIssueDefaults | null>(null);
@@ -608,6 +697,8 @@ export default function TrackIssueList({
       planId: extra.planId ?? createDefaults?.planId,
       planName: createDefaults?.planName,
       planMilestoneId: extra.planMilestoneId ?? null,
+      cycleId: extra.cycleId ?? createDefaults?.cycleId,
+      labels: createDefaults?.labels,
       ...more,
     });
   };
@@ -636,7 +727,7 @@ export default function TrackIssueList({
       statuses: allStatuses,
       members,
       labels: cmdLabels,
-      cycles: team ? team.cycles : [],
+      cycles: team ? team.cycles : (teamCycles?.cycles ?? []),
       milestones: team ? team.milestones : [],
       releases,
       priorities: ui.priorities,
@@ -649,6 +740,8 @@ export default function TrackIssueList({
       // ⌘⇧O sobre una fila: el composer con el padre, encima de la lista (sin navegar), como Linear.
       createSubIssue: (parent) =>
         openComposer({}, { projectId: parent.project_id, parentId: parent.id, parentLabel: parent.identifier, priority: parent.priority }),
+      // "Make a copy…": el composer con lo del issue, encima de la lista; se crea al confirmar.
+      makeCopy: (issue) => openComposer({}, issueCopyDefaults(issue)),
       // R: el título se edita en la fila (o la tarjeta), sin abrir el issue.
       // Con la vista rápida abierta, su R renombra ahí (la fila de atrás queda tapada).
       rename: (issue) => {
@@ -718,9 +811,36 @@ export default function TrackIssueList({
             },
           );
         })(),
+      // "Convert to project" (Linear): crea el project con lo del issue y abre su página.
+      convertToProject: (target) =>
+        void (async () => {
+          const res = await requestConvertToProject(target.id);
+          if (!res.ok) {
+            setNotice(tx('convertError'));
+            return;
+          }
+          router.push(projectPath(res.plan.id));
+        })(),
     },
     t: (k, v) => tc(k, v),
     formatDay: (iso) => formatDay(iso, locale, today),
+    // ⌘K en una vista guardada: seguirla o dejar de seguirla (Linear: "Subscribe to view").
+    viewContext: () => {
+      if (!activeView) return null;
+      const on = viewSubs.isSubscribed(activeView.id);
+      return {
+        title: activeView.name,
+        actions: [
+          {
+            id: 'view-subscription',
+            label: on ? tx('views.unsubscribe') : tx('views.subscribe'),
+            keywords: 'subscribe unsubscribe follow notify view vista suscribirse seguir',
+            icon: { kind: 'glyph', name: 'bell' },
+            run: () => void viewSubs.toggle(activeView.id, !on, activeView.name),
+          },
+        ],
+      };
+    },
   });
 
   // ⌘B alterna lista y tablero, como en Linear.
@@ -795,6 +915,11 @@ export default function TrackIssueList({
       onToggleShared={(id, shared) => viewAction(() => lv.setShared(id, shared))}
       onToggleFavorite={(id, favorite) => viewAction(() => lv.setFavorite(id, favorite))}
       onUpdate={(id) => viewAction(() => lv.update(id, viewPayload(stateOf(prefs))))}
+      isSubscribed={viewSubs.isSubscribed}
+      onToggleSubscribed={(view, on) => void viewSubs.toggle(view.id, on, view.name)}
+      isSlack={viewSubs.isSlack}
+      onToggleSlack={(view, on) => void viewSubs.toggleSlack(view.id, on, view.name)}
+      channels={viewChannels}
       onCopyLink={(id) => {
         const url = new URL(`${viewHref}?savedView=${id}`, window.location.origin).toString();
         void navigator.clipboard?.writeText(url).catch(() => undefined);
@@ -831,7 +956,8 @@ export default function TrackIssueList({
   };
   // Las que arrancan ocultas (created y las compactas) se muestran solo si están en Display.
   const shown = prefs.props.filter((p): p is OptionalColumn => p !== 'status');
-  const availableProps = team ? ALL_PROPS.filter((p) => p !== 'project' && p !== 'status') : ALL_PROPS;
+  // La columna Team solo tiene sentido en un team con sus sub-teams a la vista.
+  const availableProps = team ? ALL_PROPS.filter((p) => (p !== 'project' || withSubTeams) && p !== 'status') : ALL_PROPS;
   const hidden: OptionalColumn[] = (['id', 'priority', 'labels', 'cycle', 'due', 'assignee', 'project', 'created', ...ROW_PROPS] as const).filter(
     (p) => !prefs.props.includes(p),
   );
@@ -852,6 +978,23 @@ export default function TrackIssueList({
     const named = countsByStatusName(raw, allStatuses, STATUS_NAME_KEY);
     return Object.fromEntries(board.statuses.map((s) => [s.id, named[`${STATUS_NAME_KEY}${s.name.toLowerCase()}`] ?? 0]));
   }, [pages.hasMore, pages.counts.groupCounts, boardGroup, singleTeam, allStatuses, board.statuses]);
+  // Filas del tablero: el total real de cada fila (suma de sus celdas), aunque falte cargar páginas.
+  const laneCounts = useMemo(() => {
+    const raw = pages.counts.subGroupCounts;
+    if (!pages.hasMore || !raw || boardRows === 'none') return undefined;
+    // Filas por estado con varios teams: los estados se juntan por nombre, como las columnas.
+    const laneKey = (id: string) => {
+      if (boardRows !== 'status' || singleTeam) return id;
+      const name = allStatuses.find((x) => x.id === id)?.name.toLowerCase();
+      return board.statuses.find((x) => x.name.toLowerCase() === name)?.id ?? id;
+    };
+    const out: Record<string, number> = {};
+    for (const [k, n] of Object.entries(raw)) {
+      const key = laneKey(k.split(SUBGROUP_SEP)[1] ?? '');
+      out[key] = (out[key] ?? 0) + n;
+    }
+    return out;
+  }, [pages.hasMore, pages.counts.subGroupCounts, boardRows, singleTeam, allStatuses, board.statuses]);
   /** Soltar en una columna de status de varios teams: el status con ese nombre en el team de cada issue. */
   const boardPatchFor = (issue: TrackIssueWithStatus, patch: IssuePatch): IssuePatch | null => {
     if (!patch.statusId) return patch;
@@ -903,13 +1046,21 @@ export default function TrackIssueList({
               onChange: (g) => setPrefs({ subGroup: g }),
               label: tn('subGrouping'),
             }
-          : undefined
+          : prefs.layout === 'board' && boardRowOptions.length
+            ? {
+                value: boardRows,
+                options: ['none', ...boardRowOptions] as IssueGroupBy[],
+                onChange: (g) => setPrefs({ subGroup: g }),
+                label: tn('boardRows'),
+              }
+            : undefined
       }
       sort={prefs.sort}
       onGroupChange={(g) => setPrefs({ group: g, ...(g === prefs.subGroup ? { subGroup: 'none' as IssueGroupBy } : {}) })}
       onSortChange={(s) => setPrefs({ sort: (ISSUE_SORTS as readonly string[]).includes(s) ? s : 'manual' })}
       labels={ui.display}
       subIssues={{ show: prefs.showSub, onChange: (v) => setPrefs({ showSub: v }), label: tx('sub.show') }}
+      subTeams={hasSubTeams ? { show: withSubTeams, onChange: (v) => setPrefs({ subTeams: v }), label: tt('subTeamIssues') } : undefined}
       completedWindow={{ value: prefs.completed, onChange: (v: CompletedWindow) => setPrefs({ completed: v }) }}
       emptyGroups={prefs.layout === 'list' ? { show: prefs.emptyGroups, onChange: (v) => setPrefs({ emptyGroups: v }) } : undefined}
       properties={prefs.layout === 'list' || prefs.layout === 'board' ? { visible: prefs.props, available: availableProps, onChange: (p) => setPrefs({ props: p }) } : undefined}
@@ -951,7 +1102,11 @@ export default function TrackIssueList({
           title={empty.title}
           body={empty.body}
           action={
-            projects.length ? (
+            empty.action ? (
+              <Link href={empty.action.href} className="btn btn-sm" data-testid={empty.action.testId}>
+                {empty.action.label}
+              </Link>
+            ) : empty.action === undefined && projects.length ? (
               <button type="button" className="btn btn-sm" onClick={() => openComposer()} data-testid="track-list-new">
                 {t('project.newIssue')}
               </button>
@@ -994,7 +1149,7 @@ export default function TrackIssueList({
       );
     }
     if (prefs.layout === 'board') {
-      return (
+      const plain = (
         <IssuesBoard
           issues={board.issues}
           statuses={board.statuses}
@@ -1017,6 +1172,7 @@ export default function TrackIssueList({
             noMilestone: tl('noMilestone'),
             noProject: tl('noProject'),
             noRelease: ui.display.noRelease,
+            noParent: ui.display.noParent,
             loadMore: t('project.loadMore'),
           }}
           editing={{ ...editing, members }}
@@ -1025,6 +1181,29 @@ export default function TrackIssueList({
           groupOrder={prefs.groupOrder?.[boardGroup]}
           onReorderGroups={(keys) => setGroupOrder(boardGroup, keys)}
           onResetGroupOrder={() => setGroupOrder(boardGroup, null)}
+        />
+      );
+      if (boardRows === 'none') return plain;
+      // Con filas (swimlanes): el mismo tablero, una vez por fila, con los encabezados arriba.
+      return (
+        <BoardLanes
+          {...(plain.props as ComponentProps<typeof IssuesBoard>)}
+          rowsBy={boardRows}
+          laneName={(key: string, name: string) =>
+            boardRows === 'priority'
+              ? (ui.priorities.find((p) => p.value === key)?.label ?? key)
+              : key
+                ? name || projectNames[key] || key
+                : boardRows === 'assignee'
+                  ? t('issues.noAssignee')
+                  : boardRows === 'cycle'
+                    ? ui.display.noCycle
+                    : boardRows === 'plan'
+                      ? tl('noProject')
+                      : name
+          }
+          toggleLabel={(name: string) => tn('boardRowToggle', { name })}
+          laneCounts={laneCounts}
         />
       );
     }
@@ -1054,6 +1233,7 @@ export default function TrackIssueList({
         locale={locale}
         labels={tableLabels}
         groupLabels={{ ...ui.display, noMilestone: tl('noMilestone'), noProject: tl('noProject') }}
+        today={today}
         priorities={ui.priorities}
         editing={editing}
         hideColumns={hidden}
@@ -1197,7 +1377,7 @@ export default function TrackIssueList({
       </div>
       {override ?? (
         <>
-          <div className="track-view" data-track-sort={prefs.sort} data-testid={`${testId}-view`}>
+          <div className="track-view" data-track-sort={prefs.sort} aria-busy={pages.pending || undefined} data-testid={`${testId}-view`}>
             {body()}
           </div>
           {pages.state === 'ok' && pages.hasMore && (
@@ -1224,7 +1404,7 @@ export default function TrackIssueList({
           count={selection.selected.size}
           statuses={allStatuses}
           members={members}
-          cycles={team ? team.cycles : []}
+          cycles={team ? team.cycles : (teamCycles?.cycles ?? [])}
           labels={cmdLabels}
           priorities={ui.priorities}
           canDelete={canDelete}

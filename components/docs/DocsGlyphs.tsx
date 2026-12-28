@@ -6,6 +6,8 @@ const PATHS = {
   plus: <path d="M12 5v14M5 12h14" />,
   // Página sin ícono propio en el árbol.
   page: <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" />,
+  // Link a otra página (comando "Link a página" del menú "/").
+  pageLink: <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 17l5-5M11 12h4v4" />,
   // Tipos de bloque (menú "/" y "Convertir en").
   paragraph: <path d="M5 6h14M12 6v13" />,
   heading: <path d="M6 5v14M18 5v14M6 12h12" />,

@@ -1,7 +1,7 @@
 /**
  * Lines: bloquear o desbloquear a un contacto en WhatsApp, como "Bloquear a X"
  * en la info del contacto. Va por el adaptador de la línea
- * (`blockContact`: Evolution /chat/updateBlockStatus; el falso lo anota) y
+ * (`blockContact`: Evolution /chat/updateBlockStatus, WAHA /api/contacts/block; el falso lo anota) y
  * queda guardado en el chat 1:1 (`blocked_at`) para mostrar "Desbloquear".
  * Solo chats 1:1 de una línea conectada. Server-only.
  */
@@ -9,7 +9,7 @@ import { getDb } from './db';
 import { GroupsError, getChat, getChatRow, providerErrorCode, providerFor, type ChatDto, type NumberRow } from './groups';
 import type { GroupsProvider } from './groups-provider';
 
-/** El adaptador de la línea si puede bloquear (si no, null: la Cloud API y WAHA no lo exponen acá). */
+/** El adaptador de la línea si puede bloquear (si no, null: la Cloud API no lo expone). */
 export function blockProvider(number: NumberRow): GroupsProvider | null {
   if (number.status !== 'connected') return null;
   try {
@@ -33,7 +33,9 @@ export async function setChatBlocked(ws: string, chatId: string, block: boolean)
   try {
     await p.blockContact(chat.provider_chat_id, block);
   } catch (err) {
-    throw new GroupsError(providerErrorCode(err), 502);
+    // Un motor de WAHA sin bloqueo (501): "no se puede", sin marcar nada.
+    const code = providerErrorCode(err);
+    throw new GroupsError(code, code === 'unsupported' ? 400 : 502);
   }
   await db.prepare('UPDATE groups_chats SET blocked_at = ? WHERE id = ? AND user_id = ?').run(block ? chat.blocked_at || new Date().toISOString() : null, chat.id, ws);
   const dto = await getChat(ws, chat.id);

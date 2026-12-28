@@ -563,6 +563,64 @@ export async function createJob(actor: HiringActor, input: JobInput, locale = 'e
   return (await getJob(actor, id))!;
 }
 
+export const duplicateJobSchema = z.object({ title: z.string().trim().min(1).max(160).optional() });
+
+/**
+ * Copia un puesto como borrador nuevo: detalles, descripción, formulario,
+ * etapas (con criterios y kit) y el equipo que hoy sigue con Hiring. No copia
+ * candidatos, aprobaciones ni fechas de publicación; si hay aprobadores en
+ * Ajustes, la copia pide su propia cadena. Hace falta poder crear puestos y
+ * gestionar el original (para ver su salario y su formulario).
+ */
+export async function duplicateJob(actor: HiringActor, sourceId: string, opts: { title?: string } = {}): Promise<JobDetail> {
+  const settings = await ensureSettings(actor.ws);
+  if (!canCreateJobs(actor, settings)) throw new HiringError('forbidden', 403);
+  const src = await requireManage(actor, sourceId);
+  const title = (opts.title?.trim() || src.title).slice(0, 160);
+  const id = newId('job');
+  const ts = nowIso();
+  const db = getDb();
+  await db
+    .prepare(
+      `INSERT INTO hiring_jobs (id, workspace_id, slug, title, department, location, workplace, employment_type, salary_min, salary_max, salary_currency, salary_period,
+        salary_public, description, questions, status, confidential, template, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      id,
+      actor.ws,
+      await uniqueSlug(actor.ws, title),
+      title,
+      src.department,
+      src.location,
+      src.workplace,
+      src.employment_type,
+      src.salary_min,
+      src.salary_max,
+      src.salary_currency,
+      src.salary_period,
+      src.salary_public,
+      src.description,
+      src.questions,
+      src.confidential,
+      src.template,
+      actor.person,
+      ts,
+      ts,
+    );
+  // El equipo: solo quien hoy puede usar Hiring. Quien duplica queda adentro (como recruiter si no estaba).
+  const people = new Set((await listOwnerSpacePeople(actor.ws, { app: 'hiring' })).map((p) => p.id));
+  const team = (await listTeam(sourceId)).filter((m) => people.has(m.userId));
+  if (!team.some((m) => m.userId === actor.person)) team.push({ userId: actor.person, role: 'recruiter', name: null, email: '' });
+  for (const m of team) await db.prepare('INSERT INTO hiring_job_members (job_id, user_id, role, created_at) VALUES (?, ?, ?, ?)').run(id, m.userId, m.role, ts);
+  for (const s of await listStages(sourceId)) {
+    await db
+      .prepare('INSERT INTO hiring_stages (id, job_id, name, kind, position, criteria, kit, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(newId('stg'), id, s.name, s.kind, s.position, s.criteria, s.kit ?? '[]', ts);
+  }
+  return (await getJob(actor, id))!;
+}
+
 export async function requireManage(actor: HiringActor, jobId: string): Promise<JobRow> {
   const job = await getJobRow(actor.ws, jobId);
   if (!job) throw new HiringError('not_found', 404);

@@ -1,11 +1,17 @@
 {
   "trackUpdatesEmail": {
     "title": "Track updates summary",
-    "desc": "New updates on projects and initiatives you follow in the workspace you're in, by email in the morning. Only sent when there is something new.",
+    "desc": "New updates on projects and initiatives you follow in the workspace you're in, in the morning. Only sent when there is something new.",
     "label": "Send me the summary",
+    "workspaceDefault": "Workspace default ({value})",
     "off": "Off",
     "daily": "Every morning",
     "weekly": "Monday mornings",
+    "channels": "Where it arrives",
+    "inbox": "Track Inbox",
+    "inboxHelp": "A summary item in your Inbox that opens Track › Updates.",
+    "email": "Email",
+    "emailHelp": "The same summary by email, with the updates and links.",
     "saveError": "Could not save. Try again."
   },
   "title": "Settings",
@@ -67,7 +73,7 @@
     "scopes": "Permissions",
     "scopesAll": "All",
     "scopesCount": "{count} of {total}",
-    "scopesHelp": "What the key can do. Write includes read.",
+    "scopesHelp": "What the key can do. Write includes read. The inbox scopes are off unless you tick them: they reach your own email and WhatsApp.",
     "scopesNone": "Pick at least one permission.",
     "createdTitle": "Your new API key",
     "createdWarning": "Copy it now: you won't see it again.",
@@ -139,7 +145,8 @@
       "page": "Docs pages",
       "database": "Docs databases",
       "voice": "Voice meetings",
-      "call": "Calls"
+      "call": "Calls",
+      "shop": "Shop"
     },
     "eventLabels": {
       "booking_created": "Booking created",
@@ -209,7 +216,11 @@
       "chat_csat_submitted": "CSAT received",
       "voice_meeting_completed": "Meeting recorded (Voice)",
       "voice_notes_ready": "Meeting notes ready (Voice)",
-      "call_ready": "Call recorded and analyzed (Calls)"
+      "call_ready": "Call recorded and analyzed (Calls)",
+      "shop_order_created": "Order placed (Shop)",
+      "shop_order_paid": "Order paid (Shop)",
+      "shop_order_fulfilled": "Order fulfilled (Shop)",
+      "shop_inventory_low": "Stock running low (Shop)"
     },
     "errors": {
       "https_required": "The URL must use https.",
@@ -386,6 +397,62 @@
       "soon": "Coming soon",
       "live": "Shipped: {notified} of {total} notified",
       "csv": "CSV"
+    },
+    "abuse": {
+      "nav": "Abuse",
+      "desc": "Suspend accounts that misuse zerosoft. A suspended account can't sign in, its keys and connections stop working, its public pages stop loading and its sent Sign envelopes are voided without emailing anyone. Only ADMIN_EMAILS see this.",
+      "suspendTitle": "Suspend an account",
+      "suspendHelp": "By email or user id. It is recorded in the security log with your name.",
+      "target": "Email or user id",
+      "reason": "Internal note",
+      "suspend": "Suspend",
+      "listTitle": "Suspended accounts",
+      "emptyTitle": "No suspended accounts",
+      "emptyBody": "Accounts you suspend show up here, with a button to reactivate them.",
+      "since": "Since {date}",
+      "unsuspend": "Reactivate",
+      "unsuspendFor": "Reactivate {email}",
+      "doneSuspended": "Account suspended. {voided, plural, =0 {No envelopes to void.} one {# envelope voided.} other {# envelopes voided.}}",
+      "errors": {
+        "not_found": "There is no account with that email or id.",
+        "self": "You can't suspend your own account.",
+        "already": "That account is already suspended.",
+        "not_suspended": "That account is not suspended.",
+        "not_paused": "That workspace's mail is not paused."
+      },
+      "pausedTitle": "Outbound mail",
+      "pausedHelp": "Email a workspace sends to people outside it has a daily limit: {newCap} recipients in its first {newDays} days, {cap} after that. Unusual volume, or several abuse reports, pauses it and emails the address in COST_REPORT_EMAIL.",
+      "pausedEmptyTitle": "No paused workspaces",
+      "pausedEmptyBody": "Workspaces whose outbound mail was paused show up here, with a button to resume it.",
+      "pausedReason": {
+        "volume_domains": "Many recipient domains in a short time",
+        "volume_same_document": "Same document to many domains",
+        "abuse_reports": "Abuse reports from recipients"
+      },
+      "resume": "Resume",
+      "resumeFor": "Resume mail for {email}",
+      "trustTarget": "Trust a workspace (owner email or id)",
+      "trustHelp": "A trusted workspace skips the new-workspace limit and can bulk send.",
+      "trust": "Trust",
+      "untrust": "Remove trust",
+      "done": {
+        "unsuspended": "Account reactivated. It has to sign in again.",
+        "resumed": "Outbound mail resumed.",
+        "trusted": "Workspace marked as trusted.",
+        "untrusted": "Workspace is no longer trusted.",
+        "signOn": "Sign enabled for that workspace.",
+        "signOff": "Sign disabled for that workspace."
+      },
+      "signTitle": "Sign access",
+      "signHelp": "Sign is paused: only workspaces that already used it, and the ones you enable here, can open it.",
+      "signTarget": "Workspace owner email or id",
+      "signOn": "Enable Sign",
+      "signOff": "Disable Sign",
+      "reportsTitle": "Abuse reports",
+      "reportsHelp": "Recipients of Sign and Send emails can report them from the link at the bottom. After {n} reports from different people, the workspace's outbound mail pauses and staff get an email.",
+      "reportsEmptyTitle": "No reports",
+      "reportsEmptyBody": "Workspaces that recipients report show up here.",
+      "reportsLine": "{n, plural, one {# report} other {# reports}} · last {date} · {app}"
     }
   },
   "groups": {
@@ -520,7 +587,8 @@
       "recorder": "Robot recorder",
       "designBrand": "Brand kit",
       "designTemplates": "Design templates",
-      "signTemplates": "Sign templates"
+      "signTemplates": "Sign templates",
+      "linesNumbers": "WhatsApp numbers in Lines"
     }
   },
   "members": {
@@ -756,7 +824,22 @@
         "setCreate": "{actor} created the permission set {set}",
         "setUpdate": "{actor} changed the permission set {set}",
         "setDelete": "{actor} deleted the permission set {set}",
-        "setAssign": "{actor} changed who gets the set {set}"
+        "setAssign": "{actor} changed who gets the set {set}",
+        "requestDenied": "{actor} declined {target}'s request: {apps}",
+        "linesAdmin": "{actor} changed Lines settings ({what})",
+        "scimAdd": "SCIM added {target}",
+        "scimUpdate": "SCIM changed the email of {target}",
+        "scimTokenCreate": "{actor} created the SCIM token {target}",
+        "scimTokenRevoke": "{actor} revoked the SCIM token {target}",
+        "scimRemove": "SCIM deactivated {target}",
+        "scimReactivate": "SCIM added {target} back",
+        "samlLogin": "{target} signed in with SSO",
+        "samlAdd": "SSO added {target}",
+        "samlBlocked": "SSO blocked {target} ({reason})",
+        "samlConfig": "{actor} changed the SSO settings",
+        "samlDeleted": "{actor} removed the SSO connection",
+        "samlDomainVerify": "{actor} verified the domain {target} for SSO",
+        "samlDomainLost": "Another workspace verified the domain {target} for SSO"
       },
       "someone": "someone",
       "undo": "Undo",
@@ -801,6 +884,16 @@
           "label": "Can connect numbers in Lines",
           "help": "Adds WhatsApp numbers with a QR code or credentials, and reconnects, renames, disconnects and deletes the numbers they add. Their numbers are private: only they and admins see the chats until they share them. It does not let them see other people's numbers or chats.",
           "confirm": "They will be able to link WhatsApp numbers to this workspace and delete the ones they add, along with those chats. Numbers added by others stay out of their reach."
+        },
+        "lines_admin": {
+          "label": "Administers Lines",
+          "help": "Adds lines and administers their own; on other people's lines they can see, only renames them and syncs their groups. Changes chat and ticket fields, ticket rules and SLA. Doesn't change who sees what, teams, integrations, webhooks or internal contacts, and sees no more chats than before.",
+          "confirm": "They will be able to change Lines settings, add lines and rename the lines they can see. What they do goes in the audit log."
+        },
+        "crm_export": {
+          "label": "Can export from the CRM",
+          "help": "Downloads contacts, companies, deals, activities and meetings in CSV, Excel or JSON: a list view, the records picked in a table, or everything from CRM settings. Only what they can already see comes out: their records and the properties their field permissions show.",
+          "confirm": "They will be able to download the CRM records they can see, with their properties, to their computer."
         }
       },
       "promoteTitle": "Make {name} an admin?",
@@ -856,7 +949,18 @@
           "limited": "Invite limit reached",
           "pending": "Couldn't invite this email. Ask an admin.",
           "link": "Link ready. Works once and expires in 14 days."
-        }
+        },
+        "pendingTitle": "Your pending invites",
+        "pendingApps": "With {apps}",
+        "expired": "Expired · {apps}",
+        "resend": "Resend",
+        "revoke": "Revoke",
+        "revokeOf": "Revoke the invite to {email}",
+        "revokeTitle": "Revoke the invite to {email}?",
+        "revokeBody": "The link stops working. You can invite again any time.",
+        "cancel": "Cancel",
+        "revoked": "You revoked the invite to {email}",
+        "resent": "You resent the invite to {email}"
       },
       "manage": {
         "title": "Who uses {app}",
@@ -868,7 +972,12 @@
         "on": "{name} now uses {app}",
         "off": "{name} no longer uses {app}",
         "error": "Couldn't change it. Try again.",
-        "forbidden": "You no longer have permission to manage {app}."
+        "forbidden": "You no longer have permission to manage {app}.",
+        "requestsTitle": "Asked for {app}",
+        "requested": "Asked to use {app}",
+        "grant": "Give access",
+        "deny": "Decline",
+        "denied": "You declined {name}'s request for {app}"
       },
       "capsBySet": "Comes from a permission set: change it in the set.",
       "capsFromSets": "Also has what these sets give: {sets}.",
@@ -931,7 +1040,9 @@
       "duplicate_name": "There is already a team with that name.",
       "invalid_name": "Give the team a name.",
       "too_many_groups": "You reached the limit of 100 teams.",
-      "forbidden": "You need to be an admin of this workspace to do that."
+      "forbidden": "You need to be an admin of this workspace to do that.",
+      "invalid_parent": "A team can’t go inside itself or one of its sub-teams.",
+      "too_deep": "Teams can be nested up to 5 levels."
     },
     "useIn": "Use in",
     "useHelp": "Talk (@mentions) and Cal (host pools) can always use it. CRM, Chat and Lines only if you check them here.",
@@ -950,7 +1061,11 @@
         "title": "Lines",
         "desc": "chat assignment"
       }
-    }
+    },
+    "parent": "Inside",
+    "noParent": "None (top level)",
+    "insideOf": "Inside {name}",
+    "parentHelp": "In the CRM, members of the parent team also see the records of its sub-teams."
   },
   "workspaceForm": {
     "detailsTitle": "Workspace",
@@ -1017,7 +1132,106 @@
     "closeBody": "Closing a workspace isn’t available in the product yet. To ask for it, write to hola@zerosoft.ai from {email} and we’ll reply by hand.",
     "leaveTitle": "Leave {workspace}",
     "leaveBody": "You lose access to its apps right away. What you created stays in the workspace.",
-    "leaveCta": "Leave in Members"
+    "leaveCta": "Leave in Members",
+    "scim": {
+      "title": "SCIM provisioning",
+      "desc": "Let Okta, Microsoft Entra or another identity provider add and deactivate people in this workspace, and keep Track teams in sync with its groups.",
+      "loading": "Loading…",
+      "loadError": "Couldn't load the SCIM tokens. Reload the page to try again.",
+      "notLicensed": "SCIM needs a zerosoft Enterprise license that includes SCIM. The rest of the workspace works the same without it.",
+      "baseUrl": "SCIM base URL",
+      "domainsOk": "The identity provider adds people with an email at {domains} as members, with the apps chosen in Domains. Deactivating them there removes their access here and keeps their work.",
+      "domainsNeeded": "Add a domain in Domains first: SCIM only adds people with an email at the workspace's domains.",
+      "tokenName": "Token name",
+      "tokenNamePlaceholder": "Okta",
+      "create": "Create token",
+      "createdTitle": "Copy this token now",
+      "createdWarning": "You won't see it again. Paste it in your identity provider as the bearer token, with the base URL above.",
+      "tooMany": "A workspace can have up to 5 SCIM tokens. Revoke one first.",
+      "error": "Couldn't create the token. Try again.",
+      "revokeError": "Couldn't revoke the token. Try again.",
+      "revoke": "Revoke",
+      "revokeOf": "Revoke {name}",
+      "revokeConfirm": "Revoke {name}? The identity provider stops syncing until you give it a new token.",
+      "colName": "Name",
+      "colToken": "Token",
+      "colCreated": "Created",
+      "colLastUsed": "Last used",
+      "colActions": "Actions",
+      "never": "Never",
+      "emptyTitle": "No SCIM tokens",
+      "emptyBody": "Create one to connect your identity provider.",
+      "note": "Only the owner and admins see this. A token stops working if the person who created it is no longer an admin."
+    },
+    "saml": {
+      "title": "SAML single sign-on",
+      "desc": "Let people at your domains sign in through Okta, Microsoft Entra or another SAML 2.0 identity provider.",
+      "loading": "Loading…",
+      "loadError": "Couldn’t load the SSO settings. Reload the page to try again.",
+      "notLicensed": "SAML SSO needs a zerosoft Enterprise license that includes SSO. The rest of the workspace works the same without it.",
+      "spTitle": "1. Give these to your identity provider",
+      "spHelp": "Create a SAML 2.0 app in your identity provider with these values, or upload the metadata file.",
+      "acsUrl": "ACS URL (single sign-on URL)",
+      "entityId": "Entity ID (audience)",
+      "loginUrl": "Sign-in URL (for the app tile)",
+      "downloadMetadata": "Download SP metadata",
+      "domainsTitle": "2. Prove your domains",
+      "domainsNeeded": "Add a domain in Domains first. SSO only signs in people with an email at domains this workspace proves it controls.",
+      "verified": "Verified",
+      "notVerified": "Not verified",
+      "elsewhere": "Another workspace proved this domain. Adding the record below moves it here.",
+      "txtHelp": "Add this TXT record to the domain’s DNS, then check it.",
+      "verify": "Check DNS",
+      "verifyOf": "Check DNS for {domain}",
+      "idpTitle": "3. Connect your identity provider",
+      "noIdp": "No identity provider connected yet.",
+      "idpEntityId": "Identity provider entity ID (issuer)",
+      "idpSsoUrl": "Identity provider SSO URL",
+      "cert": "Signing certificate",
+      "expires": "expires",
+      "source": "How to connect",
+      "sourceUrl": "Metadata URL",
+      "sourceXml": "Metadata XML",
+      "sourceManual": "Enter the values",
+      "metadataUrl": "Metadata URL",
+      "metadataXml": "Metadata XML",
+      "save": "Save identity provider",
+      "saved": "Saved.",
+      "enabled": "Sign in with SSO",
+      "enabledHelp": "People at the verified domains can sign in through your identity provider. New people join as members with the apps chosen in Domains, never as admins.",
+      "enabledNeedsDomain": "Verify a domain first.",
+      "enforce": "Require SSO for people at these domains",
+      "enforceHelp": "They can’t sign in with Google or a code, and a session opened another way can’t open this workspace. The owner keeps signing in the usual way as emergency access.",
+      "delete": "Remove SSO connection",
+      "deleteConfirm": "Remove the SSO connection? People go back to signing in with Google or a code.",
+      "note": "Only the owner and admins see this. Every SSO sign-in, block and change shows in the Members change log and the Security log.",
+      "errors": {
+        "invalid_cert": "That certificate can’t be read. Paste the X.509 certificate in PEM or base64.",
+        "weak_cert": "That certificate uses a key shorter than 2048 bits. Use a stronger one.",
+        "expired_cert": "That certificate has expired. Download the current one from your identity provider.",
+        "invalid_xml": "That XML can’t be read.",
+        "invalid_metadata": "That isn’t identity provider metadata.",
+        "invalid_sso_url": "The SSO URL must start with https://.",
+        "no_cert": "Add the signing certificate.",
+        "too_large": "That file is too large.",
+        "invalid_entity_id": "Add the identity provider entity ID.",
+        "invalid_metadata_url": "The metadata URL must start with https://.",
+        "metadata_unreachable": "We couldn’t download the metadata from that URL. Check it or paste the XML.",
+        "enforce_needs_enabled": "Turn on SSO before requiring it.",
+        "no_verified_domain": "Verify a domain before turning on SSO.",
+        "domain_not_in_workspace": "That domain is not in Domains.",
+        "txt_not_found": "We didn’t find the TXT record yet. DNS changes can take a few minutes.",
+        "rate_limited": "Too many changes in a row. Wait a few minutes.",
+        "generic": "Couldn’t save. Try again.",
+        "invalid_slo_url": "The single logout URL must start with https://."
+      },
+      "sloUrl": "Single logout URL",
+      "downloadCert": "Download signing certificate",
+      "certHelp": "zerosoft signs its logout messages with this certificate. Okta asks for it when you turn on single logout.",
+      "idpSloUrl": "Identity provider single logout URL (optional)",
+      "idpSloHelp": "With it, signing out of zerosoft also signs out of the identity provider. It comes from the metadata if the provider lists one; leave it empty to turn it off.",
+      "sloSave": "Save single logout URL"
+    }
   },
   "switcher": {
     "label": "Workspace: {name}. Switch workspace",
@@ -1065,7 +1279,9 @@
     "guardClose": "Dismiss",
     "offTitle": "{app} is turned off in this workspace",
     "offBody": "An admin of {workspace} turned {app} off. Ask them if you need it back.",
-    "offBodyAdmin": "{app} is off for {workspace}. Turn it back on in Settings › Workspace › Apps."
+    "offBodyAdmin": "{app} is off for {workspace}. Turn it back on in Settings › Workspace › Apps.",
+    "pausedTitle": "{app} isn't available in this workspace",
+    "pausedBody": "{app} is paused and only open to workspaces that already used it. If you need it, contact support."
   },
   "invite": {
     "metaTitle": "Invitation",
@@ -1553,9 +1769,11 @@
   },
   "dailyBrief": {
     "title": "Daily brief",
-    "desc": "A summary of what is waiting on you in Lines and Inbox: chats to reply, SLAs about to expire, unanswered groups, new tickets and tasks, and mentions. It also shows at the top of both apps.",
+    "desc": "A summary of what is waiting on you in Lines and Inbox: chats to reply, SLAs about to expire, unanswered groups, new tickets and tasks, and mentions.",
     "label": "Email it to me every morning",
     "help": "Around 8:00 in your time zone, only on days with something waiting.",
+    "cardLabel": "Show the Today card at the top of Lines and Inbox",
+    "cardHelp": "Off by default. The X on the card hides it until tomorrow.",
     "saveError": "Could not save. Try again."
   },
   "emailPrefs": {
@@ -1587,8 +1805,10 @@
     "allHelp": "Turns off everything above. Account emails still arrive.",
     "saveError": "Couldn't save your preferences. Try again.",
     "appsTitle": "App notifications",
-    "appsDesc": "Track has its own email notifications.",
+    "appsDesc": "These apps have their own notifications.",
     "track": "Track notifications",
+    "crm": "CRM notifications",
+    "crew": "Crew notifications",
     "unsub": {
       "metaTitle": "Unsubscribe",
       "title": "Unsubscribe",
@@ -1609,7 +1829,8 @@
         "digest": "the weekly summary",
         "dailyBrief": "the daily brief email",
         "crmDashboard": "the scheduled emails of this dashboard",
-        "trackUpdates": "the Track updates summary email"
+        "trackUpdates": "the Track updates summary email",
+        "socialReport": "this scheduled Social report"
       }
     }
   },
@@ -1764,7 +1985,24 @@
         "invite_revoke": "Invitation revoked",
         "workspace_delete_requested": "Workspace deletion requested",
         "login_mfa": "Two-step code accepted",
-        "workspace_delete_cancelled": "Workspace deletion cancelled"
+        "workspace_delete_cancelled": "Workspace deletion cancelled",
+        "scim_add": "Added by SCIM",
+        "scim_update": "Email changed by SCIM",
+        "scim_token_create": "SCIM token created",
+        "scim_token_revoke": "SCIM token revoked",
+        "saml_login": "Signed in with SSO",
+        "saml_add": "Added by SSO",
+        "saml_blocked": "Blocked by SSO",
+        "saml_config": "SSO settings changed",
+        "saml_domain_verify": "Domain verified for SSO",
+        "saml_domain_lost": "Domain verified by another workspace",
+        "account_suspended": "Account suspended",
+        "account_unsuspended": "Account reactivated",
+        "outbound_resumed": "Outbound mail resumed",
+        "outbound_trusted": "Workspace trusted",
+        "outbound_untrusted": "Workspace trust removed",
+        "platform_app_on": "Paused app enabled",
+        "platform_app_off": "Paused app disabled"
       }
     },
     "errors": {
@@ -1911,7 +2149,7 @@
     "appsHelp": {
       "crm": "Contacts, companies, deals and the home page",
       "docs": "Pages you opened or marked available offline",
-      "track": "Lists, issues and projects you opened",
+      "track": "Lists, issues and projects you opened, or all of Track if you save it below",
       "notes": "The list of notes",
       "board": "Boards you opened and the list of boards",
       "cal": "Bookings, event types and availability you opened. Editing needs a connection",
@@ -1950,7 +2188,28 @@
     "pendingFailed": "{n, plural, one {# change the server rejected (retry it from the status bar)} other {# changes the server rejected (retry them from the status bar)}}",
     "pendingDocs": "{n, plural, one {# Docs draft} other {# Docs drafts}}",
     "pendingNotes": "{n, plural, one {# change in Notes} other {# changes in Notes}}",
-    "pendingBoard": "{n, plural, one {# board with changes} other {# boards with changes}}"
+    "pendingBoard": "{n, plural, one {# board with changes} other {# boards with changes}}",
+    "track": {
+      "title": "All of Track on this device",
+      "desc": "Save every team, project and issue you can see, so all of Track opens without a connection, not only what you already opened. Open issues go first. How many fit depends on How much to store.",
+      "download": "Save Track now",
+      "stop": "Stop",
+      "progressLabel": "Saving Track on this device",
+      "saving": "Saving {done} of {total} pages…",
+      "done": "Saved {saved, plural, one {# page} other {# pages}}, with {issues} of {totalIssues} issues.",
+      "more": "To keep every issue, choose Maximum in How much to store.",
+      "last": "Last saved",
+      "never": "Not saved on this device yet",
+      "auto": "Keep it up to date",
+      "autoHelp": "When you open Track with a connection, it is saved again if 12 hours have passed.",
+      "errors": {
+        "offline": "You are offline. Connect to save Track.",
+        "disabled": "Turn on offline mode and Track above first.",
+        "no-worker": "This browser cannot keep pages offline (no service worker).",
+        "failed": "Not everything could be saved. Try again.",
+        "aborted": "Stopped. What was already saved stays on this device."
+      }
+    }
   },
   "desktopApp": {
     "title": "Desktop app",
@@ -1983,14 +2242,6 @@
     "manual": "You have {current}, which cannot update itself and may not recognize the Accessibility permission. Download the new version and replace the app.",
     "download": "Download",
     "dismiss": "Not now"
-  },
-  "appUpdate": {
-    "title": "A new version of zerosoft is ready.",
-    "body": "Reload to get it. Save what you are writing first.",
-    "reload": "Reload",
-    "dismiss": "Not now",
-    "news": "New: {titles}.",
-    "seeNews": "See what’s new"
   },
   "requests": {
     "desc": "What you asked for, to the assistant or as an idea, and how it is going. You get an email when something you asked for ships.",

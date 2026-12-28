@@ -28,7 +28,7 @@ function one(v: string | string[] | undefined): string | undefined {
  * Cola de trabajo: por defecto las tareas vencidas y de hoy (incluidos los
  * pasos manuales de secuencias) de la persona logueada, o de quien se elija.
  * Con `queue` trabaja una cola con nombre, y con los filtros del listado
- * (`type`, `priority`, `project`, `q`) sigue la vista desde la que se empezó.
+ * (`type`, `priority`, `status`, `project`, `q`) sigue la vista desde la que se empezó.
  */
 export default async function WorkQueuePage(props: QueuePageProps) {
   const [{ locale }, sp] = await Promise.all([props.params, props.searchParams]);
@@ -47,10 +47,11 @@ export default async function WorkQueuePage(props: QueuePageProps) {
   const viewFilter = parseTaskIndexFilter({
     type: one(sp.type),
     priority: one(sp.priority),
+    status: one(sp.status),
     project: one(sp.project),
     q: one(sp.q),
   });
-  const filtered = !!(ownerParam === 'unassigned' || queueId || viewFilter.kind || viewFilter.priority || viewFilter.projectId || viewFilter.q || scope === 'upcoming' || scope === 'all');
+  const filtered = !!(ownerParam === 'unassigned' || queueId || viewFilter.kind || viewFilter.priority || (viewFilter.status && viewFilter.status !== 'completed') || viewFilter.projectId || viewFilter.q || scope === 'upcoming' || scope === 'all');
   const chatReader = await sessionChatReader(user, locale);
   const filter = filtered
     ? await taskFilterWhere(
@@ -58,6 +59,8 @@ export default async function WorkQueuePage(props: QueuePageProps) {
           bucket: scope === 'due' ? 'all' : scope,
           kind: viewFilter.kind,
           priority: viewFilter.priority,
+          // La cola trabaja tareas abiertas: "hecha" no cuenta acá.
+          status: viewFilter.status === 'completed' ? undefined : viewFilter.status,
           owner: ownerId === 'unassigned' ? 'unassigned' : ownerId ?? undefined,
           queueId,
           projectId: viewFilter.projectId,
@@ -79,6 +82,7 @@ export default async function WorkQueuePage(props: QueuePageProps) {
   if (queueId) extra.queue = queueId;
   if (viewFilter.kind) extra.type = viewFilter.kind;
   if (viewFilter.priority) extra.priority = viewFilter.priority;
+  if (viewFilter.status && viewFilter.status !== 'completed') extra.status = viewFilter.status;
   if (viewFilter.projectId) extra.project = viewFilter.projectId;
   if (viewFilter.q) extra.q = viewFilter.q;
   // La cola se re-monta si cambian los filtros (vuelve a la primera tarea).

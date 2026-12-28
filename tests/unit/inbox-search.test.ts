@@ -66,6 +66,46 @@ describe('Búsqueda en Inbox: mensajes', () => {
     expect((await searchMessages(owner, 'contrato after:2026-02-01')).hits).toHaveLength(1);
   });
 
+  it('filtros de correo: to:, cc:, subject:, filename:, has:attachment, is:unread e is:starred', async () => {
+    const { owner, ana } = await setup();
+    const mail = await createAccount(owner, { kind: 'gmail', provider: 'fake', address: 'me@example.test' });
+    const at = (d: string) => new Date(`${d}T12:00:00.000Z`).toISOString();
+    const inv = await upsertThread(mail, { externalId: `inv-${Math.random()}`, kind: 'email', title: 'Factura de marzo', handle: 'billing@vendor.test' });
+    await addMessage(inv, { externalId: 'm1', fromMe: false, senderName: 'Vendor', senderHandle: 'billing@vendor.test', subject: 'Factura de marzo', body: 'Adjunto la factura', emailTo: 'me@example.test', emailCc: 'contador@estudio.test', mediaType: 'document', mediaName: 'factura-marzo.pdf', sentAt: at('2026-03-02') });
+    const out = await upsertThread(mail, { externalId: `out-${Math.random()}`, kind: 'email', title: 'Propuesta', handle: 'socia@cliente.test' });
+    await addMessage(out, { externalId: 'o1', fromMe: true, subject: 'Propuesta', body: 'Te paso la propuesta', emailTo: 'socia@cliente.test', sentAt: at('2026-03-03') });
+    await getDb().prepare('UPDATE inbox_threads SET unread = 0 WHERE owner_id = ?').run(owner);
+    await getDb().prepare('UPDATE inbox_threads SET unread = 2 WHERE id = ?').run(inv.id);
+    await getDb().prepare("UPDATE inbox_messages SET starred_at = ? WHERE thread_id = ? AND external_id = 'a2'").run(at('2026-03-04'), ana.id);
+
+    expect(parseSearch('to:ana cc:"el contador" subject:factura filename:pdf is:unread')).toMatchObject({ to: 'ana', cc: 'el contador', subject: 'factura', filename: 'pdf', is: 'unread', terms: [] });
+    expect(parseSearch('has:attachment').has).toBe('media');
+    expect(parseSearch('is:nada').terms).toEqual(['is', 'nada']);
+
+    const ids = async (q: string) => (await searchMessages(owner, q)).hits.map((h) => h.threadId);
+    expect(await ids('to:cliente')).toEqual([out.id]);
+    expect(await ids('to:contador')).toEqual([inv.id]);
+    expect(await ids('cc:contador')).toEqual([inv.id]);
+    expect(await ids('cc:cliente')).toEqual([]);
+    // En WhatsApp, to: es lo que mandaste a ese chat.
+    expect(await ids('to:ana')).toEqual([ana.id]);
+    expect(await ids('subject:factura')).toEqual([inv.id]);
+    expect(await ids('filename:presupuesto')).toEqual([ana.id]);
+    expect(new Set(await ids('has:attachment'))).toEqual(new Set([inv.id, ana.id]));
+    expect(await ids('is:unread')).toEqual([inv.id]);
+    expect(await ids('is:starred')).toEqual([ana.id]);
+    expect(await ids('factura is:unread')).toEqual([inv.id]);
+    expect(await ids('propuesta is:unread')).toEqual([]);
+
+    // La lista de chats respeta los filtros: solo los chats con un mensaje que los cumple.
+    const list = async (q: string) => (await listThreads(owner, { q })).map((t) => t.id);
+    expect(await list('to:cliente')).toEqual([out.id]);
+    expect(await list('is:unread')).toEqual([inv.id]);
+    expect(await list('subject:factura')).toEqual([inv.id]);
+    expect(await list('contrato from:ana')).toEqual([ana.id]);
+    expect(await list('subject:nada')).toEqual([]);
+  });
+
   it('buscar dentro de un chat: solo los mensajes de ese chat (y nunca los de otra persona)', async () => {
     const { owner, ana, fam } = await setup();
     const inAna = await searchMessages(owner, 'contrato', { threads: [ana.id] });

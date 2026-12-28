@@ -1,15 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MUTE_ALWAYS, isMutedForever } from '@/lib/mute';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
 import Avatar from '@/components/groups/wa/Avatar';
 import RichText from '@/components/groups/wa/RichText';
-import MediaViewer from '@/components/groups/wa/MediaViewer';
+import { MediaViewer } from '@/components/groups/wa/lazy-panels';
 import DetailsTabs from '@/components/groups/wa/DetailsTabs';
 import SharedMedia from '@/components/groups/wa/SharedMedia';
 import type { SheetSharedItem } from '@/components/groups/wa/ContactSheet';
 import ThreadNotes from './ThreadNotes';
+import ThreadTeam, { TEAM_TAB } from '../ThreadTeam';
 import { ArchiveIcon, Ban, BriefcaseIcon, Close, ExitIcon, GroupIcon, InfoIcon, MuteIcon, Note, PhotoIcon, Sparkle } from '@/components/groups/wa/icons';
 import ChatAiTab from '@/components/groups/wa/ChatAiTab';
 import type { ChatInsights, ChatProposal, InsightRange } from '@/lib/wa-insights';
@@ -18,10 +20,12 @@ import type { CreateResult } from '@/components/groups/wa/ChatAiProposals';
 import { api, longWhen } from '../api';
 import { chatName, formatPhone } from './util';
 import PhoneCopy from '@/components/groups/wa/PhoneCopy';
+import ChatToneSelect from '@/components/groups/wa/ChatToneSelect';
 import { useInboxPersonSheet } from './person-sheet';
 import InboxHubspotCard from './InboxHubspotCard';
 import InboxCrm from './InboxCrm';
-import { GroupDescriptionEdit, GroupNameEdit } from './GroupInfoEdit';
+import { GroupDescriptionEdit } from './GroupInfoEdit';
+import GroupNameInline, { type RenameResult } from '@/components/groups/wa/GroupNameInline';
 import { GroupPhoto, GroupSettingsCard, canEditGroupInfo } from './GroupSettings';
 import GroupMembers, { type GroupMember } from '@/components/groups/wa/GroupMembers';
 import type { ParticipantDto } from '@/lib/inbox/types';
@@ -68,6 +72,7 @@ export default function ContactPanel({
   onError,
   onToast,
   onChanged,
+  onTitle,
   onJumpToMessage,
   starredKey = '',
   me = '',
@@ -95,9 +100,13 @@ export default function ContactPanel({
   onError: (code: string) => void;
   onToast: (text: string) => void;
   onChanged: () => void;
+  /** El nombre del grupo mientras se guarda (y el de antes si WhatsApp no lo aceptó): el encabezado y la lista lo siguen. */
+  onTitle?: (title: string) => void;
 }) {
   const w = useTranslations('inboxWa');
+  const tedit = useTranslations('inboxWa.groupEdit');
   const tdet = useTranslations('groups.wa.details');
+  const tteam = useTranslations('inbox.team');
   const locale = useLocale();
   const group = thread.kind === 'group';
   const name = chatName(thread, w('group'));
@@ -114,6 +123,21 @@ export default function ContactPanel({
   const [muteOpen, setMuteOpen] = useState(false);
   // Un participante abre su ficha (como en WhatsApp), con Mensaje para ir a su chat 1:1.
   const personSheet = useInboxPersonSheet(thread.id, { onOpenThread, onStartChat: async (phone) => onStartChat(phone), onError, onToast, onChanged });
+
+  // Los grupos en común de un 1:1: aparte de abrir el chat (recorren la info de cada grupo de la cuenta), recién
+  // cuando se ve el panel. Mientras llegan, la tarjeta no está (como antes sin grupos en común).
+  const [common, setCommon] = useState<NonNullable<WaDetailsDto['commonGroups']>>([]);
+  useEffect(() => {
+    setCommon([]);
+    if (group || thread.channel !== 'whatsapp') return;
+    let alive = true;
+    void api<{ commonGroups: NonNullable<WaDetailsDto['commonGroups']> }>(`/api/inbox/threads/${thread.id}/wa?part=common`).then((r) => {
+      if (alive && r.ok) setCommon(r.data.commonGroups);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [thread.id, thread.channel, group]);
 
   // Lo compartido y los destacados, para la pestaña Archivos (components/groups/wa/SharedMedia.tsx).
   const loadShared = useCallback(
@@ -270,7 +294,25 @@ export default function ContactPanel({
             </button>
           )}
           {infoEditable ? (
-            <GroupNameEdit threadId={thread.id} value={name} onSaved={onChanged} onToast={onToast} onError={onError} />
+            // Un clic en el nombre (o el lápiz) lo cambia ahí mismo, como en WhatsApp; se ve enseguida en el encabezado y la lista.
+            <p className="ib-wa-hero-name">
+              <GroupNameInline
+                key={thread.id}
+                value={name}
+                canEdit
+                labels={{ edit: tedit('editName'), field: tedit('nameLabel'), save: tedit('save'), cancel: tedit('cancel') }}
+                save={async (text): Promise<RenameResult> => {
+                  const r = await api<{ title: string; about: string }>(`/api/inbox/threads/${thread.id}/wa`, { method: 'POST', json: { action: 'groupInfo', name: text } });
+                  return r.ok ? { ok: true, name: r.data.title } : { ok: false, code: r.data.error ?? 'generic' };
+                }}
+                onOptimistic={onTitle}
+                onSaved={() => {
+                  onToast(tedit('nameSaved'));
+                  onChanged();
+                }}
+                onError={onError}
+              />
+            </p>
           ) : (
             <p className="ib-wa-hero-name" dir="auto">
               {name}
@@ -318,11 +360,11 @@ export default function ContactPanel({
 
 
                   {!group && (
-          (wa?.commonGroups?.length ?? 0) > 0 && (
-            <section className="ib-wa-card">
-              <h3 className="ib-wa-card-title">{w('commonGroups', { n: wa!.commonGroups!.length })}</h3>
+          common.length > 0 && (
+            <section className="ib-wa-card" data-testid="ib-common-groups">
+              <h3 className="ib-wa-card-title">{w('commonGroups', { n: common.length })}</h3>
               <ul className="ib-wa-rows">
-                {wa!.commonGroups!.map((g) => (
+                {common.map((g) => (
                   <li key={g.id}>
                     <button type="button" className="ib-wa-row" onClick={() => onOpenThread(g.id)}>
                       <Avatar name={g.title || w('group')} kind="group" src={g.avatar || undefined} seed={g.id} size={40} />
@@ -341,12 +383,13 @@ export default function ContactPanel({
             type="button"
             className="ib-wa-row ib-wa-action"
             aria-expanded={muted ? undefined : muteOpen}
+            data-testid="ib-mute-row"
             onClick={() => (muted ? onMute(null) : setMuteOpen((v) => !v))}
           >
             <MuteIcon size={20} />
             <span className="ib-wa-row-main">
               <span className="ib-wa-row-name">{muted ? w('unmuteNotifications') : w('muteNotifications')}</span>
-              {muted && thread.mutedUntil && <span className="ib-wa-muted">{w('mutedUntil', { when: longWhen(thread.mutedUntil, locale) })}</span>}
+              {muted && thread.mutedUntil && !isMutedForever(thread.mutedUntil) && <span className="ib-wa-muted" data-testid="ib-muted-until">{w('mutedUntil', { when: longWhen(thread.mutedUntil, locale) })}</span>}
             </span>
           </button>
           {onKeepArchived && (
@@ -367,7 +410,7 @@ export default function ContactPanel({
                 [
                   ['mute8h', 8 * 3600_000],
                   ['muteWeek', 7 * 86_400_000],
-                  ['muteAlways', 1000 * 86_400_000],
+                  ['muteAlways', 0],
                 ] as const
               ).map(([key, ms], i) => (
                 <button
@@ -377,7 +420,8 @@ export default function ContactPanel({
                   autoFocus={i === 0}
                   onClick={() => {
                     setMuteOpen(false);
-                    onMute(new Date(Date.now() + ms).toISOString());
+                    // "Siempre" es la misma fecha que en Lines (lib/mute.ts): sin "hasta" debajo.
+                    onMute(ms ? new Date(Date.now() + ms).toISOString() : MUTE_ALWAYS);
                   }}
                 >
                   {w(key)}
@@ -385,6 +429,8 @@ export default function ContactPanel({
               ))}
             </div>
           )}
+          {/* El correo no suena (components/inbox/InboxApp.tsx → useMessageCue): el tono es solo de WhatsApp. */}
+          {thread.channel === 'whatsapp' && <ChatToneSelect chatId={thread.id} muted={muted} variant="inbox" />}
           {group &&
             thread.channel === 'whatsapp' &&
             (thread.leftAt ? (
@@ -500,6 +546,7 @@ export default function ContactPanel({
               content: <SharedMedia key={thread.id} load={loadShared} chatName={name} starredKey={starredKey} onJumpToMessage={onJumpToMessage} />,
             },
             { id: 'notes', label: tdet('tabs.notes'), icon: <Note size={18} />, content: <ThreadNotes key={thread.id} threadId={thread.id} /> },
+            { id: TEAM_TAB, label: tteam('tab'), icon: <GroupIcon size={18} />, content: <ThreadTeam key={thread.id} threadId={thread.id} onError={onError} /> },
             // CRM: el de zerosoft (contacto, empresa y negocios, como en Lines) y, en un 1:1, HubSpot si está conectado.
             ...(thread.channel === 'whatsapp'
               ? [
@@ -532,9 +579,10 @@ export default function ContactPanel({
                   titleClass="ib-wa-card-title"
                   before={summaryCard}
                   askChat={askChat}
-                  kinds={['task']}
+                  kinds={['task', 'issue']}
                   where={tdet('ai.whereInbox')}
                   createProposal={createProposal}
+                  chatHref={`/app/inbox?t=${thread.id}`}
                   // Hasta 1365px la info se apoya sobre la conversación (styles/inbox-wa.css) y tapa el campo y su
                   // Deshacer: se cierra para verlos. Con tres columnas queda abierta.
                   onInserted={() => window.matchMedia('(max-width: 1365px)').matches && onClose()}

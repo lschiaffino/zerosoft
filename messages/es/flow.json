@@ -179,6 +179,7 @@
     "nextRun": "Próxima ejecución",
     "testInput": "Datos de prueba",
     "testInputHint": "Este JSON pasa a ser '{{trigger}}'. Las acciones se ejecutan de verdad (emails, registros, requests HTTP).",
+    "testInputHintDry": "Este JSON pasa a ser '{{trigger}}'. En una corrida en seco no se envía ni se cambia nada.",
     "testResult": "Prueba: {status}",
     "viewSteps": "Ver pasos",
     "invalidJson": "JSON inválido.",
@@ -192,7 +193,7 @@
     "condOp": "Operador",
     "condRight": "Comparar con",
     "canvasHint": "Agregá un paso desde la paleta. Para conectar dos nodos, arrastrá desde una salida hasta el nodo siguiente.",
-    "templateHelp": "Usá '{{trigger.x}}' para los datos del disparador y '{{nodes.<id>.output.x}}' para la salida de un nodo anterior. Filtros: json, join, lines, map:campo, default:valor, upper, lower, length, urlencode, replace:\"a\",\"b\", split:\",\", date:\"DD/MM/YYYY HH:mm\",America/Argentina/Buenos_Aires, add_time:2,days, timezone:Europe/Madrid.",
+    "templateHelp": "Usá '{{trigger.x}}' para los datos del disparador y '{{nodes.<id>.output.x}}' para la salida de un nodo anterior. Filtros: json, join, lines, map:campo, default:valor, upper, lower, length, urlencode, replace:\"a\",\"b\", split:\",\", date:\"DD/MM/YYYY HH:mm\",America/Argentina/Buenos_Aires, add_time:2,days, timezone:Europe/Madrid. Números: round:2, add:5, subtract:5, multiply:2, divide:2, abs, floor, ceil, currency:USD. Texto: capitalize, title, truncate:80, slugify.",
     "everySummary": "Cada {n} {unit}",
     "dailySummary": "Todos los días a las {time} ({tz})",
     "conditionsCount": "{n, plural, one {# condición} other {# condiciones}}",
@@ -289,7 +290,18 @@
     "sheetsHint": {
       "lookup": "Busca las filas donde la columna (por encabezado) es igual al valor. Devuelve la primera y su rowNumber.",
       "update": "Busca la primera fila donde la columna es igual al valor y escribe los valores por encabezado. Si ninguna coincide, no cambia nada."
-    }
+    },
+    "dryRun": "Correr en seco",
+    "dryRunHint": "Muestra qué haría cada acción (emails, mensajes, cambios en tus apps, pedidos HTTP que no son GET) sin hacerlo. Las condiciones, los pasos de datos, los de IA y las búsquedas sí corren.",
+    "runDry": "Correr en seco",
+    "dryRunResult": "Corrida en seco: {status}. No se cambió nada.",
+    "memberRunnable": "Los miembros lo pueden correr desde Track",
+    "memberRunnableHint": "Los miembros del workspace que no son admins pueden arrancar este flow sobre los issues que elijan, con ⌘K › Correr flow… en Track. Corre con su acceso. Solo aparecen ahí los flows con trigger manual o de issue creado o cambiado.",
+    "pickCrewRepo": "Elegí un repo",
+    "crewRepoMissing": "{repo} (no está en tus repos de Crew)",
+    "noCrewRepos": "Todavía no tenés repos en Crew. Conectá una cuenta de GitHub y elegí repos en Fleet.",
+    "crewRunsAs": "La tarea es tuya y privada, y te llega el aviso cuando termina.",
+    "openCrew": "Abrir Crew"
   },
   "categories": {
     "trigger": "Disparador",
@@ -317,7 +329,7 @@
     },
     "trigger_schedule": {
       "title": "Programado",
-      "desc": "Corre cada N minutos u horas, todos los días a una hora o con una expresión cron, en tu zona horaria."
+      "desc": "Corre cada N minutos u horas, a una hora (todos los días, de lunes a viernes o fines de semana) o con una expresión cron, en tu zona horaria."
     },
     "trigger_manual": {
       "title": "Manual",
@@ -548,6 +560,17 @@
         "dueDate": "Vencimiento"
       }
     },
+    "app_track_document": {
+      "title": "Track: escribir en un documento",
+      "desc": "Agrega o reemplaza el contenido de un documento de un proyecto o una iniciativa de Track. Si no tiene un documento con ese título, crea uno en Docs y lo suma. El contenido es Markdown.",
+      "fields": {
+        "entityType": "Escribir en",
+        "entityId": "Proyecto o iniciativa (ID)",
+        "title": "Título del documento",
+        "content": "Contenido (Markdown)",
+        "mode": "Si el documento existe"
+      }
+    },
     "logic_approval": {
       "title": "Aprobación",
       "desc": "Pausa la corrida y pide una aprobación por email (y por Slack, si elegís una credencial). Sigue por Aprobado o Rechazado.",
@@ -614,6 +637,21 @@
       "fields": {
         "text": "Nota"
       }
+    },
+    "app_crew_task": {
+      "title": "Crew: empezar una tarea",
+      "desc": "Pone a un agente de código a trabajar en uno de tus repos, en su propia VM y su propia rama, como si crearas la tarea en Crew. Con el disparador Programado corre cuando vos digas (por ejemplo, todos los días a las 9). Corre como quien editó este flow por última vez, con sus repos y sus topes.",
+      "fields": {
+        "repo": "Repo",
+        "prompt": "Qué tiene que hacer el agente",
+        "title": "Título de la tarea (opcional)",
+        "agent": "Agente",
+        "claudeModel": "Modelo",
+        "codexEffort": "Nivel de razonamiento",
+        "geminiModel": "Modelo",
+        "baseBranch": "Rama base (vacío: la rama por defecto)",
+        "githubIssue": "Número de issue de GitHub (opcional)"
+      }
     }
   },
   "fields": {
@@ -624,6 +662,7 @@
     "mode": "Repetir",
     "every": "Cada",
     "unit": "Unidad",
+    "days": "Días",
     "time": "Hora (HH:MM)",
     "timezone": "Zona horaria",
     "sample": "Datos de prueba (JSON)",
@@ -713,6 +752,9 @@
     "any": "Alguna condición",
     "interval": "Cada N minutos / horas",
     "daily": "Todos los días",
+    "everyday": "Todos los días",
+    "weekdays": "De lunes a viernes",
+    "weekends": "Sábado y domingo",
     "seconds": "segundos",
     "minutes": "minutos",
     "hours": "horas",
@@ -786,7 +828,21 @@
     "yellow": "Amarillo",
     "blue": "Azul",
     "green": "Verde",
-    "pink": "Rosa"
+    "pink": "Rosa",
+    "track_project": "Proyecto",
+    "track_initiative": "Iniciativa",
+    "doc_append": "Agregar al final",
+    "doc_replace": "Reemplazar el contenido",
+    "claude-code": "Claude Code",
+    "codex": "Codex",
+    "gemini": "Gemini CLI",
+    "agent_default": "El del agente",
+    "opus": "Opus",
+    "sonnet": "Sonnet",
+    "haiku": "Haiku",
+    "pro": "Pro",
+    "flash": "Flash",
+    "flash-lite": "Flash-Lite"
   },
   "handles": {
     "out": "Siguiente",
@@ -829,6 +885,15 @@
     "issue_created": "Track: issue creado",
     "issue_updated": "Track: issue actualizado",
     "issue_status_changed": "Track: issue cambió de estado",
+    "track_project_created": "Track: proyecto creado",
+    "track_project_updated": "Track: proyecto actualizado",
+    "track_project_status_changed": "Track: proyecto cambió de estado",
+    "track_cycle_created": "Track: ciclo creado",
+    "track_cycle_updated": "Track: ciclo actualizado",
+    "track_cycle_completed": "Track: ciclo completado",
+    "track_initiative_created": "Track: iniciativa creada",
+    "track_initiative_updated": "Track: iniciativa actualizada",
+    "track_initiative_status_changed": "Track: iniciativa cambió de estado",
     "conversation_created": "Chat: conversación iniciada",
     "message_received": "Chat: mensaje recibido",
     "page_created": "Docs: página creada",
@@ -943,14 +1008,17 @@
     "replay": "Replay",
     "replayHint": "Vuelve a correr desde el paso que falló. Los pasos anteriores reusan su salida.",
     "replayScheduled": "Replay automático a las {time}.",
-    "replayed": "Replay hecho. Se muestra la corrida nueva."
+    "replayed": "Replay hecho. Se muestra la corrida nueva.",
+    "dryRun": "En seco",
+    "dryRunHint": "Corrida en seco: las acciones marcadas \"Sin ejecutar\" muestran qué habrían hecho, con los datos ya completados. No se mandó ni se cambió nada."
   },
   "stepStatus": {
     "running": "Ejecutando",
     "success": "Listo",
     "failed": "Falló",
     "skipped": "Cortado por el filtro",
-    "waiting": "En espera"
+    "waiting": "En espera",
+    "dryRun": "Sin ejecutar"
   },
   "stepErrors": {
     "missing_credential": "Este paso no tiene credencial. Elegí una en el editor.",
@@ -989,7 +1057,22 @@
     "owner_changed": "Esta corrida usó el acceso de quien era dueño del flow en ese momento. Solo se puede volver a correr mientras esa persona sea la dueña.",
     "subflow_other_owner": "Correr flow solo llama a flows creados por la misma persona que este.",
     "ai_disabled": "La IA no está configurada en este workspace, así que este paso de IA no puede correr.",
-    "quota_exceeded": "Se terminó la cuota de IA de este mes. El paso vuelve a correr cuando se renueve."
+    "quota_exceeded": "Se terminó la cuota de IA de este mes. El paso vuelve a correr cuando se renueve.",
+    "track_entity_not_found": "El proyecto o la iniciativa no existe o quien creó el flow no lo puede ver. Usá una variable como '{{trigger.project.id}}'.",
+    "crew_no_access": "Quien editó este flow por última vez no puede usar Crew en este workspace.",
+    "crew_repo_not_connected": "Ese repo no está elegido en las cuentas de GitHub de quien editó este flow por última vez.",
+    "crew_repo_not_found": "Escribí el repo como dueño/nombre.",
+    "crew_runner_not_configured": "Crew todavía no está configurada: falta una clave del modelo.",
+    "crew_agent_not_available": "Ese agente no tiene clave del modelo en este workspace.",
+    "crew_model_not_available": "Ese modelo no va con el agente elegido.",
+    "crew_too_many_active": "Ya hay 6 tareas de Crew trabajando para esta persona. Probá de nuevo cuando termine una.",
+    "crew_spend_limit_reached": "Crew llegó al tope de gasto del mes.",
+    "crew_branch_not_found": "La rama base no existe en el repo.",
+    "crew_invalid_branch": "El nombre de la rama base no es válido.",
+    "crew_gh_issue_not_found": "Ese issue de GitHub no está en el repo o el token no lo ve.",
+    "crew_github_unauthorized": "GitHub rechazó el token. Volvé a conectar la cuenta en Fleet.",
+    "crew_rate_limited": "Demasiadas tareas de Crew en la última hora. Probá más tarde.",
+    "crew_failed": "Crew no pudo empezar la tarea ({code})."
   },
   "errors": {
     "not_flow_owner": "Solo quien creó este flow puede hacer esto: usa los datos capturados con su acceso.",
@@ -1473,5 +1556,61 @@
       "too_long": "Esta respuesta es muy larga."
     },
     "captcha": "No soy un robot"
+  },
+  "runChat": {
+    "open": "Abrir como chat",
+    "openRun": "Abrir la corrida de {flow} como chat",
+    "title": "Corrida de {flow}",
+    "close": "Cerrar",
+    "loading": "Cargando la corrida",
+    "loadError": "No se pudo cargar esta corrida.",
+    "retry": "Reintentar",
+    "live": "En vivo",
+    "dryRun": "En seco",
+    "start": "Empezó la corrida",
+    "startBy": "{who} empezó la corrida",
+    "flow": "Flow",
+    "agent": "Agente",
+    "you": "Vos",
+    "working": "Trabajando",
+    "tools": "Usó {tools}",
+    "noReply": "Sin respuesta",
+    "input": "Entrada",
+    "output": "Salida",
+    "approval": {
+      "pending": "Esperando aprobación",
+      "approved": "Aprobado",
+      "rejected": "Rechazado",
+      "expired": "La aprobación venció",
+      "closed": "La aprobación se cerró",
+      "sentTo": "Enviada a {count, plural, one {# persona} other {# personas}}",
+      "comment": "Comentario: {comment}"
+    },
+    "endSuccess": "La corrida terminó",
+    "endFailed": "La corrida falló",
+    "hidden": "Solo quien empezó esta corrida ve lo que hizo. Acá se ve cada paso y su estado.",
+    "placeholderAgent": "Escribile a {agent}",
+    "placeholder": "Preguntá sobre esta corrida",
+    "send": "Enviar",
+    "modeAgent": "Responde {agent}, con sus herramientas y su memoria.",
+    "modeAssistant": "Responde la IA de Flow y solo usa lo que hizo esta corrida.",
+    "blocked": {
+      "data_hidden": "Solo quien empezó esta corrida le puede escribir a su agente.",
+      "not_allowed": "Solo quien puede correr este flow le puede escribir a su agente.",
+      "running": "Vas a poder escribir cuando la corrida termine o espere una aprobación.",
+      "held": "Esta corrida está retenida. Liberala en Flow para que corra."
+    },
+    "errors": {
+      "rate_limited": "Demasiados mensajes. Probá de nuevo en un rato.",
+      "ai_disabled": "La IA está apagada en este workspace.",
+      "forbidden": "No podés escribirle a esta corrida.",
+      "run_busy": "La corrida sigue andando. Escribí cuando termine.",
+      "generic": "No se pudo enviar el mensaje. Probá de nuevo."
+    },
+    "issueRuns": {
+      "title": "Corridas de flows",
+      "hidden": "La empezó otra persona",
+      "more": "Ver {count} más"
+    }
   }
 }

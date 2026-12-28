@@ -1,8 +1,8 @@
 name: CI
 
 # Un pull request corre solo lo que su cambio pide (job "changes", scripts/e2e-select.mjs): los e2e de las
-# áreas que toca, en 1 a 3 partes, y sin e2e-real, cuarentena ni Docker salvo que toque lo suyo.
-# Cada push a main y la corrida de cada noche corren todo: las 6 partes, e2e-real, cuarentena y Docker.
+# áreas que toca, en 1 a 6 partes según sus minutos, y sin e2e-real, cuarentena ni Docker salvo que toque lo suyo.
+# Cada push a main y la corrida de cada noche corren todo: las 9 partes, e2e-real, cuarentena y Docker.
 on:
   pull_request:
   push:
@@ -42,8 +42,21 @@ jobs:
       - run: npm run typecheck
         env:
           # tsc pasa el heap por defecto de Node con el tamaño actual del proyecto (el runner tiene 16 GB).
-          NODE_OPTIONS: --max-old-space-size=6144
+          # Con 6 GB ya se quedaba sin memoria en algunos PRs (exit 134), así que usa lo mismo que el build.
+          NODE_OPTIONS: --max-old-space-size=10240
       - run: npm run lint
+      # El catálogo del MCP (lib/mcp/*.generated.ts) va commiteado: si una ruta de la API cambió y no se regeneró,
+      # falla acá con qué correr (docs/mcp.md).
+      - name: MCP catalog is up to date
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          node scripts/mcp-catalog.mjs > /dev/null
+          if [ -n "$(git status --porcelain -- lib/mcp)" ]; then
+            git status --short -- lib/mcp
+            echo "::error::The MCP catalog is out of date. Run 'NODE_OPTIONS=--max-old-space-size=6144 node scripts/mcp-catalog.mjs' and commit lib/mcp/*.generated.ts and lib/mcp/routes/."
+            exit 1
+          fi
       # ffmpeg: Rec arma el MP4 de descarga con él (lib/rec-mp4.ts); los tests lo verifican con ffprobe.
       - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: npm test
@@ -99,6 +112,9 @@ jobs:
           NEXTAUTH_SECRET: ci-build-secret
           # El build de producción pasa los ~3,5 GB del heap por defecto (el runner tiene 16 GB).
           NODE_OPTIONS: --max-old-space-size=10240
+          # Sin typecheck ni lint dentro del build: los corre el job check, y repetirlos sumaba memoria hasta
+          # que el runner mataba el build (next.config.mjs, buildChecksConfig).
+          NEXT_SKIP_BUILD_CHECKS: '1'
       # En un tar: .next es una carpeta oculta y lleva symlinks, que el artifact no conserva sueltos.
       - run: tar -cf next-build.tar --exclude=.next/cache .next
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -112,11 +128,13 @@ jobs:
     needs: [build, changes]
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 75: la suite completa son ~46 min de tests por parte más ~8 de preparación; con 60 una parte
+    # desbalanceada (specs nuevos sin tiempo en timings.json) quedaba cortada y el PR no mergeaba.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        # [1] para una selección chica, hasta [1, 2, 3, 4, 5, 6] para la suite completa.
+        # [1] para una selección chica, hasta [1, 2, 3, 4, 5, 6, 7, 8, 9] para la suite completa.
         shard: ${{ fromJSON(needs.changes.outputs.shards || '[1]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -129,7 +147,7 @@ jobs:
         with:
           name: next-build
       - run: tar -xf next-build.tar && rm next-build.tar
-      - run: npx playwright install --with-deps chromium
+      - uses: ./.github/actions/playwright-chromium
       # ffmpeg: Rec arma el MP4 de descarga con él (lib/rec-mp4.ts); los tests lo verifican con ffprobe.
       - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       # Un worker por shard: los tests comparten el workspace demo de la base de cada corrida.
@@ -160,6 +178,15 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+      # Verde con un flaky (falló y pasó al reintento): el trace del intento que falló, para ver la causa.
+      # test-results/ solo tiene los intentos fallidos (trace: retain-on-failure): sin flakies, no sube nada.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ success() }}
+        with:
+          name: e2e-flaky-traces-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Sesiones reales: sin DEMO_MODE, cada rol entra con su código por email.
   # En un PR, solo si toca sus specs o el código de sesión; en main y de noche, siempre.
@@ -179,7 +206,7 @@ jobs:
         with:
           name: next-build
       - run: tar -xf next-build.tar && rm next-build.tar
-      - run: npx playwright install --with-deps chromium
+      - uses: ./.github/actions/playwright-chromium
       - run: npm run test:e2e:real
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !success() }}
@@ -195,12 +222,14 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
-    # npm ci sin caché, el build de Next (10 a 14 min en el job build) y la imagen: 20 quedaba justo.
-    timeout-minutes: 30
+    # npm ci sin caché, el build de Next (13 a 19 min en el job build, y en Docker con typecheck y lint adentro)
+    # y la imagen: tarda 17 a 21 min y en main llegó a los 30 y se cortó (26/12). 20 y 30 quedaban justos.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build self-host image
-        run: docker build -t zerosoft:ci .
+        # Sin typecheck ni lint dentro de la imagen: los corre el job check (Dockerfile, NEXT_SKIP_BUILD_CHECKS).
+        run: docker build --build-arg NEXT_SKIP_BUILD_CHECKS=1 -t zerosoft:ci .
       - name: Smoke test
         run: |
           docker run -d --name zs -p 3000:3000 \
@@ -229,7 +258,7 @@ jobs:
         with:
           name: next-build
       - run: tar -xf next-build.tar && rm next-build.tar
-      - run: npx playwright install --with-deps chromium
+      - uses: ./.github/actions/playwright-chromium
       - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: npx playwright test --pass-with-no-tests
         env:

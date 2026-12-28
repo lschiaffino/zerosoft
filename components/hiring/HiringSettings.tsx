@@ -210,7 +210,7 @@ export default function HiringSettings({ initial, defaultRejectReasons, canAdmin
             <div className="ui-fields-2">
               <label className="ui-field">
                 <span className="label">{t('settings.handle')}</span>
-                <input className="input" required pattern="[a-z0-9][a-z0-9-]{1,39}" maxLength={40} value={s.handle} onChange={(e) => setS({ ...s, handle: e.target.value.toLowerCase() })} />
+                <input className="input" data-testid="hiring-handle" required pattern="[a-z0-9][a-z0-9\-]{1,39}" maxLength={40} value={s.handle} onChange={(e) => setS({ ...s, handle: e.target.value.toLowerCase() })} />
               </label>
               <label className="ui-field">
                 <span className="label">{t('settings.company')}</span>

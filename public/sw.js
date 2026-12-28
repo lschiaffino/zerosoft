@@ -40,6 +40,9 @@
  *   API de OPT_IN_PREFIXES: si falla la red se encolan igual que las del CRM,
  *   con su clave de idempotencia, la versión sobre la que se editó (x-zs-base)
  *   y un nombre para la lista de pendientes (x-zs-label).
+ * - Track entero (Ajustes › Sin conexión, lib/track-offline-client.ts): la
+ *   página manda lotes de vistas con zs-warm y un `id`; al terminar cada lote
+ *   se avisa {type:'zs-warm-done', id, saved, total, reason}.
  *
  * Cola (replayQueue, igual que lib/offline-queue.ts):
  * - En orden; solo lo de la persona de la sesión (owner) y su workspace.
@@ -543,7 +546,35 @@ function offlineResponse(locale, kind, appName, prefs) {
   return new Response(offlineHtml(locale, kind, appName, prefs), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 
-self.addEventListener('install', () => {
+/*
+ * Rutas que no pasan por el worker (Static Routing API, Chromium): los PATCH de
+ * Notes no se encolan acá, y uno que sale con keepalive al cerrar la página
+ * (lib/notes-unload-save.ts) se perdía si el navegador primero se lo pasaba al
+ * worker: la pestaña ya no existía cuando el worker lo devolvía a la red.
+ * Lo mismo con Inbox: el borrador de un hilo (PATCH /api/inbox/threads/<id>)
+ * se guarda con keepalive al irse, también el correo que esperaba para salir
+ * con Deshacer envío (lib/undo-send.ts), y los adjuntos sin mandar se borran
+ * igual (DELETE /api/inbox/upload). Ninguno se encola acá.
+ */
+function addNetworkRoutes(event) {
+  if (typeof event.addRoutes !== 'function' || typeof URLPattern !== 'function') return;
+  try {
+    event.waitUntil(
+      Promise.resolve(
+        event.addRoutes([
+          { condition: { urlPattern: new URLPattern({ pathname: '/api/notes/*' }), requestMethod: 'PATCH' }, source: 'network' },
+          { condition: { urlPattern: new URLPattern({ pathname: '/api/inbox/threads/*' }), requestMethod: 'PATCH' }, source: 'network' },
+          { condition: { urlPattern: new URLPattern({ pathname: '/api/inbox/upload' }), requestMethod: 'DELETE' }, source: 'network' },
+        ]),
+      ).catch(() => undefined),
+    );
+  } catch {
+    /* navegador sin esta condición: el worker deja pasar el pedido como antes */
+  }
+}
+
+self.addEventListener('install', (event) => {
+  addNetworkRoutes(event);
   self.skipWaiting();
 });
 
@@ -975,9 +1006,12 @@ self.addEventListener('fetch', (event) => {
     // (?_rsc=) no se cachean: si fallan, Next hace una navegación completa.
     // Archivos (videos, PDFs) y pedidos con Range quedan afuera: una respuesta
     // parcial (206) no se puede guardar en la caché y el video no cargaba.
+    // Los exports (/api/crm/export y los de tickets y reuniones, .../export)
+    // tampoco: son descargas con datos de toda una vista, no lecturas para offline.
     if (
       url.pathname.startsWith('/api/crm/') &&
       !/^\/api\/crm\/(export|voice|extension)(\/|$)/.test(url.pathname) &&
+      !/\/export$/.test(url.pathname) &&
       !/\/file$/.test(url.pathname) &&
       !request.headers.has('range')
     ) {
@@ -1088,11 +1122,16 @@ self.addEventListener('message', (event) => {
       (async () => {
         // La página manda quién es junto con lo que hay que guardar.
         if ('user' in data) await setUser(data.user, data.who);
+        // Con `id` (Track entero, lib/track-offline.ts) se avisa al terminar cuántas vistas quedaron guardadas.
+        let saved = 0;
+        const done = (reason) =>
+          data.id ? broadcast({ type: 'zs-warm-done', id: String(data.id), saved, total: Math.min(data.urls.length, 200), reason: reason || null }) : undefined;
         const prefs = await getPrefs();
-        if (!prefs.enabled) return;
+        if (!prefs.enabled) return done('disabled');
         const statics = await caches.open(STATIC);
         const pages = await pagesCache();
         const meta = await getMeta();
+        if (data.id && (!pages || !meta)) return done('no-user');
         for (const raw of data.urls.slice(0, 200)) {
           try {
             const u = new URL(raw, self.location.origin);
@@ -1122,7 +1161,10 @@ self.addEventListener('message', (event) => {
                     if (sr.ok) await store(statics, STATIC, su, sr, 'static');
                   }
                 }
-                if (complete) await store(pages, `${PAGES}-${encodeURIComponent(meta.id)}`, u.href, res, offlineAppOf(u.pathname));
+                if (complete) {
+                  await store(pages, `${PAGES}-${encodeURIComponent(meta.id)}`, u.href, res, offlineAppOf(u.pathname));
+                  saved += 1;
+                }
               }
             }
           } catch {
@@ -1130,6 +1172,7 @@ self.addEventListener('message', (event) => {
           }
         }
         await trim();
+        await done(null);
       })(),
     );
   }
@@ -1151,7 +1194,23 @@ self.addEventListener('push', (event) => {
         list = [];
       }
       if (list.length === 0) {
-        // El navegador exige mostrar algo por cada push.
+        // Varios mensajes juntos: cada pedido reclama hasta 5 avisos, así que el primer push ya mostró los de los
+        // siguientes. En vez de un "Lines" en blanco, se vuelve a mostrar el último a la vista en su lugar (mismo
+        // tag, sin sonar): cuenta como aviso para el navegador (Safari quita el permiso si un push no muestra nada).
+        const visible = await self.registration.getNotifications().catch(() => []);
+        const last = visible[visible.length - 1];
+        if (last && last.tag) {
+          await self.registration.showNotification(last.title, {
+            body: last.body,
+            tag: last.tag,
+            data: last.data,
+            icon: GROUPS_ICON,
+            badge: GROUPS_ICON,
+            silent: true,
+          });
+          return;
+        }
+        // Si no hay ninguno a la vista, el navegador exige mostrar algo por cada push.
         await self.registration.showNotification('Lines', { body: '', tag: 'groups', data: { url: GROUPS_INBOX }, icon: GROUPS_ICON });
         return;
       }

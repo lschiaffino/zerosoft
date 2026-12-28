@@ -8,8 +8,8 @@
  * - Bajó: sale de la cola.
  * - WhatsApp ya no lo tiene: sale de la cola (la pantalla lo dice y deja
  *   volver a pedirlo a mano).
- * - La línea está desvinculada: se espera sin gastar intentos, hasta dos
- *   semanas (al volver a vincular, se baja).
+ * - La línea está desvinculada: se espera sin gastar intentos ni escribir,
+ *   hasta dos semanas (al volver a vincular, se baja).
  * - Pasajero: se reintenta a 1 min, 5 min, 30 min, 2 h, 6 h y 24 h.
  */
 import { getDb } from './db';
@@ -107,6 +107,18 @@ export async function runMediaJobs(
   const out: Record<MediaJobResult, number> = { done: 0, gone: 0, offline: 0, pending: 0 };
   const limit = Math.max(1, Math.min(50, opts.limit ?? 8));
   const nowIso = new Date(now).toISOString();
+  // Una línea que la base ya sabe desvinculada no se intenta ni se reprograma: sus trabajos quedan como están, sin
+  // escribir nada, hasta que vuelve a vincularse (entonces ya están vencidos y bajan). Antes cada 30 minutos se
+  // reescribía el next_at de todos sus pendientes.
+  const knownOffline = `(app = 'inbox' AND EXISTS (SELECT 1 FROM inbox_accounts a WHERE a.id = wa_media_jobs.scope_id AND a.status <> 'connected'))
+    OR (app = 'lines' AND EXISTS (SELECT 1 FROM groups_numbers n WHERE n.id = wa_media_jobs.scope_id AND n.status <> 'connected'))`;
+  // Lo de esas líneas que pasó OFFLINE_MAX_AGE_MS se descarta (una vez cada media hora: es una lectura de la cola).
+  if (Math.floor(now / 60_000) % 30 === 0) {
+    await db
+      .prepare(`DELETE FROM wa_media_jobs WHERE created_at < ? AND (${knownOffline})`)
+      .run(new Date(now - OFFLINE_MAX_AGE_MS).toISOString())
+      .catch(() => null);
+  }
   const due = (await db
     .prepare(
       `SELECT app, message_id, scope_id, attempts, created_at FROM (
@@ -114,6 +126,7 @@ export async function runMediaJobs(
                 ROW_NUMBER() OVER (PARTITION BY app, scope_id ORDER BY next_at) AS rn
          FROM wa_media_jobs
          WHERE next_at <= ? AND (claimed_until IS NULL OR claimed_until < ?) ${opts.scopeId ? 'AND scope_id = ?' : ''}
+           AND NOT (${knownOffline})
        ) WHERE rn <= ? ORDER BY next_at LIMIT ?`,
     )
     .all(...(opts.scopeId ? [nowIso, nowIso, opts.scopeId, PER_SCOPE, limit * 4] : [nowIso, nowIso, PER_SCOPE, limit * 4]))) as unknown as JobRow[];

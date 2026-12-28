@@ -115,8 +115,8 @@ for (const [name, viewport] of [
       await noteCard.getByTestId('timeline-item-menu').click();
       await page.getByRole('menuitem', { name: 'Pin', exact: true }).click();
       await expect(noteCard.getByTestId('timeline-item-pinned')).toBeVisible();
-      await expect(panel(page).locator('.atl-group').first()).toHaveAttribute('data-group', 'pinned');
-      await expect(panel(page).locator('.atl-group').first().getByTestId('crm-timeline-item')).toContainText(s.note);
+      await expect(panel(page).getByTestId('timeline-group-title').first()).toHaveAttribute('data-group', 'pinned');
+      await expect(items(page).first()).toContainText(s.note);
       // La llamada es de un contacto: desde la empresa no se fija.
       await callCard.getByTestId('timeline-item-menu').click();
       await expect(page.getByRole('menuitem', { name: 'Pin', exact: true })).toHaveCount(0);
@@ -225,4 +225,52 @@ test('privacidad: un miembro sin la línea no ve el chat vinculado ni el texto d
   } finally {
     await ctx.close();
   }
+});
+
+test('emails: la pestaña cuenta todo el historial y Cargar más trae los threads siguientes', async ({ page, request }) => {
+  test.setTimeout(150_000);
+  const tag = uid();
+  const contact = await json<{ id: string }>(
+    request.post('/api/crm/contacts', { data: { firstName: 'Mila', lastName: `Mail ${tag}`, email: `mail-${tag}@timeline-e2e.io` } }),
+  );
+  // 55 threads de un mensaje: la ficha trae 50 y Cargar más el resto.
+  const threads = 55;
+  const db = e2eDb();
+  try {
+    const ws = String((await db.execute({ sql: 'SELECT user_id FROM crm_contacts WHERE id = ?', args: [contact.id] })).rows[0]?.user_id ?? '');
+    expect(ws).toBeTruthy();
+    const stmts: Array<{ sql: string; args: string[] }> = [];
+    for (let i = 0; i < threads; i++) {
+      const id = `tl-mail-${tag}-${i}`;
+      stmts.push({
+        sql: `INSERT INTO crm_emails (id, user_id, contact_id, gmail_id, thread_id, direction, subject, snippet, sent_at)
+              VALUES (?, ?, ?, ?, ?, 'in', ?, 'Hello', datetime('now', ?))`,
+        args: [id, ws, contact.id, `g-${id}`, `t-${tag}-${i}`, `Thread ${i} ${tag}`, `-${i + 1} hours`],
+      });
+      stmts.push({ sql: 'INSERT INTO crm_email_contacts (email_id, contact_id, user_id) VALUES (?, ?, ?)', args: [id, contact.id, ws] });
+    }
+    await db.batch(stmts, 'write');
+  } finally {
+    db.close();
+  }
+  for (const viewport of [DESKTOP, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/en/app/crm/contacts/${contact.id}?tab=activity`, { waitUntil: 'networkidle' });
+    const emailTab = panel(page).getByTestId('timeline-tab-email');
+    await expect(emailTab).toContainText(String(threads));
+    await emailTab.click();
+    const mails = items(page).and(page.locator('[data-type="email"]'));
+    await expect(mails).toHaveCount(50);
+    await panel(page).getByTestId('timeline-load-more').click();
+    await expect(mails).toHaveCount(threads);
+    await expect(panel(page).getByTestId('timeline-load-more')).toHaveCount(0);
+    await expect(emailTab).toContainText(String(threads));
+    await noSideScroll(page);
+  }
+  // La búsqueda encuentra también lo que no estaba cargado (el thread más viejo, fuera de la primera página).
+  await page.goto(`/en/app/crm/contacts/${contact.id}?tab=activity`, { waitUntil: 'networkidle' });
+  await expect(panel(page).getByTestId('timeline-load-more')).toBeVisible();
+  await panel(page).getByTestId('timeline-search').fill(`Thread ${threads - 1} ${tag}`);
+  await expect(items(page)).toHaveCount(1);
+  await expect(panel(page).getByTestId('timeline-load-more')).toHaveCount(0);
 });

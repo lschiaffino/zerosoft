@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { composeErrorKey } from '@/lib/ai-compose';
-import type { ChatInsights, ChatProposal, InsightRange, ProposalKind } from '@/lib/wa-insights';
+import type { ChatInsights, ChatProposal, InsightRange } from '@/lib/wa-insights';
 import ChatAiAsk, { type AskResult } from './ChatAiAsk';
-import ChatAiProposals, { type CreateResult } from './ChatAiProposals';
+import ChatAiProposals, { type CreateResult, type ProposalTarget } from './ChatAiProposals';
 import { requestComposeInsert } from '@/components/ai/compose-insert';
 import { Sparkle } from './icons';
 
-type AiState = 'ready' | 'off' | 'not_configured';
+/** `blocked`: un admin le apagó la IA de Lines a quien mira (Lines › Ajustes › Acceso). */
+type AiState = 'ready' | 'off' | 'not_configured' | 'blocked';
 type RangeKey = 'unread' | '1' | '7' | '30';
 type Result = { key: RangeKey; insights: ChatInsights; canCreate: boolean; seq: number };
 let resultSeq = 0;
@@ -55,6 +56,7 @@ export default function ChatAiTab({
   kinds,
   where,
   createProposal,
+  chatHref,
 }: {
   chatKey: string;
   stateUrl: string;
@@ -62,8 +64,10 @@ export default function ChatAiTab({
   run: (range: InsightRange) => Promise<{ ok: true; insights: ChatInsights; canCreate?: boolean } | { ok: false; code: string }>;
   /** Preguntarle a la IA sobre el chat. */
   askChat: (question: string) => Promise<AskResult>;
-  /** Qué se puede crear de un seguimiento propuesto (tarea, y ticket en Lines). */
-  kinds: readonly ProposalKind[];
+  /** Qué se puede crear de un seguimiento propuesto (tarea, ticket en Lines, issue de Track). */
+  kinds: readonly ProposalTarget[];
+  /** El link al chat que lleva un issue de Track creado desde acá. */
+  chatHref: string;
   /** Dónde van los seguimientos que se crean (una línea de ayuda). */
   where: string;
   /** Crea un seguimiento que la persona aprobó (nada se crea sin esto). */
@@ -119,6 +123,7 @@ export default function ChatAiTab({
     }
     if (res.code === 'ai_disabled') setAi('off');
     else if (res.code === 'ai_not_configured') setAi('not_configured');
+    else if (res.code === 'ai_blocked') setAi('blocked');
     else setError(res.code);
   }, [chatKey, range, run, unread, unreadFrom]);
 
@@ -130,7 +135,7 @@ export default function ChatAiTab({
   ];
   const rangeName = (key: RangeKey) => t(`rangeNames.${key === 'unread' ? 'unread' : key === '1' ? 'day' : key === '7' ? 'week' : 'month'}`);
   const insights = result?.insights ?? null;
-  const off = ai === 'off' || ai === 'not_configured';
+  const off = ai === 'off' || ai === 'not_configured' || ai === 'blocked';
 
   return (
     <div className="wa-ai" data-testid="details-ai" data-chat={chatKey}>
@@ -141,7 +146,7 @@ export default function ChatAiTab({
         </h3>
         {off ? (
           <p className="ui-help wa-ai-off" role="note" data-testid="details-ai-off">
-            {ai === 'off' ? te('off') : te('notConfigured')}
+            {ai === 'off' ? te('off') : ai === 'blocked' ? te('blocked') : te('notConfigured')}
           </p>
         ) : (
           <>
@@ -292,6 +297,7 @@ export default function ChatAiTab({
             canCreate={result!.canCreate}
             where={where}
             create={createProposal}
+            chatHref={chatHref}
             sectionClass={sectionClass}
             titleClass={titleClass}
           />
@@ -299,7 +305,7 @@ export default function ChatAiTab({
       )}
 
       {ai === 'ready' && (
-        <ChatAiAsk chatKey={chatKey} ask={askChat} onAiOff={(code) => setAi(code === 'ai_disabled' ? 'off' : 'not_configured')} sectionClass={sectionClass} titleClass={titleClass} />
+        <ChatAiAsk chatKey={chatKey} ask={askChat} onAiOff={(code) => setAi(code === 'ai_disabled' ? 'off' : code === 'ai_blocked' ? 'blocked' : 'not_configured')} sectionClass={sectionClass} titleClass={titleClass} />
       )}
     </div>
   );

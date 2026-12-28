@@ -251,15 +251,71 @@
     linear-gradient(to left, color-mix(in srgb, var(--ink) 9%, transparent), color-mix(in srgb, var(--ink) 3%, transparent) 45%, transparent) right / 28px 100% no-repeat scroll;
 }
 
-/* Pestañas que no entran: sombra en el borde donde sigue la lista (como .table-wrap). Si entran, no se ve nada.
-   La tapa es del color del fondo de la página; un aspecto con fondo que no es liso (Líquido) la apaga
-   con los tokens --tabs-edge-cover y --tabs-edge-shade (styles/looks.css). */
-.ui-tabs {
-  background:
-    linear-gradient(to right, var(--tabs-edge-cover, var(--bg)) 60%, transparent) left / 40px 100% no-repeat local,
-    linear-gradient(to left, var(--tabs-edge-cover, var(--bg)) 60%, transparent) right / 40px 100% no-repeat local,
-    linear-gradient(to right, var(--tabs-edge-shade, color-mix(in srgb, var(--ink) 9%, transparent)), var(--tabs-edge-shade-soft, color-mix(in srgb, var(--ink) 3%, transparent)) 45%, transparent) left / 28px 100% no-repeat scroll,
-    linear-gradient(to left, var(--tabs-edge-shade, color-mix(in srgb, var(--ink) 9%, transparent)), var(--tabs-edge-shade-soft, color-mix(in srgb, var(--ink) 3%, transparent)) 45%, transparent) right / 28px 100% no-repeat scroll;
+/* Filas de pestañas que no entran (.ui-tabs, y la nav de ajustes que en el teléfono pasa a fila): el borde
+   del lado donde hay más pestañas se esfuma, así una pestaña cortada se lee como "hay más" y no como texto
+   roto. Si la fila entra, no se esfuma nada.
+   La fila sabe de qué lado hay más con dos animaciones atadas a su propio scroll: --tabs-more-left y
+   --tabs-more-right pasan de 0 a 1 en los primeros (o últimos) 16px de scroll y esfuman cada borde (32px).
+   Si la fila no scrollea, la línea de tiempo queda inactiva y las dos valen 0. Es una máscara: el contenido
+   se funde con lo que haya detrás (fondo liso, degradé de Líquido, panel), en los cinco aspectos, claro y
+   oscuro. lib/tab-row.ts corre la fila para que la activa quede entera y la enfocada fuera del borde. */
+@property --tabs-more-left { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --tabs-more-right { syntax: '<number>'; inherits: false; initial-value: 0; }
+@keyframes tabs-more-left { from { --tabs-more-left: 0; } to { --tabs-more-left: 1; } }
+@keyframes tabs-more-right { from { --tabs-more-right: 1; } to { --tabs-more-right: 0; } }
+@supports (animation-timeline: scroll()) {
+  .ui-tabs {
+    -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / calc(1 - var(--tabs-more-left))), #000 32px, #000 calc(100% - 32px), rgb(0 0 0 / calc(1 - var(--tabs-more-right))));
+    mask-image: linear-gradient(to right, rgb(0 0 0 / calc(1 - var(--tabs-more-left))), #000 32px, #000 calc(100% - 32px), rgb(0 0 0 / calc(1 - var(--tabs-more-right))));
+    animation-name: tabs-more-left, tabs-more-right;
+    /* auto: toda la línea de tiempo del scroll. 1ms antes, por si un navegador no lo entiende (dura lo mismo). */
+    animation-duration: 1ms;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 16px, calc(100% - 16px) 100%;
+  }
+  @media (max-width: 900px) {
+    .ui-settings-nav {
+      -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / calc(1 - var(--tabs-more-left))), #000 32px, #000 calc(100% - 32px), rgb(0 0 0 / calc(1 - var(--tabs-more-right))));
+      mask-image: linear-gradient(to right, rgb(0 0 0 / calc(1 - var(--tabs-more-left))), #000 32px, #000 calc(100% - 32px), rgb(0 0 0 / calc(1 - var(--tabs-more-right))));
+      animation-name: tabs-more-left, tabs-more-right;
+      animation-duration: 1ms;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(self inline);
+      animation-range: 0 16px, calc(100% - 16px) 100%;
+    }
+  }
+}
+/* Sin animaciones atadas al scroll (Firefox): .ui-tabs lleva una sombra en cada borde y una tapa del color de
+   la página que la tapa cuando la punta del contenido llega al borde (capas "local"); Líquido, con fondo en
+   degradé, la apaga (styles/looks.css). Las filas que marcan de qué lado hay más (SettingsTabs, Inbox:
+   data-more-left/right) se esfuman con una máscara fija. */
+@supports not (animation-timeline: scroll()) {
+  .ui-tabs {
+    background:
+      linear-gradient(to right, var(--tabs-edge-cover, var(--bg)) 60%, transparent) left / 40px 100% no-repeat local,
+      linear-gradient(to left, var(--tabs-edge-cover, var(--bg)) 60%, transparent) right / 40px 100% no-repeat local,
+      linear-gradient(to right, var(--tabs-edge-shade, color-mix(in srgb, var(--ink) 9%, transparent)), var(--tabs-edge-shade-soft, color-mix(in srgb, var(--ink) 3%, transparent)) 45%, transparent) left / 28px 100% no-repeat scroll,
+      linear-gradient(to left, var(--tabs-edge-shade, color-mix(in srgb, var(--ink) 9%, transparent)), var(--tabs-edge-shade-soft, color-mix(in srgb, var(--ink) 3%, transparent)) 45%, transparent) right / 28px 100% no-repeat scroll;
+  }
+  @media (max-width: 900px) {
+    .ui-settings-nav[data-more-right] {
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    }
+    .ui-settings-nav[data-more-left] {
+      -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+      mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+    }
+    .ui-settings-nav[data-more-left][data-more-right] {
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+      mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+    }
+  }
 }
 
 /* Botón de archivo de los importadores (CRM, Track, Notion). */
@@ -761,7 +817,8 @@ section.ui-section { padding-top: 0; padding-bottom: 0; }
   details > summary { min-height: 40px; padding-block: 10px; box-sizing: border-box; }
   /* El ID de Track (tablet) y el destino de cada link: objetivos de 40px. */
   .track-table-wrap.is-linear .track-col-id a { display: inline-flex; align-items: center; min-width: 40px; min-height: 40px; }
-  .lk-dest { display: inline-flex; align-items: center; min-height: 40px; }
+  /* Bloque y no inline-flex: el texto de un flex no se corta con "…" y un destino largo empujaba la página de costado. */
+  .lk-dest { display: block; min-height: 40px; line-height: 40px; }
 }
 .folder-rail-tip {
   position: fixed; z-index: var(--z-menu, 1000); transform: translateY(-50%); padding: 4px 8px; font-size: 0.75rem; font-weight: 500; white-space: nowrap;
@@ -769,6 +826,13 @@ section.ui-section { padding-top: 0; padding-bottom: 0; }
 }
 @keyframes folder-rail-tip-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .folder-rail-tip { animation: none; } }
+/* Ayuda corta al pasar el mouse o con foco (components/ui/useHoverTip.tsx): el mismo aspecto que el de FolderRail, con varias líneas. */
+.ui-tip {
+  position: fixed; z-index: var(--z-menu, 1000); padding: 6px 8px; font-size: 0.75rem; font-weight: 500; line-height: 1.4; white-space: normal; overflow-wrap: anywhere;
+  color: var(--bg); background: var(--ink); border-radius: 4px; pointer-events: none; animation: folder-rail-tip-in 0.1s ease-out;
+}
+.ui-tip[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .ui-tip { animation: none; } }
 
 /* HubSpot: ayuda para conseguir la clave y resumen de la clave conectada
    (components/hubspot/HubspotKeyHelp.tsx). Lo usan Lines › Integraciones y el

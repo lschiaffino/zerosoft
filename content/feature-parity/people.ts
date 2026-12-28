@@ -32,7 +32,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'BambooHR',
   alsoCompared: ['Workable (Hiring, app aparte)'],
-  lastReviewed: '2026-11-20',
+  lastReviewed: '2026-12-26',
   percentHidden: { note: loc(['This table lists everything BambooHR documents, feature by feature, including payroll, benefits, time tracking and global employment, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que BambooHR documenta, función por función, con nómina, beneficios, registro de horas y empleo global, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o BambooHR documenta, função por função, com folha, benefícios, registro de horas e emprego global, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'records', label: loc(['Employee records', 'Fichas de personas', 'Perfis de pessoas']) },
@@ -281,8 +281,16 @@ const parity: ProductParity = {
     row('rehire', 'records', ['Rehire', 'Recontratación', 'Recontratação'], 'partial', {
       detail: ['Rejoining the workspace reactivates the profile. Built; not yet walked end to end in a browser for each role', 'Volver al workspace reactiva la ficha. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Voltar ao workspace reativa o perfil. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
-    row('data-hygiene', 'records', ['Data hygiene widget', 'Widget de higiene de datos (beta)', 'Widget de qualidade dos dados'], 'missing'),
-    row('directory-timezones', 'org', ['Local time zones in the directory', 'Hora local en el directorio', 'Fuso horário local no diretório'], 'missing'),
+    row('data-hygiene', 'records', ['Data hygiene widget', 'Widget de higiene de datos (beta)', 'Widget de qualidade dos dados'], 'partial', {
+      detail: ['A data check in Reports counts active profiles missing manager, department, location, job title, start date, work email or time zone, and links to them. No home widget and no custom fields. Built; not yet walked end to end in a browser for each role', 'Un control de datos en Reportes cuenta las fichas activas sin manager, área, ubicación, puesto, fecha de ingreso, email laboral o zona horaria, y lleva a ellas. Sin widget en el inicio ni campos propios. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Uma verificação de dados em Relatórios conta os perfis ativos sem gestor, área, localização, cargo, data de admissão, email de trabalho ou fuso horário, e leva até eles. Sem widget no início nem campos personalizados. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
+    }),
+    row('directory-timezones', 'org', ['Local time zones in the directory', 'Hora local en el directorio', 'Fuso horário local no diretório'], 'have', {
+      detail: [
+        'Each person picks their time zone (or HR does); the directory and the profile show their local time with the UTC offset, updated every minute. It follows the location visibility setting. Not set from an office location automatically',
+        'Cada persona elige su zona horaria (o lo hace HR); el directorio y la ficha muestran su hora local con el desfase de UTC, actualizada cada minuto. Sigue la visibilidad de la ubicación. No sale sola de la ubicación de una oficina',
+        'Cada pessoa escolhe seu fuso horário (ou o RH escolhe); o diretório e o perfil mostram a hora local com a diferença de UTC, atualizada a cada minuto. Segue a visibilidade da localização. Não vem sozinho da localização de um escritório',
+      ],
+    }),
     row('directory-export', 'org', ['Directory export', 'Exportar directorio', 'Exportar diretório'], 'partial', {
       detail: ['Through a custom report CSV, for HR. Built; not yet walked end to end in a browser for each role', 'Con el CSV de un reporte a medida, para HR. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Pelo CSV de um relatório personalizado, para o RH. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
@@ -293,11 +301,11 @@ const parity: ProductParity = {
         'Uma folga aprovada aparece como "Fora até" (ou o meio período) na linha do diretório e no perfil, e o filtro "Fora hoje" mostra só quem está fora. O tipo de folga continua privado',
       ],
     }),
-    row('birthday-opt-out', 'org', ['Hide your own birthday', 'Ocultar el propio cumpleaños', 'Ocultar o próprio aniversário'], 'partial', {
+    row('birthday-opt-out', 'org', ['Hide your own birthday', 'Ocultar el propio cumpleaños', 'Ocultar o próprio aniversário'], 'have', {
       detail: [
-        'HR chooses who sees birthdays (everyone, managers or HR only) for the whole workspace, and the year is never shown. A person cannot hide only their own',
-        'HR elige quién ve los cumpleaños (todos, managers o solo HR) para todo el workspace, y el año nunca se muestra. Una persona no puede ocultar solo el suyo',
-        'O RH escolhe quem vê os aniversários (todos, gestores ou só o RH) para todo o workspace, e o ano nunca aparece. Uma pessoa não pode ocultar só o seu',
+        'Each person turns off "Share my birthday with the team" on their profile: it leaves the Coming up panel and their profile for coworkers. HR still sees the date of birth, with a note. On top of the workspace setting (everyone, managers or HR only); the year never shows',
+        'Cada persona apaga "Compartir mi cumpleaños con el equipo" en su ficha: sale del panel Lo que viene y de su ficha para el resto. HR sigue viendo la fecha de nacimiento, con un aviso. Se suma al ajuste del workspace (todos, managers o solo HR); el año nunca se muestra',
+        'Cada pessoa desliga "Compartilhar meu aniversário com a equipe" no perfil: ele sai do painel Em breve e do perfil para os outros. O RH continua vendo a data de nascimento, com um aviso. Soma-se ao ajuste do workspace (todos, gestores ou só o RH); o ano nunca aparece',
       ],
     }),
     row('pto-policy-scope', 'timeoff', ['Policies per segment or person', 'Políticas por segmento o persona', 'Políticas por segmento ou pessoa'], 'partial', {
@@ -347,7 +355,13 @@ const parity: ProductParity = {
         'O RH soma ou tira dias no perfil com data e nota; o histórico mostra quem fez, a pessoa e os gestores veem, e o RH pode excluir um errado',
       ],
     }),
-    row('accrual-calculator', 'timeoff', ['Future balance calculator', 'Calculadora de saldo futuro', 'Calculadora de saldo futuro'], 'missing'),
+    row('accrual-calculator', 'timeoff', ['Future balance calculator', 'Calculadora de saldo futuro', 'Calculadora de saldo futuro'], 'have', {
+      detail: [
+        'From Time off and from the profile: pick a date up to two years ahead and see each balance that day, with accruals, year-end carryover and approved time off that starts before it',
+        'Desde Licencias y desde la ficha: elegís una fecha hasta dos años adelante y ves cada saldo ese día, con lo devengado, el arrastre de fin de año y las licencias aprobadas que empiezan antes',
+        'De Folgas e do perfil: escolha uma data até dois anos à frente e veja cada saldo nesse dia, com o acumulado, o saldo transferido no fim do ano e as folgas aprovadas que começam antes',
+      ],
+    }),
     row('pto-mobile', 'timeoff', ['Time off in the mobile app', 'Tiempo libre en la app móvil', 'Ausências no app móvel'], 'missing'),
     row('pto-payroll-sync', 'timeoff', ['Time off sync to payroll', 'Sincronización de ausencias con payroll', 'Sincronização de ausências com a folha'], 'missing'),
     row('onboarding-custom-tasks', 'onboarding', ['Custom onboarding tasks', 'Tareas de onboarding propias', 'Tarefas de onboarding personalizadas'], 'partial', {
@@ -361,7 +375,13 @@ const parity: ProductParity = {
     row('ats-prefill', 'onboarding', ['Prefill from applicant tracking', 'Prellenado desde el ATS', 'Preenchimento a partir do ATS'], 'have', {
       detail: ['A hire in Hiring becomes a profile in onboarding with job, department and start date, if the workspace uses People. From a confidential job the title, department and location stay blank until HR fills them', 'Una contratación en Hiring queda como ficha en onboarding con puesto, área e inicio, si el workspace usa People. De un puesto confidencial, título, área y ubicación quedan vacíos hasta que HR los complete', 'Uma contratação no Hiring vira perfil em onboarding com cargo, departamento e início, se o workspace usa o People. De uma vaga confidencial, título, departamento e localização ficam vazios até o RH preencher'],
     }),
-    row('onboarding-reminders', 'onboarding', ['Onboarding reminders', 'Recordatorios de onboarding', 'Lembretes de onboarding'], 'missing'),
+    row('onboarding-reminders', 'onboarding', ['Onboarding reminders', 'Recordatorios de onboarding', 'Lembretes de onboarding'], 'have', {
+      detail: [
+        'Whoever has an open onboarding or offboarding task gets a reminder in the app and by email the day before it is due, on the due date and the day after, at 9:00 in their time zone, one per checklist. HR can also send one by hand from the checklist, once a day. The schedule is fixed, not set per task',
+        'Quien tiene una tarea abierta de ingreso o salida recibe un recordatorio en la app y por email el día antes del vencimiento, el día que vence y el día después, a las 9:00 de su zona horaria, uno por checklist. HR también puede mandarlo a mano desde la checklist, una vez por día. Los días son fijos, no se eligen por tarea',
+        'Quem tem uma tarefa aberta de integração ou desligamento recebe um lembrete no app e por email no dia anterior ao vencimento, no dia do vencimento e no dia seguinte, às 9:00 do seu fuso horário, um por checklist. O RH também pode enviar um manualmente pela checklist, uma vez por dia. Os dias são fixos, não se escolhem por tarefa',
+      ],
+    }),
     row('onboarding-progress', 'onboarding', ['Onboarding progress dashboard', 'Tablero de avance', 'Painel de progresso do onboarding'], 'partial', {
       detail: ['Progress per checklist, no dashboard. Built; not yet walked end to end in a browser for each role', 'Avance por checklist, sin tablero. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Progresso por checklist, sem painel. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
@@ -374,21 +394,39 @@ const parity: ProductParity = {
     row('file-sharing', 'documents', ['Share a file or make it private', 'Compartir o hacer privado un archivo', 'Compartilhar arquivo ou torná-lo privado'], 'partial', {
       detail: ['Share a document with the person or keep it HR only. Built; not yet walked end to end in a browser for each role', 'Compartir un documento con la persona o dejarlo solo para HR. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Compartilhar um documento com a pessoa ou deixar só para o RH. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
-    row('employee-document-upload', 'documents', ['Document upload by the employee', 'Subida de documentos por el empleado', 'Envio de documentos pelo colaborador'], 'missing'),
+    row('employee-document-upload', 'documents', ['Document upload by the employee', 'Subida de documentos por el empleado', 'Envio de documentos pelo colaborador'], 'have', {
+      detail: [
+        'Each person uploads to the Documents tab of their own profile (PDF, images or DOCX, up to 15 MB, 20 a day). Only they and HR can open it; HR gets a notification and sees who uploaded it. The person can delete what they uploaded. No separate uploads folder',
+        'Cada persona sube a la pestaña Documentos de su propia ficha (PDF, imágenes o DOCX, hasta 15 MB, 20 por día). Solo la persona y HR lo abren; HR recibe un aviso y ve quién lo subió. La persona puede borrar lo que subió. Sin carpeta aparte de subidas',
+        'Cada pessoa envia para a aba Documentos do próprio perfil (PDF, imagens ou DOCX, até 15 MB, 20 por dia). Só a pessoa e o RH abrem; o RH recebe um aviso e vê quem enviou. A pessoa pode excluir o que enviou. Sem pasta separada de envios',
+      ],
+    }),
     row('esign-templates', 'documents', ['Signature templates', 'Plantillas de firma', 'Modelos de assinatura'], 'missing'),
     row('esign-reminders', 'documents', ['Signature report and reminders', 'Reporte y recordatorios de firmas', 'Relatório e lembretes de assinatura'], 'missing'),
     row('document-status-report', 'documents', ['Onboarding document status report', 'Estado de documentos de ingreso', 'Relatório de status de documentos'], 'missing'),
     row('tax-documents', 'documents', ['Tax documents', 'Documentos impositivos', 'Documentos fiscais'], 'missing'),
-    row('review-self', 'performance', ['Self-assessment', 'Autoevaluación', 'Autoavaliação'], 'partial', {
-      detail: ['Self reviews in cycles. Built; not yet walked end to end in a browser for each role', 'Autoevaluaciones en ciclos. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Autoavaliações em ciclos. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
+    row('review-self', 'performance', ['Self-assessment', 'Autoevaluación', 'Autoavaliação'], 'have', {
+      detail: ['Self reviews in cycles, with text and 1 to 5 questions, a draft and a submit. Walked in the browser as the person, the manager and HR', 'Autoevaluaciones en ciclos, con preguntas de texto y de 1 a 5, borrador y envío. Recorrida en el navegador como la persona, el manager y HR', 'Autoavaliações em ciclos, com perguntas de texto e de 1 a 5, rascunho e envio. Percorrida no navegador como a pessoa, o gestor e o RH'],
     }),
-    row('review-manager', 'performance', ['Manager assessment', 'Evaluación del manager', 'Avaliação do gestor'], 'partial', {
-      detail: ['Manager reviews in cycles. Built; not yet walked end to end in a browser for each role', 'Evaluaciones del manager en ciclos. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Avaliações do gestor em ciclos. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
+    row('review-manager', 'performance', ['Manager assessment', 'Evaluación del manager', 'Avaliação do gestor'], 'have', {
+      detail: ['Manager reviews in cycles; the person reads it when the cycle closes. Walked in the browser as the person, the manager and HR', 'Evaluaciones del manager en ciclos; la persona la lee al cerrar el ciclo. Recorrida en el navegador como la persona, el manager y HR', 'Avaliações do gestor em ciclos; a pessoa lê quando o ciclo fecha. Percorrida no navegador como a pessoa, o gestor e o RH'],
     }),
     row('review-skip-level', 'performance', ['Skip-level review', 'Evaluación de skip-level', 'Avaliação skip-level'], 'missing'),
     row('review-segmentation', 'performance', ['Review segmentation', 'Segmentar revisiones', 'Segmentação de avaliações'], 'missing'),
-    row('review-reminders', 'performance', ['Review reminders', 'Recordatorios de revisión', 'Lembretes de avaliação'], 'missing'),
-    row('review-notifications', 'performance', ['Review completion alerts', 'Avisos de revisión completa', 'Alertas de avaliação concluída'], 'missing'),
+    row('review-reminders', 'performance', ['Review reminders', 'Recordatorios de revisión', 'Lembretes de avaliação'], 'have', {
+      detail: [
+        'In the app and by email to whoever has a review left, 7, 3 and 1 days before the due date and on the day, at 9 in the morning their time. HR also sends one by hand, once a day per cycle. BambooHR reminds 30, 10, 3 and 1 days before, at 7 in the morning company time',
+        'En la app y por email a quien tiene una evaluación sin escribir, 7, 3 y 1 días antes del vencimiento y ese día, a las 9 de la mañana de su hora. HR también manda uno a mano, una vez por día y por ciclo. BambooHR avisa 30, 10, 3 y 1 días antes, a las 7 de la mañana de la empresa',
+        'No app e por email para quem tem uma avaliação por escrever, 7, 3 e 1 dias antes do prazo e no dia, às 9 da manhã no seu horário. O RH também envia um manualmente, uma vez por dia e por ciclo. O BambooHR avisa 30, 10, 3 e 1 dias antes, às 7 da manhã no horário da empresa',
+      ],
+    }),
+    row('review-notifications', 'performance', ['Review completion alerts', 'Avisos de revisión completa', 'Alertas de avaliação concluída'], 'have', {
+      detail: [
+        'A submitted self review notifies the manager who reviews that person, in the app and by email. When the last review of a cycle is in, HR gets a notification. On closing, each person with a manager review is told they can read it (BambooHR tells them as soon as the manager submits; here the manager review stays hidden until the cycle closes)',
+        'Una autoevaluación enviada le avisa al manager que evalúa a esa persona, en la app y por email. Cuando entra la última evaluación del ciclo, HR recibe un aviso. Al cerrar, cada persona con evaluación del manager se entera de que ya la puede leer (BambooHR avisa apenas el manager la envía; acá la del manager queda oculta hasta cerrar el ciclo)',
+        'Uma autoavaliação enviada avisa o gestor que avalia essa pessoa, no app e por email. Quando entra a última avaliação do ciclo, o RH recebe um aviso. Ao encerrar, cada pessoa com avaliação do gestor fica sabendo que já pode lê-la (o BambooHR avisa assim que o gestor envia; aqui a do gestor fica oculta até encerrar o ciclo)',
+      ],
+    }),
     row('review-scheduling', 'performance', ['Review scheduling', 'Programar revisiones', 'Agendamento de avaliações'], 'missing'),
     row('goals-cascading', 'performance', ['Cascading goals', 'Objetivos en cascada', 'Metas em cascata'], 'missing'),
     row('goals-milestones', 'performance', ['Goal milestones and attachments', 'Hitos y adjuntos en objetivos', 'Marcos e anexos em metas'], 'missing'),
@@ -483,7 +521,9 @@ const parity: ProductParity = {
       detail: ['Two-step login exists across the app. Built; not yet walked end to end in a browser for each role', 'El login en dos pasos existe en toda la app. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'O login em duas etapas existe em todo o app. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
     row('passkeys', 'security', ['Passkeys', 'Passkeys', 'Passkeys'], 'missing'),
-    row('sso-saml', 'security', ['SSO with SAML', 'SSO con SAML', 'SSO com SAML'], 'missing'),
+    row('sso-saml', 'security', ['SSO with SAML', 'SSO con SAML', 'SSO com SAML'], 'partial', {
+      detail: ['SAML 2.0 SSO for the workspace (Okta, Entra or another SAML 2.0 identity provider) with an Enterprise license: domains proved by DNS, sign-in from the work email, JIT members and optional required SSO with owner emergency access; not yet tried against a live Okta or Entra tenant', 'SSO SAML 2.0 del workspace (Okta, Entra u otro proveedor SAML 2.0) con licencia Enterprise: dominios probados por DNS, entrar desde el email de trabajo, altas JIT y SSO exigible con acceso de emergencia del owner; todavía sin probar contra un tenant real de Okta o Entra', 'SSO SAML 2.0 do workspace (Okta, Entra ou outro provedor SAML 2.0) com licença Enterprise: domínios comprovados por DNS, entrada pelo e-mail de trabalho, membros no primeiro login e SSO obrigatório com acesso de emergência do owner; ainda não testado em um tenant real de Okta ou Entra'],
+    }),
     row('sso-google', 'security', ['Google single sign-on', 'SSO con Google', 'SSO com Google'], 'partial', {
       detail: ['Google sign-in across the app. Needs the owner Google credentials in production to verify it here', 'Entrar con Google en toda la app. Necesita las credenciales de Google del owner en producción para verificarlo acá', 'Entrar com Google em todo o app. Precisa das credenciais do Google do owner em produção para verificar aqui'],
     }),

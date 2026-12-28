@@ -65,3 +65,18 @@ export function timeZoneOptions(current: string, none = '—'): Array<{ value: s
   const list = current && !zones.includes(current) ? [current, ...zones] : zones;
   return [{ value: '', label: none }, ...list.map((z) => ({ value: z, label: z.replace(/_/g, ' ') }))];
 }
+
+/** Orden de la tabla de contactos por una de estas propiedades (asc y _desc). */
+export type ContactPropSort = ContactExtraKey | `${ContactExtraKey}_desc`;
+export const CONTACT_PROP_SORTS = CONTACT_EXTRA_PROPS.flatMap((p) => [p.key, `${p.key}_desc`]) as ContactPropSort[];
+
+/** ORDER BY de cada uno (los vacíos al final en los dos sentidos). */
+export function contactPropOrders(alias: string): Record<ContactPropSort, string> {
+  const out: Partial<Record<ContactPropSort, string>> = {};
+  for (const p of CONTACT_EXTRA_PROPS) {
+    const col = `${alias}.${p.col}`;
+    out[p.key] = `${col} = '' ASC, ${col} COLLATE NOCASE ASC, ${alias}.id`;
+    out[`${p.key}_desc` as ContactPropSort] = `${col} = '' ASC, ${col} COLLATE NOCASE DESC, ${alias}.id`;
+  }
+  return out as Record<ContactPropSort, string>;
+}

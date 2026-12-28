@@ -34,6 +34,8 @@ const SCHEMAS = {
   intercom: z.object({
     adminId: z.string().trim().min(1).max(40).regex(/^\d+$/),
     token: secretInput,
+    /** Client secret de la app de Intercom: firma los requests del canvas del Inbox. */
+    secret: secretInput,
   }),
   slack: z.object({
     defaultProjectId: z.string().trim().min(1).max(64).nullable().optional(),

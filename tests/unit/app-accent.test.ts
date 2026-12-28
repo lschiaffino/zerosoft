@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCENT_ON, appButtonColors, contrast, hexToOklch, oklchToHex } from '@/lib/app-accent';
+import { ACCENT_ON, NEUTRAL_CHROMA, appButtonColors, contrast, hexToOklch, oklchToHex } from '@/lib/app-accent';
 import { PRODUCT_CONFIG } from '@/lib/products';
 
 const hueDiff = (a: number, b: number) => {
@@ -7,7 +7,9 @@ const hueDiff = (a: number, b: number) => {
   return d > 180 ? 360 - d : d;
 };
 
-const apps = Object.entries(PRODUCT_CONFIG);
+const all = Object.entries(PRODUCT_CONFIG);
+/** Apps con color propio en el primario; las grises (Robots) quedan en tinta. */
+const apps = all.filter(([, p]) => hexToOklch(p.color)!.c >= NEUTRAL_CHROMA);
 
 describe('color del botón primario por app', () => {
   it('el texto se lee (4.5:1 o más) en reposo, al pasar el mouse y al apretar, en los dos temas', () => {
@@ -26,7 +28,6 @@ describe('color del botón primario por app', () => {
   it('el relleno sigue siendo el color de la app: mismo tono (unos pocos grados) y no se apaga', () => {
     for (const [key, p] of apps) {
       const base = hexToOklch(p.color)!;
-      if (base.c < 0.04) continue; // grises (Robots): el tono no significa nada
       const c = appButtonColors(p.color)!;
       for (const theme of ['light', 'dark'] as const) {
         for (const state of ['bg', 'hover', 'active'] as const) {
@@ -81,6 +82,14 @@ describe('color del botón primario por app', () => {
     for (const hex of ['#65a30d', '#e6b400', '#1e3a8a', '#ffffff', '#000000']) {
       expect(oklchToHex(hexToOklch(hex)!)).toBe(hex);
     }
+  });
+
+  it('un color gris (Robots) deja el primario en tinta: un botón gris se lee como deshabilitado', () => {
+    expect(appButtonColors(PRODUCT_CONFIG.robots.color)).toBeNull();
+    expect(appButtonColors('#6b7280')).toBeNull();
+    expect(appButtonColors('#808080')).toBeNull();
+    expect(apps.map(([key]) => key)).not.toContain('robots');
+    expect(appButtonColors(PRODUCT_CONFIG.crm.color)).not.toBeNull();
   });
 
   it('un color inválido no cambia nada', () => {

@@ -1,5 +1,6 @@
 {
   "sidebar": {
+    "search": "Buscar",
     "planning": "Planejamento",
     "plans": "Projetos",
     "initiatives": "Iniciativas",
@@ -11,6 +12,7 @@
     "dashboards": "Dashboards"
   },
   "cmdk": {
+    "searchIssues": "Buscar em descrições e comentários de issues",
     "newPlan": "Novo projeto",
     "newInitiative": "Nova iniciativa",
     "plans": "Projetos",
@@ -67,10 +69,11 @@
   },
   "pulse": {
     "title": "Updates",
-    "subtitle": "Os updates de projetos e iniciativas em um só feed, do mais novo ao mais antigo.",
+    "subtitle": "Os updates de projetos e iniciativas em um só feed.",
     "tabs": {
       "for_me": "Para mim",
-      "all": "Todos"
+      "popular": "Populares",
+      "all": "Recentes"
     },
     "kind": {
       "project": "Projeto",
@@ -81,10 +84,54 @@
     "error": "Não foi possível carregar os updates.",
     "emptyMine": "Ainda não há updates para você",
     "emptyMineBody": "Aqui aparecem os updates dos projetos que você lidera, dos quais é membro ou que segue, e das iniciativas que você lidera.",
+    "emptyPopular": "Ainda não há updates populares",
+    "emptyPopularBody": "Aqui aparecem os updates de projetos com reações ou comentários dos últimos 30 dias, os mais comentados primeiro.",
     "emptyAll": "Ainda não há updates",
     "emptyAllBody": "Quando alguém publica um update de um projeto ou de uma iniciativa, ele aparece aqui.",
     "seeAll": "Ver todos os updates",
-    "goProjects": "Ir para projetos"
+    "goProjects": "Ir para projetos",
+    "listen": {
+      "play": "Ouvir",
+      "stop": "Parar",
+      "hint": "Ler em voz alta os updates carregados com a voz do navegador",
+      "item": "{kind} {name}, {health}, de {author}. {body}"
+    },
+    "feeds": {
+      "new": "Novo feed",
+      "newTitle": "Novo feed",
+      "editTitle": "Editar feed",
+      "name": "Nome",
+      "namePlaceholder": "Lançamento mobile",
+      "sourcesHelp": "Os updates das equipes, projetos e iniciativas que você escolher. Escolha pelo menos um.",
+      "filter": "Filtrar equipes, projetos e iniciativas",
+      "loading": "Carregando…",
+      "groups": {
+        "teams": "Equipes",
+        "plans": "Projetos",
+        "initiatives": "Iniciativas"
+      },
+      "none": {
+        "teams": "Não há equipes neste workspace.",
+        "plans": "Não há projetos neste workspace.",
+        "initiatives": "Não há iniciativas neste workspace."
+      },
+      "noMatch": "Nada corresponde ao filtro.",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "saveError": "Não foi possível salvar o feed. Tente de novo.",
+      "tooMany": "Você chegou ao limite de 20 feeds neste workspace.",
+      "edit": "Editar feed",
+      "delete": "Excluir feed",
+      "deleteTitle": "Excluir o feed \"{name}\"?",
+      "deleteBody": "Só o feed some. Os updates ficam onde estão.",
+      "count": {
+        "teams": "{n, plural, one {# equipe} other {# equipes}}",
+        "plans": "{n, plural, one {# projeto} other {# projetos}}",
+        "initiatives": "{n, plural, one {# iniciativa} other {# iniciativas}}"
+      },
+      "empty": "Ainda não há updates neste feed",
+      "emptyBody": "Os updates das equipes, projetos e iniciativas deste feed aparecem aqui."
+    }
   },
   "health": {
     "on_track": "No caminho",
@@ -150,7 +197,16 @@
     "colPriority": "Prioridade",
     "colStatus": "Status",
     "progressAria": "{percent}% concluído",
-    "updated": "{name} atualizado"
+    "updated": "{name} atualizado",
+    "filterLeadTeam": "Time líder",
+    "anyLeadTeam": "Qualquer time líder",
+    "noLeadTeam": "Sem time líder",
+    "leadTeamIs": "Líder: {team}",
+    "groupLeadTeam": "Agrupar por time líder",
+    "filterLabel": "Label",
+    "anyLabel": "Qualquer label",
+    "noLabels": "Sem labels",
+    "groupLabel": "Agrupar por label"
   },
   "plan": {
     "tabs": {
@@ -247,7 +303,37 @@
     "progressOf": {
       "issues": "{done} de {total} issues concluídos · {percent}%",
       "points": "{done} de {total} pontos concluídos · {percent}%"
-    }
+    },
+    "leadTeam": "Time líder",
+    "workspaceLabels": "Workspace",
+    "dependencies": "Dependências",
+    "depsEmpty": "Marque quais projects precisam terminar antes que este comece.",
+    "blockedBy": "Bloqueado por",
+    "blocking": "Bloqueia",
+    "addBlockedByLabel": "Adicionar um project que bloqueia este",
+    "addBlockingLabel": "Adicionar um project que este bloqueia",
+    "depSearch": "Buscar um project…",
+    "depNoProjects": "Não há outros projects",
+    "removeDependency": "Remover a dependência com {name}",
+    "depConflictBlockedBy": "Termina depois que este project começa",
+    "depConflictBlocking": "Começa antes que este project termine",
+    "depEnds": "Termina em {date}",
+    "depStarts": "Começa em {date}",
+    "depExists": "Estes projects já dependem um do outro.",
+    "depCycle": "Isso formaria um ciclo: o outro project já espera por este.",
+    "depLoading": "Carregando projects…",
+    "depAnchorButton": "Ancorar a um milestone a dependência com {name}",
+    "depAnchorBlocker": "{name} precisa chegar a",
+    "depAnchorBlocked": "antes que {name} chegue a",
+    "depAnchorEnd": "O fim",
+    "depAnchorStart": "O início",
+    "depAnchorEndShort": "fim",
+    "depAnchorStartShort": "início",
+    "depAnchorNoMilestones": "Nenhum dos dois projects tem milestones ainda. Adicione em Milestones para ancorar esta dependência.",
+    "depThisProject": "Este project",
+    "depMilestoneOption": "{name} · {date}",
+    "depMilestoneOn": "{name} · {date}",
+    "depConflictAnchored": "As datas não batem"
   },
   "updates": {
     "composerTitle": "Novo update",
@@ -274,7 +360,13 @@
       "members": "{actor} adicionou {names}",
       "milestone": "{actor} adicionou o milestone {name}",
       "archived": "{actor} arquivou o projeto",
-      "unarchived": "{actor} desarquivou o projeto"
+      "unarchived": "{actor} desarquivou o projeto",
+      "leadTeam": "{actor} definiu {team} como time líder",
+      "leadTeamRemoved": "{actor} removeu o time líder",
+      "depBlockedBy": "{actor} marcou este project como bloqueado por {name}",
+      "depBlocking": "{actor} marcou que este project bloqueia {name}",
+      "depRemoved": "{actor} removeu a dependência com {name}",
+      "convertedFromIssue": "{actor} criou o project a partir de {id}"
     },
     "reactions": "Reações",
     "you": "Você",
@@ -313,7 +405,8 @@
     "deleteTitle": "Excluir {name}?",
     "deleteBody": "Os projetos ficam. As sub-iniciativas sobem um nível.",
     "notFound": "Esta iniciativa não existe ou você não pode vê-la.",
-    "back": "Todas as iniciativas"
+    "back": "Todas as iniciativas",
+    "remindersHelp": "Enquanto a iniciativa está ativa, o responsável recebe um aviso às 9:00 desse dia se nenhum update foi publicado no período."
   },
   "roadmap": {
     "title": "Roadmap",
@@ -336,7 +429,9 @@
     "unscheduledHelp": "Defina uma data-alvo para colocá-lo no roadmap.",
     "emptyTitle": "O roadmap está vazio",
     "emptyBody": "Os projetos com data-alvo aparecem aqui como barras que dá para arrastar.",
-    "updateError": "Não foi possível mudar as datas. Tente de novo."
+    "updateError": "Não foi possível mudar as datas. Tente de novo.",
+    "depLine": "{from} bloqueia {to}",
+    "depLineConflict": "{from} bloqueia {to}, mas termina depois que ele começa"
   },
   "cycles": {
     "title": "Cycles",
@@ -378,7 +473,26 @@
     "new": "Novo cycle",
     "newName": "Cycle {n}",
     "overlap": "Esse cycle se sobreporia a outro da equipe.",
-    "pickTeam": "Escolha uma equipe…"
+    "pickTeam": "Escolha uma equipe…",
+    "daysLeft": "{count, plural, =0 {Termina hoje} one {Falta # dia} other {Faltam # dias}}",
+    "startsIn": "{count, plural, one {Começa amanhã} other {Começa em # dias}}",
+    "previousCycle": "Cycle anterior: {name}",
+    "nextCycle": "Próximo cycle: {name}",
+    "tabIssues": "Issues",
+    "tabProgress": "Progresso",
+    "summaryDone": "{done} de {total} {unit} concluídos",
+    "summaryStarted": "{count, plural, one {# iniciado} other {# iniciados}}",
+    "summaryAdded": "{count, plural, one {# adicionado depois do início} other {# adicionados depois do início}}",
+    "noIssues": "Este cycle não tem issues",
+    "noIssuesBody": "Aperte C para criar um aqui, ou adicione issues de qualquer lista com ⇧C.",
+    "assignees": "Responsáveis",
+    "unassigned": "Sem responsável",
+    "unknownPerson": "Não está mais na equipe",
+    "personLoad": "{done} de {total} concluídos, {started} iniciados",
+    "panel": "Progresso do cycle",
+    "showPanel": "Mostrar o progresso do cycle",
+    "hidePanel": "Ocultar o progresso do cycle",
+    "panelMore": "Ver todo o progresso"
   },
   "insights": {
     "title": "Insights",
@@ -439,6 +553,11 @@
     "period": "Período",
     "issueCount": "{count, plural, one {# issue} other {# issues}}",
     "timeNote": "As medidas de tempo mostram a mediana em dias e não são segmentadas. O cycle time vai da primeira passagem para em andamento até concluído; o lead time, da criação até concluído.",
+    "scatterTitle": "{count, plural, one {# issue} other {# issues}}, um ponto cada",
+    "scatterPoint": "{identifier} {title}: {days} dias, {date}",
+    "scatterLabel": "{measure} por issue",
+    "scatterMedian": "Mediana: {days} dias",
+    "scatterCapped": "Mostrando os últimos {count} issues.",
     "exportCsv": "Exportar CSV",
     "addToDashboard": "Adicionar ao dashboard",
     "added": "Adicionado a {name}",
@@ -586,5 +705,60 @@
     "emptyTitle": "Não há issues neste período",
     "emptyBody": "Crie e feche issues e os números aparecem aqui.",
     "note": "O tempo de ciclo vai da primeira passagem para Em andamento ao último fechamento como concluído; o tempo total, da criação à conclusão. Abertos é uma foto de agora. Issues em triagem e arquivados ficam de fora."
+  },
+  "statusSettings": {
+    "tab": "Status de project",
+    "title": "Status de project",
+    "help": "Cada status pertence a uma de seis categorias, que movem o progresso, a saúde e o roadmap. Renomeie, mude a cor, reordene ou adicione status. Um time pode ter os seus, e os projects que ele lidera usam esses. Um sub-time sem status próprios usa os do seu time pai.",
+    "scope": "Status de",
+    "workspace": "Workspace",
+    "ownShort": "Status próprios",
+    "inheritsShort": "Usa os do workspace",
+    "useOwn": "Usar status próprios",
+    "useWorkspace": "Usar os do workspace",
+    "teamInherits": "{team} usa os status do workspace. Dê a ele os seus para renomear ou adicionar status só para os projects que ele lidera.",
+    "name": "Nome",
+    "color": "Cor",
+    "categoryColor": "Cor da categoria",
+    "category": "Categoria",
+    "moveUp": "Subir",
+    "moveDown": "Descer",
+    "archive": "Arquivar",
+    "lastInCategory": "Cada categoria precisa de pelo menos um status",
+    "newPlaceholder": "Status novo, como Em revisão",
+    "add": "Adicionar status",
+    "adminOnly": "Só os admins do workspace mudam os status de project.",
+    "inheritsFromShort": "Herda de {team}",
+    "useParent": "Herdar do time pai",
+    "teamInheritsFrom": "{team} usa os status do seu time pai {parent}. Dê a ele os seus para renomear ou adicionar status só para os projects que ele lidera."
+  },
+  "docs": {
+    "title": "Documentos",
+    "new": "Novo documento",
+    "addExisting": "Adicionar existente",
+    "search": "Buscar páginas do Docs",
+    "noResults": "Nenhuma página encontrada.",
+    "emptyPlan": "Specs, briefs e notas deste project. Cada um é uma página do Docs.",
+    "emptyInitiative": "Briefs e notas desta iniciativa. Cada um é uma página do Docs.",
+    "emptyTeam": "Specs, runbooks e páginas de onboarding do time. Cada um é uma página do Docs.",
+    "untitled": "Sem título",
+    "edited": "Editado em {date}",
+    "remove": "Remover {name} dos documentos",
+    "createForbidden": "Seu papel no Docs não pode criar páginas. Peça a um admin, ou adicione uma página que já existe."
+  },
+  "slack": {
+    "title": "Slack",
+    "help": "Publique os updates deste project em um canal do Slack.",
+    "create": "Criar #{name}",
+    "pick": "Vincular um canal",
+    "pickPlaceholder": "Buscar canais…",
+    "noChannels": "Nenhum canal",
+    "unlink": "Desvincular",
+    "postsUpdates": "Os updates do project são publicados neste canal.",
+    "notConnected": "O Slack não está conectado.",
+    "connect": "Conectar o Slack",
+    "missingScope": "Reconecte o Slack nas configurações do Track para que o app possa criar canais.",
+    "nameTaken": "Já existe um canal com esse nome. Vincule-o.",
+    "failed": "Não foi possível falar com o Slack. Tente de novo."
   }
 }

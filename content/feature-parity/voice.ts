@@ -29,7 +29,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Wispr Flow + Granola',
-  lastReviewed: '2026-11-17',
+  lastReviewed: '2026-12-07',
   areas: [
     { id: 'dictation', label: loc(['Dictation in any app', 'Dictado en cualquier app', 'Ditado em qualquer app']) },
     { id: 'cleanup', label: loc(['AI cleanup and formatting', 'Limpieza y formato con IA', 'Limpeza e formatação com IA']) },
@@ -397,11 +397,11 @@ const parity: ProductParity = {
         'O áudio nunca é guardado. As transcrições das reuniões e a transcrição bruta dos ditados são apagadas sozinhas depois dos dias que cada pessoa escolhe, com um limite que o admin pode definir para o workspace; as notas da reunião e o texto final de cada ditado ficam',
       ],
     }),
-    row('sso-scim', 'admin', ['SSO and SCIM', 'SSO y SCIM', 'SSO e SCIM'], 'missing', {
+    row('sso-scim', 'admin', ['SSO and SCIM', 'SSO y SCIM', 'SSO e SCIM'], 'partial', {
       detail: [
-        'Wispr Flow Growth (SSO) and Enterprise (SCIM); Granola Enterprise',
-        'Wispr Flow Growth (SSO) y Enterprise (SCIM); Granola Enterprise',
-        'Wispr Flow Growth (SSO) e Enterprise (SCIM); Granola Enterprise',
+        'SAML 2.0 SSO (domains proved by DNS, JIT members, optional required SSO) and SCIM 2.0 provisioning for the workspace (Okta, Entra) with an Enterprise license; no SCIM group push or single logout yet, and not yet tried against a live Okta or Entra tenant. Wispr Flow Growth (SSO) and Enterprise (SCIM); Granola Enterprise',
+        'SSO SAML 2.0 (dominios probados por DNS, altas JIT, SSO exigible) y aprovisionamiento SCIM 2.0 del workspace (Okta, Entra) con licencia Enterprise; todavía sin grupos por SCIM ni single logout, y sin probar contra un tenant real de Okta o Entra. Wispr Flow Growth (SSO) y Enterprise (SCIM); Granola Enterprise',
+        'SSO SAML 2.0 (domínios comprovados por DNS, membros no primeiro login, SSO obrigatório) e provisionamento SCIM 2.0 do workspace (Okta, Entra) com licença Enterprise; ainda sem grupos por SCIM nem single logout, e sem teste em um tenant real de Okta ou Entra. Wispr Flow Growth (SSO) e Enterprise (SCIM); Granola Enterprise',
       ],
     }),
   ],

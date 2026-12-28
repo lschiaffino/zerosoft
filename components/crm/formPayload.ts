@@ -44,6 +44,10 @@ export function readCustomFields(fd: FormData, defs: CustomFieldDef[]): Record<s
       if (Number.isFinite(n)) out[f.name] = n;
     } else if (f.type === 'url') {
       out[f.name] = normalizeFieldUrl(v);
+    } else if (f.type === 'datetime') {
+      // datetime-local: la hora local del navegador → el instante en ISO UTC.
+      const d = new Date(v);
+      if (!Number.isNaN(d.getTime())) out[f.name] = d.toISOString();
     } else {
       out[f.name] = v;
     }
@@ -105,11 +109,16 @@ export function companyPayload(fd: FormData) {
   };
 }
 
-/** Etapas elegibles al crear un deal: las abiertas (si no hay, todas). */
-export function creatableStages<S extends { is_won: number; is_lost: number }>(
-  pipeline: { stages: S[] } | undefined,
+/**
+ * Etapas elegibles al crear un deal: las abiertas (si no hay, todas). Con
+ * `createStageIds` (la regla "crear solo en estas etapas" del pipeline, para
+ * quien la cumple), solo esas: abiertas primero, si no las elegidas cerradas.
+ */
+export function creatableStages<S extends { id: string; is_won: number; is_lost: number }>(
+  pipeline: { stages: S[]; createStageIds?: string[] | null } | undefined,
 ): S[] {
-  const all = pipeline?.stages ?? [];
+  const ids = pipeline?.createStageIds;
+  const all = (pipeline?.stages ?? []).filter((s) => !ids || ids.includes(s.id));
   const open = all.filter((s) => !s.is_won && !s.is_lost);
   return open.length ? open : all;
 }

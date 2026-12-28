@@ -282,34 +282,41 @@ function RunDetail({
         <h3 className="robots-h3" id={`log-${run.id}`}>
           {t('steps')}
         </h3>
-        <div className="table-wrap">
-          <table className="table table-compact robots-log">
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">{t('logStep')}</th>
-                <th scope="col">{t('logDetail')}</th>
-                <th scope="col" className="num">
-                  {t('logTime')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {run.logs.map((l, i) => (
-                <tr key={i} data-status={l.status}>
-                  <td className="data">{l.step}</td>
-                  <td className="robots-log-type">{tTypes.has(l.type) ? tTypes(l.type as 'goto') : l.type}</td>
-                  <td className="data robots-log-detail" title={l.error ? `${l.error}${l.detail ? `: ${l.detail}` : ''}` : (l.detail ?? '')}>
-                    {l.error ? `${l.error}${l.detail ? `: ${l.detail}` : ''}` : (l.detail ?? '')}
-                  </td>
-                  <td className="num">
-                    {l.status === 'skipped' ? t('stepStatus.skipped') : l.status === 'warning' ? t('stepStatus.warning') : duration(l.ms)}
-                  </td>
+        {/* Sin registros (falló al abrir el navegador, o sigue en cola): una línea en vez de una tabla vacía. */}
+        {run.logs.length === 0 ? (
+          <p className="robots-muted" data-testid="robots-run-no-steps">
+            {run.status === 'queued' || run.status === 'running' ? t('noStepsYet') : t('noSteps')}
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table className="table table-compact robots-log">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">{t('logStep')}</th>
+                  <th scope="col">{t('logDetail')}</th>
+                  <th scope="col" className="num">
+                    {t('logTime')}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {run.logs.map((l, i) => (
+                  <tr key={i} data-status={l.status}>
+                    <td className="data">{l.step}</td>
+                    <td className="robots-log-type">{tTypes.has(l.type) ? tTypes(l.type as 'goto') : l.type}</td>
+                    <td className="data robots-log-detail" title={l.error ? `${l.error}${l.detail ? `: ${l.detail}` : ''}` : (l.detail ?? '')}>
+                      {l.error ? `${l.error}${l.detail ? `: ${l.detail}` : ''}` : (l.detail ?? '')}
+                    </td>
+                    <td className="num">
+                      {l.status === 'skipped' ? t('stepStatus.skipped') : l.status === 'warning' ? t('stepStatus.warning') : duration(l.ms)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="robots-block" aria-labelledby={`data-${run.id}`}>

@@ -7,6 +7,14 @@
 export type OutboundObjectName = 'companies' | 'contacts' | 'deals';
 export const OUTBOUND_OBJECT_NAMES: readonly OutboundObjectName[] = ['companies', 'contacts', 'deals'];
 
+/**
+ * Lo que escribe la salida y cuenta la pantalla: los registros y las tareas
+ * (objeto `tasks` de HubSpot: título, notas, vencimiento, estado y
+ * responsable; se crean con sus asociaciones).
+ */
+export type OutboundCountName = OutboundObjectName | 'tasks';
+export const OUTBOUND_COUNT_NAMES: readonly OutboundCountName[] = [...OUTBOUND_OBJECT_NAMES, 'tasks'];
+
 export interface OutboundCounts {
   /** Registros actualizados en HubSpot. */
   updated: number;
@@ -52,7 +60,7 @@ export interface OutboundPreviewObject {
 
 export interface OutboundPreview {
   at: string;
-  objects: Partial<Record<OutboundObjectName, OutboundPreviewObject>>;
+  objects: Partial<Record<OutboundCountName, OutboundPreviewObject>>;
 }
 
 export interface OutboundErrorEntry {
@@ -71,8 +79,8 @@ export interface OutboundView {
   /** Permisos de escritura que le faltan a la clave. */
   missingScopes: string[];
   /** Objetos que el sync trae (y que se escriben): los mismos interruptores del sync de entrada. */
-  objects: Record<OutboundObjectName, boolean>;
-  counts: Partial<Record<OutboundObjectName, OutboundCounts>>;
+  objects: Record<OutboundCountName, boolean>;
+  counts: Partial<Record<OutboundCountName, OutboundCounts>>;
   /** Cambios esperando en la cola. */
   queued: number;
   /** De esos, los que ya pueden salir (sin una espera por reintento). */

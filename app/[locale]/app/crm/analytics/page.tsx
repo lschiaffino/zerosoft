@@ -33,7 +33,7 @@ export default async function CrmAnalyticsPage(props: { params: Promise<{ locale
     getTranslations({ locale, namespace: 'analyticsKit' }),
     viewerTz(),
     sessionScope(user),
-    listPipelinesWithStages(user.id),
+    sessionScope(user).then((scope) => listPipelinesWithStages(user.id, scope)),
   ]);
   const period = periodChoice(sp);
   // Solo un pipeline del workspace: un id ajeno no se consulta.

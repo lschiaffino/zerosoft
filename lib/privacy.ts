@@ -430,13 +430,13 @@ async function disconnectExternal(ownerId: string, stats: ErasureStats): Promise
   if (accounts.length) {
     const { getAccount } = await import('./inbox/core');
     const { disconnectWhatsapp } = await import('./inbox/whatsapp');
-    const { disconnectGmail } = await import('./inbox/gmail');
+    const { emailProvider } = await import('./inbox/email-provider');
     for (const a of accounts) {
       const account = await getAccount(ownerId, a.id);
       if (account.kind === 'whatsapp') {
         await disconnectWhatsapp(account);
         stats.whatsapp++;
-      } else await disconnectGmail(account);
+      } else await emailProvider(account).disconnect(account);
     }
   }
 }

@@ -7,8 +7,12 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
  * servidor manda otra cosa (un router.refresh porque otro admin cambió algo en
  * Ajustes, lib/crm-live.ts settingsSignature). Los cambios propios se
  * mantienen mientras el servidor no mande algo distinto de lo que ya mandó.
+ *
+ * `hold`: mientras se guarda un cambio propio, lo que llega del servidor (el
+ * router.refresh del guardado anterior, ya viejo) se toma por visto sin pisar
+ * el estado: si no, un tilde recién marcado volvía a desmarcarse un instante.
  */
-export function useSyncedState<T>(initial: T): [T, Dispatch<SetStateAction<T>>] {
+export function useSyncedState<T>(initial: T, hold = false): [T, Dispatch<SetStateAction<T>>] {
   const [state, setState] = useState(initial);
   // Lo último que mandó el servidor, serializado (se calcula recién cuando cambia la referencia).
   const seen = useRef<{ ref: T; json: string } | null>(null);
@@ -18,7 +22,7 @@ export function useSyncedState<T>(initial: T): [T, Dispatch<SetStateAction<T>>] 
     const first = seen.current === null;
     const changed = !first && json !== seen.current!.json;
     seen.current = { ref: initial, json };
-    if (changed) setState(initial);
-  }, [initial]);
+    if (changed && !hold) setState(initial);
+  }, [initial, hold]);
   return [state, setState];
 }

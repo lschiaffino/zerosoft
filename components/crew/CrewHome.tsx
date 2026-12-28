@@ -1,0 +1,545 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useTranslations } from 'next-intl';
+import { Link, useRouter } from '@/i18n/navigation';
+import PageHeader from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
+import LocalText from '@/components/ui/LocalText';
+import { isActive, LIMITS, PLAN, type CrewAgent, type CrewIssuePrefill, type CrewModel, type PlanPart, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
+import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
+import { ModelField, useModelName } from './ModelField';
+import SetupChecklist from './SetupChecklist';
+import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
+
+type View = 'all' | 'active' | 'finished';
+const POLL_MS = 4000;
+
+/** Lo que quedó en el diálogo de tarea nueva al cerrarlo sin crear: vuelve al reabrirlo. Solo en memoria de la página. */
+interface NewTaskDraft {
+  repo: string;
+  baseBranch: string;
+  agent: CrewAgent;
+  model: CrewModel;
+  title: string;
+  prompt: string;
+  ghIssue: GhIssuePick | null;
+}
+
+/**
+ * Crew: las tareas en paralelo (las tuyas y las compartidas que podés ver), con su estado en vivo, y el formulario
+ * para una tarea nueva. Mientras alguna corre, la lista se vuelve a pedir cada pocos segundos con la pestaña visible
+ * (solo lecturas: el servidor no escribe nada hasta que algo cambia).
+ */
+export default function CrewHome({
+  initialTasks,
+  repos,
+  connections,
+  runner,
+  openNew,
+  fromIssue = null,
+  canPlan = false,
+}: {
+  initialTasks: TaskDto[];
+  repos: RepoOption[];
+  connections: number;
+  runner: RunnerState;
+  openNew: boolean;
+  /** Empezar desde un issue de Track (?issue=): el diálogo viene lleno con su título y su descripción. */
+  fromIssue?: CrewIssuePrefill | null;
+  /** El coordinador puede repartir un pedido en varias tareas (con la IA de la suite, o el corredor de prueba). */
+  canPlan?: boolean;
+}) {
+  const t = useTranslations('crew');
+  const router = useRouter();
+  const ago = useAgo();
+  const modelName = useModelName();
+  const [tasks, setTasks] = useState(initialTasks);
+  const [view, setView] = useState<View>('all');
+  const [query, setQuery] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
+  const [issue, setIssue] = useState(fromIssue);
+  const [loadError, setLoadError] = useState(false);
+  // Esc por error, Cancelar o un clic afuera no tiran el pedido: queda acá hasta crear la tarea o recargar la página.
+  const [draft, setDraft] = useState<NewTaskDraft | null>(null);
+  const canCreate = runner.ready && repos.length > 0;
+
+  useEffect(() => setTasks(initialTasks), [initialTasks]);
+  useEffect(() => {
+    if (openNew && canCreate) setFormOpen(true);
+  }, [openNew, canCreate]);
+
+  const anyActive = tasks.some((x) => isActive(x.status));
+  const refresh = useCallback(async () => {
+    const r = await api<{ tasks: TaskDto[] }>('/api/crew/tasks');
+    if (r.ok) {
+      setTasks(r.data.tasks);
+      setLoadError(false);
+    } else setLoadError(true);
+  }, []);
+
+  useEffect(() => {
+    if (!anyActive) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refresh();
+    }, POLL_MS);
+    return () => window.clearInterval(id);
+  }, [anyActive, refresh]);
+
+  const counts = useMemo(
+    () => ({ all: tasks.length, active: tasks.filter((x) => isActive(x.status)).length, finished: tasks.filter((x) => !isActive(x.status)).length }),
+    [tasks],
+  );
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return tasks.filter((x) => (view === 'all' || (view === 'active') === isActive(x.status)) && (!q || `${x.title} ${x.repo} ${x.branch}`.toLowerCase().includes(q)));
+  }, [tasks, view, query]);
+
+  const newButton = canCreate ? (
+    <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)} data-testid="crew-new">
+      {t('nav.newTask')}
+    </button>
+  ) : null;
+
+  return (
+    <div className="app-page ui-page cw-page">
+      <PageHeader title={t('nav.tasks')} description={t('home.desc')} actions={newButton} />
+      {!canCreate && <SetupChecklist runner={runner} connections={connections} repos={repos.length} compact={tasks.length > 0} />}
+      {loadError && (
+        <p className="ui-error" role="alert">
+          {t('home.loadError')}
+        </p>
+      )}
+      {tasks.length === 0 ? (
+        canCreate ? (
+          <EmptyState
+            product="crew"
+            title={t('home.emptyTitle')}
+            body={t('home.emptyBody')}
+            action={
+              <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)}>
+                {t('nav.newTask')}
+              </button>
+            }
+          />
+        ) : null
+      ) : (
+        <>
+          <div className="cw-toolbar">
+            <div className="ui-tabs cw-tabs" role="tablist" aria-label={t('nav.tasks')}>
+              {(['all', 'active', 'finished'] as const).map((v) => (
+                <button key={v} type="button" role="tab" className="ui-tab" aria-selected={view === v} onClick={() => setView(v)} data-testid={`crew-view-${v}`}>
+                  {t(`home.view.${v}`)}
+                  <span className="cw-count num">{counts[v]}</span>
+                </button>
+              ))}
+            </div>
+            <div role="search" className="cw-search">
+              <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('home.search')} aria-label={t('home.search')} />
+            </div>
+          </div>
+          {shown.length === 0 ? (
+            <EmptyState compact body={t('home.noMatch')} />
+          ) : (
+            <ul className="cw-list" data-testid="crew-list" aria-live="polite">
+              {shown.map((x) => (
+                <li key={x.id} className="cw-row" data-testid="crew-row" data-status={x.status}>
+                  <Link href={`/app/crew/t/${x.id}`} className="cw-row-main">
+                    <span className="cw-row-title">{x.title}</span>
+                    <span className="cw-row-meta">
+                      <span className="cw-mono">{x.repo}</span>
+                      <span aria-hidden="true"> · </span>
+                      <span className="cw-mono">{x.branch}</span>
+                    </span>
+                    <span className="cw-row-meta">
+                      {t(`agent.${x.agent}`)}
+                      {x.model ? ` (${modelName(x.agent, x.model)})` : ''}
+                      <span aria-hidden="true"> · </span>
+                      <LocalText>{ago(x.createdAt)}</LocalText>
+                      {x.group ? (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          <span data-testid="crew-row-group">{t('group.part', { n: x.group.part, total: x.group.parts })}</span>
+                        </>
+                      ) : null}
+                      {!x.mine && x.ownerName ? (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          {t('task.sharedBy', { name: x.ownerName })}
+                        </>
+                      ) : null}
+                    </span>
+                  </Link>
+                  <span className="cw-row-side">
+                    <StatusMark status={x.status} />
+                    {x.filesChanged > 0 && (
+                      <span className="cw-stat num" aria-label={t('task.statsLabel', { files: x.filesChanged, add: x.additions, del: x.deletions })}>
+                        <span className="cw-add">+{x.additions}</span> <span className="cw-del">−{x.deletions}</span>
+                      </span>
+                    )}
+                    {x.prNumber != null && <span className="cw-row-meta">{t('task.prShort', { n: x.prNumber })}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {formOpen && (
+        <NewTaskDialog
+          repos={repos}
+          agents={runner.agents}
+          fromIssue={issue}
+          canPlan={canPlan}
+          draft={issue ? null : draft}
+          onClose={(left) => {
+            setFormOpen(false);
+            // Desde un issue de Track no se guarda nada: cerrar sin crear suelta el issue y "Nueva tarea" vuelve a lo
+            // que había escrito a mano antes.
+            if (!issue) setDraft(left);
+            setIssue(null);
+          }}
+          onCreated={(created) => {
+            setDraft(null);
+            setTasks((cur) => [...created.slice().reverse(), ...cur]);
+            setFormOpen(false);
+            // Un grupo abre su primera parte, que lista todas.
+            router.push(`/app/crew/t/${created[0].id}`);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function NewTaskDialog({
+  repos,
+  agents,
+  fromIssue,
+  canPlan,
+  draft,
+  onClose,
+  onCreated,
+}: {
+  repos: RepoOption[];
+  agents: CrewAgent[];
+  fromIssue: CrewIssuePrefill | null;
+  canPlan: boolean;
+  /** El borrador de la vez anterior (nunca junto con un issue de Track). */
+  draft: NewTaskDraft | null;
+  /** Al cerrar sin crear: lo que quedó escrito, o null si no había nada. */
+  onClose: (left: NewTaskDraft | null) => void;
+  /** Una tarea, o las partes de un pedido repartido en orden. */
+  onCreated: (t: TaskDto[]) => void;
+}) {
+  const t = useTranslations('crew');
+  const errorText = useErrorText();
+  // El texto del borrador vuelve siempre; el resto solo si su repo y su agente siguen en las listas (si no, el issue
+  // o el modelo no aplican).
+  const kept = draft && repos.some((r) => r.repo === draft.repo) && agents.includes(draft.agent) ? draft : null;
+  const [repo, setRepo] = useState(kept?.repo ?? repos[0]?.repo ?? '');
+  const [baseBranch, setBaseBranch] = useState(kept?.baseBranch ?? '');
+  const [agent, setAgent] = useState<CrewAgent>(kept?.agent ?? agents[0] ?? 'claude-code');
+  // El modelo (Claude Code) o el nivel de razonamiento (Codex): cambiar de agente vuelve al del agente.
+  const [model, setModel] = useState<CrewModel>(kept?.model ?? '');
+  const [title, setTitle] = useState(fromIssue?.title ?? draft?.title ?? '');
+  const [prompt, setPrompt] = useState(fromIssue?.prompt ?? draft?.prompt ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // Desde un issue de GitHub del repo elegido: el número viaja con la tarea y el PR lo cierra.
+  const [ghIssue, setGhIssue] = useState<GhIssuePick | null>(kept?.ghIssue ?? null);
+  const [picker, setPicker] = useState(false);
+  const openRef = useRef<HTMLButtonElement>(null);
+  // El coordinador: null = sin repartir; una lista = el reparto para revisar antes de arrancar las tareas.
+  const [plan, setPlan] = useState<PlanPart[] | null>(null);
+  const [planNote, setPlanNote] = useState('');
+  const [planning, setPlanning] = useState(false);
+  const planRef = useRef<HTMLDivElement>(null);
+
+  const close = () =>
+    onClose(prompt.trim() || title.trim() || ghIssue ? { repo, baseBranch, agent, model, title, prompt, ghIssue } : null);
+
+  const pickIssue = (issue: GhIssuePick) => {
+    // Lo que había escrito a mano se reemplaza solo si estaba vacío o venía de otro issue.
+    if (!prompt.trim() || prompt === ghIssue?.prompt) setPrompt(issue.prompt);
+    if (!title.trim() || title === ghIssue?.title) setTitle(issue.title);
+    setGhIssue(issue);
+    setPicker(false);
+  };
+
+  const unlinkIssue = () => {
+    if (ghIssue && prompt === ghIssue.prompt) setPrompt('');
+    if (ghIssue && title === ghIssue.title) setTitle('');
+    setGhIssue(null);
+  };
+
+  const submit = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (busy || !prompt.trim() || !repo) return;
+    setBusy(true);
+    setError('');
+    const r = await api<{ task: TaskDto }>('/api/crew/tasks', {
+      method: 'POST',
+      json: { repo, baseBranch: baseBranch.trim() || undefined, agent, model: model || undefined, title: title.trim() || undefined, prompt, trackIssueId: fromIssue?.issueId, githubIssue: ghIssue?.number },
+    });
+    setBusy(false);
+    if (!r.ok) {
+      setError(errorText(r.data.error));
+      return;
+    }
+    onCreated([r.data.task]);
+  };
+
+  const askPlan = async () => {
+    if (busy || !prompt.trim() || !repo) return;
+    setBusy(true);
+    setPlanning(true);
+    setError('');
+    setPlanNote('');
+    const r = await api<{ parts: PlanPart[] }>('/api/crew/plan', { method: 'POST', json: { repo, baseBranch: baseBranch.trim() || undefined, request: prompt } });
+    setBusy(false);
+    setPlanning(false);
+    if (!r.ok) {
+      setError(errorText(r.data.error));
+      return;
+    }
+    if (r.data.parts.length < PLAN.minParts) {
+      // No hay partes independientes: se arranca como una sola tarea.
+      setPlanNote(t('plan.single'));
+      return;
+    }
+    setPlan(r.data.parts);
+    requestAnimationFrame(() => planRef.current?.querySelector<HTMLInputElement>('input')?.focus());
+  };
+
+  const planReady = (plan ?? []).filter((p) => p.prompt.trim()).length >= PLAN.minParts;
+  const submitPlan = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (busy || !plan || !planReady) return;
+    setBusy(true);
+    setError('');
+    const parts = plan.filter((p) => p.prompt.trim()).map((p) => ({ title: p.title.trim(), prompt: p.prompt.trim() }));
+    const r = await api<{ tasks: TaskDto[] }>('/api/crew/groups', {
+      method: 'POST',
+      json: { repo, baseBranch: baseBranch.trim() || undefined, agent, model: model || undefined, request: prompt, parts },
+    });
+    setBusy(false);
+    if (!r.ok) {
+      setError(errorText(r.data.error));
+      return;
+    }
+    onCreated(r.data.tasks);
+  };
+
+  const editPart = (i: number, patch: Partial<PlanPart>) => setPlan((cur) => (cur ? cur.map((p, j) => (j === i ? { ...p, ...patch } : p)) : cur));
+
+  if (plan) {
+    const n = plan.filter((p) => p.prompt.trim()).length;
+    return (
+      <CrewDialog open title={t('plan.title')} onClose={close} testId="crew-new-dialog">
+        <form onSubmit={submitPlan}>
+          <div className="ui-modal-body ui-fields" ref={planRef} data-testid="crew-plan">
+            <p className="ui-help">{t('plan.intro', { repo })}</p>
+            <ol className="cw-plan">
+              {plan.map((p, i) => (
+                <li key={i} className="cw-plan-part" data-testid="crew-plan-part">
+                  <div className="cw-plan-head">
+                    <span className="label">{t('plan.partN', { n: i + 1 })}</span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost cw-icon-btn"
+                      onClick={() => setPlan((cur) => (cur ? cur.filter((_, j) => j !== i) : cur))}
+                      aria-label={t('plan.remove', { n: i + 1 })}
+                      data-testid="crew-plan-remove"
+                    >
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  </div>
+                  <label className="ui-field">
+                    <span className="label">{t('form.titleLabel')}</span>
+                    <input className="input" value={p.title} onChange={(e) => editPart(i, { title: e.target.value })} maxLength={PLAN.title} name={`part-title-${i}`} data-testid="crew-plan-title" />
+                  </label>
+                  <label className="ui-field">
+                    <span className="label">{t('plan.partPrompt')}</span>
+                    <textarea
+                      className="input cw-plan-prompt"
+                      rows={3}
+                      maxLength={PLAN.part}
+                      value={p.prompt}
+                      onChange={(e) => editPart(i, { prompt: e.target.value })}
+                      name={`part-prompt-${i}`}
+                      data-testid="crew-plan-prompt"
+                    />
+                  </label>
+                </li>
+              ))}
+            </ol>
+            {plan.length < PLAN.maxParts && (
+              <button type="button" className="btn btn-ghost cw-gh-open" onClick={() => setPlan((cur) => (cur ? [...cur, { title: '', prompt: '' }] : cur))} data-testid="crew-plan-add">
+                {t('plan.add')}
+              </button>
+            )}
+            <p className="ui-help">{t('plan.hint')}</p>
+            {error && (
+              <p className="ui-error" role="alert" data-testid="crew-form-error">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="ui-modal-foot cw-dialog-foot">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setPlan(null);
+                setError('');
+              }}
+              disabled={busy}
+              data-testid="crew-plan-back"
+            >
+              {t('plan.back')}
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={busy || !planReady} data-testid="crew-plan-start">
+              {busy ? t('form.starting') : t('plan.start', { n })}
+            </button>
+          </div>
+        </form>
+      </CrewDialog>
+    );
+  }
+
+  return (
+    <CrewDialog open title={t('form.title')} onClose={close} testId="crew-new-dialog">
+      <form onSubmit={submit}>
+        <div className="ui-modal-body ui-fields">
+          {fromIssue && (
+            <p className="ui-help cw-from-issue" data-testid="crew-from-issue">
+              {t('form.fromIssue', { identifier: fromIssue.identifier })}
+            </p>
+          )}
+          <label className="ui-field">
+            <span className="label">{t('form.repo')}</span>
+            <select
+              className="input"
+              value={repo}
+              onChange={(e) => {
+                setRepo(e.target.value);
+                // El issue es de un repo: cambiar de repo lo suelta.
+                unlinkIssue();
+                setPicker(false);
+              }}
+              name="repo"
+              data-testid="crew-repo"
+            >
+              {repos.map((r) => (
+                <option key={r.repo} value={r.repo}>
+                  {r.repo}
+                </option>
+              ))}
+            </select>
+            <span className="ui-help">{t('form.repoHint')}</span>
+          </label>
+          {!fromIssue &&
+            (ghIssue ? (
+              <div className="cw-gh-linked" data-testid="crew-gh-linked" data-number={ghIssue.number}>
+                <p className="ui-help">
+                  <a href={ghIssue.url} target="_blank" rel="noreferrer noopener">
+                    {t('form.fromGhIssue', { number: ghIssue.number })}
+                  </a>
+                </p>
+                <button type="button" className="btn btn-ghost cw-icon-btn" onClick={unlinkIssue} aria-label={t('form.ghIssueRemove')} data-testid="crew-gh-issue-remove">
+                  <span aria-hidden="true">×</span>
+                </button>
+              </div>
+            ) : picker && repo ? (
+              <GhIssuePicker key={repo} repo={repo} onPick={pickIssue} onClose={() => {
+                  setPicker(false);
+                  // El foco vuelve al botón que abrió la lista.
+                  requestAnimationFrame(() => openRef.current?.focus());
+                }}
+              />
+            ) : (
+              <button type="button" className="btn btn-ghost cw-gh-open" onClick={() => setPicker(true)} disabled={!repo} ref={openRef} data-testid="crew-gh-issue-open">
+                {t('form.ghIssue')}
+              </button>
+            ))}
+          <label className="ui-field">
+            <span className="label">{t('form.base')}</span>
+            <input className="input cw-mono" value={baseBranch} onChange={(e) => setBaseBranch(e.target.value)} maxLength={LIMITS.branch} placeholder={t('form.basePlaceholder')} name="baseBranch" autoComplete="off" spellCheck={false} />
+          </label>
+          <div className="cw-field-row">
+            <label className="ui-field">
+              <span className="label">{t('form.agent')}</span>
+              <select
+                className="input"
+                value={agent}
+                onChange={(e) => {
+                  setAgent(e.target.value as CrewAgent);
+                  setModel('');
+                }}
+                name="agent"
+                data-testid="crew-agent"
+              >
+                {agents.map((a) => (
+                  <option key={a} value={a}>
+                    {t(`agent.${a}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <ModelField agent={agent} value={model} onChange={setModel} testId="crew-model" />
+          </div>
+          <label className="ui-field">
+            <span className="label">{t('form.prompt')}</span>
+            <textarea
+              className="input cw-prompt"
+              required
+              rows={6}
+              maxLength={LIMITS.prompt}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  void submit();
+                }
+              }}
+              placeholder={t('form.promptPlaceholder')}
+              name="prompt"
+              autoFocus
+              data-testid="crew-prompt"
+            />
+            <span className="ui-help">{t('form.promptHint')}</span>
+          </label>
+          <label className="ui-field">
+            <span className="label">{t('form.titleLabel')}</span>
+            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={LIMITS.title} name="title" placeholder={t('form.titlePlaceholder')} />
+          </label>
+          {planNote && (
+            <p className="ui-help" role="status" data-testid="crew-plan-single">
+              {planNote}
+            </p>
+          )}
+          {error && (
+            <p className="ui-error" role="alert" data-testid="crew-form-error">
+              {error}
+            </p>
+          )}
+        </div>
+        <div className="ui-modal-foot cw-dialog-foot">
+          {canPlan && !fromIssue && !ghIssue && (
+            <button type="button" className="btn btn-ghost cw-plan-open" onClick={() => void askPlan()} disabled={busy || !prompt.trim() || !repo} data-testid="crew-plan-open">
+              {planning ? t('plan.planning') : t('plan.open')}
+            </button>
+          )}
+          <button type="button" className="btn" onClick={close}>
+            {t('form.cancel')}
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !prompt.trim() || !repo} data-testid="crew-start">
+            {busy && !planning ? t('form.starting') : t('form.start')}
+          </button>
+        </div>
+      </form>
+    </CrewDialog>
+  );
+}

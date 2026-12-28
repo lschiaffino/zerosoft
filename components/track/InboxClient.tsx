@@ -133,18 +133,24 @@ const REASON_ICON: Record<InboxReason, TrackIconName> = {
   updated: 'pencil',
   subissue: 'subtasks',
   relation: 'link',
+  unblocked: 'check',
+  blocked: 'link',
   reminder: 'clock',
+  due_soon: 'calendar',
+  overdue: 'calendar',
   triage: 'inbox',
   sla_risk: 'clock',
   sla_breach: 'clock',
   agent: 'refresh',
   project: 'plans',
   approval: 'check',
+  pulse: 'plans',
+  view: 'views',
   other: 'bell',
 };
 
 /** Avisos que llegan por estar suscripto al issue: la línea gris lo dice. */
-const VIA_SUBSCRIPTION = new Set<InboxReason>(['commented', 'status', 'priority', 'updated', 'subissue', 'relation']);
+const VIA_SUBSCRIPTION = new Set<InboxReason>(['commented', 'status', 'priority', 'updated', 'subissue', 'relation', 'unblocked', 'blocked']);
 
 /** Menús abiertos en la página: mientras haya uno, las teclas son de él. */
 const OPEN_MENU = '.track-menu, .cmdk, [role="menu"], [role="listbox"], [role="dialog"], dialog[open]';
@@ -426,6 +432,11 @@ export default function InboxClient({ locale, labels, children }: InboxClientPro
       sla_risk: tTriage.raw('notifications.sla_risk') as string,
       sla_breach: tTriage.raw('notifications.sla_breach') as string,
       agent_update: tTriage.raw('notifications.agent_update') as string,
+      due_tomorrow: tTriage.raw('notifications.due_tomorrow') as string,
+      due_today: tTriage.raw('notifications.due_today') as string,
+      overdue: tTriage.raw('notifications.overdue') as string,
+      unblocked: tTriage.raw('notifications.unblocked') as string,
+      blocked: tTriage.raw('notifications.blocked') as string,
     },
     groupsMention: tr.raw('notifications.groupsMention') as string,
     groupsAssigned: tr.raw('notifications.groupsAssigned') as string,
@@ -439,8 +450,12 @@ export default function InboxClient({ locale, labels, children }: InboxClientPro
     const actor = n.actorName || meta.actorName || labels.someone;
     let text: string;
     if (reason === 'other') text = n.body && n.source_type !== 'robot' ? n.body : notificationTitle(n, textLabels);
+    // El resumen de updates: de qué projects e iniciativas son.
+    else if (reason === 'pulse') text = n.body || ti('reason.pulse');
     else if (reason === 'status' && meta.newStatus) text = ti('reason.statusTo', { actor, status: meta.newStatus });
-    else text = ti(`reason.${reason}`, { actor, agent: meta.agentName || labels.someone });
+    // Bloqueos: el texto guardado dice qué issue (o solo que pasó, si no ve ese team).
+    else if (reason === 'unblocked' || reason === 'blocked') text = n.body || ti(`reason.${reason}`);
+    else text = ti(`reason.${reason}`, { actor, agent: meta.agentName || labels.someone, view: meta.viewName || '' });
     const aboutIssue = Boolean(n.issue || meta.issueIdentifier);
     return VIA_SUBSCRIPTION.has(reason) && aboutIssue ? `${text} · ${ti('why.subscribed')}` : text;
   };
@@ -688,10 +703,18 @@ export default function InboxClient({ locale, labels, children }: InboxClientPro
       ariaLabel={extra ? ti('more') : tr('inboxSnooze.snooze')}
       className={`track-inbox-icon track-inbox-snooze${extra ? ' is-more' : ''}`}
       width={340}
+      testId={extra ? 'track-inbox-more' : 'track-inbox-snooze'}
       trigger={<TrackIcon name={extra ? 'more' : 'clock'} size={14} />}
     >
       {(close) => (
         <>
+          {/* En el menú ⋯, "Snooze" va una vez arriba: repetido en cada opción ("Snooze: Until tomorrow at 9:00")
+              no entraba con la fecha al lado y a 390 se cortaban las dos. */}
+          {extra && (
+            <div className="track-menu-heading" aria-hidden="true">
+              {tr('inboxSnooze.snooze')}
+            </div>
+          )}
           {SNOOZE_PRESETS.map((p, i) => (
             <button
               key={p}
@@ -699,15 +722,14 @@ export default function InboxClient({ locale, labels, children }: InboxClientPro
               role="menuitem"
               className="track-menu-item"
               data-autofocus={i === 0 ? '' : undefined}
+              aria-label={extra ? `${tr('inboxSnooze.snooze')}: ${tr(SNOOZE_LABEL[p])}` : undefined}
+              data-testid={`track-inbox-snooze-${p}`}
               onClick={() => {
                 close();
                 void snooze(n, snoozeAt(p, new Date()));
               }}
             >
-              <span className="track-menu-label">
-                {extra ? `${tr('inboxSnooze.snooze')}: ` : ''}
-                {tr(SNOOZE_LABEL[p])}
-              </span>
+              <span className="track-menu-label is-fixed">{tr(SNOOZE_LABEL[p])}</span>
               <span className="track-menu-meta">
                 <LocalText>{formatWhenShort(snoozeAt(p, new Date()).toISOString(), locale)}</LocalText>
               </span>

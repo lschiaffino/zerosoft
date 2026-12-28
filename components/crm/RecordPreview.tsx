@@ -12,14 +12,28 @@ import { useCrmAdmin, useCrmOptions } from './CrmViewer';
 import { customLayoutName, defaultPreviewLayout, type LayoutEntity, type PreviewLayout } from '@/lib/crm-layouts-shared';
 import { clearLeadCompany, clearLeadContact, setLeadCompany, setLeadContact } from './leadServerActions';
 import PhoneTouch from './PhoneTouch';
+import LeadActions from './LeadActions';
 import PropertiesPanel, { type PropField } from './PropertiesPanel';
+import { FULL_ACCESS, lockFields, type RecordWriteAccess } from '@/lib/crm-record-access-shared';
+import ContactEmailsControl from './ContactEmailsControl';
 import DealStagePanel, { type StageOption } from './DealStagePanel';
-import { customFieldSections, customPropFields } from './customPropFields';
+import { customFieldSections, customPropFields, sectionsWithVisibleFields } from './customPropFields';
+import type { ClientCondition } from '@/lib/crm-property-conditions-shared';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
 import { timeZoneOptions } from '@/lib/crm-contact-props';
+import { COMPANY_TYPES } from '@/lib/crm-company-props';
 import type { CrmCustomFieldRow } from '@/lib/schema/types';
 
-export type PreviewType = 'contact' | 'company' | 'deal' | 'lead';
+export type PreviewType = 'contact' | 'company' | 'deal' | 'lead' | 'object';
+
+/** El objeto propio de un registro (`type="object"`): su id, su ruta y cómo se llaman sus registros. */
+export interface PreviewObject {
+  id: string;
+  slug: string;
+  singular: string;
+  /** Etiqueta del nombre de cada registro (vacía: la de siempre). */
+  primaryLabel: string;
+}
 
 interface PreviewContact {
   id: string;
@@ -57,6 +71,12 @@ interface PreviewCompany {
   country: string;
   lifecycle_stage: string;
   description?: string | null;
+  annual_revenue?: number | null;
+  company_type?: string;
+  street_address?: string;
+  state?: string;
+  postal_code?: string;
+  time_zone?: string;
   owner_id: string | null;
   user_id?: string;
   custom: string;
@@ -85,6 +105,8 @@ interface ContactPayload {
   company: PreviewCompany | null;
   companies?: PreviewCompany[];
   deals: Array<PreviewDeal & { stage_name: string; pipeline_name: string }>;
+  /** Emails adicionales (el principal es contact.email). */
+  additionalEmails?: string[];
 }
 
 interface CompanyPayload {
@@ -126,7 +148,41 @@ interface PreviewLead {
   custom: string;
 }
 
-type PreviewPayload = ContactPayload | CompanyPayload | DealPayload | PreviewLead;
+/** Etapa del pipeline de leads (GET /api/crm/lead-stages). */
+interface LeadStageRow {
+  id: string;
+  name: string;
+  kind: 'open' | 'qualified' | 'disqualified';
+}
+
+/** Pipeline de deals al que se convierte un lead (GET /api/crm/pipelines). */
+interface LeadConvertPipeline {
+  id: string;
+  name: string;
+  stages: Array<{ id: string; name: string; is_won: number; is_lost: number }>;
+  /** Etapas donde quien mira puede crear deals (null: en cualquiera). */
+  createStageIds?: string[] | null;
+}
+
+/** Registro de objeto propio (GET /api/crm/records/<id>), sin las propiedades que la persona tiene ocultas. */
+interface PreviewObjectRecord {
+  id: string;
+  object_id: string;
+  name: string;
+  owner_id: string | null;
+  user_id?: string;
+  custom: string;
+  created_at: string;
+}
+
+/** Contactos, empresas y deals vinculados (GET /api/crm/records/<id>/links): solo los que la persona ve. */
+interface ObjectRecordLinks {
+  contacts: Array<Pick<PreviewContact, 'id' | 'first_name' | 'last_name' | 'email'>>;
+  companies: Array<{ id: string; name: string; domain: string }>;
+  deals: Array<{ id: string; name: string; amount: number; currency: string }>;
+}
+
+type PreviewPayload = ContactPayload | CompanyPayload | DealPayload | PreviewLead | PreviewObjectRecord;
 type FieldDef = CrmCustomFieldRow & { access?: 'edit' | 'read' | 'hidden' };
 
 interface RecordPreviewProps {
@@ -138,9 +194,11 @@ interface RecordPreviewProps {
   owners?: Array<{ value: string; label: string }>;
   /** Anterior / siguiente de la tabla o el board que la abrió (RecordNav.tsx PreviewNav). */
   nav?: ReactNode;
+  /** Con `type="object"`: el objeto propio del registro. */
+  object?: PreviewObject;
 }
 
-const PLURAL: Record<PreviewType, LayoutEntity> = {
+const PLURAL: Record<Exclude<PreviewType, 'object'>, LayoutEntity> = {
   contact: 'contacts',
   company: 'companies',
   deal: 'deals',
@@ -188,19 +246,44 @@ function initials(name: string): string {
  * editables en línea con los mismos permisos que la ficha (el servidor los
  * aplica: PATCH /api/crm/<objeto>/<id>), asociaciones y "Abrir registro".
  */
-export default function RecordPreview({ type, id, locale, onClose, owners = [], nav }: RecordPreviewProps) {
+export default function RecordPreview({ type, id, locale, onClose, owners = [], nav, object }: RecordPreviewProps) {
   const t = useTranslations('crm');
   const crmOpts = useCrmOptions();
-  const plural = PLURAL[type];
+  const isObject = type === 'object';
+  // Entity de propiedades y de la vista previa: el objeto de fábrica, o `obj:<id>` para un objeto propio.
+  const plural: LayoutEntity = type === 'object' ? `obj:${object?.id ?? ''}` : PLURAL[type];
+  // Un registro de objeto propio se lee y se edita en /api/crm/records/<id> (los mismos permisos que su ficha).
+  const apiBase = isObject ? '/api/crm/records' : `/api/crm/${plural}`;
   const titleId = useId();
   const [payload, setPayload] = useState<PreviewPayload | null>(null);
   const [defs, setDefs] = useState<FieldDef[]>([]);
   const [stages, setStages] = useState<StageOption[]>([]);
-  const [layout, setLayout] = useState<PreviewLayout>(() => defaultPreviewLayout(PLURAL[type]));
+  /** Lead: el tipo de cada etapa, los pipelines de deals y la moneda base (convertir y descalificar). */
+  const [leadStageKinds, setLeadStageKinds] = useState<Array<{ id: string; kind: 'open' | 'qualified' | 'disqualified' }>>([]);
+  const [leadConvert, setLeadConvert] = useState<{ pipelines: LeadConvertPipeline[]; currency: string } | null>(null);
+  const [layout, setLayout] = useState<PreviewLayout>(() => defaultPreviewLayout(plural));
+  /** Objeto propio: sus contactos, empresas y deals vinculados (los que la persona ve). */
+  const [objectLinks, setObjectLinks] = useState<ObjectRecordLinks | null>(null);
   /** La configuración ya llegó (la actividad reciente no se pide si está oculta). */
   const [layoutReady, setLayoutReady] = useState(false);
   /** Lo guardado en `custom` desde la última lectura, compartido por los dos paneles de propiedades. */
   const savedCustom = useRef<Record<string, unknown>>({});
+  /** Lógica condicional de propiedades que la persona ve (GET /api/crm/property-conditions). */
+  const [conditions, setConditions] = useState<ClientCondition[]>([]);
+  useEffect(() => {
+    // Leads y objetos propios no tienen lógica condicional de propiedades.
+    if (type === 'lead' || type === 'object') return;
+    let cancelled = false;
+    fetch(`/api/crm/property-conditions?entity=${plural}`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ rows?: ClientCondition[] }>) : { rows: [] }))
+      .then((d) => {
+        if (!cancelled) setConditions(d.rows ?? []);
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [plural, type]);
   const [recent, setRecent] = useState<RecentItem[] | null>(null);
   const [recentLoading, setRecentLoading] = useState(false);
   const isAdmin = useCrmAdmin();
@@ -213,18 +296,24 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
   const reloadSeq = useRef(0);
   const reload = useCallback(async () => {
     const seq = ++reloadSeq.current;
-    const res = await fetch(`/api/crm/${plural}/${id}`, { cache: 'no-store' }).catch(() => null);
+    const [res, linksRes] = await Promise.all([
+      fetch(`${apiBase}/${id}`, { cache: 'no-store' }).catch(() => null),
+      isObject ? fetch(`/api/crm/records/${id}/links`, { cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
+    ]);
     if (!res?.ok || seq !== reloadSeq.current) return;
     const data = (await res.json()) as PreviewPayload;
-    if (seq === reloadSeq.current) setPayload(data);
-  }, [plural, id]);
+    const links = linksRes?.ok ? ((await linksRes.json().catch(() => null)) as ObjectRecordLinks | null) : null;
+    if (seq !== reloadSeq.current) return;
+    setPayload(data);
+    if (links) setObjectLinks(links);
+  }, [apiBase, id, isObject]);
 
   // Actividad reciente: las mismas que la ficha le muestra a la persona (GET /api/crm/timeline).
   const recentSeq = useRef(0);
   const loadRecent = useCallback(async () => {
     const seq = ++recentSeq.current;
     setRecentLoading(true);
-    const res = await fetch(`/api/crm/timeline?kind=${type}&id=${encodeURIComponent(id)}&offset=0`, { cache: 'no-store' }).catch(() => null);
+    const res = await fetch(`/api/crm/timeline?kind=${type === 'object' ? 'objectRecord' : type}&id=${encodeURIComponent(id)}&offset=0`, { cache: 'no-store' }).catch(() => null);
     const data = res?.ok ? ((await res.json().catch(() => null)) as { items?: RecentItem[] } | null) : null;
     if (seq !== recentSeq.current) return;
     // Lo último que pasó: por fecha de creación (el timeline pone primero lo fijado y las tareas por vencimiento).
@@ -243,8 +332,9 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
   // El lead no tiene firma de ficha: se firma como una lista de uno (lib/crm-live.ts).
   const [gone, setGone] = useState(false);
   useEffect(() => setGone(false), [type, id]);
+  // Los registros de objetos propios todavía no tienen firma en vivo (tampoco su ficha).
   useCrmLive(
-    type === 'lead' ? { list: 'leads', ids: [id] } : { record: { kind: type, id } },
+    type === 'object' ? null : type === 'lead' ? { list: 'leads', ids: [id] } : { record: { kind: type, id } },
     () => {
       void reload();
       if (showRecent) void loadRecent();
@@ -257,9 +347,9 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
     setLoading(true);
     setError(false);
     Promise.all([
-      fetch(`/api/crm/${plural}/${id}`, { cache: 'no-store' }).then((r) => (r.ok ? (r.json() as Promise<PreviewPayload>) : null)),
+      fetch(`${apiBase}/${id}`, { cache: 'no-store' }).then((r) => (r.ok ? (r.json() as Promise<PreviewPayload>) : null)),
       // Definiciones con el acceso de la persona: las ocultas no llegan, las de solo lectura vienen marcadas.
-      fetch(`/api/crm/custom-fields?entity=${plural}`)
+      fetch(`/api/crm/custom-fields?entity=${encodeURIComponent(plural)}`)
         .then((r) => (r.ok ? (r.json() as Promise<{ rows: FieldDef[] }>) : { rows: [] }))
         .catch(() => ({ rows: [] as FieldDef[] })),
       type === 'deal'
@@ -269,18 +359,27 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         : type === 'lead'
           ? // Las etapas de leads, como un solo "pipeline".
             fetch('/api/crm/lead-stages')
-              .then((r) => (r.ok ? (r.json() as Promise<{ rows: StageOption[] }>) : { rows: [] as StageOption[] }))
-              .then((d) => ({ rows: [{ id: '', stages: d.rows }] }))
+              .then(async (r): Promise<LeadStageRow[]> => (r.ok ? ((await r.json()) as { rows: LeadStageRow[] }).rows : []))
+              .then((rows) => {
+                if (!cancelled) setLeadStageKinds(rows.map((s) => ({ id: s.id, kind: s.kind })));
+                return { rows: [{ id: '', stages: rows.map((r): StageOption => ({ id: r.id, name: r.name, is_won: 0, is_lost: 0 })) }] };
+              })
               .catch(() => ({ rows: [] as Array<{ id: string; stages: StageOption[] }> }))
           : Promise.resolve(null),
       // Qué muestra la vista previa (Ajustes › Datos), ya sin las propiedades que la persona tiene ocultas.
-      fetch(`/api/crm/layouts?kind=preview&entity=${plural}`)
+      fetch(`/api/crm/layouts?kind=preview&entity=${encodeURIComponent(plural)}`)
         .then((r) => (r.ok ? (r.json() as Promise<{ layout: PreviewLayout }>) : null))
         .catch(() => null),
+      isObject
+        ? fetch(`/api/crm/records/${id}/links`, { cache: 'no-store' })
+            .then((r) => (r.ok ? (r.json() as Promise<ObjectRecordLinks>) : null))
+            .catch(() => null)
+        : Promise.resolve(null),
     ])
-      .then(([data, fieldRows, pipelines, layoutRes]) => {
+      .then(([data, fieldRows, pipelines, layoutRes, links]) => {
         if (cancelled) return;
         setPayload(data);
+        setObjectLinks(links);
         setDefs(fieldRows.rows ?? []);
         if (layoutRes?.layout) setLayout(layoutRes.layout);
         setLayoutReady(true);
@@ -302,7 +401,35 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
     return () => {
       cancelled = true;
     };
-  }, [plural, id, type, attempt]);
+  }, [plural, apiBase, isObject, id, type, attempt]);
+
+  // Lead: convertir en deal pide los pipelines y la moneda base (como la ficha del lead).
+  useEffect(() => {
+    if (type !== 'lead') return;
+    let cancelled = false;
+    Promise.all([
+      fetch('/api/crm/pipelines')
+        .then(async (r): Promise<LeadConvertPipeline[]> => (r.ok ? (((await r.json()) as { rows?: LeadConvertPipeline[] }).rows ?? []) : []))
+        .catch((): LeadConvertPipeline[] => []),
+      fetch('/api/crm/settings')
+        .then(async (r): Promise<string> => (r.ok ? (((await r.json()) as { baseCurrency?: string }).baseCurrency ?? '') : ''))
+        .catch(() => ''),
+    ]).then(([pipelines, currency]) => {
+      if (cancelled) return;
+      setLeadConvert({
+        pipelines: pipelines.map((x) => ({
+          id: x.id,
+          name: x.name,
+          stages: x.stages.map((st) => ({ id: st.id, name: st.name, is_won: st.is_won, is_lost: st.is_lost })),
+          createStageIds: x.createStageIds ?? null,
+        })),
+        currency: currency || 'USD',
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [type]);
 
   // Es un diálogo: el foco entra al abrir y vuelve a donde estaba al cerrar.
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -343,16 +470,18 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const detailHref = `/app/crm/${plural}/${id}`;
-  const endpoint = `/api/crm/${plural}/${id}`;
+  const detailHref = isObject ? `/app/crm/objects/${object?.slug ?? ''}/${id}` : `/app/crm/${plural}/${id}`;
+  const endpoint = `${apiBase}/${id}`;
+  const kindLabel = isObject ? (object?.singular ?? '') : t(`preview.kind.${type as Exclude<PreviewType, 'object'>}`);
+  const primaryLabel = object?.primaryLabel || t('objects.defaultPrimary');
 
   const record = payload
     ? type === 'contact'
       ? (payload as ContactPayload).contact
       : type === 'company'
         ? (payload as CompanyPayload).company
-        : type === 'lead'
-          ? (payload as PreviewLead)
+        : type === 'lead' || type === 'object'
+          ? (payload as PreviewLead | PreviewObjectRecord)
           : (payload as DealPayload).deal
     : null;
   const customJson = record?.custom;
@@ -364,7 +493,10 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
   const ownerField = (ownerId: string | null, workspaceId: string | undefined, label: string): PropField[] =>
     ownerOptions.length ? [{ key: 'ownerId', label, type: 'select', value: ownerId ?? workspaceId ?? '', options: ownerOptions }] : [];
 
-  const customFields = customPropFields(defs, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners: ownerOptions });
+  const customFields = customPropFields(defs, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners: ownerOptions, calculated: t('calcProps.readOnlyNote') });
+
+  // Lo que puede hacer con el registro (GET del registro): sin permiso de edición, todo de solo lectura.
+  const writeAccess = (payload as { access?: RecordWriteAccess } | null)?.access ?? FULL_ACCESS;
 
   function standardFields(): PropField[] {
     if (!payload) return [];
@@ -373,7 +505,21 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
       return [
         { key: 'firstName', label: t('contacts.form.firstName'), type: 'text', value: c.first_name },
         { key: 'lastName', label: t('contacts.form.lastName'), type: 'text', value: c.last_name },
-        { key: 'email', label: t('contacts.form.email'), type: 'text', value: c.email },
+        {
+          key: 'email',
+          label: t('contacts.form.email'),
+          type: 'text',
+          value: c.email,
+          // El principal y "+N" con los adicionales, como en la ficha.
+          extra: (
+            <ContactEmailsControl
+              endpoint={endpoint}
+              primary={c.email}
+              additional={(payload as ContactPayload).additionalEmails ?? []}
+              onSaved={() => void reload()}
+            />
+          ),
+        },
         { key: 'phone', label: t('contacts.form.phone'), type: 'text', inputType: 'tel', value: c.phone, display: formatPhoneDisplay(c.phone) },
         { key: 'jobTitle', label: t('contacts.form.jobTitle'), type: 'text', value: c.job_title },
         {
@@ -442,6 +588,13 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         { key: 'disqualifyReason', label: t('leads.disqualify.reason'), type: 'text', value: l.disqualify_reason ?? '' },
       ];
     }
+    if (type === 'object') {
+      const r = payload as PreviewObjectRecord;
+      return [
+        { key: 'name', label: primaryLabel, type: 'text', value: r.name },
+        ...ownerField(r.owner_id, r.user_id, t('objects.owner')),
+      ];
+    }
     if (type === 'company') {
       const c = (payload as CompanyPayload).company;
       return [
@@ -462,6 +615,23 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         { key: 'employees', label: t('companies.form.employees'), type: 'number', value: c.employees === null ? '' : String(c.employees) },
         { key: 'website', label: t('companies.form.website'), type: 'text', value: c.website },
         { key: 'description', label: t('companiesEnrich.description'), type: 'textarea', value: c.description ?? '' },
+        {
+          key: 'companyType',
+          label: t('companies.form.companyType'),
+          type: 'select',
+          value: c.company_type ?? '',
+          options: [{ value: '', label: '—' }, ...COMPANY_TYPES.map((v) => ({ value: v, label: t(`enums.companyType.${v}`) }))],
+        },
+        {
+          key: 'annualRevenue',
+          label: t('companies.form.annualRevenue'),
+          type: 'number',
+          value: c.annual_revenue === null || c.annual_revenue === undefined ? '' : String(c.annual_revenue),
+        },
+        { key: 'timeZone', label: t('companies.form.timeZone'), type: 'select', value: c.time_zone ?? '', options: timeZoneOptions(c.time_zone ?? '') },
+        { key: 'streetAddress', label: t('companies.form.streetAddress'), type: 'text', value: c.street_address ?? '' },
+        { key: 'state', label: t('companies.form.state'), type: 'text', value: c.state ?? '' },
+        { key: 'postalCode', label: t('companies.form.postalCode'), type: 'text', value: c.postal_code ?? '' },
       ];
     }
     const d = (payload as DealPayload).deal;
@@ -514,6 +684,30 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
     prefillEmail = c.email || undefined;
   }
 
+  /** Lead: convertir en deal, descalificar o reabrir, como en la ficha (y los botones de HubSpot). */
+  function renderLeadActions() {
+    if (type !== 'lead' || !payload || !leadConvert) return null;
+    const l = payload as PreviewLead;
+    const kind = leadStageKinds.find((s) => s.id === l.stage_id)?.kind ?? l.stage_kind ?? 'open';
+    return (
+      <div className="preview-lead-actions" data-testid="preview-lead-actions">
+        <LeadActions
+          key={`${l.id}:${l.stage_id}:${l.deal_id ?? ''}`}
+          leadId={l.id}
+          leadName={l.name}
+          dealId={l.deal_id}
+          dealPrivate={!!l.deal_private}
+          stageKind={kind}
+          disqualifiedStageId={leadStageKinds.find((s) => s.kind === 'disqualified')?.id ?? null}
+          firstOpenStageId={leadStageKinds.find((s) => s.kind === 'open')?.id ?? null}
+          pipelines={leadConvert.pipelines}
+          currency={leadConvert.currency}
+          onChanged={() => void reload()}
+        />
+      </div>
+    );
+  }
+
   function renderHeader() {
     if (!payload) return null;
     let title = '';
@@ -554,6 +748,12 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
           ? [{ key: 'owner', label: t('leads.form.owner'), value: owners.find((o) => o.value === (l.owner_id ?? l.user_id))?.label ?? '—' }]
           : []),
       ];
+    } else if (type === 'object') {
+      const r = payload as PreviewObjectRecord;
+      title = r.name;
+      facts = owners.length
+        ? [{ key: 'owner', label: t('objects.owner'), value: owners.find((o) => o.value === (r.owner_id ?? r.user_id))?.label ?? '—' }]
+        : [];
     } else if (type === 'company') {
       const c = (payload as CompanyPayload).company;
       title = c.name;
@@ -628,7 +828,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
       p.pipeline?.name ? `${t('deals.form.stage')} · ${p.pipeline.name}` : t('deals.form.stage'),
       undefined,
       <div className="preview-stage">
-        <DealStagePanel key={p.deal.stage_id} variant="select" dealId={p.deal.id} stages={stages} currentStageId={p.deal.stage_id} onMoved={reload} />
+        <DealStagePanel key={p.deal.stage_id} variant="select" dealId={p.deal.id} stages={stages} currentStageId={p.deal.stage_id} onMoved={reload} readOnly={!writeAccess.edit} />
       </div>,
     );
   }
@@ -703,6 +903,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         onRemove={() => (isContact ? clearLeadContact(id) : clearLeadCompany(id))}
         addLabel={t(isContact ? 'previewActions.addContact' : 'previewActions.addCompany')}
         emptyLabel={hidden ? t('common.privateRecord') : t('leads.none')}
+        full={!!refId || !!hidden}
         // Un lead tiene un contacto y una empresa: con uno puesto (o uno privado), no se agrega otro.
         search={refId || hidden ? undefined : loaders[sid].search}
         loadOptions={refId || hidden ? undefined : loaders[sid].load}
@@ -712,8 +913,51 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
     );
   }
 
+  /** Objeto propio: vincular y desvincular por la ruta del registro (mira que la persona vea las dos puntas). */
+  const OBJECT_LINK = { contacts: 'contact', companies: 'company', deals: 'deal' } as const;
+  async function linkObject(method: 'POST' | 'DELETE', sid: 'contacts' | 'companies' | 'deals', otherId: string): Promise<{ error?: string } | void> {
+    const res = await fetch(`/api/crm/records/${id}/links`, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ entity: OBJECT_LINK[sid], entityId: otherId }),
+    }).catch(() => null);
+    if (res?.ok) return;
+    const data = (await res?.json().catch(() => null)) as { error?: string } | null;
+    return { error: data?.error ?? 'generic' };
+  }
+
+  function objectAssocCard(sid: 'contacts' | 'companies' | 'deals') {
+    const l = objectLinks ?? { contacts: [], companies: [], deals: [] };
+    const records =
+      sid === 'contacts'
+        ? l.contacts.map((c) => ({ id: c.id, name: contactName(c), meta: c.email || undefined }))
+        : sid === 'companies'
+          ? l.companies.map((c) => ({ id: c.id, name: c.name, meta: c.domain || undefined }))
+          : l.deals.map((d) => ({ id: d.id, name: d.name, meta: formatMoney(d.amount, d.currency, locale) }));
+    const titleKey = { contacts: 'objects.assocContacts', companies: 'objects.assocCompanies', deals: 'objects.assocDeals' } as const;
+    const emptyKey = { contacts: 'objects.noContacts', companies: 'objects.noCompanies', deals: 'objects.noDeals' } as const;
+    const addKey = { contacts: 'previewActions.addContact', companies: 'previewActions.addCompany', deals: 'previewActions.addDeal' } as const;
+    return section(sid, t(titleKey[sid]), records.length,
+      <AssociationPanel
+        records={records.map((r) => ({ ...r, href: `/app/crm/${sid}/${r.id}` }))}
+        options={[]}
+        onAssociate={(otherId) => linkObject('POST', sid, otherId)}
+        onRemove={(otherId) => linkObject('DELETE', sid, otherId)}
+        addLabel={t(addKey[sid])}
+        emptyLabel={t(emptyKey[sid])}
+        search={loaders[sid].search}
+        loadOptions={loaders[sid].load}
+        onChanged={() => void reload()}
+        testId={`preview-assoc-${sid}`}
+      />,
+    );
+  }
+
   function renderAssociation(sid: string): React.ReactNode {
     if (!payload) return null;
+    if (type === 'object') {
+      return sid === 'contacts' || sid === 'companies' || sid === 'deals' ? objectAssocCard(sid) : null;
+    }
     if (type === 'lead') {
       const l = payload as PreviewLead;
       if (sid === 'contacts' || sid === 'companies') return leadRefCard(sid, l);
@@ -775,17 +1019,19 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         ? t('companies.detail.aboutSection')
         : type === 'lead'
           ? t('leads.aboutSection')
-          : t('deals.detail.aboutSection');
+          : type === 'object'
+            ? t('objects.aboutSection')
+            : t('deals.detail.aboutSection');
 
   function renderAbout() {
     if (!payload) return null;
     // Propias del objeto más las personalizadas configuradas acá (las demás van en su tarjeta: ninguna se repite).
     const configured = new Set(layout.properties);
-    const fields = [...standardFields(), ...customFields.filter((f) => configured.has(f.key))];
+    const fields = lockFields(writeAccess.edit, t('recordAccess.readOnlyNote'), [...standardFields(), ...customFields.filter((f) => configured.has(f.key))]);
     // Lo configurado en Ajustes, en ese orden; "Ver todas" abre el resto. Sin nada configurado
     // (o todo oculto para quien mira), lo de por defecto.
     let keys = layout.properties.filter((k) => fields.some((f) => f.key === k));
-    if (!keys.length) keys = defaultPreviewLayout(PLURAL[type]).properties.filter((k) => fields.some((f) => f.key === k));
+    if (!keys.length) keys = defaultPreviewLayout(plural).properties.filter((k) => fields.some((f) => f.key === k));
     return section('about', aboutTitle, undefined, (
       <PropertiesPanel
         endpoint={endpoint}
@@ -796,6 +1042,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         optimistic
         onSaved={() => void reload()}
         savedCustomRef={savedCustom}
+        conditions={conditions}
       />
     ));
   }
@@ -803,9 +1050,10 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
   function renderCustom() {
     // Propiedades personalizadas agrupadas, sin las que ya están a la vista en "Acerca de".
     const inAbout = new Set(layout.properties.filter((k) => customLayoutName(k)));
-    const rest = customFields.filter((f) => !inAbout.has(f.key));
+    const rest = lockFields(writeAccess.edit, t('recordAccess.readOnlyNote'), customFields.filter((f) => !inAbout.has(f.key)));
     const restDefs = defs.filter((d) => !inAbout.has(`custom.${d.name}`));
-    const customSections = customFieldSections(restDefs, rest, t('preview.customProps'));
+    // Sin los grupos cuyas propiedades son todas dependientes ocultas por una regla condicional.
+    const customSections = sectionsWithVisibleFields(customFieldSections(restDefs, rest, t('preview.customProps')), conditions, custom);
     if (!customSections.length) return null;
     return section('custom', t('preview.customProps'), undefined, (
       <PropertiesPanel
@@ -816,6 +1064,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         optimistic
         onSaved={() => void reload()}
         savedCustomRef={savedCustom}
+        conditions={conditions}
       />
     ));
   }
@@ -846,17 +1095,17 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         role="dialog"
         aria-modal="true"
         aria-labelledby={payload ? titleId : undefined}
-        aria-label={payload ? undefined : t(`preview.kind.${type}`)}
+        aria-label={payload ? undefined : kindLabel}
         data-testid="record-preview"
         data-tour="crm-preview"
       >
         <div className="preview-head">
-          <span className="preview-kind">{t(`preview.kind.${type}`)}</span>
+          <span className="preview-kind">{kindLabel}</span>
           <span className="preview-head-tools">
             {nav}
             {isAdmin && (
               <Link
-                href={`/app/crm/settings?tab=data&object=${plural}#preview-layout`}
+                href={`/app/crm/settings?tab=data&object=${encodeURIComponent(plural)}#preview-layout`}
                 className="btn btn-ghost btn-sm preview-customize"
                 data-testid="preview-customize"
               >
@@ -893,9 +1142,11 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
           {!gone && !loading && !error && payload && (
             <>
               {renderHeader()}
+              {renderLeadActions()}
               <PreviewActions
-                type={type}
+                type={type === 'object' ? 'objectRecord' : type}
                 id={id}
+                detailHref={detailHref}
                 locale={locale}
                 emailTo={emailTo}
                 meetingName={prefillName}

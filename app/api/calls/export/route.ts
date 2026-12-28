@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const num = (v: string | null) => (v && Number.isFinite(Number(v)) ? Number(v) : undefined);
   const items = await listCalls(
     a.actor,
-    { q: sp.get('q') ?? '', owner: sp.get('owner') ?? undefined, deal: sp.get('deal') ?? undefined, from: sp.get('from') ?? undefined, to: sp.get('to') ?? undefined, minMinutes: num(sp.get('minMinutes')), maxMinutes: num(sp.get('maxMinutes')), limit: 500 },
+    { q: sp.get('q') ?? '', owner: sp.get('owner') ?? undefined, deal: sp.get('deal') ?? undefined, from: sp.get('from') ?? undefined, to: sp.get('to') ?? undefined, minMinutes: num(sp.get('minMinutes')), maxMinutes: num(sp.get('maxMinutes')), tracker: sp.get('tracker') ?? undefined, limit: 500 },
     await sessionScope(a.user),
   );
   return new NextResponse(libraryCsv(items), {

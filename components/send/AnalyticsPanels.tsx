@@ -7,6 +7,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import type { LinkDto, VersionDto } from '@/lib/send/core';
 import type { DocumentAnalytics, VisitDto } from '@/lib/send/analytics';
 import { formatSeconds, useDate } from './ui';
+import { contactHref } from './SendContacts';
 
 /** Etiqueta de un tramo: "Página 3" o, en un video, "0:20–0:30". */
 function usePartLabel(kind: string, bucketSec: number | null) {
@@ -169,10 +170,21 @@ function Activity({ a, kind, bucketSec }: { a: DocumentAnalytics; kind: string; 
             {a.visitors.map((v) => (
               <tr key={v.key}>
                 <th scope="row">
-                  <span className="sd-rowtitle sd-wrap">{v.email ?? t('anonymous')}</span>
+                  {v.email ? (
+                    <Link href={contactHref(v.email)} className="sd-rowtitle sd-wrap" data-testid="send-visitor-contact">
+                      {v.email}
+                    </Link>
+                  ) : (
+                    <span className="sd-rowtitle sd-wrap">{t('anonymous')}</span>
+                  )}
                   <span className="sd-tags">
                     {v.email && (v.verified ? <span className="badge badge-ok">{t('verified')}</span> : <span className="badge badge-outline">{t('unverified')}</span>)}
                     {v.forwarded && <span className="badge badge-warn">{t('forwarded')}</span>}
+                    {v.agreedAt && (
+                      <span className="badge badge-ok" title={t('agreedAt', { date: date(v.agreedAt) })} data-testid="send-visitor-agreed">
+                        {t('agreed')}
+                      </span>
+                    )}
                     {v.contactId && (
                       <Link href={`/app/crm/contacts/${v.contactId}`} className="badge badge-info">
                         {t('crmContact')}
@@ -312,7 +324,7 @@ function Denied({ a }: { a: DocumentAnalytics }) {
 
 function describe(v: VisitDto, t: ReturnType<typeof useTranslations>): string {
   const place = [v.city, v.country].filter(Boolean).join(', ');
-  return [v.email ? (v.emailVerified ? t('verified') : t('unverified')) : '', v.forwarded ? t('forwarded') : '', v.returning ? t('returning') : '', v.linkName, t('versionShort', { n: v.versionN }), t(`device_${v.device || 'desktop'}`), place].filter(Boolean).join(' · ');
+  return [v.email ? (v.emailVerified ? t('verified') : t('unverified')) : '', v.forwarded ? t('forwarded') : '', v.agreedAt ? t('agreed') : '', v.returning ? t('returning') : '', v.linkName, t('versionShort', { n: v.versionN }), t(`device_${v.device || 'desktop'}`), place].filter(Boolean).join(' · ');
 }
 
 function VisitDetail({ v, kind, bucketSec }: { v: VisitDto; kind: string; bucketSec: number | null }) {

@@ -1,5 +1,6 @@
 import http from 'http';
 import { e2eDb } from './helpers/db';
+import { recordHydration, withHydrationReport } from './helpers/hydration';
 import { expect, test, type Page, type APIRequestContext } from '@playwright/test';
 
 /**
@@ -22,7 +23,9 @@ async function sql(statement: string, args: Array<string | number | null> = []) 
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
-  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  // Un #418 suelto (CI): con lo que React rehízo y dónde dejó de coincidir (helpers/hydration.ts).
+  void recordHydration(page);
+  page.on('pageerror', (err) => errors.push(withHydrationReport(page, errors, `pageerror: ${err.message}`)));
   page.on('console', (msg) => {
     if (msg.type() === 'error' && !/favicon|Failed to load resource/i.test(msg.text())) errors.push(`console: ${msg.text()}`);
   });
@@ -278,7 +281,11 @@ test('encuestas: el popover en el sitio, teclado, Esc, eventos y resultados', as
   const text = await csv.text();
   expect(text).toContain('love it');
   expect(text).toContain('Price; Support');
-  expect(text).not.toContain('999');
+  // Las respuestas inválidas de "evil" quedan vacías. Se mira solo su fila: el distinct_id de otra respuesta es un
+  // UUID al azar que a veces trae "999" (falló así en CI).
+  const evil = text.split('\n').find((l) => l.split(',')[1] === 'evil');
+  expect(evil).toBeDefined();
+  expect(evil!.split(',').slice(2).join(',')).not.toContain('999');
   expect(text).not.toContain('Not a choice');
   await shots(page, 'survey-results');
 

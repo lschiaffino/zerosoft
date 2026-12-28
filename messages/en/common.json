@@ -6,7 +6,7 @@
     "unavailable": "This diagram could not be drawn right now. Its code is below."
   },
   "meta": {
-    "tagline": "Twenty-one open-source apps for your team.",
+    "tagline": "Twenty-two open-source apps for your team.",
     "description": "Open-source business apps: CRM, support chat, AI agents, automations, docs and more. Run them on your server for $0 or use zerosoft Cloud.",
     "homeTitle": "zerosoft: open-source business apps, from CRM to docs"
   },
@@ -57,7 +57,10 @@
       "inbox": "Your WhatsApp and Gmail in one keyboard-first inbox",
       "calls": "Record sales calls and see what moves deals",
       "fleet": "See and answer your coding agents, PRs and deploys",
-      "time": "Track hours by project and see what you can bill"
+      "time": "Track hours by project and see what you can bill",
+      "crew": "Run coding agents in parallel, each in its own VM and branch",
+      "relay": "Send WhatsApp from your code with an API, webhooks and a log",
+      "browser": "A private Mac browser with an agent that asks first"
     },
     "building": "Coming soon",
     "downloadMac": "Download for Mac",
@@ -147,6 +150,7 @@
     "newCrmAgentRun": "New AI agent run (CRM)",
     "groupCrmAgentRuns": "AI agent runs",
     "groupLeads": "Leads",
+    "groupTickets": "Tickets",
     "groupRecords": "Custom objects",
     "groupPlaybooks": "Playbooks",
     "startQueue": "Start the task queue",
@@ -167,6 +171,8 @@
     "groupCrmScores": "Lead scores",
     "groupCrmViews": "CRM views",
     "openForecast": "Open the forecast",
+    "openMeetings": "Open meetings",
+    "openCalls": "Open calls",
     "openApprovals": "Open approvals",
     "openForms": "Open forms",
     "openQuotes": "Open quotes",
@@ -239,6 +245,8 @@
     "groupCalls": "Calls",
     "groupFleet": "Agent sessions",
     "groupTimeProjects": "Time projects",
+    "groupCrew": "Crew tasks",
+    "groupRelay": "Relay keys and webhooks",
     "preview": "Preview",
     "comingSoon": "Coming soon",
     "disabledApps": "Turned off for this account",
@@ -254,11 +262,14 @@
     "presenceOffline": "Offline",
     "presenceStatus": "Lines status",
     "presenceHelp": "Lines: only people online get new chats. Away keeps their chats; Offline can hand them to others if a rule says so.",
-    "groupTrackReleases": "Releases"
+    "groupTrackReleases": "Releases",
+    "groupCrmMeetings": "Meetings",
+    "groupCrmCalls": "CRM calls",
+    "openWorkspace": "Open the sales workspace"
   },
   "manifesto": {
     "p1": "A team of ten pays <strong>$6,000 a year</strong> for a CRM, $1,440 to book meetings and $420 to shorten links. Those prices are set per head or per plan.",
-    "p2": "Running that software costs far less. All twenty-one zerosoft apps fit in <strong>one container and one SQLite file</strong> on a small server.",
+    "p2": "Running that software costs far less. All twenty-two zerosoft apps fit in <strong>one container and one SQLite file</strong> on a small server.",
     "p3": "So we publish the code. The core of every app is AGPLv3: you can read it, change it and run it on your server without paying us.",
     "final": "Why we build zerosoft.",
     "p4": "If you would rather we run it, zerosoft Cloud bills per workspace, by usage. Adding someone to the team does not change the bill.",
@@ -354,6 +365,15 @@
     },
     "time": {
       "desc": "Track hours with a timer or by hand, by project and task, and report billable hours and amounts by client."
+    },
+    "crew": {
+      "desc": "Give Claude Code, Codex or Gemini CLI tasks on your GitHub repositories: each runs in its own VM on its own branch, with a live terminal, the diff and a pull request."
+    },
+    "relay": {
+      "desc": "A messaging API on top of your Lines numbers: send WhatsApp messages from your code, get the events on your webhooks and check every delivery in the log."
+    },
+    "browser": {
+      "desc": "A native Mac browser in development: your history and address bar suggestions stay on your Mac, trackers are blocked, and the agent treats every page as untrusted data."
     }
   },
   "model": {
@@ -406,8 +426,13 @@
         "email_login_disabled": "Signing in by email is off on this server. Use Google.",
         "bad_code": "That code is wrong or expired. Check the latest email or ask for another.",
         "daily_limit": "Too many tries for this email today. Use Google or try again tomorrow.",
-        "verify_rate_limited": "Too many codes checked from this network. Wait 15 minutes and try again."
-      }
+        "verify_rate_limited": "Too many codes checked from this network. Wait 15 minutes and try again.",
+        "sso_required": "Your workspace requires signing in with SSO. Use Continue with SSO.",
+        "suspended": "This account is suspended. If you think this is a mistake, contact support."
+      },
+      "ssoFound": "Your company signs in to zerosoft through its identity provider.",
+      "ssoContinue": "Continue with SSO",
+      "ssoUseCode": "Email me a code instead"
     },
     "subGoogle": "Sign in with your Google account. There is no password to create.",
     "mfa": {
@@ -426,7 +451,32 @@
         "expired": "This sign-in expired. Sign in again.",
         "network": "No connection. Try again."
       }
-    }
+    },
+    "ssoLink": "Sign in with SSO",
+    "sso": {
+      "title": "Sign in with SSO",
+      "sub": "Enter your work email and we send you to your company’s identity provider (Okta, Microsoft Entra or another).",
+      "label": "Work email",
+      "placeholder": "you@company.com",
+      "submit": "Continue",
+      "continue": "Continue with SSO",
+      "or": "or",
+      "ownWorkspace": "Go to my own workspace",
+      "notFound": "There is no SSO set up for this email. Go back and sign in with Google or a code.",
+      "back": "Back to sign in",
+      "finishing": "Signing you in…",
+      "retry": "Try again",
+      "errors": {
+        "sso_required": "This workspace requires signing in with SSO for your email domain.",
+        "sso_failed": "We couldn’t sign you in with SSO. Try again, and if it keeps failing ask your workspace admin.",
+        "sso_domain": "Your identity provider sent an email outside this workspace’s SSO domains. Ask your workspace admin.",
+        "sso_deactivated": "You were deactivated in this workspace. Ask your workspace admin to add you back.",
+        "sso_unavailable": "SSO isn’t available for this workspace right now. Sign in with Google or a code, or ask your admin.",
+        "rate_limited": "Too many attempts. Wait a minute and try again.",
+        "generic": "Something went wrong. Try again."
+      }
+    },
+    "suspended": "This account is suspended. If you think this is a mistake, contact support."
   },
   "blog": {
     "label": "Blog",
@@ -480,6 +530,7 @@
     "blog": "Blog",
     "allProducts": "All products",
     "freeTools": "Free tools",
+    "allTools": "All free tools",
     "oss": "Open source under AGPLv3. Enterprise features in /ee under a commercial license.",
     "starCta": "Star on GitHub",
     "feedback": "Feedback",
@@ -497,7 +548,7 @@
   },
   "home": {
     "hero": {
-      "title1": "<nb>Twenty-one</nb> apps for your team.",
+      "title1": "<nb>Twenty-two</nb> apps for your team.",
       "title2": "Zero licenses.",
       "sub": "Open-source alternatives to HubSpot, Calendly, Linear, Notion, Bitly and 14 more products your team pays for every month. Run them on your server for $0 or use them on zerosoft Cloud.",
       "ctaStart": "Start free",
@@ -554,7 +605,7 @@
         "b3": "Templates, comments and sharing"
       },
       "one": {
-        "title": "One account for all twenty-one apps.",
+        "title": "One account for all twenty-two apps.",
         "desc": "Invite your team once. Find contacts, companies, deals, links, docs and tasks from a single search bar, and jump between apps without changing tools."
       },
       "replaces": "Replaces {rival}",
@@ -630,8 +681,17 @@
       "time": {
         "line": "Track hours by project and see what you can bill."
       },
+      "crew": {
+        "line": "Run coding agents in parallel and open their pull requests."
+      },
+      "relay": {
+        "line": "Send WhatsApp from your code and follow every delivery."
+      },
       "analytics": {
         "line": "Questions, SQL and dashboards over your data."
+      },
+      "browser": {
+        "line": "A private Mac browser with an agent that asks before it acts."
       }
     },
     "stack": {
@@ -646,7 +706,7 @@
       "total": "Total per year",
       "zeroTitle": "zerosoft, on your server",
       "footnote": "List prices as cited on our product pages, billed monthly, for 10 users (Bitly Core is a flat plan). Vendors change their prices, so check their sites. zerosoft is not affiliated with any of these companies.",
-      "rApps": "All twenty-one apps",
+      "rApps": "All twenty-two apps",
       "rSeats": "Users",
       "rLicense": "License",
       "rData": "Your data",
@@ -791,7 +851,7 @@
   },
   "appHome": {
     "title": "Your apps",
-    "lead": "The twenty-one apps in your workspace. Pick one to get started.",
+    "lead": "The twenty-two apps in your workspace. Pick one to get started.",
     "apps": "Apps",
     "open": "Open {name}",
     "linkSummary": "Link overview",
@@ -976,7 +1036,7 @@
   "notFound": {
     "sign": "Error 404",
     "title": "This page does not exist.",
-    "body": "The link may have a typo or the page moved. The home page takes you to all twenty-one apps.",
+    "body": "The link may have a typo or the page moved. The home page takes you to all twenty-two apps.",
     "cta": "Go to the home page",
     "meta": "Page not found"
   },
@@ -1226,7 +1286,8 @@
       "noMessages": "This chat has no messages to reply to yet. Describe what you want to say.",
       "offline": "No connection. Check your internet and try again.",
       "gone": "This conversation is no longer available. Reload the page.",
-      "failed": "The AI could not write this. Try again."
+      "failed": "The AI could not write this. Try again.",
+      "blocked": "An admin turned off AI in Lines for you."
     },
     "insertedShort": "Inserted"
   },
@@ -1240,6 +1301,7 @@
     "count": "{n, plural, =0 {No results} one {# result} other {# results}}",
     "checked": "on",
     "placeholder": "{base} or / for commands",
+    "fieldsHelp": "A word in braces, like '{date}', is a field to fill in: it is selected when you insert the reply, and Tab goes to the next one.",
     "menuItem": "Commands",
     "aiCommands": {
       "write": {
@@ -2189,5 +2251,23 @@
         "body": "You can take it again from your account menu."
       }
     }
+  },
+  "reportAbuse": {
+    "title": "Report abuse",
+    "lead": "Tell us if this email was unexpected, looks like phishing or asks you for passwords or payments. We review every report, and the sender stops emailing if several people report it.",
+    "reason": "What happened? (optional)",
+    "submit": "Send report",
+    "done": "Thanks. We got your report and will review it. You can ignore the email you received.",
+    "invalid": "This link is not valid. Use the link at the bottom of the email you received.",
+    "rateLimited": "Too many reports from this network. Try again in an hour."
+  },
+  "savedMedia": {
+    "attach": "Add a photo, video or document",
+    "help": "It goes out with the text, like WhatsApp Business quick replies. Up to 4 MB.",
+    "change": "Change",
+    "remove": "Remove",
+    "tooLarge": "The file is larger than 4 MB.",
+    "loadError": "Could not attach the file of that reply. Try again.",
+    "withFile": "With the file {name}"
   }
 }

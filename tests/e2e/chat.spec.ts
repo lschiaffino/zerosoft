@@ -112,3 +112,38 @@ test('chat mobile: la bandeja muestra una columna por vez', async ({ page, reque
   await page.getByRole('link', { name: 'Volver a la bandeja' }).click();
   await expect(page.locator('.chat-inbox-list')).toBeVisible();
 });
+
+/**
+ * Los selects de la cabecera de la bandeja muestran la opción elegida entera:
+ * el estado ("Disponible") se encogía al ancho que dejaba el título y el orden
+ * ("Actividad más reciente") no entraba en media columna.
+ */
+test('chat: los selects de la bandeja no cortan la opción elegida', async ({ page, request }) => {
+  expect((await request.post('/api/chat/widgets', { data: { name: `Selects ${uid()}` } })).ok()).toBe(true);
+  // Bandeja de un equipo: el título es el nombre del equipo y le deja menos lugar al estado.
+  const team = await request.post('/api/chat/teams', { data: { name: `Facturación y cobranzas ${uid()}`, memberIds: [] } });
+  expect(team.ok()).toBe(true);
+  const { id: teamId } = (await team.json()) as { id: string };
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto(`/es/app/chat/inbox?team=${teamId}`);
+    for (const id of ['#chat-away-status', '#chat-sort']) {
+      const select = page.locator(id);
+      await expect(select).toBeVisible();
+      // Ancho natural de una copia con solo la opción elegida contra el de la caja.
+      const fits = await select.evaluate((el) => {
+        const s = el as HTMLSelectElement;
+        const probe = document.createElement('select');
+        probe.className = s.className;
+        probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;width:auto;field-sizing:content';
+        probe.append(new Option(s.options[s.selectedIndex].text));
+        document.body.append(probe);
+        const natural = probe.getBoundingClientRect().width;
+        probe.remove();
+        return natural <= s.getBoundingClientRect().width + 1;
+      });
+      expect(fits, `${id} a ${width}px`).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});

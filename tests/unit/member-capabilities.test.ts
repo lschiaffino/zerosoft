@@ -124,7 +124,7 @@ describe('registro de capacidades (lib/capabilities)', () => {
     const memberWith = numberManager({ ...base, role: 'member', apps: '*', caps: [CAP] });
     const memberWithout = numberManager({ ...base, role: 'member', apps: '*', caps: [] });
     const admin = numberManager({ ...base, role: 'admin', apps: '*', caps: [] });
-    expect(memberWith).toEqual({ me: 'me', isAdmin: false, canAdd: true });
+    expect(memberWith).toEqual({ me: 'me', isAdmin: false, canAdd: true, linesAdmin: false });
     expect(canManageNumber(memberWith, { owner_id: 'me' })).toBe(true);
     expect(canManageNumber(memberWith, { owner_id: 'other' })).toBe(false);
     expect(canManageNumber(memberWith, { owner_id: null })).toBe(false);
@@ -201,6 +201,26 @@ describe('Lines: conectar números con la capacidad', () => {
     const res = await numbers.POST(req(NUM, 'POST', { provider: 'fake', name }));
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   }
+
+  it('una línea nueva queda a nombre de quien la agrega: el owner y un admin también, sin volverse privada', async () => {
+    const c = await cast();
+    const row = async (id: unknown) =>
+      (await getDb().prepare('SELECT owner_id, visibility, created_by FROM groups_numbers WHERE id = ?').get(String(id))) as Record<string, string>;
+    await actAs(c.owner, c.owner);
+    const byOwner = await create('Del owner');
+    expect(byOwner.status).toBe(201);
+    expect(byOwner.body).toMatchObject({ ownerId: c.owner.id, fullControl: true });
+    expect(await row(byOwner.body.id)).toEqual({ owner_id: c.owner.id, visibility: 'all', created_by: c.owner.id });
+    await actAs(c.owner, c.admin);
+    const byAdmin = await create('Del admin');
+    expect(byAdmin.status).toBe(201);
+    expect(await row(byAdmin.body.id)).toEqual({ owner_id: c.admin.id, visibility: 'all', created_by: c.admin.id });
+    // Un member con permiso para conectar números: a su nombre y privada, como siempre.
+    await setMemberCapabilities(c.team.id, c.marta.id, [CAP]);
+    await actAs(c.owner, c.marta);
+    const byMember = await create('De Marta');
+    expect(await row(byMember.body.id)).toEqual({ owner_id: c.marta.id, visibility: 'restricted', created_by: c.marta.id });
+  });
 
   it('sin la capacidad, un member recibe 403 en cada ruta de administrar', async () => {
     const c = await cast();

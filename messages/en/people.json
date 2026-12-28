@@ -49,7 +49,9 @@
     "address": "Home address",
     "birthDate": "Date of birth",
     "nationalId": "ID number",
-    "emergencyContacts": "Emergency contacts"
+    "emergencyContacts": "Emergency contacts",
+    "localTime": "Local time",
+    "timezone": "Time zone"
   },
   "types": {
     "full_time": "Full time",
@@ -121,6 +123,10 @@
     "noCountry": "No country",
     "edit": "Edit profile",
     "editPersonal": "Edit personal info",
+    "shareBirthday": "Share my birthday with the team",
+    "shareBirthdayOn": "Your birthday shows in the Coming up panel and on your profile, as set by HR. The year never shows.",
+    "shareBirthdayOff": "Your birthday does not show in the Coming up panel or on your profile for others. HR still sees your date of birth.",
+    "birthdayHidden": "This person does not share their birthday with the team.",
     "changePhoto": "Change photo",
     "delete": "Delete profile",
     "deleteTitle": "Delete this profile?",
@@ -136,7 +142,10 @@
     "exitOverdue": "Exit date passed: confirm it.",
     "finishExit": "Finish exit",
     "cancelExit": "Cancel exit",
-    "reactivate": "Reactivate"
+    "reactivate": "Reactivate",
+    "timezoneHint": "Shown as the local time in the directory and on the profile.",
+    "useDeviceTimezone": "Use {zone}",
+    "localTimeAria": "Local time {time}, {zone}"
   },
   "offboard": {
     "action": "Offboard",
@@ -220,7 +229,16 @@
     "thisMonth": "Today",
     "outThisMonth": "Out this month",
     "nobodyOut": "Nobody is out this month.",
-    "laterYears": "{days} days requested for later years"
+    "laterYears": "{days} days requested for later years",
+    "forecast": {
+      "open": "Future balance",
+      "title": "Calculate a future balance",
+      "date": "Date",
+      "hint": "Counts the days accrued until then and approved time off that starts before that day. Pending requests come off what is available. Up to two years ahead.",
+      "calculate": "Calculate",
+      "on": "Available on {date}",
+      "none": "No time off type with a balance applies to this person."
+    }
   },
   "documents": {
     "upload": "Upload document",
@@ -248,7 +266,12 @@
     "empty": "No documents yet.",
     "delete": "Delete {title}",
     "signNote": "Files are private: only HR and the person they are shared with can open them. E-signature is not available yet; use the read confirmation for policies.",
-    "sendForSignature": "Send for signature"
+    "sendForSignature": "Send for signature",
+    "byEmployee": "Uploaded by the person",
+    "selfHint": "Add a document to your profile, like your ID or a certificate. Only you and HR can open it.",
+    "deleteTitle": "Delete {title}?",
+    "deleteBody": "The file is deleted for everyone who could open it. This cannot be undone.",
+    "privateNote": "Files are private: only HR and the person they are shared with can open them."
   },
   "goals": {
     "title": "Goals",
@@ -282,6 +305,9 @@
   },
   "onboarding": {
     "desc": "Checklists for people who join or leave, with tasks for them, their manager, IT and HR.",
+    "remind": "Send reminder",
+    "reminded": "{count, plural, one {Reminder sent to # person.} other {Reminder sent to # people.}}",
+    "autoRemind": "Whoever has an open task gets a reminder the day before it is due, on the due date and the day after, at 9:00 in their time zone.",
     "inProgress": "In progress",
     "noneOpen": "No open checklists.",
     "finished": "{count, plural, one {# finished checklist} other {# finished checklists}}",
@@ -401,7 +427,7 @@
     "launch": "Launch",
     "launched": "Cycle launched. Reviewers got a notification.",
     "close": "Close cycle",
-    "closed": "Cycle closed. People now see their manager review.",
+    "closed": "Cycle closed. Everyone with a manager review can read it now and got a notification.",
     "deleteCycle": "Delete this cycle?",
     "deleteBody": "The cycle {name} and all its reviews are deleted.",
     "questions": "Questions",
@@ -430,7 +456,11 @@
     "pickPeer": "Choose a peer",
     "addPeerFor": "Add a peer reviewer for {name}",
     "removePeer": "Remove",
-    "peerAdded": "Peer added and notified."
+    "peerAdded": "Peer added and notified.",
+    "remind": "Send reminder",
+    "reminded": "{count, plural, one {Reminder sent to # person.} other {Reminder sent to # people.}}",
+    "autoRemind": "People with pending reviews get a reminder 7, 3 and 1 days before {date} and on that day, at 9 in the morning their time.",
+    "autoRemindNoDue": "Set a due date and people with pending reviews get automatic reminders before it."
   },
   "reports": {
     "desc": "Headcount, turnover, time off and tenure. Only HR sees this page.",
@@ -469,7 +499,21 @@
       "change": "Changed",
       "export": "Exported"
     },
-    "auditAll": "Show all {count}"
+    "auditAll": "Show all {count}",
+    "hygiene": "Data check",
+    "hygieneHint": "Active profiles with empty fields that the directory, org chart and reports rely on.",
+    "hygieneClean": "Every active profile has the basics filled in.",
+    "hygieneSummary": "{incomplete} of {total} active profiles have something missing.",
+    "hygieneMore": " and {n} more",
+    "hygieneChecks": {
+      "manager": "No manager",
+      "department": "No department",
+      "location": "No location",
+      "jobTitle": "No job title",
+      "startDate": "No start date",
+      "workEmail": "No work email",
+      "timezone": "No time zone"
+    }
   },
   "settings": {
     "title": "People settings",
@@ -564,6 +608,8 @@
   },
   "errors": {
     "generic": "Something went wrong. Try again.",
+    "nothing_open": "No one else with an account has open tasks on this checklist.",
+    "already_reminded_today": "A reminder for this checklist already went out today. You can send another one tomorrow.",
     "network": "No connection. Try again.",
     "unauthorized": "You do not have access to People in this workspace.",
     "forbidden": "You do not have permission to do that.",
@@ -573,6 +619,7 @@
     "title_required": "Write a title.",
     "options_required": "A list needs at least one option.",
     "invalid_date": "Use dates as YYYY-MM-DD.",
+    "invalid_timezone": "Pick a time zone from the list.",
     "invalid_dates": "Check the dates: the end cannot be before the start.",
     "invalid_manager": "No profile has that manager email.",
     "manager_cycle": "That would make someone their own manager up the chain.",
@@ -628,7 +675,12 @@
     "work_email_locked": "Only the owner or a named HR admin can change this work email.",
     "not_leaving": "This person is not leaving.",
     "note_required": "Write the note first.",
-    "note_too_long": "Notes can be up to 5,000 characters."
+    "note_too_long": "Notes can be up to 5,000 characters.",
+    "upload_limit": "You uploaded many documents today. Try again tomorrow.",
+    "invalid_forecast_date": "Pick a date after today and up to two years ahead.",
+    "already_reminded": "A reminder for this cycle already went out today. You can send another one tomorrow.",
+    "nothing_pending": "Every review in this cycle is already submitted.",
+    "not_active": "Only an open cycle can send reminders."
   },
   "home": {
     "inbox": "Waiting for you",

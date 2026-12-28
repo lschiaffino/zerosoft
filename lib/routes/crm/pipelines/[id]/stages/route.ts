@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getCurrentUser } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { createStage } from '@/lib/crm';
-import { invalidBody, notFound, unauthorized } from '@/lib/crm-http';
+import { forbidden, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,6 +16,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   const params = await props.params;
   const user = await getCurrentUser();
   if (!user) return unauthorized();
+  // Sumar etapas es configuración del pipeline: solo owners y admins.
+  if (!isWorkspaceAdmin(user)) return forbidden();
 
   const body: unknown = await req.json().catch(() => null);
   const parsed = createSchema.safeParse(body);

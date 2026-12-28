@@ -51,6 +51,8 @@ export interface FlowDto {
   failureAlerts: boolean;
   /** Replay automático de las corridas que fallan. */
   autoReplay: boolean;
+  /** Los miembros que no son admins lo pueden correr desde Track (⌘K › Run flow…). */
+  memberRunnable: boolean;
   /** Salidas fijadas por nodo: datos de prueba para probar un paso solo. */
   pins: Record<string, unknown>;
   /** Carpeta del flow (null = sin carpeta). */
@@ -104,6 +106,8 @@ export interface FlowRunDto {
   dataHidden?: boolean;
   /** Retenida por la protección ante avalanchas (no corre hasta que alguien la libere). */
   held: boolean;
+  /** Corrida en seco: las acciones solo muestran qué harían. */
+  dryRun: boolean;
 }
 
 export interface FlowStepDto {
@@ -159,6 +163,7 @@ export function toFlowDto(row: FlowFlowRow, viewerId?: string | null): FlowDto {
     errorFlowId: row.error_flow_id ?? null,
     failureAlerts: row.failure_alerts !== 0,
     autoReplay: row.auto_replay === 1,
+    memberRunnable: row.member_runnable === 1,
     pins: viewerId === undefined || (viewerId !== null && viewerId === row.created_by) ? parsePins(row.pinned_data) : {},
     folderId: row.folder_id ?? null,
     draft: null,
@@ -188,6 +193,7 @@ export function toRunDto(row: FlowRunRow): FlowRunDto {
     startedAt: row.started_at,
     finishedAt: row.finished_at,
     held: row.held === 1,
+    dryRun: row.dry_run === 1,
   };
 }
 
@@ -249,6 +255,18 @@ export function computeNextRun(config: Record<string, unknown>, from: Date = new
   // Corrección por cambio de horario entre hoy y el candidato.
   const drift = tzOffsetMinutes(tz, new Date(candidate)) - offset;
   if (drift) candidate -= drift * 60_000;
+  // Solo lunes a viernes o solo fin de semana: salta los días que no valen (día de la semana en la zona del flow).
+  const days = config.days === 'weekdays' || config.days === 'weekends' ? config.days : 'everyday';
+  if (days !== 'everyday') {
+    for (let i = 0; i < 7; i++) {
+      const wd = new Date(candidate + tzOffsetMinutes(tz, new Date(candidate)) * 60_000).getUTCDay();
+      const weekend = wd === 0 || wd === 6;
+      if (days === 'weekdays' ? !weekend : weekend) break;
+      candidate += 86_400_000;
+      const d2 = tzOffsetMinutes(tz, new Date(candidate)) - offset;
+      if (d2) candidate -= d2 * 60_000;
+    }
+  }
   return new Date(candidate);
 }
 
@@ -525,6 +543,7 @@ export async function updateFlow(
     errorFlowId?: string | null;
     failureAlerts?: boolean;
     autoReplay?: boolean;
+    memberRunnable?: boolean;
     folderId?: string | null;
     floodLimit?: number;
     maxConcurrency?: number;
@@ -602,6 +621,7 @@ export async function updateFlow(
   if (patch.errorFlowId !== undefined) put('error_flow_id', errorFlowId);
   if (patch.failureAlerts !== undefined) put('failure_alerts', patch.failureAlerts ? 1 : 0);
   if (patch.autoReplay !== undefined) put('auto_replay', patch.autoReplay ? 1 : 0);
+  if (patch.memberRunnable !== undefined) put('member_runnable', patch.memberRunnable ? 1 : 0);
   if (patch.folderId !== undefined) put('folder_id', folderId);
   if (patch.floodLimit !== undefined) put('flood_limit', floodLimit);
   if (patch.maxConcurrency !== undefined) put('max_concurrency', maxConcurrency);
@@ -856,7 +876,7 @@ export async function lastOutputs(workspaceId: string, flowId: string, viewer?: 
   // Con quien mira: su última corrida (las capturadas con su acceso), nunca la de otra persona.
   const run = (await getDb()
     .prepare(
-      `SELECT id FROM flow_runs WHERE flow_id = ? AND user_id = ? AND status IN ('success', 'failed', 'waiting')${viewer ? ' AND captured_by = ?' : ''}
+      `SELECT id FROM flow_runs WHERE flow_id = ? AND user_id = ? AND status IN ('success', 'failed', 'waiting') AND dry_run = 0${viewer ? ' AND captured_by = ?' : ''}
        ORDER BY created_at DESC LIMIT 1`,
     )
     .get(flowId, workspaceId, ...(viewer ? [viewer.personId] : []))) as { id: string } | undefined;
@@ -908,6 +928,14 @@ export interface EnqueueOptions {
   capturedBy?: string;
   /** Cupo propio en lugar del tope de corridas del workspace (formularios públicos). */
   quota?: { key: string; limit: number };
+  /**
+   * Contexto inicial guardado con la corrida (grafo, trigger y `actor`): una
+   * corrida encolada que corre con el acceso de quien la lanzó lo lleva desde
+   * el INSERT, así el worker nunca la toma sin él.
+   */
+  context?: Record<string, unknown>;
+  /** Corrida en seco: las acciones solo muestran qué harían (lib/flow-engine, runsInDryRun). */
+  dryRun?: boolean;
 }
 
 /** Techo de corridas retenidas por flow (no consumen el tope del workspace). */
@@ -978,6 +1006,19 @@ export const MAX_RUN_INPUT = 2_000_000;
 /** Input que no entró en MAX_RUN_INPUT: la corrida falla con input_too_large (nunca arranca vacía). */
 export const INPUT_TOO_LARGE_KEY = '__flowInputTooLarge';
 
+/**
+ * Issue de Track de los datos del trigger (⌘K › Run flow… o un evento de
+ * issue), para listar sus corridas en el issue. Los datos de prueba no cuentan.
+ */
+export function runIssueId(input: unknown): string | null {
+  if (!input || typeof input !== 'object') return null;
+  const o = input as { issue?: { id?: unknown }; event?: { test?: unknown; type?: unknown }; source?: unknown };
+  if (o.event?.test === true) return null;
+  const fromTrack = o.source === 'track' || (typeof o.event?.type === 'string' && o.event.type.startsWith('issue.'));
+  const id = o.issue?.id;
+  return fromTrack && typeof id === 'string' && id.length > 0 && id.length <= 64 ? id : null;
+}
+
 /** Input serializado para flow_runs.input; si no entra, un marcador explícito (nunca JSON cortado). */
 function serializeRunInput(input: unknown): string {
   const json = JSON.stringify(input ?? {});
@@ -1010,8 +1051,8 @@ export async function enqueueRun(
   await getDb()
     .prepare(
       `INSERT INTO flow_runs (id, flow_id, user_id, trigger_type, status, input, chain_depth, chain_seen, locked_until,
-         parent_run_id, rerun_of, created_at, started_at, held, captured_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT created_by FROM flow_flows WHERE id = ?)))`,
+         parent_run_id, rerun_of, created_at, started_at, held, captured_by, context, dry_run, issue_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT created_by FROM flow_flows WHERE id = ?)), ?, ?, ?)`,
     )
     .run(
       id,
@@ -1030,6 +1071,9 @@ export async function enqueueRun(
       held ? 1 : 0,
       opts.capturedBy ?? null,
       flow.id,
+      opts.context ? JSON.stringify(opts.context) : '{}',
+      opts.dryRun ? 1 : 0,
+      runIssueId(input),
     );
   return id;
 }
@@ -1540,6 +1584,7 @@ export async function pruneFlowRuns(
     const ph = ids.map(() => '?').join(',');
     // Los pasos primero (explícito: no depende de que el FK esté activo).
     await db.prepare(`DELETE FROM flow_steps WHERE run_id IN (${ph})`).run(...ids);
+    await db.prepare(`DELETE FROM flow_run_messages WHERE run_id IN (${ph})`).run(...ids);
     const res = await db.prepare(`DELETE FROM flow_runs WHERE id IN (${ph})`).run(...ids);
     runs += res.changes;
     batches += 1;

@@ -682,5 +682,41 @@
     "private": "Only you",
     "people": "Shared with {count, plural, one {# person} other {# people}}",
     "link": "Shared by link"
+  },
+  "shortcuts": {
+    "open": "Keyboard shortcuts",
+    "title": "Keyboard shortcuts",
+    "close": "Close",
+    "groups": {
+      "general": "Notes",
+      "text": "Writing",
+      "blocks": "Blocks"
+    },
+    "items": {
+      "newNote": "New note",
+      "search": "Search notes",
+      "searchAll": "Search everything",
+      "shortcuts": "Show this list",
+      "exitFocus": "Leave focus mode or selection",
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "link": "Link the selected text",
+      "slash": "Insert a block",
+      "selectBlock": "Select the block",
+      "extendSelection": "Select more blocks",
+      "moveBlock": "Move the block up or down",
+      "duplicateBlock": "Duplicate the block",
+      "indent": "Indent or outdent"
+    }
+  },
+  "defaultNotebook": {
+    "title": "Default notebook",
+    "lead": "New notes made with no notebook open, web clips and emailed notes go here. An email with @notebook in the subject still goes to that notebook.",
+    "label": "Notebook for new notes",
+    "none": "No notebook",
+    "saved": "Saved",
+    "error": "Couldn't save. Try again.",
+    "empty": "You have no notebooks yet. Create one in Notes to pick it here."
   }
 }

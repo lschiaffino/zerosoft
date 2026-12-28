@@ -49,7 +49,9 @@
     "address": "Domicilio",
     "birthDate": "Fecha de nacimiento",
     "nationalId": "Documento",
-    "emergencyContacts": "Contactos de emergencia"
+    "emergencyContacts": "Contactos de emergencia",
+    "localTime": "Hora local",
+    "timezone": "Zona horaria"
   },
   "types": {
     "full_time": "Jornada completa",
@@ -121,6 +123,10 @@
     "noCountry": "Sin país",
     "edit": "Editar ficha",
     "editPersonal": "Editar datos personales",
+    "shareBirthday": "Compartir mi cumpleaños con el equipo",
+    "shareBirthdayOn": "Tu cumpleaños sale en el panel Lo que viene y en tu ficha, según lo que configuró HR. El año nunca se ve.",
+    "shareBirthdayOff": "Tu cumpleaños no sale en el panel Lo que viene ni en tu ficha para el resto. HR sigue viendo tu fecha de nacimiento.",
+    "birthdayHidden": "Esta persona no comparte su cumpleaños con el equipo.",
     "changePhoto": "Cambiar foto",
     "delete": "Borrar ficha",
     "deleteTitle": "¿Borrar esta ficha?",
@@ -136,7 +142,10 @@
     "exitOverdue": "Pasó la fecha de salida: confirmala.",
     "finishExit": "Cerrar salida",
     "cancelExit": "Cancelar salida",
-    "reactivate": "Reactivar"
+    "reactivate": "Reactivar",
+    "timezoneHint": "Se muestra como hora local en el directorio y en la ficha.",
+    "useDeviceTimezone": "Usar {zone}",
+    "localTimeAria": "Hora local {time}, {zone}"
   },
   "offboard": {
     "action": "Offboarding",
@@ -220,7 +229,16 @@
     "thisMonth": "Hoy",
     "outThisMonth": "Fuera este mes",
     "nobodyOut": "Nadie está fuera este mes.",
-    "laterYears": "{days} días pedidos para años siguientes"
+    "laterYears": "{days} días pedidos para años siguientes",
+    "forecast": {
+      "open": "Saldo futuro",
+      "title": "Calcular un saldo futuro",
+      "date": "Fecha",
+      "hint": "Suma los días que se devengan hasta esa fecha y resta las licencias aprobadas que empiezan antes. Lo pendiente se descuenta de lo disponible. Hasta dos años adelante.",
+      "calculate": "Calcular",
+      "on": "Disponible el {date}",
+      "none": "A esta persona no le aplica ningún tipo de licencia con saldo."
+    }
   },
   "documents": {
     "upload": "Subir documento",
@@ -248,7 +266,12 @@
     "empty": "Todavía no hay documentos.",
     "delete": "Borrar {title}",
     "signNote": "Los archivos son privados: solo los abren HR y la persona con quien se comparten. La firma electrónica todavía no está; para las políticas, usá la confirmación de lectura.",
-    "sendForSignature": "Enviar a firmar"
+    "sendForSignature": "Enviar a firmar",
+    "byEmployee": "Lo subió la persona",
+    "selfHint": "Sumá un documento a tu ficha, como tu documento de identidad o un certificado. Solo vos y HR lo pueden abrir.",
+    "deleteTitle": "¿Borrar {title}?",
+    "deleteBody": "El archivo se borra para todos los que lo podían abrir. No se puede deshacer.",
+    "privateNote": "Los archivos son privados: solo los abren HR y la persona con quien se comparten."
   },
   "goals": {
     "title": "Objetivos",
@@ -282,6 +305,9 @@
   },
   "onboarding": {
     "desc": "Checklists para quienes entran o se van, con tareas para la persona, su manager, IT y HR.",
+    "remind": "Enviar recordatorio",
+    "reminded": "{count, plural, one {Recordatorio enviado a # persona.} other {Recordatorio enviado a # personas.}}",
+    "autoRemind": "Quien tiene una tarea abierta recibe un recordatorio el día antes del vencimiento, el día que vence y el día después, a las 9:00 de su zona horaria.",
     "inProgress": "En curso",
     "noneOpen": "No hay checklists abiertas.",
     "finished": "{count, plural, one {# checklist terminada} other {# checklists terminadas}}",
@@ -401,7 +427,7 @@
     "launch": "Lanzar",
     "launched": "Ciclo lanzado. Les llegó el aviso a quienes evalúan.",
     "close": "Cerrar ciclo",
-    "closed": "Ciclo cerrado. Cada persona ya ve la evaluación de su manager.",
+    "closed": "Ciclo cerrado. Quien tiene evaluación del manager ya la puede leer y recibió un aviso.",
     "deleteCycle": "¿Borrar este ciclo?",
     "deleteBody": "Se borran el ciclo {name} y todas sus evaluaciones.",
     "questions": "Preguntas",
@@ -430,7 +456,11 @@
     "pickPeer": "Elegí un par",
     "addPeerFor": "Sumar un evaluador par para {name}",
     "removePeer": "Quitar",
-    "peerAdded": "Par sumado y avisado."
+    "peerAdded": "Par sumado y avisado.",
+    "remind": "Mandar recordatorio",
+    "reminded": "{count, plural, one {Recordatorio enviado a # persona.} other {Recordatorio enviado a # personas.}}",
+    "autoRemind": "Quienes tienen evaluaciones pendientes reciben un recordatorio 7, 3 y 1 días antes del {date} y ese mismo día, a las 9 de la mañana de su hora.",
+    "autoRemindNoDue": "Poné una fecha de vencimiento y quienes tengan evaluaciones pendientes reciben recordatorios automáticos antes."
   },
   "reports": {
     "desc": "Dotación, rotación, licencias y antigüedad. Esta página es solo para HR.",
@@ -469,7 +499,21 @@
       "change": "Cambió",
       "export": "Exportó"
     },
-    "auditAll": "Ver los {count}"
+    "auditAll": "Ver los {count}",
+    "hygiene": "Control de datos",
+    "hygieneHint": "Fichas activas con campos vacíos que usan el directorio, el organigrama y los reportes.",
+    "hygieneClean": "Todas las fichas activas tienen lo básico cargado.",
+    "hygieneSummary": "{incomplete} de {total} fichas activas tienen algo sin completar.",
+    "hygieneMore": " y {n} más",
+    "hygieneChecks": {
+      "manager": "Sin manager",
+      "department": "Sin área",
+      "location": "Sin ubicación",
+      "jobTitle": "Sin puesto",
+      "startDate": "Sin fecha de ingreso",
+      "workEmail": "Sin email laboral",
+      "timezone": "Sin zona horaria"
+    }
   },
   "settings": {
     "title": "Ajustes de People",
@@ -564,6 +608,8 @@
   },
   "errors": {
     "generic": "Algo salió mal. Probá de nuevo.",
+    "nothing_open": "Nadie más con cuenta tiene tareas abiertas en esta checklist.",
+    "already_reminded_today": "Hoy ya salió un recordatorio de esta checklist. Podés mandar otro mañana.",
     "network": "Sin conexión. Probá de nuevo.",
     "unauthorized": "No tenés acceso a People en este workspace.",
     "forbidden": "No tenés permiso para hacer eso.",
@@ -573,6 +619,7 @@
     "title_required": "Escribí un título.",
     "options_required": "Una lista necesita al menos una opción.",
     "invalid_date": "Usá fechas como AAAA-MM-DD.",
+    "invalid_timezone": "Elegí una zona horaria de la lista.",
     "invalid_dates": "Revisá las fechas: el fin no puede ser antes del inicio.",
     "invalid_manager": "Ninguna ficha tiene ese email de manager.",
     "manager_cycle": "Eso haría que alguien sea su propio manager en la cadena.",
@@ -628,7 +675,12 @@
     "work_email_locked": "Solo el owner o un HR admin marcado pueden cambiar este email de trabajo.",
     "not_leaving": "Esta persona no está saliendo.",
     "note_required": "Escribí la nota primero.",
-    "note_too_long": "Una nota puede tener hasta 5.000 caracteres."
+    "note_too_long": "Una nota puede tener hasta 5.000 caracteres.",
+    "upload_limit": "Subiste muchos documentos hoy. Probá de nuevo mañana.",
+    "invalid_forecast_date": "Elegí una fecha posterior a hoy y hasta dos años adelante.",
+    "already_reminded": "Hoy ya salió un recordatorio de este ciclo. Podés mandar otro mañana.",
+    "nothing_pending": "Todas las evaluaciones de este ciclo ya están enviadas.",
+    "not_active": "Solo un ciclo abierto puede mandar recordatorios."
   },
   "home": {
     "inbox": "Te esperan",

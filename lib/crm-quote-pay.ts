@@ -152,8 +152,8 @@ async function onQuotePaid(q: CrmQuoteRow): Promise<void> {
     /* sin actividad no se pierde el pago */
   }
   try {
-    const { createNotification } = await import('./notifications');
-    await createNotification({
+    const { createCrmNotification } = await import('./crm-notify-prefs');
+    await createCrmNotification('quote', {
       userId: deal?.owner_id ?? userId,
       type: 'crm_quote',
       title: localized('quotePaid', { number: q.number }),

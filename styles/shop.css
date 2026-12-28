@@ -25,10 +25,6 @@
   overflow-x: auto;
   max-width: 100%;
 }
-/* Siete estados no entran a 390: la fila se desliza en vez de encimar las pestañas. */
-.shop-filter > .ui-tab {
-  flex-shrink: 0;
-}
 .shop-table th[scope='row'] {
   font-weight: 400;
 }

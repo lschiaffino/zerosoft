@@ -5,7 +5,7 @@
  * ssr:false desde BoardEditor / BoardViewer): Excalidraw toca window al
  * importarse. Su CSS se importa acá, así viaja en el mismo chunk.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   CaptureUpdateAction,
   DiagramToCodePlugin,
@@ -26,7 +26,8 @@ import { isAllowedLibraryUrl, type BoardScene } from '@/lib/boards-types';
 import { excalidrawLang } from '@/lib/board-view';
 import { isBoardFileLink } from '@/lib/board-canvas-tools';
 import { sanitizeLibraryItems, sanitizePastedElements } from '@/lib/board-paste';
-import { useSanitizedDrops } from './boardDropFilter';
+import { cleanFileForBoard, dropFilteredFile, useSanitizedDrops } from './boardDropFilter';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 /** Link de una tarjeta de archivo: se baja con su nombre, sin salir de la pizarra. */
 function openLink(element: unknown, event: CustomEvent) {
@@ -186,6 +187,13 @@ export interface TtdTexts {
   following: string;
   /** Ítem de ayuda del menú (el de Excalidraw se leía "Ayuda?" con el atajo pegado). */
   help: string;
+  /** Abrir un archivo (el propio, que pasa por el filtro de lo soltado) y su confirmación. */
+  openFile: string;
+  openReplaceTitle: string;
+  openReplaceBody: string;
+  openReplaceConfirm: string;
+  openCancel: string;
+  openInvalid: string;
 }
 
 const TTD_SOURCE: Record<string, keyof TtdTexts> = {
@@ -379,13 +387,14 @@ function ExcalidrawCanvas({
   const uiOptions = useMemo(
     () => ({
       canvasActions: {
-        loadScene: !viewMode && canOpenFile,
+        // El "Abrir" de Excalidraw (y su ⌘O) no pasa por el filtro de lo soltado: va el propio (openFile).
+        loadScene: false,
         saveToActiveFile: false,
         toggleTheme: false,
         export: viewMode ? (false as const) : { saveFileToDisk: true },
       },
     }),
-    [viewMode, canOpenFile],
+    [viewMode],
   );
   // Los callbacks leen la última versión de las props por ref: identidad estable.
   // Se asignan en el render (no en un efecto): Excalidraw llama a onChange en su
@@ -443,6 +452,66 @@ function ExcalidrawCanvas({
     void a?.updateLibrary?.({ libraryItems: clean, merge: false }).catch(() => undefined);
   }, []);
 
+  // Abrir un archivo: el propio, no el de Excalidraw. El archivo pasa por el mismo filtro que lo soltado; una escena
+  // reemplaza la pizarra (con confirmación si no está vacía) y una biblioteca se suma. Lo filtrado se le entrega a
+  // Excalidraw como un drop en el centro del lienzo, así lo carga igual que siempre.
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [pendingOpen, setPendingOpen] = useState<File | null>(null);
+  const textsRef = useRef(ttdTexts);
+  textsRef.current = ttdTexts;
+  const canOpen = !viewMode && canOpenFile;
+  const openFile = useCallback(() => fileInputRef.current?.click(), []);
+  const deliverOpened = useCallback((file: File) => {
+    const host = hostRef.current;
+    const target = host?.querySelector('.excalidraw canvas.interactive') ?? host?.querySelector('.excalidraw-container');
+    if (!target) return;
+    const r = target.getBoundingClientRect();
+    const data = new DataTransfer();
+    data.items.add(file);
+    dropFilteredFile(target, data, r.left + r.width / 2, r.top + r.height / 2);
+  }, []);
+  const onOpenPicked = useCallback(
+    async (e: ChangeEvent<HTMLInputElement>) => {
+      const picked = e.target.files?.[0];
+      e.target.value = '';
+      if (!picked) return;
+      const a = apiRef.current as (CanvasApi & { getSceneElements?: () => readonly unknown[] }) | null;
+      const { file, kind } = await cleanFileForBoard(picked).catch(() => ({ file: null, kind: 'other' as const }));
+      if (!file || kind === 'other') {
+        a?.updateScene({ appState: { errorMessage: textsRef.current?.openInvalid ?? 'This file could not be opened.' } });
+        return;
+      }
+      if (kind === 'scene' && (a?.getSceneElements?.() ?? []).length > 0) {
+        setPendingOpen(file);
+        return;
+      }
+      deliverOpened(file);
+    },
+    [deliverOpened],
+  );
+  // ⌘O (Mac) / Ctrl+O con la pizarra abierta: el propio "Abrir" (sin esto, el navegador abriría su diálogo de
+  // archivo). No mientras se escribe (un texto, un sticky, el buscador, un campo de la página) ni con la confirmación
+  // abierta.
+  const pendingOpenRef = useRef<File | null>(null);
+  pendingOpenRef.current = pendingOpen;
+  useEffect(() => {
+    if (!canOpen) return;
+    const mac = isMacLike();
+    const onKey = (e: KeyboardEvent) => {
+      if (!(mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'o') return;
+      if (pendingOpenRef.current) return;
+      const active = document.activeElement;
+      const host = hostRef.current;
+      if (!host || (active && active !== document.body && !host.contains(active))) return;
+      if (active instanceof HTMLElement && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openFile();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [canOpen, openFile]);
+
   const handleApi = useCallback((instance: unknown) => {
     setApi(instance);
     onApiRef.current?.(instance as CanvasApi);
@@ -491,10 +560,14 @@ function ExcalidrawCanvas({
             {item.label}
           </MainMenu.Item>
         ))}
-        {!viewMode && canOpenFile && <MainMenu.DefaultItems.LoadScene />}
+        {canOpen && (
+          <MainMenu.Item onSelect={openFile} shortcut={isMacLike() ? '⌘O' : 'Ctrl+O'} data-testid="board-menu-open">
+            {ttdTexts?.openFile ?? 'Open'}
+          </MainMenu.Item>
+        )}
       </MainMenu>
     ),
-    [viewMode, menuItems, canOpenFile, hasAi, ttdTexts, api],
+    [viewMode, menuItems, canOpen, openFile, hasAi, ttdTexts, api],
   );
   return (
     // display: contents: no cambia el layout; solo sirve para medir el panel.
@@ -522,8 +595,37 @@ function ExcalidrawCanvas({
         {hasAi && <TTDDialogTrigger>{ttdTexts?.tabAi}</TTDDialogTrigger>}
         {hasAi && onWireframeToCode && <DiagramToCodePlugin generate={generateCode as never} />}
       </Excalidraw>
+      {canOpen && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".excalidraw,.excalidrawlib,.json,image/png,image/svg+xml"
+          hidden
+          data-testid="board-open-input"
+          onChange={(e) => void onOpenPicked(e)}
+        />
+      )}
+      <ConfirmDialog
+        open={pendingOpen !== null}
+        title={ttdTexts?.openReplaceTitle ?? 'Replace this board?'}
+        body={ttdTexts?.openReplaceBody}
+        confirmLabel={ttdTexts?.openReplaceConfirm ?? 'Replace'}
+        cancelLabel={ttdTexts?.openCancel ?? 'Cancel'}
+        danger
+        onConfirm={() => {
+          const file = pendingOpen;
+          setPendingOpen(null);
+          if (file) deliverOpened(file);
+        }}
+        onCancel={() => setPendingOpen(null)}
+      />
     </div>
   );
+}
+
+/** Mac (o iPad): el atajo se muestra con ⌘. */
+function isMacLike(): boolean {
+  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }
 
 /** Merge por elemento de Excalidraw (versión mayor gana; empate por versionNonce). */

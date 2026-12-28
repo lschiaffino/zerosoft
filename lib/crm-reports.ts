@@ -5,6 +5,7 @@
 import { getDb } from './db';
 import { baseAmountSql } from './crm-currency';
 import { splitShareArgs, splitShareSql } from './crm-splits';
+import { canSeePipeline, hiddenPipelinesOf, ownerScopeSql, ownersRestricted } from './crm-visibility';
 
 /** Montos de deals convertidos a la moneda base del workspace (tipos de cambio manuales). */
 const AMT = baseAmountSql('d');
@@ -119,19 +120,29 @@ function ownerClause(
     args.push(filters.ownerId);
   }
   if (filters.ownerIds) {
-    if (!filters.ownerIds.length) parts.push(' AND 0');
-    else {
-      parts.push(` AND COALESCE(${alias}.owner_id, ${alias}.user_id) IN (${filters.ownerIds.map(() => '?').join(',')})`);
-      args.push(...filters.ownerIds);
+    // Una lista de owners o el alcance de quien mira (lib/crm-visibility.ts): con el
+    // alcance, además, sin los deals de los pipelines limitados a otras personas.
+    const c = ownerScopeSql(alias, filters.ownerIds);
+    if (c.sql) {
+      parts.push(` AND ${c.sql}`);
+      args.push(...c.args);
     }
   }
   return { sql: parts.join(''), args };
 }
 
+/** ' AND' sin los deals (alias `d`) de los pipelines ocultos del alcance; '' si no oculta ninguno. */
+function hiddenDealsClause(ownerIds: ReportFilters['ownerIds']): { sql: string; args: string[] } {
+  const hp = hiddenPipelinesOf(ownerIds);
+  if (!hp.length) return { sql: '', args: [] };
+  return { sql: ` AND d.pipeline_id NOT IN (${hp.map(() => '?').join(',')})`, args: [...hp] };
+}
+
 /** Origen y prioridad del filtro (sin owner): para las consultas que reparten por splits. */
-function nonOwnerClauses(filters: Pick<ReportFilters, 'source' | 'priority'>): { sql: string; args: string[] } {
-  const parts: string[] = [];
-  const args: string[] = [];
+function nonOwnerClauses(filters: Pick<ReportFilters, 'source' | 'priority' | 'ownerIds'>): { sql: string; args: string[] } {
+  const hidden = hiddenDealsClause(filters.ownerIds);
+  const parts: string[] = hidden.sql ? [hidden.sql] : [];
+  const args: string[] = [...hidden.args];
   if (filters.source) {
     parts.push(' AND d.source = ?');
     args.push(filters.source);
@@ -152,7 +163,7 @@ async function wonShareFor(
   userId: string,
   personId: string,
   range: ReportRange,
-  filters: Pick<ReportFilters, 'source' | 'priority'>,
+  filters: Pick<ReportFilters, 'source' | 'priority' | 'ownerIds'>,
 ): Promise<{ c: number; a: number }> {
   const share = splitShareSql('d', 1);
   const nf = nonOwnerClauses(filters);
@@ -331,11 +342,9 @@ export async function reportByOwner(
   owners: OwnerMetricInput[],
 ): Promise<OwnerMetric[]> {
   const db = getDb();
-  const baseFilters = filterClauses(filters);
   const out: OwnerMetric[] = [];
   for (const o of owners) {
-    const f = { ...baseFilters, ownerId: o.id };
-    const fc = filterClauses(f);
+    const fc = filterClauses({ ownerId: o.id, ownerIds: filters.ownerIds });
     const contacts = await count(
       db,
       `SELECT COUNT(*) AS c FROM crm_contacts c
@@ -473,7 +482,7 @@ export async function reportFunnel(
   pipelineId: string | null,
   ownerIds?: string[],
 ): Promise<FunnelReportStage[]> {
-  if (!pipelineId) return [];
+  if (!pipelineId || !canSeePipeline(ownerIds, pipelineId)) return [];
   const oc = ownerClause('d', { ownerIds });
   const rows = (await getDb()
     .prepare(
@@ -528,8 +537,10 @@ export async function reportForecast(
   pipelineId: string | null,
   ownerIds?: string[],
 ): Promise<ForecastReportStage[]> {
-  if (!pipelineId) return [];
-  if (!ownerIds) {
+  // Un pipeline limitado a otras personas no existe para quien mira (ni sus etapas).
+  if (!pipelineId || !canSeePipeline(ownerIds, pipelineId)) return [];
+  // Sin límite por owner (todo, o solo pipelines ocultos, y este se ve): el pipeline entero.
+  if (!ownersRestricted(ownerIds)) {
     return (await getDb()
       .prepare(
         `SELECT s.id, s.name, s.probability,
@@ -619,12 +630,10 @@ export async function reportOwnerPerformance(
   owners: OwnerMetricInput[],
 ): Promise<OwnerPerformance[]> {
   const db = getDb();
-  const baseFilters = filterClauses(filters);
   const out: OwnerPerformance[] = [];
 
   for (const o of owners) {
-    const f = { ...baseFilters, ownerId: o.id };
-    const fc = filterClauses(f);
+    const fc = filterClauses({ ownerId: o.id, ownerIds: filters.ownerIds });
 
     const contacts = await count(
       db,

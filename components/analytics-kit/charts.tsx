@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { useRouter } from 'next/navigation';
 import { chartTicks } from '@/lib/chart-ticks';
 import { ANALYTICS_TZ_COOKIE as TZ_COOKIE, formatMoney } from '@/lib/analytics-kit/period';
+import { whenStreamSettled } from '@/lib/stream-settled';
 
 /**
  * Analítica, el kit (lo que necesita el navegador): el número que cuenta, el
@@ -279,7 +280,11 @@ export function TimeZoneSync({ serverTz }: { serverTz: string }) {
     const value = encodeURIComponent(tz);
     if (had === `${TZ_COOKIE}=${value}`) return;
     document.cookie = `${TZ_COOKIE}=${value}; path=/; max-age=31536000; samesite=lax`;
-    router.refresh();
+    // No en medio de la primera carga: con el HTML todavía llegando (el boundary de loading.tsx o
+    // el tour del layout sin revelar), un refresh hace que React deje de hidratar ese boundary y lo
+    // arme de cero en el cliente (ver lib/stream-settled.ts y TimezoneCookie). Sin cancelar al
+    // desmontar: en dev (StrictMode) el segundo efecto ya encuentra la cookie y el refresh se perdería.
+    whenStreamSettled(() => router.refresh());
   }, [router, serverTz]);
   return null;
 }

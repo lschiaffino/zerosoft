@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { getDb } from './db';
 import type { AgentChannel, AgentConversationRow } from './db';
 import { agentsObject } from './agents-ai';
+import { hasEmailSql } from './crm-contact-email';
 
 export interface AgentVisitorIdentity {
   email: string | null;
@@ -97,9 +98,9 @@ export async function visitorContextBlock(workspaceId: string, identity: AgentVi
     .prepare(
       `SELECT c.id, c.first_name, c.last_name, c.lifecycle_stage, c.job_title, c.city, c.country, co.name AS company
        FROM crm_contacts c LEFT JOIN crm_companies co ON co.id = c.company_id
-       WHERE c.user_id = ? AND lower(trim(c.email)) = lower(trim(?)) ORDER BY c.created_at ASC, c.id ASC LIMIT 1`,
+       WHERE c.user_id = ? AND ${hasEmailSql('c')} ORDER BY c.created_at ASC, c.id ASC LIMIT 1`,
     )
-    .get(workspaceId, email)) as
+    .get(workspaceId, email, email)) as
     | { id: string; first_name: string; last_name: string; lifecycle_stage: string; job_title: string; city: string; country: string; company: string | null }
     | undefined;
   if (contact) {
@@ -128,7 +129,7 @@ export async function visitorContextBlock(workspaceId: string, identity: AgentVi
   const issues = (await db
     .prepare(
       `SELECT DISTINCT i.identifier, i.title, s.name AS status FROM track_customer_requests r
-       JOIN track_issues i ON i.id = r.issue_id
+       JOIN track_issues_live i ON i.id = r.issue_id
        JOIN track_projects p ON p.id = i.project_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        LEFT JOIN crm_contacts c ON c.id = r.contact_id

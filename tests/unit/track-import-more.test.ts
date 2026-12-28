@@ -141,6 +141,13 @@ describe('import: helpers puros', () => {
     const asana = importCreateSchema.safeParse({ app: 'track', source: 'asana', token: 'tok_12345678', project: 'https://app.asana.com/0/1201234567890/list', target: 'new' });
     expect(asana.success && asana.data.source === 'asana' && asana.data.project).toBe('1201234567890');
   });
+
+  it('schema: el mapeo de un CSV trae solo las columnas elegidas, con título', () => {
+    const csv = { app: 'track', source: 'linear_csv', csv: 'Title\nA', target: 'new' };
+    expect(importCreateSchema.safeParse({ ...csv, mapping: { title: 'Title', status: 'Status' } }).success).toBe(true);
+    const noTitle = importCreateSchema.safeParse({ ...csv, mapping: { status: 'Status' } });
+    expect(noTitle.success).toBe(false);
+  });
 });
 
 describe('import: pasos con fetch mockeado', () => {

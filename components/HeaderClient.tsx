@@ -34,8 +34,8 @@ function signInWithGoogle(callbackUrl: string) {
   void import('next-auth/react').then(({ signIn }) => signIn('google', { callbackUrl }));
 }
 function signOutHere() {
-  void Promise.all([import('next-auth/react'), import('@/lib/offline-queue')]).then(([{ signOut }, { clearOfflineData }]) =>
-    clearOfflineData().finally(() => signOut({ callbackUrl: '/' })),
+  void Promise.all([import('@/lib/sso-sign-out'), import('@/lib/offline-queue')]).then(([{ signOutWithSso }, { clearOfflineData }]) =>
+    clearOfflineData().finally(() => signOutWithSso('/')),
   );
 }
 

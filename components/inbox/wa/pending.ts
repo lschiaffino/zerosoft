@@ -105,6 +105,7 @@ export function tempInboxMessage(clientId: string, body: string, noPreview = fal
     subject: '',
     body,
     emailTo: '',
+    emailCc: '',
     mediaType: '',
     mediaName: '',
     hasMedia: false,

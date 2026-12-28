@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { normalizeFieldUrl } from '@/lib/crm-custom-fields';
 import { utcToLocalInput } from '@/lib/utils';
 import EmailTakenNotice, { emailTakenFrom, type EmailTakenExisting } from './EmailTakenNotice';
 import { usePropertyMatch } from './PropertySearch';
+import { conditionState, offeredOptions, type ClientCondition } from '@/lib/crm-property-conditions-shared';
+import { publishCustom, settleCustom, useLiveCustom } from './liveCustomStore';
 
 export interface PropField {
   /** Clave del payload PATCH (camelCase, ej. firstName, lifecycleStage).
@@ -33,8 +35,12 @@ export interface PropField {
   inputType?: 'url' | 'tel';
   /** Permisos por campo: la persona lo ve pero no lo edita. */
   readOnly?: boolean;
+  /** Por qué no se edita (sin la prop: el aviso de permisos por campo). */
+  readOnlyNote?: string;
   /** Descripción de la propiedad: ayuda debajo del nombre. */
   help?: string;
+  /** Algo más junto al valor, fuera de edición (el "+N" de los emails adicionales del contacto). */
+  extra?: React.ReactNode;
 }
 
 function parseList(json: string): string[] {
@@ -75,6 +81,13 @@ interface PropertiesPanelProps {
    * (la vista previa): así un guardado no pisa el del otro panel.
    */
   savedCustomRef?: React.MutableRefObject<Record<string, unknown>>;
+  /**
+   * Lógica condicional de propiedades (lib/crm-property-conditions-shared.ts):
+   * una personalizada dependiente se ve solo si su controladora tiene uno de
+   * los valores de la regla, y puede ofrecer menos opciones. Se evalúa con
+   * `custom` más lo recién guardado en cualquier tarjeta del mismo registro.
+   */
+  conditions?: ClientCondition[];
 }
 
 const ERROR_CODES = [
@@ -87,6 +100,7 @@ const ERROR_CODES = [
   'forbidden',
   'field_readonly',
   'value_taken',
+  'edit_not_allowed',
 ] as const;
 
 /**
@@ -104,6 +118,7 @@ export default function PropertiesPanel({
   optimistic = false,
   onSaved,
   savedCustomRef,
+  conditions,
 }: PropertiesPanelProps) {
   const t = useTranslations('crm');
   const router = useRouter();
@@ -131,6 +146,11 @@ export default function PropertiesPanel({
     savedCustom.current = {};
   }, [custom, savedCustom]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const live = useLiveCustom(endpoint);
+  const hasConditions = !!conditions?.length;
+  useEffect(() => {
+    if (hasConditions) settleCustom(endpoint, custom ?? {});
+  }, [custom, endpoint, hasConditions]);
 
   useEffect(() => {
     if (!editingKey) return;
@@ -163,6 +183,23 @@ export default function PropertiesPanel({
     const timer = setTimeout(() => setSavedKey(null), 1600);
     return () => clearTimeout(timer);
   }, [savedKey]);
+
+  /** Estado de cada dependiente con los valores a la vista (leídos, guardados en otra tarjeta o guardándose acá). */
+  const condState = useMemo(() => {
+    if (!conditions?.length) return null;
+    const values: Record<string, unknown> = { ...(custom ?? {}), ...live };
+    for (const [k, o] of Object.entries(overrides)) {
+      if (!k.startsWith('custom.')) continue;
+      const f = fields.find((x) => x.key === k);
+      values[k.slice(7)] = f?.type === 'multiselect' ? parseList(o.value) : o.value === '' ? null : o.value;
+    }
+    return conditionState(conditions, values);
+  }, [conditions, custom, live, overrides, fields]);
+
+  /** Dependiente cuya regla no se cumple: no se muestra (su valor guardado queda). */
+  function condHidden(field: PropField): boolean {
+    return !!condState && field.key.startsWith('custom.') && condState.get(field.key.slice(7))?.visible === false;
+  }
 
   function startEdit(field: PropField) {
     if (field.readOnly) return;
@@ -226,7 +263,11 @@ export default function PropertiesPanel({
     }).catch(() => null);
     setSavingKey(null);
     if (res && res.ok) {
-      if (field.key.startsWith('custom.')) savedCustom.current = { ...savedCustom.current, ...((payload.custom as Record<string, unknown>) ?? {}) };
+      if (field.key.startsWith('custom.')) {
+        savedCustom.current = { ...savedCustom.current, ...((payload.custom as Record<string, unknown>) ?? {}) };
+        // Las otras tarjetas del registro reevalúan sus reglas condicionales ya.
+        if (hasConditions) publishCustom(endpoint, { [field.key.slice(7)]: (payload.custom as Record<string, unknown>)[field.key.slice(7)] });
+      }
       setSavedKey(field.key);
       router.refresh();
       onSaved?.(field.key);
@@ -251,12 +292,19 @@ export default function PropertiesPanel({
   // adentro, cada setDraft crearía un tipo nuevo y React remontaría el input
   // (pierde el foco al primer carácter).
   function renderField(original: PropField) {
+    if (condHidden(original)) return null;
     // Modo optimista: el valor que se está guardando (o se acaba de guardar) reemplaza al leído.
     const pending = overrides[original.key]?.value;
-    const field: PropField =
+    let field: PropField =
       pending === undefined
         ? original
         : { ...original, value: pending, display: original.type === 'select' || original.type === 'multiselect' ? undefined : pending };
+    // Regla condicional con opciones limitadas: solo esas (y lo ya elegido, para no esconderlo).
+    const allowed = field.options && field.key.startsWith('custom.') ? condState?.get(field.key.slice(7))?.options : undefined;
+    if (allowed && field.options) {
+      const current = field.type === 'multiselect' ? parseList(field.value) : [field.value];
+      field = { ...field, options: offeredOptions(field.options, allowed, current) };
+    }
     const editing = editingKey === field.key;
     const display =
       pending !== undefined && field.type === 'multiselect'
@@ -280,7 +328,7 @@ export default function PropertiesPanel({
             </span>
           )}
         </dt>
-        <dd className="prop-value">
+        <dd className={`prop-value${field.extra ? ' has-extra' : ''}`}>
           {editing ? (
             field.type === 'multiselect' ? (
               <div className="prop-multi">
@@ -342,6 +390,7 @@ export default function PropertiesPanel({
                 className="textarea"
                 value={draft}
                 rows={4}
+                maxLength={5000}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
@@ -377,7 +426,7 @@ export default function PropertiesPanel({
               />
             )
           ) : field.readOnly ? (
-            <span className={`prop-value prop-readonly${field.value && field.value !== '[]' ? '' : ' empty'}`} data-testid="prop-readonly">
+            <span className={`prop-value prop-readonly${field.value && field.value !== '[]' ? '' : ' empty'}${field.type === 'textarea' ? ' prop-multiline' : ''}`} data-testid="prop-readonly">
               {field.href && field.value ? (
                 <a className="prop-link" href={field.href} target={/^(tel|mailto):/.test(field.href) ? undefined : '_blank'} rel="noreferrer">
                   {display}
@@ -385,7 +434,7 @@ export default function PropertiesPanel({
               ) : (
                 display || '—'
               )}
-              <span className="sr-only"> ({t('fieldPerms.readOnlyNote')})</span>
+              <span className="sr-only"> ({field.readOnlyNote ?? t('fieldPerms.readOnlyNote')})</span>
             </span>
           ) : field.href && field.value ? (
             <a
@@ -400,12 +449,13 @@ export default function PropertiesPanel({
           ) : (
             <button
               type="button"
-              className={`prop-value prop-btn${field.value && field.value !== '[]' ? '' : ' empty'}`}
+              className={`prop-value prop-btn${field.value && field.value !== '[]' ? '' : ' empty'}${field.type === 'textarea' ? ' prop-multiline' : ''}`}
               onClick={() => startEdit(field)}
             >
               {display || '—'}
             </button>
           )}
+          {!editing && field.extra}
           {savedKey === field.key && <span className="saved-note" role="status"> {t('common.saved')}</span>}
           {savingKey === field.key && <span className="saved-note" role="status"> {t('common.saving')}</span>}
           {optimistic && error && errorKey === field.key && (
@@ -415,7 +465,7 @@ export default function PropertiesPanel({
           )}
         </dd>
         {!editing && field.readOnly && (
-          <span className="prop-lock" title={t('fieldPerms.readOnlyNote')} aria-hidden="true">
+          <span className="prop-lock" title={field.readOnlyNote ?? t('fieldPerms.readOnlyNote')} aria-hidden="true">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <rect x="5" y="11" width="14" height="9" rx="1" />
               <path d="M8 11V8a4 4 0 0 1 8 0v3" />
@@ -427,6 +477,7 @@ export default function PropertiesPanel({
             type="button"
             className="icon-btn prop-edit"
             onClick={() => startEdit(field)}
+            data-testid="prop-edit"
             title={t('common.edit')}
             aria-label={t('common.edit')}
           >
@@ -442,7 +493,7 @@ export default function PropertiesPanel({
   function renderSection(title: string, fieldKeys: string[]) {
     const sectionFields = fieldKeys
       .map((k) => fields.find((f) => f.key === k))
-      .filter(Boolean) as PropField[];
+      .filter((f): f is PropField => !!f && !condHidden(f));
     if (!sectionFields.length) return null;
     return (
       <div key={title} className="prop-section">

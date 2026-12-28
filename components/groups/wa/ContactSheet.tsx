@@ -5,7 +5,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { WaPersonCard } from '@/lib/wa-person';
 import { sharedTotal } from '@/lib/wa-person';
 import Avatar from './Avatar';
-import MediaViewer, { type ViewerItem } from './MediaViewer';
+import type { ViewerItem } from './MediaViewer';
+import { MediaViewer } from './lazy-panels';
 import { ArrowLeft, Ban, ChatIcon, ChevronRight, Close, DocIcon, GroupIcon, MuteIcon, PhotoIcon, StarIcon } from './icons';
 import { formatWaPhone, posterFrame } from './format';
 

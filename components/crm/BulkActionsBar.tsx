@@ -9,7 +9,7 @@ import TagBulkControls from './TagBulkControls';
 import { OWNER_UNASSIGNED } from '@/lib/crm-filter-model';
 
 type Entity = 'contact' | 'company' | 'deal';
-type Panel = 'assign' | 'edit' | 'list' | 'tags' | 'sequence' | 'tasks' | 'delete';
+type Panel = 'assign' | 'edit' | 'list' | 'tags' | 'follow' | 'sequence' | 'tasks' | 'delete';
 
 const PLURAL = { contact: 'contacts', company: 'companies', deal: 'deals' } as const;
 
@@ -20,8 +20,8 @@ interface Option {
 
 /**
  * Barra de acciones masivas de contactos, empresas y deals, con las de HubSpot
- * a la vista: Asignar, Editar, Agregar a lista (contactos), Tags, Inscribir en
- * secuencia (contactos), Crear tareas, Exportar y Eliminar. Cada una abre su
+ * a la vista: Asignar, Editar, Agregar a lista, Tags, Seguir,
+ * Inscribir en secuencia (contactos), Crear tareas, Exportar y Eliminar. Cada una abre su
  * panel encima de la barra (cierra con Esc o un clic afuera). Con `matching`
  * actúa sobre todos los que coinciden con el listado: manda la query, no ids.
  * El server vuelve a chequear todo: solo los registros que la persona ve,
@@ -48,7 +48,7 @@ export default function BulkActionsBar({
   owners: Option[];
   bulkFields: BulkEditField[];
   allTags: Array<{ id: string; name: string }>;
-  /** Listas estáticas de contactos (Agregar a lista). */
+  /** Listas estáticas del mismo objeto (Agregar a lista). */
   lists?: Array<{ id: string; name: string }>;
   sequences?: Array<{ id: string; name: string }>;
   canDelete: boolean;
@@ -74,6 +74,26 @@ export default function BulkActionsBar({
     // Esc devuelve el foco al botón de la acción.
     if (reason === 'escape' && open) bar.current?.querySelector<HTMLElement>(`[data-panel="${open}"]`)?.focus();
   }, [bar]);
+  // En el teléfono el panel abierto se apoya justo sobre la barra (styles/crm-list-hs.css): sin hueco
+  // entre los dos, la lista no asoma ni queda un link tocable pegado a los botones de la barra.
+  useEffect(() => {
+    const el = bar.current;
+    if (!panel || !el) return;
+    const place = () => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--bk-bar-top', `${Math.max(0, window.innerHeight - r.top)}px`);
+      el.style.setProperty('--bk-bar-left', `${Math.max(0, r.left)}px`);
+      el.style.setProperty('--bk-bar-right', `${Math.max(0, window.innerWidth - r.right)}px`);
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    window.addEventListener('resize', place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, [panel]);
   // Al abrir un panel, el foco va a su primer control.
   useEffect(() => {
     if (!panel) return;
@@ -122,17 +142,23 @@ export default function BulkActionsBar({
 
   async function addToList() {
     if (!listId) return;
-    const data = await post(`/api/crm/lists/${listId}/members`, { contactIds: ids });
-    if (data) finish(t('bulkBar.addedToList', { count: Number(data.count ?? 0) }));
+    const data = await post(`/api/crm/lists/${listId}/members`, matching ? target : { recordIds: ids });
+    const key = entity === 'company' ? 'bulkBar.addedToListCompanies' : entity === 'deal' ? 'bulkBar.addedToListDeals' : 'bulkBar.addedToList';
+    if (data) finish(t(key, { count: Number(data.count ?? 0) }));
   }
 
   async function enroll() {
     if (!sequenceId) return;
-    const data = await post(`/api/crm/sequences/${sequenceId}/enroll`, { contactIds: ids });
+    const data = await post(`/api/crm/sequences/${sequenceId}/enroll`, matching ? target : { contactIds: ids });
     if (!data) return;
     const enrolled = Array.isArray(data.enrolled) ? data.enrolled.length : 0;
     const skipped = Array.isArray(data.skipped) ? data.skipped.length : 0;
     finish(`${t('sequences.enrolledOk', { count: enrolled })}${skipped ? ` ${t('sequences.enrolledSkipped', { count: skipped })}` : ''}`);
+  }
+
+  async function follow(on: boolean) {
+    const data = await post(endpoint, { action: on ? 'follow' : 'unfollow', ...target });
+    if (data) finish(t(on ? 'follow.followed' : 'follow.unfollowed', { count: Number(data.count ?? 0) }));
   }
 
   async function remove() {
@@ -212,9 +238,7 @@ export default function BulkActionsBar({
           </div>,
           { testId: 'bulk-edit' },
         )}
-      {entity === 'contact' &&
-        !matching &&
-        lists.length > 0 &&
+      {lists.length > 0 &&
         action(
           'list',
           t('bulkBar.addToList'),
@@ -252,8 +276,20 @@ export default function BulkActionsBar({
           </div>,
           { testId: 'bulk-tags' },
         )}
+      {action(
+        'follow',
+        t('follow.bulk'),
+        <div className="bk-options" role="group" aria-label={t('follow.bulk')}>
+          <button type="button" className="bk-option" disabled={busy} onClick={() => follow(true)} data-testid="bulk-follow-on">
+            {t('follow.bulkFollow')}
+          </button>
+          <button type="button" className="bk-option" disabled={busy} onClick={() => follow(false)} data-testid="bulk-follow-off">
+            {t('follow.bulkUnfollow')}
+          </button>
+        </div>,
+        { testId: 'bulk-follow' },
+      )}
       {entity === 'contact' &&
-        !matching &&
         sequences.length > 0 &&
         action(
           'sequence',

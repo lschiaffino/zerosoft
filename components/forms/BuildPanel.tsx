@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { CHOICE_TYPES, QUESTION_TYPES, type Choice, type Ending, type FormDefinition, type Question, type QuestionType } from '@/lib/forms/types';
 
 type SetDef = (fn: (d: FormDefinition) => FormDefinition) => void;
@@ -233,7 +233,7 @@ export function Field({ label, id, help, children }: { label: string; id: string
   );
 }
 
-function ChoiceList({ items, onChange, label, withPoints, idPrefix }: { items: Choice[]; onChange: (c: Choice[]) => void; label: string; withPoints?: boolean; idPrefix: string }) {
+function ChoiceList({ items, onChange, label, withPoints, withExclusive, idPrefix }: { items: Choice[]; onChange: (c: Choice[]) => void; label: string; withPoints?: boolean; withExclusive?: boolean; idPrefix: string }) {
   const t = useTranslations('forms.builder');
   return (
     <fieldset className="fm-choices-edit">
@@ -255,6 +255,12 @@ function ChoiceList({ items, onChange, label, withPoints, idPrefix }: { items: C
               onChange={(e) => onChange(items.map((x) => (x.id === c.id ? { ...x, points: e.target.value === '' ? undefined : Number(e.target.value) } : x)))}
             />
           )}
+          {withExclusive && (
+            <label className="fm-exclusive" title={t('exclusiveHelp')}>
+              <input type="checkbox" data-testid={`fm-choice-exclusive-${i}`} checked={!!c.exclusive} onChange={(e) => onChange(items.map((x) => (x.id === c.id ? { ...x, exclusive: e.target.checked || undefined } : x)))} />
+              <span>{t('exclusive')}</span>
+            </label>
+          )}
           <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t('removeOption', { n: i + 1 })} onClick={() => onChange(items.filter((x) => x.id !== c.id))} disabled={items.length <= 1}>
             ×
           </button>
@@ -271,9 +277,16 @@ function num(v: string): number | undefined {
   return v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v);
 }
 
+/** Nombre del día de la semana (0 = domingo) en el idioma de la interfaz. */
+function weekdayName(day: number, locale: string): string {
+  // 2023-01-01 fue domingo.
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + day)));
+}
+
 function QuestionEditor({ q, index, total, onPatch, onMove, onRemove, onDuplicate, refTaken }: { q: Question; index: number; total: number; onPatch: (p: Partial<Question>) => void; onMove: (d: -1 | 1) => void; onRemove: () => void; onDuplicate: () => void; refTaken: (r: string) => boolean }) {
   const t = useTranslations('forms.builder');
   const tt = useTranslations('forms');
+  const locale = useLocale();
   const [ref, setRef] = useState(q.ref);
   const refOk = /^[a-z][a-z0-9_]{0,39}$/.test(ref) && !refTaken(ref);
   const textual = ['short_text', 'long_text'].includes(q.type);
@@ -350,13 +363,35 @@ function QuestionEditor({ q, index, total, onPatch, onMove, onRemove, onDuplicat
           </Field>
         </div>
       )}
+      {q.type === 'date' && (
+        <fieldset className="ui-fields" data-testid="fm-q-blocked-days">
+          <legend>{t('blockedDays')}</legend>
+          {[1, 2, 3, 4, 5, 6, 0].map((day) => (
+            <label key={day} className="ui-check">
+              <input
+                type="checkbox"
+                data-testid={`fm-q-blocked-day-${day}`}
+                checked={!!q.blockedDays?.includes(day)}
+                onChange={(e) => {
+                  const next = new Set(q.blockedDays ?? []);
+                  if (e.target.checked) next.add(day);
+                  else next.delete(day);
+                  onPatch({ blockedDays: next.size ? [...next].sort() : undefined });
+                }}
+              />
+              <span>{weekdayName(day, locale)}</span>
+            </label>
+          ))}
+          <p className="ui-help">{t('blockedDaysHint')}</p>
+        </fieldset>
+      )}
       {CHOICE_TYPES.includes(q.type) && (
         <label className="ui-check">
           <input type="checkbox" checked={!!q.randomize} onChange={(e) => onPatch({ randomize: e.target.checked || undefined })} data-testid="fm-q-randomize" />
           <span>{t('randomize')}</span>
         </label>
       )}
-      {CHOICE_TYPES.includes(q.type) && <ChoiceList items={q.choices ?? []} onChange={(c) => onPatch({ choices: c })} label={t('options')} withPoints={q.type === 'choice' || q.type === 'multi_choice'} idPrefix="c" />}
+      {CHOICE_TYPES.includes(q.type) && <ChoiceList items={q.choices ?? []} onChange={(c) => onPatch({ choices: c })} label={t('options')} withPoints={q.type === 'choice' || q.type === 'multi_choice'} withExclusive={q.type === 'multi_choice'} idPrefix="c" />}
       {q.type === 'matrix' && (
         <div className="ui-fields-2">
           <ChoiceList items={q.rows ?? []} onChange={(c) => onPatch({ rows: c })} label={t('rows')} idPrefix="r" />

@@ -1,5 +1,6 @@
 {
   "sidebar": {
+    "search": "Search",
     "planning": "Planning",
     "plans": "Projects",
     "initiatives": "Initiatives",
@@ -11,6 +12,7 @@
     "dashboards": "Dashboards"
   },
   "cmdk": {
+    "searchIssues": "Search issue descriptions and comments",
     "newPlan": "New project",
     "newInitiative": "New initiative",
     "plans": "Projects",
@@ -67,10 +69,11 @@
   },
   "pulse": {
     "title": "Updates",
-    "subtitle": "Project and initiative updates in one feed, newest first.",
+    "subtitle": "Project and initiative updates in one feed.",
     "tabs": {
       "for_me": "For me",
-      "all": "All"
+      "popular": "Popular",
+      "all": "Recent"
     },
     "kind": {
       "project": "Project",
@@ -81,10 +84,54 @@
     "error": "Could not load the updates.",
     "emptyMine": "No updates for you yet",
     "emptyMineBody": "Updates from projects you lead, are a member of or follow, and from initiatives you lead, show up here.",
+    "emptyPopular": "No popular updates yet",
+    "emptyPopularBody": "Project updates with reactions or comments from the last 30 days show up here, the most discussed first.",
     "emptyAll": "No updates yet",
     "emptyAllBody": "When someone posts a project or initiative update, it shows up here.",
     "seeAll": "See all updates",
-    "goProjects": "Go to projects"
+    "goProjects": "Go to projects",
+    "listen": {
+      "play": "Listen",
+      "stop": "Stop",
+      "hint": "Read the loaded updates aloud with your browser voice",
+      "item": "{kind} {name}, {health}, by {author}. {body}"
+    },
+    "feeds": {
+      "new": "New feed",
+      "newTitle": "New feed",
+      "editTitle": "Edit feed",
+      "name": "Name",
+      "namePlaceholder": "Mobile launch",
+      "sourcesHelp": "Updates from the teams, projects and initiatives you pick. Pick at least one.",
+      "filter": "Filter teams, projects and initiatives",
+      "loading": "Loading…",
+      "groups": {
+        "teams": "Teams",
+        "plans": "Projects",
+        "initiatives": "Initiatives"
+      },
+      "none": {
+        "teams": "No teams in this workspace.",
+        "plans": "No projects in this workspace.",
+        "initiatives": "No initiatives in this workspace."
+      },
+      "noMatch": "Nothing matches the filter.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saveError": "Could not save the feed. Try again.",
+      "tooMany": "You have reached the limit of 20 feeds in this workspace.",
+      "edit": "Edit feed",
+      "delete": "Delete feed",
+      "deleteTitle": "Delete the feed \"{name}\"?",
+      "deleteBody": "Only the feed goes away. The updates stay where they are.",
+      "count": {
+        "teams": "{n, plural, one {# team} other {# teams}}",
+        "plans": "{n, plural, one {# project} other {# projects}}",
+        "initiatives": "{n, plural, one {# initiative} other {# initiatives}}"
+      },
+      "empty": "No updates in this feed yet",
+      "emptyBody": "Updates from the teams, projects and initiatives in this feed show up here."
+    }
   },
   "health": {
     "on_track": "On track",
@@ -150,7 +197,16 @@
     "colPriority": "Priority",
     "colStatus": "Status",
     "progressAria": "{percent}% complete",
-    "updated": "Updated {name}"
+    "updated": "Updated {name}",
+    "filterLeadTeam": "Lead team",
+    "anyLeadTeam": "Any lead team",
+    "noLeadTeam": "No lead team",
+    "leadTeamIs": "Lead: {team}",
+    "groupLeadTeam": "Group by lead team",
+    "filterLabel": "Label",
+    "anyLabel": "Any label",
+    "noLabels": "No labels",
+    "groupLabel": "Group by label"
   },
   "plan": {
     "tabs": {
@@ -247,7 +303,37 @@
     "progressOf": {
       "issues": "{done} of {total} issues completed · {percent}%",
       "points": "{done} of {total} points completed · {percent}%"
-    }
+    },
+    "leadTeam": "Lead team",
+    "workspaceLabels": "Workspace",
+    "dependencies": "Dependencies",
+    "depsEmpty": "Mark which projects have to finish before this one can start.",
+    "blockedBy": "Blocked by",
+    "blocking": "Blocking",
+    "addBlockedByLabel": "Add a project that blocks this one",
+    "addBlockingLabel": "Add a project this one blocks",
+    "depSearch": "Find a project…",
+    "depNoProjects": "No other projects",
+    "removeDependency": "Remove the dependency with {name}",
+    "depConflictBlockedBy": "Ends after this project starts",
+    "depConflictBlocking": "Starts before this project ends",
+    "depEnds": "Ends {date}",
+    "depStarts": "Starts {date}",
+    "depExists": "These projects already depend on each other.",
+    "depCycle": "That would make a loop: the other project already waits on this one.",
+    "depLoading": "Loading projects…",
+    "depAnchorButton": "Anchor the dependency with {name} to a milestone",
+    "depAnchorBlocker": "{name} has to reach",
+    "depAnchorBlocked": "before {name} reaches",
+    "depAnchorEnd": "Its end",
+    "depAnchorStart": "Its start",
+    "depAnchorEndShort": "end",
+    "depAnchorStartShort": "start",
+    "depAnchorNoMilestones": "Neither project has milestones yet. Add them under Milestones to anchor this dependency.",
+    "depThisProject": "This project",
+    "depMilestoneOption": "{name} · {date}",
+    "depMilestoneOn": "{name} · {date}",
+    "depConflictAnchored": "The dates do not fit"
   },
   "updates": {
     "composerTitle": "New update",
@@ -274,7 +360,13 @@
       "members": "{actor} added {names}",
       "milestone": "{actor} added the milestone {name}",
       "archived": "{actor} archived the project",
-      "unarchived": "{actor} unarchived the project"
+      "unarchived": "{actor} unarchived the project",
+      "leadTeam": "{actor} set the lead team to {team}",
+      "leadTeamRemoved": "{actor} removed the lead team",
+      "depBlockedBy": "{actor} marked this project as blocked by {name}",
+      "depBlocking": "{actor} marked this project as blocking {name}",
+      "depRemoved": "{actor} removed the dependency with {name}",
+      "convertedFromIssue": "{actor} created the project from {id}"
     },
     "reactions": "Reactions",
     "you": "You",
@@ -313,7 +405,8 @@
     "deleteTitle": "Delete {name}?",
     "deleteBody": "Its projects stay. Sub-initiatives move up a level.",
     "notFound": "This initiative does not exist or you cannot see it.",
-    "back": "All initiatives"
+    "back": "All initiatives",
+    "remindersHelp": "While the initiative is active, its owner gets a reminder at 9:00 on this day if no update was posted in the period."
   },
   "roadmap": {
     "title": "Roadmap",
@@ -336,7 +429,9 @@
     "unscheduledHelp": "Set a target date to place it on the roadmap.",
     "emptyTitle": "Nothing on the roadmap yet",
     "emptyBody": "Projects with a target date show up here as bars you can drag.",
-    "updateError": "Could not change the dates. Try again."
+    "updateError": "Could not change the dates. Try again.",
+    "depLine": "{from} blocks {to}",
+    "depLineConflict": "{from} blocks {to}, but ends after it starts"
   },
   "cycles": {
     "title": "Cycles",
@@ -378,7 +473,26 @@
     "new": "New cycle",
     "newName": "Cycle {n}",
     "overlap": "That cycle would overlap another one of the team.",
-    "pickTeam": "Pick a team…"
+    "pickTeam": "Pick a team…",
+    "daysLeft": "{count, plural, =0 {Ends today} one {# day left} other {# days left}}",
+    "startsIn": "{count, plural, one {Starts tomorrow} other {Starts in # days}}",
+    "previousCycle": "Previous cycle: {name}",
+    "nextCycle": "Next cycle: {name}",
+    "tabIssues": "Issues",
+    "tabProgress": "Progress",
+    "summaryDone": "{done} of {total} {unit} done",
+    "summaryStarted": "{count} started",
+    "summaryAdded": "{count} added after start",
+    "noIssues": "No issues in this cycle",
+    "noIssuesBody": "Press C to create one here, or add issues from any list with ⇧C.",
+    "assignees": "Assignees",
+    "unassigned": "No assignee",
+    "unknownPerson": "Former member",
+    "personLoad": "{done} of {total} done, {started} started",
+    "panel": "Cycle progress",
+    "showPanel": "Show cycle progress",
+    "hidePanel": "Hide cycle progress",
+    "panelMore": "See all progress"
   },
   "insights": {
     "title": "Insights",
@@ -439,6 +553,11 @@
     "period": "Period",
     "issueCount": "{count, plural, one {# issue} other {# issues}}",
     "timeNote": "Time measures show the median in days and are not segmented. Cycle time runs from the first move to in progress until done; lead time from creation until done.",
+    "scatterTitle": "{count, plural, one {# issue} other {# issues}}, one dot each",
+    "scatterPoint": "{identifier} {title}: {days} days, {date}",
+    "scatterLabel": "{measure} per issue",
+    "scatterMedian": "Median: {days} days",
+    "scatterCapped": "Showing the latest {count} issues.",
     "exportCsv": "Export CSV",
     "addToDashboard": "Add to dashboard",
     "added": "Added to {name}",
@@ -586,5 +705,60 @@
     "emptyTitle": "No issues in this period",
     "emptyBody": "Create and close issues and the numbers show up here.",
     "note": "Cycle time runs from the first move to In progress to the last close as done; lead time, from creation to done. Open is right now. Triage and archived issues are left out."
+  },
+  "statusSettings": {
+    "tab": "Project statuses",
+    "title": "Project statuses",
+    "help": "Each status belongs to one of six categories, which drive progress, health and the roadmap. Rename, recolor, reorder or add statuses. A team can keep its own set, and projects led by that team use it. A sub-team without its own set uses the one of its parent team.",
+    "scope": "Statuses of",
+    "workspace": "Workspace",
+    "ownShort": "Own statuses",
+    "inheritsShort": "Uses workspace statuses",
+    "useOwn": "Use its own statuses",
+    "useWorkspace": "Use workspace statuses",
+    "teamInherits": "{team} uses the workspace statuses. Give it its own to rename or add statuses only for projects it leads.",
+    "name": "Name",
+    "color": "Color",
+    "categoryColor": "Category color",
+    "category": "Category",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "archive": "Archive",
+    "lastInCategory": "Each category needs at least one status",
+    "newPlaceholder": "New status, like In review",
+    "add": "Add status",
+    "adminOnly": "Only workspace admins can change project statuses.",
+    "inheritsFromShort": "Inherits from {team}",
+    "useParent": "Inherit from parent team",
+    "teamInheritsFrom": "{team} uses the statuses of its parent team {parent}. Give it its own to rename or add statuses only for projects it leads."
+  },
+  "docs": {
+    "title": "Documents",
+    "new": "New document",
+    "addExisting": "Add existing",
+    "search": "Search Docs pages",
+    "noResults": "No pages found.",
+    "emptyPlan": "Specs, briefs and notes for this project. Each one is a page in Docs.",
+    "emptyInitiative": "Briefs and notes for this initiative. Each one is a page in Docs.",
+    "emptyTeam": "Specs, runbooks and onboarding pages for this team. Each one is a page in Docs.",
+    "untitled": "Untitled",
+    "edited": "Edited {date}",
+    "remove": "Remove {name} from documents",
+    "createForbidden": "Your role in Docs can't create pages. Ask an admin, or add a page that already exists."
+  },
+  "slack": {
+    "title": "Slack",
+    "help": "Post this project's updates to a Slack channel.",
+    "create": "Create #{name}",
+    "pick": "Link a channel",
+    "pickPlaceholder": "Search channels…",
+    "noChannels": "No channels",
+    "unlink": "Unlink",
+    "postsUpdates": "Project updates are posted to this channel.",
+    "notConnected": "Slack is not connected.",
+    "connect": "Connect Slack",
+    "missingScope": "Reconnect Slack in Track settings so the app can create channels.",
+    "nameTaken": "A channel with that name already exists. Link it instead.",
+    "failed": "Couldn't reach Slack. Try again."
   }
 }

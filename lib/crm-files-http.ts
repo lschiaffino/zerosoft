@@ -1,12 +1,16 @@
 /**
- * CRM — rutas de adjuntos de contactos, empresas y deals
- * (/api/crm/<entidad>/[id]/files). Las tres comparten estos handlers.
+ * CRM — rutas de adjuntos de contactos, empresas, deals y tickets
+ * (/api/crm/<entidad>/[id]/files). Todas comparten estos handlers.
+ * En un deal, subir y borrar respetan el candado por etapa (lib/crm-stage-lock.ts);
+ * en un ticket, el permiso de edición (lib/crm-record-access.ts).
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from './session';
 import { sessionScope } from './crm-visibility';
-import { crmError, guardRecord, notFound, unauthorized } from './crm-http';
+import { crmError, guardEmailRecord, notFound, unauthorized } from './crm-http';
+import { guardWrite, sessionViewer } from './crm-record-access';
 import { getDb } from './db';
+import { guardDealStageLock } from './crm-stage-lock';
 import {
   createRecordFile,
   deleteRecordFile,
@@ -17,7 +21,7 @@ import {
   type FileEntity,
 } from './crm-files';
 
-const TABLE: Record<FileEntity, string> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
+const TABLE: Record<FileEntity, string> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals', ticket: 'crm_tickets' };
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -28,9 +32,23 @@ async function access(entity: FileEntity, ctx: Ctx) {
   if (!user) return { res: unauthorized() } as const;
   const exists = await getDb().prepare(`SELECT 1 AS one FROM ${TABLE[entity]} WHERE id = ? AND user_id = ?`).get(id, user.id);
   if (!exists) return { res: notFound() } as const;
-  const hidden = await guardRecord(user.id, entity, id, await sessionScope(user));
+  const hidden = await guardEmailRecord(user.id, entity, id, (await sessionScope(user)) ?? undefined);
   if (hidden) return { res: hidden } as const;
   return { user, id } as const;
+}
+
+/** Subir o borrar adjuntos de un deal cuenta como editarlo ("limitar quién edita deals en estas etapas"). */
+async function writeAccess(entity: FileEntity, ctx: Ctx) {
+  const a = await access(entity, ctx);
+  if ('res' in a) return a;
+  if (entity === 'ticket') {
+    // Quien ve el ticket pero no lo puede editar tampoco le sube ni le borra archivos.
+    const denied = await guardWrite(sessionViewer(a.user), 'edit', 'ticket', a.id);
+    return denied ? ({ res: denied } as const) : a;
+  }
+  if (entity !== 'deal') return a;
+  const locked = await guardDealStageLock(a.user, a.id);
+  return locked ? ({ res: locked } as const) : a;
 }
 
 export function recordFilesHandlers(entity: FileEntity) {
@@ -42,7 +60,7 @@ export function recordFilesHandlers(entity: FileEntity) {
     },
 
     async POST(req: NextRequest, ctx: Ctx) {
-      const a = await access(entity, ctx);
+      const a = await writeAccess(entity, ctx);
       if ('res' in a) return a.res;
       try {
         const stored = await storeUploadedFile(await req.formData().catch(() => null));
@@ -58,7 +76,7 @@ export function recordFilesHandlers(entity: FileEntity) {
     },
 
     async DELETE(req: NextRequest, ctx: Ctx) {
-      const a = await access(entity, ctx);
+      const a = await writeAccess(entity, ctx);
       if ('res' in a) return a.res;
       const fileId = req.nextUrl.searchParams.get('fileId');
       if (!fileId) return crmError(400, 'invalid_input');

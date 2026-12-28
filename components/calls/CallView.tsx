@@ -8,6 +8,7 @@ import TitleInput from '@/components/ui/TitleInput';
 import type { CallDetail, ClipDto, CommentDto } from '@/lib/calls/core';
 import type { Speaker } from '@/lib/calls/types';
 import { api, CallsDialog, clock, MOVING, StatusBadge, useDate, useDuration, useErrorText, useToast } from './ui';
+import FollowUpDialog from './FollowUpDialog';
 
 type Tab = 'summary' | 'insights' | 'comments' | 'clips' | 'ask';
 
@@ -40,6 +41,7 @@ export default function CallView({ initial, crmEnabled, initialSeconds, initialC
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmStop, setConfirmStop] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [followUpOpen, setFollowUpOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const media = useRef<HTMLVideoElement & HTMLAudioElement>(null);
   const clipEnd = useRef<number | null>(null);
@@ -222,6 +224,11 @@ export default function CallView({ initial, crmEnabled, initialSeconds, initialC
               {t('stop')}
             </button>
           )}
+          {call.status === 'ready' && call.canEdit && call.transcript.length > 0 && (
+            <button type="button" className="btn btn-secondary" onClick={() => setFollowUpOpen(true)} data-testid="calls-followup-open-dialog">
+              {t('followUp')}
+            </button>
+          )}
           {call.status === 'ready' && call.canEdit && (
             <button type="button" className="btn btn-secondary" onClick={() => setShareOpen(true)} data-testid="calls-share">
               {t('share')}
@@ -362,6 +369,7 @@ export default function CallView({ initial, crmEnabled, initialSeconds, initialC
         onConfirm={() => void remove()}
         onCancel={() => setConfirmDelete(false)}
       />
+      {call.canEdit && <FollowUpDialog open={followUpOpen} callId={call.id} shared={call.shared} onClose={() => setFollowUpOpen(false)} />}
       <ConfirmDialog
         open={confirmStop}
         title={t('stopTitle')}
@@ -648,6 +656,7 @@ function InsightsPanel({ call, onSeek, onPatch, onReanalyzed }: { call: CallDeta
           )}
         </>
       )}
+      <TrackersSection call={call} onSeek={onSeek} />
       {call.canEdit && call.status === 'ready' && call.transcript.length > 0 && (
         <section>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => void reanalyze()} disabled={busy} data-testid="calls-reanalyze">
@@ -661,6 +670,48 @@ function InsightsPanel({ call, onSeek, onPatch, onReanalyzed }: { call: CallDeta
         </section>
       )}
     </div>
+  );
+}
+
+/** Trackers de palabras: cuántas veces aparece cada uno y en qué momento (clic para saltar). */
+function TrackersSection({ call, onSeek }: { call: CallDetail; onSeek: (ms: number) => void }) {
+  const t = useTranslations('calls.call');
+  const names = new Map(call.speakers.map((s) => [s.id, s.name]));
+  return (
+    <section data-testid="calls-trackers">
+      <h3 className="cl-h3">{t('trackers')}</h3>
+      {call.trackers.length === 0 ? (
+        <p className="cl-muted">
+          {t('noTrackers')} <Link href="/app/calls/settings#cl-trackers">{t('setUpTrackers')}</Link>
+        </p>
+      ) : (
+        <ul className="cl-trackers">
+          {call.trackers.map((tr) => (
+            <li key={tr.id} data-testid="calls-tracker">
+              <details open={tr.hits.length > 0 && tr.hits.length <= 5}>
+                <summary>
+                  <span className="cl-tracker-name">{tr.name}</span>{' '}
+                  <span className={tr.hits.length ? 'cl-count' : 'cl-count cl-count-zero'} data-testid="calls-tracker-count">
+                    {tr.hits.length}
+                  </span>
+                </summary>
+                {tr.hits.length === 0 ? (
+                  <p className="cl-muted">{t('trackerNoHits')}</p>
+                ) : (
+                  <ul className="cl-list cl-list-timed">
+                    {tr.hits.map((h, i) => (
+                      <li key={i} data-testid="calls-tracker-hit">
+                        <TimeLink ms={h.atMs} onSeek={onSeek} /> <strong>{names.get(h.speakerId) ?? h.speakerId}</strong> {h.quote}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

@@ -11,6 +11,7 @@ import { companyUpdateSchema, contactUpdateSchema, dealUpdateSchema } from './cr
 import { CrmRefError } from './crm-refs';
 import { BUILTIN_OPTIONS, optionPropertyOf } from './crm-property-options-shared';
 import {
+  dealIdStageLocked,
   listCustomFields,
   moveDeal,
   parseCustom,
@@ -21,6 +22,7 @@ import {
 import { getDb, type CrmCustomFieldRow } from './db';
 import { coerceCustomFieldValue } from './crm-custom-fields';
 import { CrmUniqueValueError } from './crm-unique';
+import { lifecycleChangeBlock } from './crm-object-rules';
 
 const TABLE: Record<BulkEntity, string> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
 const FIELD_ENTITY: Record<BulkEntity, string> = { contact: 'contacts', company: 'companies', deal: 'deals' };
@@ -72,7 +74,7 @@ export function buildBulkPatch(
   return { kind: 'field', patch: { [field]: data[field] } };
 }
 
-/** blocked: deals que no pudieron entrar a la etapa (les faltan propiedades obligatorias o piden aprobación). */
+/** blocked: deals que no pudieron entrar a la etapa (les faltan propiedades obligatorias, piden aprobación o el pipeline no deja saltear etapas o volver atrás). */
 export type BulkSetResult = { ok: true; count: number; failed: number; blocked: number } | { ok: false; code: string };
 
 /** Aplica una propiedad a `ids` (ya filtrados por visibilidad en la ruta). */
@@ -84,6 +86,14 @@ export async function bulkSetProperty(
   value: unknown,
   actorEmail = '',
   actorId: string | null = null,
+  /**
+   * pipelineRules=true: cada deal cumple las reglas del pipeline (personas sin
+   * rol de admin). lockedFor: esa persona no toca deals en etapas donde no
+   * edita ("limitar quién edita deals en estas etapas"); cuentan como bloqueados.
+   * En contactos y empresas, pipelineRules=true aplica las reglas del lifecycle
+   * (lib/crm-object-rules.ts) y los que no pueden cambiar cuentan como bloqueados.
+   */
+  opts: { pipelineRules?: boolean; lockedFor?: string } = {},
 ): Promise<BulkSetResult> {
   const defs = field.startsWith('custom:') ? await listCustomFields(userId, FIELD_ENTITY[entity]) : [];
   const patch = buildBulkPatch(entity, field, value, defs);
@@ -94,9 +104,24 @@ export async function bulkSetProperty(
   for (const id of ids) {
     try {
       let done: unknown = null;
+      if (entity === 'deal' && opts.lockedFor && (await dealIdStageLocked(userId, id, opts.lockedFor, patch.kind === 'stage' ? patch.stageId : null))) {
+        blocked++;
+        continue;
+      }
+      // Reglas del lifecycle (no saltear etapas, no volver atrás): cuentan como bloqueados.
+      if (
+        opts.pipelineRules &&
+        entity !== 'deal' &&
+        patch.kind === 'field' &&
+        typeof patch.patch.lifecycleStage === 'string' &&
+        (await lifecycleChangeBlock(userId, entity, id, patch.patch.lifecycleStage))
+      ) {
+        blocked++;
+        continue;
+      }
       if (patch.kind === 'stage') {
-        const moved = await moveDeal(userId, id, patch.stageId, null, undefined, actorEmail, { actorId });
-        if (!moved.ok && (moved.reason === 'missing_required' || moved.reason === 'approval_required')) blocked++;
+        const moved = await moveDeal(userId, id, patch.stageId, null, undefined, actorEmail, { actorId, pipelineRules: opts.pipelineRules });
+        if (!moved.ok && (moved.reason === 'missing_required' || moved.reason === 'approval_required' || moved.reason === 'pipeline_rule')) blocked++;
         done = moved.ok ? true : null;
       } else {
         let data = patch.kind === 'field' ? patch.patch : null;

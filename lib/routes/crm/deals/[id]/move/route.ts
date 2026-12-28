@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/session';
+import { guardWrite, sessionViewer } from '@/lib/crm-record-access';
+import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { workspaceTeamId } from '@/lib/workspace';
 import { getDb, type CrmStageRow } from '@/lib/db';
-import { dealMissingForStage, getDeal } from '@/lib/crm';
+import { dealMissingForStage, dealPipelineRuleViolation, dealStageLocked, getDeal } from '@/lib/crm';
 import { describeMissing, moveDealWithFields, splitMissingForViewer } from '@/lib/crm-stage-move';
 import { checkApproval, getApproval } from '@/lib/crm-approvals';
 import { dealMoveSchema } from '@/lib/crm-schema';
@@ -11,6 +12,9 @@ import { sessionScope } from '@/lib/crm-visibility';
 import { fieldAccessFor, guardRecordCustomWrite, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
 
 import { listMembers } from '@/lib/teams';
+import { notifyFollowers } from '@/lib/crm-follows';
+import { requestLocale } from '@/lib/request-locale';
+import { logRecordEdit } from '@/lib/crm-audit';
 import type { SessionUser } from '@/lib/session';
 
 export const runtime = 'nodejs';
@@ -30,6 +34,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   const scope = await sessionScope(user);
   const hidden = await guardRecord(user.id, 'deal', params.id, scope);
   if (hidden) return hidden;
+  // Lo ve pero no lo puede editar (CRM › Ajustes › Acceso): 403.
+  const denied = await guardWrite(sessionViewer(user), 'edit', 'deal', params.id);
+  if (denied) return denied;
 
   const body: unknown = await req.json().catch(() => null);
   const parsed = dealMoveSchema.safeParse(body);
@@ -59,9 +66,16 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     .get(stageId, detail.deal.pipeline_id)) as CrmStageRow | undefined;
   if (!stage) return crmError(400, 'invalid_stage');
 
+  // Reglas del pipeline (no saltear etapas, no volver atrás): las cumplen las personas sin rol de admin.
+  const pipelineRules = !isWorkspaceAdmin(user);
+  // "Limitar quién edita deals en estas etapas": ni sacar el deal de una etapa cerrada para la persona ni llevarlo a una.
+  const locked = pipelineRules && (await dealStageLocked(detail.deal, user.actingUser?.id ?? user.id, stageId));
+  const ruleBlock = locked ? 'stage_locked' : pipelineRules ? await dealPipelineRuleViolation(detail.deal, stageId) : null;
+
   // Pregunta previa de la UI (p. ej. antes del diálogo de ganado): qué pediría
   // la etapa, sin mover. Responde 200 para que el caso esperado no sea un error.
   if (parsed.data.dryRun) {
+    if (ruleBlock) return NextResponse.json({ stage: stage.name, closeDate: detail.deal.close_date ?? null, approval: null, adminRequired: false, missing: [], blocked: ruleBlock });
     const { fillable: missing, adminRequired } =
       detail.deal.stage_id === stageId ? { fillable: [], adminRequired: false } : forViewer(await dealMissingForStage(user.id, detail.deal, stage));
     const check = detail.deal.stage_id === stageId ? null : await checkApproval(user.id, detail.deal, stageId, user.actingUser?.id ?? user.id);
@@ -90,13 +104,15 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     });
   }
 
+  if (ruleBlock) return crmError(ruleBlock === 'stage_locked' ? 403 : 409, ruleBlock);
+
   // Cerrar como perdido exige motivo (en el payload o ya cargado en el deal).
   if (stage.is_lost && lostReason === undefined && !detail.deal.lost_reason) {
     return crmError(400, 'missing_lost_reason');
   }
 
   const result = await catchRef(
-    moveDealWithFields(user.id, params.id, payload, user.actingUser?.email ?? user.email, user.actingUser?.id ?? user.id),
+    moveDealWithFields(user.id, params.id, payload, user.actingUser?.email ?? user.email, user.actingUser?.id ?? user.id, { pipelineRules }),
   );
   if (result instanceof CrmRefError) return crmError(400, result.code);
   if (!result.ok) {
@@ -131,7 +147,19 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
         { status: 409 },
       );
     }
+    if (result.reason === 'pipeline_rule') return crmError(409, result.violation);
     return result.reason === 'not_found' ? notFound() : crmError(400, 'invalid_stage');
+  }
+  // Registro de auditoría: la etapa y lo que la etapa pidió completar, si cambiaron.
+  await logRecordEdit(user, 'deal', detail.deal, result.deal, ['stageId', 'lostReason', ...Object.keys(payload.fields ?? {})], req.headers);
+  // Quienes siguen el deal: aviso del cambio de etapa (no a quien lo movió).
+  if (detail.deal.stage_id !== stageId) {
+    await notifyFollowers({
+      workspaceId: user.id,
+      actor: user.actingUser ?? user,
+      event: { kind: 'stage', record: { entity: 'deal', id: params.id }, stageName: stage.name },
+      locale: requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language')),
+    }).catch(() => null);
   }
   return NextResponse.json(redactRow(result.deal, hiddenFields));
 }

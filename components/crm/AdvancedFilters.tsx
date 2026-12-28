@@ -9,6 +9,7 @@ import {
   MAX_FILTER_GROUPS,
   MAX_GROUP_RULES,
   MAX_RULE_VALUES,
+  assocAllowsAll,
   countFilterRules,
   isRuleComplete,
   opArity,
@@ -41,6 +42,8 @@ export interface DraftRule {
   /** Texto a medio escribir en un campo de varios valores: cuenta como un valor más al aplicar. */
   text: string;
   picking: boolean;
+  /** Propiedad de asociados: la tienen que cumplir todos (FilterCond.q = 'all'). El filtro de una columna no lo usa. */
+  all?: boolean;
 }
 
 interface DraftGroup {
@@ -51,7 +54,7 @@ interface DraftGroup {
 let seq = 0;
 const nextId = () => ++seq;
 
-const emptyRule = (): DraftRule => ({ id: nextId(), f: '', o: '', values: [], v2: '', text: '', picking: true });
+const emptyRule = (): DraftRule => ({ id: nextId(), f: '', o: '', values: [], v2: '', text: '', picking: true, all: false });
 
 function toDraft(model: FilterModel): DraftGroup[] {
   const groups = model.groups.map((g) => ({
@@ -65,6 +68,7 @@ function toDraft(model: FilterModel): DraftGroup[] {
         v2: r.v2 ?? '',
         text: '',
         picking: false,
+        all: r.q === 'all',
       }),
     ),
   }));
@@ -79,6 +83,11 @@ export function opsOf(field: AdvFilterField, current?: string): readonly string[
 
 /** La regla del borrador tal como va al modelo. */
 export function toCond(rule: DraftRule, field: AdvFilterField): FilterCond {
+  const cond = baseCond(rule, field);
+  return rule.all && assocAllowsAll(rule.f) ? { ...cond, q: 'all' } : cond;
+}
+
+function baseCond(rule: DraftRule, field: AdvFilterField): FilterCond {
   const arity = opArity(field.type, rule.o);
   if (arity === 'none') return { f: rule.f, o: rule.o };
   if (arity === 'two') return { f: rule.f, o: rule.o, v: (rule.values[0] ?? '').trim(), v2: rule.v2.trim() };
@@ -161,7 +170,7 @@ export default function AdvancedFilters({ fields, model, baseQuery, resetKeys }:
                 if (r.f === field.key) return { ...r, picking: false };
                 const ops = opsOf(field);
                 const o = ops.includes(DEFAULT_FILTER_OP[field.type]) ? DEFAULT_FILTER_OP[field.type] : ops[0];
-                return { ...r, f: field.key, o, values: [], v2: '', text: '', picking: false };
+                return { ...r, f: field.key, o, values: [], v2: '', text: '', picking: false, all: false };
               }),
             },
       ),
@@ -332,6 +341,19 @@ export default function AdvancedFilters({ fields, model, baseQuery, resetKeys }:
                                     <CrmIcon name="x" size={14} />
                                   </button>
                                 </div>
+                                {assocAllowsAll(field.key) && (
+                                  // Como en HubSpot: alcanza con un asociado, o lo tienen que cumplir todos.
+                                  <select
+                                    className="select crm-af-quant"
+                                    value={rule.all ? 'all' : 'any'}
+                                    onChange={(e) => patchRule(group.id, rule.id, { all: e.target.value === 'all' })}
+                                    aria-label={t('filters.quantifier.label')}
+                                    data-testid="adv-filters-quantifier"
+                                  >
+                                    <option value="any">{t('filters.quantifier.any')}</option>
+                                    <option value="all">{t('filters.quantifier.all')}</option>
+                                  </select>
+                                )}
                                 <OpSelect
                                   label={t('filters.operator')}
                                   value={rule.o}

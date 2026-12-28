@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { syncGmail } from './helpers/inbox-gmail';
 
 /**
  * Inbox (correo): renombrar el hilo con las notas abiertas no cierra las notas ni borra lo escrito sin
@@ -13,8 +14,7 @@ for (const width of [1280, 390]) {
     await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
     const card = page.getByTestId('inbox-gmail-card');
     await card.getByRole('link', { name: /Connect (another )?Gmail/ }).click();
-    await page.getByTestId('inbox-gmail-card').getByRole('button', { name: 'Sync now' }).first().click();
-    await expect(page.getByTestId('inbox-gmail-card').getByText(/Synced/).first()).toBeVisible();
+    await syncGmail(page);
 
     await page.goto('/en/app/inbox/v/email', { waitUntil: 'networkidle' });
     const row = page.locator('.ib-item', { hasText: 'Martín' }).first();

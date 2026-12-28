@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { MAX_TABS, VIEW_ENTITIES, VIEW_VISIBILITIES } from './crm-views-shared';
 
-const query = z.record(z.string().max(4000)).refine((q) => Object.keys(q).length <= 120);
+const query = z.record(z.string(), z.string().max(4000)).refine((q) => Object.keys(q).length <= 120);
 const teamId = z.string().min(1).max(100).nullable().optional();
 
 export const viewCreateSchema = z.object({

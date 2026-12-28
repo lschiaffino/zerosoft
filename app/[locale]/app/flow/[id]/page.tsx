@@ -10,6 +10,9 @@ import { listFolders } from '@/lib/flow-folders';
 import { listVariables } from '@/lib/flow-variables';
 import { listRobots } from '@/lib/robots';
 import { listProjects } from '@/lib/track-data';
+import { canUseCrew } from '@/lib/crew-track';
+import { crewActorOf } from '@/lib/crew/http';
+import { listRepos } from '@/lib/crew/core';
 import { canEditFlows, runViewer } from '@/lib/flow-http';
 import FlowEditor from '@/components/flow/FlowEditor';
 
@@ -27,7 +30,7 @@ export default async function FlowEditorPage(props: {
   const flow = await getFlow(user.id, id, user.actingUser?.id ?? user.id);
   if (!flow) notFound();
   const canEdit = canEditFlows(user);
-  const [credentials, flows, agents, robots, tables, folders, variables, trackProjects] = await Promise.all([
+  const [credentials, flows, agents, robots, tables, folders, variables, trackProjects, crewRepos] = await Promise.all([
     listCredentials(user.id),
     listFlows(user.id),
     listAgentOptions(user.id),
@@ -37,6 +40,12 @@ export default async function FlowEditorPage(props: {
     listVariables(user.id, user.actingUser?.id ?? user.id),
     // Los mismos teams que ve la persona en Track (el paso igual valida el acceso al correr).
     listProjects(user.team?.id ?? null, user.id, { pageSize: 100 }).then((r) => r.rows),
+    // Repos de Crew de quien edita (sin Crew, el nodo no aparece). Solo lee Fleet: sin red ni escrituras.
+    canUseCrew(user)
+      ? listRepos(crewActorOf(user))
+          .then((r) => r.repos.map((x) => x.repo))
+          .catch(() => [] as string[])
+      : Promise.resolve(undefined),
   ]);
   return (
     <FlowEditor
@@ -59,6 +68,7 @@ export default async function FlowEditorPage(props: {
         })),
         tables: tables.map((x) => ({ id: x.id, name: x.name, columns: x.columns })),
         trackProjects: trackProjects.map((x) => ({ id: x.id, name: x.name, slug: x.slug })),
+        crewRepos,
         codeAvailable: flowCodeAvailable(),
       }}
     />

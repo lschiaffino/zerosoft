@@ -42,7 +42,8 @@ describe('adjuntos al leer un correo de Gmail', () => {
     });
     expect(m.text).toBe('Te paso el presupuesto.');
     expect(m.attachments).toEqual([
-      { part: '0.1', name: 'firma.png', type: 'image/png', size: 900 },
+      // La imagen del texto guarda su Content-ID: el documento del correo la pone en su lugar (lib/inbox/email-html.ts).
+      { part: '0.1', name: 'firma.png', type: 'image/png', size: 900, cid: 'firma' },
       { part: '1', name: 'presupuesto.pdf', type: 'application/pdf', size: 52_000 },
       { part: '2', name: 'foto.jpg', type: 'image/jpeg', size: 120_000 },
     ]);

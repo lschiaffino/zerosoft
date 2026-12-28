@@ -1,0 +1,231 @@
+diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
+index 55b9785..8f043d5 100644
+--- a/src/api/controllers/sendMessage.controller.ts
++++ b/src/api/controllers/sendMessage.controller.ts
+@@ -7,6 +7,7 @@ import {
+   SendLocationDto,
+   SendMediaDto,
+   SendEventDto,
++  SendEventResponseDto,
+   SendPinDto,
+   SendPollDto,
+   SendPollVoteDto,
+@@ -128,6 +129,14 @@ export class SendMessageController {
+     return await this.waMonitor.waInstances[instanceName].pollVoteMessage(data);
+   }
+ 
++  // zerosoft: responder a un evento del chat como la cuenta (solo Baileys).
++  public async sendEventResponse({ instanceName }: InstanceDto, data: SendEventResponseDto) {
++    if (typeof this.waMonitor.waInstances[instanceName]?.eventResponseMessage !== 'function') {
++      throw new BadRequestException('Event responses are not available for this instance');
++    }
++    return await this.waMonitor.waInstances[instanceName].eventResponseMessage(data);
++  }
++
+   public async sendStatus({ instanceName }: InstanceDto, data: SendStatusDto, file?: any) {
+     return await this.waMonitor.waInstances[instanceName].statusMessage(data, file);
+   }
+diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
+index e7c8738..80b99ef 100644
+--- a/src/api/dto/sendMessage.dto.ts
++++ b/src/api/dto/sendMessage.dto.ts
+@@ -109,6 +109,13 @@ export class SendPollVoteDto {
+   options: string[];
+ }
+ 
++// zerosoft: la respuesta de la cuenta a un evento del chat (Voy, No voy, Quizás).
++export class SendEventResponseDto {
++  number: string;
++  eventMessageId: string;
++  response: 'GOING' | 'NOT_GOING' | 'MAYBE';
++}
++
+ export type MediaType = 'image' | 'document' | 'video' | 'audio' | 'ptv';
+ 
+ export class SendMediaDto extends Metadata {
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index 00e334e..6a6e91e 100644
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -46,6 +46,7 @@ import {
+   SendLocationDto,
+   SendMediaDto,
+   SendEventDto,
++  SendEventResponseDto,
+   SendPinDto,
+   SendPollDto,
+   SendPollVoteDto,
+@@ -1153,6 +1154,7 @@ export class BaileysStartupService extends ChannelStartupService {
+         }
+ 
+         const messagesRaw: any[] = [];
++        const zsResponses: Array<[any, proto.IWebMessageInfo]> = [];
+ 
+         const messagesRepository: Set<string> = new Set(
+           (!onDemand && chatwootImport.getRepositoryMessagesCache(instance)) ||
+@@ -1206,6 +1208,20 @@ export class BaileysStartupService extends ChannelStartupService {
+           }
+ 
+           messagesRaw.push(this.prepareMessage(m));
++          // zerosoft (patches/0020): las respuestas a eventos del historial también se descifran (abajo).
++          if (messagesRaw[messagesRaw.length - 1].messageType === 'encEventResponseMessage') {
++            zsResponses.push([messagesRaw[messagesRaw.length - 1], m]);
++          }
++        }
++
++        // zerosoft (patches/0020): quién va a un evento, también en el historial (al vincular, o lo que llegó antes de
++        // volver a vincular la línea). El evento puede venir en la misma tanda, todavía sin guardar: se busca ahí primero.
++        if (zsResponses.length) {
++          const zsEvents = new Map<string, proto.IWebMessageInfo>();
++          for (const m of messages) {
++            if (m?.key?.id && m.message?.eventMessage) zsEvents.set(m.key.id, m);
++          }
++          for (const [raw, m] of zsResponses) await this.zsEventResponse(raw, m, zsEvents);
+         }
+ 
+         this.sendDataWebhook(Events.MESSAGES_SET, [...messagesRaw], true, undefined, {
+@@ -3021,6 +3037,66 @@ export class BaileysStartupService extends ChannelStartupService {
+     return { key: { remoteJid, fromMe: true, id: messageId }, pollMessageId: id, options: chosen };
+   }
+ 
++  // zerosoft (patches/0020): responder a un evento como la cuenta (Voy, Quizás, No voy), como el teléfono. Baileys
++  // 7.0.0-rc.9 lee respuestas (decryptEventResponse) pero no las arma. Va cifrada con el messageSecret del evento igual
++  // que un voto de encuesta (AES-256-GCM, clave HKDF-SHA256 con sal de 32 ceros e info `<id del evento><quién lo
++  // creó><quién responde>Event Response`, AAD `<id>\0<quién responde>`), como WAWebAddonEncryption. El texto plano es un
++  // EventResponseMessage { response, timestampMs, extraGuestCount }. La stanza va con type="text" (WhatsApp Web y
++  // whatsmeow no le ponen otro). Quien recibe prueba los pares LID/LID y PN/PN, como en los votos.
++  public async eventResponseMessage(data: SendEventResponseDto) {
++    const id = String(data?.eventMessageId ?? '');
++    if (!id || id.length > 128) throw new BadRequestException('eventMessageId is required');
++    const types = proto.Message.EventResponseMessage.EventResponseType as unknown as Record<string, number>;
++    const name = String(data?.response ?? '').toUpperCase();
++    const type = name === 'GOING' || name === 'NOT_GOING' || name === 'MAYBE' ? types[name] : undefined;
++    if (typeof type !== 'number' || type <= 0) throw new BadRequestException('invalid_response');
++    const row = (await this.getMessage({ id }, true)) as any;
++    if (!row?.key || !row?.message) throw new BadRequestException('event_not_found');
++    const raw = this.zsRevive(row.message);
++    const event = raw.eventMessage;
++    if (!event) throw new BadRequestException('event_not_found');
++    if (event.isCanceled) throw new BadRequestException('event_canceled');
++
++    let secret: any = raw.messageContextInfo?.messageSecret ?? row.messageContextInfo?.messageSecret;
++    if (typeof secret === 'string') secret = Buffer.from(secret, 'base64');
++    if (secret instanceof Uint8Array && secret.length === 44) secret = Buffer.from(Buffer.from(secret).toString('utf8'), 'base64');
++    if (!(secret instanceof Uint8Array) || secret.length !== 32) throw new BadRequestException('event_secret_missing');
++
++    const k = row.key as { remoteJid: string; fromMe?: boolean; participant?: string; participantAlt?: string; remoteJidAlt?: string; addressingMode?: string };
++    const remoteJid = String(k.remoteJid ?? '');
++    const group = isJidGroup(remoteJid);
++    // El chat del pedido tiene que ser el del evento (un 1:1 guardado por lid se acepta con el teléfono del chat).
++    const asked = createJid(data.number);
++    const sameChat = asked === remoteJid || (!group && (remoteJid.endsWith('@lid') || k.remoteJidAlt === asked));
++    if (!remoteJid || !sameChat) throw new BadRequestException('event_not_in_chat');
++    const fromMe = k.fromMe === true;
++    const mePn = jidNormalizedUser(this.client.user?.id ?? this.instance.wuid);
++    const meLid = this.client.user?.lid ? jidNormalizedUser(this.client.user.lid) : '';
++    const forms = (...ids: Array<string | undefined>) => {
++      const all = ids.filter((x): x is string => typeof x === 'string' && x.length > 0).map((x) => jidNormalizedUser(x));
++      return { lid: all.find((x) => x.endsWith('@lid')) ?? '', pn: all.find((x) => x.endsWith('@s.whatsapp.net')) ?? '' };
++    };
++    const creatorForms = fromMe ? { lid: meLid, pn: mePn } : group ? forms(k.participant, k.participantAlt) : forms(remoteJid, k.remoteJidAlt);
++    const lidChat = group ? k.addressingMode === 'lid' || String(k.participant ?? '').endsWith('@lid') || fromMe : remoteJid.endsWith('@lid');
++    const useLid = lidChat && !!meLid && !!creatorForms.lid;
++    const creator = useLid ? creatorForms.lid : creatorForms.pn || creatorForms.lid;
++    const responder = useLid ? meLid : mePn;
++    if (!creator) throw new BadRequestException('event_creator_unknown');
++
++    const plaintext = proto.Message.EventResponseMessage.encode({ response: type, timestampMs: Date.now(), extraGuestCount: 0 }).finish();
++    const encKey = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(32), Buffer.from(`${id}${creator}${responder}Event Response`), 32));
++    const encIv = randomBytes(12);
++    const cipher = createCipheriv('aes-256-gcm', encKey, encIv);
++    cipher.setAAD(Buffer.from(`${id}\u0000${responder}`));
++    const encPayload = Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]);
++
++    const eventKey = { remoteJid, fromMe, id, ...(group && !fromMe && k.participant ? { participant: k.participant } : {}) };
++    const message: proto.IMessage = { encEventResponseMessage: { eventCreationMessageKey: eventKey, encPayload, encIv } };
++    const messageId = generateMessageIDV2(this.client.user?.id);
++    await this.client.relayMessage(remoteJid, message, { messageId, ...(group ? { useCachedGroupMetadata: true } : {}) });
++    return { key: { remoteJid, fromMe: true, id: messageId }, eventMessageId: id, response: name };
++  }
++
+   private async formatStatusMessage(status: StatusMessage) {
+     if (!status.type) {
+       throw new BadRequestException('Type is required');
+@@ -5365,13 +5441,14 @@ export class BaileysStartupService extends ChannelStartupService {
+   // busca el evento en la tabla Message, se prueban los pares creador/quien responde (LID y teléfono, como en los votos)
+   // y el resultado va en `encEventResponseMessage.zsResponse = { response: 'GOING' | 'NOT_GOING' | 'MAYBE',
+   // timestampMs, extraGuestCount }` del MESSAGES_UPSERT. Si no se puede descifrar, el mensaje sale como antes.
+-  private async zsEventResponse(messageRaw: any, received: proto.IWebMessageInfo) {
++  // `batch` (patches/0020): los eventos de la misma tanda del historial, que todavía no están en la tabla.
++  private async zsEventResponse(messageRaw: any, received: proto.IWebMessageInfo, batch?: Map<string, proto.IWebMessageInfo>) {
+     try {
+       const enc = received?.message?.encEventResponseMessage;
+       const out = messageRaw?.message?.encEventResponseMessage;
+       const creationKey = enc?.eventCreationMessageKey;
+       if (!enc?.encPayload || !enc?.encIv || !creationKey?.id || !out) return;
+-      const row = (await this.getMessage(creationKey, true)) as any;
++      const row = (batch?.get(creationKey.id) ?? (await this.getMessage(creationKey, true))) as any;
+       if (!row?.key || !row?.message) return;
+       const raw = this.zsRevive(row.message);
+       if (!raw.eventMessage) return;
+diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
+index 09bad1d..98d657a 100644
+--- a/src/api/routes/sendMessage.router.ts
++++ b/src/api/routes/sendMessage.router.ts
+@@ -7,6 +7,7 @@ import {
+   SendLocationDto,
+   SendMediaDto,
+   SendEventDto,
++  SendEventResponseDto,
+   SendPinDto,
+   SendPollDto,
+   SendPollVoteDto,
+@@ -26,6 +27,7 @@ import {
+   locationMessageSchema,
+   mediaMessageSchema,
+   eventMessageSchema,
++  eventResponseMessageSchema,
+   pinMessageSchema,
+   pollMessageSchema,
+   pollVoteMessageSchema,
+@@ -201,6 +203,17 @@ export class MessageRouter extends RouterBroker {
+ 
+         return res.status(HttpStatus.CREATED).json(response);
+       })
++      // zerosoft: responder a un evento.
++      .post(this.routerPath('sendEventResponse'), ...guards, async (req, res) => {
++        const response = await this.dataValidate<SendEventResponseDto>({
++          request: req,
++          schema: eventResponseMessageSchema,
++          ClassRef: SendEventResponseDto,
++          execute: (instance, data) => sendMessageController.sendEventResponse(instance, data),
++        });
++
++        return res.status(HttpStatus.CREATED).json(response);
++      })
+       .post(this.routerPath('sendList'), ...guards, async (req, res) => {
+         const response = await this.dataValidate<SendListDto>({
+           request: req,
+diff --git a/src/validate/message.schema.ts b/src/validate/message.schema.ts
+index c8f3820..fe14a84 100644
+--- a/src/validate/message.schema.ts
++++ b/src/validate/message.schema.ts
+@@ -409,6 +409,18 @@ export const pollVoteMessageSchema: JSONSchema7 = {
+   required: ['number', 'pollMessageId', 'options'],
+ };
+ 
++// zerosoft: responder a un evento (POST /message/sendEventResponse).
++export const eventResponseMessageSchema: JSONSchema7 = {
++  $id: v4(),
++  type: 'object',
++  properties: {
++    number: { ...numberDefinition },
++    eventMessageId: { type: 'string', minLength: 1, maxLength: 128 },
++    response: { type: 'string', enum: ['GOING', 'NOT_GOING', 'MAYBE'] },
++  },
++  required: ['number', 'eventMessageId', 'response'],
++};
++
+ export const listMessageSchema: JSONSchema7 = {
+   $id: v4(),
+   type: 'object',

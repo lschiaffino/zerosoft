@@ -131,11 +131,15 @@ interface GoogleTokenResponse {
 }
 
 async function tokenRequest(params: Record<string, string>): Promise<GoogleTokenResponse> {
+  // Con tope: refrescar el token pasa en medio de otros pedidos (lo ocupado del calendario, Gmail) y uno
+  // colgado los dejaba esperando sin fin.
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(params),
-  });
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null);
+  if (!res) return { error: 'network_error' };
   return (await res.json().catch(() => ({ error: 'bad_response' }))) as GoogleTokenResponse;
 }
 

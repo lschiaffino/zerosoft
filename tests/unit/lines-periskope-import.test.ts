@@ -100,9 +100,23 @@ describe('importar desde Periskope: escribe', () => {
     const preview = await importPeriskope(user.id, user.id, 'chats', chatsCsv, { dryRun: true });
     expect(preview.applied).toBe(2);
     expect((await listChats(user.id, user.id)).rows.every((c) => c.labels.length === 0)).toBe(true);
+    // La vista previa dice qué cambia en cada fila (etiquetas, propiedades, asignado).
+    expect(preview.changes).toHaveLength(2);
+    const groupChange = preview.changes!.find((c) => c.line === 2)!;
+    expect(groupChange.labels).toEqual(['VIP', 'Nueva']);
+    expect(groupChange.properties).toEqual([{ name: 'Plan', value: 'Pro' }]);
+    expect(groupChange.assignee).not.toBe('');
+    expect(groupChange.chats).toHaveLength(1);
+    expect(preview.changes!.find((c) => c.line === 3)).toMatchObject({ labels: ['Soporte'], properties: [{ name: 'Plan', value: 'Basic' }], assignee: '' });
+    expect(preview.unchanged).toBe(0);
 
     const res = await importPeriskope(user.id, user.id, 'chats', chatsCsv);
     expect(res.applied).toBe(2);
+    expect(res.changes).toHaveLength(2);
+    // Otra vez el mismo archivo: los chats ya tienen todo, nada cambia.
+    const again = await importPeriskope(user.id, user.id, 'chats', chatsCsv, { dryRun: true });
+    expect(again.changes).toEqual([]);
+    expect(again.unchanged).toBe(2);
     expect(res.issues.map((i) => i.reason).sort()).toEqual(['chat_not_found', 'invalid_phone', 'unknown_line']);
     expect(res.ignoredColumns).toEqual(['Otra']);
     const rows = (await listChats(user.id, user.id)).rows;
@@ -117,6 +131,19 @@ describe('importar desde Periskope: escribe', () => {
     expect(contacts.applied).toBe(1);
     expect(contacts.issues.map((i) => i.reason)).toEqual(['invalid_phone']);
     expect((await listChats(user.id, user.id)).rows.find((c) => c.kind === 'dm')!.labels.map((l) => l.name).sort()).toEqual(['Soporte', 'VIP']);
+
+    // Cualquier planilla con teléfonos: encabezados con tilde, asignado y una columna por propiedad.
+    const sheet = `Teléfono,Etiquetas,Asignado,plan,Notas\n+549 0000 000 701,Cliente,${evaEmail},Enterprise,algo\n`;
+    const sheetPreview = await importPeriskope(user.id, user.id, 'contacts', sheet, { dryRun: true });
+    expect(sheetPreview.applied).toBe(1);
+    expect(sheetPreview.ignoredColumns).toEqual(['Notas']);
+    expect(sheetPreview.changes).toEqual([
+      expect.objectContaining({ labels: ['Cliente'], properties: [{ name: 'plan', value: 'Enterprise' }], assignee: expect.any(String) }),
+    ]);
+    await importPeriskope(user.id, user.id, 'contacts', sheet);
+    const dmAfter = (await listChats(user.id, user.id)).rows.find((c) => c.kind === 'dm')!;
+    expect(dmAfter.properties).toMatchObject({ plan: 'Enterprise' });
+    expect(dmAfter.assignedTo).toBe(eva.id);
 
     const missing = await importPeriskope(user.id, user.id, 'chats', 'Foo,Bar\n1,2\n');
     expect(missing.issues[0].reason).toBe('missing_column:chatId');

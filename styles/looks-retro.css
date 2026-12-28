@@ -22,6 +22,8 @@
   --rt-title-off: linear-gradient(90deg, #808080, #b5b5b5);
   --rt-select: #000080;
   --rt-select-fg: #ffffff;
+  /* El color de selección como texto (la hora de un chat sin leer): en claro el mismo azul. */
+  --rt-select-ink: var(--rt-select);
   --rt-desk: #008080;
   --rt-raised: inset -1px -1px var(--rt-dark), inset 1px 1px var(--rt-light), inset -2px -2px var(--rt-shadow), inset 2px 2px var(--rt-hi);
   --rt-pressed: inset -1px -1px var(--rt-light), inset 1px 1px var(--rt-dark), inset -2px -2px var(--rt-hi), inset 2px 2px var(--rt-shadow);
@@ -82,6 +84,7 @@
     --rt-title: linear-gradient(90deg, #003c3c, #008080);
     --rt-title-off: linear-gradient(90deg, #333333, #4d4d4d);
     --rt-select: #008080;
+    --rt-select-ink: #73b9b9; /* el verde azulado como texto: 9:1 sobre el negro, 5,9:1 sobre la fila gris */
     --rt-desk: #001f1f;
     --brand-enamel: #303030;
     --brand-ink: #ffffff;
@@ -115,6 +118,7 @@
   --rt-title: linear-gradient(90deg, #003c3c, #008080);
   --rt-title-off: linear-gradient(90deg, #333333, #4d4d4d);
   --rt-select: #008080;
+  --rt-select-ink: #73b9b9; /* el verde azulado como texto: 9:1 sobre el negro, 5,9:1 sobre la fila gris */
   --rt-desk: #001f1f;
   --brand-enamel: #303030;
   --brand-ink: #ffffff;
@@ -151,6 +155,9 @@
 :root[data-look='retro'] :is(.side-link, .side-stop).active,
 :root[data-look='retro'] :is(.side-link, .side-stop).active:hover { color: var(--rt-select-fg); background: var(--rt-select); }
 :root[data-look='retro'] :is(.side-link, .side-stop).active :is(svg, span) { color: inherit; }
+/* El contador del ítem elegido, invertido sobre la barra de selección: con el texto heredado (blanco) sobre el fondo
+   de tinta, en oscuro quedaba un cuadrado blanco sin número. */
+:root[data-look='retro'] :is(.side-link, .side-stop).active .side-badge { color: var(--rt-select); background: var(--rt-select-fg); }
 :root[data-look='retro'] .ui-page-header { border-bottom: 0; box-shadow: 0 1px var(--rt-shadow), 0 2px var(--rt-light); }
 
 /* ---------- Botones: relieve; apretados, hundidos ---------- */
@@ -264,7 +271,11 @@
   background: var(--rt-select);
   box-shadow: none;
 }
-:root[data-look='retro'] :is([role='menuitem'], [role='option'], .zs-ctx-item, .cmdk-item, .band-menu-item):is(:hover, :focus-visible, .sel, .is-active, [aria-selected='true']) :is(svg, .cmdk-meta, .zs-ctx-icon, .zs-msel-hint) { color: inherit; }
+:root[data-look='retro'] :is([role='menuitem'], [role='option'], .zs-ctx-item, .cmdk-item, .band-menu-item):is(:hover, :focus-visible, .sel, .is-active, [aria-selected='true']) :is(svg, .cmdk-meta, .zs-ctx-icon, .zs-msel-hint, .slash-icon, .slash-desc, .slash-file, .slash-check) { color: inherit; }
+/* Snippets de Inbox (;atajo): el botón de adentro pintaba su gris encima de la selección y el título quedaba blanco
+   sobre gris. Seleccionado, toda la fila en la selección, con el texto, el atajo y el archivo en su color. */
+:root[data-look='retro'] .ib-snippet:is(:hover, .is-active) { color: var(--rt-select-fg); background: var(--rt-select); }
+:root[data-look='retro'] .ib-snippet:is(:hover, .is-active) :is(.ib-snippet-key, .ib-snippet-body, .saved-media-tag) { color: inherit; }
 
 /* La barra de título: el encabezado de cada modal, drawer y ⌘K. */
 :root[data-look='retro'] :is(.ui-modal-head, .ui-drawer-head, .qm-head) {
@@ -275,6 +286,8 @@
   background: var(--rt-title);
   border-bottom: 0;
 }
+/* Sin el min-height de 56px, un cuerpo largo (los ajustes del team de Track) achicaba la barra y tapaba el título. */
+:root[data-look='retro'] dialog.ui-drawer > .ui-drawer-head { flex-shrink: 0; }
 :root[data-look='retro'] :is(.ui-modal-title, .ui-drawer-title) { font-family: var(--font-ui); font-size: 0.875rem; font-weight: 700; letter-spacing: 0; color: inherit; }
 /* Botones chicos de barra de título solo con mouse; con el dedo quedan de 40px. */
 @media (pointer: fine) and (min-width: 721px) {
@@ -323,3 +336,11 @@
 
 /* En la barra de título todo el texto va en blanco; los botones conservan su relieve. */
 :root[data-look='retro'] :is(.ui-modal-head, .ui-drawer-head, .qm-head) :is(a, span, h2, h3, p, div):not(.btn):not(.btn *) { color: inherit; }
+
+/*
+ * Courier New a 12px es de trazo muy fino: los atajos ([j] [k], con la opacidad de .kbd) se perdían sobre el
+ * verde azulado del chat de Lines e Inbox, y los identificadores de Track (ENG-4) sobre el gris. En negrita y
+ * sin transparencia se leen, como el monoespaciado de Windows 98.
+ */
+:root[data-look='retro'] .kbd { opacity: 1; font-weight: 700; }
+:root[data-look='retro'] .track-identifier { font-weight: 700; }

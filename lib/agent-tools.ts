@@ -36,6 +36,7 @@ import { extractDocsText, listCannedResponses } from './chat-data';
 import { safeFetch, UnsafeUrlError } from './safe-fetch';
 import { allSecretVariants, redactDeep, redactText } from './agents-secrets';
 import type { DocsPageWriteInput, DocsRowWriteInput } from './agent-docs-tools';
+import { hasEmailSql } from './crm-contact-email';
 
 export interface AgentRunContext {
   agent: AgentDto;
@@ -356,9 +357,9 @@ function hostAllowed(host: string, domains: string[]): boolean {
 async function findContact(workspaceId: string, email: string) {
   return (await getDb()
     .prepare(
-      'SELECT id, first_name, last_name, email, lifecycle_stage, company_id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?)) ORDER BY created_at ASC, id ASC LIMIT 1',
+      `SELECT id, first_name, last_name, email, lifecycle_stage, company_id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')} ORDER BY created_at ASC, id ASC LIMIT 1`,
     )
-    .get(workspaceId, email.trim())) as
+    .get(workspaceId, email.trim(), email.trim())) as
     | { id: string; first_name: string; last_name: string; email: string; lifecycle_stage: string; company_id: string | null }
     | undefined;
 }
@@ -531,7 +532,7 @@ export async function buildAgentTools(ctx: AgentRunContext): Promise<BuiltAgentT
           blockId: z.string().trim().max(100).describe('Database block id from docs_read_pages'),
           rowId: z.string().trim().max(100).optional(),
           title: z.string().trim().max(2000).optional(),
-          properties: z.record(z.string().max(5000)).optional(),
+          properties: z.record(z.string(), z.string().max(5000)).optional(),
           markdown: z.string().max(20_000).optional(),
         }),
         execute: logged(ctx, 'docs_write_row', async (input: DocsRowWriteInput) => {

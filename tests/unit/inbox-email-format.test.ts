@@ -72,7 +72,7 @@ describe('el formato del correo', () => {
 
   it('la firma va al final después de "-- "; sin formato ni firma sale solo texto, como antes', () => {
     expect(withSignature('Hola', 'Ana\nVentas')).toBe('Hola\n\n-- \nAna\nVentas');
-    expect(emailParts('Hola, ¿cómo va?')).toEqual({ text: 'Hola, ¿cómo va?' });
+    expect(emailParts('Hola, ¿cómo va?')).toEqual({ text: 'Hola, ¿cómo va?', images: [] });
     const parts = emailParts('Hola **Bea**', '*Ana*');
     expect(parts.text).toBe('Hola Bea\n\n-- \nAna');
     expect(parts.html).toContain('<strong>Bea</strong>');

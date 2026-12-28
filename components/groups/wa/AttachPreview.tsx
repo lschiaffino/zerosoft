@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { filesFrom, type TrayItem } from './attachments';
+import { pastedFiles, type TrayItem } from './attachments';
 import { extensionOf, fileSize, posterFrame } from './format';
 import { ClockIcon, Close, DocIcon, Plus, SendIcon, Smiley } from './icons';
 import ImageEditor from './ImageEditor';
+import { enterSends } from './keyboard';
 import EmojiPicker from './EmojiPicker';
 import MentionTextarea from './MentionTextarea';
 import Avatar from './Avatar';
@@ -368,7 +369,7 @@ export default function AttachPreview({
       }}
       onPaste={(e) => {
         // Solo con archivos o imágenes en el portapapeles: pegar texto en el comentario sigue pegando texto.
-        const files = onFiles ? filesFrom(e.clipboardData) : [];
+        const files = onFiles ? pastedFiles(e.clipboardData) : [];
         if (!files.length) return;
         e.preventDefault();
         e.stopPropagation();
@@ -416,7 +417,7 @@ export default function AttachPreview({
         ) : it.preview && it.type.startsWith('video/') ? (
           <video src={it.preview} controls playsInline />
         ) : (
-          <div className="wa-attach-doc">
+          <div className="wa-attach-doc" data-testid="attach-doc">
             {it.type === 'application/pdf' && it.size <= PDF_THUMB_MAX_BYTES ? <TrayPdf key={it.key} file={it.file} /> : null}
             <DocIcon size={72} />
             <strong>{it.name}</strong>
@@ -559,7 +560,7 @@ export default function AttachPreview({
                 void send('later');
                 return;
               }
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey && enterSends(e)) {
                 e.preventDefault();
                 e.stopPropagation();
                 void send();

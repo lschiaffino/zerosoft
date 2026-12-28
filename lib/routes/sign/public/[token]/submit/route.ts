@@ -11,7 +11,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('sign'),
     consent: z.boolean(),
-    values: z.record(z.union([z.string().max(500), z.boolean()])),
+    values: z.record(z.string(), z.union([z.string().max(500), z.boolean()])),
     signature: z.string().max(300_000).nullable().optional(),
     signatureKind: z.enum(['typed', 'drawn', 'upload']).nullable().optional(),
     initials: z.string().max(300_000).nullable().optional(),

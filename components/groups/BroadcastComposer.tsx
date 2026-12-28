@@ -9,6 +9,9 @@ import { chatVariables, renderVariables } from '@/lib/groups-rules';
 import { ChatPlate, LabelTag, NumberOptions, api, defaultNumberId, useErrorText } from './ui';
 import { DEFAULT_RULE, PollFields, RecurrenceFields, browserTimezone, checkRule, endsIso } from './RecurringParts';
 import type { RecurrenceRule } from '@/lib/groups-recurrence';
+import PhoneCheckDialog from './PhoneCheckDialog';
+import { warmupOverLimit } from '@/lib/groups-warmup';
+import { useMounted } from '@/components/ui/useMounted';
 
 /**
  * Nuevo envío masivo: número de salida, destinatarios (grupos y chats, con
@@ -17,7 +20,7 @@ import type { RecurrenceRule } from '@/lib/groups-recurrence';
  */
 export default function BroadcastComposer({
   numbers,
-  chats,
+  chats: initialChats,
   labels,
   properties,
   preselected,
@@ -34,6 +37,10 @@ export default function BroadcastComposer({
   const locale = useLocale();
   const errText = useErrorText();
   const router = useRouter();
+  // Los chats de la página más los que se suman con "Agregar por número".
+  const [chats, setChats] = useState(initialChats);
+  const [checkOpen, setCheckOpen] = useState(false);
+  const [notice, setNotice] = useState('');
   const firstNumber = defaultNumberId(numbers, chats.find((c) => preselected.includes(c.id))?.numberId);
   const [numberId, setNumberId] = useState(firstNumber);
   const [name, setName] = useState('');
@@ -99,6 +106,10 @@ export default function BroadcastComposer({
 
   const number = numbers.find((n) => n.id === numberId);
   const pollsOk = number?.caps.polls ?? false;
+  // Línea recién vinculada que manda más de lo sugerido por día para su edad: aviso, sin frenar el envío.
+  // Depende del reloj: se calcula después de montar.
+  const mounted = useMounted();
+  const warmup = mounted ? warmupOverLimit(number, chosen.length) : null;
   // "@all" (o "@todos"): menciona a todos en cada grupo del envío (en un chat 1:1 la palabra no sale). Solo si la
   // línea lo puede mandar y hay algún grupo elegido.
   const allWord = mentionAllWord(locale);
@@ -143,7 +154,17 @@ export default function BroadcastComposer({
     router.push(`/app/lines/broadcasts/${res.data.id}`);
   }
 
+  function addChecked(added: ChatDto[], failed: number) {
+    setChats((prev) => {
+      const known = new Set(prev.map((c) => c.id));
+      return [...added.filter((c) => !known.has(c.id)), ...prev];
+    });
+    setSelected((prev) => new Set([...prev, ...added.map((c) => c.id)]));
+    setNotice(failed > 0 ? t('broadcasts.phoneCheck.failed', { n: failed }) : '');
+  }
+
   return (
+    <>
     <form
       className="gr-composer-page"
       onSubmit={(e) => {
@@ -265,6 +286,11 @@ export default function BroadcastComposer({
             <input className="input gr-narrow" type="number" min={1} max={60} value={perMinute} onChange={(e) => setPerMinute(Math.min(60, Math.max(1, Number(e.target.value) || 1)))} />
             <span className="ui-help">{t('broadcasts.perMinuteHelp', { minutes })}</span>
           </label>
+          {warmup && (
+            <p className="gr-banner is-warn" role="status" data-testid="broadcast-warmup-warning">
+              {t('broadcasts.warmup', { days: warmup.ageDays, n: warmup.perDay, count: chosen.length })}
+            </p>
+          )}
           <div className="gr-preview">
             <p className="label">{t('broadcasts.preview', { name: sample?.name ?? '' })}</p>
             <p className="gr-bubble gr-pre">{pollPayload ? `📊 ${pollPayload.question}\n${pollPayload.options.map((o) => `○ ${o}`).join('\n')}` : preview || t('broadcasts.previewEmpty')}</p>
@@ -301,6 +327,14 @@ export default function BroadcastComposer({
             {t('list.clear')}
           </button>
         </div>
+        <button type="button" className="btn btn-secondary btn-sm gr-phone-check-open" onClick={() => setCheckOpen(true)} data-testid="phone-check-open">
+          {t('broadcasts.phoneCheck.open')}
+        </button>
+        {notice && (
+          <p className="ui-help" role="status">
+            {notice}
+          </p>
+        )}
         <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('list.search')} aria-label={t('list.search')} />
         <div className="gr-inline-form">
           <select className="select" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t('inbox.kind')}>
@@ -349,5 +383,7 @@ export default function BroadcastComposer({
         )}
       </aside>
     </form>
+    <PhoneCheckDialog open={checkOpen} numberId={numberId} onClose={() => setCheckOpen(false)} onAdd={addChecked} />
+    </>
   );
 }

@@ -7,7 +7,7 @@ import { resolveRange } from './compute';
 import { personJoins, PERSON_KEY } from './sql-build';
 import { computeVitals, webFiltersSql, type VitalRow } from './web-core';
 import type { ProjectRow } from './projects';
-import type { VitalsResult, WebFilter } from './more-types';
+import { WEB_FILTER_KEYS, type VitalsResult, type WebFilter } from './more-types';
 import { projectTz } from './tz';
 
 export const VITALS_ROW_CAP = 20_000;
@@ -37,9 +37,9 @@ export async function webVitals(project: ProjectRow, query: { from?: string; fil
 
 /** Filtros desde la URL de la API: ?f=path:/x&f=device:Mobile. */
 export function parseWebFilters(values: readonly string[]): WebFilter[] {
-  const keys = new Set(['path', 'host', 'device', 'country', 'channel', 'referrer', 'utm', 'browser', 'os']);
+  const keys = new Set<string>(WEB_FILTER_KEYS);
   const out: WebFilter[] = [];
-  for (const raw of values.slice(0, 9)) {
+  for (const raw of values.slice(0, WEB_FILTER_KEYS.length)) {
     const at = raw.indexOf(':');
     if (at <= 0) continue;
     const key = raw.slice(0, at);

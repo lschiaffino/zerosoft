@@ -352,6 +352,8 @@
     "steps": "Steps",
     "data": "Extracted data",
     "noData": "Nothing extracted.",
+    "noSteps": "The run stopped before the first step.",
+    "noStepsYet": "No step has run yet.",
     "asJson": "JSON",
     "asTable": "Table",
     "screenshots": "Screenshots",

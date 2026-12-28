@@ -81,7 +81,10 @@
     "inbox": "Inbox",
     "calls": "Calls",
     "fleet": "Fleet",
-    "time": "Time"
+    "time": "Time",
+    "crew": "Crew",
+    "relay": "Relay",
+    "browser": "Browser"
   },
   "empty": "No ideas yet. Suggest the first one.",
   "emptySearch": "Nothing matches. Try other words or suggest the idea.",
@@ -162,7 +165,10 @@
       "news": "What's new",
       "calls": "Calls",
       "fleet": "Fleet",
-      "time": "Time"
+      "time": "Time",
+      "crew": "Crew",
+      "relay": "Relay",
+      "browser": "Browser"
     },
     "unread": "{count, plural, one {# unread update} other {# unread updates}}",
     "searchPlaceholder": "Search ideas to vote",

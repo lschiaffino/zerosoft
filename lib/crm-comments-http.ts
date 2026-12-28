@@ -14,6 +14,7 @@ import { canUseThread, CommentError } from './crm-activity-comments';
 import { COMMENT_MAX } from './crm-note-format';
 import { crmError, notFound, unauthorized } from './crm-http';
 import { mentionablePeople, mentionsNotNotified, notifyMentionsDetailed } from './crm-mention-notify';
+import { notifyFollowers } from './crm-follows';
 
 /** Cuerpo de un comentario: markdown (se sanea al guardar). Un poco de holgura sobre el tope por las marcas que se van. */
 export const commentBodySchema = z.object({ body: z.string().min(1).max(COMMENT_MAX * 2) });
@@ -43,7 +44,9 @@ export function commentErrorResponse(err: unknown): NextResponse {
 /**
  * Avisa a los mencionados en el comentario que pueden ver la actividad
  * (`before`: el texto anterior, al editar). Devuelve lo que se suma a la
- * respuesta: quiénes no la ven y no recibieron nada.
+ * respuesta: quiénes no la ven y no recibieron nada. Con `commentId` (un
+ * comentario nuevo) avisa también a quienes siguen los registros de la
+ * actividad, salvo a los que ya recibieron el aviso de la mención.
  */
 export async function notifyCommentMentions(
   user: SessionUser,
@@ -51,6 +54,7 @@ export async function notifyCommentMentions(
   body: string,
   locale: string,
   before?: string,
+  commentId?: string,
 ): Promise<{ mentions_not_notified?: Array<{ id: string; name: string }> }> {
   const activity = (await getDb()
     .prepare('SELECT * FROM crm_activities WHERE id = ? AND user_id = ?')
@@ -65,6 +69,15 @@ export async function notifyCommentMentions(
     comment: body,
     before,
     locale,
-  }).catch(() => ({ notified: [], withoutAccess: [] as string[] }));
+  }).catch(() => ({ notified: [] as string[], withoutAccess: [] as string[] }));
+  if (commentId) {
+    await notifyFollowers({
+      workspaceId: user.id,
+      actor: user.actingUser ?? user,
+      event: { kind: 'comment', activity, commentId },
+      exclude: res.notified,
+      locale,
+    }).catch(() => null);
+  }
   return mentionsNotNotified(res.withoutAccess, people);
 }

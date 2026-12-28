@@ -36,6 +36,12 @@
  *   chat lo devuelve como historial (fakeHistoryRequests() lista los pedidos).
  *   `fake_dropped` hace lo mismo sin aviso (un mensaje que se perdió con la
  *   línea caída): solo lo trae un pedido de historial anclado después de él.
+ * - Teléfono de la cuenta: todas las líneas falsas son el 15550000001
+ *   (FAKE_SELF_PHONE), salvo que un evento `{ type: 'fake_phone', phone }` en
+ *   el webhook le dé otro (como vincular otro teléfono). Con eso las pruebas de
+ *   "el mismo número en dos workspaces" (lib/groups-line-twins.ts) no chocan con
+ *   las demás líneas falsas. fakeHandOver(de, a) pasa la sesión de una línea a
+ *   otra (como cuando otra línea toma la instancia del gateway).
  * - Privacidad: `{ type: 'fake_privacy', readreceipts: 'all' | 'none' }` en el
  *   webhook cambia las "Confirmaciones de lectura" de la cuenta (como si se
  *   cambiaran en el teléfono). Las devuelve privacySettings. Marcar leído hace
@@ -51,6 +57,7 @@ import { randomUUID } from 'crypto';
 import { deflateSync } from 'zlib';
 import { FAKE_ANIMATED_STICKER_WEBP, FAKE_STICKER_WEBP } from './wa-sticker-fixtures';
 import { FAKE_GIF_MP4 } from './wa-gif-fixtures';
+import { fakeLottieWas } from './wa-lottie-fixtures';
 import { evolutionForward } from './wa-forward';
 import { waMentionPayload } from './wa-mention-jids';
 import { FAKE_VIDEO_WEBM } from './wa-video-fixtures';
@@ -69,6 +76,7 @@ import {
   type Participant,
 } from './groups-provider';
 import type { GatewayReceipt } from './wa-receipts';
+import type { WaEventInfo } from './wa-event';
 
 export function fakeProviderAllowed(): boolean {
   if (process.env.GROUPS_FAKE !== '1') return false;
@@ -90,14 +98,17 @@ interface FakeGroup extends GroupInfo {
 export interface FakeSent {
   chatId: string;
   text: string;
-  kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'vote' | 'contact' | 'read' | 'block' | 'archive';
+  kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'vote' | 'rsvp' | 'contact' | 'event' | 'event_edit' | 'read' | 'block' | 'archive';
   at: number;
   /** Media: el tipo de mensaje de WhatsApp, el mimetype y si fue en base64 (tests). */
-  media?: { kind: string; mimetype: string; base64: boolean; gifPlayback?: boolean };
+  media?: { kind: string; mimetype: string; base64: boolean; gifPlayback?: boolean; filename?: string };
   /** Teléfonos mencionados (textos en grupos), como los pidió la app. */
   mentions?: string[];
   /** Voto en una encuesta: el id de la encuesta y las opciones, como los recibiría WAHA (sendPollVote). */
   vote?: { pollId: string; options: string[] };
+  /** Respuesta a un evento: el id del evento y la respuesta, como la recibiría Evolution con el parche 0020. */
+  rsvp?: { eventId: string; response: string };
+  eventEdit?: { eventId: string; event: WaEventInfo };
   /** Reenvío: la marca que pidió la app (score y, si va, el original), como la recibe el gateway (tests). */
   forward?: { score: number; key?: { id: string; remoteJid: string; fromMe: boolean } };
   /**
@@ -115,6 +126,8 @@ export interface FakeSent {
 
 interface FakeState {
   connectedAt: number | null;
+  /** Teléfono de la cuenta (sin valor: FAKE_SELF_PHONE). */
+  phone?: string;
   groups: Map<string, FakeGroup>;
   sent: FakeSent[];
   /** Asuntos de grupos que llegaron por webhook (para chatInfo). */
@@ -229,6 +242,20 @@ function seedGroups(): Map<string, FakeGroup> {
   add('120363000000000001@g.us', 'Acme support', ['15550000001', '15550001001', '15550001002']);
   add('120363000000000002@g.us', 'Globex onboarding', ['15550000001', '15550002001']);
   return g;
+}
+
+/** El teléfono que tienen todas las líneas falsas mientras una prueba no les da otro (`fake_phone`). */
+export const FAKE_SELF_PHONE = '15550000001';
+
+/** La sesión de `fromId` pasa a `toId` (la de `toId`, si había, se descarta). */
+export function fakeHandOver(fromId: string, toId: string): void {
+  const s = store.get(fromId);
+  if (!s) {
+    store.delete(toId);
+    return;
+  }
+  store.set(toId, s);
+  store.delete(fromId);
 }
 
 function stateFor(numberId: string): FakeState {
@@ -432,9 +459,14 @@ function fakeMedia(id: string): { data: Buffer; mimetype: string; filename: stri
   const kind = id.replace(/^fail\d-/, '');
   if (kind.startsWith('gif-')) return { data: FAKE_GIF_MP4, mimetype: 'video/mp4', filename: '' };
   if (kind.startsWith('mov-')) return { data: FAKE_VIDEO_WEBM, mimetype: 'video/webm', filename: '' };
+  // "lot-": un sticker Lottie como los de WhatsApp (un ZIP con la animación en JSON).
+  if (kind.startsWith('lot-')) return { data: fakeLottieWas(), mimetype: 'application/was', filename: '' };
   if (kind.startsWith('astk-')) return { data: FAKE_ANIMATED_STICKER_WEBP, mimetype: 'image/webp', filename: '' };
   if (kind.startsWith('stk-')) return { data: FAKE_STICKER_WEBP, mimetype: 'image/webp', filename: '' };
   if (kind.startsWith('aud-')) return { data: fakeWav(), mimetype: 'audio/wav', filename: 'audio.wav' };
+  // "gs-": un documento de un tipo que no está en la lista de subidas (un script de Apps Script), con el tipo que un
+  // navegador ejecutaría: se guarda igual y solo se baja.
+  if (kind.startsWith('gs-')) return { data: Buffer.from('function main() {\n  return 1;\n}\n'), mimetype: 'application/javascript', filename: 'script.gs' };
   if (kind.startsWith('doc-') || kind.startsWith('vid-')) return { data: Buffer.from('%PDF-1.4\n% archivo de prueba\n'), mimetype: 'application/pdf', filename: 'documento.pdf' };
   return { data: fakePng(480, 320, id.length % 5), mimetype: 'image/png', filename: 'foto.png' };
 }
@@ -575,7 +607,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
 
   async function state(): Promise<ConnectState> {
     if (s.connectedAt === null) return { status: 'disconnected' };
-    return connected() ? { status: 'connected', phone: '15550000001' } : { status: 'qr', qr: QR_SVG };
+    return connected() ? { status: 'connected', phone: s.phone ?? FAKE_SELF_PHONE } : { status: 'qr', qr: QR_SVG };
   }
 
   return {
@@ -631,6 +663,17 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       return state();
     },
     state,
+    /**
+     * Código para vincular desde el teléfono: 8 letras que salen del número (siempre el mismo para el mismo número).
+     * Pedirlo vuelve a esperar al teléfono, que "lo escribe" en un momento (como el QR).
+     */
+    async pairingCode(phone) {
+      const digits = phoneDigits(phone);
+      if (digits.length < 8 || digits.length > 15) throw new ProviderError('invalid_phone');
+      if (s.connectedAt === null) throw new ProviderError('not_connected');
+      s.connectedAt = Date.now();
+      return digits.slice(-8).padStart(8, '0').replace(/\d/g, (d) => 'ABCDEFGHJK'[Number(d)]);
+    },
     async disconnect() {
       s.connectedAt = null;
     },
@@ -652,7 +695,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       return r;
     },
     sendMedia: async (chatId, media) => {
-      const r = send(chatId, media.caption ?? media.filename, 'media', { kind: media.kind ?? '', mimetype: media.mimetype, base64: Boolean(media.base64), ...(media.gifPlayback ? { gifPlayback: true } : {}) });
+      const r = send(chatId, media.caption ?? media.filename, 'media', { kind: media.kind ?? '', mimetype: media.mimetype, base64: Boolean(media.base64), filename: media.filename, ...(media.gifPlayback ? { gifPlayback: true } : {}) });
       if (media.forward) s.sent[s.sent.length - 1].forward = evolutionForward(media.forward).forward;
       if (media.caption && media.mentionAll && chatId.endsWith('@g.us') && media.kind !== 'sticker' && media.kind !== 'voice' && media.kind !== 'audio') {
         const wire = fakeMentionAll(chatId, media.caption, media.mentions ?? []);
@@ -687,6 +730,32 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       if (pollId.startsWith('novote')) throw new ProviderError('unsupported', 501);
       send(chatId, options.join(' | '), 'vote');
       s.sent[s.sent.length - 1].vote = { pollId, options: [...options] };
+    },
+    // Un nombre que empieza con "noevent" falla como un Evolution sin el parche 0015 (404).
+    sendEvent: async (chatId, ev) => {
+      requireConnected();
+      if (ev.name.startsWith('noevent')) throw new ProviderError('unsupported', 404);
+      return send(chatId, [ev.name, ev.start, ev.end ?? '', ev.location?.name ?? ''].join(' | '), 'event');
+    },
+    // Como Evolution con el parche 0020: sale y no vuelve eco ({ confirmed }). Un id de evento que empieza con "norsvp"
+    // falla como un Evolution sin el parche (404); uno que empieza con "goneevent", como un evento que el servidor no
+    // tiene (llegó antes de vincular la línea: 400).
+    sendEventResponse: async (chatId, eventId, response) => {
+      requireConnected();
+      if (eventId.startsWith('norsvp')) throw new ProviderError('unsupported', 404);
+      if (eventId.startsWith('goneevent')) throw new ProviderError('not_found', 400);
+      send(chatId, response, 'rsvp');
+      s.sent[s.sent.length - 1].rsvp = { eventId, response };
+      return { confirmed: true as const };
+    },
+    // Como Evolution con el parche 0022: sale y no vuelve eco. Un id que empieza con "noedit" falla como un Evolution
+    // sin el parche (404); uno que empieza con "goneevent", como un evento que el servidor no tiene (400).
+    editEvent: async (chatId, eventId, ev) => {
+      requireConnected();
+      if (eventId.startsWith('noedit')) throw new ProviderError('unsupported', 404);
+      if (eventId.startsWith('goneevent')) throw new ProviderError('not_found', 400);
+      send(chatId, ev.canceled ? 'canceled' : [ev.name, ev.start, ev.end ?? '', ev.location?.name ?? ''].join(' | '), 'event_edit');
+      s.sent[s.sent.length - 1].eventEdit = { eventId, event: { ...ev } };
     },
     sendContact: async (chatId, contacts) => send(chatId, contacts.map((c) => `${c.name} +${c.phone}`).join(' | '), 'contact'),
     markRead: async (chatId, ids) => {
@@ -800,6 +869,9 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
     async updateGroup(groupId, patch) {
       requireConnected();
       const g = group(groupId);
+      // Como WhatsApp: con "Editar la info del grupo: solo admins", una línea que es miembro no cambia el nombre.
+      const member = g.participants.find((p) => p.phone === '15550000001')?.role === 'member';
+      if (member && g.locked) throw new ProviderError('not_group_admin', 403);
       if (patch.name !== undefined) g.name = patch.name;
       if (patch.description !== undefined) g.description = patch.description;
     },
@@ -810,6 +882,8 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       send(chatId, providerMessageId, 'delete');
     },
     async pinMessage(chatId, providerMessageId, pin) {
+      // Un id que empieza con "nopin" falla como un Evolution sin el parche 0016 (404): queda fijado solo en zerosoft.
+      if (providerMessageId.startsWith('nopin')) throw new ProviderError('unsupported', 404);
       send(chatId, providerMessageId, pin ? 'pin' : 'unpin');
     },
     forwardMessage: async (toChatId, _fromChatId, providerMessageId) => send(toChatId, providerMessageId, 'forward'),
@@ -885,6 +959,11 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
         const ev = (e ?? {}) as { type?: unknown; readreceipts?: unknown };
         if (ev.type === 'fake_privacy' && (ev.readreceipts === 'all' || ev.readreceipts === 'none')) s.readReceipts = ev.readreceipts;
       }
+      // Otro teléfono para la cuenta (el próximo estado lo informa).
+      for (const e of events) {
+        const ev = (e ?? {}) as { type?: unknown; phone?: unknown };
+        if (ev.type === 'fake_phone' && typeof ev.phone === 'string' && /^\d{6,15}$/.test(ev.phone)) s.phone = ev.phone;
+      }
       // Las confirmaciones por persona que el gateway guardó (parche 0014): no pasan por la app, se piden.
       for (const e of events) {
         const ev = (e ?? {}) as { type?: unknown; providerMessageId?: unknown; receipts?: unknown; on?: unknown };
@@ -930,7 +1009,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
           withhold(s, (e as { message?: unknown }).message);
           return [];
         }
-        return ['message', 'reaction', 'status', 'participants', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'contact', 'presence', 'archive', 'missing'].includes(String(t)) ? [e as InboundEvent] : [];
+        return ['message', 'reaction', 'status', 'participants', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'event_response', 'event_edit', 'contact', 'presence', 'archive', 'read', 'missing', 'pin'].includes(String(t)) ? [e as InboundEvent] : [];
       });
       // El asunto que llegó con el mensaje es el que devuelve chatInfo (como el servidor real).
       for (const e of out) {

@@ -1,15 +1,19 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { CMDK_CLOSED_EVENT, OPEN_SEARCH_EVENT, openCommandMenu, setCommandContext, type CommandAction, type OpenCommandDetail } from '@/lib/cmdk-context';
+import { CMDK_CLOSED_EVENT, OPEN_SEARCH_EVENT, openCommandMenu, setCommandContext, type CommandAction, type CommandContext, type OpenCommandDetail } from '@/lib/cmdk-context';
 import type { TrackIssueWithStatus } from '@/lib/track-data';
 import { branchNameFor } from '@/lib/track-branch';
 import { estimateOptions } from '@/lib/track-estimates';
 import { addDays, type IssuePatch, type IssuePriority } from '@/lib/track-tasks';
 import { glyphColor, safeHexColor } from '@/lib/track-color';
+import { addLabelInGroup, labelGroupIds, labelPath } from '@/lib/track-label-groups';
 import { pushNotice } from './trackUndo';
+import { branchCopied } from './trackPrefs';
 import { activeRowElement } from './kbCursor';
+import { TRACK_DRAFTS_CHANGED } from './trackEvents';
 import { fetchAllTrackTeams } from './fetchAllTeams';
+import { prefetchFlowAccess, runFlowAction } from './trackFlows';
 
 /**
  * Track — acciones sobre issues para la paleta ⌘K y los atajos de una tecla
@@ -25,7 +29,8 @@ import { fetchAllTrackTeams } from './fetchAllTeams';
 export interface CommandData {
   statuses: Array<{ id: string; name: string; color: string; category: string; position: number; project_id?: string }>;
   members: Array<{ id: string; name: string | null; email: string }>;
-  labels: Array<{ id: string; name: string; color: string; project_id?: string | null }>;
+  /** parent_id: grupo ("Type › Bug"); multi_select: el grupo admite varios. */
+  labels: Array<{ id: string; name: string; color: string; project_id?: string | null; parent_id?: string | null; multi_select?: number }>;
   cycles: Array<{ id: string; name: string; start_at?: string; end_at?: string }>;
   milestones: Array<{ id: string; name: string }>;
   /** Releases (lib/track-releases): solo los del team de los issues aparecen en "Add to release…". */
@@ -44,12 +49,16 @@ export interface CommandHandlers {
   /** Archivar (⌘K › Archive), como en Linear. */
   archive?: (targets: TrackIssueWithStatus[]) => void;
   createSubIssue?: (parent: TrackIssueWithStatus) => void;
+  /** "Make a copy…" (Linear): abre el composer con lo del issue (issueCopy.ts). */
+  makeCopy?: (issue: TrackIssueWithStatus) => void;
   /** Renombrar en el lugar (R), como Linear. */
   rename?: (issue: TrackIssueWithStatus) => void;
   remove?: (targets: TrackIssueWithStatus[]) => void;
   open?: (issue: TrackIssueWithStatus) => void;
   /** "Mark as duplicate": relación duplicates con el canónico y estado cancelado. */
   markDuplicate?: (issue: TrackIssueWithStatus, canonical: TrackIssueWithStatus) => void;
+  /** "Convert to project" (Linear): el issue pasa a ser un project con sus sub-issues adentro. */
+  convertToProject?: (issue: TrackIssueWithStatus) => void;
   /** Suscripción a los avisos del issue abierto. */
   subscription?: { subscribed: () => boolean; toggle: () => void };
 }
@@ -135,20 +144,33 @@ let labelCache: CommandData['labels'] | null = null;
 export function rememberLabels(rows: CommandData['labels'] | null): void {
   labelCache = rows;
 }
-function currentLabels(data: CommandData, teamId: string | null): CommandData['labels'] {
+function allLabels(data: CommandData): CommandData['labels'] {
   const byId = new Map(data.labels.map((l) => [l.id, l]));
-  for (const l of labelCache ?? []) byId.set(l.id, l);
+  for (const l of labelCache ?? []) byId.set(l.id, { ...byId.get(l.id), ...l });
+  return [...byId.values()];
+}
+function currentLabels(data: CommandData, teamId: string | null): CommandData['labels'] {
+  const all = allLabels(data);
+  // Los grupos no se aplican: ordenan ("Type › Bug").
+  const groups = labelGroupIds(all);
   // Solo los del workspace y los del team del issue (como Linear).
-  return [...byId.values()]
-    .filter((l) => !l.project_id || (teamId !== null && l.project_id === teamId))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  return all
+    .filter((l) => !groups.has(l.id) && (!l.project_id || (teamId !== null && l.project_id === teamId)))
+    .sort((a, b) => labelPath(a, all).localeCompare(labelPath(b, all)));
 }
 
 async function fetchLabels(): Promise<void> {
   const res = await fetch('/api/track/labels').catch(() => null);
   if (!res?.ok) return;
   const rows = ((await res.json()) as { rows: CommandData['labels'] }).rows;
-  labelCache = rows.map((r) => ({ id: r.id, name: r.name, color: r.color, project_id: r.project_id ?? null }));
+  labelCache = rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    color: r.color,
+    project_id: r.project_id ?? null,
+    parent_id: r.parent_id ?? null,
+    multi_select: r.multi_select ?? 0,
+  }));
 }
 
 /** Crea un label del workspace (o lo encuentra si ya existe con ese nombre). */
@@ -362,16 +384,19 @@ export function buildIssueActions(
   // abrir y con "Crear label" al tipear uno que no existe.
   const labelOption = (l: CommandData['labels'][number]): CommandAction => {
     const all = targets.every((i) => parseLabelIds(i.labels).includes(l.id));
+    const known = allLabels(data);
     return {
       id: `label:${l.id}`,
-      label: l.name,
+      label: labelPath(l, known),
+      name: l.name,
       icon: { kind: 'swatch', color: safeHexColor(l.color, '#767676') },
       checked: all,
       keepOpen: true,
       run: () =>
         apply((issue) => {
           const cur = parseLabelList(issue.labels).filter((x) => x.id !== l.id);
-          return { labels: all ? cur : [...cur, { id: l.id, name: l.name, color: l.color }] };
+          // En un grupo de una opción reemplaza al hermano (como Linear).
+          return { labels: all ? cur : addLabelInGroup(cur, { id: l.id, name: l.name, color: l.color }, known) };
         }),
     };
   };
@@ -722,6 +747,16 @@ export function buildIssueActions(
       run: () => create(one),
     });
   }
+  if (one && handlers.makeCopy) {
+    const makeCopy = handlers.makeCopy;
+    actions.push({
+      id: 'make-copy',
+      label: t('makeCopy'),
+      keywords: 'copy duplicate clone copia copiar duplicar clonar cópia',
+      icon: { kind: 'glyph', name: 'copy' },
+      run: () => makeCopy(one),
+    });
+  }
   if (one && handlers.markDuplicate) {
     const mark = handlers.markDuplicate;
     actions.push({
@@ -741,6 +776,16 @@ export function buildIssueActions(
         })),
     });
   }
+  if (one && handlers.convertToProject && !one.archived_at) {
+    const convert = handlers.convertToProject;
+    actions.push({
+      id: 'convert-project',
+      label: t('convertToProject'),
+      keywords: 'convert project convertir proyecto converter projeto',
+      icon: { kind: 'glyph', name: 'project' },
+      run: () => convert(one),
+    });
+  }
   if (one && handlers.subscription) {
     const sub = handlers.subscription;
     const on = sub.subscribed();
@@ -754,11 +799,33 @@ export function buildIssueActions(
     });
   }
 
+  const copy = (text: string, what: string) => {
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    pushNotice(t('copied', { what }));
+  };
+  // Varios seleccionados: ⌘. copia sus IDs (para un standup o un PR) y ⌘⇧, un link por línea, en el orden de la lista.
+  if (targets.length > 1) {
+    const count = targets.length;
+    actions.push(
+      {
+        id: 'copy-id',
+        label: t('copyIds', { count }),
+        meta: '⌘.',
+        keywords: 'copy copiar id identifier ids',
+        icon: { kind: 'glyph', name: 'copy' },
+        run: () => copy(targets.map((i) => i.identifier).join(', '), t('idsCount', { count })),
+      },
+      {
+        id: 'copy-link',
+        label: t('copyLinks', { count }),
+        meta: '⌘⇧,',
+        keywords: 'copy copiar link url links',
+        icon: { kind: 'glyph', name: 'link' },
+        run: () => copy(targets.map((i) => new URL(issueHref(i), window.location.origin).toString()).join('\n'), t('linksCount', { count })),
+      },
+    );
+  }
   if (one) {
-    const copy = (text: string, what: string) => {
-      void navigator.clipboard?.writeText(text).catch(() => undefined);
-      pushNotice(t('copied', { what }));
-    };
     actions.push(
       {
         id: 'copy-id',
@@ -785,6 +852,8 @@ export function buildIssueActions(
         run: () => {
           const branch = branchNameFor(one.identifier, one.title);
           copy(branch, branch);
+          // Preferencias de la persona: copiar la rama lo pasa a en curso y se lo asigna (como Linear).
+          void branchCopied(one.id);
         },
       },
     );
@@ -792,7 +861,26 @@ export function buildIssueActions(
       const open = handlers.open;
       actions.push({ id: 'open', label: t('open'), meta: '↵', keywords: 'open abrir', icon: { kind: 'glyph', name: 'open' }, run: () => open(one) });
     }
+    // Copia del issue como borrador (Linear: "Save as draft"); queda en la lista de borradores (lib/track-drafts).
+    if (one.id !== 'draft') {
+      actions.push({
+        id: 'save-draft',
+        label: t('saveAsDraft'),
+        keywords: 'draft borrador rascunho copy copia save guardar',
+        icon: { kind: 'glyph', name: 'duplicate' },
+        run: () =>
+          void fetch('/api/track/drafts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fromIssueId: one.id }) })
+            .then((res) => {
+              pushNotice(res.ok ? t('savedAsDraft', { id: one.identifier }) : t('saveDraftError'));
+              if (res.ok) window.dispatchEvent(new Event(TRACK_DRAFTS_CHANGED));
+            })
+            .catch(() => pushNotice(t('saveDraftError'))),
+      });
+    }
   }
+  // Correr un flow sobre los issues (Linear: Loops sobre la selección); solo quien puede correr flows.
+  const runFlow = runFlowAction(targets, t);
+  if (runFlow) actions.push(runFlow);
   if (handlers.archive && targets.every((i) => !i.archived_at)) {
     const archive = handlers.archive;
     actions.push({
@@ -974,6 +1062,8 @@ interface UseTrackCommandsOptions {
   lookup?: (id: string) => TrackIssueWithStatus | undefined;
   /** Acciones propias de la vista (p. ej. "Agregar sub-issue existente"). */
   extra?: (targets: TrackIssueWithStatus[]) => CommandAction[];
+  /** Acciones de la vista guardada abierta (seguirla), sin issue de por medio. */
+  viewContext?: () => CommandContext | null;
   /** Chip donde anclar el menú de un atajo (S abre el menú bajo el estado del panel, como Linear). */
   anchorFor?: (page: string, targets: TrackIssueWithStatus[]) => Element | null;
   enabled?: boolean;
@@ -1012,6 +1102,7 @@ export function useTrackCommands(opts: UseTrackCommandsOptions): void {
 
   useEffect(() => {
     if (!enabled) return;
+    prefetchFlowAccess();
     // Con la vista rápida abierta: su issue si esta vista es la dueña; nada si es de otra.
     const peekTargets = (): TrackIssueWithStatus[] | null => {
       if (!peekId) return null;
@@ -1062,9 +1153,12 @@ export function useTrackCommands(opts: UseTrackCommandsOptions): void {
     const build = () => {
       const o = ref.current;
       const targets = current();
-      if (targets.length === 0) return null;
+      const view = o.viewContext?.() ?? null;
+      // Sin issue a la vista: las acciones de la vista abierta (seguirla). Con issue, también, al tipear.
+      if (targets.length === 0) return view && view.actions.length ? view : null;
       const actions = buildIssueActions(targets, o.data, o.handlers, o.t, o.formatDay);
-      return { title: title(targets), actions: [...actions, ...(o.extra?.(targets) ?? [])] };
+      const viewActions = (view?.actions ?? []).map((a) => ({ ...a, searchOnly: true }));
+      return { title: title(targets), actions: [...actions, ...(o.extra?.(targets) ?? []), ...viewActions] };
     };
     const off = setCommandContext(build);
 

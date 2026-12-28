@@ -41,15 +41,19 @@ export default function CheckoutView({
   const savedProgress = useRef('');
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // La región solo cambia el impuesto: se re-precia cuando la persona deja de escribir, no en cada tecla.
+  // La provincia y el código postal cambian el impuesto y las tarifas con zona: se re-precia cuando la persona deja de escribir, no en cada tecla.
   const [region, setRegion] = useState('');
+  const [postalCode, setPostalCode] = useState('');
   useEffect(() => {
-    const id = window.setTimeout(() => setRegion(addr.region.trim()), 500);
+    const id = window.setTimeout(() => {
+      setRegion(addr.region.trim());
+      setPostalCode(addr.postalCode.trim());
+    }, 500);
     return () => window.clearTimeout(id);
-  }, [addr.region]);
+  }, [addr.region, addr.postalCode]);
   const priceOpts = useMemo(
-    () => ({ address: addr.country ? { country: addr.country, region } : null, shippingRateId: rateId, discountCode: code, paymentMethod: method }),
-    [addr.country, region, rateId, code, method],
+    () => ({ address: addr.country ? { country: addr.country, region, postalCode } : null, shippingRateId: rateId, discountCode: code, paymentMethod: method }),
+    [addr.country, region, postalCode, rateId, code, method],
   );
   const { lines, cart, methods, error, loading } = usePricedCart(handle, priceOpts);
   const money = (c: number) => formatMoney(c, cart?.currency ?? 'USD', locale);
@@ -143,6 +147,7 @@ export default function CheckoutView({
       </span>
       <input
         type={opts.type ?? 'text'}
+        name={k}
         value={addr[k]}
         required={opts.required}
         autoComplete={opts.autoComplete}

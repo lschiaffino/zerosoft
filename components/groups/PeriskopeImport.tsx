@@ -173,6 +173,60 @@ function PeriskopeApiImport() {
   );
 }
 
+/** Chats y contactos: qué cambia en cada fila, para revisar antes de importar. */
+function ChangesTable({ result }: { result: PeriskopeResult }) {
+  const t = useTranslations('groups');
+  const changes = result.changes ?? [];
+  const more = result.changesMore ?? 0;
+  const unchanged = result.unchanged ?? 0;
+  if (changes.length === 0 && unchanged === 0) return null;
+  return (
+    <div className="gr-import-changes" data-testid="periskope-changes">
+      {changes.length > 0 && (
+        <>
+          <span>{t(result.dryRun ? 'migrate.changes.titlePreview' : 'migrate.changes.titleDone')}</span>
+          <div className="gr-import-changes-scroll">
+            <table className="gr-import-changes-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('migrate.changes.row')}</th>
+                  <th scope="col">{t('migrate.changes.chat')}</th>
+                  <th scope="col">{t('migrate.changes.what')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {changes.map((c) => (
+                  <tr key={c.line} data-testid="periskope-change" data-line={c.line}>
+                    <td className="num">{c.line}</td>
+                    <td className="gr-import-changes-chat">
+                      {c.chats.join(', ')}
+                      {c.more > 0 && ` ${t('migrate.changes.more', { n: c.more })}`}
+                    </td>
+                    <td>
+                      <ul className="gr-import-changes-list">
+                        {c.labels.length > 0 && <li data-kind="labels">{t('migrate.changes.labels', { names: c.labels.join(', ') })}</li>}
+                        {c.properties.map((pr) => (
+                          <li key={pr.name} data-kind="property">
+                            {t('migrate.changes.property', { name: pr.name, value: pr.value })}
+                          </li>
+                        ))}
+                        {c.assignee && <li data-kind="assignee">{t('migrate.changes.assignee', { name: c.assignee })}</li>}
+                        {c.name && <li data-kind="name">{t('migrate.changes.name', { name: c.name })}</li>}
+                      </ul>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {more > 0 && <span>{t('migrate.changes.moreRows', { n: more })}</span>}
+        </>
+      )}
+      {unchanged > 0 && <span data-testid="periskope-unchanged">{t('migrate.changes.unchanged', { n: unchanged })}</span>}
+    </div>
+  );
+}
+
 /** Por CSV: un archivo por tipo. */
 function PeriskopeCsvImport() {
   const t = useTranslations('groups');
@@ -286,10 +340,10 @@ function PeriskopeCsvImport() {
           <strong>
             {result.dryRun ? t('migrate.previewResult', { applied: result.applied, rows: result.rows }) : t('migrate.done', { applied: result.applied, rows: result.rows })}
           </strong>
-          {(result.created.labels > 0 || result.created.quickReplies > 0) && (
-            <span>{t('migrate.created', { labels: result.created.labels, replies: result.created.quickReplies })}</span>
-          )}
+          {result.created.labels > 0 && <span>{t('migrate.createdLabels', { labels: result.created.labels })}</span>}
+          {result.created.quickReplies > 0 && <span>{t('migrate.createdReplies', { replies: result.created.quickReplies })}</span>}
           {result.ignoredColumns.length > 0 && <span>{t('migrate.ignored', { cols: result.ignoredColumns.join(', ') })}</span>}
+          {result.changes && <ChangesTable result={result} />}
           {result.issues.length > 0 && (
             <ul>
               {result.issues.slice(0, 20).map((i) => (

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { parseDbUtc } from '@/lib/utils';
-import RecordShell from './RecordShell';
+import RecordShell, { type CustomTabPanel } from './RecordShell';
 import RecordQuickActions from './RecordQuickActions';
 import { RecordTopNav } from './RecordNav';
-import { recordInitials, type ComposeType, type LayoutTab } from './recordLayout';
+import { recordInitials, type ComposeType, type LayoutTab, type MiddlePanel } from './recordLayout';
 
 /**
  * Ficha de un registro en tres columnas, como la de HubSpot:
@@ -30,6 +30,8 @@ export default function RecordColumns({
   activity,
   right,
   rightLabel,
+  middleTabs,
+  customTabs,
 }: {
   tab: LayoutTab;
   /** Ruta del registro sin locale (`/app/crm/contacts/<id>`). */
@@ -48,6 +50,10 @@ export default function RecordColumns({
   activity: ReactNode;
   right: ReactNode;
   rightLabel: string;
+  /** Orden de las pestañas del medio de la vista del admin; la primera abre la ficha. */
+  middleTabs?: readonly MiddlePanel[];
+  /** Pestañas propias de la vista, ya armadas (customTabPanels en recordCardPlacement.tsx). */
+  customTabs?: readonly CustomTabPanel[];
 }) {
   return (
     <div className="ui-page record-page rec3-page">
@@ -68,6 +74,8 @@ export default function RecordColumns({
         activity={activity}
         right={right}
         rightLabel={rightLabel}
+        middleTabs={middleTabs}
+        customTabs={customTabs}
       />
     </div>
   );
@@ -76,12 +84,15 @@ export default function RecordColumns({
 /** Nombre, avatar, línea clave, etiquetas y acciones rápidas: la cabecera de la columna izquierda. */
 export function RecordIdentity({
   name,
+  title,
   avatar,
   keyLine,
   tags,
   quick,
 }: {
   name: string;
+  /** Lo que va en el h1 en lugar del nombre (p. ej. el título renombrable del lead). */
+  title?: ReactNode;
   /** Por defecto, las iniciales del nombre. `null` saca el avatar (deals). */
   avatar?: ReactNode | null;
   keyLine?: ReactNode;
@@ -99,7 +110,7 @@ export function RecordIdentity({
           avatar
         )}
         <div className="rec-identity-text">
-          <h1 className="rec-name">{name}</h1>
+          <h1 className="rec-name">{title ?? name}</h1>
           {keyLine && <div className="rec-keyline record-meta">{keyLine}</div>}
         </div>
       </div>

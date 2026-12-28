@@ -86,21 +86,24 @@ Every job claims its rows before working on them, so overlapping runs are safe.
 ## Slack for Track
 
 Track's Slack integration (issues from messages, `/track`, synced threads,
-channel notifications, link previews and personal notifications by direct
-message) uses your own Slack app:
+channel notifications, link previews, requests from Slack channels and
+personal notifications by direct message) uses your own Slack app:
 
 1. Create an app at [api.slack.com/apps](https://api.slack.com/apps) and set
    `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` and `SLACK_SIGNING_SECRET`.
 2. **OAuth & Permissions:** redirect URL `<NEXTAUTH_URL>/api/track/slack/callback`
    and the bot scopes `commands`, `chat:write`, `chat:write.public`,
    `links:read`, `links:write`, `channels:read`, `groups:read`,
-   `channels:history`, `groups:history`, `users:read` and `users:read.email`.
+   `channels:history`, `groups:history`, `users:read`, `users:read.email`,
+   `reactions:read` and `channels:manage` (creating a project's channel).
 3. **Slash command** `/track` pointing at `<NEXTAUTH_URL>/api/track/slack/commands`,
    **Interactivity** at `<NEXTAUTH_URL>/api/track/slack/interactions` (with a
-   message shortcut for "Create Track issue") and **Event Subscriptions** at
+   message shortcut for "Create Track issue" and another one, "Send a
+   request", with the callback ID `track_ask`) and **Event Subscriptions** at
    `<NEXTAUTH_URL>/api/track/slack/events` (`link_shared` with your domain as
-   an unfurl domain, `message.channels` and `message.groups`). Track settings,
-   Integrations, Slack shows these URLs to admins.
+   an unfurl domain, `message.channels`, `message.groups` and
+   `reaction_added`). Track settings, Integrations, Slack shows these URLs to
+   admins.
 4. **App Home:** turn on the Messages tab. Personal notifications arrive there
    as direct messages from the app.
 
@@ -110,7 +113,45 @@ the workspace's Slack (`users:read.email`) and sends that account one direct
 message with a link back to Track settings. Notifications start once the person
 opens that link while signed in to zerosoft and confirms the account, within
 24 hours. Each notification goes only through the Slack app of the workspace it
-belongs to.
+belongs to. Accounts linked before confirmation existed get no messages until
+the person confirms them once from the same settings; Track leaves them a
+notice in their inbox.
+
+Requests from Slack (like Linear Asks) are set up per team: a team owner picks
+public channels (workspace admins also private channels the app is in) in the
+team settings, Integrations, with an optional reaction emoji and template.
+People in those channels send a request with the "Send a request" shortcut or
+the emoji, with or without a zerosoft account. The request lands in the team's
+triage, and status changes and comments are posted in the message thread.
+Workspaces that connected Slack before this need to reconnect it once so the
+app gets `reactions:read`; the team settings say so while it's missing.
+
+A project can have a Slack channel: from the project's sidebar, create one
+named after the project or pick an existing one, and every project update is
+posted there. Creating the channel needs `channels:manage`; workspaces that
+connected Slack before it need to reconnect once (linking an existing channel
+works without it).
+
+If several zerosoft workspaces connect the same Slack, each channel takes
+requests for one of them only: the second one can't pick it, and a channel set
+up in more than one workspace takes no requests until all but one remove it.
+A private channel, and any channel when several workspaces connect the same
+Slack, can only be set up by a workspace admin who linked their own Slack
+account (Track settings, Notifications) and is a member of the channel. Each
+request, and everything synced through a request's thread, checks again that
+the channel is still set up there, that no other workspace has it, and that
+this person is still linked, still an admin and still in the channel
+(`users.conversations`, with the `channels:read` and `groups:read` scopes
+above). If not, nothing is read or sent, the team settings show the channel as
+paused, and the integration log keeps only the reason (once an hour per channel
+for thread updates). Updates already queued for a thread are checked again when
+they are sent; if Slack doesn't answer, they are retried. Removing a channel
+from requests also stops its request threads from syncing. Settings only list the
+private channels where the person's own linked Slack account is a member. A
+Slack user's email leads to a zerosoft person (for requests, thread replies,
+`/track` and "Create Track issue") only for full members of the connected
+Slack with a confirmed email: guests and people from other organizations in
+shared channels show up by name only.
 
 ## Managed services: bring your own
 

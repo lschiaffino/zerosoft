@@ -22,10 +22,11 @@ export async function GET(req: Request) {
   const purpose = new URL(req.url).searchParams.get('purpose');
   const mode = directMode();
   const person = user.actingUser?.id ?? user.id;
+  // La carpeta es por propósito: sin uno válido no hay carpeta (el navegador sube por la ruta de la app).
   return json({
     mode,
     access: mode === 'private' ? 'private' : 'public',
-    prefix: incomingPrefix(person),
+    prefix: isPurpose(purpose) ? incomingPrefix(person, purpose) : '',
     ...(isPurpose(purpose) ? { max: PURPOSES[purpose].max } : {}),
   });
 }
@@ -55,7 +56,7 @@ export async function POST(req: Request) {
           purpose = null;
         }
         if (!isPurpose(purpose)) throw new Error('invalid_purpose');
-        if (!isIncomingPathname(pathname, person)) throw new Error('pathname_not_allowed');
+        if (!isIncomingPathname(pathname, person, purpose)) throw new Error('pathname_not_allowed');
         return tokenConstraints(purpose, pathname);
       },
     });

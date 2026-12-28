@@ -16,7 +16,7 @@
 import { personCanUseApp } from './workspace-apps';
 import { getDb, type CrmActivityRow } from './db';
 import { canSeeActivity, ownerScopeFor } from './crm-visibility';
-import { createNotification } from './notifications';
+import { createCrmNotification, crmNotifyAllows } from './crm-notify-prefs';
 import { emailContentKey, escapeHtml, formatWhen, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
 import { EMAIL_THREW, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 
@@ -149,7 +149,7 @@ export async function fireTaskReminders(opts: { limit?: number; now?: Date } = {
     const n = await reminderFor(task);
     if (!n) continue;
     fired++;
-    await createNotification({
+    await createCrmNotification('taskDue', {
       userId: n.personId,
       type: 'crm_task_reminder',
       title: n.title,
@@ -158,7 +158,7 @@ export async function fireTaskReminders(opts: { limit?: number; now?: Date } = {
       sourceType: 'crm_activity',
       sourceId: task.id,
     }).catch(() => null);
-    if (!n.email) continue;
+    if (!n.email || !(await crmNotifyAllows(n.personId, 'taskDue', 'email'))) continue;
     const res = emailDown ? null : await sendReminderEmail(n.email, task, n.mail);
     if (res?.ok) continue;
     if (!res || res.retryable) {
@@ -194,7 +194,7 @@ async function retryReminderEmails(at: Date, limit: number): Promise<boolean> {
     // Ya no se manda: pasó un día, el recordatorio se movió o se sacó, o la tarea se completó.
     if (!pending || !withinEmailRetry(pending.since, at) || !task.reminder_at || pending.for !== task.reminder_at || task.reminder_sent_at !== nowSql(new Date(pending.since)) || task.done) continue;
     const n = await reminderFor(task);
-    if (!n?.email) continue;
+    if (!n?.email || !(await crmNotifyAllows(n.personId, 'taskDue', 'email'))) continue;
     const res = await sendReminderEmail(n.email, task, n.mail);
     if (res.ok) continue;
     if (res.retryable) {

@@ -19,14 +19,20 @@ import { DateChip } from './pickers';
 import { LineChart } from './charts';
 import type { PlanMilestone, PlanSummary } from '@/lib/track-plans';
 import type { PlanProgressSeries } from '@/lib/track-plan-metrics';
-import { PLAN_PRIORITIES, PLAN_STATUSES } from '@/lib/track-planning-schema';
+import { PLAN_PRIORITIES } from '@/lib/track-planning-schema';
 import { PLAN_ISSUE_GROUPS } from '@/lib/track-views';
-import { api, copyText, fmtDay, fmtInstantDay, HealthDot, initialsOf, LoadingRows, PlanStatusIcon, personName } from './shared';
-import type { PlansMeta } from './PlansList';
+import { api, copyText, fmtDay, fmtInstantDay, HealthDot, initialsOf, LoadingRows, personName } from './shared';
+import { statusPatch, useStatusOptions, type PlansMeta } from './PlansList';
+import { PlanStatusGlyph, usePlanStatusLabel } from './planStatusUi';
+import { planLabelOptions, planLabelTeams } from '@/lib/track-plan-label-core';
 import PlanUpdates, { updateAuthor } from './PlanUpdates';
+import PlanSlack from './PlanSlack';
 import { SaveTemplateDialog } from './PlanTemplates';
 import TitleInput from '@/components/ui/TitleInput';
 import EntityComments from '../EntityComments';
+import EntityDocuments, { createEntityDoc } from './EntityDocuments';
+import PlanDependencies from './PlanDependencies';
+import FavoriteStar from './FavoriteStar';
 
 type Tab = 'overview' | 'issues' | 'updates';
 
@@ -121,7 +127,14 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
     setName(res.data.plan.name);
     setSummary(res.data.plan.summary);
     if (m.ok) {
-      setMeta({ members: m.data.members, teams: m.data.teams, initiatives: m.data.initiatives, me: m.data.me });
+      setMeta({
+        members: m.data.members,
+        teams: m.data.teams,
+        initiatives: m.data.initiatives,
+        statuses: m.data.statuses,
+        teamParents: m.data.teamParents,
+        me: m.data.me,
+      });
       setUserId(m.data.me);
     }
     setState('ok');
@@ -258,33 +271,37 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
             <span aria-hidden="true">›</span>
             <span className="tp-crumb-current">{plan.name}</span>
           </nav>
-          <KeyPicker
-            ariaLabel={t('plan.more')}
-            className="btn btn-ghost btn-sm btn-icon tp-more"
-            testId="tp-plan-more"
-            options={[
-              { value: 'follow', label: data.following ? t('plan.unfollow') : t('plan.followAction'), icon: <TrackIcon name="bell" size={13} /> },
-              { value: 'update', label: t('plan.writeUpdate'), icon: <TrackIcon name="pencil" size={13} /> },
-              { value: 'copy', label: t('common.copyLink'), icon: <TrackIcon name="link" size={13} /> },
-              { value: 'template', label: t('templates.saveAction'), icon: <TrackIcon name="plans" size={13} /> },
-              plan.archived_at
-                ? { value: 'unarchive', label: t('plan.unarchive'), icon: <TrackIcon name="archive" size={13} /> }
-                : { value: 'archive', label: t('plan.archive'), icon: <TrackIcon name="archive" size={13} /> },
-              { value: 'delete', label: t('plan.delete'), icon: <TrackIcon name="close" size={13} /> },
-            ]}
-            onSelect={(v) => {
-              if (v === 'follow') void follow(!data.following);
-              else if (v === 'update') writeUpdate();
-              else if (v === 'copy')
-                void copyText(panel ? `${window.location.origin}/${locale}/app/track/projects/${planId}` : window.location.href.split('?')[0]).then((ok) =>
-                  setNotice(ok ? t('common.linkCopied') : null),
-                );
-              else if (v === 'template') setSavingTemplate(true);
-              else if (v === 'archive' || v === 'unarchive') void archive(v === 'archive');
-              else if (v === 'delete') setConfirmDelete(true);
-            }}
-            trigger={<TrackIcon name="more" size={14} />}
-          />
+          <span className="tp-topbar-actions">
+            {/* Un project archivado no sale en Favoritos: sin estrella hasta desarchivarlo. */}
+            {!plan.archived_at && <FavoriteStar kind="plan" id={plan.id} />}
+            <KeyPicker
+              ariaLabel={t('plan.more')}
+              className="btn btn-ghost btn-sm btn-icon tp-more"
+              testId="tp-plan-more"
+              options={[
+                { value: 'follow', label: data.following ? t('plan.unfollow') : t('plan.followAction'), icon: <TrackIcon name="bell" size={13} /> },
+                { value: 'update', label: t('plan.writeUpdate'), icon: <TrackIcon name="pencil" size={13} /> },
+                { value: 'copy', label: t('common.copyLink'), icon: <TrackIcon name="link" size={13} /> },
+                { value: 'template', label: t('templates.saveAction'), icon: <TrackIcon name="plans" size={13} /> },
+                plan.archived_at
+                  ? { value: 'unarchive', label: t('plan.unarchive'), icon: <TrackIcon name="archive" size={13} /> }
+                  : { value: 'archive', label: t('plan.archive'), icon: <TrackIcon name="archive" size={13} /> },
+                { value: 'delete', label: t('plan.delete'), icon: <TrackIcon name="close" size={13} /> },
+              ]}
+              onSelect={(v) => {
+                if (v === 'follow') void follow(!data.following);
+                else if (v === 'update') writeUpdate();
+                else if (v === 'copy')
+                  void copyText(panel ? `${window.location.origin}/${locale}/app/track/projects/${planId}` : window.location.href.split('?')[0]).then((ok) =>
+                    setNotice(ok ? t('common.linkCopied') : null),
+                  );
+                else if (v === 'template') setSavingTemplate(true);
+                else if (v === 'archive' || v === 'unarchive') void archive(v === 'archive');
+                else if (v === 'delete') setConfirmDelete(true);
+              }}
+              trigger={<TrackIcon name="more" size={14} />}
+            />
+          </span>
         </div>
         {plan.archived_at && (
           <div className="tp-archived-note" role="status" data-testid="tp-archived-note">
@@ -416,9 +433,9 @@ function PlanIconPicker({ plan, onPatch }: { plan: PlanSummary; onPatch: (b: Rec
       className="tp-plan-icon"
       testId="tp-plan-icon"
       value={plan.icon ?? ''}
-      options={[{ value: '', label: t('plan.noIcon'), icon: <PlanStatusIcon status={plan.status} /> }, ...PLAN_ICONS.map((i) => ({ value: i, label: i }))]}
+      options={[{ value: '', label: t('plan.noIcon'), icon: <PlanStatusGlyph def={plan.status_def} status={plan.status} /> }, ...PLAN_ICONS.map((i) => ({ value: i, label: i }))]}
       onSelect={(v) => void onPatch({ icon: v })}
-      trigger={<span aria-hidden="true">{plan.icon || <PlanStatusIcon status={plan.status} />}</span>}
+      trigger={<span aria-hidden="true">{plan.icon || <PlanStatusGlyph def={plan.status_def} status={plan.status} />}</span>}
     />
   );
 }
@@ -443,7 +460,9 @@ function SidePanel({
   onWrite: () => void;
 }) {
   const t = useTranslations('trackPlanning');
+  const statusLabel = usePlanStatusLabel();
   const { plan, milestones } = data;
+  const leadTeamName = plan.lead_team_id ? plan.teams.find((x) => x.id === plan.lead_team_id)?.name : undefined;
   const today = localDay();
   const memberNames = plan.member_ids
     .filter((id) => id !== plan.lead_id)
@@ -458,7 +477,7 @@ function SidePanel({
         <dl className="tp-side-dl" data-testid="tp-side-props">
           <dt>{t('plan.status')}</dt>
           <dd>
-            <PlanStatusIcon status={plan.status} /> {t(`status.${plan.status}`)}
+            <PlanStatusGlyph def={plan.status_def} status={plan.status} /> {statusLabel(plan.status_def, plan.status)}
           </dd>
           <dt>{t('plan.priority')}</dt>
           <dd>
@@ -472,6 +491,8 @@ function SidePanel({
           <dd>{plan.target_date ? fmtDay(plan.target_date, locale, true) : <span className="tp-muted">{t('common.noDate')}</span>}</dd>
           <dt>{t('plan.teams')}</dt>
           <dd>{plan.teams.length ? plan.teams.map((x) => x.name).join(', ') : <span className="tp-muted">{t('common.none')}</span>}</dd>
+          <dt>{t('plan.leadTeam')}</dt>
+          <dd data-testid="tp-side-lead-team">{leadTeamName ?? <span className="tp-muted">{t('plans.noLeadTeam')}</span>}</dd>
         </dl>
       </section>
 
@@ -533,6 +554,8 @@ function SidePanel({
           )}
         </div>
       </section>
+
+      <PlanSlack planId={plan.id} />
     </>
   );
 }
@@ -565,19 +588,22 @@ function PlanChips({
   const memberIds = plan.member_ids.filter((id) => id !== plan.lead_id);
   const memberNames = memberIds.map((id) => personName(members.find((m) => m.id === id))).filter(Boolean);
   const initials = (s: string) => (s.trim()[0] ?? '?').toUpperCase();
+  const statusOptions = useStatusOptions(meta);
+  const statusLabel = usePlanStatusLabel();
+  const leadTeam = plan.lead_team_id ? plan.teams.find((x) => x.id === plan.lead_team_id) : undefined;
   return (
     <div className="tp-chips" role="group" aria-label={t('plan.properties')} data-testid="tp-chips">
       <KeyPicker
         ariaLabel={t('plan.status')}
         className="tp-chip"
         testId="tp-prop-status"
-        value={plan.status}
-        options={PLAN_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`), icon: <PlanStatusIcon status={s} /> }))}
-        onSelect={(v) => void onPatch({ status: v })}
+        value={plan.status_def?.id ?? plan.status}
+        options={statusOptions(plan.lead_team_id)}
+        onSelect={(v) => void onPatch(statusPatch(v))}
         trigger={
           <>
-            <PlanStatusIcon status={plan.status} />
-            <span className="track-inline-text">{t(`status.${plan.status}`)}</span>
+            <PlanStatusGlyph def={plan.status_def} status={plan.status} />
+            <span className="track-inline-text">{statusLabel(plan.status_def, plan.status)}</span>
           </>
         }
       />
@@ -681,6 +707,24 @@ function PlanChips({
           </>
         }
       />
+      {/* Team líder (como Linear): uno de los teams del project; sus estados de project son los que valen. */}
+      <KeyPicker
+        ariaLabel={t('plan.leadTeam')}
+        className={`tp-chip${leadTeam ? '' : ' is-empty'}`}
+        testId="tp-prop-lead-team"
+        value={plan.lead_team_id ?? ''}
+        options={[
+          { value: '', label: t('plans.noLeadTeam') },
+          ...(meta?.teams ?? []).map((x) => ({ value: x.id, label: x.name, icon: <TrackIcon name="team" size={13} /> })),
+        ]}
+        onSelect={(v) => void onPatch({ leadTeamId: v || null })}
+        trigger={
+          <>
+            <TrackIcon name="team" size={13} />
+            <span className="track-inline-text">{leadTeam ? t('plans.leadTeamIs', { team: leadTeam.name }) : t('plan.leadTeam')}</span>
+          </>
+        }
+      />
       <KeyPicker
         ariaLabel={t('plan.initiatives')}
         multi
@@ -697,17 +741,20 @@ function PlanChips({
           </>
         }
       />
-      <PlanLabelsChip plan={plan} onPatch={onPatch} />
+      <PlanLabelsChip plan={plan} meta={meta} onPatch={onPatch} />
     </div>
   );
 }
 
-/** Labels del project (como Linear): varios, con filtro tipeado y "Crear «…»". */
-function PlanLabelsChip({ plan, onPatch }: { plan: PlanSummary; onPatch: (b: Record<string, unknown>) => Promise<boolean> }) {
+/**
+ * Labels del project (como Linear): varios, con filtro tipeado y "Crear «…»".
+ * Se ofrecen los del workspace y los del team líder (agrupados por team).
+ */
+function PlanLabelsChip({ plan, meta, onPatch }: { plan: PlanSummary; meta: PlansMeta | null; onPatch: (b: Record<string, unknown>) => Promise<boolean> }) {
   const t = useTranslations('trackPlanning');
-  const [all, setAll] = useState<Array<{ id: string; name: string; color: string }>>([]);
+  const [all, setAll] = useState<Array<{ id: string; name: string; color: string; project_id?: string | null }>>([]);
   const load = useCallback(async () => {
-    const res = await api<{ rows: Array<{ id: string; name: string; color: string }> }>('/api/track/labels');
+    const res = await api<{ rows: Array<{ id: string; name: string; color: string; project_id?: string | null }> }>('/api/track/labels');
     if (res.ok) setAll(res.data.rows);
   }, []);
   useEffect(() => {
@@ -715,6 +762,12 @@ function PlanLabelsChip({ plan, onPatch }: { plan: PlanSummary; onPatch: (b: Rec
   }, [load]);
   const ids = (plan.labels ?? []).map((l) => l.id);
   const dot = (color: string) => <span className="track-label-dot" style={{ background: color }} aria-hidden />;
+  const teamName = (id: string) => meta?.teams.find((x) => x.id === id)?.name ?? plan.teams.find((x) => x.id === id)?.name ?? '';
+  // Primero los del team líder (y sus padres) y después los del workspace, como en Linear.
+  const chain = planLabelTeams(plan.lead_team_id, meta?.teamParents);
+  const rank = (l: { project_id?: string | null }) => (l.project_id ? (chain.includes(l.project_id) ? chain.indexOf(l.project_id) : chain.length) : chain.length + 1);
+  const labelOptions = planLabelOptions(all, plan.lead_team_id, ids, meta?.teamParents).sort((a, b) => rank(a) - rank(b));
+  const grouped = labelOptions.some((l) => l.project_id);
   return (
     <KeyPicker
       ariaLabel={t('plan.labels')}
@@ -722,7 +775,12 @@ function PlanLabelsChip({ plan, onPatch }: { plan: PlanSummary; onPatch: (b: Rec
       className={`tp-chip${ids.length ? '' : ' is-empty'}`}
       testId="tp-prop-labels"
       value={ids}
-      options={all.map((l) => ({ value: l.id, label: l.name, icon: dot(l.color) }))}
+      options={labelOptions.map((l) => ({
+        value: l.id,
+        label: l.name,
+        icon: dot(l.color),
+        group: grouped ? (l.project_id ? teamName(l.project_id) : t('plan.workspaceLabels')) : undefined,
+      }))}
       onSelect={(id) => void onPatch({ labelIds: toggleId(ids, id) })}
       createLabel={(q) => t('plan.createLabel', { name: q })}
       onCreate={async (q) => {
@@ -793,10 +851,13 @@ function Overview({
           placeholder={t('plan.descriptionPlaceholder')}
           testId="tp-description"
           className="tp-desc-editor"
+          onCreateDoc={(title) => createEntityDoc('plan', plan.id, title)}
         />
       </section>
 
       <Resources plan={plan} onPatch={onPatch} />
+
+      <EntityDocuments type="plan" entityId={plan.id} />
 
       <section className="tp-card" aria-labelledby="tp-latest-h">
         <div className="tp-card-head">
@@ -826,6 +887,8 @@ function Overview({
       </section>
 
       <Milestones planId={plan.id} milestones={milestones} locale={locale} onChanged={onReload} />
+
+      <PlanDependencies plan={plan} />
 
       <EntityComments type="plan" id={plan.id} />
     </div>

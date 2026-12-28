@@ -1,12 +1,13 @@
 'use client';
 
+import CueSoundToggle from './wa/CueSoundToggle';
 import LocalText from '@/components/ui/LocalText';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { GroupsPerson, LabelDto } from '@/lib/groups';
-import type { PlatformSettings } from '@/lib/groups-access';
+import type { LinesAiAccess, PlatformSettings } from '@/lib/groups-access';
 import type { AuditEntry } from '@/lib/groups-audit';
 import type { IntegrationDto, IntegrationKind } from '@/lib/groups-integrations';
 import type { HubspotDto } from '@/lib/groups-hubspot';
@@ -21,6 +22,9 @@ import { parseDbUtc } from '@/lib/utils';
 // ======================================================================
 // Acceso por etiqueta y teléfonos ocultos
 // ======================================================================
+
+/** Las opciones de PlatformSettings.ai (lib/groups-access.ts, que es del servidor). */
+const AI_ACCESS: readonly LinesAiAccess[] = ['everyone', 'admins', 'off'];
 
 export function AccessPanel({
   initial,
@@ -132,6 +136,22 @@ export function AccessPanel({
         <p className="ui-help">{t('access.maskNote')}</p>
       </section>
 
+      <section className="gr-detail-section" aria-labelledby="gr-access-ai" data-testid="lines-ai-access" data-setting="lines-ai-access">
+        <h2 className="gr-detail-title" id="gr-access-ai">
+          {t('access.aiTitle')}
+        </h2>
+        <p className="ui-help">{t('access.aiIntro')}</p>
+        <div role="radiogroup" aria-labelledby="gr-access-ai">
+          {AI_ACCESS.map((v) => (
+            <label key={v} className="gr-check-label">
+              <input type="radio" name="lines-ai-access" value={v} checked={s.ai === v} disabled={!canEdit} onChange={() => void save({ ai: v })} />
+              {t(`access.ai_${v}`)}
+            </label>
+          ))}
+        </div>
+        <p className="ui-help">{t('access.aiNote')}</p>
+      </section>
+
       <Modal
         open={!!editing}
         title={t('access.chooseTitle', { name: editing?.name ?? '' })}
@@ -181,7 +201,7 @@ export function AccessPanel({
 // Log de auditoría (del chat o del workspace)
 // ======================================================================
 
-const AUDIT_FILTERS = ['', 'assigned', 'unassigned', 'closed', 'reopened', 'labels', 'renamed', 'deleted', 'exported', 'members', 'ticket_created', 'ticket_updated', 'ticket_deleted', 'reported', 'poll_voted'];
+const AUDIT_FILTERS = ['', 'assigned', 'unassigned', 'closed', 'reopened', 'labels', 'renamed', 'deleted', 'exported', 'members', 'ticket_created', 'ticket_updated', 'ticket_deleted', 'reported', 'poll_voted', 'event_responded', 'event_edited'];
 
 export function AuditLog({ chatId, people, compact = false }: { chatId?: string; people: GroupsPerson[]; compact?: boolean }) {
   const t = useTranslations('groups');
@@ -242,6 +262,7 @@ export function AuditLog({ chatId, people, compact = false }: { chatId?: string;
     if (e.action === 'assigned' && d.to && e.actorId && String(d.to) === e.actorId) return t('audit.actions.assignedSelf');
     if (e.action === 'reported' && (d.blocked || d.left)) return t(d.blocked ? 'audit.actions.reportedBlocked' : 'audit.actions.reportedLeft');
     if (e.action === 'poll_voted' && Number(d.count) === 0) return t('audit.actions.poll_unvoted');
+    if (e.action === 'event_edited' && d.canceled === true) return t('audit.actions.event_canceled');
     return t(`audit.actions.${e.action}`, v);
   };
 
@@ -914,6 +935,12 @@ export function AppsPanel() {
             </div>
           </>
         )}
+      </section>
+      <section className="gr-detail-section" aria-labelledby="gr-apps-sound">
+        <h2 className="gr-detail-title" id="gr-apps-sound">
+          {t('apps.soundTitle')}
+        </h2>
+        <CueSoundToggle variant="lines" label={t('apps.soundLabel')} help={t('apps.soundHelp')} />
       </section>
       {toast}
     </div>

@@ -186,7 +186,7 @@ for (const width of [1280, 390]) {
     const tag = uid();
     const chats = await seedInbox(request, tag);
     const urls = { group: `/en/app/inbox?t=${chats.group}`, dm: `/en/app/inbox?t=${chats.dm}` };
-    await walk(page, 'inbox', urls, width, { group: ['info', 'members', 'media', 'notes', 'crm', 'ai'], dm: ['info', 'media', 'notes', 'crm', 'ai'] });
+    await walk(page, 'inbox', urls, width, { group: ['info', 'members', 'media', 'notes', 'team', 'crm', 'ai'], dm: ['info', 'media', 'notes', 'team', 'crm', 'ai'] });
 
     // Notas del chat (solo las ve quien es dueño de la bandeja): se guardan y vuelven.
     const panel = page.locator('.ib-wa-details');

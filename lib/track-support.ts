@@ -20,6 +20,7 @@ import type { TrackEventContext, TrackEventInput } from './track-events';
 import { runAsTrackViewer } from './track-access';
 import { issueUrl, textToDescription } from './track-api';
 import {
+  deleteExternalRef,
   enqueueOutbox,
   findExternalRef,
   getIntegrationById,
@@ -34,6 +35,7 @@ import {
   touchIntegration,
   upsertExternalRef,
   workspaceOwnerId,
+  type ExternalRef,
   type IntegrationProvider,
 } from './track-integrations';
 
@@ -97,12 +99,87 @@ export function figmaEmbedUrl(url: string): string {
   return `https://www.figma.com/embed?embed_host=zerosoft&url=${encodeURIComponent(url)}`;
 }
 
+// ---------- Tickets con varios issues ----------
+
+/** Proveedores de tickets: un ticket puede tener varios issues (como en Linear). */
+export type TicketProvider = 'zendesk' | 'intercom';
+
+export function isTicketProvider(p: string): p is TicketProvider {
+  return p === 'zendesk' || p === 'intercom';
+}
+
+/**
+ * track_external_refs es único por (workspace, proveedor, external_id). Para
+ * que un ticket tenga varios issues, el primero se guarda con el número del
+ * ticket y los demás como `<ticket>~<issue>`. ticketIdOf devuelve el número.
+ */
+export function ticketIdOf(externalId: string): string {
+  const i = externalId.indexOf('~');
+  return i === -1 ? externalId : externalId.slice(0, i);
+}
+
+/** Refs de un ticket en el workspace (todas sus claves). */
+export async function ticketRefs(workspaceId: string, provider: TicketProvider, ticketId: string): Promise<ExternalRef[]> {
+  const db = (await import('./db')).getDb();
+  return (await db
+    .prepare(
+      `SELECT * FROM track_external_refs
+       WHERE workspace_id = ? AND provider = ? AND (external_id = ? OR substr(external_id, 1, ?) = ?)
+       ORDER BY created_at ASC, rowid ASC LIMIT 50`,
+    )
+    .all(workspaceId, provider, ticketId, ticketId.length + 1, `${ticketId}~`)) as ExternalRef[];
+}
+
+/** Vincula un ticket a un issue sin quitárselo a los otros issues que ya lo tienen. */
+export async function linkTicket(input: {
+  issueId: string;
+  workspaceId: string;
+  provider: TicketProvider;
+  ticketId: string;
+  url: string | null;
+  title?: string;
+  meta?: Record<string, unknown>;
+}): Promise<void> {
+  const refs = await ticketRefs(input.workspaceId, input.provider, input.ticketId);
+  const mine = refs.find((r) => r.issue_id === input.issueId);
+  const base = refs.find((r) => r.external_id === input.ticketId);
+  const externalId = mine?.external_id ?? (base ? `${input.ticketId}~${input.issueId}` : input.ticketId);
+  await upsertExternalRef({
+    issueId: input.issueId,
+    workspaceId: input.workspaceId,
+    provider: input.provider,
+    externalId,
+    url: input.url,
+    title: input.title ?? mine?.title ?? '',
+    meta: input.meta ?? {},
+  });
+}
+
+/** Desvincula un ticket de un issue. */
+export async function unlinkTicket(workspaceId: string, provider: TicketProvider, ticketId: string, issueId: string): Promise<boolean> {
+  const ref = (await ticketRefs(workspaceId, provider, ticketId)).find((r) => r.issue_id === issueId);
+  if (!ref) return false;
+  return deleteExternalRef(issueId, ref.id);
+}
+
+/** Link del ticket armado desde la config de la integración (si el ticket no trajo el suyo). */
+export function ticketUrl(provider: TicketProvider, ticketId: string, account: string | null | undefined): string | null {
+  if (!/^\d{1,20}$/.test(ticketId)) return null;
+  if (provider === 'zendesk') return account && /^[a-z0-9-]+$/i.test(account) ? `https://${account.toLowerCase()}.zendesk.com/agent/tickets/${ticketId}` : null;
+  return account && /^[a-z0-9]+$/i.test(account) ? `https://app.intercom.com/a/inbox/${account}/inbox/conversation/${ticketId}` : null;
+}
+
 /** Vincula los links reconocidos a un issue (sentry, zendesk, intercom, figma). */
 export async function linkSupportUrls(issueId: string, workspaceId: string, urls: string[], title = ''): Promise<number> {
   let n = 0;
   for (const raw of urls.slice(0, 10)) {
     const parsed = parseSupportUrl(raw);
     if (!parsed) continue;
+    if (isTicketProvider(parsed.provider)) {
+      await linkTicket({ issueId, workspaceId, provider: parsed.provider, ticketId: parsed.externalId, url: parsed.url, title, meta: parsed.meta });
+      n++;
+      continue;
+    }
     await upsertExternalRef({
       issueId,
       workspaceId,
@@ -256,7 +333,15 @@ export async function supportOnTrackEvent(
   if (event.type !== 'issue.updated' || event.before.status_id === event.after.status_id) return 0;
   const category = event.after.status_category;
   if (category !== 'done' && category !== 'cancelled') return 0;
-  const refs = (await listIssueRefs(issue.id)).filter((r) => r.provider === 'sentry' || r.provider === 'zendesk' || r.provider === 'intercom');
+  const all = (await listIssueRefs(issue.id)).filter((r) => r.provider === 'sentry' || r.provider === 'zendesk' || r.provider === 'intercom');
+  // Un ticket recibe una sola nota aunque haya quedado dos veces en el issue (al marcar un duplicado).
+  const seen = new Set<string>();
+  const refs = all.filter((r) => {
+    const key = `${r.provider}:${isTicketProvider(r.provider) ? ticketIdOf(r.external_id) : r.external_id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   let n = 0;
   for (const ref of refs) {
     const row = await getIntegrationRow(workspaceId, ref.provider as IntegrationProvider);
@@ -267,7 +352,7 @@ export async function supportOnTrackEvent(
       await enqueueOutbox(workspaceId, 'sentry', 'resolve', { refId: ref.id, sentryId: ref.external_id });
     } else {
       const note = CLOSE_NOTE[category].replace('{id}', issue.identifier).replace('{url}', issueUrl(issue.id));
-      await enqueueOutbox(workspaceId, ref.provider as IntegrationProvider, 'note', { refId: ref.id, externalId: ref.external_id, body: note });
+      await enqueueOutbox(workspaceId, ref.provider as IntegrationProvider, 'note', { refId: ref.id, externalId: ticketIdOf(ref.external_id), body: note });
     }
     n++;
   }

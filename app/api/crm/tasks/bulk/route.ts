@@ -9,14 +9,14 @@ import { catchRef, crmError, CrmRefError, invalidBody, unauthorized } from '@/li
 import { getUserTimeZone } from '@/lib/user-tz';
 import { dueOnDate } from '@/lib/crm-tasks-index';
 import { TASK_KINDS } from '@/lib/crm-constants';
-import { TASK_PRIORITIES } from '@/lib/tasks-shared';
+import { TASK_PRIORITIES, isTaskStatus } from '@/lib/tasks-shared';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
  * Tareas en masa (el listado de Tareas): completar, reabrir, borrar o fijar
- * owner, prioridad, cola, proyecto, tipo o fecha. Cada tarea pasa por la misma
+ * owner, prioridad, estado, cola, proyecto, tipo o fecha. Cada tarea pasa por la misma
  * regla que editarla de a una: tiene que ser una tarea del workspace que la
  * persona ve. Las que no, cuentan como `failed` sin decir por qué.
  */
@@ -47,6 +47,13 @@ export async function POST(req: NextRequest) {
         const p = v ?? '';
         if (!(TASK_PRIORITIES as readonly string[]).includes(p)) return crmError(400, 'invalid_input');
         patch = { priority: p as (typeof TASK_PRIORITIES)[number] };
+        break;
+      }
+      case 'status': {
+        // Estado como en HubSpot; vacío = no empezada. 'completed' la completa.
+        const st = v ?? 'not_started';
+        if (!isTaskStatus(st)) return crmError(400, 'invalid_input');
+        patch = { status: st };
         break;
       }
       case 'taskKind': {
