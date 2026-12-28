@@ -276,8 +276,8 @@
 .wa-locked-head .wa-locked-pin { flex: none; }
 .gr-inbox button.ib-archived-entry { width: 100%; font: inherit; font-size: var(--wa-fs-ui); text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--wa-border); cursor: pointer; }
 .gr-inbox .ib-locked-entry > svg { flex: none; color: var(--wa-primary); }
-.gr-inbox .ib-locked-head { display: flex; align-items: center; gap: 8px; padding-right: 8px; border-bottom: 1px solid var(--wa-border); }
-.gr-inbox .ib-locked-head .ib-archived-entry { flex: 1 1 auto; min-width: 0; border-bottom: 0; }
+.gr-inbox .ib-locked-head { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid var(--wa-border); }
+.gr-inbox .ib-locked-title { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wa-fs-name); font-weight: 500; color: var(--wa-text); }
 .gr-inbox .ib-locked-head .btn { flex: none; }
 .gr-inbox .ib-locked-note { margin-top: 8px; }
 .zs-lock-gate { position: relative; display: flex; align-items: center; justify-content: center; }
