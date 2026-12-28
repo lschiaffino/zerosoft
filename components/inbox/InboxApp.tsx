@@ -4,7 +4,7 @@ import PanelSplitters from '@/components/groups/PanelSplitters';
 import { INBOX_LAYOUT, inboxPanelsKey } from '@/lib/groups-panels';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { Link, usePathname } from '@/i18n/navigation';
 import { useChatLock } from '@/components/chat-lock/useChatLock';
 import ChatLockGate from '@/components/chat-lock/ChatLockGate';
 import EmptyState from '@/components/ui/EmptyState';
@@ -211,13 +211,15 @@ export default function InboxApp(props: {
   const pathname = usePathname();
   const route = useMemo(() => parseInboxPath(pathname), [pathname]);
   const view = route ? route.view : props.view;
-  const router = useRouter();
   const tl = useTranslations('inboxWa.chatLock');
   // "Chats bloqueados" (como WhatsApp): la vista que pide el PIN de la persona (lib/chat-lock.ts).
+  // Entrar y salir de la carpeta cambia la lista acá mismo, como las otras vistas (pushUrl, sin ir al servidor): con
+  // router.push, después de un pushState de la bandeja, a veces la navegación no llegaba y la carpeta no se abría.
+  const goView = (v: InboxView) => pushUrl(inboxUrl({ view: v, folderId: null }, new URLSearchParams(window.location.search).get('t')));
   const chatLock = useChatLock('inbox', {
-    onOpen: () => router.push(viewHref('locked')),
+    onOpen: () => goView('locked'),
     onReset: () => {
-      if (view === 'locked') router.push(viewHref('inbox'));
+      if (view === 'locked') goView('inbox');
     },
   });
   const folderId = route ? route.folderId : (props.folder?.id ?? null);
@@ -1183,7 +1185,7 @@ export default function InboxApp(props: {
   /** Salir de "Chats bloqueados": la carpeta se cierra (la próxima vez pide el PIN de nuevo). */
   const leaveLocked = () => {
     if (openId && threads.some((x) => x.id === openId)) closeConvo();
-    router.push(viewHref('inbox'));
+    goView('inbox');
     void chatLock.relock();
   };
 
