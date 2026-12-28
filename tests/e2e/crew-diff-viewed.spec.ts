@@ -93,6 +93,7 @@ test('marcar un archivo como visto lo pliega, sobrevive la recarga y vuelve si e
   await ctx.close();
 
   // A 390, en oscuro y en los cinco aspectos: la cabecera baja de línea sin correr la página y el checkbox se toca bien.
+  // Otro navegador (contexto nuevo): lo visto se guarda por navegador, así que acá el archivo arranca sin marcar.
   const phone = await browser.newContext({ baseURL, viewport: PHONE, hasTouch: true, isMobile: true });
   await phone.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL! }]);
   await setTheme(phone, baseURL!, 'dark');
@@ -106,15 +107,19 @@ test('marcar un archivo como visto lo pliega, sobrevive la recarga y vuelve si e
     expect(b!.height).toBeGreaterThanOrEqual(40);
     expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     if (look === 'current') {
-      await p.screenshot({ path: test.info().outputPath('crew-viewed-390-dark-folded.png') });
-      await p.getByTestId('crew-diff-viewed').first().click();
-      await expect(p.getByTestId('crew-diff-viewed').first()).not.toBeChecked();
-      await expect.poll(() => isOpen(p)).toBe(true);
+      const pick = p.getByTestId('crew-diff-viewed').first();
+      await expect(pick).not.toBeChecked();
+      expect(await isOpen(p)).toBe(true);
       await settle(p);
       await check(p, 'crew diff viewed 390 dark', { tap: true });
       await p.screenshot({ path: test.info().outputPath('crew-viewed-390-dark-open.png') });
-      await p.getByTestId('crew-diff-viewed').first().click();
-      await expect(p.getByTestId('crew-diff-viewed').first()).toBeChecked();
+      await pick.click();
+      await expect(pick).toBeChecked();
+      await expect.poll(() => isOpen(p)).toBe(false);
+      await p.screenshot({ path: test.info().outputPath('crew-viewed-390-dark-folded.png') });
+      await pick.click();
+      await expect(pick).not.toBeChecked();
+      await expect.poll(() => isOpen(p)).toBe(true);
     }
   }
   await ok(phone.request.put('/api/profile/look', { data: { look: 'current' } }));
