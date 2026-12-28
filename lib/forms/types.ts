@@ -73,6 +73,8 @@ export const choiceSchema = z.object({
   points: z.number().min(-1000).max(1000).optional(),
   /** Multi choice: elegirla borra las demás ("Ninguna de las anteriores"). */
   exclusive: z.boolean().optional(),
+  /** Con `randomize`: queda al final de la lista mezclada ("Otro", "No sé"). Las exclusivas ya quedan al final. */
+  pinned: z.boolean().optional(),
 });
 export type Choice = z.infer<typeof choiceSchema>;
 
