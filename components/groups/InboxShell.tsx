@@ -1882,18 +1882,6 @@ export default function InboxShell({
     setCoverList(null);
     setCoverFolder(id);
   };
-  // "Copiar a mis listas": una lista propia y privada con los mismos filtros, fija en esta línea. La de la dueña no se toca.
-  async function copyCoverList() {
-    if (!coverActiveList) return;
-    const name = coverActiveList.name;
-    const r = await api<SavedListDto>('/api/groups/lists', { body: { name, shared: false, filters: { ...coverActiveList.filters, lines: [coverLineId] } } });
-    if (!r.data) return showToast(errText(r.error), true);
-    const created = r.data;
-    setLists((ls) => [...ls, created]);
-    notifyListsChanged();
-    showToast(t('cover.copied', { name }));
-  }
-
   // "Mi copia": la organización de la dueña pasa a listas y carpetas propias, para cambiarlas sin tocar las de ella
   // (lib/groups-cover.ts copyLineOrganization). Un clic, una escritura; después se vuelve a la organización propia.
   const [copyingCover, setCopyingCover] = useState(false);
@@ -1961,27 +1949,18 @@ export default function InboxShell({
                 </button>
               </div>
             )}
-            {coverOrg && !covering && !archivedView && !deletedView && (
-              <p className="gr-cover-offer">
-                <button type="button" className="btn btn-secondary btn-sm gr-cover-btn" aria-pressed={false} onClick={enterCover} data-testid="lines-cover-enter">
-                  {t('cover.enter', { name: coverOrg.owner.name })}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" disabled={copyingCover} onClick={() => void copyCoverAll()} data-testid="lines-cover-copy-all">
-                  {t('cover.copyAll')}
-                </button>
-              </p>
-            )}
+            {/* Mirando lo de la dueña: un renglón que avisa que es solo para leer y un "Volver" chico. Entrar, guardarlo
+                como propio y volver están en Filtros, para no sumar botones a la bandeja. */}
             {covering && coverOrg && (
               <section className="gr-cover" aria-label={t('cover.label', { name: coverOrg.owner.name })} data-testid="lines-cover">
-                <p className="gr-cover-note ui-help" data-testid="lines-cover-note">
-                  {t('cover.banner', { name: coverOrg.owner.name })}
+                <p className="gr-cover-head">
+                  <span className="gr-cover-note ui-help" data-testid="lines-cover-note">
+                    {t('cover.banner', { name: coverOrg.owner.name })}
+                  </span>
+                  <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" onClick={exitCover} aria-label={t('cover.exit')} data-testid="lines-cover-exit">
+                    {t('cover.back')}
+                  </button>
                 </p>
-                <button type="button" className="btn btn-secondary btn-sm gr-cover-btn" aria-pressed={true} onClick={exitCover} data-testid="lines-cover-exit">
-                  {t('cover.exit')}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" disabled={copyingCover} onClick={() => void copyCoverAll()} data-testid="lines-cover-copy-all">
-                  {t('cover.copyAll')}
-                </button>
                 <nav className="gr-list-views" aria-label={t('cover.views', { name: coverOrg.owner.name })} data-testid="lines-cover-views">
                   <button type="button" className={`gr-view${!coverActiveList && !coverActiveFolder ? ' is-on' : ''}`} aria-pressed={!coverActiveList && !coverActiveFolder} onClick={() => pickCoverList(null)} data-testid="lines-cover-all">
                     {t('lists.allChats')}
@@ -2002,14 +1981,6 @@ export default function InboxShell({
                       </button>
                     ))}
                   </nav>
-                )}
-                {coverActiveList && (
-                  <p className="gr-list-meta ui-help">
-                    {t('cover.readOnly', { name: coverOrg.owner.name })}
-                    <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" onClick={() => void copyCoverList()} data-testid="lines-cover-copy">
-                      {t('cover.copy')}
-                    </button>
-                  </p>
                 )}
               </section>
             )}
@@ -2410,14 +2381,50 @@ export default function InboxShell({
         renderCustom={(field, value, onChange) =>
           field.id === 'hsProps' ? <HubspotFilter immediate value={Array.isArray(value) ? (value as HubspotPropFilter[]) : NO_HS} onChange={(next) => onChange(next.length ? next : undefined)} /> : null
         }
-        extraAction={{
-          label: t('lists.save'),
-          onClick: (next) => {
-            setPanelOpen(false);
-            applyFilters(valuesToFilters(next));
-            setSaving('new');
-          },
-        }}
+        extraAction={
+          covering
+            ? {
+                // Mirando lo de la dueña, "guardar" es quedarse con su organización como listas y carpetas propias.
+                label: t('cover.copyAll'),
+                testId: 'lines-cover-copy-all',
+                disabled: copyingCover,
+                onClick: () => {
+                  setPanelOpen(false);
+                  void copyCoverAll();
+                },
+              }
+            : {
+                label: t('lists.save'),
+                onClick: (next) => {
+                  setPanelOpen(false);
+                  applyFilters(valuesToFilters(next));
+                  setSaving('new');
+                },
+              }
+        }
+        lead={
+          coverOrg && (covering || (!archivedView && !deletedView && !lockedView)) ? (
+            <>
+              <p className="ui-filter-lead-label">{t('cover.label', { name: coverOrg.owner.name })}</p>
+              {covering && <p className="ui-filter-lead-text">{t('cover.leadOn', { name: coverOrg.owner.name })}</p>}
+              <button
+                type="button"
+                className="ui-filter-item ui-filter-lead-item"
+                data-testid={covering ? 'lines-cover-leave' : 'lines-cover-enter'}
+                onClick={() => {
+                  setPanelOpen(false);
+                  if (covering) exitCover();
+                  else enterCover();
+                }}
+              >
+                <span className="ui-filter-item-name">{covering ? t('cover.exit') : t('cover.enter', { name: coverOrg.owner.name })}</span>
+                <svg className="ui-filter-lead-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              </button>
+            </>
+          ) : null
+        }
       />
       <SaveListModal
         mode={saving}

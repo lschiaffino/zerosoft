@@ -127,7 +127,7 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
     expect(((await (await beto.request.get('/api/groups/lists')).json()) as { lists: unknown[] }).lists).toEqual([]);
     expect(((await (await beto.request.get(`/api/groups/chats?folder=${folder.id}`)).json()) as { rows: unknown[] }).rows).toEqual([]);
 
-    // Beto abre la bandeja: ve la línea como siempre y la opción de verla como la organiza Ana.
+    // Beto abre la bandeja: ve la línea como siempre, sin botones de más; la opción de verla como la organiza Ana está en Filtros.
     const page = await beto.newPage();
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
@@ -135,16 +135,36 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
     // La lista de chats (el panel de la derecha muestra "Lo primero" con los mismos chats: no cuenta).
     const chatList = page.getByRole('region', { name: 'Chats and groups', exact: true });
     await expect(chatList.getByText(`Beta ${tag}`).first()).toBeVisible({ timeout: FIRST });
+    const filtersBtn = page.getByTestId('lines-filter-button');
+    const panel = page.getByTestId('filter-panel');
     const enter = page.getByTestId('lines-cover-enter');
+    await expect(enter).toHaveCount(0);
+    await expect(page.getByTestId('lines-cover')).toHaveCount(0);
+    await expect(async () => {
+      await filtersBtn.click();
+      await expect(panel).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: FIRST });
     await expect(enter).toBeVisible();
     await expect(enter).toContainText(ws.ana.name);
-    await expect(page.getByTestId('lines-cover')).toHaveCount(0);
+    await expect(page.getByTestId('filter-panel-lead')).toContainText(ws.ana.name);
     await shot(page, 'lines-offer-1280');
+    // Esc y un clic afuera cierran el panel sin entrar.
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await filtersBtn.click();
+    await expect(enter).toBeVisible();
+    await page.mouse.click(1270, 890);
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByTestId('lines-cover')).toHaveCount(0);
+    await filtersBtn.click();
     await enter.click();
+    await expect(panel).toHaveCount(0);
 
     const cover = page.getByTestId('lines-cover');
     await expect(cover).toBeVisible();
     await expect(page.getByTestId('lines-cover-note')).toContainText(ws.ana.name);
+    // El aviso es un renglón con "Volver"; guardar y volver a lo propio están en Filtros.
+    await expect(cover.getByTestId('lines-cover-copy-all')).toHaveCount(0);
     await expect(enter).toHaveCount(0);
     await expect(page.getByTestId('lines-cover-all')).toHaveAttribute('aria-pressed', 'true');
     // La lista de Ana: solo el chat que ella tiene fijado.
@@ -157,13 +177,15 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
     await expect(chatList.getByText(`Alfa ${tag}`).first()).toBeVisible();
     await shot(page, 'lines-cover-list-1280');
 
-    // Solo lectura: se copia a las listas propias; la de Ana queda igual y sigue siendo solo suya.
-    await page.getByTestId('lines-cover-copy').click();
-    await expect
-      .poll(async () => ((await (await beto.request.get('/api/groups/lists')).json()) as { lists: Array<{ name: string; ownerId: string; shared: boolean; filters: { lines?: string[] } }> }).lists)
-      .toEqual([expect.objectContaining({ name: `Activos ${tag}`, ownerId: ws.beto.id, shared: false, filters: expect.objectContaining({ pinned: 'yes', lines: [line] }) })]);
-    const anaLists = ((await (await ana.request.get('/api/groups/lists')).json()) as { lists: Array<{ name: string; ownerId: string; filters: unknown }> }).lists;
-    expect(anaLists).toEqual([expect.objectContaining({ name: `Activos ${tag}`, ownerId: ws.ana.id, filters: { pinned: 'yes' } })]);
+    // Filtros, mirando lo de Ana: arriba "Volver a mi organización" y, donde va "Guardar como lista", "Guardar en mis listas".
+    await filtersBtn.click();
+    await expect(page.getByTestId('lines-cover-leave')).toBeVisible();
+    await expect(page.getByTestId('lines-cover-copy-all')).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Save as list', exact: true })).toHaveCount(0);
+    await shot(page, 'lines-cover-filters-1280');
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(cover).toBeVisible();
 
     // La carpeta de Ana: el chat que ella guardó ahí.
     await page.getByTestId('lines-cover-all').click();
@@ -178,26 +200,39 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
     // Para Beto el chat sigue sin carpeta: lo de Ana no pasó a ser suyo.
     expect((await sql('SELECT COUNT(*) AS c FROM groups_chat_folders WHERE person_id = ?', [ws.beto.id]))[0].c).toBe(0);
 
-    // Se recuerda al recargar, con teclado se sale, y vuelve su organización (con la lista copiada).
+    // Se recuerda al recargar; con teclado se sale desde el "Volver" del aviso, y desde Filtros también.
     await page.reload({ waitUntil: 'networkidle' });
     await expect(cover).toBeVisible({ timeout: 30_000 });
     const exit = page.getByTestId('lines-cover-exit');
     await exit.focus();
     await page.keyboard.press('Enter');
     await expect(cover).toHaveCount(0);
-    await expect(enter).toBeVisible();
     await expect(chatList.getByText(`Beta ${tag}`).first()).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Saved lists' }).getByRole('link', { name: `Activos ${tag}`, exact: true })).toBeVisible();
-    await page.reload({ waitUntil: 'networkidle' });
-    await expect(enter).toBeVisible({ timeout: 30_000 });
-    await expect(cover).toHaveCount(0);
-
-    // "Mi copia": la organización de Ana pasa a ser listas y carpetas de Beto. La lista que ya copió no se repite.
+    await filtersBtn.click();
     await enter.click();
     await expect(cover).toBeVisible();
-    await cover.getByTestId('lines-cover-copy-all').click();
+    await filtersBtn.click();
+    await page.getByTestId('lines-cover-leave').click();
+    await expect(panel).toHaveCount(0);
+    await expect(cover).toHaveCount(0);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(chatList.getByText(`Beta ${tag}`).first()).toBeVisible({ timeout: 30_000 });
+    await expect(cover).toHaveCount(0);
+    expect(((await (await beto.request.get('/api/groups/lists')).json()) as { lists: unknown[] }).lists).toEqual([]);
+
+    // "Guardar en mis listas": la organización de Ana pasa a ser listas y carpetas de Beto; la de Ana queda igual.
+    await filtersBtn.click();
+    await enter.click();
+    await expect(cover).toBeVisible();
+    await filtersBtn.click();
+    await page.getByTestId('lines-cover-copy-all').click();
     await expect(cover).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Saved lists' }).getByRole('link', { name: `Activos ${tag}`, exact: true })).toHaveCount(1);
+    await expect
+      .poll(async () => ((await (await beto.request.get('/api/groups/lists')).json()) as { lists: Array<{ name: string; ownerId: string; shared: boolean; filters: { lines?: string[] } }> }).lists)
+      .toEqual([expect.objectContaining({ name: `Activos ${tag}`, ownerId: ws.beto.id, shared: false, filters: expect.objectContaining({ pinned: 'yes', lines: [line] }) })]);
+    const anaLists = ((await (await ana.request.get('/api/groups/lists')).json()) as { lists: Array<{ name: string; ownerId: string; filters: unknown }> }).lists;
+    expect(anaLists).toEqual([expect.objectContaining({ name: `Activos ${tag}`, ownerId: ws.ana.id, filters: { pinned: 'yes' } })]);
     const betoFolders = async () => ((await (await beto.request.get('/api/groups/folders')).json()) as { folders: Array<{ id: string; name: string; chats: number }> }).folders;
     await expect.poll(async () => (await betoFolders()).map((f) => [f.name, f.chats])).toEqual([[`Al día ${tag}`, 1]]);
     // Beto cambia su copia a gusto: edita la lista, la borra, vacía y borra la carpeta. Lo de Ana queda igual.
@@ -236,22 +271,27 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
         await expect(mobile.locator('html')).toHaveAttribute('data-look', look);
         await expect(mobile.locator('html')).toHaveAttribute('data-theme', theme);
         const mCover = mobile.getByTestId('lines-cover');
+        const mFilters = mobile.getByTestId('lines-filter-button');
+        const mPanel = mobile.getByTestId('filter-panel');
+        await expect(mFilters).toBeVisible({ timeout: 30_000 });
+        if (await mCover.isVisible()) await mobile.getByTestId('lines-cover-exit').tap();
+        await expect(mCover).toHaveCount(0);
+        // Filtros: la hoja con "Ver como la organiza…" arriba.
+        await mFilters.tap();
         const mEnter = mobile.getByTestId('lines-cover-enter');
-        await expect(mCover.or(mEnter).first()).toBeVisible({ timeout: 30_000 });
-        if (await mEnter.isVisible()) {
-          if (((await mEnter.boundingBox())?.height ?? 0) < 40) problems.push(`${at} entrar < 40px`);
-          if (((await mobile.getByTestId('lines-cover-copy-all').boundingBox())?.height ?? 0) < 40) problems.push(`${at} hacer mi copia < 40px`);
-          if ((await sideScroll(mobile)) > 0) problems.push(`${at} scroll lateral (oferta)`);
-          await shot(mobile, `lines-offer-390-${look}-${theme}`);
-          await mEnter.tap();
-        }
+        await expect(mEnter).toBeVisible();
+        const tall = async (id: string, what: string) => {
+          const box = await mobile.getByTestId(id).first().boundingBox();
+          if (!box || box.height < 40) problems.push(`${at} ${what} mide ${box?.height ?? 0}px`);
+        };
+        await tall('lines-cover-enter', 'entrar');
+        if ((await sideScroll(mobile)) > 0) problems.push(`${at} scroll lateral (filtros)`);
+        await shot(mobile, `lines-offer-390-${look}-${theme}`);
+        await mEnter.tap();
+        await expect(mPanel).toHaveCount(0);
         await expect(mCover).toBeVisible();
         await mCover.getByTestId('lines-cover-list').tap();
-        await expect(mobile.getByTestId('lines-cover-copy')).toBeVisible();
-        for (const id of ['lines-cover-exit', 'lines-cover-copy-all', 'lines-cover-all', 'lines-cover-list', 'lines-cover-folder', 'lines-cover-copy']) {
-          const box = await mobile.getByTestId(id).first().boundingBox();
-          if (!box || box.height < 40) problems.push(`${at} ${id} mide ${box?.height ?? 0}px`);
-        }
+        for (const id of ['lines-cover-exit', 'lines-cover-all', 'lines-cover-list', 'lines-cover-folder']) await tall(id, id);
         const fit = await mCover.evaluate((el) => {
           const r = el.getBoundingClientRect();
           return r.left >= 0 && r.right <= window.innerWidth + 1;
@@ -259,7 +299,17 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
         if (!fit) problems.push(`${at} el bloque se sale de la pantalla`);
         if ((await sideScroll(mobile)) > 0) problems.push(`${at} scroll lateral`);
         await shot(mobile, `lines-cover-390-${look}-${theme}`);
-        await mobile.getByTestId('lines-cover-exit').tap();
+        // Filtros mirando lo de Ana: volver y guardar, de 40px o más, sin salirse de la hoja.
+        await mFilters.tap();
+        await expect(mobile.getByTestId('lines-cover-leave')).toBeVisible();
+        await tall('lines-cover-leave', 'volver (filtros)');
+        await tall('lines-cover-copy-all', 'guardar en mis listas');
+        const footFits = await mPanel.evaluate((el) => [...el.querySelectorAll('button')].every((b) => b.offsetParent === null || b.getBoundingClientRect().right <= window.innerWidth + 1));
+        if (!footFits) problems.push(`${at} un botón de la hoja se sale de la pantalla`);
+        if ((await sideScroll(mobile)) > 0) problems.push(`${at} scroll lateral (filtros mirando)`);
+        await shot(mobile, `lines-cover-filters-390-${look}-${theme}`);
+        await mobile.getByTestId('lines-cover-leave').tap();
+        await expect(mPanel).toHaveCount(0);
         await expect(mCover).toHaveCount(0);
       }
     }
@@ -330,38 +380,65 @@ test('Inbox: Compartidos conmigo se puede ver como lo organiza quien compartió'
     await expect(rows).toHaveCount(2, { timeout: FIRST });
     // Por actividad: el más nuevo arriba. Como lo tiene Ana: su fijado primero, con su carpeta.
     await expect(rows.first()).toHaveAttribute('data-thread', nuevo);
+    // Un solo botón, "Order": abre un menú con las opciones (Esc y un clic afuera lo cierran).
     const toggle = page.getByTestId('inbox-shared-owner-order');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    const menu = page.getByTestId('context-menu');
+    const item = (key: string) => menu.locator(`[data-key="${key}"]`);
+    await expect(toggle).toHaveAttribute('data-on', '0');
+    await expect(page.getByTestId('inbox-shared-owner-copy')).toHaveCount(0);
+    // Con next dev el primer clic puede llegar antes de que la página hidrate: se reintenta hasta que abre.
+    await expect(async () => {
+      await toggle.click();
+      await expect(item('on')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: FIRST });
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(menu).toBeVisible();
+    await page.mouse.click(1270, 890);
+    await expect(menu).toHaveCount(0);
+    await toggle.click();
+    await item('on').click();
+    await expect(toggle).toHaveAttribute('data-on', '1');
     await expect(rows.first()).toHaveAttribute('data-thread', viejo);
     await expect(rows.first()).toHaveAttribute('data-owner-pinned', '1');
     await expect(rows.first().getByTestId('inbox-shared-owner-folders')).toContainText(`Clientes ${tag}`);
     await expect(page.getByTestId('inbox-shared-owner-help')).toBeVisible();
+    await toggle.click();
+    await expect(item('save')).toBeVisible();
+    await expect(item('off')).toBeVisible();
     await shot(page, 'inbox-shared-1280');
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
     // Se recuerda al recargar y se apaga con el teclado.
     await page.reload({ waitUntil: 'networkidle' });
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+    await expect(toggle).toHaveAttribute('data-on', '1', { timeout: 30_000 });
     await expect(rows.first()).toHaveAttribute('data-thread', viejo);
     await toggle.focus();
     await page.keyboard.press('Enter');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(item('save')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(item('off')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('data-on', '0');
     await expect(rows.first()).toHaveAttribute('data-thread', nuevo);
     await expect(page.getByTestId('inbox-shared-owner-folders')).toHaveCount(0);
 
     // Mi orden: copiar el de Ana y cambiarlo. Los fijados de Ana no se tocan.
     await toggle.click();
-    await page.getByTestId('inbox-shared-owner-copy').click();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await item('on').click();
+    await toggle.click();
+    await item('save').click();
+    await expect(toggle).toHaveAttribute('data-on', '0');
     await expect(rows.first()).toHaveAttribute('data-thread', viejo);
     await expect(rows.first()).toHaveAttribute('data-my-pinned', '1');
-    const item = (id: string) => page.locator('.ib-shared-item', { has: page.locator(`[data-thread="${id}"]`) }).getByTestId('inbox-shared-mypin');
-    await expect(item(viejo)).toHaveAttribute('aria-pressed', 'true');
-    await item(viejo).click();
+    const myPin = (id: string) => page.locator('.ib-shared-item', { has: page.locator(`[data-thread="${id}"]`) }).getByTestId('inbox-shared-mypin');
+    await expect(myPin(viejo)).toHaveAttribute('aria-pressed', 'true');
+    await myPin(viejo).click();
     await expect(rows.first()).toHaveAttribute('data-thread', nuevo);
-    await item(nuevo).focus();
+    await myPin(nuevo).focus();
     await page.keyboard.press('Enter');
-    await expect(item(nuevo)).toHaveAttribute('aria-pressed', 'true');
+    await expect(myPin(nuevo)).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(async () => (await sql('SELECT thread_id FROM inbox_thread_shares WHERE user_id = ? AND pinned_at IS NOT NULL', [ws.beto.id])).map((r) => r.thread_id)).toEqual([nuevo]);
     const anaPins = (await sql('SELECT id FROM inbox_threads WHERE owner_id = ? AND pinned_at IS NOT NULL ORDER BY id', [ws.ana.id])).map((r) => String(r.id));
     expect(anaPins).toEqual([viejo, privado].sort());
@@ -381,19 +458,33 @@ test('Inbox: Compartidos conmigo se puede ver como lo organiza quien compartió'
         await expect(mobile.locator('html')).toHaveAttribute('data-look', look);
         const mToggle = mobile.getByTestId('inbox-shared-owner-order');
         await expect(mToggle).toBeVisible({ timeout: 30_000 });
-        if ((await mToggle.getAttribute('aria-pressed')) === 'true') await mToggle.tap();
-        await expect(mToggle).toHaveAttribute('aria-pressed', 'false');
+        const mMenu = mobile.getByTestId('context-menu');
+        const mItem = (key: string) => mMenu.locator(`[data-key="${key}"]`);
+        if ((await mToggle.getAttribute('data-on')) === '1') {
+          await mToggle.tap();
+          await mItem('off').tap();
+        }
+        await expect(mToggle).toHaveAttribute('data-on', '0');
         const pin = await mobile.getByTestId('inbox-shared-mypin').first().boundingBox();
         if (!pin || pin.height < 40 || pin.width < 40) problems.push(`${at} fijar mide ${pin?.width ?? 0}x${pin?.height ?? 0}px`);
         if ((await sideScroll(mobile)) > 0) problems.push(`${at} scroll lateral (mi orden)`);
         await shot(mobile, `inbox-shared-mine-390-${look}-${theme}`);
         await mToggle.tap();
-        await expect(mToggle).toHaveAttribute('aria-pressed', 'true');
+        await mItem('on').tap();
+        await expect(mToggle).toHaveAttribute('data-on', '1');
         await expect(mobile.getByTestId('inbox-shared-row').first()).toHaveAttribute('data-thread', viejo);
         const box = await mToggle.boundingBox();
         if (!box || box.height < 40) problems.push(`${at} botón mide ${box?.height ?? 0}px`);
+        await mToggle.tap();
+        for (const key of ['save', 'off']) {
+          const b = await mItem(key).boundingBox();
+          if (!b || b.height < 40) problems.push(`${at} menú ${key} mide ${b?.height ?? 0}px`);
+          if (b && b.x + b.width > 391) problems.push(`${at} menú ${key} se sale de la pantalla`);
+        }
         if ((await sideScroll(mobile)) > 0) problems.push(`${at} scroll lateral`);
         await shot(mobile, `inbox-shared-390-${look}-${theme}`);
+        await mobile.keyboard.press('Escape');
+        await expect(mMenu).toHaveCount(0);
       }
     }
     expect(problems).toEqual([]);

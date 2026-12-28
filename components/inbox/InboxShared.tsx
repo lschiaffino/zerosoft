@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { SharedItem, SharedMessage, TeamPerson, ThreadTeam as Team } from '@/lib/inbox/team';
 import Avatar from '@/components/groups/wa/Avatar';
-import { ArrowLeft, PinIcon } from '@/components/groups/wa/icons';
+import { ArrowLeft, FilterIcon, PinIcon } from '@/components/groups/wa/icons';
+import { ContextMenu, type ContextMenuAnchor, type ContextMenuItem } from '@/components/ui/ContextMenu';
 import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import { pushUrl } from '@/components/app/shallowNav';
@@ -65,6 +66,26 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
       }
       return !on;
     });
+  };
+  const orderBtn = useRef<HTMLButtonElement>(null);
+  const [orderMenu, setOrderMenu] = useState<ContextMenuAnchor | null>(null);
+  // El menú se cierra en el pointerdown de afuera; si ese pointerdown fue sobre este mismo botón, el click que sigue
+  // no lo vuelve a abrir (tocar el botón con el menú abierto lo cierra, como cualquier menú).
+  const orderClosedAt = useRef(0);
+  const skipOrderClick = useRef(false);
+  const closeOrderMenu = () => {
+    orderClosedAt.current = Date.now();
+    setOrderMenu(null);
+  };
+  const openOrderMenu = () => {
+    const el = orderBtn.current;
+    if (skipOrderClick.current) {
+      skipOrderClick.current = false;
+      return;
+    }
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    setOrderMenu({ x: r.left, y: r.bottom + 4, label: t('orderMenu'), returnFocus: el });
   };
   const canOwnerOrder = hasOwnerOrder(items);
   const asOwner = ownerOrder && canOwnerOrder;
@@ -144,6 +165,13 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
     pushUrl(sharedUrl(id));
   };
 
+  const orderItems: ContextMenuItem[] = asOwner
+    ? [
+        { key: 'save', label: t('ownerCopy'), onSelect: () => void copyOwnerOrder() },
+        { key: 'off', label: t('ownerOrderOff'), onSelect: toggleOwnerOrder },
+      ]
+    : [{ key: 'on', label: t('ownerOrderOn'), onSelect: toggleOwnerOrder }];
+
   const errText = (code: string) => (te.has(code) ? te(code as 'generic') : te('generic'));
 
   return (
@@ -156,21 +184,31 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
       )}
       <div className={`ib-shared-split${openId ? ' has-open' : ''}`}>
         <nav className="ib-shared-list" aria-label={t('title')}>
+          {/* Una sola entrada: "Orden" abre el menú con ver como lo organiza quien compartió, guardarlo en mi orden y volver. */}
           {canOwnerOrder && (
             <div className="ib-shared-order">
-              <button type="button" className={`btn btn-ghost btn-sm ib-shared-order-btn${asOwner ? ' is-on' : ''}`} aria-pressed={asOwner} onClick={toggleOwnerOrder} data-testid="inbox-shared-owner-order">
-                {asOwner ? t('ownerOrderOff') : t('ownerOrderOn')}
+              <button
+                ref={orderBtn}
+                type="button"
+                className={`btn btn-ghost btn-sm ib-shared-order-btn${asOwner ? ' is-on' : ''}`}
+                aria-haspopup="menu"
+                aria-expanded={orderMenu !== null}
+                onPointerDown={() => {
+                  skipOrderClick.current = Date.now() - orderClosedAt.current < 100;
+                }}
+                onClick={openOrderMenu}
+                data-testid="inbox-shared-owner-order"
+                data-on={asOwner ? '1' : '0'}
+              >
+                <FilterIcon size={18} />
+                <span>{t('orderMenu')}</span>
               </button>
               {asOwner && (
-                <>
-                  <p className="ib-dim ib-shared-order-help" data-testid="inbox-shared-owner-help">
-                    {t('ownerOrderHelp')}
-                  </p>
-                  <button type="button" className="btn btn-ghost btn-sm ib-shared-order-btn" onClick={() => void copyOwnerOrder()} data-testid="inbox-shared-owner-copy">
-                    {t('ownerCopy')}
-                  </button>
-                </>
+                <p className="ib-dim ib-shared-order-help" data-testid="inbox-shared-owner-help">
+                  {t('ownerOrderHelp')}
+                </p>
               )}
+              <ContextMenu anchor={orderMenu} items={orderItems} onClose={closeOrderMenu} />
             </div>
           )}
           {items.length === 0 ? (
