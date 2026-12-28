@@ -69,6 +69,11 @@ export interface AdvancedFieldDef {
    */
   assocLabels?: boolean;
   /**
+   * Con `assocLabels`: la fila del vínculo guarda sus etiquetas solo como lista
+   * JSON en `labels` (crm_object_links), sin la columna `label`.
+   */
+  labelList?: boolean;
+  /**
    * Solo el vínculo con un objeto asociado (`assoc.<objeto>.custom`): no es una
    * propiedad; lo usan las reglas sobre sus propiedades propias
    * (`assoc.<objeto>.custom:<name>`).
@@ -92,15 +97,21 @@ function assocLabelListSql(j: string): string {
   return `(CASE WHEN json_valid(${j}.labels) AND json_type(${j}.labels) = 'array' AND json_extract(${j}.labels, '$[0]') IS ${j}.label THEN ${j}.labels ELSE json_array(${j}.label) END)`;
 }
 
+/** La lista de etiquetas de un vínculo de objeto propio (solo `labels`, JSON; '' = ninguna). */
+function linkLabelListSql(j: string): string {
+  return `(CASE WHEN json_valid(${j}.labels) AND json_type(${j}.labels) = 'array' THEN ${j}.labels ELSE '[]' END)`;
+}
+
 function assocLabelCondition(def: AdvancedFieldDef, op: string, values: string[]): SqlCondition | null {
   if (!def.exists) return null;
   const j = def.expr;
+  const list = def.labelList ? linkLabelListSql(j) : assocLabelListSql(j);
   if (op === 'known' || op === 'unknown') {
-    const any = `${def.exists} AND ${j}.label != '')`;
+    const any = def.labelList ? `${def.exists} AND json_array_length(${list}) > 0)` : `${def.exists} AND ${j}.label != '')`;
     return { sql: op === 'known' ? any : `NOT ${any}`, args: [] };
   }
   if ((op !== 'is' && op !== 'isnot') || !values.length) return null;
-  const has = `${def.exists} AND EXISTS (SELECT 1 FROM json_each(${assocLabelListSql(j)}) xlv WHERE xlv.value IN (${marks(values.length)})))`;
+  const has = `${def.exists} AND EXISTS (SELECT 1 FROM json_each(${list}) xlv WHERE xlv.value IN (${marks(values.length)})))`;
   return { sql: op === 'is' ? has : `NOT ${has}`, args: values };
 }
 

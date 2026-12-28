@@ -389,11 +389,13 @@ export interface ObjectAssocSource {
   /** Label de la propiedad primaria del objeto (vacío = el genérico "Nombre"). */
   primaryLabel: string;
   customDefs: CrmCustomFieldRow[];
+  /** Las etiquetas de asociación del objeto (su juego, `custom:<id>`); sin ninguna no hay filtro por etiqueta. */
+  labels?: AdvFilterOption[];
 }
 
 /** Los textos de cada objeto propio para el panel, traducidos con su nombre (`tv` = el `t` de next-intl con valores). */
 export function objectAssocSources(
-  objects: Array<{ id: string; singular: string; plural: string; primaryLabel: string; customDefs: CrmCustomFieldRow[] }>,
+  objects: Array<{ id: string; singular: string; plural: string; primaryLabel: string; customDefs: CrmCustomFieldRow[]; labels?: AdvFilterOption[] }>,
   tv: (key: string, values: Record<string, string>) => string,
 ): ObjectAssocSource[] {
   return objects.map((o) => {
@@ -405,6 +407,7 @@ export function objectAssocSources(
       countLabel: tv('filters.assocCountObject', values),
       primaryLabel: o.primaryLabel,
       customDefs: o.customDefs,
+      labels: o.labels,
     };
   });
 }
@@ -425,7 +428,12 @@ export function objectAssocFilterFields(t: T, objects: ObjectAssocSource[], owne
       { key: 'updated', label: t('filters.field.updated'), type: 'date', group },
       ...customFilterFields(o.customDefs, owners, group),
     ];
+    // Etiqueta de asociación ("Vehículo asociado: Etiqueta de asociación"), si el objeto tiene alguna.
+    const label: AdvFilterField[] = o.labels?.length
+      ? [{ key: objectAssocKey(o.id, 'label'), label: `${prefix}: ${t('filters.assocLabel')}`, type: 'select', group, options: o.labels }]
+      : [];
     return [
+      ...label,
       ...props.map((f) => ({ ...f, key: objectAssocKey(o.id, f.key), label: `${prefix}: ${f.label}` })),
       { key: objectAssocKey(o.id, 'count'), label: o.countLabel, type: 'number', group, ops: COUNT_OPS },
     ];

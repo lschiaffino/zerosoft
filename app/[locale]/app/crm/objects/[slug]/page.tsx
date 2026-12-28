@@ -9,6 +9,7 @@ import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { getObjectBySlug, listObjects, listRecords, objectEntity } from '@/lib/crm-objects';
 import { objectAssocKey, type AssocFilterKind } from '@/lib/crm-filter-model';
+import { assocLabelOptions, listAssociationLabels, objectLabelPair } from '@/lib/crm-assoc-labels';
 import { parseCustom, parseFilterRules } from '@/lib/crm';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { fieldOptions } from '@/lib/crm-custom-fields';
@@ -71,11 +72,16 @@ export default async function ObjectRecordsPage(props: {
   const rawFilters = one(sp.filters) ?? '';
   const settingsOpen = admin && one(sp.settings) === '1';
 
-  const [access, owners, scope] = await Promise.all([
+  const [access, owners, scope, allObjects, labelRows] = await Promise.all([
     fieldAccessFor(sessionFieldViewer(user), entity),
     ownerOptions(user),
     sessionScope(user),
+    listObjects(user.id),
+    listAssociationLabels(user.id),
   ]);
+  // Las etiquetas de asociación: las de este objeto en todos sus vínculos y, con registros de otro objeto, también las de ese.
+  const labelsOf = (objectId: string) => assocLabelOptions(objectLabelPair(objectId), labelRows, () => '');
+  const ownLabels = labelsOf(object.id);
   const defs = access.visible;
   const customTypes = customFilterTypes(defs);
   const rules = parseFilterRules(rawFilters).filter((r) => !r.f.startsWith('custom:') || r.f.slice(7) in customTypes);
@@ -107,14 +113,21 @@ export default async function ObjectRecordsPage(props: {
     ...ASSOC_KINDS.flatMap((kind): FilterBuilderField[] => {
       const prefix = t(`filters.assoc.${kind}`);
       return [
+        ...(ownLabels.length
+          ? [{ key: `assoc.${kind}.label`, label: `${prefix}: ${t('filters.assocLabel')}`, type: 'select' as const, options: ownLabels }]
+          : []),
         { key: `assoc.${kind}.name`, label: `${prefix}: ${t('filters.field.name')}`, type: 'text' },
         { key: `assoc.${kind}.owner`, label: `${prefix}: ${t('filters.field.owner')}`, type: 'select', options: owners },
         { key: `assoc.${kind}.count`, label: t(`filters.assocCount.${kind}`), type: 'number' },
       ];
     }),
-    ...(await listObjects(user.id)).flatMap((o): FilterBuilderField[] => {
+    ...allObjects.flatMap((o): FilterBuilderField[] => {
       const values = { name: o.singular, plural: o.plural };
+      const labels = o.id === object.id ? ownLabels : [...ownLabels, ...labelsOf(o.id)];
       return [
+        ...(labels.length
+          ? [{ key: objectAssocKey(o.id, 'label'), label: `${t('filters.assocObject', values)}: ${t('filters.assocLabel')}`, type: 'select' as const, options: labels }]
+          : []),
         { key: objectAssocKey(o.id, 'name'), label: `${t('filters.assocObject', values)}: ${o.primary_label || t('filters.field.name')}`, type: 'text' },
         { key: objectAssocKey(o.id, 'count'), label: t('filters.assocCountObject', values), type: 'number' },
       ];
