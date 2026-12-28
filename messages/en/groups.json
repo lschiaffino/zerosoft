@@ -1451,6 +1451,7 @@
   },
   "cover": {
     "label": "{name}'s setup",
+    "leadLabel": "Setup",
     "enter": "View as {name} organizes it",
     "exit": "Back to my own setup",
     "back": "Back",

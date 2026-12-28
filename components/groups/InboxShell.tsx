@@ -251,6 +251,13 @@ const IMPORTS_CLOSED_KEY = 'zs-lines-imports-closed';
 /** Cubrir una línea: en este navegador se recuerda, por línea, que se la está viendo como la organiza su dueña. */
 const coverKey = (lineId: string) => `zs-lines-cover:${lineId}`;
 
+/** La flecha de los renglones de la franja de Filtros (como la de los campos). */
+const LEAD_GO = (
+  <svg className="ui-filter-lead-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+);
+
 export default function InboxShell({
   labels,
   people = [],
@@ -2384,18 +2391,10 @@ export default function InboxShell({
         renderCustom={(field, value, onChange) =>
           field.id === 'hsProps' ? <HubspotFilter immediate value={Array.isArray(value) ? (value as HubspotPropFilter[]) : NO_HS} onChange={(next) => onChange(next.length ? next : undefined)} /> : null
         }
+        // Mirando lo de la dueña no hay "Guardar como lista" en el pie: guardar su organización va en la franja de arriba.
         extraAction={
           covering
-            ? {
-                // Mirando lo de la dueña, "guardar" es quedarse con su organización como listas y carpetas propias.
-                label: t('cover.copyAll'),
-                testId: 'lines-cover-copy-all',
-                disabled: copyingCover,
-                onClick: () => {
-                  setPanelOpen(false);
-                  void copyCoverAll();
-                },
-              }
+            ? undefined
             : {
                 label: t('lists.save'),
                 onClick: (next) => {
@@ -2408,23 +2407,52 @@ export default function InboxShell({
         lead={
           coverOrg && (covering || (!archivedView && !deletedView && !lockedView)) ? (
             <>
-              <p className="ui-filter-lead-label">{t('cover.label', { name: coverOrg.owner.name })}</p>
-              {covering && <p className="ui-filter-lead-text">{t('cover.leadOn', { name: coverOrg.owner.name })}</p>}
-              <button
-                type="button"
-                className="ui-filter-item ui-filter-lead-item"
-                data-testid={covering ? 'lines-cover-leave' : 'lines-cover-enter'}
-                onClick={() => {
-                  setPanelOpen(false);
-                  if (covering) exitCover();
-                  else enterCover();
-                }}
-              >
-                <span className="ui-filter-item-name">{covering ? t('cover.exit') : t('cover.enter', { name: coverOrg.owner.name })}</span>
-                <svg className="ui-filter-lead-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="m9 6 6 6-6 6" />
-                </svg>
-              </button>
+              <p className="ui-filter-lead-label">{covering ? t('cover.label', { name: coverOrg.owner.name }) : t('cover.leadLabel')}</p>
+              {covering ? (
+                <>
+                  <p className="ui-filter-lead-text">{t('cover.leadOn', { name: coverOrg.owner.name })}</p>
+                  <div className="ui-filter-lead-actions">
+                    <button
+                      type="button"
+                      className="ui-filter-item ui-filter-lead-item"
+                      disabled={copyingCover}
+                      data-testid="lines-cover-copy-all"
+                      onClick={() => {
+                        setPanelOpen(false);
+                        void copyCoverAll();
+                      }}
+                    >
+                      <span className="ui-filter-item-name">{t('cover.copyAll')}</span>
+                      {LEAD_GO}
+                    </button>
+                    <button
+                      type="button"
+                      className="ui-filter-item ui-filter-lead-item"
+                      data-testid="lines-cover-leave"
+                      onClick={() => {
+                        setPanelOpen(false);
+                        exitCover();
+                      }}
+                    >
+                      <span className="ui-filter-item-name">{t('cover.exit')}</span>
+                      {LEAD_GO}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="ui-filter-item ui-filter-lead-item"
+                  data-testid="lines-cover-enter"
+                  onClick={() => {
+                    setPanelOpen(false);
+                    enterCover();
+                  }}
+                >
+                  <span className="ui-filter-item-name">{t('cover.enter', { name: coverOrg.owner.name })}</span>
+                  {LEAD_GO}
+                </button>
+              )}
             </>
           ) : null
         }

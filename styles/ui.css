@@ -1520,11 +1520,16 @@ dialog.ui-filter-panel::backdrop { background: transparent; }
 .ui-filter-lead-text { margin: 0 0 4px; padding: 0 6px; font-size: 0.8125rem; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
 .ui-filter-panel .ui-filter-lead-item { padding: 6px; min-height: 36px; }
 .ui-filter-lead-item .ui-filter-item-name { white-space: normal; overflow-wrap: anywhere; }
-/* Como los campos: la flecha solo en la hoja del teléfono; en escritorio el renglón abraza su texto. */
-.ui-filter-lead-go { display: none; flex: none; color: var(--ink-3); }
-.ui-filter-panel.is-sheet .ui-filter-lead-go { display: block; }
-.ui-filter-panel:not(.is-sheet) .ui-filter-lead { padding-inline: 12px; }
-.ui-filter-panel:not(.is-sheet) .ui-filter-lead-item { align-self: flex-start; width: auto; max-width: 100%; }
+/* La flecha dice que el renglón lleva a otro lado: en la hoja, al borde como la de los campos; en escritorio, pegada al texto. */
+.ui-filter-lead-go { flex: none; color: var(--ink-3); }
+.ui-filter-lead-actions { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ui-filter-panel:not(.is-sheet) .ui-filter-lead { padding-inline: 6px; }
+.ui-filter-panel:not(.is-sheet) .ui-filter-lead-actions { flex-direction: row; flex-wrap: wrap; gap: 2px 16px; }
+.ui-filter-panel:not(.is-sheet) .ui-filter-lead-item { align-self: flex-start; width: auto; max-width: 100%; gap: 6px; }
+.ui-filter-panel:not(.is-sheet) .ui-filter-lead-item .ui-filter-item-name { flex: 0 1 auto; }
+/* En la hoja, el texto de los renglones cae en x=16, como el título y la búsqueda; mismo fondo que la lista de campos. */
+.ui-filter-panel.is-sheet .ui-filter-lead { padding-inline: 10px; background: var(--bg); }
+.ui-filter-panel .ui-filter-lead-item:disabled { cursor: default; opacity: 0.6; }
 @media (pointer: coarse) { .ui-filter-panel .ui-filter-lead-item { min-height: 44px; } }
 @media (pointer: coarse) {
   .ui-filter-panel .btn-sm { --btn-h: 40px; }

@@ -6,6 +6,7 @@ import type { SharedItem, SharedMessage, TeamPerson, ThreadTeam as Team } from '
 import Avatar from '@/components/groups/wa/Avatar';
 import { ArrowLeft, FilterIcon, PinIcon } from '@/components/groups/wa/icons';
 import { ContextMenu, type ContextMenuAnchor, type ContextMenuItem } from '@/components/ui/ContextMenu';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import { pushUrl } from '@/components/app/shallowNav';
@@ -165,10 +166,17 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
     pushUrl(sharedUrl(id));
   };
 
+  // Guardar pisa los fijados propios: si hay alguno que cambiaría, se pregunta antes. Si no, se guarda directo.
+  const [confirmCopy, setConfirmCopy] = useState(false);
+  const askCopyOwnerOrder = () => {
+    if (items.some((x) => x.myPinned && x.ownerPinned !== x.myPinned)) setConfirmCopy(true);
+    else void copyOwnerOrder();
+  };
+  // Primero lo reversible (volver), después guardar, separado.
   const orderItems: ContextMenuItem[] = asOwner
     ? [
-        { key: 'save', label: t('ownerCopy'), onSelect: () => void copyOwnerOrder() },
         { key: 'off', label: t('ownerOrderOff'), onSelect: toggleOwnerOrder },
+        { key: 'save', label: t('ownerCopy'), onSelect: askCopyOwnerOrder, divider: true },
       ]
     : [{ key: 'on', label: t('ownerOrderOn'), onSelect: toggleOwnerOrder }];
 
@@ -201,7 +209,7 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
                 data-on={asOwner ? '1' : '0'}
               >
                 <FilterIcon size={18} />
-                <span>{t('orderMenu')}</span>
+                <span>{asOwner ? t('orderMenuOn') : t('orderMenu')}</span>
               </button>
               {asOwner && (
                 <p className="ib-dim ib-shared-order-help" data-testid="inbox-shared-owner-help">
@@ -209,6 +217,18 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
                 </p>
               )}
               <ContextMenu anchor={orderMenu} items={orderItems} onClose={closeOrderMenu} />
+              <ConfirmDialog
+                open={confirmCopy}
+                title={t('copyTitle')}
+                body={t('copyBody')}
+                confirmLabel={t('copyConfirm')}
+                cancelLabel={t('cancel')}
+                onConfirm={() => {
+                  setConfirmCopy(false);
+                  void copyOwnerOrder();
+                }}
+                onCancel={() => setConfirmCopy(false)}
+              />
             </div>
           )}
           {items.length === 0 ? (

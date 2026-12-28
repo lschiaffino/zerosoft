@@ -1451,6 +1451,7 @@
   },
   "cover": {
     "label": "Organização de {name}",
+    "leadLabel": "Organização",
     "enter": "Ver como {name} organiza",
     "exit": "Voltar para a minha organização",
     "back": "Voltar",

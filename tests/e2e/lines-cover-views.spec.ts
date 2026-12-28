@@ -18,6 +18,8 @@ const uid = () => Math.random().toString(36).slice(2, 8);
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 const THEMES = ['light', 'dark'] as const;
 const INBOX = '/en/app/lines/inbox';
+// En el teléfono, en castellano: los textos más largos son los que más se parten en 390.
+const INBOX_ES = '/es/app/lines/inbox';
 // Con next dev la primera carga compila cada ruta de la bandeja: más tiempo (CI usa el build).
 const FIRST = process.env.E2E_DEV === '1' ? 300_000 : 30_000;
 
@@ -147,6 +149,7 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
     await expect(enter).toBeVisible();
     await expect(enter).toContainText(ws.ana.name);
     await expect(page.getByTestId('filter-panel-lead')).toContainText(ws.ana.name);
+    await expect(panel.locator('.ui-filter-foot').getByRole('button', { name: 'Save as list', exact: true })).toBeVisible();
     await shot(page, 'lines-offer-1280');
     // Esc y un clic afuera cierran el panel sin entrar.
     await page.keyboard.press('Escape');
@@ -179,8 +182,10 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
 
     // Filtros, mirando lo de Ana: arriba "Volver a mi organización" y, donde va "Guardar como lista", "Guardar en mis listas".
     await filtersBtn.click();
-    await expect(page.getByTestId('lines-cover-leave')).toBeVisible();
-    await expect(page.getByTestId('lines-cover-copy-all')).toBeVisible();
+    const lead = page.getByTestId('filter-panel-lead');
+    await expect(lead.getByTestId('lines-cover-leave')).toBeVisible();
+    await expect(lead.getByTestId('lines-cover-copy-all')).toBeVisible();
+    await expect(panel.locator('.ui-filter-foot').getByTestId('lines-cover-copy-all')).toHaveCount(0);
     await expect(panel.getByRole('button', { name: 'Save as list', exact: true })).toHaveCount(0);
     await shot(page, 'lines-cover-filters-1280');
     await page.keyboard.press('Escape');
@@ -267,7 +272,7 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
       for (const theme of THEMES) {
         await phone.addCookies([{ name: 'zs_theme', value: theme, url: baseURL }]);
         const at = `${look}/${theme}`;
-        await mobile.goto(INBOX, { waitUntil: 'networkidle' });
+        await mobile.goto(INBOX_ES, { waitUntil: 'networkidle' });
         await expect(mobile.locator('html')).toHaveAttribute('data-look', look);
         await expect(mobile.locator('html')).toHaveAttribute('data-theme', theme);
         const mCover = mobile.getByTestId('lines-cover');
@@ -404,9 +409,12 @@ test('Inbox: Compartidos conmigo se puede ver como lo organiza quien compartió'
     await expect(rows.first()).toHaveAttribute('data-owner-pinned', '1');
     await expect(rows.first().getByTestId('inbox-shared-owner-folders')).toContainText(`Clientes ${tag}`);
     await expect(page.getByTestId('inbox-shared-owner-help')).toBeVisible();
+    // Con el orden de Ana puesto, el botón lo dice; en el menú va primero volver (reversible) y después guardar.
+    await expect(toggle).toContainText(':');
     await toggle.click();
     await expect(item('save')).toBeVisible();
     await expect(item('off')).toBeVisible();
+    await expect(menu.locator('[data-key]').first()).toHaveAttribute('data-key', 'off');
     await shot(page, 'inbox-shared-1280');
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
@@ -416,8 +424,6 @@ test('Inbox: Compartidos conmigo se puede ver como lo organiza quien compartió'
     await expect(rows.first()).toHaveAttribute('data-thread', viejo);
     await toggle.focus();
     await page.keyboard.press('Enter');
-    await expect(item('save')).toBeFocused();
-    await page.keyboard.press('ArrowDown');
     await expect(item('off')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(toggle).toHaveAttribute('data-on', '0');
@@ -445,6 +451,18 @@ test('Inbox: Compartidos conmigo se puede ver como lo organiza quien compartió'
     await page.reload({ waitUntil: 'networkidle' });
     await expect(rows.first()).toHaveAttribute('data-thread', nuevo, { timeout: 30_000 });
     await shot(page, 'inbox-shared-mine-1280');
+    // Con un orden propio que cambiaría, guardar el de Ana pregunta antes; cancelar deja el propio como estaba.
+    await toggle.click();
+    await item('on').click();
+    await toggle.click();
+    await item('save').click();
+    await expect(page.getByTestId('confirm-dialog-cancel')).toBeVisible();
+    await page.getByTestId('confirm-dialog-cancel').click();
+    await expect(page.getByTestId('confirm-dialog-cancel')).toBeHidden();
+    expect((await sql('SELECT thread_id FROM inbox_thread_shares WHERE user_id = ? AND pinned_at IS NOT NULL', [ws.beto.id])).map((r) => r.thread_id)).toEqual([nuevo]);
+    await toggle.click();
+    await item('off').click();
+    await expect(toggle).toHaveAttribute('data-on', '0');
 
     // Los cinco aspectos, claro y oscuro, en el teléfono.
     const mobile = await phone.newPage();
