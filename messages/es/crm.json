@@ -2122,7 +2122,9 @@
       "any": "Algún registro asociado",
       "all": "Todos los registros asociados",
       "chip": "(todos) {op}"
-    }
+    },
+    "groupTicket": "Propiedades del ticket",
+    "groupLead": "Propiedades del lead"
   },
   "meetings": {
     "book": "Agendar reunión",
@@ -4032,7 +4034,8 @@
       "lastActivity": "Última actividad",
       "created": "Creado",
       "updated": "Última modificación"
-    }
+    },
+    "ownerMe": "Yo"
   },
   "tickets": {
     "title": "Tickets",
@@ -6170,7 +6173,10 @@
       "allCalls": "Todas las llamadas",
       "myCalls": "Mis llamadas",
       "callsToday": "Hoy",
-      "callsThisWeek": "Esta semana"
+      "callsThisWeek": "Esta semana",
+      "allLeads": "Todos los leads",
+      "myOpenLeads": "Mis leads abiertos",
+      "openLeads": "Leads abiertos"
     },
     "columns": {
       "button": "Editar columnas",
@@ -6199,7 +6205,8 @@
         "tasks": "Tareas",
         "meetings": "Reuniones",
         "tickets": "Tickets",
-        "calls": "Llamadas"
+        "calls": "Llamadas",
+        "leads": "Leads"
       },
       "you": "Vos",
       "formerMember": "Ex miembro",

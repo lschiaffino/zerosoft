@@ -116,3 +116,23 @@ export function listFilterModel(
     .filter((g) => g.rules.length > 0);
   return { v: 1, groups };
 }
+
+/**
+ * El filtro avanzado ya listo para un listado (`filters`, `customTypes` y
+ * `filterEnv` de su filtro de lib/crm-*.ts), leído como listFilterModel: lo
+ * usan "Exportar la vista" de tickets y leads, así el archivo trae lo mismo
+ * que la tabla. Sin reglas aplicables, `filters` queda vacío.
+ */
+export async function listFilterFor(
+  viewer: FieldViewer,
+  entity: FilterEntity,
+  raw: string | null | undefined,
+  who: { viewerId: string; timeZone: string },
+): Promise<{ filters?: FilterModel; customTypes: Record<string, FilterFieldType>; filterEnv: FilterEnv & { strictCustom: true } }> {
+  const access = await fieldAccessFor(viewer, entity);
+  const customTypes: Record<string, FilterFieldType> = Object.fromEntries(access.visible.map((d) => [d.name, filterTypeFor(d.type)]));
+  const assocCustomTypes = await assocCustomTypesIfNamed(viewer, entity, raw);
+  const filterEnv = { viewerId: who.viewerId, timeZone: who.timeZone, strictCustom: true as const, ...(assocCustomTypes ? { assocCustomTypes } : {}) };
+  const model = listFilterModel(raw, entity, { customTypes, env: filterEnv });
+  return { filters: model.groups.length ? model : undefined, customTypes, filterEnv };
+}

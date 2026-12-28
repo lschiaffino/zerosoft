@@ -1,5 +1,5 @@
 /**
- * CRM: lo que necesitan los listados de contactos, empresas y deals para
+ * CRM: lo que necesitan los listados de contactos, empresas, deals, tickets y leads para
  * filtrar por sus asociados más allá de las propiedades de fábrica: las
  * propiedades propias que quien mira ve en cada objeto asociado (el panel las
  * ofrece y el compilador las acepta, FilterEnv.assocCustomTypes), las etapas
@@ -35,7 +35,7 @@ export interface AssocFilterContext {
 export async function assocFilterContext(
   viewer: FieldViewer,
   workspaceId: string,
-  entity: 'contacts' | 'companies' | 'deals',
+  entity: keyof typeof ASSOC_KINDS_OF,
 ): Promise<AssocFilterContext> {
   const kinds = ASSOC_KINDS_OF[entity];
   const [access, stages, ticketPipelines, objects, labelRows] = await Promise.all([

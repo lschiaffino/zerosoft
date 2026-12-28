@@ -21,6 +21,9 @@ import { listLeadsForExport, listLeadsView, type LeadFilter } from './crm-leads'
 import { listProductsForExport, listQuotesForExport, parseQuoteItems } from './crm-products';
 import { getObject, listRecordsForExport, listRecordsView, objectEntity, type RecordFilter } from './crm-objects';
 import { parseFilterRules } from './crm-filters';
+import { listFilterFor } from './crm-filter-http';
+import { listViewContext, viewViewerFor } from './crm-views';
+import { SAVED_VIEW_PARAM, resolveViewState } from './crm-views-shared';
 import { filterTypeFor } from './crm-custom-fields';
 import { customValue, localDateTime, type ReadableTable } from './crm-export-readable';
 import type { XlsxCell } from './xlsx-writer';
@@ -75,11 +78,13 @@ function pick<T extends string>(v: string | null, allowed: readonly T[]): T | un
  * Los filtros del listado de leads (app/[locale]/app/crm/leads/(list)/page.tsx) desde su query. En el
  * board no cuentan la etapa ni el estado, como en la página.
  */
-export function leadViewFilter(list: URLSearchParams): Omit<LeadFilter, 'ownerScope' | 'page' | 'pageSize' | 'contactId' | 'companyId'> {
+export function leadViewFilter(list: URLSearchParams, viewerId?: string): Omit<LeadFilter, 'ownerScope' | 'page' | 'pageSize' | 'contactId' | 'companyId'> {
   const board = list.get('view') === 'board';
+  // `me` (la vista "Mis leads abiertos" o una guardada así): quien mira.
+  const owner = list.get('owner') === 'me' ? viewerId : list.get('owner');
   return {
     q: list.get('q')?.trim() || undefined,
-    owner: list.get('owner') || undefined,
+    owner: owner || undefined,
     listId: list.get('list') || undefined,
     stageId: board ? undefined : list.get('stage') || undefined,
     status: board ? undefined : pick(list.get('status'), LEAD_STATUSES),
@@ -132,7 +137,15 @@ export async function recordExportTable(entity: RecordExportEntity, ctx: RecordE
     let viewTotal: number | undefined;
     let rows: Awaited<ReturnType<typeof listLeadsForExport>>;
     if (view) {
-      const res = await listLeadsView(ctx.workspaceId, { ...leadViewFilter(view.list), ownerScope: ctx.scope }, view.cap);
+      // El estado del listado como lo arma la página: la vista guardada activa (`sv`) y los params de la URL.
+      const params = Object.fromEntries(view.list.entries());
+      const access = await fieldAccessFor(ctx.viewer, 'leads');
+      const views = await listViewContext(await viewViewerFor(ctx.viewer), 'leads', params[SAVED_VIEW_PARAM], access.hidden);
+      const { state } = resolveViewState('leads', params, views.activeQuery);
+      const list = new URLSearchParams(state);
+      if (view.list.get('view') === 'board') list.set('view', 'board');
+      const advanced = await listFilterFor(ctx.viewer, 'leads', state.filters, { viewerId: ctx.viewer.personId, timeZone: ctx.timeZone });
+      const res = await listLeadsView(ctx.workspaceId, { ...leadViewFilter(list, ctx.viewer.personId), ...advanced, ownerScope: ctx.scope }, view.cap);
       rows = res.rows;
       viewTotal = res.total;
     } else {

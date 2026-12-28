@@ -1,5 +1,5 @@
 /**
- * CRM, vistas guardadas de los listados (contactos, empresas, deals, tareas, reuniones, llamadas y tickets), como
+ * CRM, vistas guardadas de los listados (contactos, empresas, deals, tareas, reuniones, llamadas, tickets y leads), como
  * las de HubSpot. Puro: lo usan el server, los componentes y los unitarios.
  *
  * Una vista guarda el estado del listado, nunca resultados: los filtros
@@ -18,7 +18,7 @@ import { parseFilterModel, serializeFilterModel, type FilterModel } from './crm-
 import { parseCustomSort } from './crm-list-sort';
 import { serializeQuickFilters } from './crm-quick-filters';
 
-export const VIEW_ENTITIES = ['contacts', 'companies', 'deals', 'tasks', 'meetings', 'calls', 'tickets'] as const;
+export const VIEW_ENTITIES = ['contacts', 'companies', 'deals', 'tasks', 'meetings', 'calls', 'tickets', 'leads'] as const;
 export type ViewEntity = (typeof VIEW_ENTITIES)[number];
 
 export function isViewEntity(v: unknown): v is ViewEntity {
@@ -50,9 +50,11 @@ export const VIEW_STATE_KEYS: Record<ViewEntity, readonly string[]> = {
   meetings: ['range', 'owner', 'outcome', 'q', 'sort', 'cols', 'freeze'],
   // Llamadas: fechas, owner, resultado, dirección, canal, texto, orden y columnas (lib/crm-calls-index-shared.ts).
   calls: ['range', 'owner', 'outcome', 'direction', 'channel', 'q', 'sort', 'cols', 'freeze'],
-  // Tickets: texto, pipeline, estado (abierto o cerrado), etapa, prioridad, owner (`me` = quien mira), lista estática, orden y
-  // columnas (lib/crm-tickets.ts). La tabla o el tablero no son de la vista.
-  tickets: ['q', 'pipeline', 'status', 'stage', 'priority', 'owner', 'list', 'sort', 'cols', 'freeze'],
+  // Tickets: texto, pipeline, estado (abierto o cerrado), etapa, prioridad, owner (`me` = quien mira), lista estática, filtro
+  // avanzado, orden y columnas (lib/crm-tickets.ts). La tabla o el tablero no son de la vista.
+  tickets: ['q', 'pipeline', 'status', 'stage', 'priority', 'owner', 'list', 'filters', 'sort', 'cols', 'freeze'],
+  // Leads: texto, etapa, estado, owner (`me` = quien mira), lista estática, filtro avanzado y orden (lib/crm-leads.ts).
+  leads: ['q', 'stage', 'status', 'owner', 'list', 'filters', 'sort'],
 };
 
 const CUSTOM_KEY = /^custom_([A-Za-z0-9_-]{1,100})$/;
@@ -121,6 +123,12 @@ export const DEFAULT_VIEWS: Record<ViewEntity, readonly DefaultView[]> = {
     { key: 'all', labelKey: 'allTickets', query: {} },
     { key: 'mine', labelKey: 'myOpenTickets', query: { owner: 'me', status: 'open' } },
     { key: 'open', labelKey: 'openTickets', query: { status: 'open' } },
+  ],
+  // Las vistas por defecto del índice de Leads de HubSpot: todos, mis leads abiertos y los abiertos.
+  leads: [
+    { key: 'all', labelKey: 'allLeads', query: {} },
+    { key: 'mine', labelKey: 'myOpenLeads', query: { owner: 'me', status: 'open' } },
+    { key: 'open', labelKey: 'openLeads', query: { status: 'open' } },
   ],
 };
 

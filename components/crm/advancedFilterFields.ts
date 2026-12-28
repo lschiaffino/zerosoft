@@ -7,7 +7,7 @@ import { ASSOC_FILTER_KEYS, objectAssocKey, OWNER_ME, OWNER_UNASSIGNED, type Ass
 
 /**
  * Propiedades que ofrece el panel de filtros avanzados de cada listado
- * (contactos, empresas, deals). Las claves son las de los mapas de lib/crm.ts
+ * (contactos, empresas, deals, tickets y leads). Las claves son las de los mapas de lib/crm.ts
  * (CRM_FILTER_FIELDS); las propias van como `custom:<name>`. Puro: lo arman
  * las páginas server y viaja al panel como props.
  */
@@ -322,6 +322,55 @@ function ticketFilterFields(t: T, o: { owners: AdvFilterOption[]; pipelines: Ass
     { key: 'owner', label: t('tickets.form.owner'), type: 'select', group, options: ownerOptions(t, o.owners) },
     { key: 'created', label: t('filters.field.created'), type: 'date', group },
     { key: 'closedAt', label: t('tickets.columns.closed'), type: 'date', group },
+  ];
+}
+
+/**
+ * El panel de filtros del listado de tickets (alias t en lib/crm.ts,
+ * CRM_FILTER_FIELDS.tickets): las propiedades del ticket, las propias y
+ * "Miembro de la lista". Los asociados se suman con associatedFilterSets.
+ */
+export function ticketIndexFilterFields(opts: {
+  t: T;
+  owners: AdvFilterOption[];
+  customDefs: CrmCustomFieldRow[];
+  pipelines: AssocFilterSources['pipelines'];
+  staticLists?: AdvFilterOption[];
+}): AdvFilterField[] {
+  const { t } = opts;
+  const group = t('filters.groupTicket');
+  const base = ticketFilterFields(t, { owners: opts.owners, pipelines: opts.pipelines }).map((f) => ({ ...f, group }));
+  return [
+    ...base.slice(0, 1),
+    { key: 'description', label: t('tickets.form.description'), type: 'text', group },
+    ...base.slice(1),
+    { key: 'updated', label: t('filters.field.updated'), type: 'date', group },
+    ...customFilterFields(opts.customDefs, opts.owners, t('filters.groupCustom')),
+    ...listField(t, opts.staticLists),
+  ];
+}
+
+/**
+ * El panel de filtros del listado de leads (alias l, CRM_FILTER_FIELDS.leads):
+ * las propiedades del lead, las propias y "Miembro de la lista".
+ */
+export function leadIndexFilterFields(opts: {
+  t: T;
+  owners: AdvFilterOption[];
+  sources: AdvFilterOption[];
+  stages: AdvFilterOption[];
+  customDefs: CrmCustomFieldRow[];
+  staticLists?: AdvFilterOption[];
+}): AdvFilterField[] {
+  const { t } = opts;
+  const group = t('filters.groupLead');
+  return [
+    ...leadFilterFields(t, { owners: opts.owners, sources: opts.sources, stages: opts.stages }).map((f) => ({ ...f, group })),
+    { key: 'disqualifyReason', label: t('leads.export.disqualifyReason'), type: 'text', group },
+    { key: 'convertedAt', label: t('leads.export.converted'), type: 'date', group },
+    { key: 'updated', label: t('filters.field.updated'), type: 'date', group },
+    ...customFilterFields(opts.customDefs, opts.owners, t('filters.groupCustom')),
+    ...listField(t, opts.staticLists),
   ];
 }
 
