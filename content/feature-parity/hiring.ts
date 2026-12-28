@@ -29,7 +29,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Workable',
-  lastReviewed: '2026-12-10',
+  lastReviewed: '2026-12-28',
   percentHidden: { note: loc(['This table lists everything Workable documents, feature by feature, including its AI agent, sourcing and integrations, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que Workable documenta, función por función, con su agente de IA, búsqueda de candidatos e integraciones, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o Workable documenta, função por função, com seu agente de IA, busca de candidatos e integrações, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'jobs', label: loc(['Jobs', 'Puestos', 'Vagas']) },
@@ -207,7 +207,13 @@ const parity: ProductParity = {
       detail: ['Only the hiring team and admins see them, and they stay off the careers page, the feed and search. Calendar events are not marked private', 'Solo los ven el equipo y los admins, y quedan fuera de la página de empleos, del feed y de la búsqueda. Los eventos de calendario no se marcan privados', 'Só a equipe e os admins veem, e ficam fora da página de vagas, do feed e da busca. Os eventos de calendário não ficam privados'],
     }),
     row('ai-job-content', 'jobs', ['AI job descriptions and interview questions', 'Avisos y preguntas de entrevista con IA', 'Descrições de vaga e perguntas de entrevista com IA'], 'missing'),
-    row('careers-widget', 'careers', ['Embeddable job list', 'Lista de empleos para embeber', 'Lista de vagas para incorporar'], 'missing'),
+    row('careers-widget', 'careers', ['Embeddable job list', 'Lista de empleos para embeber', 'Lista de vagas para incorporar'], 'have', {
+      detail: [
+        'A script copied from Hiring settings lists the published jobs on your own site, grouped by department, location or not at all, with links to each job. It takes your site\'s fonts and colors. No search or filters inside the list',
+        'Un script que se copia de los ajustes de Hiring lista los puestos publicados en tu propio sitio, agrupados por área, por ubicación o sin agrupar, con links a cada aviso. Toma las fuentes y los colores de tu sitio. Sin búsqueda ni filtros en la lista',
+        'Um script copiado dos ajustes do Hiring lista as vagas publicadas no seu próprio site, agrupadas por área, por local ou sem agrupar, com links para cada vaga. Usa as fontes e as cores do seu site. Sem busca nem filtros na lista',
+      ],
+    }),
     row('candidate-search', 'candidates', ['Search all candidates across jobs', 'Búsqueda de candidatos en todos los puestos', 'Busca de candidatos em todas as vagas'], 'have', {
       weight: 2,
       detail: ['Search and filters in the URL, limited to the jobs each person can see. No boolean operators', 'Búsqueda y filtros en la URL, limitada a los puestos que cada persona ve. Sin operadores booleanos', 'Busca e filtros na URL, limitada às vagas que cada pessoa vê. Sem operadores booleanos'],

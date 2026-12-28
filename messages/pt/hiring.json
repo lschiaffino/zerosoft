@@ -578,7 +578,13 @@
     "newReason": "Novo motivo",
     "addReason": "Adicionar motivo",
     "resetReasons": "Voltar aos motivos padrão",
-    "requireReason": "Pedir um motivo para recusar um candidato"
+    "requireReason": "Pedir um motivo para recusar um candidato",
+    "embedTitle": "Lista de vagas para o seu site",
+    "embedHelp": "Cole este código onde a lista deve aparecer no seu site. Ele mostra as vagas publicadas, agrupadas por área, com links para se candidatar aqui. Usa as fontes e as cores do seu site.",
+    "embedCopy": "Copiar código",
+    "embedCopied": "Copiado",
+    "embedCopyError": "Não foi possível copiar. Selecione o código e copie manualmente.",
+    "embedOptions": "Para agrupar por local, adicione data-group=\"location\" à tag script, ou data-group=\"none\" para uma lista única."
   },
   "errors": {
     "generic": "Algo deu errado. Tente de novo.",

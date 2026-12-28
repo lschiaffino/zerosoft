@@ -2818,6 +2818,7 @@ export const CATALOG_EXCLUDED: string[] = [
   "{\"path\":\"/api/groups/webhooks/[id]\",\"method\":\"GET\",\"reason\":\"creates a credential or a capability URL, or stores third-party keys: it outlives the connection, so it is done in the web app (Lines settings)\"}",
   "{\"path\":\"/api/groups/webhooks/[id]\",\"method\":\"PATCH\",\"reason\":\"creates a credential or a capability URL, or stores third-party keys: it outlives the connection, so it is done in the web app (Lines settings)\"}",
   "{\"path\":\"/api/groups/webhooks/deliveries/[id]\",\"method\":\"POST\",\"reason\":\"creates a credential or a capability URL, or stores third-party keys: it outlives the connection, so it is done in the web app (Lines settings)\"}",
+  "{\"path\":\"/api/hiring/public/[handle]/embed\",\"method\":\"GET\",\"reason\":\"public visitor flow, authenticated by a token in the URL or by nothing: it does not act as the logged-in person\"}",
   "{\"path\":\"/api/hiring/public/[handle]/feed\",\"method\":\"GET\",\"reason\":\"public visitor flow, authenticated by a token in the URL or by nothing: it does not act as the logged-in person\"}",
   "{\"path\":\"/api/hiring/public/[handle]/sitemap\",\"method\":\"GET\",\"reason\":\"public visitor flow, authenticated by a token in the URL or by nothing: it does not act as the logged-in person\"}",
   "{\"path\":\"/api/hiring/public/apply\",\"method\":\"POST\",\"reason\":\"public visitor flow, authenticated by a token in the URL or by nothing: it does not act as the logged-in person\"}",
