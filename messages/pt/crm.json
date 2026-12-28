@@ -583,6 +583,11 @@
     "addStageConfirm": "Adicionar etapa",
     "bulkSelected": "{count} selecionados",
     "bulkConfirmDelete": "Mover {count} negócios para a lixeira?",
+    "undoMove": {
+      "action": "Desfazer",
+      "dismiss": "Fechar",
+      "done": "{deal} voltou para {stage}"
+    },
     "keyboard": {
       "hint": "Teclado: as setas percorrem os cartões, Shift + seta esquerda ou direita muda a etapa, Enter abre a prévia e M o menu de etapa.",
       "cardLabel": "{deal}, em {stage}",

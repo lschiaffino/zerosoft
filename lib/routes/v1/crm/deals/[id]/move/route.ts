@@ -48,7 +48,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   }
   let result;
   try {
-    result = await moveDealWithFields(auth.user.id, params.id, { stageId, lostReason, fields }, auth.user.email, auth.personId);
+    result = await moveDealWithFields(auth.user.id, params.id, { stageId, lostReason, fields, undo: parsed.data.undo }, auth.user.email, auth.personId);
   } catch (err) {
     if (err instanceof CrmRefError) return apiError(400, err.code, 'A referenced record is not valid.');
     throw err;

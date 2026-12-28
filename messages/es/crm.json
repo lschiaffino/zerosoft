@@ -583,6 +583,11 @@
     "addStageConfirm": "Agregar stage",
     "bulkSelected": "{count} seleccionados",
     "bulkConfirmDelete": "¿Mover {count} deals a la papelera?",
+    "undoMove": {
+      "action": "Deshacer",
+      "dismiss": "Cerrar",
+      "done": "{deal} volvió a {stage}"
+    },
     "keyboard": {
       "hint": "Teclado: las flechas recorren las tarjetas, Shift + flecha izquierda o derecha cambia la etapa, Enter abre la vista previa y M el menú de etapa.",
       "cardLabel": "{deal}, en {stage}",
