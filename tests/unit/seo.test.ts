@@ -3,7 +3,7 @@ import { alternatesFor, articleLd, clampDescription, faqLd, pageMetadata, siteVe
 import { compareSlugs, competitorSlug, findComparison, getComparisons, gapRows, rivalMatches } from '@/lib/compare';
 import { PARITY } from '@/content/feature-parity';
 import { computeParity } from '@/lib/feature-parity';
-import { PRODUCT_KEYS } from '@/lib/products';
+import { PRODUCT_KEYS, isNativeApp } from '@/lib/products';
 import { STATIC_PAGES } from '@/lib/seo-routes';
 import { localizeLinks, tagSlug } from '@/lib/blog';
 import { clampText, fitTitle } from '@/lib/og/text';
@@ -144,9 +144,10 @@ describe('comparaciones', () => {
     expect(competitorSlug('Intercom Fin')).toBe('intercom-fin');
   });
 
-  it('una página vs y una alternative por app, sin repetir', () => {
+  it('una página vs y una alternative por app, sin repetir (las nativas, como el navegador, no tienen)', () => {
     const slugs = compareSlugs();
-    expect(slugs).toHaveLength(PRODUCT_KEYS.length * 2);
+    expect(slugs).toHaveLength(PRODUCT_KEYS.filter((k) => !isNativeApp(k)).length * 2);
+    expect(slugs).not.toContain('zerosoft-vs-chrome');
     expect(new Set(slugs).size).toBe(slugs.length);
     for (const s of slugs) expect(s).toMatch(/^[a-z0-9-]+$/);
   });
