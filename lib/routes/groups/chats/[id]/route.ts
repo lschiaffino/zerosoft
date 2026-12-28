@@ -24,6 +24,9 @@ export async function GET(req: Request, ctx: Ctx) {
   const id = (await ctx.params).id;
   const guard = await chatGuard(s, id);
   if (guard instanceof NextResponse) return guard;
+  // Un chat que quien mira bloqueó se abre solo con la carpeta abierta con su PIN (lib/chat-lock.ts).
+  const { chatLockBlocks } = await import('@/lib/chat-lock-http');
+  if (await chatLockBlocks('lines', s.me, id)) return groupsError(423, 'locked');
   const params = new URL(req.url).searchParams;
   const shared = params.get('shared');
   if (shared) {
@@ -145,6 +148,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
 
 /**
  * { action: 'block' | 'unblock' }: bloquear o desbloquear en WhatsApp al contacto de un chat 1:1.
+ * { action: 'clear', keepStarred?: boolean }: "Vaciar chat" (lib/groups-clear.ts): borra los mensajes para todo el
+ * equipo, así que es de admins, como quitar el chat; con keepStarred se quedan los destacados.
  * { action: 'importOlder' }: trae del teléfono los mensajes anteriores a lo importado.
  * { action: 'loadOlder' }: "Cargar mensajes anteriores": lo que guardó el gateway y, si no hay más, el teléfono.
  * { action: 'fetchMissing' }: "Traer mensajes que faltan": le pide al teléfono lo anterior a los huecos y al último
@@ -158,7 +163,13 @@ export async function POST(req: Request, ctx: Ctx) {
   const id = (await ctx.params).id;
   const guard = await chatGuard(s, id);
   if (guard instanceof NextResponse) return guard;
-  const b = (await req.json().catch(() => ({}))) as { action?: string; auto?: unknown };
+  const b = (await req.json().catch(() => ({}))) as { action?: string; auto?: unknown; keepStarred?: unknown };
+  if (b.action === 'clear') {
+    if (!s.isAdmin) return groupsError(403, 'forbidden');
+    const { clearChatAs } = await import('@/lib/groups-chat-ops');
+    const out = await clearChatAs(s.ws, { id: s.me }, id, { keepStarred: b.keepStarred === true });
+    return out ? NextResponse.json({ ok: true, removed: out.removed }) : groupsError(404, 'not_found');
+  }
   if (b.action === 'block' || b.action === 'unblock') {
     // "Bloquear a X" / "Desbloquear" en la info del chat 1:1: en WhatsApp, por el adaptador de la línea.
     try {

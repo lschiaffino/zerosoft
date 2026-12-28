@@ -87,6 +87,9 @@ test('Inbox: "Borrador:" en la fila se lee en los cinco aspectos, claro y oscuro
       for (const theme of ['light', 'dark'] as const) {
         for (const width of [1280, 390]) {
           await test.step(`${look} ${theme} ${width}`, async () => {
+            // Fuera de la app antes de cambiar tema y ancho: la página del paso anterior, abierta, se recargaba sola y
+            // cortaba el goto con net::ERR_ABORTED (CI del PR #1911, 2026-12-28), como en switchLook.
+            await page.goto('about:blank');
             await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
             await page.setViewportSize({ width, height: width < 500 ? 844 : 800 });
             await page.goto(`/en/app/inbox?t=${threadId}`, { waitUntil: 'networkidle' });

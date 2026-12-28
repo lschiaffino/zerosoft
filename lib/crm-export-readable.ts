@@ -24,7 +24,7 @@ import { visibleRecordIds } from './crm-record-scope';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 import { tagsForRecords } from './crm-tags';
 import { activityBodyText } from './crm-note-format';
-import { assocLabelsOf, CUSTOM_LABEL_PREFIX, listAssociationLabels } from './crm-assoc-labels';
+import { assocLabelsOf, CUSTOM_LABEL_PREFIX, labelDisplayName, listAssociationLabels } from './crm-assoc-labels';
 import type { OptionHelpers, CrmT } from './crm-property-options';
 import type { XlsxCell } from './xlsx-writer';
 
@@ -311,7 +311,7 @@ async function loadAssocLabels(
     }
   }
   const labelNames = new Map<string, string>();
-  if (assocLabels.size) for (const l of await listAssociationLabels(ws, undefined, db)) labelNames.set(l.id, l.name);
+  if (assocLabels.size) for (const l of await listAssociationLabels(ws, undefined, db)) labelNames.set(l.id, labelDisplayName(l));
   return { assocLabels, labelNames };
 }
 

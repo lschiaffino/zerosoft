@@ -268,7 +268,13 @@
     "pending": "{n, plural, one {# note on the diff goes with your next request.} other {# notes on the diff go with your next request.}}",
     "write": "Write the request",
     "discard": "Discard notes",
-    "hint": "Add notes on lines of the diff: they go to the agent with your next request, and you can send them without text."
+    "hint": "Add notes on lines of the diff: they go to the agent with your next request, and you can send them without text.",
+    "range": "Lines {from} to {to}",
+    "line": "Line {line}",
+    "growUp": "Add the line above",
+    "growDown": "Add the line below",
+    "single": "Just one line",
+    "shift": "Shift + click another + to note a range of lines."
   },
   "keys": {
     "title": "Model keys",

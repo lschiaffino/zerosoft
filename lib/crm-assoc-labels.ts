@@ -14,6 +14,10 @@
  *   `object:<id>`), que valen en todas las asociaciones de sus registros. Un
  *   vínculo entre dos registros ofrece los de los dos objetos. Se guardan en
  *   crm_object_links.labels (lista JSON) como `custom:<id>`.
+ * - Pareados (como HubSpot): un label puede tener otro nombre desde la otra
+ *   punta (`inverse_name`, "Jefe de" / "Reporta a"). Cada tarjeta muestra el
+ *   nombre que describe al registro listado (assocLabelSide); filtros y export
+ *   muestran los dos ("Jefe de / Reporta a").
  * - Leer los labels: cualquiera del workspace (los necesita la ficha).
  *   Crearlos, renombrarlos y borrarlos: owner y admins (la ruta lo controla).
  */
@@ -53,8 +57,60 @@ export interface CrmAssociationLabelRow {
   user_id: string;
   pair: LabelPair;
   name: string;
+  /** El nombre desde la otra punta ('' = el mismo de los dos lados). */
+  inverse_name: string;
   position: number;
   created_at: string;
+}
+
+/**
+ * Qué nombre de una etiqueta pareada se muestra: el principal, el de la otra
+ * punta, o los dos juntos (filtros y export, donde no hay una punta).
+ */
+export type LabelSide = 'name' | 'inverse' | 'both';
+
+/** El nombre a mostrar de una etiqueta (sin nombre inverso, siempre `name`). Pura. */
+export function labelDisplayName(row: { name: string; inverse_name?: string | null }, side: LabelSide = 'both'): string {
+  const inverse = (row.inverse_name ?? '').trim();
+  if (!inverse || side === 'name') return row.name;
+  return side === 'inverse' ? inverse : `${row.name} / ${inverse}`;
+}
+
+/**
+ * El objeto que describe el nombre principal de cada par fijo (el otro lo
+ * describe el nombre inverso). "Decisor" en deal ↔ contacto describe al
+ * contacto: se ve en la tarjeta Contactos del deal.
+ */
+const NAME_DESCRIBES: Record<AssocLabelPair, 'contact' | 'company' | 'deal'> = {
+  contact_company: 'contact',
+  deal_contact: 'contact',
+  deal_company: 'company',
+};
+
+/**
+ * El nombre que muestra una tarjeta de un par fijo según el tipo de registros
+ * que lista: el que describe a esos registros. Pura.
+ */
+export function assocLabelSide(pair: AssocLabelPair, listed: 'contact' | 'company' | 'deal'): Exclude<LabelSide, 'both'> {
+  return NAME_DESCRIBES[pair] === listed ? 'name' : 'inverse';
+}
+
+/**
+ * En un vínculo con un registro de objeto propio, el nombre de una etiqueta
+ * del objeto `labelObject` visto desde la ficha `viewer`: desde un registro de
+ * ese objeto, el principal (describe al otro); desde la otra punta, el
+ * inverso. Entre dos registros del mismo objeto decide la dirección guardada:
+ * quien creó el vínculo (`outgoing`) ve el principal. Pura.
+ */
+export function objectLabelSide(
+  labelObject: string,
+  viewerObject: string | null,
+  otherObject: string | null,
+  outgoing: boolean,
+): Exclude<LabelSide, 'both'> {
+  if (viewerObject !== labelObject) return 'inverse';
+  if (otherObject !== labelObject) return 'name';
+  return outgoing ? 'name' : 'inverse';
 }
 
 export function isAssocLabelPair(v: unknown): v is AssocLabelPair {
@@ -91,13 +147,14 @@ export function resolveAssocLabel(
  */
 export function assocLabelOptions(
   pair: LabelPair,
-  custom: Array<Pick<CrmAssociationLabelRow, 'id' | 'name' | 'pair'>>,
+  custom: Array<Pick<CrmAssociationLabelRow, 'id' | 'name' | 'pair'> & { inverse_name?: string | null }>,
   builtinLabel: (key: string) => string,
+  side: LabelSide = 'both',
 ): Array<{ value: string; label: string }> {
   const builtin = pair === 'contact_company' ? CONTACT_COMPANY_LABELS.map((k) => ({ value: k, label: builtinLabel(k) })) : [];
   return [
     ...builtin,
-    ...custom.filter((c) => c.pair === pair).map((c) => ({ value: customLabelValue(c.id), label: c.name })),
+    ...custom.filter((c) => c.pair === pair).map((c) => ({ value: customLabelValue(c.id), label: labelDisplayName(c, side) })),
   ];
 }
 
@@ -157,6 +214,13 @@ function cleanName(name: string): string {
   const v = name.replace(/\s+/g, ' ').trim();
   if (!v || v.length > MAX_ASSOC_LABEL_NAME) throw new CrmRefError('invalid_label');
   return v;
+}
+
+/** El nombre inverso ('' = ninguno; igual al principal también cuenta como ninguno). */
+function cleanInverse(inverse: string | null | undefined, name: string): string {
+  const v = (inverse ?? '').replace(/\s+/g, ' ').trim();
+  if (v.length > MAX_ASSOC_LABEL_NAME) throw new CrmRefError('invalid_label');
+  return v.toLowerCase() === name.toLowerCase() ? '' : v;
 }
 
 /** Tabla, clave y alcance por workspace de las asociaciones de cada par. */
@@ -239,8 +303,10 @@ export async function createAssociationLabel(
   pair: LabelPair,
   name: string,
   db: Db = getDb(),
+  inverseName?: string | null,
 ): Promise<CrmAssociationLabelRow> {
   const clean = cleanName(name);
+  const inverse = cleanInverse(inverseName, clean);
   // El juego de un objeto propio: el objeto tiene que ser del workspace.
   const objectId = objectOfLabelPair(pair);
   if (objectId && !(await db.prepare('SELECT 1 FROM crm_objects WHERE id = ? AND user_id = ?').get(objectId, workspaceId))) {
@@ -254,27 +320,34 @@ export async function createAssociationLabel(
   const id = crypto.randomUUID();
   await uniqueOrDuplicate(
     db
-      .prepare('INSERT INTO crm_association_labels (id, user_id, pair, name, position) VALUES (?, ?, ?, ?, ?)')
-      .run(id, workspaceId, pair, clean, count.last + 1),
+      .prepare('INSERT INTO crm_association_labels (id, user_id, pair, name, inverse_name, position) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(id, workspaceId, pair, clean, inverse, count.last + 1),
   );
   return (await db.prepare('SELECT * FROM crm_association_labels WHERE id = ?').get(id)) as CrmAssociationLabelRow;
 }
 
-/** Renombra un label. null si no es del workspace. */
+/**
+ * Renombra un label: el nombre principal, el inverso ('' lo saca: mismo nombre
+ * de los dos lados) o los dos; lo que no viene queda. null si no es del workspace.
+ */
 export async function renameAssociationLabel(
   workspaceId: string,
   id: string,
-  name: string,
+  name: string | undefined,
   db: Db = getDb(),
+  inverseName?: string | null,
 ): Promise<CrmAssociationLabelRow | null> {
   const row = (await db
     .prepare('SELECT * FROM crm_association_labels WHERE id = ? AND user_id = ?')
     .get(id, workspaceId)) as CrmAssociationLabelRow | undefined;
   if (!row) return null;
-  const clean = cleanName(name);
-  await assertUniqueName(db, workspaceId, row.pair, clean, id);
-  await uniqueOrDuplicate(db.prepare('UPDATE crm_association_labels SET name = ? WHERE id = ? AND user_id = ?').run(clean, id, workspaceId));
-  return { ...row, name: clean };
+  const clean = name === undefined ? row.name : cleanName(name);
+  const inverse = cleanInverse(inverseName === undefined ? row.inverse_name : inverseName, clean);
+  if (clean !== row.name) await assertUniqueName(db, workspaceId, row.pair, clean, id);
+  await uniqueOrDuplicate(
+    db.prepare('UPDATE crm_association_labels SET name = ?, inverse_name = ? WHERE id = ? AND user_id = ?').run(clean, inverse, id, workspaceId),
+  );
+  return { ...row, name: clean, inverse_name: inverse };
 }
 
 /** Borra un label y lo quita de las asociaciones que lo usaban. false si no es del workspace. */

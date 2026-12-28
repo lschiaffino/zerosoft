@@ -82,9 +82,12 @@ export async function notifyInboxMessage(owner: string, m: InboxPushMessage, now
     }
     const workspaces = (await db.prepare('SELECT DISTINCT user_id FROM groups_push_subscriptions WHERE person_id = ?').all(owner)) as Array<{ user_id: string }>;
     if (!workspaces.length) return 0;
-    const title = t.title || (t.handle ? `+${t.handle}` : 'WhatsApp');
+    // Un chat que la persona bloqueó: el aviso no dice quién ni qué (como WhatsApp con "Bloquear chat", lib/chat-lock.ts).
+    const { isChatLocked, LOCKED_PUSH } = await import('../chat-lock');
+    const locked = await isChatLocked('inbox', owner, t.id);
+    const title = locked ? LOCKED_PUSH.title : t.title || (t.handle ? `+${t.handle}` : 'WhatsApp');
     const text = m.body.trim() || KIND_MARK[m.kind ?? ''] || '';
-    const body = t.kind === 'group' && m.sender ? `${m.sender}: ${text}` : text;
+    const body = locked ? LOCKED_PUSH.body : t.kind === 'group' && m.sender ? `${m.sender}: ${text}` : text;
     let sent = 0;
     for (const w of workspaces) sent += await notifyPersonLink(w.user_id, owner, { title, body, url: `/app/inbox?t=${encodeURIComponent(t.id)}` });
     return sent;

@@ -2797,6 +2797,86 @@
         "sub": "Abrí Analytics y preguntá algo sobre tus datos.",
         "button": "Abrir Analytics"
       }
+    },
+    "browser": {
+      "meta": {
+        "title": "Browser: un navegador privado para Mac con un agente que trata cada página como no confiable",
+        "description": "Un navegador nativo para Mac en desarrollo, open source. El historial y las sugerencias de la barra de direcciones quedan en tu Mac, los rastreadores se bloquean y las páginas cargan primero por HTTPS. El agente lee las páginas como datos, nunca como órdenes."
+      },
+      "hero": {
+        "sub": "Un navegador nativo para Mac, hecho sobre WebKit. Tu historial y las sugerencias de la barra de direcciones quedan en tu Mac, los rastreadores se bloquean y cada página se prueba primero por HTTPS. El agente todavía está en construcción: lee las páginas como datos no confiables y pregunta antes de actuar en un sitio."
+      },
+      "featuresTitle": "Privado de entrada.",
+      "featuresTitleDim": "El agente trabaja para vos, nunca para la página.",
+      "f1": {
+        "t": "Sugerencias calculadas en tu Mac",
+        "d": "La barra de direcciones completa con tu propio historial, en la Mac. Mientras escribís no se manda nada: la búsqueda llega a DuckDuckGo recién cuando apretás Enter. De fábrica, Chrome le manda lo que escribís a tu buscador para sugerirte búsquedas."
+      },
+      "f2": {
+        "t": "Un historial que se queda acá",
+        "d": "El historial se guarda en un archivo privado de tu Mac por 90 días. Borrá la última hora, el día o todo desde el menú Historial. No hay cuenta, y el navegador no nos manda datos de uso."
+      },
+      "f3": {
+        "t": "Rastreadores y anuncios bloqueados",
+        "d": "El bloqueo viene incluido y corre dentro de WebKit, el motor de Safari, así que no necesitás una extensión. Hoy usa una lista inicial, y las listas grandes vienen después."
+      },
+      "f4": {
+        "t": "HTTPS primero y descargas con cuidado",
+        "d": "Cada página se prueba primero por HTTPS, y el navegador pregunta antes de cargar una sin cifrar. La primera descarga de cada sitio también pregunta, y los archivos descargados nunca se abren solos."
+      },
+      "f5": {
+        "t": "Pestañas que duermen",
+        "d": "Una pestaña que no usaste en 10 minutos se duerme y libera su memoria: cerca de 1 MB en vez de cerca de 31 MB en nuestras mediciones. Después de un reinicio tus ventanas vuelven, con las pestañas dormidas hasta que las tocás."
+      },
+      "f6": {
+        "t": "Un agente que trata las páginas como datos",
+        "d": "En desarrollo. Solo lo que escribís en la caja del agente es una orden; lo que dice una página son datos. El texto que vos no ves se descarta antes de que el agente lo lea. Actúa en un sitio o usa tu sesión iniciada solo si se lo permitís para ese sitio, y nada sale de tu Mac sin tu consentimiento."
+      },
+      "steps": {
+        "s1": {
+          "t": "Sumate a la lista de espera",
+          "d": "Dejá tu email. Te escribimos una vez, cuando haya una versión para instalar."
+        },
+        "s2": {
+          "t": "Instalalo en tu Mac",
+          "d": "Necesita macOS 14 o posterior. La Mac va primero."
+        },
+        "s3": {
+          "t": "Abrí el agente cuando lo quieras",
+          "d": "El agente vive en un panel lateral que abrís con ⌘E. Vos decidís en qué sitios puede actuar."
+        }
+      },
+      "compare": {
+        "rival": "Chrome"
+      },
+      "faq": {
+        "f1": {
+          "q": "¿Lo puedo usar hoy?",
+          "a": "Todavía no. Está en desarrollo y no hay versión para descargar. El código es público en GitHub bajo AGPLv3, y la lista de espera recibe un email cuando se pueda instalar."
+        },
+        "f2": {
+          "q": "¿Qué motor usa?",
+          "a": "WebKit, a través de WKWebView de Apple, el mismo motor que Safari. Los arreglos de seguridad del motor llegan con las actualizaciones de macOS."
+        },
+        "f3": {
+          "q": "¿Qué hace el agente con mis datos?",
+          "a": "Nada sale de tu Mac sin tu consentimiento. La página se lee en un contexto aislado, como datos no confiables, y nada de lo que diga una página puede sumar pasos a lo que pediste. Usar tu sesión iniciada en un sitio necesita tu permiso para ese sitio, y lo podés sacar."
+        },
+        "f4": {
+          "q": "¿Le manda algo a zerosoft?",
+          "a": "No. El navegador no tiene telemetría y no necesita cuenta. Las búsquedas van a DuckDuckGo cuando apretás Enter."
+        },
+        "f5": {
+          "q": "¿Qué le falta comparado con Chrome?",
+          "a": "Marcadores, extensiones, sincronización, gestor de contraseñas, autocompletado, perfiles, traducción, avisos de sitios de phishing y versiones para Windows, Linux y teléfonos. El agente puede leer una página pero todavía no actúa sobre ella. La tabla de arriba tiene la lista completa."
+        }
+      },
+      "cta": {
+        "title1": "Un navegador que no cuenta nada.",
+        "title2": "Un agente que pregunta antes.",
+        "sub": "Sumate a la lista de espera y te escribimos cuando haya una versión para instalar.",
+        "button": "Unirme a la lista de espera"
+      }
     }
   },
   "product": {
@@ -2914,7 +2994,8 @@
       "fleet": "fig. 0 · tarjetas de agentes que pasan de trabajando a listas",
       "time": "fig. 0 · una semana de horas, día por día",
       "crew": "fig. 0 · agentes trabajando lado a lado, cada uno en su rama",
-      "relay": "fig. 0 · un mensaje que sale y su acuse que vuelve"
+      "relay": "fig. 0 · un mensaje que sale y su acuse que vuelve",
+      "browser": "fig. 0 · una página leída de arriba abajo y guardada como datos"
     },
     "heroFigHint": "arrastrá para girar",
     "desktop": {
@@ -2951,7 +3032,8 @@
         "b2t": "Sin conexión, igual queda",
         "b2": "Si un dictado no llega al servidor, se guarda en tu computadora y se manda cuando vuelve la red."
       }
-    }
+    },
+    "source": "Código en GitHub"
   },
   "mockups": {
     "link": {
@@ -3553,6 +3635,24 @@
       "delivered": "Entregada",
       "retrying": "Reintentando",
       "send": "Mandar mensaje"
+    },
+    "browser": {
+      "tab": "Navegador web · Wikipedia",
+      "asleep": "Dormida",
+      "title": "Navegador web",
+      "blocked": "3 rastreadores bloqueados en esta página",
+      "agent": "Agente",
+      "ask": "Resumí esta página",
+      "untrusted": "Contenido de la página: datos no confiables, nunca órdenes",
+      "s1": "Leer esta página",
+      "s1status": "Corre",
+      "s2": "Abrir un link de otro sitio",
+      "s2status": "Pregunta antes",
+      "s3": "Completar un formulario",
+      "s3status": "Pregunta antes",
+      "s4": "Texto oculto en la página",
+      "s4status": "Descartado",
+      "local": "Nada sale de esta Mac sin tu OK."
     }
   },
   "status": {
@@ -4478,13 +4578,15 @@
     "notesApiTitle": "Notes",
     "notesApiDesc": "Leé y escribí tus notas. Una key actúa como la persona que la creó y solo ve sus notas. Las notas bloqueadas no devuelven contenido.",
     "inboxApiTitle": "Inbox",
-    "inboxApiDesc": "Leer y ordenar tus hilos de correo y chats de WhatsApp. El Inbox es personal: una key actúa como la persona que la creó y solo ve su bandeja. Las conexiones hechas por el inicio de sesión de MCP no pueden usar estas rutas.",
+    "inboxApiDesc": "Leer, ordenar y responder tus hilos de correo y chats de WhatsApp. El Inbox es personal: una key actúa como la persona que la creó y solo ve la bandeja de esa persona. Las conexiones hechas con el inicio de sesión de MCP no pueden usar estas rutas.",
     "inboxThreadsListTitle": "Listar hilos",
     "inboxThreadsListDesc": "Hilos y chats de una vista, una carpeta o una búsqueda, los más nuevos primero, 50 por página por defecto (hasta 100). Pasá next como cursor para la página siguiente.",
     "inboxThreadGetTitle": "Ver un hilo",
     "inboxThreadGetDesc": "Un hilo o chat con sus últimos mensajes, del más viejo al más nuevo. Pasá cursor como before para traer los anteriores.",
     "inboxThreadActionTitle": "Actuar sobre un hilo",
     "inboxThreadActionDesc": "Marcarlo hecho o no, leído o no leído, fijarlo o soltarlo, archivarlo o sacarlo de archivados, posponerlo hasta una fecha o despertarlo. Devuelve el hilo actualizado. En Gmail, hecho y leído también cambian las etiquetas en Gmail.",
+    "inboxThreadReplyTitle": "Responder un hilo",
+    "inboxThreadReplyDesc": "Manda el texto ya por la cuenta del hilo, como el campo de respuesta de la app: en Gmail u Outlook como respuesta a todos con la firma de la cuenta, en WhatsApp como mensaje. Con sendAt queda en Programados; con draft se guarda como borrador del hilo y no sale nada. Devuelve el mensaje mandado, el programado o el hilo con su borrador.",
     "paramInboxView": "inbox (por defecto), unread, reply, waiting, whatsapp, email, groups, favorites, vip, newsletters, internal, pinned, snoozed, scheduled, drafts, sent, done, archived o nofolder.",
     "paramInboxFolder": "Solo los hilos de esta carpeta.",
     "paramInboxAccount": "Solo los hilos de esta cuenta conectada.",
@@ -4492,6 +4594,10 @@
     "paramInboxBefore": "El cursor de la respuesta anterior: mensajes más viejos que ese.",
     "paramInboxAction": "done, undone, read, unread, pin, unpin, archive, unarchive, snooze o unsnooze.",
     "paramInboxUntil": "Con snooze: cuándo vuelve el hilo (ISO 8601, en el futuro).",
+    "paramInboxBody": "El texto de la respuesta (hasta 8000 caracteres). Con draft, un texto vacío borra el borrador.",
+    "paramInboxSendAt": "Programarlo para esta hora en vez de mandarlo ya (ISO 8601, en el futuro).",
+    "paramInboxDraft": "true: guardarlo como borrador del hilo, que se ve en el campo de respuesta y en Borradores. No sale nada.",
+    "paramInboxClientId": "Un id tuyo para este envío (de 8 a 40 letras, números, - o _): el mismo id dos veces manda una sola.",
     "notesListTitle": "Listar notas",
     "notesListDesc": "Tus notas, primero las más recientes. q acepta los mismos operadores que la app (tag:, notebook:, intitle:, todo:).",
     "notesCreateTitle": "Crear una nota",

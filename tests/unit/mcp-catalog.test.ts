@@ -5,7 +5,7 @@ import { EXCLUDED, getOperation, getWebOnly, OPERATIONS, WEB_ONLY, webOnlyMessag
 import { ROUTE_TABLE } from '@/lib/mcp/route-table.generated';
 import { DIRECT_TOOLS } from '@/lib/mcp/server';
 import { excludeReason, NO_SESSION_OK } from '@/lib/mcp/excludes.mjs';
-import { PRODUCT_KEYS } from '@/lib/products';
+import { PRODUCT_KEYS, isNativeApp } from '@/lib/products';
 
 const ROOT = process.cwd();
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -72,9 +72,9 @@ describe('cobertura del catálogo', () => {
     for (const o of OPERATIONS) expect(excludeReason(o.path, o.method), o.path).toBeNull();
   });
 
-  it('todas las apps tienen operaciones (salvo Inbox, privada de la persona)', () => {
+  it('todas las apps tienen operaciones (salvo Inbox, privada de la persona, y las nativas sin API, como el navegador)', () => {
     const apps = new Set(OPERATIONS.map((o) => o.app));
-    for (const k of PRODUCT_KEYS) expect(apps.has(k), k).toBe(k !== 'inbox');
+    for (const k of PRODUCT_KEYS) expect(apps.has(k), k).toBe(k !== 'inbox' && !isNativeApp(k));
   });
 
   it('los ids son únicos y cada operación tiene su handler en la tabla', () => {

@@ -14,6 +14,8 @@ interface Label {
   /** Una de las de fábrica o `object:<id>` (las de un objeto propio). */
   pair: string;
   name: string;
+  /** El nombre desde la otra punta ('' = el mismo): etiqueta pareada, como "Jefe de" / "Reporta a". */
+  inverse_name?: string;
 }
 
 const PAIRS: BuiltinPair[] = ['contact_company', 'deal_contact', 'deal_company'];
@@ -26,6 +28,8 @@ const PAIRS: BuiltinPair[] = ['contact_company', 'deal_contact', 'deal_company']
  * registros ("Dueño" entre un vehículo y un contacto).
  * Solo owner y admins los crean, renombran y borran; la ficha los ofrece en
  * las tarjetas de asociaciones.
+ * Cada label tiene un segundo nombre opcional, el de la otra punta (pareado,
+ * como en HubSpot): cada columna dice a qué registro describe.
  */
 export default function AssociationLabelsPanel({
   initial,
@@ -35,12 +39,13 @@ export default function AssociationLabelsPanel({
   initial: Label[];
   canEdit: boolean;
   /** Objetos propios del workspace: una sección por objeto. */
-  objects?: Array<{ id: string; slug: string; plural: string }>;
+  objects?: Array<{ id: string; slug: string; plural: string; singular?: string }>;
 }) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [labels, setLabels] = useSyncedState(initial);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [inverseDrafts, setInverseDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,19 +71,32 @@ export default function AssociationLabelsPanel({
     e.preventDefault();
     const name = (drafts[pair] ?? '').trim();
     if (!name) return;
-    const res = await call('POST', '/api/crm/association-labels', { pair, name });
+    const inverseName = (inverseDrafts[pair] ?? '').trim();
+    const res = await call('POST', '/api/crm/association-labels', { pair, name, ...(inverseName ? { inverseName } : {}) });
     if (res) {
       const created = (await res.json()) as Label;
       setLabels((prev) => [...prev, created]);
       setDrafts((d) => ({ ...d, [pair]: '' }));
+      setInverseDrafts((d) => ({ ...d, [pair]: '' }));
     }
   }
 
-  async function rename(id: string, name: string) {
-    if (await call('PATCH', '/api/crm/association-labels', { id, name })) {
-      setLabels((prev) => prev.map((l) => (l.id === id ? { ...l, name } : l)));
+  async function rename(id: string, change: { name?: string; inverseName?: string }) {
+    const res = await call('PATCH', '/api/crm/association-labels', { id, ...change });
+    if (res) {
+      const saved = (await res.json()) as Label;
+      setLabels((prev) => prev.map((l) => (l.id === id ? { ...l, name: saved.name, inverse_name: saved.inverse_name ?? '' } : l)));
     }
   }
+
+  /** Campo sin controlar: Enter guarda, Esc deshace; vacío vuelve al valor (el inverso vacío sí se guarda). */
+  const keys = (current: string) => (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') e.currentTarget.blur();
+    if (e.key === 'Escape') {
+      e.currentTarget.value = current;
+      e.currentTarget.blur();
+    }
+  };
 
   async function remove(id: string) {
     if (await call('DELETE', `/api/crm/association-labels?id=${encodeURIComponent(id)}`)) {
@@ -88,15 +106,27 @@ export default function AssociationLabelsPanel({
 
   return (
     <div className="assoc-labels" data-testid="assoc-labels">
+      <p className="ui-help assoc-labels-paired">{t('assocLabels.paired')}</p>
       {[
-        ...PAIRS.map((pair) => ({ pair: pair as string, key: pair as string, title: t(`assocLabels.pairs.${pair}`), placeholder: t(`assocLabels.placeholders.${pair}`) })),
+        ...PAIRS.map((pair) => ({
+          pair: pair as string,
+          key: pair as string,
+          title: t(`assocLabels.pairs.${pair}`),
+          placeholder: t(`assocLabels.placeholders.${pair}`),
+          inversePlaceholder: t(`assocLabels.inversePlaceholders.${pair}`),
+          nameSide: t(`assocLabels.sides.${pair}.name`),
+          inverseSide: t(`assocLabels.sides.${pair}.inverse`),
+        })),
         ...objects.map((o) => ({
           pair: `object:${o.id}`,
           key: `object-${o.slug}`,
           title: t('assocLabels.objectPair', { plural: o.plural }),
           placeholder: t('assocLabels.placeholders.object'),
+          inversePlaceholder: t('assocLabels.inversePlaceholders.object'),
+          nameSide: t('assocLabels.sides.object.name'),
+          inverseSide: t('assocLabels.sides.object.inverse', { singular: o.singular ?? o.plural }),
         })),
-      ].map(({ pair, key, title, placeholder }) => {
+      ].map(({ pair, key, title, placeholder, inversePlaceholder, nameSide, inverseSide }) => {
         const rows = labels.filter((l) => l.pair === pair);
         return (
           <section key={pair} className="assoc-labels-group" data-testid={`assoc-labels-${key}`}>
@@ -112,28 +142,43 @@ export default function AssociationLabelsPanel({
               <p className="muted assoc-labels-empty">{t('assocLabels.empty')}</p>
             ) : (
               <ul className="assoc-labels-list">
+                <li className="assoc-labels-head" aria-hidden="true">
+                  <span>{nameSide}</span>
+                  <span>{inverseSide}</span>
+                </li>
                 {rows.map((l) => (
-                  <li key={l.id} className="assoc-labels-row">
+                  <li key={l.id} className="assoc-labels-row" data-testid="assoc-labels-row" data-id={l.id} data-paired={l.inverse_name ? 'true' : undefined}>
                     <input
                       // Sin controlar: un nombre nuevo (propio o de otro admin, en vivo) vuelve a armar el campo con ese nombre.
                       key={l.name}
-                      className="input"
+                      className="input assoc-labels-name"
                       defaultValue={l.name}
                       aria-label={`${t('assocLabels.name')}: ${l.name}`}
+                      title={nameSide}
                       maxLength={60}
                       disabled={!canEdit || busy}
                       onBlur={(e) => {
                         const v = e.target.value.trim();
-                        if (v && v !== l.name) void rename(l.id, v);
+                        if (v && v !== l.name) void rename(l.id, { name: v });
                         else if (!v) e.target.value = l.name;
                       }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                        if (e.key === 'Escape') {
-                          (e.target as HTMLInputElement).value = l.name;
-                          (e.target as HTMLInputElement).blur();
-                        }
+                      onKeyDown={keys(l.name)}
+                    />
+                    <input
+                      key={`inverse:${l.inverse_name ?? ''}`}
+                      className="input assoc-labels-inverse"
+                      defaultValue={l.inverse_name ?? ''}
+                      placeholder={t('assocLabels.sameName')}
+                      aria-label={`${inverseSide}: ${l.name}`}
+                      title={inverseSide}
+                      maxLength={60}
+                      disabled={!canEdit || busy}
+                      data-testid="assoc-labels-inverse"
+                      onBlur={(e) => {
+                        const v = e.target.value.trim();
+                        if (v !== (l.inverse_name ?? '')) void rename(l.id, { inverseName: v });
                       }}
+                      onKeyDown={keys(l.inverse_name ?? '')}
                     />
                     {canEdit && (
                       <button
@@ -159,10 +204,21 @@ export default function AssociationLabelsPanel({
                   onChange={(e) => setDrafts((d) => ({ ...d, [pair]: e.target.value }))}
                   placeholder={placeholder}
                   aria-label={`${t('assocLabels.name')} (${title})`}
+                  title={nameSide}
                   maxLength={60}
                   data-testid={`assoc-labels-input-${key}`}
                 />
-                <button type="submit" className="btn btn-secondary btn-sm" disabled={busy || !(drafts[pair] ?? '').trim()}>
+                <input
+                  className="input"
+                  value={inverseDrafts[pair] ?? ''}
+                  onChange={(e) => setInverseDrafts((d) => ({ ...d, [pair]: e.target.value }))}
+                  placeholder={inversePlaceholder}
+                  aria-label={`${inverseSide} (${title})`}
+                  title={inverseSide}
+                  maxLength={60}
+                  data-testid={`assoc-labels-inverse-input-${key}`}
+                />
+                <button type="submit" className="btn btn-secondary btn-sm" disabled={busy || !(drafts[pair] ?? '').trim()} data-testid={`assoc-labels-add-${key}`}>
                   {t('assocLabels.add')}
                 </button>
               </form>

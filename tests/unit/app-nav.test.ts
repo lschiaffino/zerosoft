@@ -17,8 +17,8 @@ import {
 import { isComingSoon } from '@/lib/products';
 import { pageExists } from './page-exists';
 
-const SWITCHER_ORDER: AppProduct[] = ['track', 'fleet', 'crew', 'link', 'crm', 'shop', 'books', 'forms', 'send', 'calls', 'time', 'docs', 'calendar', 'chat', 'groups', 'relay', 'social', 'flow', 'notes', 'board', 'design', 'talk', 'people', 'voice', 'inbox', 'rec', 'hiring', 'sign', 'agents', 'robots', 'analytics', 'pulse'];
-const PRODUCTS: AppProduct[] = ['home', 'link', 'crm', 'docs', 'calendar', 'track', 'chat', 'flow', 'notes', 'board', 'agents', 'robots', 'groups', 'voice', 'rec', 'talk', 'design', 'shop', 'pulse', 'analytics', 'social', 'hiring', 'people', 'books', 'sign', 'forms', 'send', 'inbox', 'calls', 'time', 'fleet', 'crew', 'relay'];
+const SWITCHER_ORDER: AppProduct[] = ['track', 'fleet', 'crew', 'link', 'crm', 'shop', 'books', 'forms', 'send', 'calls', 'time', 'docs', 'calendar', 'chat', 'groups', 'relay', 'social', 'flow', 'notes', 'board', 'design', 'talk', 'people', 'voice', 'inbox', 'rec', 'hiring', 'sign', 'agents', 'robots', 'analytics', 'pulse', 'browser'];
+const PRODUCTS: AppProduct[] = ['home', 'link', 'crm', 'docs', 'calendar', 'track', 'chat', 'flow', 'notes', 'board', 'agents', 'robots', 'groups', 'voice', 'rec', 'talk', 'design', 'shop', 'pulse', 'analytics', 'social', 'hiring', 'people', 'books', 'sign', 'forms', 'send', 'inbox', 'calls', 'time', 'fleet', 'crew', 'relay', 'browser'];
 
 
 /**

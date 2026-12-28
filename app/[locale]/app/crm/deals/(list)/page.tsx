@@ -11,6 +11,7 @@ import { scopeAnd, sessionScope } from '@/lib/crm-visibility';
 import { getDb } from '@/lib/db';
 import {
   ACTIVITY_DATE_SORTS,
+  dealTotals,
   listDeals,
   listDealsForBoard,
   listIndustries,
@@ -434,15 +435,10 @@ export default async function DealsPage(props: DealsPageProps) {
   // ---------- Vista tabla (server-side con searchParams) ----------
   let tableContent: React.ReactNode = null;
   if (view === 'table') {
-    const { rows, total } = await listDeals(user.id, {
-      ...dealFilter,
-      ownerScope: scope,
-      pipelineId: pipeline.id,
-      stageId: stageId || undefined,
-      sort,
-      page,
-      pageSize: PAGE_SIZE,
-    });
+    const tableFilter = { ...dealFilter, ownerScope: scope, pipelineId: pipeline.id, stageId: stageId || undefined };
+    const { rows, total } = await listDeals(user.id, { ...tableFilter, sort, page, pageSize: PAGE_SIZE });
+    // Totales de todo lo filtrado, no solo de esta página (después de listDeals: deja las calculadas al día).
+    const sums = await dealTotals(user.id, tableFilter);
 
     const contactCounts = new Map<string, number>();
     if (rows.length) {
@@ -557,6 +553,26 @@ export default async function DealsPage(props: DealsPageProps) {
           )
         ) : (
           <>
+            <div className="kb-totals" data-testid="deals-table-summary">
+              <dl className="kb-totals-list">
+                <div>
+                  <dt>{t('deals.totals.count')}</dt>
+                  <dd className="num">{sums.count}</dd>
+                </div>
+                <div>
+                  <dt>{t('deals.totals.amount')}</dt>
+                  <dd className="num" data-testid="deals-table-total">{formatMoney(sums.amount, currencyCtx.base, locale)}</dd>
+                </div>
+                <div>
+                  <dt>{t('deals.totals.weighted')}</dt>
+                  <dd className="num">{formatMoney(sums.weighted, currencyCtx.base, locale)}</dd>
+                </div>
+                <div>
+                  <dt>{t('deals.totals.won')}</dt>
+                  <dd className="num">{formatMoney(sums.won, currencyCtx.base, locale)}</dd>
+                </div>
+              </dl>
+            </div>
             <DealsTable
               rows={tableRows}
               customColumns={customColumns(customFieldDefs)}

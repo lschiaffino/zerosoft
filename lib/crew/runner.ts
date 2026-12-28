@@ -17,7 +17,8 @@
  * consulta a la VM; core.ts escribe solo cuando algo cambia.
  *
  * CREW_RUNNER_FAKE=1 (e2e y modo offline): un corredor de mentira, sin red, que "trabaja" unos segundos, imprime
- * unas líneas y deja un cambio en README.md. Un prompt con "[fail]" termina con error; un entorno con "[fail]" en su
+ * unas líneas y deja un cambio en README.md. Un prompt con "[fail]" termina con error, uno con "[revert]" termina sin
+ * cambios (deshizo los de las rondas anteriores); un entorno con "[fail]" en su
  * comando de preparación termina con setup_failed (código 92) sin correr el agente. Cada ronda que llega a correr el
  * agente gasta FAKE_COST_USD (con Codex, como estimación por tokens), para probar el gasto y el tope del mes.
  */
@@ -238,6 +239,11 @@ function fakeFailed(prompt: string): boolean {
   return prompt.includes('[fail]');
 }
 
+/** Un pedido con "[revert]" termina bien pero sin cambios: el agente deshizo todo lo de las rondas anteriores. */
+function fakeReverted(prompt: string): boolean {
+  return prompt.includes('[revert]');
+}
+
 function fakeSetupFailed(setup = ''): boolean {
   return setup.includes('[fail]');
 }
@@ -369,6 +375,11 @@ export interface RunResult {
   logTail: string;
   /** Lo que gastó la ronda (null si el agente no llegó a informarlo). */
   usage: RunUsage | null;
+  /**
+   * collect.cjs corrió y dejó result.json. Con true y sin archivos, la ronda terminó sin cambios (deshizo todo); con
+   * false no se sabe qué quedó en el árbol y los cambios guardados de las rondas anteriores no se tocan.
+   */
+  collected: boolean;
 }
 
 /** Lo que dejó el agente (result.json) y la cola de su salida. Null si no dejó nada. */
@@ -376,11 +387,12 @@ export async function collectRun(task: FakeTask & { sandboxName: string; command
   if (crewFake() || task.sandboxName.startsWith('fake-')) {
     const logTail = fakeLines(task).join('\n');
     const usage = fakeUsage(task);
-    if (fakeExit(task) !== 0) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
+    if (fakeExit(task) !== 0) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage, collected: false };
+    if (fakeReverted(task.prompt)) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage, collected: true };
     const round = task.round ?? 0;
     const readme = fakeReadme(round);
     const content = Buffer.from(['# Project', '', 'A small example project.', '', ...readme, ''].join('\n')).toString('base64');
-    return { patch: fakePatch(round), truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: readme.length + 1, deletions: 0, filesChanged: 1, logTail, usage };
+    return { patch: fakePatch(round), truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: readme.length + 1, deletions: 0, filesChanged: 1, logTail, usage, collected: true };
   }
   const secrets = knownSecrets([], task.keys);
   const sbx = await getSandbox(task.sandboxName);
@@ -401,7 +413,7 @@ export async function collectRun(task: FakeTask & { sandboxName: string; command
     usage = null;
   }
   const buf = await sbx.readFileToBuffer({ path: `${CREW_DIR}/result.json` }).catch(() => null);
-  if (!buf) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
+  if (!buf) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage, collected: false };
   try {
     const r = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
     const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
@@ -415,9 +427,10 @@ export async function collectRun(task: FakeTask & { sandboxName: string; command
       filesChanged: n(r.filesChanged),
       logTail,
       usage,
+      collected: true,
     };
   } catch {
-    return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
+    return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage, collected: false };
   }
 }
 

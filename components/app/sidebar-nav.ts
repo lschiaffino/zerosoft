@@ -396,7 +396,8 @@ export type AppProduct =
   | 'time'
   | 'fleet'
   | 'crew'
-  | 'relay';
+  | 'relay'
+  | 'browser';
 
 const PRODUCT_PREFIXES: Array<[string, AppProduct]> = [
   ['/app/crm', 'crm'],
@@ -430,6 +431,7 @@ const PRODUCT_PREFIXES: Array<[string, AppProduct]> = [
   ['/app/fleet', 'fleet'],
   ['/app/crew', 'crew'],
   ['/app/relay', 'relay'],
+  ['/app/browser', 'browser'],
 ];
 
 /** La app del shell para una clave de producto (Cal vive en /app/calendar). */
@@ -485,6 +487,7 @@ const APP_ICONS: Record<ProductKey, IconName> = {
   fleet: 'fleet',
   crew: 'crew',
   relay: 'relay',
+  browser: 'browser',
 };
 
 /** Producto de la app según la ruta. /app (inicio) y /app/settings son la plataforma (neutro); /app/links es Link. */
@@ -1221,6 +1224,9 @@ export function buildNav(
         },
         appSettingsGroup('/app/relay/settings'),
       ];
+    // El navegador es una app de Mac: dentro de zerosoft solo tiene la lista de espera (/app/soon/browser).
+    case 'browser':
+      return [];
     case 'crew':
       return [
         {
@@ -1476,6 +1482,8 @@ export function buildNewItems(product: AppProduct, labels: SidebarLabels, opts: 
       return [item('/app/fleet/settings?new=1#agents', labels.fleet.connect, 'plug')];
     case 'relay':
       return [item('/app/relay/keys?new=1', labels.relay.newKey, 'key')];
+    case 'browser':
+      return [];
     case 'crew':
       return [item('/app/crew?new=1', labels.crew.newWorkspace ?? labels.crew.newTask, 'crew'), item('/app/crew/tasks?new=1', labels.crew.newTask, 'tasks')];
     case 'sign':

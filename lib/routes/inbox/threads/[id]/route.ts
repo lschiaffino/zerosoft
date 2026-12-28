@@ -26,6 +26,7 @@ import { cardPhones, dmPerson, refreshDmPictureSoon, refreshPicturesSoon } from 
 import { inboxScope } from '@/lib/inbox/wa-names';
 import { versionTag, versioned } from '@/lib/inbox/revisions';
 import { purgeThreads, removeThreads } from '@/lib/inbox/removed';
+import { clearThreads } from '@/lib/inbox/clear';
 import { InboxError } from '@/lib/inbox/types';
 import { SAME_CHAT_ACTIONS, inboxLineRefs, inboxSiblingsByKey, threadKey, withInboxSameChatIds } from '@/lib/inbox/same-chat';
 import { getDb } from '@/lib/db';
@@ -82,12 +83,17 @@ export async function GET(req: Request, ctx: Ctx) {
     const around = new URL(req.url).searchParams.get('around')?.slice(0, 60) || undefined;
     // Sin cambios desde la última vez: 304 sin armar el chat. Quién es interno es del workspace
     // (lib/internal-contacts.ts): su versión va primero; lo interno se lee solo si hay que armar el chat.
-    const [key, iv] = await Promise.all([
+    // Un chat que la persona bloqueó se abre solo con la carpeta abierta con su PIN (lib/chat-lock.ts): se mira
+    // en la misma tanda que la versión, sin sumar una ida.
+    const { chatLockBlocks } = await import('@/lib/chat-lock-http');
+    const [key, iv, blocked] = await Promise.all([
       timer.step('key', getDb().prepare('SELECT id, rev, channel, kind, handle, external_id, account_id, info_at, removed_at, presence, presence_at FROM inbox_threads WHERE id = ? AND owner_id = ?').get(id, owner) as Promise<ThreadKey | undefined>),
       timer.step('internalVersion', internalVersion(ws, { inboxOwner: owner })),
+      chatLockBlocks('inbox', owner, id),
     ]);
     // No existe o no es de la persona: el 404 de siempre.
     if (!key) await getThreadRow(owner, id);
+    if (blocked) return iJson({ error: 'locked' }, 423);
     // El mismo chat en otras cuentas: un mensaje en cualquiera cambia la conversación (y su versión).
     const siblings = key ? ((await timer.step('siblings', inboxSiblingsByKey(owner, [key]))).get(threadKey(key)) ?? []) : [];
     const others = siblings.filter((s) => s.id !== id).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -177,7 +183,7 @@ async function buildDetail(owner: string, ws: string, key: ThreadKey, lines: Cha
   };
 }
 
-/** Acción (Hecho, posponer, fijar…), borrador, notas o nombre. */
+/** Acción (Hecho, posponer, fijar…), borrador, notas, nombre o vaciar el chat. */
 export async function PATCH(req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   return withOwnerWs(async (owner, { ws }) => {
@@ -185,6 +191,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
     if ('draft' in body) await saveDraft(owner, id, body.draft);
     else if ('notes' in body) await saveNotes(owner, id, body.notes);
     else if ('title' in body) await renameThread(owner, id, body.title);
+    // Vaciar chat: el mismo chat en otras cuentas también (la bandeja lo muestra una vez).
+    else if ('clear' in body) await clearThreads(owner, await withInboxSameChatIds(owner, [id]), { keepStarred: body.keepStarred === true });
     else {
       await getThread(owner, id);
       // El mismo chat en otras cuentas: leer, Hecho, archivar, posponer y silenciar valen para todas (la bandeja lo

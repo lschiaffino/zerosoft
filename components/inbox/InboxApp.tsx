@@ -5,6 +5,8 @@ import { INBOX_LAYOUT, inboxPanelsKey } from '@/lib/groups-panels';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
+import { useChatLock } from '@/components/chat-lock/useChatLock';
+import ChatLockGate from '@/components/chat-lock/ChatLockGate';
 import EmptyState from '@/components/ui/EmptyState';
 import { useMounted } from '@/components/ui/useMounted';
 import type { ThreadAction } from '@/lib/inbox/core';
@@ -21,9 +23,10 @@ import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
 import InboxFirstUp from './InboxFirstUp';
 import { StarredAllButton } from '@/components/groups/wa/StarredAll';
+import ClearChatDialog from '@/components/groups/wa/ClearChatDialog';
 import { MarkAllReadBar } from '@/components/groups/wa/MarkAllRead';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
-import { ArchiveIcon, ArrowLeft, Ban, Bell, Chevron, ClockIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, PinIcon, ReadIcon, Search, Trash, UnreadIcon, VipIcon, WindowIcon } from '@/components/groups/wa/icons';
+import { ArchiveIcon, ArrowLeft, Ban, Bell, Chevron, ClockIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, Lock, MuteIcon, PinIcon, ReadIcon, Search, Trash, UnreadIcon, VipIcon, WindowIcon } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
 import { PRESENCE_EXPIRY_MS, useExpiry, useWaLive, useWaLiveChat } from '@/lib/wa-live-client';
@@ -210,6 +213,17 @@ export default function InboxApp(props: {
   const pathname = usePathname();
   const route = useMemo(() => parseInboxPath(pathname), [pathname]);
   const view = route ? route.view : props.view;
+  const tl = useTranslations('inboxWa.chatLock');
+  // "Chats bloqueados" (como WhatsApp): la vista que pide el PIN de la persona (lib/chat-lock.ts).
+  // Entrar y salir de la carpeta cambia la lista acá mismo, como las otras vistas (pushUrl, sin ir al servidor): con
+  // router.push, después de un pushState de la bandeja, a veces la navegación no llegaba y la carpeta no se abría.
+  const goView = (v: InboxView) => pushUrl(inboxUrl({ view: v, folderId: null }, new URLSearchParams(window.location.search).get('t')));
+  const chatLock = useChatLock('inbox', {
+    onOpen: () => goView('locked'),
+    onReset: () => {
+      if (view === 'locked') goView('inbox');
+    },
+  });
   const folderId = route ? route.folderId : (props.folder?.id ?? null);
   const folder = useMemo(
     () => (folderId ? (state.folders.find((f) => f.id === folderId) ?? (props.folder?.id === folderId ? props.folder : null)) : null),
@@ -235,6 +249,9 @@ export default function InboxApp(props: {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [when, setWhen] = useState<{ kind: WhenKind; ids: string[]; text?: string } | null>(null);
   const [moveIds, setMoveIds] = useState<string[] | null>(null);
+  // "Vaciar chat" de WhatsApp (lib/inbox/clear.ts): el chat que se pregunta.
+  const [clearing, setClearing] = useState<{ id: string; name: string } | null>(null);
+  const [clearBusy, setClearBusy] = useState(false);
   const [plan, setPlan] = useState<ScheduleTarget | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   // "Más" abierto desde una fila (deslizar o toque largo): actúa sobre ese chat y no sobre el abierto.
@@ -1157,11 +1174,36 @@ export default function InboxApp(props: {
   }, [cursor]);
   closeRef.current = closeConvo;
 
+  /**
+   * Bloquear (o desbloquear, en "Chats bloqueados") un chat de WhatsApp: sale de la lista en el acto, se olvida su
+   * copia y, si estaba abierto, se cierra. La primera vez pide poner el PIN (lib/chat-lock.ts).
+   */
+  const toggleLocked = async (th: ThreadDto) => {
+    const on = view !== 'locked';
+    const ok = on ? await chatLock.lock([th.id]) : await chatLock.unlockChats([th.id]);
+    if (!ok) return;
+    const gone = new Set([th.id, ...(th.lines ?? []).map((l) => l.chatId)]);
+    setThreads((xs) => xs.filter((x) => !gone.has(x.id)));
+    for (const id of gone) detailCache.delete(id);
+    if (openId && gone.has(openId)) closeConvo();
+    toast(on ? tl('lockedToast') : tl('unlockedToast'));
+    void reloadState();
+  };
+
+  /** Salir de "Chats bloqueados": la carpeta se cierra (la próxima vez pide el PIN de nuevo). */
+  const leaveLocked = () => {
+    if (openId && threads.some((x) => x.id === openId)) closeConvo();
+    goView('inbox');
+    void chatLock.relock();
+  };
+
   const moreAction = async (a: MoreAction) => {
     setMoreOpen(false);
     setMoreConfirm(false);
     const th = (moreFor ? threads.find((x) => x.id === moreFor) : null) ?? detail?.thread ?? current;
     if (!th) return;
+    if (a === 'lock') return void toggleLocked(th);
+    if (a === 'clear') return setClearing({ id: th.id, name: chatName(th, w('group')) });
     if (a === 'delete') {
       const r = await api(`/api/inbox/threads/${th.id}`, { method: 'DELETE' });
       if (!r.ok) {
@@ -1525,6 +1567,8 @@ export default function InboxApp(props: {
       // VIP es la persona: 1:1 y correos con dirección o teléfono (un chat por lid sin teléfono no tiene a quién marcar).
       ...(th.kind !== 'group' && th.handle ? [{ key: 'vip', icon: <VipIcon size={18} />, label: th.vip ? t('rowMenu.unvip') : t('rowMenu.vip'), onSelect: () => void runAction([id], { action: th.vip ? 'unvip' : 'vip' }) }] : []),
       { key: 'move', icon: <FolderIcon size={18} />, label: t('rowMenu.move'), onSelect: () => setMoveIds([id]) },
+      // Bloquear el chat (como WhatsApp): sale de la lista y queda en "Chats bloqueados", que pide el PIN.
+      ...(th.channel === 'whatsapp' ? [{ key: 'lock', icon: <Lock size={18} />, label: view === 'locked' ? tl('unlockChat') : tl('lockChat'), onSelect: () => void toggleLocked(th) }] : []),
     ];
     if (th.channel === 'whatsapp') {
       items.push({
@@ -1548,12 +1592,13 @@ export default function InboxApp(props: {
         { key: 'spam', icon: <Ban size={18} />, label: t('more.spam'), onSelect: () => void binThreads([id], 'spam') },
       );
     }
+    // Vaciar chat, como WhatsApp: solo chats de WhatsApp.
+    if (th.channel === 'whatsapp') items.push({ key: 'clear', icon: <Ban size={18} />, label: gw('clearChat.menu'), danger: true, divider: true, onSelect: () => setClearing({ id, name: chatName(th, w('group')) }) });
     items.push({
       key: 'delete',
       icon: <Trash size={18} />,
       label: t('more.delete'),
       danger: true,
-      divider: th.channel === 'whatsapp',
       onSelect: () => {
         setMoreFor(id);
         setMoreConfirm(true);
@@ -1561,6 +1606,18 @@ export default function InboxApp(props: {
       },
     });
     return items;
+  };
+  /** Vaciar chat: los mensajes se borran acá (los destacados se pueden conservar) y el chat sigue en la bandeja. */
+  const clearChat = async (id: string, keepStarred: boolean) => {
+    setClearBusy(true);
+    const r = await api(`/api/inbox/threads/${id}`, { method: 'PATCH', json: { clear: true, keepStarred } });
+    setClearBusy(false);
+    setClearing(null);
+    if (!r.ok) return toast(errText(r.data.error), { bad: true });
+    detailCache.delete(id);
+    if (openId === id) void loadDetail(id);
+    toast(gw('clearChat.done'));
+    void reloadList();
   };
   const openMoreFor = (id: string) => {
     setMoreFor(id);
@@ -1893,7 +1950,28 @@ export default function InboxApp(props: {
         {!q && <WaDelayBanner accounts={accounts} onLinked={() => void reloadState()} />}
         {/* La respuesta automática de ausencia contestando (lib/inbox/away.ts), con Apagar. */}
         {!q && <AwayBanner accounts={accounts} onChanged={() => void reloadState()} />}
-        {!q && !folder && view !== 'archived' && view !== 'nofolder' && (state.counts.archived ?? 0) > 0 && (
+        {/* "Chats bloqueados" (como WhatsApp): arriba de todo en la bandeja, solo si hay alguno. Abre con el PIN. */}
+        {!q && !folder && view === 'inbox' && (state.counts.locked ?? 0) > 0 && (
+          <button type="button" className="ib-archived-entry ib-locked-entry" onClick={() => void chatLock.openFolder()} data-testid="chat-lock-entry">
+            <Lock size={20} />
+            <span>{tl('folder')}</span>
+            <span className="ib-archived-n">{state.counts.locked}</span>
+          </button>
+        )}
+        {view === 'locked' && !folder && (
+          <div className="ib-locked-head" data-testid="chat-lock-head">
+            <button type="button" className="ib-archived-entry ib-locked-entry" onClick={leaveLocked} data-testid="chat-lock-back">
+              <ArrowLeft size={20} />
+              <span>{tl('relock')}</span>
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={chatLock.changePin} data-testid="chat-lock-change-pin">
+              {tl('changePin')}
+            </button>
+          </div>
+        )}
+        {/* Qué quiere decir que esté acá, como en Lines. */}
+        {view === 'locked' && !folder && <p className="wa-deleted-note ib-locked-note">{tl('note')}</p>}
+        {!q && !folder && view !== 'archived' && view !== 'nofolder' && view !== 'locked' && (state.counts.archived ?? 0) > 0 && (
           <Link href={viewHref('archived')} prefetch={false} className="ib-archived-entry" data-testid="inbox-archived-entry">
             <ArchiveIcon size={20} />
             <span>{t('list.archivedEntry')}</span>
@@ -2066,7 +2144,10 @@ export default function InboxApp(props: {
         </p>
       </div>
       <div className="ib-convo-pane">
-        {openId && detailErr ? (
+        {openId && detailErr === 'locked' ? (
+          // Un chat que la persona bloqueó, con la carpeta cerrada: el candado en lugar del chat (lib/chat-lock.ts).
+          <ChatLockGate app="inbox" className="ib-convo-msg" onUnlocked={() => void loadDetail(openId)} onBack={closeConvo} />
+        ) : openId && detailErr ? (
           <div className="ib-convo-msg" role="alert" data-testid="inbox-convo-error">
             <p>{errText(detailErr)}</p>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadDetail(openId)}>
@@ -2313,6 +2394,18 @@ export default function InboxApp(props: {
           void reloadList();
         }}
       />
+      <ClearChatDialog
+        open={!!clearing}
+        name={clearing?.name ?? ''}
+        shared={false}
+        busy={clearBusy}
+        onConfirm={({ keepStarred }) => {
+          if (clearing) void clearChat(clearing.id, keepStarred);
+        }}
+        onCancel={() => setClearing(null)}
+      />
+      {/* El PIN de "Chats bloqueados" (ponerlo, abrir la carpeta, cambiarlo). */}
+      {chatLock.dialogs}
       <MoveDialog
         open={!!moveIds}
         folders={state.folders}
@@ -2352,6 +2445,10 @@ export default function InboxApp(props: {
         }}
         startConfirm={moreConfirm}
         onAction={(a) => void moreAction(a)}
+        lockLabel={(() => {
+          const th = (moreFor ? threads.find((x) => x.id === moreFor) : null) ?? detail?.thread ?? current;
+          return th?.channel === 'whatsapp' ? (view === 'locked' ? tl('unlockChat') : tl('lockChat')) : undefined;
+        })()}
       />
       <InboxNewChat
         open={newChat}

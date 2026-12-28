@@ -11,8 +11,11 @@ const note = z.object({
   path: z.string().min(1).max(1000),
   kind: z.enum(['add', 'del', 'ctx']),
   line: z.number().int().min(1).max(10_000_000),
-  code: z.string().max(4000),
+  // Con rango, una línea de código por renglón (cleanNotes las vuelve a recortar).
+  code: z.string().max((LIMITS.noteCode + 2) * LIMITS.noteRange),
   text: z.string().max(LIMITS.note * 2),
+  /** La primera línea de una nota sobre un rango; `kind` y `line` son la última. */
+  from: z.object({ kind: z.enum(['add', 'del', 'ctx']), line: z.number().int().min(1).max(10_000_000) }).optional(),
 });
 
 const schema = z.object({

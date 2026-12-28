@@ -504,6 +504,8 @@
 /* ---------- 5. Bloques (edición) ---------- */
 
 .docs-blocks { position: relative; display: flex; flex-direction: column; min-width: 0; }
+/* Debajo del último bloque: un click sigue escribiendo ahí (DocsEditor › focusLineAtEnd). */
+.docs-blocks-tail { flex: none; height: 96px; margin-bottom: -96px; cursor: text; }
 .docs-block-outer { position: relative; min-width: 0; }
 .docs-block { display: flex; align-items: flex-start; gap: 10px; padding: 1px 0; min-width: 0; }
 

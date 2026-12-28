@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-26',
+  lastReviewed: '2026-12-28',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -434,11 +434,11 @@ const parity: ProductParity = {
         'Recebidas e enviadas por dia e canal (WhatsApp, email, grupos), seu tempo de primeira resposta, conversas para responder e aguardando, feitas e arquivadas, quando as mensagens chegam. Só você vê',
       ],
     }),
-    row('public-api', 'platform', ['Public API for threads', 'API pública de los hilos', 'API pública das conversas'], 'partial', {
+    row('public-api', 'platform', ['Public API for threads', 'API pública de los hilos', 'API pública das conversas'], 'have', {
       detail: [
-        'With an API key (scopes inbox:read and inbox:write): list threads and chats by view, folder, account or search, read one with its messages, and mark it done, read, pinned, archived or snoozed. Only the inbox of the person who created the key. Not yet: sending or drafting replies, and the MCP sign-in connection',
-        'Con una API key (scopes inbox:read e inbox:write): listar hilos y chats por vista, carpeta, cuenta o búsqueda, leer uno con sus mensajes, y marcarlo hecho, leído, fijado, archivado o pospuesto. Solo la bandeja de quien creó la key. Todavía no: mandar o redactar respuestas, ni la conexión por inicio de sesión de MCP',
-        'Com uma chave de API (escopos inbox:read e inbox:write): listar conversas por visão, pasta, conta ou busca, ler uma com as mensagens, e marcá-la como feita, lida, fixada, arquivada ou adiada. Só a caixa de quem criou a chave. Ainda não: enviar ou redigir respostas, nem a conexão pelo login do MCP',
+        'With an API key (scopes inbox:read and inbox:write): list threads and chats by view, folder, account or search, read one with its messages and its draft, mark it done, read, pinned, archived or snoozed, and reply: send now (email as a reply to all with the signature, WhatsApp as a message, the same id twice sends once), schedule it or leave it as the draft. Only the inbox of the person who created the key. Connections through MCP sign-in are refused on purpose: the inbox holds private messages',
+        'Con una API key (scopes inbox:read e inbox:write): listar hilos y chats por vista, carpeta, cuenta o búsqueda, leer uno con sus mensajes y su borrador, marcarlo hecho, leído, fijado, archivado o pospuesto, y responder: mandar ya (el correo como respuesta a todos con la firma, WhatsApp como mensaje; el mismo id dos veces manda una sola), programarlo o dejarlo como borrador. Solo la bandeja de quien creó la key. Las conexiones por inicio de sesión de MCP quedan afuera a propósito: la bandeja tiene mensajes privados',
+        'Com uma chave de API (escopos inbox:read e inbox:write): listar conversas por visão, pasta, conta ou busca, ler uma com as mensagens e o rascunho, marcá-la como feita, lida, fixada, arquivada ou adiada, e responder: enviar agora (o e-mail como resposta a todos com a assinatura, o WhatsApp como mensagem; o mesmo id duas vezes envia uma só), agendar ou deixar como rascunho. Só a caixa de quem criou a chave. Conexões pelo login do MCP ficam de fora de propósito: a caixa tem mensagens privadas',
       ],
     }),
     row('scheduled-exports', 'platform', ['Export chats and messages, also on a schedule', 'Exportar chats y mensajes, también programado', 'Exportar conversas e mensagens, também agendado'], 'have', {
@@ -758,11 +758,25 @@ const parity: ProductParity = {
         'Com a conversa aberta, uma reação do WhatsApp aparece na mensagem assim que chega, sem recarregar (pelo canal ao vivo que a lista de conversas usa), e uma removida pelo celular some do mesmo jeito. Um clique nas reações mostra quem reagiu e com o quê (foto, nome, número) e remove a sua, como no WhatsApp; esse quadro e a folha do celular seguem os cinco visuais (vidro no Líquido, janela quadrada no Retrô). "Digitando" aparece quando o WhatsApp envia a presença do contato, como no WhatsApp Web. O mesmo no Lines. Testado com o provedor falso',
       ],
     }),
+    row('wa-clear-chat', 'whatsapp', ['Clear chat', 'Vaciar chat', 'Limpar conversa'], 'have', {
+      detail: [
+        'In the menu of a WhatsApp chat, its right click menu and More, like WhatsApp: deletes the messages here and leaves the chat in the inbox, read, with Keep starred messages on by default. Only here: your phone and the other person keep them, because a linked device cannot clear a chat on WhatsApp through the gateway. Tested with the fake provider',
+        'En el menú de un chat de WhatsApp, el clic derecho y Más, como WhatsApp: borra los mensajes acá y deja el chat en la bandeja, leído, con Conservar mensajes destacados marcado. Solo acá: tu teléfono y la otra persona los siguen teniendo, porque un dispositivo vinculado no puede vaciar un chat de WhatsApp por el gateway. Probado con el proveedor falso',
+        'No menu de uma conversa do WhatsApp, no clique direito e em Mais, como no WhatsApp: apaga as mensagens aqui e deixa a conversa na caixa, lida, com Manter mensagens favoritas marcado. Só aqui: o seu celular e a outra pessoa continuam com elas, porque um aparelho vinculado não consegue limpar uma conversa do WhatsApp pelo gateway. Testado com o provedor falso',
+      ],
+    }),
     row('wa-export-chat', 'whatsapp', ['Export chat', 'Exportar chat', 'Exportar conversa'], 'have', {
       detail: [
         'In the chat menu, like WhatsApp: the whole chat as a .txt in the WhatsApp format ("[19/12/26, 14:05:33] Name: text"), in your language and time zone, with mentions by name and files as "<attached: name>" (without the files themselves). The same in Lines',
         'En el menú del chat, como WhatsApp: todo el chat en un .txt con el formato de WhatsApp ("[19/12/26, 14:05:33] Nombre: texto"), en tu idioma y zona horaria, con las menciones por nombre y los archivos como "<adjunto: nombre>" (sin los archivos). Lo mismo en Lines',
         'No menu da conversa, como no WhatsApp: a conversa inteira num .txt no formato do WhatsApp ("[19/12/26, 14:05:33] Nome: texto"), no seu idioma e fuso horário, com as menções pelo nome e os arquivos como "<anexado: nome>" (sem os arquivos). O mesmo no Lines',
+      ],
+    }),
+    row('chat-lock', 'whatsapp', ['Lock a chat', 'Bloquear un chat', 'Trancar uma conversa'], 'partial', {
+      detail: [
+        'Like Chat lock in WhatsApp, for WhatsApp chats: from the chat menu (or More on the phone), a chat leaves the inbox, every view, search and the counters and goes to Locked chats, at the top of the inbox, which opens only with your PIN (4 to 12 digits, saved as a hash, the same one in Lines; 5 tries every 15 minutes). Opening a locked chat by its link asks for the PIN too, and its push notifications say neither who wrote nor what. Forgot PIN unlocks every chat and deletes the PIN, without deleting messages. It uses a PIN of its own, not a passkey or Face ID. Tested with the fake provider',
+        'Como Bloquear chat de WhatsApp, para los chats de WhatsApp: desde el menú del chat (o Más en el teléfono), el chat sale de la bandeja, de todas las vistas, de la búsqueda y de los contadores y va a Chats bloqueados, arriba de la bandeja, que se abre solo con tu PIN (de 4 a 12 dígitos, guardado con hash, el mismo que en Lines; 5 intentos cada 15 minutos). Abrir un chat bloqueado por su link también pide el PIN, y sus avisos push no dicen quién escribió ni qué. Olvidé el PIN desbloquea todos los chats y borra el PIN, sin borrar mensajes. Usa un PIN propio, no una passkey ni Face ID. Probado con el proveedor falso',
+        'Como Trancar conversa do WhatsApp, para as conversas do WhatsApp: pelo menu da conversa (ou Mais no celular), ela sai da caixa de entrada, de todas as visualizações, da busca e dos contadores e vai para Conversas trancadas, no topo da caixa, que só abre com o seu PIN (de 4 a 12 dígitos, salvo com hash, o mesmo do Lines; 5 tentativas a cada 15 minutos). Abrir uma conversa trancada pelo link também pede o PIN, e os avisos push não dizem quem escreveu nem o quê. Esqueci o PIN destranca todas as conversas e apaga o PIN, sem apagar mensagens. Usa um PIN próprio, não uma passkey nem Face ID. Testado com o provedor falso',
       ],
     }),
   ],

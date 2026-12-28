@@ -20,6 +20,7 @@ import { MENTION_ALL } from '@/lib/wa-mention-all';
 import { useEmojiSuggest } from '@/components/groups/wa/useEmojiSuggest';
 import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
+import { enterSends } from '@/components/groups/wa/keyboard';
 import { CalendarCheck, CheckIcon, ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
 import { AvailabilityDialog } from '@/components/groups/wa/lazy-dialogs';
 import { insertBlock } from '@/lib/availability';
@@ -38,6 +39,7 @@ import { useInboxComposerCommands } from '../slash-commands';
 import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent } from '@/lib/ui/chat-sent';
 import { keepFocus } from '@/components/groups/wa/keyboard';
+import { pastedFiles } from '@/components/groups/wa/attachments';
 import { phoneLabel } from './util';
 import UndoSendBar from '@/components/chat-style/UndoSendBar';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
@@ -698,7 +700,7 @@ const WaComposer = forwardRef<
           {...slash.inputProps}
           onPaste={(e) => {
             if (!onPasteFiles || editing) return;
-            const files = [...(e.clipboardData?.files ?? [])];
+            const files = pastedFiles(e.clipboardData);
             if (!files.length) return;
             e.preventDefault();
             onPasteFiles(files);
@@ -805,7 +807,8 @@ const WaComposer = forwardRef<
               if (!editing) void send(true);
               return;
             }
-            if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing) {
+            // En el teléfono Enter hace un renglón nuevo y se manda con el botón (keyboard.ts enterSends).
+            if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing && enterSends(e)) {
               e.preventDefault();
               void send();
               return;

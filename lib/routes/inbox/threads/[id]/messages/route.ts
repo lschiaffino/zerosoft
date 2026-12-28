@@ -18,6 +18,9 @@ export async function GET(req: Request, ctx: Ctx) {
   const q = new URL(req.url).searchParams;
   if (q.get('export') === 'txt') return exportChat(id, q);
   return withOwner(async (owner) => {
+    // Un chat que la persona bloqueó: sus mensajes, solo con la carpeta abierta con el PIN (lib/chat-lock.ts).
+    const { chatLockBlocks } = await import('@/lib/chat-lock-http');
+    if (await chatLockBlocks('inbox', owner, id)) return iJson({ error: 'locked' }, 423);
     const before = q.get('before') ?? undefined;
     return iJson(await listMessages(owner, id, { before }));
   });

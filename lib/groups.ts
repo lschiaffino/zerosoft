@@ -316,16 +316,20 @@ export async function listNumbers(ws: string, viewer?: GroupsViewer): Promise<Nu
  * Líneas caídas: tenían chats (estuvieron conectadas) y ahora piden QR, se
  * desconectaron o dan error. La bandeja muestra un aviso para reconectarlas.
  */
-export async function droppedNumbers(ws: string, viewer?: GroupsViewer): Promise<Array<{ id: string; name: string; phone: string; status: string; qr: boolean }>> {
+export async function droppedNumbers(
+  ws: string,
+  viewer?: GroupsViewer,
+): Promise<Array<{ id: string; name: string; phone: string; status: string; qr: boolean; provider: ProviderKind; owner_id: string | null }>> {
   const access = numberAccessSql(viewer, 'n');
   const rows = (await getDb()
     .prepare(
-      `SELECT n.id, n.name, n.phone, n.status, n.provider FROM groups_numbers n
+      `SELECT n.id, n.name, n.phone, n.status, n.provider, n.owner_id FROM groups_numbers n
        WHERE n.user_id = ? AND n.status IN ('qr', 'disconnected', 'error')${access ? ` AND ${access.sql}` : ''}
          AND EXISTS (SELECT 1 FROM groups_chats c WHERE c.number_id = n.id) ORDER BY n.created_at`,
     )
-    .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string; status: string; provider: ProviderKind }>;
-  return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone, status: r.status, qr: PROVIDER_CAPS[r.provider]?.qr ?? false }));
+    .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string; status: string; provider: ProviderKind; owner_id: string | null }>;
+  // provider y owner_id son para el servidor (lib/groups-line-twins.ts withElsewhere los saca antes de responder).
+  return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone, status: r.status, qr: PROVIDER_CAPS[r.provider]?.qr ?? false, provider: r.provider, owner_id: r.owner_id ?? null }));
 }
 
 /**
@@ -430,7 +434,11 @@ export async function updateNumber(
   return toNumberDto((await getNumberRow(ws, id)) as NumberRow);
 }
 
-export async function deleteNumber(ws: string, id: string): Promise<boolean> {
+/**
+ * Borra la línea con sus chats. Con `keepSession`, la sesión de WhatsApp no se cierra ni se borra: la tomó otra
+ * línea (lib/groups-line-twins.ts, "Mover acá").
+ */
+export async function deleteNumber(ws: string, id: string, opts: { keepSession?: boolean } = {}): Promise<boolean> {
   const row = await getNumberRow(ws, id);
   if (!row) return false;
   // El número de ejemplo se lleva todo lo suyo (tickets, tareas, etiquetas que creó).
@@ -438,7 +446,9 @@ export async function deleteNumber(ws: string, id: string): Promise<boolean> {
     const { clearSampleData } = await import('./groups-sample');
     return clearSampleData(ws);
   }
-  if (row.provider === 'managed') {
+  if (opts.keepSession) {
+    // Nada que cerrar: la sesión sigue viva en la línea que la tomó.
+  } else if (row.provider === 'managed') {
     // Sin la config del servidor no se puede borrar la instancia: no se borra el número a ciegas.
     if (!managedAvailable()) throw new GroupsError('bridge_unavailable', 503);
     const session = String(readConfig(row).session ?? '');
@@ -1024,6 +1034,11 @@ export interface ChatQuery {
   /** Solo los archivados (sin esto, la lista los deja afuera salvo al buscar). */
   archived?: boolean;
   /**
+   * Solo los chats que quien mira bloqueó (lib/chat-lock.ts). Sin esto, esos chats no salen nunca: ni en la lista,
+   * ni al buscar, ni en los filtros. La ruta pide antes que la carpeta esté abierta con el PIN.
+   */
+  locked?: boolean;
+  /**
    * Solo los eliminados con "Eliminar chat" (con historial; los chats nuevos que nacen ocultos y sin mensajes
    * no cuentan): la lista para recuperarlos, dentro de Archivados.
    */
@@ -1171,10 +1186,17 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
   const args: Array<string | number> = [ws];
   const filter = query.filter ?? 'all';
   // Como WhatsApp: los archivados van aparte, pero la búsqueda los encuentra. Los eliminados, solo en su lista.
-  if (query.hidden) {
-    /* eliminados: abiertos o cerrados, archivados o no */
+  if (query.hidden || query.locked) {
+    /* eliminados o bloqueados: abiertos o cerrados, archivados o no */
   } else if (query.archived) where.push('c.archived_at IS NOT NULL');
   else if (!(query.q ?? '').trim()) where.push('c.archived_at IS NULL');
+  // Los chats bloqueados de quien mira van solo en su carpeta (como "Chats bloqueados" de WhatsApp).
+  {
+    const { lockedSql } = await import('./chat-lock');
+    const lk = lockedSql('lines', me, 'c', Boolean(query.locked));
+    where.push(lk.sql);
+    args.push(...lk.args);
+  }
   if (query.filters) {
     // Estado, tipo, líneas, asignación, etiquetas, sí o no, fechas y propiedades. El acceso de quien mira va aparte, más abajo.
     const { linesFiltersSql } = await import('./groups-filters');
@@ -1549,6 +1571,12 @@ async function presenceNames(rows: ChatRow[]): Promise<Map<string, ChatPresence 
 export async function countUnreadChats(ws: string, viewer?: GroupsViewer): Promise<number> {
   const where = ["c.user_id = ?", "c.status = 'open'", 'c.unread_count > 0', '(c.muted_until IS NULL OR c.muted_until < ?)', 'c.hidden_at IS NULL', 'c.archived_at IS NULL'];
   const args: Array<string | number> = [ws, nowIso()];
+  if (viewer?.me) {
+    const { lockedSql } = await import('./chat-lock');
+    const lk = lockedSql('lines', viewer.me, 'c', false);
+    where.push(lk.sql);
+    args.push(...lk.args);
+  }
   const access = chatAccessSql(viewer);
   if (access) {
     where.push(access.sql);
@@ -1578,6 +1606,12 @@ export async function countHiddenChats(ws: string, viewer?: GroupsViewer): Promi
 export async function countArchivedChats(ws: string, viewer?: GroupsViewer): Promise<{ total: number; unread: number }> {
   const where = ['c.user_id = ?', 'c.archived_at IS NOT NULL', 'c.hidden_at IS NULL'];
   const args: Array<string | number> = [ws];
+  if (viewer?.me) {
+    const { lockedSql } = await import('./chat-lock');
+    const lk = lockedSql('lines', viewer.me, 'c', false);
+    where.push(lk.sql);
+    args.push(...lk.args);
+  }
   const access = chatAccessSql(viewer);
   if (access) {
     where.push(access.sql);

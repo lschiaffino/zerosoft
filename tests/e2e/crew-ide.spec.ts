@@ -86,13 +86,18 @@ test('crear un workspace, hablarle al agente, ver los cambios con notas y abrir 
   const changes = view(page, id).getByTestId('crew-changes');
   await expect(changes.getByTestId('crew-changes-summary')).toHaveText('1 changed file');
   await expect(changes.getByTestId('crew-diff')).toBeVisible();
+  // Una nota sobre dos líneas (la primera y la de abajo): el pedido dice dónde empieza y dónde termina.
   await changes.getByTestId('crew-note-add').first().click();
+  await changes.getByTestId('crew-note-grow-down').click();
+  await expect(changes.getByTestId('crew-note-lines')).toHaveAttribute('data-to', '2');
   await changes.getByTestId('crew-note-input').fill('Say how to run the tests');
   await changes.getByTestId('crew-note-save').click();
+  await expect(changes.getByTestId('crew-note')).toHaveAttribute('data-from', '1');
   await changes.getByTestId('crew-notes-send').click();
   // Vuelve a la pestaña del agente con las notas pegadas como un solo pedido.
   await expect(agent).toBeVisible();
   await expect(agent).toContainText('Address these review notes', { timeout: 15_000 });
+  await expect(agent).toContainText('from line 1 to line 2');
   await expect(changes.getByTestId('crew-notes-send')).toHaveCount(0);
 
   // Pull request: abrirlo desde el servidor con el GitHub de Fleet.
