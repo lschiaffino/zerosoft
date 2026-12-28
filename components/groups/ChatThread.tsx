@@ -24,6 +24,7 @@ import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/w
 import { syncPinned, type PinDuration } from '@/lib/wa-pins';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
 import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, restoreLinesPreviews, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
+import EditHistory from './wa/EditHistory';
 import PhoneCopy from './wa/PhoneCopy';
 import { visiblePhone } from '@/lib/wa-contact-phone';
 import { useLinesPersonSheet } from './person-sheet';
@@ -2280,14 +2281,28 @@ export default function ChatThread(props: ThreadProps) {
     a.remove();
   }
 
-  /** "Borrar para mí": sale del hilo enseguida; si el servidor no lo guarda, vuelve con el error. */
+  /**
+   * "Borrar para mí": sale del hilo enseguida; si el servidor no lo guarda, vuelve con el error. Como WhatsApp, el
+   * aviso trae "Deshacer": el mensaje vuelve a su lugar (y a la barra de fijados, si estaba).
+   */
   async function hideForMe(m: MessageDto) {
     setMessages((all) => all.filter((x) => x.id !== m.id));
     setPinned((all) => all.filter((p) => p.id !== m.id));
     const res = await api<{ ok: boolean }>(`/api/groups/messages/${m.id}`, { body: { action: 'hide' } });
-    if (res.data) return;
-    merge([m]);
-    showToast(errText(res.error), true);
+    if (!res.data) {
+      merge([m]);
+      showToast(errText(res.error), true);
+      return;
+    }
+    showToast(t('wa.deletedForMe'), false, { label: t('wa.undoDelete'), onClick: () => void unhideForMe(m) });
+  }
+
+  async function unhideForMe(m: MessageDto) {
+    const res = await api<MessageDto>(`/api/groups/messages/${m.id}`, { body: { action: 'unhide' } });
+    if (!res.data) return showToast(errText(res.error), true);
+    const back = res.data;
+    merge([back]);
+    setPinned((list) => syncPinned(list, [back]));
   }
 
   async function toggleStar(m: MessageDto) {
@@ -2940,7 +2955,7 @@ export default function ChatThread(props: ThreadProps) {
             {starred && <span className="wa-star" role="img" aria-label={t('wa.starred')}>★</span>}
             {m.pinnedAt && <PinIcon size={12} label={t('thread.pinned')} />}
             {!!(m.meta as Record<string, unknown>).reported && <FlagIcon size={12} label={t('wa.report.reported')} data-testid="msg-reported" />}
-            {m.editedAt && !m.deletedAt && <span className="wa-edited">{t('thread.edited')}</span>}
+            {m.editedAt && !m.deletedAt && <EditHistory label={t('thread.edited')} versions={m.editHistory} current={m.body} currentAt={m.editedAt} />}
             <time dateTime={m.createdAt} title={lineNames.size > 1 ? lineNames.get(m.chatId) : undefined}>
               <LocalText>{time}</LocalText>
             </time>

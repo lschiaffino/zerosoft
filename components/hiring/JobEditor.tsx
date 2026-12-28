@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import type { JobDetail } from '@/lib/hiring/core';
 import type { Question, StageKind, TeamRole } from '@/lib/hiring/types';
 import { descriptionHtml } from '@/lib/hiring/markdown';
+import { moveAt } from '@/lib/hiring/order';
 import { HrDialog, JobStatusBadge, api, useErrorText, useToast } from './ui';
 
 type Person = { id: string; email: string; name: string | null; role: string };
@@ -108,6 +109,22 @@ export default function JobEditor({
     setJob(res.data.job);
     push(status ? t(`jobEditor.statusChanged.${status}`) : t('common.saved'));
     router.refresh();
+  };
+
+  /**
+   * Mueve una pregunta y deja el foco en la misma pregunta: React puede sacar
+   * el nodo del DOM al reordenar, y en el borde el botón queda deshabilitado
+   * (ahí el foco pasa al otro botón).
+   */
+  const moveQuestion = (e: MouseEvent<HTMLButtonElement>, i: number, delta: -1 | 1) => {
+    const list = e.currentTarget.closest('ol');
+    const id = questions[i]?.id;
+    const atEdge = delta < 0 ? i - 1 === 0 : i + 1 === questions.length - 1;
+    setQuestions((qs) => moveAt(qs, i, delta));
+    if (!list || !id) return;
+    const same = delta < 0 ? 'up' : 'down';
+    const which = atEdge ? (same === 'up' ? 'down' : 'up') : same;
+    requestAnimationFrame(() => list.querySelector<HTMLButtonElement>(`[data-question-id="${CSS.escape(id)}"] [data-testid="hiring-question-${which}"]`)?.focus());
   };
 
   const saveQuestions = async () => {
@@ -397,7 +414,7 @@ export default function JobEditor({
           <p className="ui-help">{t('questions.help')}</p>
           <ol className="hr-questions">
             {questions.map((q, i) => (
-              <li key={q.id} className="panel hr-question">
+              <li key={q.id} className="panel hr-question" data-testid="hiring-question" data-question-id={q.id}>
                 <div className="ui-fields-2">
                   <label className="ui-field">
                     <span className="label">{t('questions.label')}</span>
@@ -512,6 +529,12 @@ export default function JobEditor({
                       <input className="input" inputMode="decimal" value={q.knockout.min ?? ''} onChange={(e) => setQuestions((qs) => qs.map((x, j) => (j === i ? { ...x, knockout: { accepted: [], min: e.target.value === '' ? null : Number(e.target.value), autoReject: x.knockout?.autoReject } } : x)))} />
                     </label>
                   )}
+                  <button type="button" className="btn btn-ghost btn-sm" data-testid="hiring-question-up" disabled={i === 0} aria-label={t('questions.up', { name: q.label.trim() || t('questions.untitled', { n: i + 1 }) })} onClick={(e) => moveQuestion(e, i, -1)}>
+                    ↑
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" data-testid="hiring-question-down" disabled={i === questions.length - 1} aria-label={t('questions.down', { name: q.label.trim() || t('questions.untitled', { n: i + 1 }) })} onClick={(e) => moveQuestion(e, i, 1)}>
+                    ↓
+                  </button>
                   <button type="button" className="btn btn-ghost btn-sm hr-push-right" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))}>
                     {t('common.remove')}
                   </button>
@@ -528,7 +551,7 @@ export default function JobEditor({
             >
               {t('questions.add')}
             </button>
-            <button type="button" className="btn btn-primary" disabled={busy || questions.some((q) => !q.label.trim())} onClick={saveQuestions}>
+            <button type="button" className="btn btn-primary" data-testid="hiring-questions-save" disabled={busy || questions.some((q) => !q.label.trim())} onClick={saveQuestions}>
               {t('common.save')}
             </button>
           </div>
@@ -606,10 +629,10 @@ export default function JobEditor({
                   <textarea className="input" rows={2} value={s.kit} placeholder={t('stages.kitPlaceholder')} onChange={(e) => setStages((ss) => ss.map((x, j) => (j === i ? { ...x, kit: e.target.value } : x)))} />
                 </label>
                 <div className="hr-question-flags">
-                  <button type="button" className="btn btn-ghost btn-sm" disabled={i === 0} aria-label={t('stages.up', { name: s.name })} onClick={() => setStages((ss) => { const n = [...ss]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; })}>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={i === 0} aria-label={t('stages.up', { name: s.name })} onClick={() => setStages((ss) => moveAt(ss, i, -1))}>
                     ↑
                   </button>
-                  <button type="button" className="btn btn-ghost btn-sm" disabled={i === stages.length - 1} aria-label={t('stages.down', { name: s.name })} onClick={() => setStages((ss) => { const n = [...ss]; [n[i + 1], n[i]] = [n[i], n[i + 1]]; return n; })}>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={i === stages.length - 1} aria-label={t('stages.down', { name: s.name })} onClick={() => setStages((ss) => moveAt(ss, i, 1))}>
                     ↓
                   </button>
                   <button type="button" className="btn btn-ghost btn-sm hr-push-right" disabled={stages.length <= 2} onClick={() => setStages((ss) => ss.filter((_, j) => j !== i))}>

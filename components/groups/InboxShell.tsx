@@ -1522,7 +1522,7 @@ export default function InboxShell({
               <span className="gr-row-preview">
                 {opts.snippet && c.match ? (
                   // Cada palabra buscada va marcada (no solo la frase entera), igual que en las filas de abajo.
-                  <span>{highlightParts(c.match, debounced).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</span>
+                  <span>{highlightParts(plainWa(c.match), debounced).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</span>
                 ) : draft ? (
                   <>
                     <span className="gr-row-draft">{t('wa.draft')}</span>

@@ -25,6 +25,7 @@ import InboxFirstUp from './InboxFirstUp';
 import { StarredAllButton } from '@/components/groups/wa/StarredAll';
 import ClearChatDialog from '@/components/groups/wa/ClearChatDialog';
 import { MarkAllReadBar } from '@/components/groups/wa/MarkAllRead';
+import { snippetParts } from '@/components/groups/wa/rich';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { ArchiveIcon, ArrowLeft, Ban, Bell, Chevron, ClockIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, Lock, MuteIcon, PinIcon, ReadIcon, Search, Trash, UnreadIcon, VipIcon, WindowIcon } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
@@ -156,12 +157,15 @@ interface CachedList extends ListPage {
 }
 type Detail = WaThreadDetail & { focus?: string; cursor?: string | null };
 
-/** Texto de un resultado con lo encontrado resaltado (marcas \u0002…\u0003 del servidor; nunca HTML). */
-function Highlighted({ text }: { text: string }) {
-  const parts = text.split(/(\u0002[^\u0003]*\u0003)/);
+/**
+ * Texto de un resultado con lo encontrado resaltado (marcas \u0002…\u0003 del servidor; nunca HTML). De WhatsApp, sin
+ * los *asteriscos* del formato, como la fila.
+ */
+function Highlighted({ text, wa }: { text: string; wa: boolean }) {
+  const parts = wa ? snippetParts(text) : text.split(/(\u0002[^\u0003]*\u0003)/).map((p) => (p.startsWith('\u0002') ? { text: p.slice(1, -1), hit: true } : { text: p, hit: false }));
   return (
     <>
-      {parts.map((p, i) => (p.startsWith('\u0002') ? <mark key={i}>{p.slice(1, -1)}</mark> : <span key={i}>{p}</span>))}
+      {parts.map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
     </>
   );
 }
@@ -2125,7 +2129,7 @@ export default function InboxApp(props: {
                         <span className="ib-hit-text">
                           <span className="ib-dim">{h.fromMe ? t('list.you') : h.kind === 'group' && h.senderName ? `${nameOrPhone(h.senderName)}: ` : ''} </span>
                           {h.mediaName && !h.snippet.includes(HIT_MARK_START) && <span className="ib-tag">{h.mediaName}</span>}
-                          <Highlighted text={h.snippet} />
+                          <Highlighted text={h.snippet} wa={h.channel === 'whatsapp'} />
                         </span>
                       </button>
                     </li>
@@ -2196,7 +2200,7 @@ export default function InboxApp(props: {
               void reloadList();
             }}
             onError={(code) => toast(errText(code), { bad: true })}
-            onToast={(text) => toast(text)}
+            onToast={(text, opts) => toast(text, opts)}
             onToggleInfo={() => setInfoOpen((v) => !v)}
             onRename={async (title) => {
               const r = await api(`/api/inbox/threads/${detail.thread.id}`, { method: 'PATCH', json: { title } });

@@ -6,6 +6,8 @@ import { groupDropTarget, groupIssues, groupPreset, type IssueGroupBy } from '@/
 import IssuesBoard from './IssuesBoard';
 import { PriorityIcon, StatusDot } from './InlineEditors';
 import TrackIcon from './TrackIcon';
+import EstimateTotal from './EstimateTotal';
+import { estimateSum } from '@/lib/track-issue-list';
 
 type BoardProps = ComponentProps<typeof IssuesBoard>;
 
@@ -17,6 +19,8 @@ interface BoardLanesProps extends Omit<BoardProps, 'lane'> {
   toggleLabel: (name: string) => string;
   /** Total real de cada fila en el servidor (clave de la fila), cuando faltan páginas por cargar. */
   laneCounts?: Record<string, number>;
+  /** Display › Group totals › Estimate: la suma de estimaciones de cada fila en el server (si falta cargar). */
+  laneEstimates?: Record<string, number>;
 }
 
 /**
@@ -26,7 +30,7 @@ interface BoardLanesProps extends Omit<BoardProps, 'lane'> {
  * lee data-track-lane). Las filas salen de los issues ya cargados; con páginas por cargar, la cuenta de cada fila es el total real
  * (laneCounts); el pie de la lista ("Showing N of M · Load more") trae la página siguiente.
  */
-export default function BoardLanes({ rowsBy, laneName, toggleLabel, laneCounts, ...board }: BoardLanesProps) {
+export default function BoardLanes({ rowsBy, laneName, toggleLabel, laneCounts, laneEstimates, ...board }: BoardLanesProps) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const lanes = groupIssues(board.issues, rowsBy, { statuses: board.statuses, projectNames: board.projectNames }).filter((l) => l.issues.length > 0);
   const toggle = (key: string) =>
@@ -53,7 +57,11 @@ export default function BoardLanes({ rowsBy, laneName, toggleLabel, laneCounts, 
                   {rowsBy === 'status' && <StatusDot color={l.color ?? null} category={l.category ?? null} />}
                   <span className="track-board-lane-name">{name}</span>
                   <span className="track-board-lane-count" data-testid="track-board-lane-count">
-                    {Math.max(laneCounts?.[l.key] ?? 0, l.issues.length)}
+                    {board.estimates ? (
+                      <EstimateTotal value={Math.max(laneEstimates?.[l.key] ?? 0, estimateSum(l.issues))} />
+                    ) : (
+                      Math.max(laneCounts?.[l.key] ?? 0, l.issues.length)
+                    )}
                   </span>
                 </button>
               </h3>

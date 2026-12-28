@@ -18,6 +18,7 @@ import { openWire, sealWire } from './wa-media-wire-seal';
 import { publicLink, storeLinkHq, type StoredLink } from './wa-link-thumb';
 import { linesSortKey } from './schema/inbox-lines-perf-migration';
 import { chatNameHit, chatNameRank, type SearchRank } from './chat-search-rank';
+import { excerptAround } from './lines-search-hits';
 import { chatKey, lineRefs, siblingsByKey, type SiblingRow } from './groups-same-chat';
 import { collapseSameChats, dedupeLineMessages, firstBy, mergedUnread } from './same-chat';
 import { open, seal } from './secret-box';
@@ -89,6 +90,7 @@ import { MUTE_ALWAYS, parseMuteUntil } from './mute';
 import { pinActive } from './wa-pins';
 import { ackApplies } from './wa-ack';
 import { lastReactionField, nextLastReaction, type LastReactionDto } from './wa-reaction-preview';
+import { appendEditHistorySql, parseEditHistory, type EditVersion } from './wa-edit-history';
 
 export { mediaKind, propertyText };
 
@@ -1503,7 +1505,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
       const sender = rest.join('|');
       const match = (r.match ?? snippets?.get(r.id)?.body) ? named[i * 2 + 1] : null;
       const matches = hitRows.flatMap(({ chat, hit }, k): ChatMatch[] =>
-        chat.id === r.id ? [{ id: hit.id, at: hit.at, out: hit.direction === 'out', note: hit.direction === 'note', sender: hit.direction === 'in' && r.kind === 'group' ? hit.sender : '', text: matchExcerpt(named[texts.length + k], q) }] : [],
+        chat.id === r.id ? [{ id: hit.id, at: hit.at, out: hit.direction === 'out', note: hit.direction === 'note', sender: hit.direction === 'in' && r.kind === 'group' ? hit.sender : '', text: excerptAround(named[texts.length + k], q) }] : [],
       );
       return maskChat(query.viewer, {
         ...toChatDto(r, labels.get(r.id) ?? [], locale),
@@ -1517,7 +1519,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
         lastKind: lastKind || null,
         ...lastReactionField(r.last_reaction, r.last_message_at, r.kind === 'group'),
         ...(presences.has(r.id) ? { presence: presences.get(r.id) } : {}),
-        ...(match ? { match: matchExcerpt(match, q) } : {}),
+        ...(match ? { match: excerptAround(match, q) } : {}),
         ...(matches.length ? { matches } : {}),
         ...(r.hubspot_name ? { hubspotName: r.hubspot_name } : {}),
         ...(r.kind === 'dm' && isInternalHandle(internal, r.phone || r.provider_chat_id) ? { internal: true } : {}),
@@ -1535,16 +1537,6 @@ function sameChatFields(kind: string, siblings: SiblingRow[] | undefined, viewer
   const lines = lineRefs(siblings, viewer);
   if (!lines.length) return {};
   return { lines, unread: mergedUnread(kind, lines), markedUnread: (siblings ?? []).some((s) => Boolean(s.marked_unread)) };
-}
-
-/** El fragmento del mensaje alrededor de lo buscado (160 caracteres), para que la coincidencia se vea. */
-function matchExcerpt(body: string, q: string): string {
-  if (body.length <= 160) return body;
-  const first = q.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
-  const at = first ? body.toLowerCase().indexOf(first) : -1;
-  if (at < 100) return body.slice(0, 160);
-  const from = Math.max(0, at - 40);
-  return `…${body.slice(from, from + 159)}`;
 }
 
 /** Quién escribe en los grupos de la página con presencia vigente: una consulta para todos (antes, una por grupo). */
@@ -1969,6 +1961,8 @@ export interface MessageRow {
   poll?: string;
   created_at: string;
   edited_at?: string | null;
+  /** Ediciones anteriores (JSON, lib/wa-edit-history.ts). */
+  edit_history?: string | null;
   deleted_at?: string | null;
   pinned_at?: string | null;
   pinned_until?: string | null;
@@ -2016,6 +2010,8 @@ export interface MessageDto {
   createdAt: string;
   ticketId?: string | null;
   editedAt: string | null;
+  /** Los textos que tuvo antes de cada edición, del más viejo al más nuevo (solo si hay; lib/wa-edit-history.ts). */
+  editHistory?: EditVersion[];
   /** Borrado para todos (el texto queda para el equipo). */
   deletedAt: string | null;
   pinnedAt: string | null;
@@ -2124,6 +2120,7 @@ export function toMessageDto(row: MessageRow & { ticket_id?: string | null; poll
     createdAt: row.created_at,
     ticketId: row.ticket_id ?? null,
     editedAt: row.edited_at ?? null,
+    ...(row.edited_at && row.edit_history ? { editHistory: parseEditHistory(row.edit_history) } : {}),
     deletedAt: row.deleted_at ?? null,
     // Un pin vencido (24 horas, 7 o 30 días, como WhatsApp) ya no está fijado.
     pinnedAt: pinActive(row.pinned_at, row.pinned_until) ? (row.pinned_at ?? null) : null,
@@ -3681,7 +3678,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
           // Con la hora de la edición: una más vieja que la que ya está (un reintento que llega tarde) no la pisa.
           const when = ev.at && Number.isFinite(Date.parse(ev.at)) ? new Date(ev.at).toISOString() : nowIso();
           const r = await getDb()
-            .prepare('UPDATE groups_messages SET body = ?, edited_at = ? WHERE id = ? AND (edited_at IS NULL OR edited_at <= ?) AND body IS NOT ?')
+            .prepare(`UPDATE groups_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, created_at)')}, body = ?, edited_at = ? WHERE id = ? AND (edited_at IS NULL OR edited_at <= ?) AND body IS NOT ?`)
             .run(ev.body.slice(0, 8000), when, msg.id, when, ev.body.slice(0, 8000));
           if (r.changes === 0) {
             res.ignored++;

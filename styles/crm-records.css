@@ -1375,6 +1375,13 @@ a.crm-lf-item { text-decoration: none; }
   .crm-lf-subkind { font-size: 0.8125rem; padding-left: 24px; }
 }
 .assoc-hidden { font-size: 12px; margin: 6px 0 0; }
+/* Lead: el contacto o la empresa principal y cuántos más tiene ("+2 más"). */
+.lead-ref-main { min-width: 0; overflow-wrap: anywhere; }
+.lead-ref-more { margin-left: 6px; white-space: nowrap; }
+/* En una celda de una línea (Destacados) se corta el nombre, nunca el "+2 más". */
+.record-facts dd .lead-ref-main { display: flex; align-items: baseline; }
+.record-facts dd .lead-ref-main > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.record-facts dd .lead-ref-main > .lead-ref-more { flex: none; }
 @media (pointer: coarse) {
   /* Quitar un asociado y "Hacer principal": 40px para el dedo. */
   .assoc-row .assoc-remove { min-width: 40px; min-height: 40px; }
