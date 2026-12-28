@@ -41,6 +41,7 @@ import {
 import PrivateRecord from '@/components/crm/PrivateRecord';
 import RecordColumns, { RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
 import RecordCard from '@/components/crm/RecordCard';
+import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import PropertySearch from '@/components/crm/PropertySearch';
 import { COMPOSE_TYPES, layoutTabHref, parseCompose, parseLayoutTab, recentCommunications, type ComposeType } from '@/components/crm/recordLayout';
 import { ticketPropFields } from '@/components/crm/ticketFields';
@@ -55,7 +56,8 @@ const TICKET_QUICK: readonly ComposeType[] = COMPOSE_TYPES.filter((x) => x !== '
 /**
  * Ficha de un ticket en tres columnas, como leads y negocios: propiedades a
  * la izquierda, Resumen / Actividad en el medio (con el camino de etapas
- * arriba) y contacto, empresa y negocio a la derecha.
+ * arriba) y contacto, empresa, negocio y registros de objetos propios a la
+ * derecha.
  */
 export default async function TicketPage(props: {
   params: Promise<{ locale: string; id: string }>;
@@ -298,7 +300,7 @@ export default async function TicketPage(props: {
   // Workflows de tickets en los que entró (como la tarjeta de contactos, empresas y deals).
   const workflowEnrollments = await listRecordEnrollments(user.id, 'ticket', ticket.id, 20, viewer);
 
-  // ---------- Derecha: contacto, empresa y negocio del ticket ----------
+  // ---------- Derecha: contacto, empresa, negocio y registros de objetos propios del ticket ----------
   const contactName = (c: { first_name: string; last_name: string; email: string }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
   // Sin permiso de edición no se agregan asociados (quitar también lo rechaza el servidor).
   // Un ticket lleva varios contactos (como en HubSpot): se puede seguir agregando mientras haya permiso de edición.
@@ -374,6 +376,8 @@ export default async function TicketPage(props: {
           testId="ticket-assoc-deal"
         />
       </RecordCard>
+      {/* Registros de objetos propios asociados al ticket: una tarjeta por objeto, como en el lead. */}
+      <RelatedObjectRecords workspaceId={user.id} entity="ticket" entityId={ticket.id} scope={scope} locale={locale} readOnly={!writeAccess.edit} />
       <RecordCard id="ticket.files" label={t('files.title')} count={ticketFiles.length}>
         <FilesPanel endpoint={`${endpoint}/files`} files={ticketFiles.map(toView)} readOnly={!writeAccess.edit} />
       </RecordCard>

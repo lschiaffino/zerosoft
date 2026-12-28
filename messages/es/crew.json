@@ -483,7 +483,10 @@
       "tooLarge": "Este archivo es demasiado grande para abrirlo acá ({size}). Usá una pestaña de terminal.",
       "unsaved": "Tenés cambios sin guardar en {file}. ¿Los descartás?",
       "editor": "Contenido de {file}",
-      "loading": "Cargando…"
+      "loading": "Cargando…",
+      "pdfError": "No se pudo dibujar este PDF. Descargalo para abrirlo.",
+      "pdfPage": "Página {n} de {total}",
+      "download": "Descargar"
     }
   },
   "notify": {

@@ -28,6 +28,7 @@ import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
 import { PRESENCE_EXPIRY_MS, useExpiry, useWaLive, useWaLiveChat } from '@/lib/wa-live-client';
 import { isTempId } from '@/lib/optimistic-send';
+import { optimisticThread } from '@/lib/inbox/optimistic-action';
 import { applyPending, keepPending, pendingSends, showQueued, unsentInbox, withoutStale } from './wa/pending';
 import { inboxOutbox, restoreInboxPreviews } from './wa/outbox';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
@@ -892,10 +893,13 @@ export default function InboxApp(props: {
         }
         setCursor(Math.min(Math.max(idx, 0), Math.max(rest.length - 1, 0)));
       }
+      // Lo que deja el chat en la lista (fijar, favorito, VIP, leído) también se ve al instante; la relectura confirma.
+      const inPlace = !leaves && threads.some((x) => ids.includes(x.id) && optimisticThread(x, action));
+      if (inPlace) setThreads((xs) => xs.map((x) => (ids.includes(x.id) ? (optimisticThread(x, action) ?? x) : x)));
       const r = await api('/api/inbox/threads', { method: 'POST', json: { ids, ...action } });
       if (!r.ok) {
         toast(errText(r.data.error), { bad: true });
-        if (leaves || action.action === 'snooze') {
+        if (leaves || inPlace || action.action === 'snooze') {
           void reloadList();
           void reloadState();
         }

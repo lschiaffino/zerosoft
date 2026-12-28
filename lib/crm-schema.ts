@@ -987,6 +987,11 @@ export const objectLinkSchema = z.object({
   entityId: id,
 });
 
+/** Las etiquetas de un vínculo de registro de objeto propio (PATCH /api/crm/records/:id/links). */
+export const objectLinkLabelsSchema = objectLinkSchema.extend({
+  labels: z.array(z.string().trim().max(80)).max(10),
+});
+
 export const leadStageKind = z.enum(['open', 'qualified', 'disqualified']);
 
 export const leadCreateSchema = z.object({

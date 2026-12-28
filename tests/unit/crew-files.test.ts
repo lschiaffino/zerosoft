@@ -9,7 +9,7 @@ import type { SessionUser } from '@/lib/session';
 import { createConnection } from '@/lib/fleet/core';
 import { crewActorOf } from '@/lib/crew/http';
 import { createWorkspace, startWorkspace } from '@/lib/crew/workspaces';
-import { FILES_SCRIPT, imageMime, isMarkdownPath, isRepoPath } from '@/lib/crew/files';
+import { FILE_LIMITS, FILES_SCRIPT, imageMime, isMarkdownPath, isRepoPath, looksLikePdf, mediaOf } from '@/lib/crew/files';
 import { fakeTouchFile } from '@/lib/crew/files-fake';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
 
@@ -35,6 +35,11 @@ describe('Crew: caminos de archivos del repo', () => {
     expect(imageMime('a.svg')).toBe('image/svg+xml');
     expect(imageMime('a.ts')).toBeNull();
     expect(isMarkdownPath('docs/notes.md')).toBe(true);
+    expect(mediaOf('docs/Guide.PDF')).toEqual({ kind: 'pdf', mime: 'application/pdf' });
+    expect(mediaOf('a.png')).toEqual({ kind: 'image', mime: 'image/png' });
+    expect(mediaOf('a.ts')).toBeNull();
+    expect(looksLikePdf(new TextEncoder().encode('%PDF-1.7\n...'))).toBe(true);
+    expect(looksLikePdf(new TextEncoder().encode('<html><script>x</script>'))).toBe(false);
   });
 });
 
@@ -88,6 +93,21 @@ describe('Crew: el script de archivos en la VM', () => {
     expect(readFileSync(join(outside, 'target.txt'), 'utf8')).toBe('outside\n');
     rmSync(src, { force: true });
   });
+
+  it('un PDF va en base64 solo si es un PDF de verdad y no pasa el tope', () => {
+    writeFileSync(join(repo, 'guide.pdf'), '%PDF-1.4\n%fake body\n%%EOF\n');
+    writeFileSync(join(repo, 'trap.pdf'), '<html><script>alert(1)</script></html>');
+    writeFileSync(join(repo, 'big.pdf'), Buffer.alloc(FILE_LIMITS.pdf + 1, 0x25));
+    const pdf = JSON.parse(run({ CREW_FILES_OP: 'read', CREW_FILE: 'guide.pdf', CREW_MEDIA: 'pdf' }).stdout) as { kind: string; b64: string; sha: string };
+    expect(pdf.kind).toBe('pdf');
+    expect(Buffer.from(pdf.b64, 'base64').toString()).toMatch(/^%PDF-1\.4/);
+    expect(pdf.sha).toBe(sha('%PDF-1.4\n%fake body\n%%EOF\n'));
+    expect(JSON.parse(run({ CREW_FILES_OP: 'read', CREW_FILE: 'trap.pdf', CREW_MEDIA: 'pdf' }).stdout)).toEqual({ kind: 'binary', size: 38, sha: '' });
+    expect(JSON.parse(run({ CREW_FILES_OP: 'read', CREW_FILE: 'big.pdf', CREW_MEDIA: 'pdf' }).stdout)).toMatchObject({ kind: 'too_large' });
+    // Un enlace con nombre .pdf que apunta afuera tampoco se lee.
+    symlinkSync(join(outside, 'target.txt'), join(repo, 'out.pdf'));
+    expect(run({ CREW_FILES_OP: 'read', CREW_FILE: 'out.pdf', CREW_MEDIA: 'pdf' }).status).toBe(4);
+  });
 });
 
 describe('Crew: la API de archivos', () => {
@@ -118,6 +138,14 @@ describe('Crew: la API de archivos', () => {
     expect(img.file.kind).toBe('image');
     expect(img.file.dataUrl).toMatch(/^data:image\/png;base64,/);
     expect(((await (await get('?path=assets/font.bin')).json()) as { file: { kind: string } }).file.kind).toBe('binary');
+    const pdf = (await (await get('?path=docs/guide.pdf')).json()) as { file: { kind: string; dataUrl: string } };
+    expect(pdf.file.kind).toBe('pdf');
+    expect(pdf.file.dataUrl).toMatch(/^data:application\/pdf;base64,/);
+    expect(atob(pdf.file.dataUrl.split(',')[1]!)).toMatch(/^%PDF-/);
+    // Se llama .pdf pero es HTML: binario, sin contenido.
+    const trap = ((await (await get('?path=docs/fake.pdf')).json()) as { file: { kind: string; dataUrl?: string } }).file;
+    expect(trap.kind).toBe('binary');
+    expect(trap.dataUrl).toBeUndefined();
 
     const read = (await (await get('?path=README.md')).json()) as { file: { text: string; sha: string } };
     const saved = await put({ path: 'README.md', content: `${read.file.text}More.\n`, base: read.file.sha });
@@ -132,6 +160,7 @@ describe('Crew: la API de archivos', () => {
     expect(((await clash.json()) as { error: string }).error).toBe('file_changed');
     // Solo archivos de texto que ya existen.
     expect((await put({ path: 'public/logo.png', content: 'x', base: 'a'.repeat(64) })).status).toBe(404);
+    expect((await put({ path: 'docs/guide.pdf', content: 'x', base: 'a'.repeat(64) })).status).toBe(404);
     expect((await put({ path: 'new.md', content: 'x', base: 'a'.repeat(64) })).status).toBe(404);
   });
 });
