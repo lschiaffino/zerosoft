@@ -96,8 +96,8 @@ export default async function LinkOverviewPage(props: { params: Promise<{ locale
           )}
         </section>
 
-        <section className="panel">
-          <div className="panel-head">
+        <section className="panel" data-testid="link-overview-recent">
+          <div className="panel-head lk-recent-head">
             <p className="section-label">{t('overview.recent')}</p>
             <Link href="/app/links" className="mono panel-more">
               {t('overview.viewAll')} →
@@ -114,12 +114,13 @@ export default async function LinkOverviewPage(props: { params: Promise<{ locale
               </Link>
             </div>
           ) : (
-            <ul className="recent-list">
+            <ul className="recent-list lk-recent-list">
               {o.recent.map((l) => (
                 <li key={l.id}>
                   <Link href={`/app/links/${l.id}`} className="recent-row">
-                    <span className="mono recent-slug">{shortUrl(l.slug, l.domain_hostname)}</span>
-                    <span className="muted recent-url">{l.url}</span>
+                    {/* Sin protocolo, como en la lista y en el detalle del link. */}
+                    <span className="mono recent-slug">{shortUrl(l.slug, l.domain_hostname).replace(/^https?:\/\//, '')}</span>
+                    <span className="muted recent-url">{l.url.replace(/^https?:\/\//, '')}</span>
                     <span className="mono recent-clicks">{formatNumber(l.clicks, locale)}</span>
                   </Link>
                 </li>

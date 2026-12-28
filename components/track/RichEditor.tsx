@@ -27,6 +27,7 @@ import {
   type RtNode,
 } from '@/lib/track-richtext';
 import { safeHexColor } from '@/lib/track-color';
+import { listCopyPayload } from '@/lib/track-list-copy';
 import { mentionLabel, refCache, rememberMembers, resolveRefs, statusGlyph, type RefInfo } from './issueRefs';
 import TrackIcon, { type TrackIconName } from './TrackIcon';
 import { onDiagramThemeChange, syncEditorMermaid } from '../mermaid';
@@ -1422,6 +1423,23 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     emit();
   }
 
+  // Copiar o cortar una lista: el texto plano lleva "1." y "-" (Chrome los saca); el resto, lo del navegador.
+  function onCopyOrCut(e: ClipboardEvent<HTMLDivElement>, cut: boolean) {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !rootRef.current) return;
+    const range = sel.getRangeAt(0);
+    if (!rootRef.current.contains(range.commonAncestorContainer)) return;
+    const out = listCopyPayload(range);
+    if (!out) return;
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', out.text);
+    e.clipboardData.setData('text/html', out.html);
+    if (cut) {
+      exec('delete');
+      emit();
+    }
+  }
+
   function onDrop(e: DragEvent<HTMLDivElement>) {
     setDragOver(false);
     const files = Array.from(e.dataTransfer?.files ?? []);
@@ -1674,6 +1692,8 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
         onClick={onClick}
         onFocus={() => onFocus?.()}
         onPaste={onPaste}
+        onCopy={(e) => onCopyOrCut(e, false)}
+        onCut={(e) => onCopyOrCut(e, true)}
         onDragOver={(e) => {
           if (onUpload && e.dataTransfer?.types.includes('Files')) {
             e.preventDefault();

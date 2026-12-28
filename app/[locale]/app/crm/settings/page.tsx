@@ -484,6 +484,7 @@ export default async function CrmSettingsPage(props: {
           <AssociationLabelsPanel
             initial={assocLabels.map((l) => ({ id: l.id, pair: l.pair, name: l.name }))}
             canEdit={admin}
+            objects={objects.map((o) => ({ id: o.id, slug: o.slug, plural: o.plural }))}
           />
         </FormSection>
         <FormSection setting="crm-tags" title={t('settings.tags')} description={t('settings.tagsDesc')}>

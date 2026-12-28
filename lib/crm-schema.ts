@@ -983,8 +983,13 @@ export const objectRecordCreateSchema = z.object({
 export const objectRecordUpdateSchema = objectRecordCreateSchema.partial();
 
 export const objectLinkSchema = z.object({
-  entity: z.enum(['contact', 'company', 'deal']),
+  entity: z.enum(['contact', 'company', 'deal', 'lead', 'ticket', 'record']),
   entityId: id,
+});
+
+/** Las etiquetas de un vínculo de registro de objeto propio (PATCH /api/crm/records/:id/links). */
+export const objectLinkLabelsSchema = objectLinkSchema.extend({
+  labels: z.array(z.string().trim().max(80)).max(10),
 });
 
 export const leadStageKind = z.enum(['open', 'qualified', 'disqualified']);
