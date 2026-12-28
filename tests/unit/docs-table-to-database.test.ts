@@ -181,4 +181,12 @@ describe('turnIntoOptionsFor', () => {
     expect(turnIntoOptionsFor('database', opts)).toEqual([]);
     expect(turnIntoOptionsFor('paragraph', opts)).toBe(opts);
   });
+  it('blocks that keep their data outside the text are not converted (they would vanish)', () => {
+    for (const type of ['image', 'file', 'video', 'audio', 'pdf', 'bookmark', 'embed', 'board', 'design', 'equation', 'toc', 'button', 'breadcrumb', 'meeting', 'columns', 'column', 'synced'] as const)
+      expect(turnIntoOptionsFor(type, opts), type).toEqual([]);
+  });
+  it('text blocks, the divider and a subpage keep every option', () => {
+    for (const type of ['heading', 'bulleted_list_item', 'numbered_list_item', 'todo', 'quote', 'code', 'toggle', 'callout', 'divider', 'subpage'] as const)
+      expect(turnIntoOptionsFor(type, opts), type).toBe(opts);
+  });
 });

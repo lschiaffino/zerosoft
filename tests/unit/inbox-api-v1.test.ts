@@ -106,3 +106,112 @@ describe('Inbox: API v1', () => {
     expect(mine.done).toBe(false);
   });
 });
+
+describe('Inbox: responder por la API v1', () => {
+  const sendRoute = () => import('@/lib/routes/v1/inbox/threads/[id]/messages/route');
+
+  beforeEach(async () => {
+    vi.stubEnv('GROUPS_FAKE', '1');
+    vi.stubEnv('INBOX_FAKE', '1');
+    const { resetFakeProvider } = await import('@/lib/groups-provider-fake');
+    resetFakeProvider();
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Una bandeja con el WhatsApp falso conectado y un chat 1:1 con un mensaje entrante. */
+  async function connected(tag: string) {
+    const { getDb } = await import('@/lib/db');
+    const { connectWhatsapp } = await import('@/lib/inbox/whatsapp');
+    const owner = await makeUser(`inbox-v1-send-${tag}`);
+    const stranger = await makeUser(`inbox-v1-send-${tag}-other`);
+    const { account } = await connectWhatsapp(owner.id);
+    await getDb().prepare("UPDATE inbox_accounts SET status = 'connected' WHERE id = ?").run(account.id);
+    const fake = (globalThis as unknown as { __groupsFake?: Map<string, { connectedAt: number | null }> }).__groupsFake?.get(`inbox-${account.id}`);
+    if (fake) fake.connectedAt = Date.now() - 5000;
+    const jid = `549110007${Math.floor(1000 + Math.random() * 8999)}@s.whatsapp.net`;
+    const thread = await upsertThread(account, { externalId: jid, kind: 'dm', title: 'Chat API' });
+    await addMessage(thread, { externalId: `in-${thread.id}`, fromMe: false, body: 'hello?', sentAt: new Date(Date.now() - 60_000).toISOString() });
+    const rw = (await createApiKey(owner.id, 'rw', owner.id, ['inbox:read', 'inbox:write'])).key;
+    const ro = (await createApiKey(owner.id, 'ro', owner.id, ['inbox:read'])).key;
+    const other = (await createApiKey(stranger.id, 'other', stranger.id, ['inbox:read', 'inbox:write'])).key;
+    return { owner: owner.id, account, thread, jid, rw, ro, other };
+  }
+
+  it('manda ya por la cuenta del chat, una sola vez con el mismo clientId', async () => {
+    const s = await connected('now');
+    const { fakeSent } = await import('@/lib/groups-provider-fake');
+    const { POST } = await sendRoute();
+    const url = `/api/v1/inbox/threads/${s.thread.id}/messages`;
+    const res = await POST(req('POST', url, s.rw, { body: 'On my way', clientId: 'api-send-0001' }), ctx(s.thread.id));
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { data: { body: string; fromMe: boolean } }).data).toMatchObject({ body: 'On my way', fromMe: true });
+    expect(fakeSent(`inbox-${s.account.id}`).filter((m) => m.chatId === s.jid).map((m) => m.text)).toEqual(['On my way']);
+
+    const again = await POST(req('POST', url, s.rw, { body: 'On my way', clientId: 'api-send-0001' }), ctx(s.thread.id));
+    expect(again.status).toBe(201);
+    expect(fakeSent(`inbox-${s.account.id}`).filter((m) => m.chatId === s.jid)).toHaveLength(1);
+
+    const detail = ((await (await oneRoute.GET(req('GET', `/api/v1/inbox/threads/${s.thread.id}`, s.ro), ctx(s.thread.id))).json()) as { data: { messages: Array<{ body: string; fromMe: boolean }> } }).data;
+    expect(detail.messages.at(-1)).toMatchObject({ body: 'On my way', fromMe: true });
+  });
+
+  it('programa con sendAt y deja el borrador con draft, sin mandar nada', async () => {
+    const s = await connected('later');
+    const { fakeSent } = await import('@/lib/groups-provider-fake');
+    const { listScheduled } = await import('@/lib/inbox/core');
+    const { POST } = await sendRoute();
+    const url = `/api/v1/inbox/threads/${s.thread.id}/messages`;
+    const sendAt = new Date(Date.now() + 3_600_000).toISOString();
+    const res = await POST(req('POST', url, s.rw, { body: 'Reminder for later', sendAt }), ctx(s.thread.id));
+    expect(res.status).toBe(201);
+    const scheduled = ((await res.json()) as { data: { id: string; threadId: string; status: string; sendAt: string } }).data;
+    expect(scheduled).toMatchObject({ threadId: s.thread.id, status: 'pending', sendAt });
+    expect((await listScheduled(s.owner, s.thread.id)).map((q) => q.id)).toContain(scheduled.id);
+
+    const draft = await POST(req('POST', url, s.rw, { body: 'Half written', draft: true }), ctx(s.thread.id));
+    expect(draft.status).toBe(200);
+    expect(((await draft.json()) as { data: { draft: string } }).data.draft).toBe('Half written');
+    const detail = ((await (await oneRoute.GET(req('GET', `/api/v1/inbox/threads/${s.thread.id}`, s.ro), ctx(s.thread.id))).json()) as { data: { draft: string } }).data;
+    expect(detail.draft).toBe('Half written');
+    const drafts = (await (await listRoute.GET(req('GET', '/api/v1/inbox/threads?view=drafts', s.ro))).json()) as { data: Array<{ id: string }> };
+    expect(drafts.data.map((t) => t.id)).toContain(s.thread.id);
+    // Vacío lo borra.
+    const cleared = await POST(req('POST', url, s.rw, { body: '', draft: true }), ctx(s.thread.id));
+    expect(((await cleared.json()) as { data: { draft: string } }).data.draft).toBe('');
+    expect(fakeSent(`inbox-${s.account.id}`).filter((m) => m.chatId === s.jid)).toHaveLength(0);
+  });
+
+  it('valida la entrada, respeta el scope y la bandeja de otra persona', async () => {
+    const s = await connected('guard');
+    const { fakeSent } = await import('@/lib/groups-provider-fake');
+    const { POST } = await sendRoute();
+    const post = (key: string, body: unknown) => POST(req('POST', `/api/v1/inbox/threads/${s.thread.id}/messages`, key, body), ctx(s.thread.id));
+    const later = new Date(Date.now() + 3_600_000).toISOString();
+    expect((await post(s.rw, { body: '   ' })).status).toBe(400);
+    expect((await post(s.rw, {})).status).toBe(400);
+    expect((await post(s.rw, { body: 'x', draft: true, sendAt: later })).status).toBe(400);
+    expect((await post(s.rw, { body: 'x', sendAt: 'tomorrow' })).status).toBe(400);
+    expect((await post(s.rw, { body: 'x', sendAt: '2001-01-01T00:00:00Z' })).status).toBe(400);
+    expect((await post(s.rw, { body: 'x', to: 'someone else' })).status).toBe(400);
+    expect((await post(s.rw, { body: 'x'.repeat(8001) })).status).toBe(400);
+    expect((await post(s.ro, { body: 'x' })).status).toBe(403);
+    expect((await post(s.other, { body: 'x' })).status).toBe(404);
+    expect((await post(s.other, { body: 'x', draft: true })).status).toBe(404);
+    expect(fakeSent(`inbox-${s.account.id}`).filter((m) => m.chatId === s.jid)).toHaveLength(0);
+  });
+
+  it('con la cuenta desconectada, 409 y no sale nada', async () => {
+    const s = await connected('offline');
+    const { getDb } = await import('@/lib/db');
+    const { fakeSent } = await import('@/lib/groups-provider-fake');
+    await getDb().prepare("UPDATE inbox_accounts SET status = 'disconnected' WHERE id = ?").run(s.account.id);
+    const { POST } = await sendRoute();
+    const res = await POST(req('POST', `/api/v1/inbox/threads/${s.thread.id}/messages`, s.rw, { body: 'hello' }), ctx(s.thread.id));
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('not_connected');
+    expect(fakeSent(`inbox-${s.account.id}`).filter((m) => m.chatId === s.jid)).toHaveLength(0);
+  });
+});

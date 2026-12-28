@@ -16,7 +16,7 @@ import {
   serializeEditable,
 } from '@/lib/docs-richtext';
 import { isPageLinkId, pageLinkHref, type PageLinkSource } from '@/lib/docs-page-links';
-import { isFileBlockType } from '@/lib/docs-files';
+import { isFileBlockType, pasteTakesFiles } from '@/lib/docs-files';
 import { htmlToBlocks, shouldSplitPaste } from '@/lib/docs-paste';
 import { looksLikeMarkdown, markdownToBlocks, plainTextToBlocks } from '@/lib/docs-import';
 import { isToggleBlock, numberedMarker } from '@/lib/docs-blocks';
@@ -504,14 +504,14 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
             const cd = e.clipboardData;
             const html = cd.getData('text/html');
             // Archivos sin HTML (captura de pantalla, archivo copiado del
-            // Finder/Explorador): se suben como bloques. Con HTML (Word, la
-            // web) gana el texto.
+            // Finder/Explorador) o con un HTML sin texto ("Copiar imagen" en
+            // la web): se suben como bloques. Con texto (Word, Excel) gana el texto.
             const files = Array.from(cd.files ?? []);
-            if (onPasteFiles && files.length > 0 && !html && block.type !== 'code') {
+            const plain = cd.getData('text/plain');
+            if (onPasteFiles && block.type !== 'code' && pasteTakesFiles(files, html, plain)) {
               onPasteFiles(index, files);
               return;
             }
-            const plain = cd.getData('text/plain');
             // Bloque sincronizado copiado en otra página.
             const synced = plain.trim().match(/^zerosoft-synced:([A-Za-z0-9_-]{8,64})$/);
             if (synced && onPasteSynced && block.type !== 'code') {

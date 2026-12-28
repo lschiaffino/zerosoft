@@ -3632,6 +3632,24 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     response: { data: { ...INBOX_THREAD_EXAMPLE, snoozedUntil: '2026-11-03T12:00:00.000Z' } },
     responseStatus: 200,
   },
+  {
+    id: 'inbox-thread-reply',
+    sectionId: 'inbox',
+    method: 'POST',
+    path: '/api/v1/inbox/threads/:id/messages',
+    titleKey: 'inboxThreadReplyTitle',
+    descKey: 'inboxThreadReplyDesc',
+    scope: 'inbox:write',
+    params: [
+      { name: 'body', type: 'string', required: true, descriptionKey: 'paramInboxBody' },
+      { name: 'sendAt', type: 'string', descriptionKey: 'paramInboxSendAt' },
+      { name: 'draft', type: 'boolean', descriptionKey: 'paramInboxDraft' },
+      { name: 'clientId', type: 'string', descriptionKey: 'paramInboxClientId' },
+    ],
+    request: { body: 'Friday works. I will send the invite.', clientId: 'reply-2026-11-01-a' },
+    response: { data: { id: 'ibm_2', fromMe: true, senderName: '', senderHandle: '', subject: 'Re: Call', body: 'Friday works. I will send the invite.', emailTo: 'ana@example.com', emailCc: '', mediaType: '', hasMedia: false, status: 'sent', edited: false, revoked: false, sentAt: '2026-11-01T18:05:00.000Z' } },
+    responseStatus: 201,
+  },
 
   // Shop (tienda)
   {

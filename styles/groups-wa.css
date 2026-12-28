@@ -270,6 +270,27 @@
 .wa-archived-head { display: flex; align-items: center; gap: 12px; margin: 0 8px 4px; }
 .wa-archived-head h3 { margin: 0; font-size: var(--wa-fs-name); font-weight: 500; color: var(--wa-text); }
 .wa-deleted-row .wa-archived-icon, .wa-deleted-row .wa-archived-label, .wa-deleted-row .wa-archived-count { color: var(--wa-text-2); }
+/* "Chats bloqueados" (lib/chat-lock.ts): la fila de arriba, su encabezado con "Cambiar PIN" y el candado en lugar de un chat. */
+.wa-locked-count { color: var(--wa-text-2); }
+.wa-locked-head h3 { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-locked-head .wa-locked-pin { flex: none; }
+.gr-inbox button.ib-archived-entry { width: 100%; font: inherit; font-size: var(--wa-fs-ui); text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--wa-border); cursor: pointer; }
+.gr-inbox .ib-locked-entry > svg { flex: none; color: var(--wa-primary); }
+.gr-inbox .ib-locked-head { display: flex; align-items: center; gap: 8px; padding-right: 8px; border-bottom: 1px solid var(--wa-border); }
+.gr-inbox .ib-locked-head .ib-archived-entry { flex: 1 1 auto; min-width: 0; border-bottom: 0; }
+.gr-inbox .ib-locked-head .btn { flex: none; }
+.gr-inbox .ib-locked-note { margin-top: 8px; }
+.zs-lock-gate { position: relative; display: flex; align-items: center; justify-content: center; }
+/* La flecha para volver a los chats: solo con un panel por vez (en la computadora la lista está al lado). */
+.zs-lock-gate > .zs-lock-gate-back.wa-icon-btn { position: absolute; top: 8px; left: 8px; color: var(--wa-icon, var(--ink)); }
+@media (min-width: 1024px) { .zs-lock-gate > .zs-lock-gate-back.wa-icon-btn { display: none; } }
+.zs-lock-gate-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 320px; padding: 24px; text-align: center; }
+.zs-lock-gate-icon { display: inline-flex; align-items: center; justify-content: center; color: var(--wa-text-2, var(--brand-gray-2)); }
+.zs-lock-gate-title { margin: 0; font-size: 1.0625rem; font-weight: 600; color: var(--wa-text, var(--ink)); overflow-wrap: anywhere; }
+.zs-lock-gate-body { margin: 0; color: var(--wa-text-2, var(--brand-gray-2)); overflow-wrap: anywhere; }
+.ib-convo-msg.zs-lock-gate { align-items: center; justify-content: center; text-align: center; }
+.zs-pin-input { letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
+.zs-pin-dialog .ui-modal-foot .zs-pin-forgot { margin-right: auto; }
 /* Resumen del día arriba de la lista de Lines e Inbox (components/groups/DailyBrief.tsx). Plano, con la línea de la lista. */
 .wa-brief { margin: 6px 8px 8px; padding: 8px 4px 6px 12px; color: var(--wa-text, var(--ink)); background: var(--wa-panel, var(--bg)); border: 1px solid var(--wa-border, var(--line)); border-radius: var(--radius-1, 6px); min-width: 0; }
 .wa-brief-head { display: flex; align-items: center; gap: 8px; min-width: 0; }

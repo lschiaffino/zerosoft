@@ -100,6 +100,12 @@ async function checkLidOption(pop: Locator, name: string, digits: string, width:
   expect(box.x + box.width).toBeLessThanOrEqual(width);
 }
 
+/** Manda el mensaje: en el teléfono Enter hace un renglón nuevo (keyboard.ts enterSends), así que se toca Enviar. */
+async function sendKey(page: Page, width: number) {
+  if (width < 500) await page.locator('.wa-composer .wa-send').first().tap();
+  else await page.keyboard.press('Enter');
+}
+
 for (const width of [1280, 390]) {
   test.describe(`a ${width}`, () => {
     test.use({ hasTouch: width < 500 });
@@ -173,7 +179,7 @@ for (const width of [1280, 390]) {
         await shot(page, `lines-lid-field-${width}`);
 
         const sent = page.waitForRequest((r) => r.method() === 'POST' && /\/api\/groups\/chats\/[^/]+\/messages$/.test(r.url()));
-        await page.keyboard.press('Enter');
+        await sendKey(page, width);
         const payload = (await sent).postDataJSON() as { body: string; mentions?: string[] };
         expect(payload.body).toBe(`Hola @${hidden} nos vemos`);
         expect(payload.mentions).toEqual([`${hidden}@lid`]);
@@ -258,7 +264,7 @@ for (const width of [1280, 390]) {
       await shot(page, `inbox-lid-field-${width}`);
 
       const sent = page.waitForRequest((r) => r.method() === 'POST' && /\/api\/inbox\/threads\/[^/]+\/messages$/.test(r.url()));
-      await page.keyboard.press('Enter');
+      await sendKey(page, width);
       const payload = (await sent).postDataJSON() as { body: string; mentions?: string[] };
       expect(payload.body).toBe(`Reunión @${hidden}`);
       expect(payload.mentions).toEqual([`${hidden}@lid`]);
@@ -351,7 +357,7 @@ for (const width of [1280, 390]) {
         await input.pressSequentially('welcome');
 
         const sent = page.waitForRequest((r) => r.method() === 'POST' && /\/api\/groups\/chats\/[^/]+\/messages$/.test(r.url()));
-        await page.keyboard.press('Enter');
+        await sendKey(page, width);
         const payload = (await sent).postDataJSON() as { body: string; mentions?: string[] };
         expect(payload.body).toBe(`Hi @${nameless} welcome`);
         expect(payload.mentions).toEqual([`${nameless}@lid`]);
@@ -436,7 +442,7 @@ for (const width of [1280, 390]) {
       await expect(input).toHaveValue(`Hola @${label} `);
 
       const sent = page.waitForRequest((r) => r.method() === 'POST' && /\/api\/inbox\/threads\/[^/]+\/messages$/.test(r.url()));
-      await page.keyboard.press('Enter');
+      await sendKey(page, width);
       const payload = (await sent).postDataJSON() as { body: string; mentions?: string[] };
       expect(payload.body).toBe(`Hola @${nameless}`);
       expect(payload.mentions).toEqual([`${nameless}@lid`]);

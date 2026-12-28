@@ -39,6 +39,16 @@ export async function rateLimit(key: string, limit: number, windowSec: number): 
   return { ok: count <= limit, remaining: Math.max(0, limit - count), resetAt: windowStart + windowMs };
 }
 
+/**
+ * Devuelve un intento contado con `rateLimit` (el de la ventana de `counted`), para límites que solo deben contar los
+ * fallidos: se cuenta antes (así varios pedidos en paralelo no pasan juntos) y, si salió bien, se resta.
+ */
+export async function refundRateLimit(key: string, windowSec: number, counted: RateLimitResult): Promise<void> {
+  await getDb()
+    .prepare('UPDATE rate_limits SET count = count - 1 WHERE key = ? AND window_start = ? AND count > 0')
+    .run(key, counted.resetAt - windowSec * 1000);
+}
+
 /** Cuántas veces se contó la clave en la ventana actual (sin sumar). */
 export async function peekCount(key: string, windowSec: number): Promise<number> {
   const windowMs = windowSec * 1000;

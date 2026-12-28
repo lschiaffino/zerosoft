@@ -79,7 +79,7 @@ import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, MuteDialog
 import { muteUntil, type MuteChoice } from '@/lib/mute';
 import { ChatDetails, TaskModal, preloadLinesParts } from './lazy-parts';
 import type { GifItem } from './wa/GifPanel';
-import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
+import { MAX_TRAY, filesFrom, hasFiles, pastedFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
 import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa/voice-later';
 import { chatLabel, colorIndex, dayLabel, extensionOf, lastSeenText, linkify, localDayKey, emojiCount, previewUrl } from './wa/format';
 import { phoneLabel } from '@/components/inbox/wa/util';
@@ -149,6 +149,7 @@ import {
   Download,
   Search as SearchIcon,
 } from './wa/icons';
+import { CLEAR_CHAT_EVENT } from './wa/clear-chat-event';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView, type JumpToDateFn } from './wa/ChatSearch';
 import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
@@ -163,7 +164,7 @@ import { useBackLayer } from './wa/backLayer';
 import { swipeAndHold } from '@/components/inbox/wa/gestures';
 import { NewGroupCard } from './wa/GroupEvent';
 import { adminsOnlyFor, parseEvent } from '@/lib/wa-group-events';
-import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
+import { enterSends, keepFocus, tapClosesKeyboard } from './wa/keyboard';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
 import type { PollDraft } from './wa/PollDialog';
 import type { EventDraft } from '@/lib/wa-event';
@@ -1472,7 +1473,8 @@ export default function ChatThread(props: ThreadProps) {
       if (!editing) void sendAndClose();
       return;
     }
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+    // En el teléfono Enter hace un renglón nuevo y se manda con el botón (keyboard.ts enterSends).
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && enterSends(e)) {
       e.preventDefault();
       if (editing) void saveEdit();
       else void send();
@@ -3245,6 +3247,10 @@ export default function ChatThread(props: ThreadProps) {
                 ...(props.isAdmin && !props.sample
                   ? [{ key: 'export', glyph: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(chat.id)}&${exportQuery(locale)}`) }]
                   : []),
+                // Vaciar chat (como WhatsApp): para todo el equipo, solo admins; pregunta la lista (InboxShell).
+                ...(props.isAdmin && !props.sample
+                  ? [{ key: 'clear', glyph: <Ban size={18} />, label: t('wa.clearChat.menu'), danger: true, onSelect: () => window.dispatchEvent(new CustomEvent(CLEAR_CHAT_EVENT, { detail: { id: chat.id, name: chat.name } })) }]
+                  : []),
                 ...(narrow
                   ? [
                       { key: 'assign', glyph: <UserPlus size={18} />, label: chat.assignedTo === props.me ? t('wa.unassignMe') : t('wa.assignMe'), divider: true, onSelect: () => void patchChat({ assignedTo: chat.assignedTo === props.me ? null : props.me }) },
@@ -3633,7 +3639,7 @@ export default function ChatThread(props: ThreadProps) {
                 {...slash.inputProps}
                 aria-label={editing ? t('thread.editLabel') : mode === 'note' ? t('thread.modeNote') : t('thread.modeReply')}
                 onPaste={(e) => {
-                  const files = filesFrom(e.clipboardData);
+                  const files = pastedFiles(e.clipboardData);
                   if (files.length && mode === 'reply') {
                     e.preventDefault();
                     addFiles(files);

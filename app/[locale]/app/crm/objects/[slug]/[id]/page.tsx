@@ -96,7 +96,7 @@ export default async function ObjectRecordPage(props: {
   const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, timeZone: await getUserTimeZone() });
   const contactName = (c: { first_name: string; last_name: string; email: string }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
   // Cada tarjeta de asociados elige las etiquetas del vínculo (si el objeto tiene alguna).
-  const labelOptions = assocLabelOptions(labelPair, objectLabels, () => '');
+  const labelOptions = assocLabelOptions(labelPair, objectLabels, () => '', 'name');
   const labelProps = (kind: 'contact' | 'company' | 'deal' | 'lead' | 'ticket') =>
     labelOptions.length ? { labelOptions, onSetLabel: setObjectLinkLabels.bind(null, record.id, kind) } : {};
 
