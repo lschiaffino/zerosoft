@@ -137,6 +137,10 @@ export interface ListIssuesResult {
   groupCounts?: Record<string, number>;
   /** Total por grupo y sub-grupo (`subGroupBy`), con clave `grupo\u0001subgrupo`. */
   subGroupCounts?: Record<string, number>;
+  /** Suma de estimaciones por grupo, mismas claves que `groupCounts` (Display › Group totals › Estimate). */
+  groupEstimates?: Record<string, number>;
+  /** Suma de estimaciones por grupo y sub-grupo, mismas claves que `subGroupCounts`. */
+  subGroupEstimates?: Record<string, number>;
   page: number;
   pageSize: number;
 }
@@ -205,6 +209,8 @@ export const SUBGROUP_SEP = '\u0001';
 /**
  * Totales por grupo (y sub-grupo) con el mismo WHERE de la lista: los
  * encabezados muestran el total real aunque solo se haya cargado una página.
+ * También la suma de estimaciones de cada grupo (cada issue una vez por grupo,
+ * aunque el join de labels repita filas); los grupos sin estimaciones suman 0.
  */
 async function countByGroups(
   whereSql: string,
@@ -212,9 +218,9 @@ async function countByGroups(
   groupBy: string,
   subGroupBy?: string,
   today?: string,
-): Promise<Record<string, number>> {
+): Promise<{ counts: Record<string, number>; estimates: Record<string, number> }> {
   const fields = [groupBy, ...(subGroupBy ? [subGroupBy] : [])];
-  if (!fields.every((f) => f === 'label' || f === 'focus' || GROUP_COLUMNS[f])) return {};
+  if (!fields.every((f) => f === 'label' || f === 'focus' || GROUP_COLUMNS[f])) return { counts: {}, estimates: {} };
   const usesLabel = fields.includes('label');
   const join = usesLabel
     ? "LEFT JOIN json_each(CASE WHEN json_valid(i.labels) AND json_type(i.labels) = 'array' THEN i.labels ELSE '[]' END) lj"
@@ -224,14 +230,18 @@ async function countByGroups(
   const cols = fields.map((f, n) => `${expr(f)} AS g${n}`).join(', ');
   const by = fields.map((_, n) => `g${n}`).join(', ');
   const rows = (await getDb()
-    .prepare(`SELECT ${cols}, COUNT(DISTINCT i.id) AS c FROM track_issues_live i ${join} WHERE ${whereSql} GROUP BY ${by}`)
-    .all(...args)) as Array<Record<string, string | number>>;
-  const out: Record<string, number> = {};
+    .prepare(
+      `SELECT ${by}, COUNT(*) AS c, COALESCE(SUM(e), 0) AS e FROM (SELECT DISTINCT i.id, ${cols}, i.estimate AS e FROM track_issues_live i ${join} WHERE ${whereSql}) GROUP BY ${by}`,
+    )
+    .all(...args)) as Array<Record<string, string | number | null>>;
+  const counts: Record<string, number> = {};
+  const estimates: Record<string, number> = {};
   for (const r of rows) {
     const key = fields.length === 2 ? `${r.g0}${SUBGROUP_SEP}${r.g1}` : String(r.g0);
-    out[key] = (out[key] ?? 0) + Number(r.c);
+    counts[key] = (counts[key] ?? 0) + Number(r.c);
+    estimates[key] = (estimates[key] ?? 0) + (Number(r.e) || 0);
   }
-  return out;
+  return { counts, estimates };
 }
 
 // ---------- Saved views ----------
@@ -1303,9 +1313,9 @@ export async function listAllIssues(
     .prepare(`SELECT i.status_id AS s, COUNT(*) AS c FROM track_issues_live i WHERE ${whereSql} GROUP BY i.status_id`)
     .all(...args)) as Array<{ s: string | null; c: number }>;
   const statusCounts = Object.fromEntries(counts.map((r) => [r.s ?? '', Number(r.c)]));
-  const groupCounts = options.groupBy && options.groupBy !== 'none' ? await countByGroups(whereSql, args, options.groupBy, undefined, options.today) : undefined;
-  const subGroupCounts =
-    groupCounts && options.subGroupBy && options.subGroupBy !== 'none' && options.subGroupBy !== options.groupBy
+  const grouped = options.groupBy && options.groupBy !== 'none' ? await countByGroups(whereSql, args, options.groupBy, undefined, options.today) : undefined;
+  const subGrouped =
+    grouped && options.subGroupBy && options.subGroupBy !== 'none' && options.subGroupBy !== options.groupBy
       ? await countByGroups(whereSql, args, options.groupBy!, options.subGroupBy, options.today)
       : undefined;
   // Orden de foco (My issues): los grupos en su orden; el orden elegido desempata adentro.
@@ -1319,7 +1329,15 @@ export async function listAllIssues(
     )
     .all(...args, ...rank.args, pageSize, (page - 1) * pageSize)) as TrackIssueWithStatus[];
 
-  return { rows, total, page, pageSize, statusCounts, ...(groupCounts ? { groupCounts } : {}), ...(subGroupCounts ? { subGroupCounts } : {}) };
+  return {
+    rows,
+    total,
+    page,
+    pageSize,
+    statusCounts,
+    ...(grouped ? { groupCounts: grouped.counts, groupEstimates: grouped.estimates } : {}),
+    ...(subGrouped ? { subGroupCounts: subGrouped.counts, subGroupEstimates: subGrouped.estimates } : {}),
+  };
 }
 
 /**

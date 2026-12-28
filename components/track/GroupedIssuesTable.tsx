@@ -20,6 +20,8 @@ import IssuesTable, {
   type OptionalColumn,
 } from "./IssuesTable";
 import TrackIcon from "./TrackIcon";
+import EstimateTotal from "./EstimateTotal";
+import { estimateSum } from "@/lib/track-issue-list";
 import { PriorityIcon, StatusDot } from "./InlineEditors";
 import EmptyState from "@/components/ui/EmptyState";
 import type { IssueSelection } from "./BulkEdit";
@@ -69,6 +71,8 @@ interface GroupedIssuesTableProps {
   counts?: Record<string, number>;
   /** Total real de cada sub-grupo, con clave `grupo\u0001subgrupo`. */
   subCounts?: Record<string, number>;
+  /** Display › Group totals › Estimate: los encabezados suman estimaciones (del server si falta cargar; si no, de lo cargado). */
+  estimates?: { counts?: Record<string, number>; subCounts?: Record<string, number> };
   /** Trae la página siguiente: aparece al pie de un grupo con más issues en el servidor que los cargados. */
   loadMore?: { onLoad: () => void; label: string; busy?: boolean };
   /** Orden propio de los grupos (claves), guardado en la vista. */
@@ -116,6 +120,7 @@ export default function GroupedIssuesTable({
   subGroupBy = "none",
   counts,
   subCounts,
+  estimates,
   loadMore,
   groupOrder,
   onReorderGroups,
@@ -277,7 +282,7 @@ export default function GroupedIssuesTable({
                 {glyph(groupBy, g)}
                 <span className="track-group-name">{title(g.key, g.name)}</span>
                 <span className="track-mytasks-count" data-testid="track-group-count">
-                  {total ?? g.issues.length}
+                  {estimates ? <EstimateTotal value={estimates.counts?.[g.key] ?? estimateSum(g.issues)} /> : (total ?? g.issues.length)}
                 </span>
               </button>
               {onAddInGroup && preset && (
@@ -337,7 +342,9 @@ export default function GroupedIssuesTable({
                         </span>
                         {glyph(sub, s)}
                         <span className="track-group-name">{subTitle}</span>
-                        <span className="track-mytasks-count">{subTotal ?? s.issues.length}</span>
+                        <span className="track-mytasks-count">
+                          {estimates ? <EstimateTotal value={estimates.subCounts?.[subKey] ?? estimateSum(s.issues)} /> : (subTotal ?? s.issues.length)}
+                        </span>
                       </button>
                     </h3>
                     {!subCollapsed && table(s.issues, merged, subProject)}
