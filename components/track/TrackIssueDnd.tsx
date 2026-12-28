@@ -510,7 +510,14 @@ export default function TrackIssueDnd() {
       void branchCopied(m.id);
       return;
     }
-    void navigator.clipboard?.writeText(what === 'id' ? ident : `${window.location.origin}/app/track/issue/${ident}`).catch(() => undefined);
+    // Sobre una fila seleccionada copia toda la selección, como ⌘. y ⌘⇧, (IDs con coma, un link por línea).
+    const idents = m.selected
+      ? [...document.querySelectorAll<HTMLElement>(`${ROW}.is-selected`)].map((el) => el.dataset.issueIdentifier ?? '').filter(Boolean)
+      : [];
+    const list = idents.length > 1 ? idents : [ident];
+    void navigator.clipboard
+      ?.writeText(what === 'id' ? list.join(', ') : list.map((x) => `${window.location.origin}/app/track/issue/${x}`).join('\n'))
+      .catch(() => undefined);
   };
   // Borrar con la ventana de Deshacer de siempre; si no hay permiso (miembro), avisa y vuelve a mostrarlo.
   const remove = () => {
