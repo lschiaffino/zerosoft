@@ -28,6 +28,7 @@ import { RIVALS } from '@/components/site/catalog';
 import { IMPORT_SOURCES, importHubHref } from '@/lib/import-registry';
 import { focusReturnTarget, useLayer } from '@/lib/ui/layers';
 import { getCurrentTrackTeam, subscribeCurrentTrackTeam } from '@/lib/track-current-team';
+import { readRecent, recentCmdkItems } from '@/components/track/recentIssues';
 
 interface ResultItem {
   group: string;
@@ -260,7 +261,16 @@ function useGroupLabel(t: (key: string) => string) {
  * evento 'zs:open-search' (botón de la sidebar). Busca en todos los productos
  * usando la API unificada /api/search.
  */
-export default function CommandSearch({ allowedApps = '*', staff = false }: { allowedApps?: AllowedApps; staff?: boolean }) {
+export default function CommandSearch({
+  allowedApps = '*',
+  staff = false,
+  userId,
+}: {
+  allowedApps?: AllowedApps;
+  staff?: boolean;
+  /** Persona real (no la que se imita): de quién son los issues vistos hace poco de este navegador. */
+  userId?: string;
+}) {
   const t = useTranslations('common.sidebar');
   const locale = useLocale();
   const tNotes = useTranslations('notes');
@@ -280,6 +290,8 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
   // El team abierto en Track (su página o un issue suyo), solo si la persona lo ve (lib/track-current-team).
   const trackTeam = useSyncExternalStore(subscribeCurrentTrackTeam, getCurrentTrackTeam, () => null);
   const [open, setOpen] = useState(false);
+  // Issues vistos hace poco que ⌘K muestra arriba en Track sin tipear (se piden al abrir).
+  const [recentItems, setRecentItems] = useState<ResultItem[]>([]);
   const [q, setQ] = useState('');
   const [items, setItems] = useState<ResultItem[]>([]);
   // Lo tipeado a lo que corresponden `items`: mientras no coincide con `q`, la lista es vieja.
@@ -627,7 +639,7 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
   const shownItems = context && inTrack && !q.trim() ? items.filter((i) => i.group === 'track') : items;
   const visible: ResultItem[] = pageItems
     ? pageItems.map((a) => ({ group: 'context', label: a.label, meta: a.meta ?? '', href: '', action: a }))
-    : [...contextItems, ...shownItems];
+    : [...contextItems, ...(!q.trim() && !context ? recentItems : []), ...shownItems];
 
   const search = useCallback(
     async (query: string) => {
@@ -691,6 +703,26 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
     },
     [appItems, actionItems, settingsItems, groupOrder, locale, allowedApps, inDocs, t],
   );
+
+  // En Track, sin tipear, primero los issues vistos hace poco (como el menú de comandos de Linear). Se piden al
+  // abrir la paleta, no al cargar la página: así está el issue que se acaba de dejar.
+  useEffect(() => {
+    const ids = open && inTrack && userId ? readRecent(userId) : [];
+    if (!ids.length) {
+      setRecentItems([]);
+      return;
+    }
+    let alive = true;
+    fetch(`/api/track/issues/recent?ids=${encodeURIComponent(ids.join(','))}`)
+      .then((r) => (r.ok ? r.json() : { rows: [] }))
+      .then((data: { rows?: Array<{ id: string; identifier: string; title: string }> }) => {
+        if (alive) setRecentItems(recentCmdkItems(data.rows ?? []));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open, inTrack, userId]);
 
   useEffect(() => {
     latestQ.current = q;
@@ -861,7 +893,7 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
               const header =
                 item.group !== lastGroup && !pageItems ? (
                   <p className="cmdk-group" key={`g-${item.group}`} role="presentation">
-                    {item.group === 'context' ? (context?.title ?? '') : groupLabel(item.group)}
+                    {item.group === 'context' ? (context?.title ?? '') : item.group === 'trackRecent' ? tTrack('cmdk.recentIssues') : groupLabel(item.group)}
                   </p>
                 ) : null;
               lastGroup = item.group;
