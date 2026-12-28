@@ -719,6 +719,10 @@ export function parsePatch(patch: string): DiffFile[] {
   let cur: DiffFile | null = null;
   let oldNo = 0;
   let newNo = 0;
+  // Líneas que le quedan al bloque según su cabecera `@@ -a,b +c,d @@`. Mientras queden, "--- x" es una línea borrada
+  // que empezaba con "-- " (SQL, Lua) y no la cabecera del archivo; lo mismo "+++ x" con "++ ".
+  let oldLeft = 0;
+  let newLeft = 0;
   const rows = patch.split('\n');
   for (let i = 0; i < rows.length; i += 1) {
     // Una línea de contexto vacía que algún editor dejó sin su espacio sigue siendo contexto (salvo el final del texto).
@@ -727,17 +731,45 @@ export function parsePatch(patch: string): DiffFile[] {
       const m = /^diff --git a\/(.+?) b\/(.+)$/.exec(raw);
       cur = { path: m?.[2] ?? raw.slice(11), oldPath: m?.[1] ?? '', status: 'modified', binary: false, additions: 0, deletions: 0, lines: [] };
       files.push(cur);
+      oldLeft = 0;
+      newLeft = 0;
       continue;
     }
     if (!cur) continue;
+    if (oldLeft > 0 || newLeft > 0) {
+      if (raw.startsWith('+') && newLeft > 0) {
+        cur.lines.push({ kind: 'add', text: raw.slice(1), oldNo: null, newNo: newNo++ });
+        cur.additions += 1;
+        newLeft -= 1;
+        continue;
+      }
+      if (raw.startsWith('-') && oldLeft > 0) {
+        cur.lines.push({ kind: 'del', text: raw.slice(1), oldNo: oldNo++, newNo: null });
+        cur.deletions += 1;
+        oldLeft -= 1;
+        continue;
+      }
+      if (raw.startsWith(' ') && oldLeft > 0 && newLeft > 0) {
+        cur.lines.push({ kind: 'ctx', text: raw.slice(1), oldNo: oldNo++, newNo: newNo++ });
+        oldLeft -= 1;
+        newLeft -= 1;
+        continue;
+      }
+      if (raw.startsWith('\\')) continue;
+      // Un patch que no cuadra con sus conteos: se sigue con la regla de siempre.
+      oldLeft = 0;
+      newLeft = 0;
+    }
     if (raw.startsWith('new file mode')) cur.status = 'added';
     else if (raw.startsWith('deleted file mode')) cur.status = 'deleted';
     else if (raw.startsWith('rename from ')) cur.status = 'renamed';
     else if (raw.startsWith('Binary files ') || raw.startsWith('GIT binary patch')) cur.binary = true;
     else if (raw.startsWith('@@')) {
-      const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
+      const m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(raw);
       oldNo = m ? Number(m[1]) : 0;
-      newNo = m ? Number(m[2]) : 0;
+      newNo = m ? Number(m[3]) : 0;
+      oldLeft = m ? Number(m[2] ?? 1) : 0;
+      newLeft = m ? Number(m[4] ?? 1) : 0;
       cur.lines.push({ kind: 'hunk', text: raw, oldNo: null, newNo: null });
     } else if (cur.lines.length && !cur.binary) {
       if (raw.startsWith('+') && !raw.startsWith('+++ ')) {
