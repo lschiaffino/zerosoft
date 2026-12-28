@@ -34,7 +34,7 @@ import {
   setDealContactLabel,
   setDealCompanyLabel,
 } from '@/components/crm/associationActions';
-import { assocLabelOptions, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocLabelOptions, assocLabelSide, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import DealStagePanel from '@/components/crm/DealStagePanel';
 import { editRuleForViewer, editRuleOf, pipelineRulesOf } from '@/lib/crm-pipeline-rules';
 import { editorTeams } from '@/lib/crm-object-rules';
@@ -124,8 +124,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     // Los de deal ↔ contacto y deal ↔ empresa (assocLabelOptions filtra por par).
     listAssociationLabels(user.id),
   ]);
-  const contactLabelOptions = assocLabelOptions('deal_contact', assocLabels, (k) => k);
-  const companyLabelOptions = assocLabelOptions('deal_company', assocLabels, (k) => k);
+  const contactLabelOptions = assocLabelOptions('deal_contact', assocLabels, (k) => k, assocLabelSide('deal_contact', 'contact'));
+  const companyLabelOptions = assocLabelOptions('deal_company', assocLabels, (k) => k, assocLabelSide('deal_company', 'company'));
   // Monto en la moneda base del workspace (solo si es otra moneda y hay tipo de cambio).
   const baseAmount =
     deal.currency.toUpperCase() !== currencyCtx.base
