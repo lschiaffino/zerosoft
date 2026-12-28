@@ -29,7 +29,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Workable',
-  lastReviewed: '2026-12-10',
+  lastReviewed: '2026-12-28',
   percentHidden: { note: loc(['This table lists everything Workable documents, feature by feature, including its AI agent, sourcing and integrations, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que Workable documenta, función por función, con su agente de IA, búsqueda de candidatos e integraciones, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o Workable documenta, função por função, com seu agente de IA, busca de candidatos e integrações, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'jobs', label: loc(['Jobs', 'Puestos', 'Vagas']) },
@@ -285,7 +285,13 @@ const parity: ProductParity = {
     }),
     row('careers-pixel', 'careers', ['Conversion tracking pixel', 'Píxel de conversión', 'Pixel de conversão'], 'missing'),
     row('careers-analytics', 'careers', ['Google Analytics', 'Google Analytics', 'Google Analytics'], 'missing'),
-    row('application-reorder', 'careers', ['Reorder form fields', 'Reordenar campos del formulario', 'Reordenar campos do formulário'], 'missing'),
+    row('application-reorder', 'careers', ['Reorder form fields', 'Reordenar campos del formulario', 'Reordenar campos do formulário'], 'partial', {
+      detail: [
+        'Move your own questions up or down in each job, with the mouse or the keyboard; candidates see them in that order. Name, email, phone, LinkedIn and resume always come first, in a fixed order',
+        'Subí o bajá tus preguntas en cada puesto, con el mouse o el teclado; quien se postula las ve en ese orden. Nombre, email, teléfono, LinkedIn y CV van siempre primero, en un orden fijo',
+        'Suba ou desça suas perguntas em cada vaga, com o mouse ou o teclado; quem se candidata as vê nessa ordem. Nome, email, telefone, LinkedIn e currículo vêm sempre primeiro, em uma ordem fixa',
+      ],
+    }),
     row('application-reuse', 'careers', ['Reuse a form on other jobs', 'Reutilizar un formulario', 'Reutilizar formulário'], 'partial', {
       detail: ['Through job templates. Built; not yet walked end to end in a browser for each role', 'Con plantillas de puesto. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Com modelos de vaga. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
