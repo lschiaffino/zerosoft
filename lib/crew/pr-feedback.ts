@@ -132,13 +132,49 @@ function headers(token: string): Record<string, string> {
   };
 }
 
-async function get(token: string, path: string): Promise<unknown> {
+async function fetchOk(token: string, path: string): Promise<Response> {
   const res = await fetch(`${API}${path}`, { headers: headers(token), signal: AbortSignal.timeout(15_000), cache: 'no-store' });
   if (res.status === 401) throw new CrewError('github_unauthorized', 400);
   if (res.status === 403 || res.status === 429) throw new CrewError(res.headers.get('x-ratelimit-remaining') === '0' || res.status === 429 ? 'github_rate_limited' : 'github_no_read', 400);
   if (res.status === 404) throw new CrewError('pr_not_found', 404);
   if (!res.ok) throw new CrewError('github_error', 502);
-  return res.json();
+  return res;
+}
+
+async function get(token: string, path: string): Promise<unknown> {
+  return (await fetchOk(token, path)).json();
+}
+
+/** La última página según el header Link de GitHub (`rel="last"`); 1 si no hay más o si el número no es creíble. */
+export function lastPage(link: string | null): number {
+  const m = /<([^>]+)>;\s*rel="last"/.exec(link ?? '');
+  if (!m) return 1;
+  try {
+    const n = Number(new URL(m[1]).searchParams.get('page'));
+    return Number.isInteger(n) && n > 1 && n <= 10_000 ? n : 1;
+  } catch {
+    return 1;
+  }
+}
+
+/**
+ * Una lista de GitHub que viene de la más vieja a la más nueva y no se puede invertir (reviews, conversación): si
+ * tiene más de una página, se leen las dos últimas (las más nuevas) en vez de quedarse con las primeras 100.
+ * Solo se toma el número de página del Link: los pedidos van siempre a `path` en la API, nunca a la URL que vino.
+ */
+async function getNewest(token: string, path: string): Promise<unknown[]> {
+  const res = await fetchOk(token, path);
+  const first = arr(await res.json());
+  const last = lastPage(res.headers.get('link'));
+  if (last <= 1) return first;
+  const at = (page: number) => get(token, `${path}${path.includes('?') ? '&' : '?'}page=${page}`);
+  try {
+    const [prev, tail] = await Promise.all([last - 1 > 1 ? at(last - 1) : Promise.resolve(first), at(last)]);
+    return [...arr(prev), ...arr(tail)];
+  } catch {
+    // Si las del final no se pueden leer (límite de GitHub), queda la primera, como antes.
+    return first;
+  }
 }
 
 /** Qué hilos del PR están resueltos (solo existe en GraphQL). Si no se puede leer, ninguno: se muestran todos. */
@@ -241,8 +277,8 @@ export async function readPrFeedback(token: string, repo: string, number: number
   const comments = (async (): Promise<PrComment[]> => {
     const [inline, reviews, conversation, resolved] = await Promise.all([
       get(token, `${base}/pulls/${number}/comments?sort=created&direction=desc&per_page=100`).catch(() => null),
-      get(token, `${base}/pulls/${number}/reviews?per_page=100`).catch(() => null),
-      get(token, `${base}/issues/${number}/comments?per_page=100`).catch(() => null),
+      getNewest(token, `${base}/pulls/${number}/reviews?per_page=100`).catch(() => null),
+      getNewest(token, `${base}/issues/${number}/comments?per_page=100`).catch(() => null),
       resolvedThreads(token, repo, number),
     ]);
     if (inline === null && reviews === null && conversation === null) unavailable.push('comments');
