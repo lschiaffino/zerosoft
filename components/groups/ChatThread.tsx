@@ -18,6 +18,7 @@ import { MENTION_ALL, mentionAllWord } from '@/lib/wa-mention-all';
 import { TRANSLATE_LANGS, messageActions } from '@/lib/groups-inbox-rules';
 import { useGroupsInbox } from './InboxShell';
 import { fetchIfChanged, withTimeout } from '@/lib/conditional-fetch';
+import { optimisticChatPatch, revertOf, type OptimisticChat } from '@/lib/groups-optimistic-patch';
 import { onPageReturn } from '@/lib/page-return-client';
 import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/wa-live-client';
 import { syncPinned, type PinDuration } from '@/lib/wa-pins';
@@ -927,6 +928,15 @@ export default function ChatThread(props: ThreadProps) {
 
   const patchChat = useCallback(
     async (body: Record<string, unknown>) => {
+      // Lo que el cambio deja (cerrar, atendido, asignar, fijar...) se ve en el acto; la respuesta lo confirma y,
+      // si el servidor no lo hizo, vuelve a como estaba.
+      const ahead = optimisticChatPatch(body);
+      let undo: OptimisticChat | null = null;
+      if (ahead)
+        setChat((c) => {
+          undo = revertOf(c, ahead);
+          return { ...c, ...ahead };
+        });
       const res = await api<ChatDto>(`/api/groups/chats/${chat.id}`, { method: 'PATCH', body });
       if (res.data) {
         setChat(res.data);
@@ -934,7 +944,11 @@ export default function ChatThread(props: ThreadProps) {
         // El historial (asignado, cerrado) aparece en el hilo.
         const fresh = await api<{ messages: MessageDto[] }>(`/api/groups/chats/${chat.id}/messages?limit=20`);
         if (fresh.data) merge(fresh.data.messages);
-      } else showToast(errText(res.error), true);
+      } else {
+        const back = undo;
+        if (back) setChat((c) => ({ ...c, ...(back as OptimisticChat) }));
+        showToast(errText(res.error), true);
+      }
       return res.data;
     },
     [chat.id, refresh, showToast, errText, merge],
