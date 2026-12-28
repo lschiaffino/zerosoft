@@ -494,7 +494,11 @@
     "totals": {
       "open": "Open deals",
       "openAmount": "Open amount",
-      "forecast": "Weighted forecast"
+      "forecast": "Weighted forecast",
+      "count": "Deals",
+      "amount": "Total amount",
+      "weighted": "Weighted amount",
+      "won": "Won"
     },
     "ageDays": "{days}d old",
     "rotting": "No activity in {days} days",

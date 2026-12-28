@@ -494,7 +494,11 @@
     "totals": {
       "open": "Negócios abertos",
       "openAmount": "Valor aberto",
-      "forecast": "Previsão ponderada"
+      "forecast": "Previsão ponderada",
+      "count": "Negócios",
+      "amount": "Valor total",
+      "weighted": "Valor ponderado",
+      "won": "Ganho"
     },
     "ageDays": "{days}d de idade",
     "rotting": "Sem atividade em {days} dias",

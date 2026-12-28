@@ -494,7 +494,11 @@
     "totals": {
       "open": "Deals abiertos",
       "openAmount": "Monto abierto",
-      "forecast": "Forecast ponderado"
+      "forecast": "Forecast ponderado",
+      "count": "Deals",
+      "amount": "Monto total",
+      "weighted": "Monto ponderado",
+      "won": "Ganado"
     },
     "ageDays": "{days}d de antigüedad",
     "rotting": "Sin actividad en {days} días",

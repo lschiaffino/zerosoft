@@ -2502,6 +2502,36 @@ export async function listDeals(
   return { rows: await maskPrivateRefs(userId, rows, [PRIVATE_REFS.company(['company_name'])], f.ownerScope, db), total };
 }
 
+export interface DealTotals {
+  count: number;
+  /** Montos en la moneda base del workspace. */
+  amount: number;
+  /** Monto por la probabilidad de su etapa. */
+  weighted: number;
+  /** Monto de los deals en etapas ganadas. */
+  won: number;
+}
+
+/** Totales de la tabla de deals: todo lo que cumple el filtro (no solo la página), con el alcance de quien pide. */
+export async function dealTotals(userId: string, f: DealFilter): Promise<DealTotals> {
+  const where: string[] = ['d.user_id = ?', 'd.pipeline_id = ?'];
+  const args: Array<string | number> = [userId, f.pipelineId];
+  appendDealFilters(where, args, f);
+  const amt = baseAmountSql('d');
+  const r = (await getDb()
+    .prepare(
+      `SELECT COUNT(*) AS count,
+         COALESCE(SUM(${amt}), 0) AS amount,
+         COALESCE(SUM(${amt} * COALESCE(s.probability, 0) / 100.0), 0) AS weighted,
+         COALESCE(SUM(CASE WHEN s.is_won = 1 THEN ${amt} END), 0) AS won
+       FROM crm_deals d
+       LEFT JOIN crm_stages s ON s.id = d.stage_id
+       WHERE ${where.join(' AND ')}`,
+    )
+    .get(...args)) as DealTotals;
+  return { count: Number(r.count), amount: Number(r.amount), weighted: Number(r.weighted), won: Number(r.won) };
+}
+
 export interface BoardDeal extends CrmDealRow, PrivateRefFlags {
   contact_id: string | null;
   contact_name: string | null;
