@@ -296,6 +296,13 @@ test('the Locked chats row, the PIN, the folder and the lock screen: five looks,
           await expect(page.getByTestId('chat-lock-gate')).toBeVisible({ timeout: 120_000 });
           expect(await sideScroll(page)).toBeLessThanOrEqual(1);
           if (SHOTS) await page.screenshot({ path: `${SHOTS}/chat-lock-gate-${app}-${name}.png`, animations: 'disabled' });
+          // En el teléfono la lista no se ve: la flecha vuelve a los chats. En la computadora la lista está al lado.
+          const back = page.getByTestId('chat-lock-gate-back');
+          if (width < 1024) {
+            await back.click();
+            await expect(page.getByTestId('chat-lock-gate')).toHaveCount(0, { timeout: 60_000 });
+            await expect(page.getByTestId('chat-lock-entry')).toBeVisible({ timeout: 60_000 });
+          } else await expect(back).toBeHidden();
         }
       });
     }

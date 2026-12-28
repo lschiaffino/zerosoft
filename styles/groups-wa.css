@@ -274,7 +274,11 @@
 .gr-inbox .ib-locked-head { display: flex; align-items: center; gap: 8px; padding-right: 8px; border-bottom: 1px solid var(--wa-border); }
 .gr-inbox .ib-locked-head .ib-archived-entry { flex: 1 1 auto; min-width: 0; border-bottom: 0; }
 .gr-inbox .ib-locked-head .btn { flex: none; }
-.zs-lock-gate { display: flex; align-items: center; justify-content: center; }
+.gr-inbox .ib-locked-note { margin-top: 8px; }
+.zs-lock-gate { position: relative; display: flex; align-items: center; justify-content: center; }
+/* La flecha para volver a los chats: solo con un panel por vez (en la computadora la lista está al lado). */
+.zs-lock-gate > .zs-lock-gate-back.wa-icon-btn { position: absolute; top: 8px; left: 8px; color: var(--wa-icon, var(--ink)); }
+@media (min-width: 1024px) { .zs-lock-gate > .zs-lock-gate-back.wa-icon-btn { display: none; } }
 .zs-lock-gate-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 320px; padding: 24px; text-align: center; }
 .zs-lock-gate-icon { display: inline-flex; align-items: center; justify-content: center; color: var(--wa-text-2, var(--brand-gray-2)); }
 .zs-lock-gate-title { margin: 0; font-size: 1.0625rem; font-weight: 600; color: var(--wa-text, var(--ink)); overflow-wrap: anywhere; }

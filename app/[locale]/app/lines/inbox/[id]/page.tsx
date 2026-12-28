@@ -13,7 +13,7 @@ export default async function GroupsChatPage(props: { params: Promise<{ locale: 
   const { locale, id } = await props.params;
   const user = await requireUser(locale);
   // Un chat que la persona bloqueó pide su PIN antes de mostrar nada (lib/chat-lock.ts).
-  if (await chatLockBlocks('lines', user.actingUser?.id ?? user.id, id)) return <ChatLockGate app="lines" />;
+  if (await chatLockBlocks('lines', user.actingUser?.id ?? user.id, id)) return <ChatLockGate app="lines" backHref="/app/lines/inbox" />;
   // Lo que tarda, en la sección Velocidad de status.zerosoft.ai (lib/speed/).
   const data = await timeServer('lines.open', () => loadChatPage(user, id));
   if (!data) notFound();

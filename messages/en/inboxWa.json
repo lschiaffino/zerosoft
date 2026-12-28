@@ -630,6 +630,7 @@
     "empty": "No locked chats. Lock a chat from its menu: it leaves the list and opens only with your PIN.",
     "gateTitle": "This chat is locked",
     "gateBody": "Enter your PIN to open it.",
+    "back": "Back to chats",
     "pin": "PIN",
     "newPin": "New PIN",
     "again": "Repeat the PIN",

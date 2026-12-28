@@ -1951,6 +1951,8 @@ export default function InboxApp(props: {
             </button>
           </div>
         )}
+        {/* Qué quiere decir que esté acá, como en Lines. */}
+        {view === 'locked' && !folder && <p className="wa-deleted-note ib-locked-note">{tl('note')}</p>}
         {!q && !folder && view !== 'archived' && view !== 'nofolder' && view !== 'locked' && (state.counts.archived ?? 0) > 0 && (
           <Link href={viewHref('archived')} prefetch={false} className="ib-archived-entry" data-testid="inbox-archived-entry">
             <ArchiveIcon size={20} />
@@ -2126,7 +2128,7 @@ export default function InboxApp(props: {
       <div className="ib-convo-pane">
         {openId && detailErr === 'locked' ? (
           // Un chat que la persona bloqueó, con la carpeta cerrada: el candado en lugar del chat (lib/chat-lock.ts).
-          <ChatLockGate app="inbox" className="ib-convo-msg" onUnlocked={() => void loadDetail(openId)} />
+          <ChatLockGate app="inbox" className="ib-convo-msg" onUnlocked={() => void loadDetail(openId)} onBack={closeConvo} />
         ) : openId && detailErr ? (
           <div className="ib-convo-msg" role="alert" data-testid="inbox-convo-error">
             <p>{errText(detailErr)}</p>

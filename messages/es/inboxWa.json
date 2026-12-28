@@ -630,6 +630,7 @@
     "empty": "No hay chats bloqueados. Bloqueá un chat desde su menú: sale de la lista y se abre solo con tu PIN.",
     "gateTitle": "Este chat está bloqueado",
     "gateBody": "Ingresá tu PIN para abrirlo.",
+    "back": "Volver a los chats",
     "pin": "PIN",
     "newPin": "PIN nuevo",
     "again": "Repetí el PIN",

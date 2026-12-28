@@ -630,6 +630,7 @@
     "empty": "Nenhuma conversa trancada. Tranque uma conversa pelo menu dela: ela sai da lista e só abre com o seu PIN.",
     "gateTitle": "Esta conversa está trancada",
     "gateBody": "Digite o seu PIN para abrir.",
+    "back": "Voltar às conversas",
     "pin": "PIN",
     "newPin": "Novo PIN",
     "again": "Repita o PIN",

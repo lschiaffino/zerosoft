@@ -80,6 +80,7 @@ export default function ClientChat({ id, refresh = 0 }: { id: string; refresh?: 
     return (
       <ChatLockGate
         app="lines"
+        backHref="/app/lines/inbox"
         onUnlocked={() => {
           setProblem(null);
           setAttempt((n) => n + 1);
