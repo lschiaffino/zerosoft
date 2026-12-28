@@ -53,6 +53,7 @@ export const RIVALS: Record<ProductKey, string> = {
   time: 'Harvest',
   crew: 'Orca',
   relay: 'Twilio',
+  browser: 'Chrome',
 };
 
 /** Las seis apps de la tabla de costos del home (precio por usuario o plan fijo). */
@@ -182,4 +183,6 @@ export const PRODUCT_PAGES: Record<ProductKey, ProductPageSpec> = {
   crew: { sections: ['shot', 'features', 'how', 'parity', 'faq'], features: 6, faqs: 5, featureLayout: 'columns' },
   // Relay: Twilio cobra por mensaje y por país; no hay un precio único que comparar, así que no lleva bloque de precio.
   relay: { sections: ['shot', 'features', 'how', 'parity', 'faq'], features: 6, faqs: 5, featureLayout: 'columns' },
+  // Browser: app de Mac en desarrollo, sin precio que comparar (Chrome es gratis) ni bloque de planes de zerosoft Cloud.
+  browser: { sections: ['shot', 'features', 'how', 'parity', 'faq'], features: 6, faqs: 5, featureLayout: 'split' },
 };
