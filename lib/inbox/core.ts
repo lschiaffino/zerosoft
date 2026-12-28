@@ -942,7 +942,17 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       case 'archived':
         where.push('(t.archived_at IS NOT NULL OR t.done_at IS NOT NULL)');
         break;
+      // "Chats bloqueados": todos los que la persona bloqueó, en cualquier estado (abajo). La ruta pide el PIN antes.
+      case 'locked':
+        break;
     }
+  }
+  // Los chats bloqueados de la persona van solo en su vista, también al buscar y en las carpetas (lib/chat-lock.ts).
+  {
+    const { lockedSql } = await import('../chat-lock');
+    const lk = lockedSql('inbox', owner, 't', view === 'locked' && !opts.folderId);
+    where.push(lk.sql);
+    args.push(...lk.args);
   }
   // Orden: una sola clave más el id (desempate estable para el cursor). Los fijados van aparte, primero.
   const plain = !q && !opts.folderId;
@@ -1838,6 +1848,8 @@ export async function inboxCounts(owner: string, now = new Date(), internal?: In
     archived: Number(r?.archived ?? 0),
     scheduled: Number(r?.scheduled ?? 0),
     removed: Number(r?.removed ?? 0),
+    // Los que la persona bloqueó (la fila "Chats bloqueados", lib/chat-lock.ts).
+    locked: await import('../chat-lock').then((m) => m.lockedCount('inbox', owner, owner)).catch(() => 0),
   };
 }
 

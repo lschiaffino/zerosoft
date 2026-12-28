@@ -1034,6 +1034,11 @@ export interface ChatQuery {
   /** Solo los archivados (sin esto, la lista los deja afuera salvo al buscar). */
   archived?: boolean;
   /**
+   * Solo los chats que quien mira bloqueó (lib/chat-lock.ts). Sin esto, esos chats no salen nunca: ni en la lista,
+   * ni al buscar, ni en los filtros. La ruta pide antes que la carpeta esté abierta con el PIN.
+   */
+  locked?: boolean;
+  /**
    * Solo los eliminados con "Eliminar chat" (con historial; los chats nuevos que nacen ocultos y sin mensajes
    * no cuentan): la lista para recuperarlos, dentro de Archivados.
    */
@@ -1181,10 +1186,17 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
   const args: Array<string | number> = [ws];
   const filter = query.filter ?? 'all';
   // Como WhatsApp: los archivados van aparte, pero la búsqueda los encuentra. Los eliminados, solo en su lista.
-  if (query.hidden) {
-    /* eliminados: abiertos o cerrados, archivados o no */
+  if (query.hidden || query.locked) {
+    /* eliminados o bloqueados: abiertos o cerrados, archivados o no */
   } else if (query.archived) where.push('c.archived_at IS NOT NULL');
   else if (!(query.q ?? '').trim()) where.push('c.archived_at IS NULL');
+  // Los chats bloqueados de quien mira van solo en su carpeta (como "Chats bloqueados" de WhatsApp).
+  {
+    const { lockedSql } = await import('./chat-lock');
+    const lk = lockedSql('lines', me, 'c', Boolean(query.locked));
+    where.push(lk.sql);
+    args.push(...lk.args);
+  }
   if (query.filters) {
     // Estado, tipo, líneas, asignación, etiquetas, sí o no, fechas y propiedades. El acceso de quien mira va aparte, más abajo.
     const { linesFiltersSql } = await import('./groups-filters');
@@ -1559,6 +1571,12 @@ async function presenceNames(rows: ChatRow[]): Promise<Map<string, ChatPresence 
 export async function countUnreadChats(ws: string, viewer?: GroupsViewer): Promise<number> {
   const where = ["c.user_id = ?", "c.status = 'open'", 'c.unread_count > 0', '(c.muted_until IS NULL OR c.muted_until < ?)', 'c.hidden_at IS NULL', 'c.archived_at IS NULL'];
   const args: Array<string | number> = [ws, nowIso()];
+  if (viewer?.me) {
+    const { lockedSql } = await import('./chat-lock');
+    const lk = lockedSql('lines', viewer.me, 'c', false);
+    where.push(lk.sql);
+    args.push(...lk.args);
+  }
   const access = chatAccessSql(viewer);
   if (access) {
     where.push(access.sql);
@@ -1588,6 +1606,12 @@ export async function countHiddenChats(ws: string, viewer?: GroupsViewer): Promi
 export async function countArchivedChats(ws: string, viewer?: GroupsViewer): Promise<{ total: number; unread: number }> {
   const where = ['c.user_id = ?', 'c.archived_at IS NOT NULL', 'c.hidden_at IS NULL'];
   const args: Array<string | number> = [ws];
+  if (viewer?.me) {
+    const { lockedSql } = await import('./chat-lock');
+    const lk = lockedSql('lines', viewer.me, 'c', false);
+    where.push(lk.sql);
+    args.push(...lk.args);
+  }
   const access = chatAccessSql(viewer);
   if (access) {
     where.push(access.sql);

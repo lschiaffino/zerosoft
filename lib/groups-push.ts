@@ -169,6 +169,11 @@ export async function notifyPerson(ws: string, personId: string, n: Notification
     const { workspaceRole } = await import('./api-auth');
     const viewer = await groupsViewer(ws, personId, await workspaceRole(ws, personId));
     const clean = (t: string) => (viewer.mask ? maskPhoneText(t) : t);
+    // Un chat que la persona bloqueó: el aviso no dice quién ni qué (como WhatsApp con "Bloquear chat", lib/chat-lock.ts).
+    if (n.chatId) {
+      const { isChatLocked, LOCKED_PUSH } = await import('./chat-lock');
+      if (await isChatLocked('lines', personId, n.chatId)) n = { ...n, title: LOCKED_PUSH.title, body: LOCKED_PUSH.body };
+    }
     await db
       .prepare('INSERT INTO groups_notifications (id, user_id, person_id, chat_id, title, body, url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(

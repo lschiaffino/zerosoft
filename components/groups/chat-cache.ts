@@ -14,7 +14,8 @@ import type { ThreadProps } from './ChatThread';
  * Solo en memoria, en esta pestaña: nada queda guardado en el navegador.
  */
 export type ChatPage = ThreadProps;
-export type ChatPageResult = { state: 'ok'; data: ChatPage } | { state: 'gone' } | { state: 'error' };
+/** 'locked': un chat que quien mira bloqueó y la carpeta está cerrada (lib/chat-lock.ts): pide el PIN. */
+export type ChatPageResult = { state: 'ok'; data: ChatPage } | { state: 'gone' } | { state: 'locked' } | { state: 'error' };
 
 /** Chats recordados (los últimos abiertos). */
 const MAX_CHATS = 20;
@@ -50,6 +51,7 @@ function request(id: string, fetcher: typeof fetch): Promise<ChatPageResult> {
   return fetcher(`/api/groups/chats/${encodeURIComponent(id)}?part=page`, { credentials: 'same-origin', headers: { accept: 'application/json' } })
     .then(async (r): Promise<ChatPageResult> => {
       if (r.ok) return { state: 'ok', data: (await r.json()) as ChatPage };
+      if (r.status === 423) return { state: 'locked' };
       return r.status === 404 || r.status === 403 ? { state: 'gone' } : { state: 'error' };
     })
     .catch((): ChatPageResult => ({ state: 'error' }));
@@ -63,7 +65,7 @@ export function prefetchChat(id: string, now = Date.now(), fetcher: typeof fetch
   inflight.set(id, { at: now, p });
   void p.then((res) => {
     if (res.state === 'ok') rememberChat(res.data);
-    else if (res.state === 'gone') copies.delete(id);
+    else if (res.state === 'gone' || res.state === 'locked') copies.delete(id);
   });
 }
 
@@ -77,7 +79,7 @@ export function loadChat(id: string, now = Date.now(), fetcher: typeof fetch = f
   const p = hit && now - hit.at < PREFETCH_FRESH_MS ? hit.p : request(id, fetcher);
   return p.then((res) => {
     if (res.state === 'ok') rememberChat(res.data);
-    else if (res.state === 'gone') copies.delete(id);
+    else if (res.state === 'gone' || res.state === 'locked') copies.delete(id);
     return res;
   });
 }
