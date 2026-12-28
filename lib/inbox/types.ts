@@ -2,6 +2,7 @@
  * Inbox: tipos y funciones puras (sin base ni red). Las comparte el cliente.
  */
 
+import type { EditVersion } from '../wa-edit-history';
 import type { QuoteKind } from '../wa-quote';
 import type { LastReactionDto } from '../wa-reaction-preview';
 import type { WaEventInfo } from '../wa-event';
@@ -332,6 +333,10 @@ export interface MessageDto {
   receipt?: { opens: number; firstOpenAt: string | null; lastOpenAt: string | null };
   status: string;
   edited: boolean;
+  /** Cuándo fue la última edición (los editados antes de guardarla no la tienen). */
+  editedAt?: string;
+  /** Los textos que tuvo antes de cada edición, del más viejo al más nuevo (solo si hay; lib/wa-edit-history.ts). */
+  editHistory?: EditVersion[];
   revoked: boolean;
   sentAt: string;
   /** Mensaje citado (respuesta), si se encuentra en el chat. */

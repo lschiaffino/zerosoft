@@ -42,6 +42,7 @@ import { pokeLive } from '../wa-live';
 import { transientError } from '../transient-error';
 import { headerWebhookTarget, type WebhookTarget } from '../wa-webhook-secret';
 import { isOwnChat, routeSelfChat } from '../wa-self-chat';
+import { appendEditHistorySql } from '../wa-edit-history';
 
 function appBase(): string {
   return (process.env.NEXTAUTH_URL ?? 'http://localhost:3000').replace(/\/$/, '');
@@ -585,11 +586,21 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           await ingestInboxEventResponse(account, e);
           break;
         }
-        case 'edit':
+        case 'edit': {
+          // El texto de antes queda en las ediciones anteriores (lib/wa-edit-history.ts), en el mismo UPDATE. La misma
+          // edición otra vez (el eco de una hecha desde acá, un reintento) no cambia nada, y una más vieja que llega
+          // tarde no pisa la de ahora.
+          const body = e.body.slice(0, 100_000);
+          const when = e.at && Number.isFinite(Date.parse(e.at)) ? new Date(e.at).toISOString() : nowIso();
           await db
-            .prepare('UPDATE inbox_messages SET body = ?, edited = 1 WHERE external_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ? AND external_id IN (?, ?))')
-            .run(e.body.slice(0, 100_000), e.providerMessageId, account.id, e.chatId, botChatFor(account, e.chatId));
+            .prepare(
+              `UPDATE inbox_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, sent_at)')}, body = ?, edited = 1, edited_at = ?
+               WHERE external_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ? AND external_id IN (?, ?))
+                 AND body IS NOT ? AND (edited_at IS NULL OR edited_at <= ?)`,
+            )
+            .run(body, when, e.providerMessageId, account.id, e.chatId, botChatFor(account, e.chatId), body, when);
           break;
+        }
         case 'pin': {
           // Fijado o desfijado en WhatsApp (el teléfono o alguien del chat): lo mismo acá.
           const { ingestInboxPin } = await import('./wa-actions');

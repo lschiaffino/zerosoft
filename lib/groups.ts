@@ -90,6 +90,7 @@ import { MUTE_ALWAYS, parseMuteUntil } from './mute';
 import { pinActive } from './wa-pins';
 import { ackApplies } from './wa-ack';
 import { lastReactionField, nextLastReaction, type LastReactionDto } from './wa-reaction-preview';
+import { appendEditHistorySql, parseEditHistory, type EditVersion } from './wa-edit-history';
 
 export { mediaKind, propertyText };
 
@@ -1942,6 +1943,8 @@ export interface MessageRow {
   poll?: string;
   created_at: string;
   edited_at?: string | null;
+  /** Ediciones anteriores (JSON, lib/wa-edit-history.ts). */
+  edit_history?: string | null;
   deleted_at?: string | null;
   pinned_at?: string | null;
   pinned_until?: string | null;
@@ -1989,6 +1992,8 @@ export interface MessageDto {
   createdAt: string;
   ticketId?: string | null;
   editedAt: string | null;
+  /** Los textos que tuvo antes de cada edición, del más viejo al más nuevo (solo si hay; lib/wa-edit-history.ts). */
+  editHistory?: EditVersion[];
   /** Borrado para todos (el texto queda para el equipo). */
   deletedAt: string | null;
   pinnedAt: string | null;
@@ -2097,6 +2102,7 @@ export function toMessageDto(row: MessageRow & { ticket_id?: string | null; poll
     createdAt: row.created_at,
     ticketId: row.ticket_id ?? null,
     editedAt: row.edited_at ?? null,
+    ...(row.edited_at && row.edit_history ? { editHistory: parseEditHistory(row.edit_history) } : {}),
     deletedAt: row.deleted_at ?? null,
     // Un pin vencido (24 horas, 7 o 30 días, como WhatsApp) ya no está fijado.
     pinnedAt: pinActive(row.pinned_at, row.pinned_until) ? (row.pinned_at ?? null) : null,
@@ -3654,7 +3660,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
           // Con la hora de la edición: una más vieja que la que ya está (un reintento que llega tarde) no la pisa.
           const when = ev.at && Number.isFinite(Date.parse(ev.at)) ? new Date(ev.at).toISOString() : nowIso();
           const r = await getDb()
-            .prepare('UPDATE groups_messages SET body = ?, edited_at = ? WHERE id = ? AND (edited_at IS NULL OR edited_at <= ?) AND body IS NOT ?')
+            .prepare(`UPDATE groups_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, created_at)')}, body = ?, edited_at = ? WHERE id = ? AND (edited_at IS NULL OR edited_at <= ?) AND body IS NOT ?`)
             .run(ev.body.slice(0, 8000), when, msg.id, when, ev.body.slice(0, 8000));
           if (r.changes === 0) {
             res.ignored++;
