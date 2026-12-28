@@ -6055,7 +6055,33 @@
       "deal_company": "Por ejemplo, Revendedor",
       "object": "Por ejemplo, Dueño"
     },
-    "objectPair": "{plural} con cualquier registro"
+    "objectPair": "{plural} con cualquier registro",
+    "inversePlaceholders": {
+      "contact_company": "Opcional, por ejemplo, Empresa facturada",
+      "deal_contact": "Opcional, por ejemplo, Deal que decide",
+      "deal_company": "Opcional, por ejemplo, Deal revendido",
+      "object": "Opcional, por ejemplo, Vehículo propio"
+    },
+    "sides": {
+      "contact_company": {
+        "name": "Nombre para el contacto",
+        "inverse": "Nombre para la empresa"
+      },
+      "deal_contact": {
+        "name": "Nombre para el contacto",
+        "inverse": "Nombre para el deal"
+      },
+      "deal_company": {
+        "name": "Nombre para la empresa",
+        "inverse": "Nombre para el deal"
+      },
+      "object": {
+        "name": "Nombre para el registro asociado",
+        "inverse": "Nombre para {singular}"
+      }
+    },
+    "sameName": "El mismo nombre",
+    "paired": "Con un segundo nombre, cada lado ve el suyo, como Jefe de y Reporta a. Vacío, los dos lados ven el mismo."
   },
   "createForm": {
     "title": "Formulario de alta",

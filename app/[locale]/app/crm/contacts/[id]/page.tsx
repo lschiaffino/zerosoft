@@ -62,7 +62,7 @@ import { getEmailSettings, listEmailTemplates } from '@/lib/crm-email';
 import { buildRecordTimeline } from '@/lib/crm-timeline';
 import { listEnrollments, listSequences } from '@/lib/crm-sequences';
 import { aiEnabled } from '@/lib/ai';
-import { assocLabelOptions, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocLabelOptions, assocLabelSide, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import RecordTags from '@/components/crm/RecordTags';
 import CrmGroupsBlock from '@/components/groups/CrmGroupsBlock';
@@ -128,8 +128,8 @@ export default async function ContactDetailPage(props: {
     listEventTypes(user.id, { activeOnly: true }),
     listAssociationLabels(user.id),
   ]);
-  const companyLabelOptions = assocLabelOptions('contact_company', assocLabels, (k) => t(`enums.contactCompanyLabel.${k}`));
-  const dealLabelOptions = assocLabelOptions('deal_contact', assocLabels, (k) => k);
+  const companyLabelOptions = assocLabelOptions('contact_company', assocLabels, (k) => t(`enums.contactCompanyLabel.${k}`), assocLabelSide('contact_company', 'company'));
+  const dealLabelOptions = assocLabelOptions('deal_contact', assocLabels, (k) => k, assocLabelSide('deal_contact', 'deal'));
   const ownerOptions = teamMembers.map((m) => ({ value: m.user_id, label: m.name ?? m.email }));
   const ownerLabel = ownerOptions.find((o) => o.value === (contact.owner_id ?? user.id))?.label ?? '—';
 

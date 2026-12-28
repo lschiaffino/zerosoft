@@ -34,7 +34,7 @@ import {
   addChildCompany,
   removeChildCompany,
 } from '@/components/crm/associationActions';
-import { assocLabelOptions, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocLabelOptions, assocLabelSide, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import { formatMoney } from '@/lib/crm-money';
 import RecordTags from '@/components/crm/RecordTags';
@@ -129,7 +129,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
     // Los de contacto ↔ empresa y deal ↔ empresa (assocLabelOptions filtra por par).
     listAssociationLabels(user.id),
   ]);
-  const dealLabelOptions = assocLabelOptions('deal_company', assocLabels, (k) => k);
+  const dealLabelOptions = assocLabelOptions('deal_company', assocLabels, (k) => k, assocLabelSide('deal_company', 'deal'));
   const ownerOptions = teamMembers.map((m) => ({ value: m.user_id, label: m.name ?? m.email }));
   const ownerLabel = ownerOptions.find((o) => o.value === (company.owner_id ?? user.id))?.label ?? '—';
   const stageName = new Map(stageRows.map((s) => [s.id, s.name]));
@@ -654,7 +654,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
             labels: assocLabelsOf(c.label, c.labels),
           }))}
           onSetLabel={setCompanyContactLabel.bind(null, company.id)}
-          labelOptions={assocLabelOptions('contact_company', assocLabels, (k) => t(`enums.contactCompanyLabel.${k}`))}
+          labelOptions={assocLabelOptions('contact_company', assocLabels, (k) => t(`enums.contactCompanyLabel.${k}`), assocLabelSide('contact_company', 'contact'))}
           options={allContacts
             .filter((c) => !contacts.some((cc) => cc.id === c.id))
             .map((c) => ({ id: c.id, value: c.name }))}

@@ -81,10 +81,10 @@ for (const [name, viewport] of [
       await page.goto('/en/app/crm/settings?tab=data', { waitUntil: 'networkidle' });
       const section = page.getByTestId(`assoc-labels-object-${s.vehicles.slug}`);
       await expect(section).toBeVisible(NAV);
-      await expect(section.getByRole('textbox')).toHaveCount(3);
+      await expect(section.getByTestId('assoc-labels-row')).toHaveCount(2);
       await section.getByTestId(`assoc-labels-input-object-${s.vehicles.slug}`).fill(`Renter ${tag}`);
       await section.getByTestId(`assoc-labels-input-object-${s.vehicles.slug}`).press('Enter');
-      await expect(section.getByRole('textbox')).toHaveCount(4, NAV);
+      await expect(section.getByTestId('assoc-labels-row')).toHaveCount(3, NAV);
       await noHorizontalScroll(page);
 
       // Ficha del registro: la tarjeta Contactos elige dos etiquetas.
