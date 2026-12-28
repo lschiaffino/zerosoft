@@ -531,6 +531,20 @@ export interface ArchiveRef {
   participant?: string;
 }
 
+/** Lo que informa el gateway del estado de app-state de la línea (sin claves: solo si están y qué versión leyó). */
+export interface ArchiveHealthProbe {
+  /** 'open' cuando el socket está conectado. */
+  connection: string;
+  /** La cuenta tiene id de su clave de app-state (lo manda el teléfono al vincular). */
+  hasKeyId: boolean;
+  /** Esa clave está guardada. Sin ella no se lee ni se firma ningún cambio de archivado. */
+  hasKey: boolean;
+  /** Claves que Baileys buscó y no estaban (cambios cifrados con claves viejas). */
+  missingKeys: number;
+  /** Versión leída de `regular_low` (la colección donde viven archivado y fijado); null si nunca se pudo leer. */
+  regularLow: number | null;
+}
+
 /** "Confirmaciones de lectura" de WhatsApp: 'all' prendidas, 'none' apagadas. */
 export type ReadReceiptsSetting = 'all' | 'none';
 
@@ -561,6 +575,12 @@ export interface GroupsProvider {
    * nuevo del chat (WhatsApp arma la acción con su clave y su hora).
    */
   archiveChat?(chatId: string, archive: boolean, last?: ArchiveRef, altId?: string): Promise<void>;
+  /**
+   * ¿La línea puede leer y mandar cambios de archivado? Lectura barata del estado de app-state del gateway, sin mandar
+   * nada a WhatsApp (Evolution con el parche 0010 de infra/evolution: POST /chat/appState). null si el gateway no lo
+   * informa (otra versión). Lo usa lib/wa-archive-health.ts.
+   */
+  archiveHealth?(): Promise<ArchiveHealthProbe | null>;
   /** Presencia propia en un chat (escribiendo, grabando) y suscribirse a la del otro (escribiendo, en línea). */
   sendPresence?(chatId: string, state: 'composing' | 'recording' | 'paused', ms: number): Promise<void>;
   readonly caps: ProviderCaps;

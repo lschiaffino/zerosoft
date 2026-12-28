@@ -87,6 +87,10 @@ export interface AccountRow {
   privacy_at?: string | null;
   /** WhatsApp: no puede sincronizar el archivado ('app_state_unavailable'; lib/wa-archive-sync.ts). */
   archive_sync_error?: string;
+  /** WhatsApp: lo que vio el chequeo de salud del archivado ('' = bien; lib/wa-archive-health.ts). */
+  archive_health?: string;
+  /** WhatsApp: el último aviso de archivado del teléfono, con una hora de resolución (lib/wa-archive-health.ts). */
+  last_archive_event_at?: string | null;
   /** WhatsApp: cuándo se empezó a vincular por última vez (el QR). NULL en las cuentas vinculadas antes de guardarlo. */
   linked_at?: string | null;
   /** Gmail: la firma que se agrega al final de lo que se manda (lib/inbox/email-format.ts). */
@@ -156,7 +160,7 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     error: r.error,
     lastSyncAt: r.last_sync_at,
     backfilling,
-    archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
+    archiveSyncBroken: r.kind === 'whatsapp' && (!!r.archive_sync_error || !!r.archive_health),
     ...(r.kind === 'whatsapp' ? { deliveryDelay: delayNotice(r.wa_delay, Date.now(), restartableProvider(r.provider)) } : {}),
     ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0), autoDrafts: Number(r.auto_drafts ?? 0) === 1, away: awayDto(r), ...sendAsDto(r) } : {}),
   };

@@ -45,6 +45,7 @@ import {
   phoneDigits,
   safeEqual,
   inviteFailureOf,
+  type ArchiveHealthProbe,
   type ArchiveRef,
   type BridgeConfig,
   type ChatInfo,
@@ -1335,6 +1336,21 @@ export function evolutionPresence(d: Json): InboundEvent[] {
  * Sin un mensaje de referencia usable se manda solo { chat, archive } (Evolution
  * lo busca en su base).
  */
+/** La respuesta de /chat/appState (parche 0010) normalizada; null si no tiene la forma esperada. */
+export function evolutionArchiveHealth(raw: unknown): ArchiveHealthProbe | null {
+  const r = (raw && typeof raw === 'object' ? ((raw as Json).response ?? raw) : null) as Json | null;
+  if (!r || typeof r !== 'object' || typeof r.hasKey !== 'boolean') return null;
+  const versions = (r.versions ?? {}) as Json;
+  const low = versions.regular_low;
+  return {
+    connection: String(r.connection ?? ''),
+    hasKeyId: r.hasKeyId === true,
+    hasKey: r.hasKey === true,
+    missingKeys: Math.max(0, Number(r.missingKeys) || 0),
+    regularLow: typeof low === 'number' && Number.isFinite(low) ? low : null,
+  };
+}
+
 export function evolutionArchiveBody(chatId: string, archive: boolean, last?: ArchiveRef): Record<string, unknown> {
   const body: Record<string, unknown> = { chat: chatId, archive };
   if (!last?.id || !chatId) return body;
@@ -1972,6 +1988,20 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
           throw appState(err2);
         });
       }
+    },
+    /**
+     * /chat/appState (parche 0010): si la línea tiene su clave de app-state y qué versión de `regular_low` leyó. Solo
+     * lectura, no toca WhatsApp. Un Evolution sin el parche responde 404: null (no se sabe).
+     */
+    async archiveHealth() {
+      let r: Json;
+      try {
+        r = (await api(`/chat/appState/${instance}`, 'POST', {})) as Json;
+      } catch (err) {
+        if (err instanceof ProviderError && (err.httpStatus === 404 || err.httpStatus === 400)) return null;
+        throw err;
+      }
+      return evolutionArchiveHealth(r);
     },
     async sendText(chatId, text, o) {
       // Menciones: el texto y la lista con el mismo id por persona (lid en un grupo por lid, si no el teléfono con su
