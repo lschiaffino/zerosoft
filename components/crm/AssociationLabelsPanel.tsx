@@ -148,38 +148,51 @@ export default function AssociationLabelsPanel({
                 </li>
                 {rows.map((l) => (
                   <li key={l.id} className="assoc-labels-row" data-testid="assoc-labels-row" data-id={l.id} data-paired={l.inverse_name ? 'true' : undefined}>
-                    <input
-                      // Sin controlar: un nombre nuevo (propio o de otro admin, en vivo) vuelve a armar el campo con ese nombre.
-                      key={l.name}
-                      className="input assoc-labels-name"
-                      defaultValue={l.name}
-                      aria-label={`${t('assocLabels.name')}: ${l.name}`}
-                      title={nameSide}
-                      maxLength={60}
-                      disabled={!canEdit || busy}
-                      onBlur={(e) => {
-                        const v = e.target.value.trim();
-                        if (v && v !== l.name) void rename(l.id, { name: v });
-                        else if (!v) e.target.value = l.name;
-                      }}
-                      onKeyDown={keys(l.name)}
-                    />
-                    <input
-                      key={`inverse:${l.inverse_name ?? ''}`}
-                      className="input assoc-labels-inverse"
-                      defaultValue={l.inverse_name ?? ''}
-                      placeholder={t('assocLabels.sameName')}
-                      aria-label={`${inverseSide}: ${l.name}`}
-                      title={inverseSide}
-                      maxLength={60}
-                      disabled={!canEdit || busy}
-                      data-testid="assoc-labels-inverse"
-                      onBlur={(e) => {
-                        const v = e.target.value.trim();
-                        if (v !== (l.inverse_name ?? '')) void rename(l.id, { inverseName: v });
-                      }}
-                      onKeyDown={keys(l.inverse_name ?? '')}
-                    />
+                    {/* En pantallas angostas los dos nombres van uno abajo del otro, cada uno con el título de su lado
+                        (el encabezado de columnas se oculta): así un nombre largo se lee entero. */}
+                    <label className="assoc-labels-field">
+                      <span className="assoc-labels-side" aria-hidden="true">
+                        {nameSide}
+                      </span>
+                      <input
+                        // Sin controlar: un nombre nuevo (propio o de otro admin, en vivo) vuelve a armar el campo con ese nombre.
+                        key={l.name}
+                        className="input assoc-labels-name"
+                        defaultValue={l.name}
+                        aria-label={`${t('assocLabels.name')}: ${l.name}`}
+                        title={nameSide}
+                        maxLength={60}
+                        disabled={!canEdit || busy}
+                        data-testid="assoc-labels-name"
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v && v !== l.name) void rename(l.id, { name: v });
+                          else if (!v) e.target.value = l.name;
+                        }}
+                        onKeyDown={keys(l.name)}
+                      />
+                    </label>
+                    <label className="assoc-labels-field">
+                      <span className="assoc-labels-side" aria-hidden="true">
+                        {inverseSide}
+                      </span>
+                      <input
+                        key={`inverse:${l.inverse_name ?? ''}`}
+                        className="input assoc-labels-inverse"
+                        defaultValue={l.inverse_name ?? ''}
+                        placeholder={t('assocLabels.sameName')}
+                        aria-label={`${inverseSide}: ${l.name}`}
+                        title={inverseSide}
+                        maxLength={60}
+                        disabled={!canEdit || busy}
+                        data-testid="assoc-labels-inverse"
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v !== (l.inverse_name ?? '')) void rename(l.id, { inverseName: v });
+                        }}
+                        onKeyDown={keys(l.inverse_name ?? '')}
+                      />
+                    </label>
                     {canEdit && (
                       <button
                         type="button"
