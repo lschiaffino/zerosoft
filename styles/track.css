@@ -2511,6 +2511,19 @@ dialog.tp-modal:has(.track-attach-preview-img, .track-attach-preview-pdf) {
   color: var(--brand-gray-2);
 }
 
+/* Display › Group totals › Estimate: la suma con el ícono de estimación, en el mismo gris que la cantidad. */
+.track-estimate-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.track-estimate-total svg {
+  flex: none;
+  opacity: 0.8;
+}
+
 /* Columna incompleta (hay más issues en el servidor que los cargados). */
 .track-board-more {
   align-self: flex-start;

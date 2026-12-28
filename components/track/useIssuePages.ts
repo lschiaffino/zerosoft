@@ -13,14 +13,16 @@ interface PageResponse {
   statusCounts?: Record<string, number>;
   groupCounts?: Record<string, number>;
   subGroupCounts?: Record<string, number>;
+  groupEstimates?: Record<string, number>;
+  subGroupEstimates?: Record<string, number>;
 }
 
 export interface IssuePages {
   state: 'loading' | 'ok' | 'error';
   /** Total en el servidor con los filtros de la vista. */
   total: number;
-  /** Totales por grupo y sub-grupo (para los encabezados), con las claves crudas del server. */
-  counts: Pick<PageResponse, 'statusCounts' | 'groupCounts' | 'subGroupCounts'>;
+  /** Totales y sumas de estimaciones por grupo y sub-grupo (para los encabezados), con las claves crudas del server. */
+  counts: Pick<PageResponse, 'statusCounts' | 'groupCounts' | 'subGroupCounts' | 'groupEstimates' | 'subGroupEstimates'>;
   /** Hay más en el servidor que lo cargado. */
   hasMore: boolean;
   loadingMore: boolean;
@@ -89,7 +91,13 @@ export function useIssuePages(
       const last = data[data.length - 1];
       setIssues((prev) => (append ? [...prev.filter((i) => !hidden.has(i.id)), ...rows] : rows));
       setTotal(Math.max(0, last.total - gone));
-      setCounts({ statusCounts: last.statusCounts, groupCounts: last.groupCounts, subGroupCounts: last.subGroupCounts });
+      setCounts({
+        statusCounts: last.statusCounts,
+        groupCounts: last.groupCounts,
+        subGroupCounts: last.subGroupCounts,
+        groupEstimates: last.groupEstimates,
+        subGroupEstimates: last.subGroupEstimates,
+      });
     },
     [setIssues],
   );
@@ -140,7 +148,13 @@ export function useIssuePages(
         return [...prev, ...data.rows.filter((r) => !seen.has(r.id) && !hidden.has(r.id))];
       });
       setTotal(data.total);
-      setCounts({ statusCounts: data.statusCounts, groupCounts: data.groupCounts, subGroupCounts: data.subGroupCounts });
+      setCounts({
+        statusCounts: data.statusCounts,
+        groupCounts: data.groupCounts,
+        subGroupCounts: data.subGroupCounts,
+        groupEstimates: data.groupEstimates,
+        subGroupEstimates: data.subGroupEstimates,
+      });
       setPages(next);
     } catch {
       // Se puede reintentar con el botón.
