@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { filesFrom, type TrayItem } from './attachments';
+import { pastedFiles, type TrayItem } from './attachments';
 import { extensionOf, fileSize, posterFrame } from './format';
 import { ClockIcon, Close, DocIcon, Plus, SendIcon, Smiley } from './icons';
 import ImageEditor from './ImageEditor';
@@ -368,7 +368,7 @@ export default function AttachPreview({
       }}
       onPaste={(e) => {
         // Solo con archivos o imágenes en el portapapeles: pegar texto en el comentario sigue pegando texto.
-        const files = onFiles ? filesFrom(e.clipboardData) : [];
+        const files = onFiles ? pastedFiles(e.clipboardData) : [];
         if (!files.length) return;
         e.preventDefault();
         e.stopPropagation();

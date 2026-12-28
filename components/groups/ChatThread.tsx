@@ -79,7 +79,7 @@ import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, MuteDialog
 import { muteUntil, type MuteChoice } from '@/lib/mute';
 import { ChatDetails, TaskModal, preloadLinesParts } from './lazy-parts';
 import type { GifItem } from './wa/GifPanel';
-import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
+import { MAX_TRAY, filesFrom, hasFiles, pastedFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
 import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa/voice-later';
 import { chatLabel, colorIndex, dayLabel, extensionOf, lastSeenText, linkify, localDayKey, emojiCount, previewUrl } from './wa/format';
 import { phoneLabel } from '@/components/inbox/wa/util';
@@ -3633,7 +3633,7 @@ export default function ChatThread(props: ThreadProps) {
                 {...slash.inputProps}
                 aria-label={editing ? t('thread.editLabel') : mode === 'note' ? t('thread.modeNote') : t('thread.modeReply')}
                 onPaste={(e) => {
-                  const files = filesFrom(e.clipboardData);
+                  const files = pastedFiles(e.clipboardData);
                   if (files.length && mode === 'reply') {
                     e.preventDefault();
                     addFiles(files);
