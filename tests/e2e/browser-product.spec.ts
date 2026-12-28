@@ -40,7 +40,12 @@ test('el código lleva al repositorio del navegador y no hay descarga ni página
   expect((await request.get('/en/compare/zerosoft-vs-chrome')).status()).toBe(404);
 });
 
-test('la lista de espera del navegador anota el email desde el sitio', async ({ page }) => {
+test('la lista de espera del navegador anota el email desde el sitio', async ({ browser }) => {
+  // Sin sesión de verdad: con DEMO_MODE todo visitante sin cookie es el usuario demo y la API guardaría su email.
+  const baseURL = test.info().project.use.baseURL as string;
+  const ctx = await browser.newContext({ baseURL });
+  await ctx.addCookies([{ name: 'zs_e2e_as', value: 'session', url: baseURL }]);
+  const page = await ctx.newPage();
   await page.goto('/en/products/browser', { waitUntil: 'networkidle' });
   const form = page.locator('#waitlist');
   // Sin email avisa (y así esperamos a que el formulario esté hidratado antes de escribir).
@@ -56,5 +61,6 @@ test('la lista de espera del navegador anota el email desde el sitio', async ({ 
     expect(rows.map((r) => r.source)).toEqual(['site']);
   } finally {
     db.close();
+    await ctx.close();
   }
 });
