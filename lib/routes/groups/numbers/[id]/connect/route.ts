@@ -4,6 +4,18 @@ import { auditLinesAdmin, groupsError, groupsSession, handleGroupsError, numberG
 import { canManageNumber, fullNumberControl } from '@/lib/groups-number-perms';
 import { canSeeNumber } from '@/lib/groups-access';
 import { getImportStatus, kickImport, reimport } from '@/lib/groups-import';
+import { lineElsewhere, moveLineHere } from '@/lib/groups-line-twins';
+import type { GroupsSession } from '@/lib/groups-http';
+import type { NumberRow } from '@/lib/groups';
+
+/** Dónde más está conectado el número de esta línea (para el diálogo del QR), o nada. */
+async function elsewhereOf(s: GroupsSession, id: string) {
+  const row = await getNumberRow(s.ws, id);
+  if (!row) return {};
+  const here = canManageNumber(s.manager, row) && fullNumberControl(s.manager, row);
+  const elsewhere = await lineElsewhere(row as NumberRow, s.user.actingUser ?? s.user, here).catch(() => null);
+  return elsewhere ? { elsewhere } : {};
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,13 +40,14 @@ export async function GET(_req: Request, ctx: Ctx) {
     const imp = await getImportStatus(s.ws, id);
     // Mientras la pantalla mira el progreso, la importación avanza sin esperar al cron (claim por fila: no se pisa).
     if (imp && (imp.status === 'queued' || imp.status === 'running')) await kickImport(id);
-    return NextResponse.json({ ...state, import: imp });
+    // Recién vinculada y el mismo número ya estaba conectado en otra línea: el diálogo ofrece quedarse con una.
+    return NextResponse.json({ ...state, import: imp, ...(state.status === 'connected' ? await elsewhereOf(s, id) : {}) });
   } catch (err) {
     return handleGroupsError(err);
   }
 }
 
-/** { action: 'connect' | 'disconnect' | 'sync' | 'import' | 'pair' }. 'pair' con `phone`: el código para vincular desde el teléfono en vez del QR (después de 'connect'). Conectar registra el webhook en el proveedor. Con 'import', `perChat` son los últimos mensajes por chat (10 a 500); sin él o con 0 trae todo el historial que guardó el servidor de WhatsApp, en segundo plano. */
+/** { action: 'connect' | 'disconnect' | 'sync' | 'import' | 'pair' | 'move_here' }. 'move_here' trae acá la conexión viva del mismo número que está en otra línea; 'connect' en una línea caída cuyo número está vivo en otra devuelve `elsewhere` sin abrir sesión, salvo con `force: true` (lib/groups-line-twins.ts). 'pair' con `phone`: el código para vincular desde el teléfono en vez del QR (después de 'connect'). Conectar registra el webhook en el proveedor. Con 'import', `perChat` son los últimos mensajes por chat (10 a 500); sin él o con 0 trae todo el historial que guardó el servidor de WhatsApp, en segundo plano. */
 export async function POST(req: Request, ctx: Ctx) {
   const s = await groupsSession({ write: true });
   if (s instanceof NextResponse) return s;
@@ -42,7 +55,7 @@ export async function POST(req: Request, ctx: Ctx) {
   // Conectar, reconectar, traer grupos, importar o desconectar: admins, o el dueño de la línea con permiso para conectar números.
   const guard = await numberGuard(s, id);
   if (guard instanceof NextResponse) return guard;
-  const body = (await req.json().catch(() => ({}))) as { action?: string; phone?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; phone?: unknown; force?: boolean };
   // Un admin de Lines en una línea ajena: solo traer grupos (queda en el registro). Desconectarla le cierra la
   // sesión al dueño, que es el único que la vuelve a vincular; eso, vincular de nuevo o importar historial lo hace
   // el dueño o un admin del workspace.
@@ -63,7 +76,18 @@ export async function POST(req: Request, ctx: Ctx) {
       if (!st) return groupsError(400, 'import_unsupported');
       return NextResponse.json({ import: st });
     }
-    return NextResponse.json(await connectNumber(s.ws, id, new URL(req.url).origin));
+    // Traer acá la conexión viva del número que está en otra línea (lib/groups-line-twins.ts).
+    if (body.action === 'move_here') {
+      return NextResponse.json(await moveLineHere(s.ws, id, s.user.actingUser ?? s.user, { hereControl: true, origin: new URL(req.url).origin }));
+    }
+    // Caída y con el número conectado en otra línea: un QR nuevo dejaría dos conexiones. Primero se elige
+    // (mover acá, borrar esta copia o, con `force`, vincular igual).
+    if (guard.status !== 'connected' && body.force !== true) {
+      const other = await elsewhereOf(s, id);
+      if (other.elsewhere) return NextResponse.json({ status: guard.status, ...other });
+    }
+    const state = await connectNumber(s.ws, id, new URL(req.url).origin);
+    return NextResponse.json({ ...state, ...(state.status === 'connected' ? await elsewhereOf(s, id) : {}) });
   } catch (err) {
     return handleGroupsError(err);
   }

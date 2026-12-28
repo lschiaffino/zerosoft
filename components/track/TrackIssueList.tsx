@@ -1377,7 +1377,7 @@ export default function TrackIssueList({
       </div>
       {override ?? (
         <>
-          <div className="track-view" data-track-sort={prefs.sort} data-testid={`${testId}-view`}>
+          <div className="track-view" data-track-sort={prefs.sort} aria-busy={pages.pending || undefined} data-testid={`${testId}-view`}>
             {body()}
           </div>
           {pages.state === 'ok' && pages.hasMore && (

@@ -164,6 +164,20 @@
 .cw-note-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .cw-notes-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .cw-notes-bar .ui-help { flex: 1 1 220px; min-width: 0; margin: 0; }
+/* Rango de una nota: el canal de números de las líneas de una nota guardada va en el gris de lo elegido, y las que se
+   están eligiendo, más marcadas (sin filetes de color). El + de las otras líneas del rango no se fuerza a la vista
+   (quedarían pegados). Los botones para sumar líneas van arriba del texto. */
+.cw-dl.in-range > td:not(.cw-code), .cw-dl.has-note > td:not(.cw-code) { background: var(--ui-selected, var(--bg-soft)); }
+.cw-dl.is-sel > td:not(.cw-code) { background: var(--ui-selected-hover, var(--bg-soft)); color: var(--ink); }
+.cw-dl.is-sel .cw-code { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.cw-note-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.cw-note-range .cw-note-lines { flex: 1 1 auto; }
+@media (max-width: 600px) { .cw-note-range .cw-note-lines { flex-basis: 100%; } }
+.cw-note-lines { margin: 0; font-family: var(--font-data); font-size: 0.75rem; color: var(--muted); }
+@media (hover: none), (pointer: coarse) {
+  .cw-note-range .btn, .cw-note-actions .btn { min-height: 40px; }
+  .cw-note-shift { display: none; }
+}
 .cw-dl.is-hunk td { color: var(--muted); background: color-mix(in srgb, var(--ink) 5%, transparent); padding: 2px 8px; white-space: pre; }
 
 /* Ajustes */
