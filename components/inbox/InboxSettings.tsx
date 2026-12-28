@@ -21,6 +21,7 @@ import { useRefetchOnReturn } from '@/lib/use-refetch-on-return';
 import AutoRepliesPanel from '@/components/groups/AutoRepliesPanel';
 import ChatLinkPanel from '@/components/groups/ChatLinkPanel';
 import PairByPhone from '@/components/groups/wa/PairByPhone';
+import CatalogPanel from '@/components/groups/wa/CatalogPanel';
 import SavedMediaField, { SavedMediaTag, appendSavedMedia, type SavedMediaValue } from '@/components/ui/SavedMediaField';
 
 interface ConnectState {
@@ -803,6 +804,10 @@ export default function InboxSettings({
       <DisplaySection variant="inbox" />
       <FoldersSection folders={state.folders} onChange={() => void reload()} />
       <SnippetsSection snippets={state.snippets} onChange={() => void reload()} />
+      {/* Catálogo de productos, como el de WhatsApp Business (se manda desde Adjuntar › Catálogo). */}
+      <div className="ib-section" id="catalog" data-setting="inbox-catalog">
+        <CatalogPanel api="/api/inbox/catalog" />
+      </div>
       {/* Bienvenida y ausencia de cada número de WhatsApp, como en WhatsApp Business (y en Lines, por línea). */}
       <AutoRepliesPanel inbox />
       {/* Link y QR para chatear con cada número de WhatsApp, como el link corto de WhatsApp Business. */}

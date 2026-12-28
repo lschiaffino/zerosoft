@@ -55,7 +55,7 @@
     },
     "chat-ui": {
       "names": ["wa", "chat-style", "chat-gestures", "ai-compose"],
-      "paths": ["components/groups/wa/**", "styles/groups-wa.css", "components/ai/**", "lib/kbd-nav.ts", "components/app/CalmFocus.tsx", "styles/calm-focus.css"],
+      "paths": ["components/groups/wa/**", "styles/groups-wa.css", "lib/wa-catalog*.ts", "styles/wa-catalog.css", "components/ai/**", "lib/kbd-nav.ts", "components/app/CalmFocus.tsx", "styles/calm-focus.css"],
       "specs": ["wa-*", "ai-compose", "chat-gestures", "chat-row-menu", "display-settings", "emoji-suggest", "instant-media-send", "mobile-keyboard", "mobile-keyboard-touch", "mobile-clutter", "calm-focus", "chat-keep-archived", "incoming-unarchives", "offline-lines-inbox", "mobile-gestures", "mobile-no-side-scroll", "snooze-archives"],
       "with": ["inbox", "lines"]
     },
@@ -71,7 +71,7 @@
     "forms": { "names": ["forms"], "paths": ["app/[locale]/f/**"], "specs": ["forms", "forms-*"] },
     "sign": { "names": ["sign", "esign"], "specs": ["sign", "sign-images", "sign-bulk-roles", "sign-outbound", "sign-gate", "sign-abuse-report"] },
     "time": { "names": ["time"], "specs": ["time", "time-week", "time-assign", "time-approvals"] },
-    "chat": { "names": ["chat"], "specs": ["chat", "chat-gauntlet", "chat-parity", "chat-parity-*", "chat-restricted-inbox"] },
+    "chat": { "names": ["chat"], "specs": ["chat", "chat-gauntlet", "chat-parity", "chat-parity-*", "chat-restricted-inbox", "chat-canned-spacing"] },
     "talk": { "names": ["talk"], "specs": ["talk", "talk-*"] },
     "link": { "names": ["link", "links"], "paths": ["app/[locale]/bio/**", "app/[locale]/gate/**"], "specs": ["link-*"] },
     "flow": { "names": ["flow"], "specs": ["flow-*", "crew-flow"] },
@@ -90,7 +90,7 @@
     "calls": { "names": ["calls"], "paths": ["app/[locale]/call/**"], "specs": ["calls", "calls-followup", "calls-trackers"] },
     "hr": { "names": ["hiring", "people"], "paths": ["lib/hr-*", "styles/careers.css", "app/careers/**"], "specs": ["hiring", "hiring-*", "hr-*", "people", "people-*"] },
     "fleet": { "names": ["fleet"], "specs": ["fleet"] },
-    "crew": { "names": ["crew"], "specs": ["crew", "crew-flow", "crew-ide", "track-crew"] },
+    "crew": { "names": ["crew"], "specs": ["crew", "crew-*", "track-crew"] },
     "relay": { "names": ["relay"], "specs": ["relay"] },
     "mcp": { "names": ["mcp"], "paths": ["scripts/mcp-catalog.mjs"], "specs": ["mcp"] },
     "status": { "names": ["status"], "specs": ["status-page"] },

@@ -46,6 +46,9 @@
 }
 
 .panel-more { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; }
+/* "Recientes" y "Ver todos" en la misma línea: el margen del título iba dentro del flex y lo subía 10px. */
+.lk-recent-head { margin-bottom: 20px; }
+.panel-head.lk-recent-head .section-label { margin-bottom: 0; }
 .panel-more:hover { color: var(--ink); }
 
 .stat-cards {
@@ -106,6 +109,8 @@
 .recent-url { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recent-clicks { font-size: 12px; text-align: right; }
 .empty-inline { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+/* app-shared.css centra el texto (regla que vino de Cal): acá los ceros, el texto y el botón van a la izquierda juntos. */
+.panel .empty-inline { text-align: left; padding: 0; }
 
 .filter-bar { display: flex; flex-direction: column; gap: 14px; }
 .filter-search .input { max-width: 420px; }
@@ -272,8 +277,10 @@
   .stat-cards { grid-template-columns: 1fr; }
   .breakdown-grid { grid-template-columns: 1fr; }
   .edit-grid { grid-template-columns: 1fr; }
-  .recent-row { grid-template-columns: 1fr 60px; }
-  .recent-url { display: none; }
+  /* Con la clase de Link: app-shared.css redefine .recent-row en 3 columnas después de este archivo, y los clics
+     quedaban en la columna del medio. */
+  .lk-recent-list .recent-row { grid-template-columns: 1fr 60px; }
+  .lk-recent-list .recent-url { display: none; }
   .toplinks-row { grid-template-columns: 90px 1fr 48px; }
 }
 

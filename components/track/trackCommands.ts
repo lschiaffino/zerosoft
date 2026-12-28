@@ -799,11 +799,33 @@ export function buildIssueActions(
     });
   }
 
+  const copy = (text: string, what: string) => {
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    pushNotice(t('copied', { what }));
+  };
+  // Varios seleccionados: ⌘. copia sus IDs (para un standup o un PR) y ⌘⇧, un link por línea, en el orden de la lista.
+  if (targets.length > 1) {
+    const count = targets.length;
+    actions.push(
+      {
+        id: 'copy-id',
+        label: t('copyIds', { count }),
+        meta: '⌘.',
+        keywords: 'copy copiar id identifier ids',
+        icon: { kind: 'glyph', name: 'copy' },
+        run: () => copy(targets.map((i) => i.identifier).join(', '), t('idsCount', { count })),
+      },
+      {
+        id: 'copy-link',
+        label: t('copyLinks', { count }),
+        meta: '⌘⇧,',
+        keywords: 'copy copiar link url links',
+        icon: { kind: 'glyph', name: 'link' },
+        run: () => copy(targets.map((i) => new URL(issueHref(i), window.location.origin).toString()).join('\n'), t('linksCount', { count })),
+      },
+    );
+  }
   if (one) {
-    const copy = (text: string, what: string) => {
-      void navigator.clipboard?.writeText(text).catch(() => undefined);
-      pushNotice(t('copied', { what }));
-    };
     actions.push(
       {
         id: 'copy-id',

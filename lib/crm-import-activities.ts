@@ -25,6 +25,7 @@ import type { ActivityType } from './crm-constants';
 import type { TaskStatus } from './tasks-shared';
 import {
   cleanDomain,
+  detectDateOrder,
   emptyResult,
   extractEmails,
   findByRecordId,
@@ -37,6 +38,7 @@ import {
   recordImport,
   resolveOwner,
   workspacePeople,
+  type DateOrder,
   type ImportMode,
   type ImportOpts,
   type ImportResult,
@@ -191,16 +193,16 @@ function dbStamp(d: Date): string {
  * Fecha y hora → 'YYYY-MM-DD HH:MM:SS' en UTC. Acepta ISO (con zona o sin ella, que se toma como UTC),
  * "YYYY-MM-DD HH:MM", MM/DD/YYYY o DD/MM/YYYY con hora opcional (y AM/PM), y milisegundos desde 1970 (como
  * algunos exports de HubSpot). Sin hora: el mediodía UTC, para que el día no cambie en ninguna zona. Null si
- * no es una fecha.
+ * no es una fecha. `order`: cómo leer una fecha ambigua (el de la columna, detectDateOrder).
  */
-export function parseImportDateTime(raw: string | undefined): string | null {
+export function parseImportDateTime(raw: string | undefined, order: DateOrder = 'mdy'): string | null {
   const v = (raw ?? '').trim();
   if (!v) return null;
   if (/^\d{12,13}$/.test(v)) {
     const d = new Date(Number(v));
     return Number.isNaN(d.getTime()) ? null : dbStamp(d);
   }
-  const ymd = parseImportDate(v);
+  const ymd = parseImportDate(v, order);
   if (!ymd) return null;
   const time = /(?:[T\s])(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(am|pm|a\.m\.|p\.m\.)?\s*(z|[+-]\d{2}:?\d{2})?$/i.exec(v);
   if (!time) return `${ymd} 12:00:00`;
@@ -364,6 +366,8 @@ export async function importActivities(
   const scope = opts.linkScope;
   const actScope = activityScopeSql('a', scope);
   const nowStamp = dbStamp(new Date());
+  // Día/mes de la columna de fecha con todo el archivo: un 25/03 hace que 05/03 sea 5 de marzo.
+  const dateOrder = detectDateOrder(rows.map((r) => r.activityDate));
 
   for (const [i, raw] of rows.entries()) {
     const rowNo = i + 1;
@@ -401,7 +405,7 @@ export async function importActivities(
 
     let at: string | null = null;
     if (raw.activityDate?.trim()) {
-      at = parseImportDateTime(raw.activityDate);
+      at = parseImportDateTime(raw.activityDate, dateOrder);
       if (!at) result.errors.push(`Row ${rowNo}: date "${raw.activityDate.slice(0, 40)}" not recognised, used today`);
     }
     // Lo que ya pasó (nota, llamada, email) no queda en el futuro: las fechas de actividad de cada registro

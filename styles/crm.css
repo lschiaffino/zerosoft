@@ -2076,7 +2076,7 @@ tr:hover .cell-quick { opacity: 0.8; }
   flex-wrap: wrap;
 }
 
-.filter-builder-prop { min-width: 170px; }
+.filter-builder-prop { min-width: 170px; max-width: 100%; }
 .filter-builder-op { min-width: 130px; }
 .filter-builder-value { flex: 1; min-width: 150px; }
 

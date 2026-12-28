@@ -39,6 +39,8 @@ export interface LinesSlashContext {
   /** Compartir disponibilidad (components/groups/wa/AvailabilityDialog.tsx). */
   openAvailability: () => void;
   openContact: () => void;
+  /** Catálogo de productos (components/groups/wa/CatalogPicker.tsx); sin él, no hay comando. */
+  openCatalog?: () => void;
   openEmoji: () => void;
   toggleMute: () => void;
   toggleUnread: () => void;
@@ -146,6 +148,7 @@ export function useLinesSlashCommands(ctx: LinesSlashContext): SlashCommand[] {
     add('poll', ctx.openPoll, icon(<PollIcon size={18} />));
     add('availability', ctx.openAvailability, { aliases: ['free', 'times', 'slots'], ...icon(<CalendarCheck size={18} />) });
     if (ctx.caps.contacts) add('contact', ctx.openContact, icon(<Person size={18} />));
+    if (ctx.openCatalog) add('catalog', ctx.openCatalog, { aliases: ['products', 'product'], ...icon(<DocIcon size={18} />) });
   }
   add('emoji', ctx.openEmoji, icon(<Smiley size={18} />));
 

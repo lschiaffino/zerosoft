@@ -7,7 +7,8 @@ import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
-import { getObjectBySlug, listRecords, objectEntity } from '@/lib/crm-objects';
+import { getObjectBySlug, listObjects, listRecords, objectEntity } from '@/lib/crm-objects';
+import { objectAssocKey, type AssocFilterKind } from '@/lib/crm-filter-model';
 import { parseCustom, parseFilterRules } from '@/lib/crm';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { fieldOptions } from '@/lib/crm-custom-fields';
@@ -33,6 +34,8 @@ export const dynamic = 'force-dynamic';
 const PAGE_SIZE = 25;
 const SORTS = ['newest', 'oldest', 'name', 'name_desc'] as const;
 type Sort = (typeof SORTS)[number];
+/** Objetos de fábrica por cuyos registros asociados se filtra un registro. */
+const ASSOC_KINDS: readonly AssocFilterKind[] = ['contact', 'company', 'deal', 'lead', 'ticket'];
 /** Columnas de propiedades que se muestran en la tabla (el resto, en la ficha). */
 const MAX_COLUMNS = 4;
 
@@ -99,6 +102,23 @@ export default async function ObjectRecordsPage(props: {
     { key: 'owner', label: t('objects.owner'), type: 'select', options: owners },
     { key: 'created', label: t('objects.created'), type: 'date' },
     ...customBuilderFields(defs, { yes: t('common.yes'), no: t('common.no') }, owners),
+    // Por sus asociados, como en HubSpot: nombre, owner y cantidad de contactos, empresas, deals, leads y tickets,
+    // y nombre y cantidad de los registros de cada objeto propio (lib/crm.ts recordAssocFilterFields).
+    ...ASSOC_KINDS.flatMap((kind): FilterBuilderField[] => {
+      const prefix = t(`filters.assoc.${kind}`);
+      return [
+        { key: `assoc.${kind}.name`, label: `${prefix}: ${t('filters.field.name')}`, type: 'text' },
+        { key: `assoc.${kind}.owner`, label: `${prefix}: ${t('filters.field.owner')}`, type: 'select', options: owners },
+        { key: `assoc.${kind}.count`, label: t(`filters.assocCount.${kind}`), type: 'number' },
+      ];
+    }),
+    ...(await listObjects(user.id)).flatMap((o): FilterBuilderField[] => {
+      const values = { name: o.singular, plural: o.plural };
+      return [
+        { key: objectAssocKey(o.id, 'name'), label: `${t('filters.assocObject', values)}: ${o.primary_label || t('filters.field.name')}`, type: 'text' },
+        { key: objectAssocKey(o.id, 'count'), label: t('filters.assocCountObject', values), type: 'number' },
+      ];
+    }),
   ];
   const createFields = defs
     .filter((d) => d.access === 'edit')

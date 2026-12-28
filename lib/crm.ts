@@ -2288,6 +2288,64 @@ function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, Adv
   return out;
 }
 
+/**
+ * Cómo se llega de un registro de objeto propio (alias `r`, el del listado
+ * del objeto) a sus contactos, empresas, deals, leads y tickets asociados
+ * (crm_object_links del lado del registro).
+ */
+const RECORD_ASSOC_TABLES: Record<AssocFilterKind, { table: string; alias: string }> = {
+  contact: { table: 'crm_contacts', alias: 'c' },
+  company: { table: 'crm_companies', alias: 'co' },
+  deal: { table: 'crm_deals', alias: 'd' },
+  lead: { table: 'crm_leads', alias: 'l' },
+  ticket: { table: 'crm_tickets', alias: 'tk' },
+};
+
+function recordAssocHead(kind: AssocFilterKind): { alias: string; head: string } {
+  const { table, alias } = RECORD_ASSOC_TABLES[kind];
+  return {
+    alias,
+    head: `EXISTS (SELECT 1 FROM crm_object_links xol JOIN ${table} ${alias} ON ${alias}.id = xol.entity_id
+        WHERE xol.record_id = r.id AND xol.user_id = r.user_id AND xol.entity = '${kind}' AND ${alias}.user_id = r.user_id`,
+  };
+}
+
+/**
+ * Otros registros de objetos propios asociados al registro (`assoc.obj:<id>.*`,
+ * con OBJECT_ASSOC_ID en lugar del id del objeto): el par se guarda una vez,
+ * desde cualquiera de las dos puntas.
+ */
+const RECORD_OBJECT_ASSOC_HEAD = `EXISTS (SELECT 1 FROM crm_object_records orc WHERE orc.user_id = r.user_id AND orc.object_id = '${OBJECT_ASSOC_ID}'
+        AND orc.id != r.id AND orc.id IN (
+          SELECT xol.entity_id FROM crm_object_links xol WHERE xol.user_id = r.user_id AND xol.record_id = r.id AND xol.entity = 'record'
+          UNION SELECT xol.record_id FROM crm_object_links xol WHERE xol.user_id = r.user_id AND xol.entity = 'record' AND xol.entity_id = r.id)`;
+
+const RECORD_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = (() => {
+  const out: Record<string, AdvancedFieldDef> = {};
+  for (const kind of Object.keys(RECORD_ASSOC_TABLES) as AssocFilterKind[]) {
+    const link = recordAssocHead(kind);
+    for (const key of ASSOC_FILTER_KEYS[kind]) {
+      const base = ASSOC_BASE_FIELDS[kind][key];
+      if (base) out[`assoc.${kind}.${key}`] = { ...base, exists: link.head, existsAlias: link.alias };
+    }
+    const countHead = link.head.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
+    out[`assoc.${kind}.count`] = { expr: `${countHead})`, type: 'number', countHead, countAlias: link.alias };
+  }
+  for (const [key, base] of Object.entries(OBJECT_ASSOC_FIELDS)) out[`assoc.obj:*.${key}`] = { ...base, exists: RECORD_OBJECT_ASSOC_HEAD, existsAlias: 'orc' };
+  const objCountHead = RECORD_OBJECT_ASSOC_HEAD.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
+  out['assoc.obj:*.count'] = { expr: `${objCountHead})`, type: 'number', countHead: objCountHead, countAlias: 'orc' };
+  return out;
+})();
+
+/**
+ * Las propiedades de los asociados de un registro de objeto propio para su
+ * listado (lib/crm-objects.ts), con el alcance de quien mira: solo cuentan los
+ * asociados que ve.
+ */
+export function recordAssocFilterFields(scope: OwnerScope | undefined): Record<string, AdvancedFieldDef> {
+  return scopedAssocFilterFields(RECORD_ASSOC_FIELDS, scope);
+}
+
 /** Propiedades de fábrica que admite el filtro avanzado de cada objeto (las propias van como `custom:<name>`). */
 export const CRM_FILTER_FIELDS = {
   contacts: { alias: 'c', fields: { ...CONTACT_ADV_FIELDS, ...assocFilterFields('contacts') } },
