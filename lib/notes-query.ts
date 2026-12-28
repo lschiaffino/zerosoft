@@ -155,6 +155,22 @@ export function parseNoteQuery(q: string, now = new Date()): NoteQuery {
   return out;
 }
 
+/**
+ * Patrón GLOB que matchea `text` sin distinguir mayúsculas en cualquier letra
+ * ("á" → "[áÁ]"). lower() y LIKE de SQLite solo pliegan ASCII: con ellos
+ * intitle:índice no encontraba "Índice". Los comodines de GLOB quedan literales.
+ */
+export function caseInsensitiveGlob(text: string): string {
+  let out = '';
+  for (const ch of text) {
+    const lower = ch.toLowerCase();
+    const upper = ch.toUpperCase();
+    if ([...lower].length === 1 && [...upper].length === 1 && lower !== upper) out += `[${[...new Set([lower, upper, ch])].join('')}]`;
+    else out += ch === '*' || ch === '?' || ch === '[' ? `[${ch}]` : ch;
+  }
+  return out;
+}
+
 /** ¿La búsqueda tiene algo para filtrar? (una query de solo símbolos no). */
 export function isEmptyNoteQuery(q: NoteQuery): boolean {
   return (

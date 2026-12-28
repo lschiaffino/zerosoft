@@ -98,6 +98,7 @@ import {
 import { blocksPageLinkIds, pageLinkHref, pageLinkHtml, subpageBlockTarget, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
 import { DOCS_PAGE_DRAG_TYPE, isPageDrag, parsePageDrag } from '@/lib/docs-drag';
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
+import { tableBlockToDatabase } from '@/lib/docs-table-to-database';
 import {
   blockIndent,
   collapsedAncestors,
@@ -1412,6 +1413,27 @@ export default function DocsEditor({
   /** Teclas del modo sugerir (se define más abajo, junto al cambio de bloque). */
   const suggestKeyDownRef = useRef<(index: number, e: React.KeyboardEvent<HTMLElement>) => boolean>(() => false);
 
+  /**
+   * Click en el espacio debajo del último bloque (como en Notion): el foco va a la línea vacía que ya
+   * está al final de la página o a una nueva. Así se sigue escribiendo después de un toggle, una
+   * imagen, una tabla o un divisor.
+   */
+  const focusLineAtEnd = useCallback(() => {
+    // Fuera del updater de setBlocks: el id nuevo tiene que ser el mismo que espera el foco.
+    const prev = blocksNow.current;
+    const last = prev[prev.length - 1];
+    if (last && last.type === 'paragraph' && blockIndent(last) === 0 && !htmlToFlatText(last.content ?? '').trim()) {
+      pendingFocusId.current = last.id;
+    } else {
+      const para: DocsBlock = { id: newId(), type: 'paragraph', content: '' };
+      const next = [...prev, para];
+      pendingFocusId.current = para.id;
+      setBlocks(next);
+      triggerSaveRef.current(next);
+    }
+    setFocusTick((v) => v + 1);
+  }, [setBlocks]);
+
   /** Línea para seguir escribiendo debajo del último bloque subido: la vacía que ya estaba ahí o una nueva, con el foco adentro. */
   const focusBelowUpload = useCallback(
     (last: string) => {
@@ -2099,6 +2121,10 @@ export default function DocsEditor({
       setBlocks((prev) => {
         const next = prev.map((b, i) => {
           if (i !== index) return b;
+          // Tabla → base: las celdas pasan a filas y propiedades (no una base vacía que pisa la tabla).
+          if (b.type === 'table' && type === 'database' && !extra.linked) {
+            return tableBlockToDatabase(b, { name: t('database.defaults.name'), column: (n) => t('database.defaults.column', { n }) });
+          }
           const converted: DocsBlock = {
             ...b,
             type,
@@ -5274,6 +5300,20 @@ export default function DocsEditor({
             ),
         )}
       </div>
+
+      {mode === 'edit' && !embedded && (
+        // Espacio para seguir escribiendo debajo del último bloque; con teclado ya está Enter.
+        <div
+          className="docs-blocks-tail"
+          aria-hidden
+          data-testid="docs-blocks-tail"
+          onMouseDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            focusLineAtEnd();
+          }}
+        />
+      )}
 
       {looseSubpages.length > 0 && (
         <nav className="docs-subpages docs-subpages-inline" aria-label={t('share.subpages')} data-testid="docs-subpages">

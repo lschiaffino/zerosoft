@@ -218,7 +218,7 @@ const parity: ProductParity = {
       id: 'cmdk-issue-search',
       area: 'views',
       label: { en: 'Find issues from Cmd+K', es: 'Encontrar issues desde Cmd+K', pt: 'Encontrar issues pelo Cmd+K' },
-      detail: { en: 'By title or identifier, from any app', es: 'Por título o identificador, desde cualquier app', pt: 'Por título ou identificador, de qualquer app' },
+      detail: { en: 'By title or identifier, from any app; an exact ID and then an exact title come first, as in Linear', es: 'Por título o identificador, desde cualquier app; primero el ID exacto y después el título exacto, como en Linear', pt: 'Por título ou identificador, de qualquer app; primeiro o ID exato e depois o título exato, como no Linear' },
       status: 'have',
       competitorHas: true,
     },

@@ -6,6 +6,7 @@ import { isMarkdownPath, type RepoFile } from '@/lib/crew/files';
 import { renderTrackMarkdown } from '@/lib/track-markdown';
 import type { WorkspaceDto } from '@/lib/crew/types';
 import { api, useErrorText } from './ui';
+import PdfView from './PdfView';
 
 /** Cuántos archivos se muestran a la vez (el filtro achica la lista). */
 const SHOWN = 500;
@@ -28,7 +29,7 @@ const kept = new Map<string, FilesState>();
 /**
  * La pestaña Archivos de un workspace: los archivos del repo en la VM con un filtro, y el elegido a la derecha. Los de
  * texto se editan y se guardan (Cmd/Ctrl+S) sin pisar lo que el agente haya cambiado mientras tanto; los Markdown
- * tienen Vista previa (el mismo render seguro de Track) y las imágenes se ven. Todo se lee de la VM al abrirlo; nada va
+ * tienen Vista previa (el mismo render seguro de Track), las imágenes se ven y los PDFs se dibujan con pdf.js. Todo se lee de la VM al abrirlo; nada va
  * a la base. En el teléfono se ve la lista o el archivo, con un botón para volver.
  */
 export default function FilesTab({ ws, visible }: { ws: WorkspaceDto; visible: boolean }) {
@@ -214,6 +215,17 @@ export default function FilesTab({ ws, visible }: { ws: WorkspaceDto; visible: b
                 <img src={open.dataUrl} alt={open.path} data-testid="crew-files-image" />
                 <p className="ui-help">{size(open.size)}</p>
               </div>
+            )}
+            {open.kind === 'pdf' && open.dataUrl && (
+              <>
+                <div className="cw-files-bar">
+                  <span className="ui-help">{size(open.size)}</span>
+                  <a className="btn" href={open.dataUrl} download={open.path.split('/').pop()} data-testid="crew-files-download">
+                    {t('download')}
+                  </a>
+                </div>
+                <PdfView key={open.sha} dataUrl={open.dataUrl} label={open.path} />
+              </>
             )}
             {open.kind === 'binary' && <p className="cw-review-empty">{t('binary')}</p>}
             {open.kind === 'too_large' && <p className="cw-review-empty">{t('tooLarge', { size: size(open.size) })}</p>}

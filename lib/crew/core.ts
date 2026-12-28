@@ -597,7 +597,9 @@ export async function settleTask(id: string): Promise<boolean> {
             : '';
   // Un PR con archivos de menos sería peor que ninguno: si algo no entró, la tarea falla (el diff se puede mirar igual).
   const final: CrewStatus = error ? 'failed' : 'done';
-  if (result && (result.patch || files.length)) {
+  // Lo que juntó la ronda reemplaza lo guardado aunque venga vacío (el agente deshizo todo): si no, el diff, el
+  // seguimiento siguiente y el PR volverían a traer lo deshecho. Sin result.json no se sabe qué quedó y no se toca.
+  if (result?.collected) {
     await db()
       .prepare(
         `INSERT INTO crew_task_results (task_id, workspace_id, patch, patch_truncated, files, created_at) VALUES (?, ?, ?, ?, ?, ?)
@@ -605,8 +607,9 @@ export async function settleTask(id: string): Promise<boolean> {
       )
       .run(row.id, row.workspace_id, result.patch, result.truncated ? 1 : 0, JSON.stringify(files), ts);
   }
-  // Sin resultado (la VM se fue), quedan los números de la ronda anterior: sus cambios siguen guardados.
-  const keep = !result && round > 0;
+  // Sin resultado (la VM se fue o no llegó a juntar los cambios), quedan los números de la ronda anterior: sus cambios
+  // siguen guardados.
+  const keep = !result?.collected && round > 0;
   const closed = await db()
     .prepare(
       `UPDATE crew_tasks SET status = ?, error = ?, exit_code = ?, files_changed = ?, additions = ?, deletions = ?, log_tail = ?, finished_at = ?,

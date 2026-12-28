@@ -168,7 +168,9 @@ export async function auditView(page: Page, opts: { tap?: boolean } = {}): Promi
           continue;
         }
         if (r.height >= 39.5 && r.width >= 39.5) continue;
-        // La pestaña flotante de feedback se corre al hacer scroll: no cuenta como vecina del contenido.
+        // La pestaña flotante de feedback se corre al hacer scroll: no cuenta como vecina del contenido,
+        // ni el contenido como vecino suyo (vive en el margen de 16px; con el puntero grueso mide 40×40).
+        if (x.el.closest('.fl-root')) continue;
         // La banda fija de arriba tampoco: el contenido pasa por debajo al scrollear y quedar pegado
         // a ella depende de dónde quedó el scroll, no del diseño.
         const inBand = !!x.el.closest('.app-band');
