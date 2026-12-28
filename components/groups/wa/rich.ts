@@ -2,9 +2,9 @@
  * Formato de WhatsApp (*negrita*, _cursiva_, ~tachado~, ```mono``` y `código`)
  * a nodos puros (para RichText y los tests). Nunca HTML.
  *
- * Reglas como en WhatsApp: el marcador abre al principio o después de un
- * espacio o signo, y cierra antes de un espacio, signo o el final; el texto de
- * adentro no puede empezar ni terminar con espacio.
+ * Reglas como en WhatsApp: el marcador abre al principio o después de algo que
+ * no es letra ni número (espacio, signo, emoji), y cierra antes de algo así o
+ * del final; el texto de adentro no puede empezar ni terminar con espacio.
  */
 export type Kind = 'b' | 'i' | 's' | 'code';
 const MARKS: Array<{ ch: string; kind: Kind }> = [
@@ -55,7 +55,8 @@ export function parseWa(text: string, depth = 0): WaNode[] {
   const inUrl = (i: number) => urls.some(([s, e]) => i > s && i < e);
   for (const { ch, kind } of MARKS) {
     const c = escapeRe(ch);
-    const re = new RegExp(`(^|[\\s([{"'¿¡.,;:!?\\-])${c}([^\\s${c}](?:[^${c}\\n]*?[^\\s${c}])?)${c}(?=$|[\\s)\\]}"'.,;:!?\\-])`, 'g');
+    // Pegado a algo que no es letra ni número: un espacio, un signo, un emoji o lo que pone el teléfono solo (“ ” … —).
+    const re = new RegExp(`(^|[^\\p{L}\\p{N}${c}])${c}([^\\s${c}](?:[^${c}\\n]*?[^\\s${c}])?)${c}(?=$|[^\\p{L}\\p{N}${c}])`, 'gu');
     for (let m = re.exec(text); m; m = re.exec(text)) {
       const start = m.index + m[1].length;
       const close = start + m[2].length + 1;
