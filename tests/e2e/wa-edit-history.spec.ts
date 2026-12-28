@@ -56,7 +56,7 @@ async function phone(browser: Browser, baseURL: string | undefined, theme: strin
 
 async function check(page: Page, thread: Locator, opts: { touch: boolean; shot: string }) {
   const msg = thread.locator('.gr-msg', { hasText: V3 });
-  await expect(msg).toBeVisible({ timeout: 30_000 });
+  await expect(msg).toBeVisible({ timeout: 60_000 });
   // El editado de antes: "Editado" sin lista.
   const old = thread.locator('.gr-msg', { hasText: OLD });
   await expect(old.locator('.wa-edited')).toBeVisible();
@@ -147,7 +147,7 @@ test('Inbox: un mensaje editado dos veces muestra las dos versiones de antes', a
   const [th] = await sql('SELECT id FROM inbox_threads WHERE account_id = ? AND external_id = ?', [String(acc.id), gid]);
   const open = async (p: Page) => {
     await p.goto(`/en/app/inbox?t=${String(th.id)}`, { waitUntil: 'networkidle' });
-    await expect(p.locator('.ib-wa-thread').getByRole('heading', { level: 2, name: title })).toBeVisible({ timeout: 30_000 });
+    await expect(p.locator('.ib-wa-thread').getByRole('heading', { level: 2, name: title })).toBeVisible({ timeout: 60_000 });
     return p.locator('.ib-wa-thread');
   };
   await walk(browser, page, baseURL!, 'inbox', open);

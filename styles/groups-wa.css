@@ -2195,6 +2195,8 @@ button.wa-rx-row:disabled { cursor: progress; opacity: 0.6; }
 .wa-edits-item .wa-edits-text { color: var(--wa-text-2); }
 .wa-edits-when { align-self: flex-end; font-size: var(--wa-fs-small); color: var(--wa-text-2); font-variant-numeric: tabular-nums; }
 .wa-edits-pop.is-sheet :is(.wa-edits-now, .wa-edits-item, .wa-edits-prev .wa-edits-label) { padding-inline: 20px; }
+/* En la hoja, el título queda en la fila del botón de cerrar (la regla de la hoja le daba margen propio). */
+.wa-edits-pop.is-sheet .wa-info-head .wa-rx-title { margin: 0; }
 
 /* La lista de mensajes recibe el foco (tabIndex -1) para que el teclado la mueva: sin recuadro al tocar
    una tecla después de hacer clic en ella (Chrome activa :focus-visible y quedaba un borde verde alrededor
