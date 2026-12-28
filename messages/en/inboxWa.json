@@ -273,6 +273,13 @@
       "nameHelp": "Left empty, it uses your first name."
     },
     "groupAvatars": "Show photos next to messages in groups",
+    "keyboard": {
+      "label": "Keyboard",
+      "enterSends": "Enter sends the message",
+      "enterSendsHelp": "When it is off, Enter adds a new line and you send with the button or ⌘/Ctrl+Enter.",
+      "spellCheck": "Check spelling while you type",
+      "emojiReplace": "Replace text with emoji as you type, like :) with 🙂"
+    },
     "sample": {
       "author": "Ana",
       "in": "Did you see the new pricing page? We put it up today with the yearly plans.",

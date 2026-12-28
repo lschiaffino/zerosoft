@@ -178,7 +178,7 @@ function CHAT_STYLE_KW(): SettingDef['kw'] {
   return { en: 'whatsapp look, bubbles, chat theme', es: 'estilo whatsapp, burbujas, tema del chat', pt: 'estilo whatsapp, balões, tema do chat' };
 }
 function CHAT_DISPLAY_KW(): SettingDef['kw'] {
-  return { en: 'text size, font size, density, wallpaper, link previews, undo send, signature, sign messages, agent name', es: 'tamaño de letra, densidad, fondo, vista previa de links, deshacer envío, firma, firmar mensajes, nombre del agente', pt: 'tamanho da fonte, densidade, papel de parede, prévia de links, desfazer envio, assinatura, assinar mensagens, nome do agente' };
+  return { en: 'text size, font size, density, wallpaper, link previews, undo send, signature, sign messages, agent name, enter is send, enter key, spell check, replace text with emoji, emoticons', es: 'tamaño de letra, densidad, fondo, vista previa de links, deshacer envío, firma, firmar mensajes, nombre del agente, enter para enviar, tecla enter, ortografía, corrector, reemplazar texto por emojis, emoticones', pt: 'tamanho da fonte, densidade, papel de parede, prévia de links, desfazer envio, assinatura, assinar mensagens, nome do agente, enter para enviar, tecla enter, ortografia, corretor, substituir texto por emojis, emoticons' };
 }
 
 

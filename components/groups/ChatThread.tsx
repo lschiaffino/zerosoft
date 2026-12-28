@@ -165,6 +165,7 @@ import { swipeAndHold } from '@/components/inbox/wa/gestures';
 import { NewGroupCard } from './wa/GroupEvent';
 import { adminsOnlyFor, parseEvent } from '@/lib/wa-group-events';
 import { enterSends, keepFocus, tapClosesKeyboard } from './wa/keyboard';
+import { typedEmoticon } from '@/lib/emoticons';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
 import type { PollDraft } from './wa/PollDialog';
 import type { EventDraft } from '@/lib/wa-event';
@@ -1474,7 +1475,7 @@ export default function ChatThread(props: ThreadProps) {
       return;
     }
     // En el teléfono Enter hace un renglón nuevo y se manda con el botón (keyboard.ts enterSends).
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && enterSends(e)) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && enterSends(e, chatDisplay.enterSends)) {
       e.preventDefault();
       if (editing) void saveEdit();
       else void send();
@@ -3611,6 +3612,7 @@ export default function ChatThread(props: ThreadProps) {
                 ref={inputRef}
                 className="textarea gr-input wa-input"
                 data-testid="composer-input"
+                spellCheck={chatDisplay.spellCheck}
                 adornment={aiAllowed ? <AiComposeChip ai={ai} /> : null}
                 rows={1}
                 highlights={editing ? [] : mentionHits}
@@ -3621,8 +3623,10 @@ export default function ChatThread(props: ThreadProps) {
                     setEditing({ ...editing, text: e.target.value });
                     return;
                   }
-                  setText(e.target.value);
-                  setCaret(e.target.selectionStart ?? e.target.value.length);
+                  // "Reemplazar texto por emojis" (Ajustes › Visualización › Teclado): ":)" → 🙂 mientras se escribe.
+                  const v = typedEmoticon(e.target, (e.nativeEvent as InputEvent).inputType, chatDisplay.emojiReplace);
+                  setText(v);
+                  setCaret(e.target.selectionStart ?? v.length);
                   setMentionIndex(0);
                   if (mentionClosedAt !== null && !e.target.value.slice(mentionClosedAt).startsWith('@')) setMentionClosedAt(null);
                 }}
