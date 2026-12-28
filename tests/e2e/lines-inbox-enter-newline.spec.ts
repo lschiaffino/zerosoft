@@ -82,8 +82,13 @@ async function phoneFlow(page: Page, baseURL: string, url: string, tag: string) 
     };
     page.on('request', watch);
     const first = `Calle Falsa 123 ${uid()}`;
-    await input.tap();
-    await input.pressSequentially(first);
+    // Hasta que el campo ya responde (en `next dev` lo escrito antes de hidratar se pierde).
+    await expect(async () => {
+      await input.tap();
+      await input.fill(first);
+      await expect(input).toHaveValue(first, { timeout: 2_000 });
+    }).toPass({ timeout: 120_000 });
+    await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await input.pressSequentially('Piso 2');
     await expect(input).toHaveValue(`${first}\nPiso 2`);
@@ -131,8 +136,12 @@ test.describe('en la computadora', () => {
         const input = page.getByTestId('composer-input');
         await expect(input).toBeEditable({ timeout: 120_000 });
         const first = `Hola ${uid()}`;
-        await input.click();
-        await input.pressSequentially(first);
+        await expect(async () => {
+          await input.click();
+          await input.fill(first);
+          await expect(input).toHaveValue(first, { timeout: 2_000 });
+        }).toPass({ timeout: 120_000 });
+        await page.keyboard.press('End');
         await page.keyboard.press('Shift+Enter');
         await input.pressSequentially('chau');
         const sent = page.waitForRequest((r) => r.method() === 'POST' && SEND_RE.test(r.url()));
