@@ -2165,6 +2165,37 @@ button.wa-rx-row:disabled { cursor: progress; opacity: 0.6; }
 .wa-info-pop[data-chat-style='zerosoft'] .wa-info-bubble { border: 1px solid var(--line); border-radius: var(--radius-1); box-shadow: none; }
 .wa-info-pop[data-chat-style='zerosoft'] .wa-info-close { border-radius: var(--radius-1); }
 
+/* Ediciones anteriores de un mensaje (components/groups/wa/EditHistory.tsx): el cuadro de la info del mensaje, con el
+   texto de ahora arriba y las versiones de antes debajo, más apagadas, de la más nueva a la más vieja. */
+.gr-msg-foot .wa-edited.is-history {
+  position: relative; display: inline; padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
+  text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 2px; pointer-events: auto;
+}
+.gr-msg-foot .wa-edited.is-history:hover { color: var(--wa-text); text-decoration-style: solid; }
+.gr-msg-foot .wa-edited.is-history:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; border-radius: 2px; }
+/* Con el dedo, un blanco de 40 px de alto (el texto mide 14) sin mover el pie. */
+@media (pointer: coarse) {
+  .gr-msg-foot .wa-edited.is-history::after { content: ''; position: absolute; inset: -13px -8px; }
+}
+.wa-edits-pop { width: 380px; }
+.wa-edits-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--wa-border); }
+.wa-edits-now { padding: 12px 22px 14px; background: var(--wa-conv-bg); border-bottom: 1px solid var(--wa-border); }
+.wa-edits-label {
+  display: flex; align-items: baseline; gap: 12px; margin: 0 0 6px; font-size: var(--wa-fs-small); font-weight: 500;
+  line-height: 1.3; letter-spacing: 0.04em; text-transform: uppercase; color: var(--wa-text-2);
+}
+.wa-edits-label > span { flex: 1 1 auto; min-width: 0; }
+.wa-edits-label time { flex: none; font-weight: 400; letter-spacing: normal; text-transform: none; font-variant-numeric: tabular-nums; }
+.wa-edits-text { margin: 0; font-size: var(--wa-fs-body); line-height: var(--wa-lh-body); color: var(--wa-text); overflow-wrap: anywhere; white-space: pre-wrap; }
+.wa-edits-prev { padding: 12px 0 4px; }
+.wa-edits-prev .wa-edits-label { padding: 0 22px; margin-bottom: 2px; }
+.wa-edits-list { margin: 0; padding: 0; list-style: none; }
+.wa-edits-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 22px; }
+.wa-edits-item + .wa-edits-item { border-top: 1px solid var(--wa-border); }
+.wa-edits-item .wa-edits-text { color: var(--wa-text-2); }
+.wa-edits-when { align-self: flex-end; font-size: var(--wa-fs-small); color: var(--wa-text-2); font-variant-numeric: tabular-nums; }
+.wa-edits-pop.is-sheet :is(.wa-edits-now, .wa-edits-item, .wa-edits-prev .wa-edits-label) { padding-inline: 20px; }
+
 /* La lista de mensajes recibe el foco (tabIndex -1) para que el teclado la mueva: sin recuadro al tocar
    una tecla después de hacer clic en ella (Chrome activa :focus-visible y quedaba un borde verde alrededor
    de todo el chat). Ni en Inbox ni en Lines; WhatsApp tampoco lo muestra. */

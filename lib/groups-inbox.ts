@@ -42,6 +42,7 @@ import {
 import { PROVIDER_CAPS, ProviderError, phoneDigits, type InboundEvent } from './groups-provider';
 import { nextForwardScore, type ForwardFlag } from './wa-forward';
 import { DEFAULT_PIN_SECONDS, pinActive, pinActiveSql, pinDuration, pinUntil } from './wa-pins';
+import { appendEditHistorySql } from './wa-edit-history';
 import type { MediaInfo, MediaKind } from './groups-media';
 import {
   MAX_FORWARD_TARGETS,
@@ -234,7 +235,10 @@ export async function editMessage(ws: string, viewer: { me: string; isAdmin: boo
       throw new GroupsError(code === 'not_found' || code === 'provider_error' ? 'edit_failed_whatsapp' : code, 502);
     }
   }
-  await getDb().prepare('UPDATE groups_messages SET body = ?, edited_at = ? WHERE id = ?').run(body, nowIso(), msg.id);
+  // El texto de antes queda en las ediciones anteriores (lib/wa-edit-history.ts), en el mismo UPDATE.
+  await getDb()
+    .prepare(`UPDATE groups_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, created_at)')}, body = ?, edited_at = ? WHERE id = ? AND body IS NOT ?`)
+    .run(body, nowIso(), msg.id, body);
   await refreshChatPreview(msg.id);
   if (msg.direction === 'note') {
     const updated = (await getMessageRow(ws, msg.id)) as MessageRow;

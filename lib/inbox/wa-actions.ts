@@ -21,6 +21,7 @@ import { storeReaction } from './wa-meta';
 import { nextForwardScore, type ForwardFlag } from '../wa-forward';
 import { DEFAULT_PIN_SECONDS, pinActive, pinActiveSql, pinDuration, pinUntil } from '../wa-pins';
 import { normalizeEventDraft, type EventDraft, type WaEventInfo } from '../wa-event';
+import { appendEditHistorySql } from '../wa-edit-history';
 
 /** WhatsApp deja editar 15 minutos y borrar para todos unas 60 horas. */
 export const EDIT_WINDOW_MS = 15 * 60_000;
@@ -182,7 +183,10 @@ export async function editOwnMessage(owner: string, messageId: string, body: str
     providerFail(err);
   }
   const db = getDb();
-  await db.prepare('UPDATE inbox_messages SET body = ?, edited = 1 WHERE id = ?').run(text.slice(0, 100_000), msg.id);
+  // El texto de antes queda en las ediciones anteriores (lib/wa-edit-history.ts), en el mismo UPDATE.
+  await db
+    .prepare(`UPDATE inbox_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, sent_at)')}, body = ?, edited = 1, edited_at = ? WHERE id = ? AND body IS NOT ?`)
+    .run(text.slice(0, 100_000), now.toISOString(), msg.id, text.slice(0, 100_000));
   if (thread.last_message_at === msg.sent_at) await db.prepare('UPDATE inbox_threads SET preview = ? WHERE id = ?').run(text.replace(/\s+/g, ' ').slice(0, 160), thread.id);
 }
 

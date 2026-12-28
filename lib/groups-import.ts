@@ -59,6 +59,7 @@ import { phoneForLid, resolveLidChats } from './wa-contacts';
 import { IMPORT_IDLE_MS } from './wa-import-notice';
 import { routeSelfChat } from './wa-self-chat';
 import { ackApplies } from './wa-ack';
+import { appendEditHistorySql } from './wa-edit-history';
 
 export type ImportPhase = 'groups' | 'chats' | 'contacts' | 'messages' | 'pictures' | 'older' | 'done';
 export type ImportState = 'queued' | 'running' | 'done' | 'error';
@@ -361,7 +362,10 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
           res.ignored++;
           continue;
         }
-        if (ev.type === 'edit') await db.prepare('UPDATE groups_messages SET body = ?, edited_at = COALESCE(edited_at, ?) WHERE id = ?').run(ev.body.slice(0, 8000), nowIso(), target.id);
+        if (ev.type === 'edit')
+          await db
+            .prepare(`UPDATE groups_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, created_at)')}, body = ?, edited_at = COALESCE(edited_at, ?) WHERE id = ? AND body IS NOT ?`)
+            .run(ev.body.slice(0, 8000), nowIso(), target.id, ev.body.slice(0, 8000));
         else await db.prepare('UPDATE groups_messages SET deleted_at = COALESCE(deleted_at, ?), pinned_at = NULL WHERE id = ?').run(nowIso(), target.id);
         await refreshChatPreview(target.id);
       } else if (ev.type === 'status') {

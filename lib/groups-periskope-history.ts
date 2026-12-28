@@ -35,6 +35,7 @@ import { phoneDigits } from './groups-provider';
 import { periskopeFetcher, type PeriskopeFetch } from './groups-periskope-api';
 import { recordAudit } from './groups-audit';
 import { seal, open } from './secret-box';
+import { EDIT_VERSION_MAX_CHARS } from './wa-edit-history';
 
 export const HISTORY_PAGE = 200;
 const CHATS_PAGE = 500;
@@ -416,7 +417,11 @@ async function importMessagePage(
     }
     stats.messages++;
     if (m.is_deleted) await db.prepare('UPDATE groups_messages SET deleted_at = ? WHERE id = ?').run(isoOrNull(m.updated_at) ?? at, row.id);
-    else if (m.prev_body) await db.prepare('UPDATE groups_messages SET edited_at = ? WHERE id = ?').run(isoOrNull(m.updated_at) ?? at, row.id);
+    // Periskope guarda el texto anterior: queda como la versión de antes (lib/wa-edit-history.ts).
+    else if (m.prev_body)
+      await db
+        .prepare("UPDATE groups_messages SET edited_at = ?, edit_history = json_array(json_object('body', ?, 'at', ?)) WHERE id = ?")
+        .run(isoOrNull(m.updated_at) ?? at, String(m.prev_body).slice(0, EDIT_VERSION_MAX_CHARS), at, row.id);
     if (!m.is_deleted && (!latest || at >= latest.at)) latest = { at, preview: previewOf(body, mime, media?.filename ?? '') };
     if (media?.path && job.include_media === 1 && !m.is_deleted) pending.push({ row, url: media.path, name: media.filename ?? '', mime });
   }

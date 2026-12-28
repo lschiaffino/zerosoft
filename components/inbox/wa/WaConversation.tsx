@@ -2,6 +2,7 @@
 
 import { lastOwnEditable } from '@/lib/wa-edit-last';
 import { type MouseEvent as ReactMouseEvent, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import EditHistory from '@/components/groups/wa/EditHistory';
 import { PromiseCue } from '@/components/groups/wa/PromiseCue';
 import { useLocale, useTranslations } from 'next-intl';
 import { exportQuery } from '@/lib/chat-export-text';
@@ -1414,7 +1415,7 @@ const WaConversation = forwardRef<
             )}
             {m.pinnedAt && <PinIcon size={12} label={gt('pinned')} />}
             {m.meta?.reported && <FlagIcon size={12} label={gw('report.reported')} data-testid="msg-reported" />}
-            {m.edited && !m.revoked && <span className="wa-edited">{w('edited')}</span>}
+            {m.edited && !m.revoked && <EditHistory label={w('edited')} versions={m.editHistory} current={m.body} currentAt={m.editedAt} />}
             <time dateTime={m.sentAt} title={lineNames.size > 1 ? lineNames.get(lineOf(m)) : undefined}>
               {time}
             </time>
