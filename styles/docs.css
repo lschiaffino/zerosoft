@@ -492,7 +492,10 @@
   line-height: 1.04;
   letter-spacing: -0.005em;
   color: var(--ink);
-  text-wrap: balance;
+  /* Corte normal, como en Notion: un título largo llena el ancho de la columna y al escribir las líneas de arriba
+     no saltan. balance (y pretty, que en Chrome rearma las últimas 4 líneas) lo dejaban en líneas de ~60% del ancho
+     que se volvían a repartir en cada tecla. */
+  text-wrap: wrap;
   overflow-wrap: anywhere;
   outline: none;
   caret-color: var(--ink);
@@ -2938,7 +2941,8 @@ body:has(.docs-touchbar) .docs-editor { padding-bottom: 220px; }
 .docs-shared-first-meta { flex-shrink: 0; color: var(--ink-2); font-size: 0.8125rem; }
 
 /* Conteo de palabras al final del menú "…" de la página. */
-.docs-menu-stats { padding: 6px 10px; font-size: 0.75rem; color: var(--brand-gray-2); }
+/* Balanceado: "1 min read" no queda solo en la segunda línea. */
+.docs-menu-stats { padding: 6px 10px; font-size: 0.75rem; color: var(--brand-gray-2); text-wrap: balance; }
 
 /* Imagen que no se pudo cargar del almacenamiento: aviso en lugar del ícono roto. */
 .docs-image-error { display: grid; gap: 2px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: var(--radius-1); background: var(--brand-enamel); font-size: 0.875rem; color: var(--ink); }
