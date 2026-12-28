@@ -11,9 +11,12 @@ import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
 import { ModelField, useModelName } from './ModelField';
 import SetupChecklist from './SetupChecklist';
 import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
+import { pickRange, runEach, selectable } from '@/lib/crew/bulk';
 
 type View = 'all' | 'active' | 'finished' | 'archived';
 const POLL_MS = 4000;
+/** Lo que dura el aviso con Deshacer después de archivar o desarchivar. */
+const UNDO_MS = 8000;
 
 /** Lo que quedó en el diálogo de tarea nueva al cerrarlo sin crear: vuelve al reabrirlo. Solo en memoria de la página. */
 interface NewTaskDraft {
@@ -101,19 +104,62 @@ export default function CrewHome({
     );
   }, [tasks, view, query]);
 
-  // Archivar o desarchivar desde la fila: la lista cambia al toque y vuelve atrás si el servidor dice que no.
+  // Archivar o desarchivar (desde la fila o varias elegidas): la lista cambia al toque, vuelve atrás lo que el servidor
+  // rechaza y queda un aviso con Deshacer unos segundos.
   const [archiveError, setArchiveError] = useState('');
+  const [undo, setUndo] = useState<{ ids: string[]; archived: boolean; at: number } | null>(null);
   const errorText = useErrorText();
-  const setArchived = async (task: TaskDto, archived: boolean) => {
+  const applyArchived = async (ids: string[], archived: boolean, offerUndo = true) => {
+    if (!ids.length) return;
     setArchiveError('');
-    const before = task.archivedAt;
-    setTasks((cur) => cur.map((x) => (x.id === task.id ? { ...x, archivedAt: archived ? new Date().toISOString() : null } : x)));
-    const r = await api<{ task: TaskDto }>(`/api/crew/tasks/${task.id}`, { method: 'PATCH', json: { archived } });
-    if (r.ok) setTasks((cur) => cur.map((x) => (x.id === task.id ? r.data.task : x)));
-    else {
-      setTasks((cur) => cur.map((x) => (x.id === task.id ? { ...x, archivedAt: before } : x)));
-      setArchiveError(errorText(r.data.error));
-    }
+    setUndo(null);
+    const stamp = new Date().toISOString();
+    const before = new Map(tasks.filter((x) => ids.includes(x.id)).map((x) => [x.id, x.archivedAt]));
+    setTasks((cur) => cur.map((x) => (before.has(x.id) ? { ...x, archivedAt: archived ? stamp : null } : x)));
+    const r = await runEach(ids, async (id) => {
+      const res = await api<{ task: TaskDto }>(`/api/crew/tasks/${id}`, { method: 'PATCH', json: { archived } });
+      return res.ok ? { ok: true as const, value: res.data.task } : { ok: false as const, error: res.data.error ?? 'generic' };
+    });
+    const got = new Map(r.done.map((d) => [d.id, d.value]));
+    const failed = new Set(r.failed);
+    setTasks((cur) => cur.map((x) => got.get(x.id) ?? (failed.has(x.id) ? { ...x, archivedAt: before.get(x.id) ?? null } : x)));
+    if (r.error) setArchiveError(errorText(r.error));
+    if (offerUndo && r.done.length) setUndo({ ids: r.done.map((d) => d.id), archived, at: Date.now() });
+  };
+  useEffect(() => {
+    if (!undo) return;
+    const id = window.setTimeout(() => setUndo(null), UNDO_MS);
+    return () => window.clearTimeout(id);
+  }, [undo]);
+
+  // Varias a la vez: casillas en las filas que se pueden archivar (o desarchivar, en Archivadas). Shift + clic elige
+  // el rango desde la última casilla tocada. Cambiar de vista o de búsqueda suelta la selección; Esc también.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const anchor = useRef<string | null>(null);
+  const pickable = useMemo(() => shown.filter(selectable).map((x) => x.id), [shown]);
+  const picked = pickable.filter((id) => selected.has(id));
+  const clearPick = useCallback(() => {
+    setSelected(new Set());
+    anchor.current = null;
+  }, []);
+  useEffect(clearPick, [view, query, clearPick]);
+  const anyPicked = picked.length > 0;
+  useEffect(() => {
+    if (!anyPicked || formOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) clearPick();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [anyPicked, formOpen, clearPick]);
+  const pick = (id: string, on: boolean, shift: boolean) => {
+    setSelected((cur) => pickRange(pickable, cur, id, on, shift ? anchor.current : null));
+    anchor.current = id;
+  };
+  const archivePicked = () => {
+    const ids = picked;
+    clearPick();
+    void applyArchived(ids, view !== 'archived');
   };
 
   const newButton = canCreate ? (
@@ -164,12 +210,44 @@ export default function CrewHome({
               <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('home.search')} aria-label={t('home.search')} />
             </div>
           </div>
+          {anyPicked && (
+            <div className="cw-bulk" role="region" aria-label={t('home.bulk.label')} data-testid="crew-bulk">
+              <span className="cw-bulk-count num" role="status" data-testid="crew-bulk-count" data-n={picked.length}>
+                {t('home.bulk.selected', { n: picked.length })}
+              </span>
+              <button type="button" className="btn btn-primary" onClick={archivePicked} data-testid="crew-bulk-archive">
+                {view === 'archived' ? t('task.unarchive') : t('task.archive')}
+              </button>
+              {picked.length < pickable.length && (
+                <button type="button" className="btn" onClick={() => setSelected(new Set(pickable))} data-testid="crew-bulk-all">
+                  {t('home.bulk.all', { n: pickable.length })}
+                </button>
+              )}
+              <button type="button" className="btn" onClick={clearPick} data-testid="crew-bulk-clear">
+                {t('home.bulk.clear')}
+              </button>
+            </div>
+          )}
           {shown.length === 0 ? (
             <EmptyState compact body={!query.trim() && view !== 'archived' && counts.archived > 0 && counts.all === 0 ? t('home.allArchived') : t('home.noMatch')} />
           ) : (
-            <ul className="cw-list" data-testid="crew-list" aria-live="polite">
+            <ul className={`cw-list${pickable.length ? ' has-pick' : ''}`} data-testid="crew-list" aria-live="polite">
               {shown.map((x) => (
-                <li key={x.id} className="cw-row" data-testid="crew-row" data-status={x.status}>
+                <li key={x.id} className="cw-row" data-testid="crew-row" data-status={x.status} data-picked={selected.has(x.id) ? 'true' : undefined}>
+                  {pickable.length > 0 &&
+                    (selectable(x) ? (
+                      <label className="cw-row-pick">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(x.id)}
+                          onChange={(e) => pick(x.id, e.target.checked, (e.nativeEvent as MouseEvent).shiftKey === true)}
+                          aria-label={t('home.bulk.pick', { title: x.title })}
+                          data-testid="crew-row-pick"
+                        />
+                      </label>
+                    ) : (
+                      <span className="cw-row-pick" aria-hidden="true" />
+                    ))}
                   <Link href={`/app/crew/t/${x.id}`} className="cw-row-main">
                     <span className="cw-row-title">{x.title}</span>
                     <span className="cw-row-meta">
@@ -209,7 +287,7 @@ export default function CrewHome({
                     <button
                       type="button"
                       className="cw-row-archive"
-                      onClick={() => void setArchived(x, !x.archivedAt)}
+                      onClick={() => void applyArchived([x.id], !x.archivedAt)}
                       aria-label={x.archivedAt ? t('home.unarchiveTask', { title: x.title }) : t('home.archiveTask', { title: x.title })}
                       title={x.archivedAt ? t('task.unarchive') : t('task.archive')}
                       data-testid="crew-row-archive"
@@ -230,6 +308,28 @@ export default function CrewHome({
             </ul>
           )}
         </>
+      )}
+      {undo && (
+        <div className="ui-toasts cw-undo-toasts" role="status" aria-live="polite">
+          <div className="ui-toast" data-testid="crew-undo-toast" data-n={undo.ids.length}>
+            <span>{undo.archived ? t('home.bulk.archived', { n: undo.ids.length }) : t('home.bulk.unarchived', { n: undo.ids.length })}</span>
+            <button
+              type="button"
+              className="ui-toast-action"
+              onClick={() => {
+                const last = undo;
+                setUndo(null);
+                void applyArchived(last.ids, !last.archived, false);
+              }}
+              data-testid="crew-undo"
+            >
+              {t('home.bulk.undo')}
+            </button>
+            <button type="button" className="ui-toast-action" onClick={() => setUndo(null)} aria-label={t('home.bulk.dismiss')} data-testid="crew-undo-dismiss">
+              ×
+            </button>
+          </div>
+        </div>
       )}
       {formOpen && (
         <NewTaskDialog

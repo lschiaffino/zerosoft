@@ -20,7 +20,18 @@
     },
     "archiveTask": "Archive {title}",
     "unarchiveTask": "Unarchive {title}",
-    "allArchived": "Every task here is archived. They are under Archived."
+    "allArchived": "Every task here is archived. They are under Archived.",
+    "bulk": {
+      "label": "Selected tasks",
+      "selected": "{n} selected",
+      "all": "Select all {n}",
+      "clear": "Clear",
+      "pick": "Select {title}",
+      "archived": "{n, plural, one {Archived # task} other {Archived # tasks}}",
+      "unarchived": "{n, plural, one {Unarchived # task} other {Unarchived # tasks}}",
+      "undo": "Undo",
+      "dismiss": "Dismiss"
+    }
   },
   "status": {
     "queued": "Queued",

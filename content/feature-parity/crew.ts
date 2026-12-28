@@ -75,9 +75,9 @@ const parity: ProductParity = {
     }),
     row('archive', 'tasks', ['Archive finished tasks and workspaces', 'Archivar tareas y workspaces terminados', 'Arquivar tarefas e workspaces terminados'], 'have', {
       detail: [
-        'From the row or the task page; archived ones leave the list for an Archived view with everything intact. Unarchive or a follow-up brings a task back',
-        'Desde la fila o la página de la tarea; las archivadas salen de la lista y quedan en Archivadas con todo intacto. Desarchivar o un seguimiento trae de vuelta la tarea',
-        'Pela linha ou pela página da tarefa; as arquivadas saem da lista e ficam em Arquivadas com tudo intacto. Desarquivar ou um acompanhamento traz a tarefa de volta',
+        'From the row, the task page, or several at once (Shift-click picks a range), always with Undo; archived ones leave the list for an Archived view with everything intact. Unarchive or a follow-up brings a task back',
+        'Desde la fila, la página de la tarea o varias a la vez (Shift + clic elige un rango), siempre con Deshacer; las archivadas salen de la lista y quedan en Archivadas con todo intacto. Desarchivar o un seguimiento trae de vuelta la tarea',
+        'Pela linha, pela página da tarefa ou várias de uma vez (Shift + clique seleciona um intervalo), sempre com Desfazer; as arquivadas saem da lista e ficam em Arquivadas com tudo intacto. Desarquivar ou um acompanhamento traz a tarefa de volta',
       ],
     }),
     row('terminal', 'tasks', ["Live terminal output of each agent", 'Salida de la terminal de cada agente en vivo', 'Saída do terminal de cada agente ao vivo'], 'have', {
