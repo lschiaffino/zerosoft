@@ -2194,7 +2194,7 @@ export default function InboxApp(props: {
               void reloadList();
             }}
             onError={(code) => toast(errText(code), { bad: true })}
-            onToast={(text) => toast(text)}
+            onToast={(text, opts) => toast(text, opts)}
             onToggleInfo={() => setInfoOpen((v) => !v)}
             onRename={async (title) => {
               const r = await api(`/api/inbox/threads/${detail.thread.id}`, { method: 'PATCH', json: { title } });

@@ -297,6 +297,14 @@ export async function hideMessageForMember(ws: string, member: string, messageId
     .run(member, msg.id, ws, nowIso());
 }
 
+/** "Deshacer" del aviso de "Borrar para mí", como WhatsApp: el mensaje vuelve al hilo de `member` y se devuelve. */
+export async function unhideMessageForMember(ws: string, member: string, messageId: string): Promise<MessageDto> {
+  const msg = await getMessageRow(ws, messageId);
+  if (!msg || (msg.direction !== 'in' && msg.direction !== 'out')) throw new GroupsError('not_found', 404);
+  await getDb().prepare('DELETE FROM groups_message_hidden WHERE member_id = ? AND message_id = ? AND user_id = ?').run(member, msg.id, ws);
+  return freshDto(ws, msg.id);
+}
+
 /**
  * "Reportar" de WhatsApp: el mensaje recibido queda marcado (meta.reported, con
  * quién y cuándo) y en el log del chat. Ningún proveedor de la línea (Evolution,

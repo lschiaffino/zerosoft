@@ -2469,6 +2469,8 @@
     "deleteSelectedForMe": "Elas somem desta conversa para você. As outras pessoas da conversa continuam com elas.",
     "deleteSelectedForAll": "Elas são apagadas no WhatsApp para todas as pessoas da conversa.",
     "deleteSelectedDone": "{n, plural, one {# mensagem apagada} other {# mensagens apagadas}}",
+    "deletedForMe": "Mensagem apagada para você",
+    "undoDelete": "Desfazer",
     "newSticker": "Nova figurinha",
     "dictate": "Ditar",
     "cameraCapture": {

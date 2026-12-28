@@ -2469,6 +2469,8 @@
     "deleteSelectedForMe": "They disappear from this chat for you. The other people in the chat still have them.",
     "deleteSelectedForAll": "They are deleted in WhatsApp for everyone in the chat.",
     "deleteSelectedDone": "{n, plural, one {# message deleted} other {# messages deleted}}",
+    "deletedForMe": "Message deleted for you",
+    "undoDelete": "Undo",
     "newSticker": "New sticker",
     "dictate": "Dictate",
     "cameraCapture": {

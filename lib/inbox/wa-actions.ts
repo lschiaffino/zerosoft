@@ -207,6 +207,12 @@ export async function hideMessage(owner: string, messageId: string, now = new Da
   await getDb().prepare('UPDATE inbox_messages SET hidden_at = ? WHERE id = ? AND owner_id = ?').run(nowIso(now), msg.id, owner);
 }
 
+/** "Deshacer" del aviso de "Borrar para mí", como WhatsApp: el mensaje vuelve al chat. */
+export async function unhideMessage(owner: string, messageId: string): Promise<void> {
+  const msg = await getMessageRow(owner, messageId);
+  await getDb().prepare('UPDATE inbox_messages SET hidden_at = NULL WHERE id = ? AND owner_id = ?').run(msg.id, owner);
+}
+
 export async function starMessage(owner: string, messageId: string, on: boolean, now = new Date()): Promise<void> {
   const msg = await getMessageRow(owner, messageId);
   await getDb().prepare('UPDATE inbox_messages SET starred_at = ? WHERE id = ? AND owner_id = ?').run(on ? nowIso(now) : null, msg.id, owner);
