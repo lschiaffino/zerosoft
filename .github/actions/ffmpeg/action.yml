@@ -1,0 +1,26 @@
+name: ffmpeg
+description: >
+  Instala ffmpeg por apt si la máquina no lo trae (Rec arma el MP4 de descarga
+  con él, lib/rec-mp4.ts, y los tests lo verifican con ffprobe). A veces el
+  mirror de apt baja a paso de hombre: el paso tardaba 10 a 24 minutos y una
+  parte de e2e se pasaba de su tope de 75 sin un solo test roto. Cada intento
+  tiene tope de tiempo, una conexión trabada se corta a los 20 s y se reintenta.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -uo pipefail
+        command -v ffmpeg && exit 0
+        apt_opts=(-o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60)
+        for i in 1 2 3; do
+          sudo timeout 180 apt-get "${apt_opts[@]}" update -qq || echo "::warning::apt-get update no terminó bien (intento $i de 3)"
+          if sudo timeout 420 apt-get "${apt_opts[@]}" install -y -qq --no-install-recommends ffmpeg; then
+            command -v ffprobe && exit 0
+          fi
+          echo "::warning::la instalación de ffmpeg falló o pasó los 7 minutos (intento $i de 3)"
+          # Un apt cortado a mitad de camino deja paquetes sin configurar.
+          sudo dpkg --configure -a || true
+          sleep $((i * 10))
+        done
+        exit 1
