@@ -10,6 +10,10 @@
  *   `custom:<id>`. Una asociación lleva varios (hasta MAX_LABELS_PER_ASSOC):
  *   `labels` es la lista y `label` la primera (assocLabelsOf). Al borrar un
  *   label, las asociaciones que lo usaban lo pierden y conservan los demás.
+ * - Objetos propios: cada objeto tiene su juego de labels (par
+ *   `object:<id>`), que valen en todas las asociaciones de sus registros. Un
+ *   vínculo entre dos registros ofrece los de los dos objetos. Se guardan en
+ *   crm_object_links.labels (lista JSON) como `custom:<id>`.
  * - Leer los labels: cualquiera del workspace (los necesita la ficha).
  *   Crearlos, renombrarlos y borrarlos: owner y admins (la ruta lo controla).
  */
@@ -19,6 +23,26 @@ import { getDb, type Db } from './db';
 
 export const ASSOC_LABEL_PAIRS = ['contact_company', 'deal_contact', 'deal_company'] as const;
 export type AssocLabelPair = (typeof ASSOC_LABEL_PAIRS)[number];
+/** El juego de labels de un objeto propio. */
+export type ObjectLabelPair = `object:${string}`;
+/** Cualquier par con labels: los de fábrica o el de un objeto propio. */
+export type LabelPair = AssocLabelPair | ObjectLabelPair;
+
+const OBJECT_PAIR_PREFIX = 'object:';
+
+/** El par de labels de un objeto propio. Pura. */
+export function objectLabelPair(objectId: string): ObjectLabelPair {
+  return `${OBJECT_PAIR_PREFIX}${objectId}`;
+}
+
+/** El id del objeto de un par de objeto propio (null si es otro par). Pura. */
+export function objectOfLabelPair(pair: string): string | null {
+  return pair.startsWith(OBJECT_PAIR_PREFIX) && pair.length > OBJECT_PAIR_PREFIX.length ? pair.slice(OBJECT_PAIR_PREFIX.length) : null;
+}
+
+export function isLabelPair(v: unknown): v is LabelPair {
+  return isAssocLabelPair(v) || (typeof v === 'string' && /^object:[A-Za-z0-9-]{1,64}$/.test(v));
+}
 
 export const CUSTOM_LABEL_PREFIX = 'custom:';
 export const MAX_ASSOC_LABELS = 50;
@@ -27,7 +51,7 @@ export const MAX_ASSOC_LABEL_NAME = 60;
 export interface CrmAssociationLabelRow {
   id: string;
   user_id: string;
-  pair: AssocLabelPair;
+  pair: LabelPair;
   name: string;
   position: number;
   created_at: string;
@@ -47,7 +71,7 @@ export function customLabelValue(id: string): string {
  * Puro: recibe los ids de los labels propios del par en el workspace.
  */
 export function resolveAssocLabel(
-  pair: AssocLabelPair,
+  pair: LabelPair,
   raw: string | null | undefined,
   customIds: ReadonlySet<string>,
 ): string {
@@ -66,7 +90,7 @@ export function resolveAssocLabel(
  * quien llama) y después las del workspace. Pura.
  */
 export function assocLabelOptions(
-  pair: AssocLabelPair,
+  pair: LabelPair,
   custom: Array<Pick<CrmAssociationLabelRow, 'id' | 'name' | 'pair'>>,
   builtinLabel: (key: string) => string,
 ): Array<{ value: string; label: string }> {
@@ -110,6 +134,18 @@ export function assocLabelsOf(label: string | null | undefined, labels: string |
   return first ? [first] : [];
 }
 
+/** Las etiquetas de un vínculo de objeto propio (crm_object_links.labels, lista JSON). Pura. */
+export function parseLinkLabels(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return [...new Set(parsed.filter((v): v is string => typeof v === 'string' && !!v.trim()).map((v) => v.trim()))].slice(0, MAX_LABELS_PER_ASSOC);
+  } catch {
+    return [];
+  }
+}
+
 /** Las dos columnas a guardar para una lista de etiquetas ya validada. Pura. */
 export function encodeAssocLabels(list: readonly string[]): { label: string; labels: string } {
   return { label: list[0] ?? '', labels: list.length ? JSON.stringify(list) : '' };
@@ -132,7 +168,7 @@ const LABEL_TABLES: Record<AssocLabelPair, { table: string; keys: string[]; scop
 
 export async function listAssociationLabels(
   workspaceId: string,
-  pair?: AssocLabelPair,
+  pair?: LabelPair,
   db: Db = getDb(),
 ): Promise<CrmAssociationLabelRow[]> {
   if (pair) {
@@ -148,14 +184,14 @@ export async function listAssociationLabels(
 }
 
 /** Ids de los labels propios del par (para validar un valor). */
-export async function customLabelIds(workspaceId: string, pair: AssocLabelPair, db: Db = getDb()): Promise<Set<string>> {
+export async function customLabelIds(workspaceId: string, pair: LabelPair, db: Db = getDb()): Promise<Set<string>> {
   return new Set((await listAssociationLabels(workspaceId, pair, db)).map((r) => r.id));
 }
 
 /** Valida y normaliza un label contra los del workspace. Lanza CrmRefError('invalid_label'). */
 export async function normalizeAssocLabel(
   workspaceId: string,
-  pair: AssocLabelPair,
+  pair: LabelPair,
   raw: string | null | undefined,
   db: Db = getDb(),
 ): Promise<string> {
@@ -170,7 +206,7 @@ export async function normalizeAssocLabel(
  */
 export async function normalizeAssocLabels(
   workspaceId: string,
-  pair: AssocLabelPair,
+  pair: LabelPair,
   raw: readonly (string | null | undefined)[],
   db: Db = getDb(),
 ): Promise<string[]> {
@@ -181,7 +217,7 @@ export async function normalizeAssocLabels(
   return values.map((v) => resolveAssocLabel(pair, v, ids));
 }
 
-async function assertUniqueName(db: Db, workspaceId: string, pair: AssocLabelPair, name: string, exceptId?: string): Promise<void> {
+async function assertUniqueName(db: Db, workspaceId: string, pair: LabelPair, name: string, exceptId?: string): Promise<void> {
   const dup = await db
     .prepare('SELECT 1 FROM crm_association_labels WHERE user_id = ? AND pair = ? AND lower(name) = lower(?) AND id != ?')
     .get(workspaceId, pair, name, exceptId ?? '');
@@ -200,11 +236,16 @@ async function uniqueOrDuplicate(p: Promise<unknown>): Promise<void> {
 
 export async function createAssociationLabel(
   workspaceId: string,
-  pair: AssocLabelPair,
+  pair: LabelPair,
   name: string,
   db: Db = getDb(),
 ): Promise<CrmAssociationLabelRow> {
   const clean = cleanName(name);
+  // El juego de un objeto propio: el objeto tiene que ser del workspace.
+  const objectId = objectOfLabelPair(pair);
+  if (objectId && !(await db.prepare('SELECT 1 FROM crm_objects WHERE id = ? AND user_id = ?').get(objectId, workspaceId))) {
+    throw new CrmRefError('invalid_label');
+  }
   const count = (await db
     .prepare('SELECT COUNT(*) AS n, COALESCE(MAX(position), -1) AS last FROM crm_association_labels WHERE user_id = ? AND pair = ?')
     .get(workspaceId, pair)) as { n: number; last: number };
@@ -240,11 +281,23 @@ export async function renameAssociationLabel(
 export async function deleteAssociationLabel(workspaceId: string, id: string, db: Db = getDb()): Promise<boolean> {
   const row = (await db
     .prepare('SELECT pair FROM crm_association_labels WHERE id = ? AND user_id = ?')
-    .get(id, workspaceId)) as { pair: AssocLabelPair } | undefined;
+    .get(id, workspaceId)) as { pair: LabelPair } | undefined;
   if (!row) return false;
   const value = customLabelValue(id);
+  if (objectOfLabelPair(row.pair)) {
+    // Vínculos de registros de objetos propios: solo la lista JSON.
+    const links = (await db
+      .prepare('SELECT rowid AS rid, labels FROM crm_object_links WHERE user_id = ? AND instr(labels, ?) > 0')
+      .all(workspaceId, JSON.stringify(value))) as Array<{ rid: number; labels: string }>;
+    for (const l of links) {
+      const next = parseLinkLabels(l.labels).filter((v) => v !== value);
+      await db.prepare('UPDATE crm_object_links SET labels = ? WHERE rowid = ?').run(next.length ? JSON.stringify(next) : '', l.rid);
+    }
+    await db.prepare('DELETE FROM crm_association_labels WHERE id = ? AND user_id = ?').run(id, workspaceId);
+    return true;
+  }
   // Las asociaciones que lo usan (como primera o en su lista) lo pierden; las demás etiquetas quedan.
-  const { table, keys, scope } = LABEL_TABLES[row.pair];
+  const { table, keys, scope } = LABEL_TABLES[row.pair as AssocLabelPair];
   const rows = (await db
     .prepare(`SELECT ${keys.join(', ')}, label, labels FROM ${table} WHERE ${scope} AND (label = ? OR instr(labels, ?) > 0)`)
     .all(workspaceId, value, JSON.stringify(value))) as Array<Record<string, string>>;

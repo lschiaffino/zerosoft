@@ -109,8 +109,16 @@ export function StatusMark({ status }: { status: CrewStatus }) {
 }
 
 /** Modal de la app (<dialog class="ui-modal">): Esc y clic en el telón cierran. */
+/** El punto cae fuera del recuadro del diálogo, sobre el fondo (el clic en el fondo también llega con target = <dialog>). */
+export function outsideRect(r: { left: number; right: number; top: number; bottom: number }, x: number, y: number): boolean {
+  return x < r.left || x > r.right || y < r.top || y > r.bottom;
+}
+
 export function CrewDialog({ open, title, onClose, children, testId }: { open: boolean; title: string; onClose: () => void; children: ReactNode; testId?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Cierra solo un clic que empieza y termina en el fondo. Seleccionar texto arrastrando hasta afuera manda el clic al
+  // <dialog> (el ancestro común) y antes lo cerraba con lo escrito adentro.
+  const downOutside = useRef(false);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -127,8 +135,13 @@ export function CrewDialog({ open, title, onClose, children, testId }: { open: b
         e.preventDefault();
         onClose();
       }}
+      onPointerDown={(e) => {
+        downOutside.current = e.target === e.currentTarget && outsideRect(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY);
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        const pressed = downOutside.current;
+        downOutside.current = false;
+        if (pressed && e.target === e.currentTarget && outsideRect(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY)) onClose();
       }}
     >
       {open && (

@@ -395,6 +395,8 @@
       "moveRowDown": "Mover fila abajo",
       "moveColLeft": "Mover columna a la izquierda",
       "moveColRight": "Mover columna a la derecha",
+      "sortAsc": "Ordenar la columna de A a Z",
+      "sortDesc": "Ordenar la columna de Z a A",
       "duplicateRow": "Duplicar fila",
       "duplicateColumn": "Duplicar columna",
       "resizeColumn": "Cambiar el ancho de la columna {col}",

@@ -7,6 +7,7 @@
  * el número. Server-only.
  */
 import { getDb } from './db';
+import { urlsIn } from './wa-url-end';
 import { phoneDigits } from './groups-provider';
 import { GroupsError, getMessageRow, type ChatRow, type NumberRow, type Reaction } from './groups';
 import { canSeeChat, maskPhone, maskPhoneText, type GroupsViewer } from './groups-access';
@@ -134,8 +135,6 @@ export interface SharedItem {
   line?: string;
 }
 
-const URL_RE = /\bhttps?:\/\/[^\s<>"']+/gi;
-
 /** Lo compartido en un chat (fotos y videos, documentos, links o destacados), lo más nuevo primero. */
 export async function sharedContent(viewer: GroupsViewer, chatId: string, kind: SharedKind): Promise<SharedItem[]> {
   if (!(await canSeeChat(viewer, chatId))) throw new GroupsError('not_found', 404);
@@ -199,7 +198,7 @@ export async function sharedContent(viewer: GroupsViewer, chatId: string, kind: 
     sentAt: r.created_at,
     fromMe: r.direction === 'out',
     senderName: r.sender_name,
-    ...(kind === 'links' ? { urls: [...new Set(r.body.match(URL_RE) ?? [])].map((u) => u.replace(/[).,;:!?]+$/, '')).slice(0, 5) } : {}),
+    ...(kind === 'links' ? { urls: urlsIn(r.body).slice(0, 5) } : {}),
   }));
 }
 

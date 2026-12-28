@@ -6,6 +6,7 @@ import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { canExportCrm } from '@/lib/crm-export-access';
 import { workspaceTeamId } from '@/lib/workspace';
 import { countPendingFor } from '@/lib/crm-approvals';
+import { dealsSwitchQuery } from '@/lib/crm-deals-switch';
 import { scopeAnd, sessionScope } from '@/lib/crm-visibility';
 import { getDb } from '@/lib/db';
 import {
@@ -328,8 +329,8 @@ export default async function DealsPage(props: DealsPageProps) {
   if (state.widths) viewState.widths = state.widths;
   const hasViewFilters = Object.keys(viewState).some((k) => k !== 'sort' && k !== 'cols' && k !== 'freeze' && k !== 'widths' && k !== 'qf');
 
-  // Pasar de board a tabla, o de pipeline, mantiene la vista activa.
-  const activeViewQ: Record<string, string> = views.keep.sv ? { sv: views.keep.sv } : {};
+  // Pasar de board a tabla, o de pipeline, mantiene la vista activa y lo que no está guardado (búsqueda, filtros, orden).
+  const switchHref = (p: string, v: 'board' | 'table') => ({ pathname: '/app/crm/deals', query: dealsSwitchQuery(query, { pipeline: p, view: v }) });
 
   // Como en HubSpot: el pipeline y el cambio board/tabla, a la derecha de la búsqueda.
   const trailing = (
@@ -341,12 +342,12 @@ export default async function DealsPage(props: DealsPageProps) {
         pipelines={pipelines.map((p) => ({
           id: p.id,
           name: p.name,
-          href: { pathname: '/app/crm/deals', query: { ...viewQuery(p.id, view), ...activeViewQ } },
+          href: switchHref(p.id, view),
         }))}
       />
       <nav className="seg-toggle" aria-label={t('record.viewLabel')}>
         <Link
-          href={{ pathname: '/app/crm/deals', query: { ...viewQuery(pipeline.id, 'board'), ...activeViewQ } }}
+          href={switchHref(pipeline.id, 'board')}
           className="seg-toggle-item"
           aria-current={view === 'board' ? 'page' : undefined}
         >
@@ -358,7 +359,7 @@ export default async function DealsPage(props: DealsPageProps) {
           <span>{t('deals.board')}</span>
         </Link>
         <Link
-          href={{ pathname: '/app/crm/deals', query: { ...viewQuery(pipeline.id, 'table'), ...activeViewQ } }}
+          href={switchHref(pipeline.id, 'table')}
           className="seg-toggle-item"
           aria-current={view === 'table' ? 'page' : undefined}
         >

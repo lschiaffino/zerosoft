@@ -723,6 +723,10 @@ html.has-app-frame { scroll-padding-top: calc(48px + 8px); }
   cursor: pointer;
 }
 .cmdk-item .cmdk-meta {
+  /* El meta (link corto, ruta, atajo) toma lo que deja el título y es lo primero que se corta. */
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: right;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -749,7 +753,9 @@ html.has-app-frame { scroll-padding-top: calc(48px + 8px); }
 .cmdk-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; color: var(--brand-gray-2); }
 .cmdk-icon .track-avatar { width: 16px; height: 16px; font-size: 0.5625rem; }
 .cmdk-item-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cmdk-item-label { flex: 1 1 auto; }
+/* El título va primero: ocupa su ancho, hasta 75% si hay meta al lado (antes un meta largo lo dejaba en "Newsl…"). */
+.cmdk-item-label { flex: 0 1 auto; max-width: 75%; }
+.cmdk-item-label:has(+ .cmdk-meta:empty) { max-width: none; }
 /* Menú anclado a un chip (propiedad del issue, como los dropdowns de Linear). */
 .cmdk-backdrop.is-anchored { padding-top: 0; background: transparent; }
 .cmdk.is-anchored { z-index: calc(var(--z-modal) - 9); }

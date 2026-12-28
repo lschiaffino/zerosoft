@@ -8,6 +8,10 @@
 .wa-catalog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .wa-catalog-h { margin: 0; font-size: 0.9375rem; font-weight: 700; overflow-wrap: anywhere; }
 
+/* El selector se abre adentro del chat, que usa la letra de WhatsApp (--wa-font): las filas van con la del resto del
+   modal (título, búsqueda y botones), la del aspecto. */
+.wa-catalog-pick { font-family: var(--sans); }
+
 .wa-catalog-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; min-width: 0; border-top: 1px solid var(--line); }
 .wa-catalog-list.is-pick { border-top: 0; max-height: min(52vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
 .wa-catalog-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 0; border-bottom: 1px solid var(--line); }
