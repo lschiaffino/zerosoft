@@ -46,6 +46,8 @@ export const threadPatchSchema = z.union([
   z.object({ draft: z.string().max(LIMITS.draft) }),
   z.object({ notes: z.string().max(LIMITS.notes) }),
   z.object({ title: z.string().min(1).max(200) }),
+  /** "Vaciar chat" de WhatsApp (lib/inbox/clear.ts): borra los mensajes acá; con keepStarred se quedan los destacados. */
+  z.object({ clear: z.literal(true), keepStarred: z.boolean().optional() }),
 ]);
 
 /** Archivos subidos (/api/inbox/upload o directo al storage) para mandar con un correo: hasta 10. */

@@ -149,6 +149,7 @@ import {
   Download,
   Search as SearchIcon,
 } from './wa/icons';
+import { CLEAR_CHAT_EVENT } from './wa/clear-chat-event';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView, type JumpToDateFn } from './wa/ChatSearch';
 import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
@@ -3244,6 +3245,10 @@ export default function ChatThread(props: ThreadProps) {
                 // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins, como en el menú de la fila.
                 ...(props.isAdmin && !props.sample
                   ? [{ key: 'export', glyph: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(chat.id)}&${exportQuery(locale)}`) }]
+                  : []),
+                // Vaciar chat (como WhatsApp): para todo el equipo, solo admins; pregunta la lista (InboxShell).
+                ...(props.isAdmin && !props.sample
+                  ? [{ key: 'clear', glyph: <Ban size={18} />, label: t('wa.clearChat.menu'), danger: true, onSelect: () => window.dispatchEvent(new CustomEvent(CLEAR_CHAT_EVENT, { detail: { id: chat.id, name: chat.name } })) }]
                   : []),
                 ...(narrow
                   ? [

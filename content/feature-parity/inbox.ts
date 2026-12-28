@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-26',
+  lastReviewed: '2026-12-28',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -756,6 +756,13 @@ const parity: ProductParity = {
         "With the chat open, a reaction from WhatsApp shows on its message as soon as it arrives, without reloading (the live channel the chat list uses), and one removed on the phone goes away the same way. Clicking the reactions shows who reacted with what (photo, name, number) and removes your own, as in WhatsApp; that box and the phone sheet follow the five looks (glass in Liquid, a square window in Retro). Typing shows when WhatsApp sends the contact's presence, as on WhatsApp Web. The same in Lines. Tested with the fake provider",
         'Con el chat abierto, una reacción de WhatsApp aparece en su mensaje apenas llega, sin recargar (por el canal en vivo que usa la lista de chats), y una que se saca desde el teléfono se va igual. Un clic en las reacciones muestra quién reaccionó y con qué (foto, nombre, número) y saca la propia, como en WhatsApp; ese cuadro y la hoja del teléfono siguen los cinco aspectos (vidrio en Líquido, ventana cuadrada en Retro). "Escribiendo" aparece cuando WhatsApp manda la presencia del contacto, como en WhatsApp Web. Lo mismo en Lines. Probado con el proveedor falso',
         'Com a conversa aberta, uma reação do WhatsApp aparece na mensagem assim que chega, sem recarregar (pelo canal ao vivo que a lista de conversas usa), e uma removida pelo celular some do mesmo jeito. Um clique nas reações mostra quem reagiu e com o quê (foto, nome, número) e remove a sua, como no WhatsApp; esse quadro e a folha do celular seguem os cinco visuais (vidro no Líquido, janela quadrada no Retrô). "Digitando" aparece quando o WhatsApp envia a presença do contato, como no WhatsApp Web. O mesmo no Lines. Testado com o provedor falso',
+      ],
+    }),
+    row('wa-clear-chat', 'whatsapp', ['Clear chat', 'Vaciar chat', 'Limpar conversa'], 'have', {
+      detail: [
+        'In the menu of a WhatsApp chat, its right click menu and More, like WhatsApp: deletes the messages here and leaves the chat in the inbox, read, with Keep starred messages on by default. Only here: your phone and the other person keep them, because a linked device cannot clear a chat on WhatsApp through the gateway. Tested with the fake provider',
+        'En el menú de un chat de WhatsApp, el clic derecho y Más, como WhatsApp: borra los mensajes acá y deja el chat en la bandeja, leído, con Conservar mensajes destacados marcado. Solo acá: tu teléfono y la otra persona los siguen teniendo, porque un dispositivo vinculado no puede vaciar un chat de WhatsApp por el gateway. Probado con el proveedor falso',
+        'No menu de uma conversa do WhatsApp, no clique direito e em Mais, como no WhatsApp: apaga as mensagens aqui e deixa a conversa na caixa, lida, com Manter mensagens favoritas marcado. Só aqui: o seu celular e a outra pessoa continuam com elas, porque um aparelho vinculado não consegue limpar uma conversa do WhatsApp pelo gateway. Testado com o provedor falso',
       ],
     }),
     row('wa-export-chat', 'whatsapp', ['Export chat', 'Exportar chat', 'Exportar conversa'], 'have', {
