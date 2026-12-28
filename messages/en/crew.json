@@ -152,7 +152,11 @@
       "modified": "changed",
       "deleted": "deleted",
       "renamed": "renamed"
-    }
+    },
+    "viewed": "Viewed",
+    "viewedFile": "Viewed: {path}",
+    "seen": "{n} of {total} {total, plural, one {file} other {files}} viewed",
+    "changedSince": "changed since you viewed it"
   },
   "settings": {
     "title": "Crew settings",

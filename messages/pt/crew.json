@@ -152,7 +152,11 @@
       "modified": "alterado",
       "deleted": "excluído",
       "renamed": "renomeado"
-    }
+    },
+    "viewed": "Visto",
+    "viewedFile": "Visto: {path}",
+    "seen": "{n} de {total} {total, plural, one {arquivo visto} other {arquivos vistos}}",
+    "changedSince": "mudou desde que você viu"
   },
   "settings": {
     "title": "Configurações do Crew",

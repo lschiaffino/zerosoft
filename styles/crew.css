@@ -140,6 +140,12 @@
 .cw-diff-head:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .cw-diff-path { flex: 1 1 200px; min-width: 0; font-weight: 600; }
 .cw-diff-kind { color: var(--muted); font-size: 0.8125rem; }
+/* "Visto" por archivo: la fila entera del checkbox se puede tocar (40px), y lo cambiado desde la última vez se avisa. */
+.cw-diff-seen { margin: 0; }
+.cw-diff-changed { color: var(--warn-ink); font-size: 0.8125rem; }
+.cw-diff-viewed { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: -8px 0; font-size: 0.8125rem; cursor: pointer; }
+.cw-diff-viewed input { margin: 0; }
+.cw-diff-file:not([open]) > .cw-diff-head { border-bottom: 0; }
 .cw-diff-note { margin: 0; padding: 10px 12px; color: var(--muted); }
 .cw-diff-scroll { overflow-x: auto; max-width: 100%; }
 .cw-diff-scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }

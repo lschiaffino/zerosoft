@@ -127,7 +127,14 @@ const parity: ProductParity = {
     }),
 
     // Revisión y git
-    row('diff', 'review', ['Diff of the changes, file by file', 'Diff de los cambios, archivo por archivo', 'Diff das alterações, arquivo por arquivo'], 'have', { weight: 2 }),
+    row('diff', 'review', ['Diff of the changes, file by file', 'Diff de los cambios, archivo por archivo', 'Diff das alterações, arquivo por arquivo'], 'have', {
+      weight: 2,
+      detail: [
+        'Mark each file as viewed to fold it, with a count of how many are left. After a follow-up, files the agent changed again come back open with a notice, and the rest stay viewed',
+        'Marcá cada archivo como visto para plegarlo, con la cuenta de cuántos faltan. Después de un seguimiento, los archivos que el agente volvió a cambiar vuelven abiertos con un aviso, y el resto sigue visto',
+        'Marque cada arquivo como visto para recolhê-lo, com a contagem de quantos faltam. Depois de um acompanhamento, os arquivos que o agente mudou de novo voltam abertos com um aviso, e o resto continua visto',
+      ],
+    }),
     row('open-pr', 'review', ['Open a pull request from the app', 'Abrir un pull request desde la app', 'Abrir um pull request pelo app'], 'have', {
       weight: 2,
       detail: ['Commit, branch and PR created with your GitHub account from the server', 'Commit, rama y PR creados con tu cuenta de GitHub desde el servidor', 'Commit, branch e PR criados com sua conta do GitHub a partir do servidor'],
