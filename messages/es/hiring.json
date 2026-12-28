@@ -164,7 +164,7 @@
     "actions": "Acciones"
   },
   "questions": {
-    "help": "Preguntas que responde quien se postula. Una pregunta knock-out marca la postulación cuando la respuesta no es la esperada. Igual decide una persona: nada se rechaza solo.",
+    "help": "Preguntas que responde quien se postula. Una pregunta knock-out marca la postulación cuando la respuesta no es la esperada. Igual decide una persona: nada se rechaza solo. Quien se postula las ve en este orden, después de sus datos de contacto y el CV.",
     "label": "Pregunta",
     "type": "Tipo",
     "types": {
@@ -181,7 +181,10 @@
     "acceptedOptions": "Opciones aceptadas",
     "min": "Mínimo",
     "add": "Agregar pregunta",
-    "autoReject": "Rechazar solo cuando la respuesta no califica (al candidato no se le avisa; se puede reactivar)"
+    "autoReject": "Rechazar solo cuando la respuesta no califica (al candidato no se le avisa; se puede reactivar)",
+    "up": "Subir {name}",
+    "down": "Bajar {name}",
+    "untitled": "pregunta {n}"
   },
   "team": {
     "help": "Recruiters y hiring managers ven todos los candidatos del puesto. Los entrevistadores solo ven a quienes les piden evaluar. Los admins ven todo.",

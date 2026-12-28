@@ -164,7 +164,7 @@
     "actions": "Actions"
   },
   "questions": {
-    "help": "Questions candidates answer when they apply. A knock-out question flags the application when the answer is not the expected one. A person still decides: nothing is rejected on its own.",
+    "help": "Questions candidates answer when they apply. A knock-out question flags the application when the answer is not the expected one. A person still decides: nothing is rejected on its own. Candidates see them in this order, after their contact details and resume.",
     "label": "Question",
     "type": "Type",
     "types": {
@@ -181,7 +181,10 @@
     "acceptedOptions": "Accepted options",
     "min": "Minimum",
     "add": "Add question",
-    "autoReject": "Reject automatically when the answer does not qualify (the candidate is not told; you can reactivate them)"
+    "autoReject": "Reject automatically when the answer does not qualify (the candidate is not told; you can reactivate them)",
+    "up": "Move {name} up",
+    "down": "Move {name} down",
+    "untitled": "question {n}"
   },
   "team": {
     "help": "Recruiters and hiring managers see every candidate of this job. Interviewers only see the candidates they are asked to evaluate. Admins see everything.",
