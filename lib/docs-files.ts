@@ -280,3 +280,23 @@ function shortHash(s: string): string {
 export function pageImageHref(pageId: string, kind: 'icon' | 'cover', value: string): string {
   return `${docsFileHref(pageId, kind)}?v=${shortHash(value)}`;
 }
+
+/**
+ * Al pegar en un bloque de texto, ¿se suben los archivos del portapapeles o gana el texto?
+ * Sin HTML (captura de pantalla, archivo del Finder) suben los archivos. Con HTML gana el texto
+ * (Word, Excel y la web ponen también una imagen de lo copiado), salvo que no haya texto en
+ * ninguno de los dos: "Copiar imagen" en el navegador deja solo `<img>` y la imagen, y pegarlo
+ * no hacía nada.
+ */
+export function pasteTakesFiles(files: readonly unknown[], html: string, plain: string): boolean {
+  if (!files.length) return false;
+  if (!html) return true;
+  if (plain.trim()) return false;
+  const text = html
+    .replace(/<(style|script|title)\b[\s\S]*?<\/\1>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;|&#160;|&#xa0;/gi, ' ')
+    .trim();
+  return !text;
+}
