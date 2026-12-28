@@ -171,6 +171,14 @@ test('the Clear chat dialog: five looks, light and dark, 1280 and 390', async ({
           const box = (await dialog.boundingBox())!;
           expect(box.x).toBeGreaterThanOrEqual(0);
           expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+          // El nombre largo ocupa dos renglones como mucho.
+          const title = dialog.getByRole('heading');
+          const titleRows = await title.evaluate((el) => {
+            const cs = getComputedStyle(el);
+            const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+            return Math.round(el.getBoundingClientRect().height / lh);
+          });
+          expect(titleRows).toBeLessThanOrEqual(2);
           expect(await sideScroll(page)).toBeLessThanOrEqual(1);
           if (SHOTS) await page.screenshot({ path: `${SHOTS}/clear-chat-${app}-${look}-${theme}-${width}.png`, animations: 'disabled' });
           // Un clic afuera también cierra sin borrar.
