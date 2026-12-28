@@ -560,9 +560,11 @@ export function shuffleChoices(def: FormDefinition, seed: number): FormDefinitio
     ...def,
     questions: def.questions.map((q) => {
       if (!q.randomize || !q.choices || q.choices.length < 2) return q;
-      // Las exclusivas ("Ninguna de las anteriores") quedan al final, en su orden.
-      const c = q.choices.filter((x) => !x.exclusive);
-      const tail = q.choices.filter((x) => x.exclusive);
+      // Las fijas ("Otro", "No sé") y las exclusivas ("Ninguna de las anteriores")
+      // quedan al final, en el orden en que están en el formulario.
+      const last = (x: { exclusive?: boolean; pinned?: boolean }) => !!(x.exclusive || x.pinned);
+      const c = q.choices.filter((x) => !last(x));
+      const tail = q.choices.filter(last);
       for (let i = c.length - 1; i > 0; i--) {
         const j = Math.floor(rnd() * (i + 1));
         [c[i], c[j]] = [c[j], c[i]];
