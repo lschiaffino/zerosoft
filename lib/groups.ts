@@ -352,6 +352,20 @@ export async function delayedNumbers(ws: string, viewer?: GroupsViewer): Promise
   });
 }
 
+/**
+ * Líneas conectadas que no pueden sincronizar el archivado con WhatsApp (archive_sync_error; lib/wa-archive-sync.ts):
+ * la bandeja lo avisa arriba de la lista, no solo en Ajustes. La línea de prueba (sample) no cuenta.
+ */
+export async function archiveBrokenNumbers(ws: string, viewer?: GroupsViewer): Promise<Array<{ id: string; name: string; phone: string }>> {
+  const access = numberAccessSql(viewer, 'n');
+  return (await getDb()
+    .prepare(
+      `SELECT n.id, n.name, n.phone FROM groups_numbers n
+       WHERE n.user_id = ? AND n.archive_sync_error <> '' AND n.status = 'connected' AND n.provider <> 'sample'${access ? ` AND ${access.sql}` : ''} ORDER BY n.created_at`,
+    )
+    .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string }>;
+}
+
 export async function getNumberRow(ws: string, id: string): Promise<NumberRow | null> {
   return ((await getDb().prepare('SELECT * FROM groups_numbers WHERE id = ? AND user_id = ?').get(id, ws)) as NumberRow) ?? null;
 }
@@ -3792,7 +3806,12 @@ export async function applyPhoneArchive(number: Pick<NumberRow, 'id' | 'user_id'
   const db = getDb();
   const chat = await findPhoneChat(number, chatId);
   const { isArchiveEcho, isStaleUnarchive, keptUnarchiveCause, releaseKeptLater, traceArchive } = await import('./wa-archive-sync');
-  if (!chat || chat.hidden_at) return traceArchive('lines', chatId, archived, chat ? 'hidden' : 'not_found');
+  if (chat?.hidden_at) return traceArchive('lines', chatId, archived, 'hidden');
+  if (!chat) {
+    // El chat todavía no está o vino por un lid sin teléfono conocido: se aplica cuando aparece (lib/wa-archive-pending.ts).
+    await import('./wa-archive-pending').then((m) => m.rememberPhoneArchive('lines', number.id, chatId, archived)).catch(() => null);
+    return traceArchive('lines', chatId, archived, 'not_found');
+  }
   if (!!chat.archived_at === archived) return traceArchive('lines', chatId, archived, 'same');
   if (await isStaleUnarchive('lines', number.id, archived)) return traceArchive('lines', chatId, archived, 'stale');
   // "Mantener archivado": el desarchivado que WhatsApp hace por un mensaje se ignora (lo re-archivamos); el que hizo la
@@ -3817,7 +3836,7 @@ export async function applyPhoneArchive(number: Pick<NumberRow, 'id' | 'user_id'
 }
 
 /** El chat de un aviso de WhatsApp, que puede venir con el otro sufijo o con el lid (no crea nada). */
-async function findPhoneChat(number: Pick<NumberRow, 'id'>, chatId: string): Promise<ChatRow | undefined> {
+export async function findPhoneChat(number: Pick<NumberRow, 'id'>, chatId: string): Promise<ChatRow | undefined> {
   const db = getDb();
   const find = (jid: string) =>
     db.prepare('SELECT * FROM groups_chats WHERE number_id = ? AND provider_chat_id = ?').get(number.id, jid) as Promise<ChatRow | undefined>;

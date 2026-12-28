@@ -395,14 +395,19 @@ function needsBookFirst(e: InboundEvent): boolean {
 /**
  * Archivar o desarchivar desde el teléfono (WhatsApp avisa con el id del chat,
  * que puede ser su lid). Un chat que todavía no está en Inbox no se crea por
- * esto; uno que ya está así no se toca; el eco viejo de un pedido nuestro se
+ * esto: el aviso queda anotado y se aplica cuando el chat aparece; uno que ya está así no se toca; el eco viejo de un pedido nuestro se
  * ignora (lib/wa-archive-sync.ts). Nunca manda nada de vuelta a WhatsApp.
  * Desarchivarlo desde el teléfono cancela el pospuesto, como desarchivarlo acá.
  */
 export async function applyPhoneArchive(account: AccountRow, chatId: string, archived: boolean): Promise<boolean> {
   const t = await findPhoneThread(account, chatId);
   const { isArchiveEcho, isStaleUnarchive, keptUnarchiveCause, releaseKeptLater, traceArchive } = await import('../wa-archive-sync');
-  if (!t) return traceArchive('inbox', chatId, archived, 'not_found');
+  if (!t) {
+    // El chat todavía no está (llega después con el historial) o vino por un lid sin teléfono conocido: queda anotado
+    // y se aplica cuando aparece (lib/wa-archive-pending.ts).
+    await import('../wa-archive-pending').then((m) => m.rememberPhoneArchive('inbox', account.id, chatId, archived)).catch(() => null);
+    return traceArchive('inbox', chatId, archived, 'not_found');
+  }
   // En Inbox, archivado es "archivado" o "hecho" (la misma vista y el mismo botón, y así se manda a WhatsApp).
   if ((!!t.archived_at || !!t.done_at) === archived) return traceArchive('inbox', chatId, archived, 'same');
   if (await isStaleUnarchive('inbox', account.id, archived)) return traceArchive('inbox', chatId, archived, 'stale');
@@ -435,7 +440,7 @@ export async function bookChatId(account: Pick<AccountRow, 'id' | 'owner_id'>, c
 }
 
 /** El chat de un aviso de WhatsApp, que puede venir con el lid (no crea nada). */
-async function findPhoneThread(account: AccountRow, chatId: string) {
+export async function findPhoneThread(account: AccountRow, chatId: string) {
   let t = await findThread(account.id, normalizeWaJid(chatId));
   if (!t && isLidJid(chatId)) {
     const phone = await phoneForLid(inboxScope(account), lidDigits(chatId)).catch(() => '');
