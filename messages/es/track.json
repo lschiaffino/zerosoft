@@ -594,6 +594,7 @@
   },
   "cmdk": {
     "newIssue": "Nuevo issue",
+    "recentIssues": "Issues vistos hace poco",
     "newProject": "Nuevo equipo (Track)",
     "myTasks": "Ir a Mis issues",
     "allIssues": "Ir a todos los issues",
