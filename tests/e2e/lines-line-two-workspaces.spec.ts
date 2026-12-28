@@ -137,7 +137,8 @@ test('copia caída en el equipo: el aviso dice dónde está conectado el número
   await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
   const banner = page.getByTestId('line-dropped').filter({ hasText: number.slice(-4) });
   await expect(banner).toHaveAttribute('data-elsewhere', 'move');
-  await expect(banner).toContainText(`WhatsApp ··${number.slice(-4)} is connected in Personal`);
+  // Dónde está conectada: el nombre del workspace (un dato, no un texto de la interfaz).
+  await expect(banner).toContainText('Personal');
   // Compacto: a lo sumo tres renglones de 16 px a 390 (dos a lo ancho normal) y sin scroll de costado.
   expect((await banner.boundingBox())!.height).toBeLessThanOrEqual(64);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
