@@ -75,8 +75,16 @@ function localMidnight(year: number, month: number, day: number, tz: string): Da
   for (let i = 0; i < 5; i++) {
     const p = partsInTz(new Date(utc), tz);
     const diff = desired - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-    if (diff === 0) break;
+    if (diff === 0) return new Date(utc);
     utc += diff;
+  }
+  // Sin convergencia: la medianoche cae en el salto del cambio de hora
+  // (Beirut, El Cairo: 00:00 → 01:00) y el ciclo oscila entre la noche
+  // anterior y la 01:00. El día empieza en el salto: si quedó en el día
+  // anterior, avanzar hasta la 01:00 local.
+  const p = partsInTz(new Date(utc), tz);
+  if (Date.UTC(p.year, p.month - 1, p.day) < desired) {
+    utc += desired - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
   }
   return new Date(utc);
 }

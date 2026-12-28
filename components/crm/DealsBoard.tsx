@@ -17,6 +17,7 @@ import { parseRequiredFields } from '@/lib/crm-stage-rules';
 import ApprovalDialog, { readApproval, type ApprovalInfo } from './ApprovalDialog';
 import DealCardFields, { type CardCustomDef } from './DealCardFields';
 import { DEFAULT_CARD_PROPERTIES } from '@/lib/crm-layouts-shared';
+import { createEdgeScroller, type EdgeScroller } from './boardEdgeScroll';
 import StageRequirementsDialog, {
   checkStageMove,
   readRequirements,
@@ -168,6 +169,8 @@ export default function DealsBoard({
 
   const dragRef = useRef<DragState | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
+  /** Auto-scroll del board con la card cerca de un borde (solo durante el drag). */
+  const edgeRef = useRef<EdgeScroller | null>(null);
   /** Columna visible en el teléfono (la barra de etapas la marca). */
   const [activeStageId, setActiveStageId] = useState<string | null>(stages[0]?.stage.id ?? null);
   const suppressClickRef = useRef(false);
@@ -344,6 +347,8 @@ export default function DealsBoard({
   // ---------- Drag & drop (pointer events, sin deps) ----------
 
   function cleanupDragDom(d: DragState | null) {
+    edgeRef.current?.stop();
+    edgeRef.current = null;
     if (!d) return;
     d.ghostEl?.remove();
     d.cardEl?.classList.remove('dragging');
@@ -398,9 +403,15 @@ export default function DealsBoard({
     // Card que originalmente seguía a la arrastrada (para detectar no-op).
     const next = cardEl.nextElementSibling;
     d.originNextId = next instanceof HTMLElement ? (next.dataset.dealId ?? null) : null;
+    // Después de cada scroll la card apunta a lo que quedó debajo del puntero.
+    if (boardRef.current) {
+      edgeRef.current = createEdgeScroller(boardRef.current, (clientX, clientY) => {
+        if (dragRef.current === d) updateDrag(d, { clientX, clientY });
+      });
+    }
   }
 
-  function updateDrag(d: DragState, e: ReactPointerEvent<HTMLElement>) {
+  function updateDrag(d: DragState, e: { clientX: number; clientY: number }) {
     if (d.ghostEl) {
       d.ghostEl.style.left = `${e.clientX - d.offsetX}px`;
       d.ghostEl.style.top = `${e.clientY - d.offsetY}px`;
@@ -443,6 +454,7 @@ export default function DealsBoard({
       startDrag(d, e);
     }
     updateDrag(d, e);
+    edgeRef.current?.move(e.clientX, e.clientY);
   }
 
   function handlePointerUp(e: ReactPointerEvent<HTMLElement>) {

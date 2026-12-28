@@ -3,6 +3,10 @@ import { e2eDb } from './helpers/db';
 import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
 import { buildEvolutionData, evolutionImportResponse } from '../support/evolution-fake';
 
+// El teléfono del servidor falso, propio de cada corrida: con uno fijo, la línea de otro spec (u otro intento)
+// con el mismo número cuenta como el mismo WhatsApp conectado en otro lado (lib/groups-line-twins.ts).
+const SELF = `5491100${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}`;
+
 /**
  * Groups: al conectar un número por QR se importan los chats y mensajes que
  * Evolution ya guardó (simulado en PORT + 31 con 200 chats, 12 grupos, media
@@ -57,7 +61,7 @@ function startEvolution() {
       if (p.startsWith('/webhook/set/')) return json(201, {});
       if (p.startsWith('/instance/connectionState/')) return json(200, { instance: { state: ++polls > 1 ? 'open' : 'connecting' } });
       if (p.startsWith('/instance/connect/')) return json(200, { base64: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' });
-      if (p.startsWith('/instance/fetchInstances')) return json(200, [{ ownerJid: '5491100007777@s.whatsapp.net' }]);
+      if (p.startsWith('/instance/fetchInstances')) return json(200, [{ ownerJid: `${SELF}@s.whatsapp.net` }]);
       if (p.startsWith('/message/send')) return json(201, { key: { id: `OUT-${Date.now()}` } });
       if (p.startsWith('/instance/logout/') || p.startsWith('/instance/delete/')) return json(200, { status: 'SUCCESS' });
       return json(404, { error: 'not found' });

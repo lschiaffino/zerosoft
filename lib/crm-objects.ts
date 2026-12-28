@@ -15,6 +15,7 @@ import { canSeeEntity, canSeeOwnedRow, filterByScope, ownerScopeSql, type OwnerS
 import { deleteFieldPermissions } from './crm-field-perms';
 import { coerceCustomFieldValue } from './crm-custom-fields';
 import { purgeObjectTrash, trashRecords } from './crm-trash';
+import { forgetObjectLinks } from './crm-object-link-cleanup';
 import { customLabelIds, customLabelValue, MAX_LABELS_PER_ASSOC, objectLabelPair, parseLinkLabels } from './crm-assoc-labels';
 
 /** Con qué se asocia un registro: contactos, empresas, deals, leads, tickets y otros registros de objetos propios. */
@@ -149,6 +150,8 @@ export async function deleteObject(workspaceId: string, id: string, db: Db = get
   await db.prepare('DELETE FROM crm_custom_fields_archived WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
   // Sus registros en la papelera se descartan: sin objeto no tienen dónde volver.
   await purgeObjectTrash(workspaceId, id, db);
+  // Su juego de etiquetas de asociación y los vínculos de otros registros con los suyos (el borrado es definitivo).
+  await forgetObjectLinks(workspaceId, id, db);
   // La ficha configurada para el objeto (Ajustes › Datos › Ficha de registro) se va con él.
   await db.prepare('DELETE FROM crm_record_layouts WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
   await db

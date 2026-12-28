@@ -587,6 +587,7 @@
     "removeValue": "Quitar {name}",
     "defaults": {
       "name": "Nombre",
+      "column": "Columna {n}",
       "status": "Estado",
       "due": "Vence",
       "notStarted": "Sin empezar",

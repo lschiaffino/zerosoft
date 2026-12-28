@@ -2283,6 +2283,8 @@ function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, Adv
   const obj = OBJECT_ASSOC_LINKS[entity];
   for (const [key, base] of Object.entries(OBJECT_ASSOC_FIELDS)) out[`assoc.obj:*.${key}`] = { ...base, exists: obj.head, existsAlias: obj.alias };
   out['assoc.obj:*.custom'] = { expr: '', type: 'text', linkOnly: true, exists: obj.head, existsAlias: obj.alias };
+  // Las etiquetas del vínculo con el registro (las del objeto propio, lista JSON en xol.labels).
+  out['assoc.obj:*.label'] = { expr: 'xol', type: 'select', assocLabels: true, labelList: true, exists: obj.head, existsAlias: obj.alias };
   const objCountHead = obj.head.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
   out['assoc.obj:*.count'] = { expr: `${objCountHead})`, type: 'number', countHead: objCountHead, countAlias: obj.alias };
   return out;
@@ -2320,6 +2322,15 @@ const RECORD_OBJECT_ASSOC_HEAD = `EXISTS (SELECT 1 FROM crm_object_records orc W
           SELECT xol.entity_id FROM crm_object_links xol WHERE xol.user_id = r.user_id AND xol.record_id = r.id AND xol.entity = 'record'
           UNION SELECT xol.record_id FROM crm_object_links xol WHERE xol.user_id = r.user_id AND xol.entity = 'record' AND xol.entity_id = r.id)`;
 
+/**
+ * Lo mismo que RECORD_OBJECT_ASSOC_HEAD con la fila del vínculo a la vista
+ * (alias xol, en cualquiera de las dos direcciones), para sus etiquetas.
+ */
+const RECORD_OBJECT_LINK_HEAD = `EXISTS (SELECT 1 FROM crm_object_links xol JOIN crm_object_records orc ON orc.user_id = r.user_id
+        AND orc.object_id = '${OBJECT_ASSOC_ID}' AND orc.id != r.id
+        AND ((xol.record_id = r.id AND orc.id = xol.entity_id) OR (xol.entity_id = r.id AND orc.id = xol.record_id))
+        WHERE xol.user_id = r.user_id AND xol.entity = 'record'`;
+
 const RECORD_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = (() => {
   const out: Record<string, AdvancedFieldDef> = {};
   for (const kind of Object.keys(RECORD_ASSOC_TABLES) as AssocFilterKind[]) {
@@ -2330,7 +2341,10 @@ const RECORD_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = (() => {
     }
     const countHead = link.head.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
     out[`assoc.${kind}.count`] = { expr: `${countHead})`, type: 'number', countHead, countAlias: link.alias };
+    // Las etiquetas del vínculo (las del objeto del listado, lista JSON en xol.labels).
+    out[`assoc.${kind}.label`] = { expr: 'xol', type: 'select', assocLabels: true, labelList: true, exists: link.head, existsAlias: link.alias };
   }
+  out['assoc.obj:*.label'] = { expr: 'xol', type: 'select', assocLabels: true, labelList: true, exists: RECORD_OBJECT_LINK_HEAD, existsAlias: 'orc' };
   for (const [key, base] of Object.entries(OBJECT_ASSOC_FIELDS)) out[`assoc.obj:*.${key}`] = { ...base, exists: RECORD_OBJECT_ASSOC_HEAD, existsAlias: 'orc' };
   const objCountHead = RECORD_OBJECT_ASSOC_HEAD.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
   out['assoc.obj:*.count'] = { expr: `${objCountHead})`, type: 'number', countHead: objCountHead, countAlias: 'orc' };

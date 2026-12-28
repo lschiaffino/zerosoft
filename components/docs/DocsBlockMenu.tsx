@@ -7,6 +7,7 @@ import type { PageLinkCandidate } from '@/lib/docs-page-links';
 import DocsGlyph, { type DocsGlyphName } from './DocsGlyphs';
 import DocsPageIcon from './DocsPageIcon';
 import { turnIntoShortcut } from '@/lib/docs-shortcuts';
+import { turnIntoOptionsFor } from '@/lib/docs-table-to-database';
 
 export interface BlockMenuCommand {
   key: string;
@@ -68,6 +69,8 @@ const DocsBlockMenu = forwardRef<
   const [q, setQ] = useState('');
   const [sub, setSub] = useState<null | 'turn' | 'color' | 'move'>(null);
   const [active, setActive] = useState(0);
+  // Una tabla solo pasa a base de datos y una base no se convierte: los demás tipos perderían su contenido.
+  const turnInto = useMemo(() => turnIntoOptionsFor(p.block.type, p.turnInto), [p.block.type, p.turnInto]);
   const searchRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     searchRef.current?.focus({ preventScroll: true });
@@ -91,7 +94,7 @@ const DocsBlockMenu = forwardRef<
     const needle = fold(q.trim());
     if (!needle) return [];
     const out = actions.filter((a) => !a.disabled && fold(a.label).includes(needle));
-    for (const c of p.turnInto) {
+    for (const c of turnInto) {
       const label = t(`editor.commands.${c.key}`);
       if (fold(label).includes(needle) || fold(t('editor.blockMenu.turnInto')).includes(needle))
         out.push({ id: `turn:${c.key}`, label: `${t('editor.blockMenu.turnInto')}: ${label}`, run: () => p.onTurnInto(c) });
@@ -104,7 +107,7 @@ const DocsBlockMenu = forwardRef<
         if (fold(bg).includes(needle)) out.push({ id: `color:${c}_bg`, label: `${t('editor.blockMenu.color')}: ${bg}`, run: () => p.onColor(`${c}_bg`) });
       }
     return out.slice(0, 30);
-  }, [q, actions, p, t]);
+  }, [q, actions, turnInto, p, t]);
 
   const flat = q.trim() ? results : actions.filter((a) => !a.disabled);
   useEffect(() => setActive(0), [q]);
@@ -178,6 +181,7 @@ const DocsBlockMenu = forwardRef<
         results.length ? results.map((a, i) => item(a, i)) : <p className="docs-bmenu-empty">{t('editor.blockMenu.noResults')}</p>
       ) : (
         <>
+          {turnInto.length > 0 && (
           <div className="docs-bmenu-turninto">
             <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sub === 'turn'} className="docs-bmenu-item" onClick={() => setSub(sub === 'turn' ? null : 'turn')}>
               <span className="docs-bmenu-label">{t('editor.blockMenu.turnInto')}</span>
@@ -185,7 +189,7 @@ const DocsBlockMenu = forwardRef<
             </button>
             {sub === 'turn' && (
               <div className="docs-bmenu-sub" role="menu">
-                {p.turnInto.map((cmd) => (
+                {turnInto.map((cmd) => (
                   <button
                     key={cmd.key}
                     type="button"
@@ -206,6 +210,7 @@ const DocsBlockMenu = forwardRef<
               </div>
             )}
           </div>
+          )}
           {p.isText && (
             <div className="docs-bmenu-turninto">
               <button

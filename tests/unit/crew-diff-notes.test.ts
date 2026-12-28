@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import type { SessionUser } from '@/lib/session';
 import { createConnection } from '@/lib/fleet/core';
-import { LIMITS, cleanNotes, followUpPrompt, noteKey, type DiffNote } from '@/lib/crew/types';
+import { LIMITS, cleanNotes, followUpPrompt, noteKey, rangeCode, type DiffNote } from '@/lib/crew/types';
 import { createTask, followUpTask, settleTask, startTask } from '@/lib/crew/core';
 import { crewActorOf } from '@/lib/crew/http';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
@@ -63,8 +63,38 @@ describe('Crew notas en el diff: reglas puras', () => {
     expect(p).toContain('2. README.md, removed line 7 (old numbering):\n   > old\n   Keep this line\n   please');
     // Solo notas, sin texto: el pedido son las notas.
     expect(followUpPrompt('', [note({ kind: 'ctx', code: '' })])).toBe(
-      'Address these review notes on the current diff. Each one points at a line of the changes:\n1. README.md, line 3:\n   Say which Node version.',
+      'Address these review notes on the current diff. Each one points at a line or a range of lines of the changes:\n1. README.md, line 3:\n   Say which Node version.',
     );
+  });
+
+  it('una nota sobre un rango: limpia el comienzo, recorta el código y lo ordena por la primera línea', () => {
+    const lines = Array.from({ length: LIMITS.noteRange + 5 }, (_, i) => ({ kind: 'add' as const, text: `line ${i}${' '.repeat(3)}` }));
+    const code = rangeCode(lines);
+    expect(code.split('\n')).toHaveLength(LIMITS.noteRange);
+    expect(code.split('\n')[0]).toBe('+line 0');
+    expect(rangeCode([{ kind: 'del', text: 'x'.repeat(LIMITS.noteCode + 50) }, { kind: 'ctx', text: 'y' }])).toBe(`-${'x'.repeat(LIMITS.noteCode)}\n y`);
+    const clean = cleanNotes([
+      note({ line: 8, text: 'single after' }),
+      note({ line: 12, from: { kind: 'del', line: 4 }, code: '-old\n+new', text: 'range' }),
+      // Un rango de una línea es una nota común; un comienzo raro se descarta.
+      note({ line: 20, from: { kind: 'add', line: 20 }, code: 'only', text: 'one line' }),
+      note({ line: 30, from: { kind: 'add', line: -2 }, text: 'bad from' }),
+      note({ line: 40, from: { kind: 'zzz' as DiffNote['kind'], line: 38 }, code: Array.from({ length: 50 }, () => '+z').join('\n'), text: 'long' }),
+    ]);
+    expect(clean.map((n) => n.text)).toEqual(['range', 'single after', 'one line', 'bad from', 'long']);
+    expect(clean[0].from).toEqual({ kind: 'del', line: 4 });
+    expect(clean[0].code).toBe('-old\n+new');
+    expect(clean[2].from).toBeUndefined();
+    expect(clean[3].from).toBeUndefined();
+    expect(clean[4].from).toEqual({ kind: 'ctx', line: 38 });
+    expect(clean[4].code.split('\n')).toHaveLength(LIMITS.noteRange);
+    // Las dos notas terminan en líneas distintas: no se pisan aunque los rangos se crucen.
+    expect(cleanNotes([note({ line: 6, from: { kind: 'add', line: 2 } }), note({ line: 5, from: { kind: 'add', line: 1 } })])).toHaveLength(2);
+  });
+
+  it('el pedido dice dónde empieza y termina el rango y lleva cada línea con su marca', () => {
+    const p = followUpPrompt('', [note({ line: 6, from: { kind: 'del', line: 4 }, code: '-old one\n+new one\n ', text: 'Merge these' })]);
+    expect(p).toContain('1. README.md, from removed line 4 (old numbering) to added line 6:\n   > -old one\n   > +new one\n   >  \n   Merge these');
   });
 });
 
