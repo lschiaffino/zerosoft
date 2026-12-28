@@ -58,7 +58,7 @@ jobs:
             exit 1
           fi
       # ffmpeg: Rec arma el MP4 de descarga con él (lib/rec-mp4.ts); los tests lo verifican con ffprobe.
-      - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - uses: ./.github/actions/ffmpeg
       - run: npm test
 
   # Qué pide este cambio (scripts/e2e-select.mjs con scripts/e2e-areas.json): qué specs de e2e y en cuántas
@@ -149,7 +149,7 @@ jobs:
       - run: tar -xf next-build.tar && rm next-build.tar
       - uses: ./.github/actions/playwright-chromium
       # ffmpeg: Rec arma el MP4 de descarga con él (lib/rec-mp4.ts); los tests lo verifican con ffprobe.
-      - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - uses: ./.github/actions/ffmpeg
       # Un worker por shard: los tests comparten el workspace demo de la base de cada corrida.
       # Partes repartidas por duración (scripts/e2e-shard.mjs con tests/e2e/timings.json), no por cantidad.
       # E2E_SPECS es la selección del PR; vacío, la suite completa.
@@ -259,7 +259,7 @@ jobs:
           name: next-build
       - run: tar -xf next-build.tar && rm next-build.tar
       - uses: ./.github/actions/playwright-chromium
-      - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - uses: ./.github/actions/ffmpeg
       - run: npx playwright test --pass-with-no-tests
         env:
           CI: 'true'
