@@ -1242,6 +1242,8 @@ export async function mergeContacts(
     await tdb
       .prepare('DELETE FROM crm_ticket_contacts WHERE contact_id = ? AND user_id = ? AND ticket_id IN (SELECT id FROM crm_tickets WHERE contact_id = ? AND user_id = ?)')
       .run(keepId, userId, keepId, userId);
+    // Leads: los del descartado pasan al que queda, como principal o como uno de los demás (sin repetirlo).
+    await (await import('./crm-lead-assoc')).moveLeadAssoc(userId, 'contact', dropId, keepId, tdb);
     // Activities.
     await tdb
       .prepare('UPDATE crm_activities SET contact_id = ?, updated_at = ? WHERE contact_id = ?')
@@ -2159,11 +2161,11 @@ const LEAD_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
 /**
  * Cómo se llega del registro del listado (alias de afuera) a cada objeto
  * asociado (alias de adentro, el de su mapa de propiedades). La empresa de un
- * contacto cuenta la principal y las demás asociadas. Los leads son los del
- * contacto o la empresa, y el de un deal es el lead que se convirtió en él.
- * Los tickets de un contacto o una empresa son aquellos donde es el principal
- * o uno de los demás (crm_ticket_contacts, crm_ticket_companies); los de un
- * deal, los que lo tienen como deal.
+ * contacto cuenta la principal y las demás asociadas. El lead de un deal es
+ * el que se convirtió en él. Los leads y los tickets de un contacto o una
+ * empresa son aquellos donde es el principal o uno de los demás
+ * (crm_lead_contacts, crm_lead_companies, crm_ticket_contacts,
+ * crm_ticket_companies); los tickets de un deal, los que lo tienen como deal.
  */
 const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals' | 'tickets' | 'leads', Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
   contacts: {
@@ -2176,7 +2178,11 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals' | 'tickets' | 'lead
       alias: 'd',
       head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.contact_id = c.id AND d.user_id = c.user_id',
     },
-    lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.contact_id = c.id AND l.user_id = c.user_id' },
+    lead: {
+      alias: 'l',
+      head: `EXISTS (SELECT 1 FROM crm_leads l WHERE l.user_id = c.user_id
+        AND (l.contact_id = c.id OR l.id IN (SELECT xfa.lead_id FROM crm_lead_contacts xfa WHERE xfa.contact_id = c.id AND xfa.user_id = c.user_id))`,
+    },
     ticket: {
       alias: 'tk',
       head: `EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.user_id = c.user_id
@@ -2193,7 +2199,11 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals' | 'tickets' | 'lead
       alias: 'd',
       head: 'EXISTS (SELECT 1 FROM crm_deal_companies xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.company_id = co.id AND d.user_id = co.user_id',
     },
-    lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.company_id = co.id AND l.user_id = co.user_id' },
+    lead: {
+      alias: 'l',
+      head: `EXISTS (SELECT 1 FROM crm_leads l WHERE l.user_id = co.user_id
+        AND (l.company_id = co.id OR l.id IN (SELECT xfa.lead_id FROM crm_lead_companies xfa WHERE xfa.company_id = co.id AND xfa.user_id = co.user_id))`,
+    },
     ticket: {
       alias: 'tk',
       head: `EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.user_id = co.user_id
@@ -2226,10 +2236,18 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals' | 'tickets' | 'lead
     },
     deal: { alias: 'd', head: 'EXISTS (SELECT 1 FROM crm_deals d WHERE d.id = t.deal_id AND d.user_id = t.user_id' },
   },
-  // Un lead: su contacto, su empresa y el deal que salió de convertirlo.
+  // Un lead: sus contactos y empresas (el principal y los demás, crm_lead_contacts y crm_lead_companies) y el deal que salió de convertirlo.
   leads: {
-    contact: { alias: 'c', head: 'EXISTS (SELECT 1 FROM crm_contacts c WHERE c.id = l.contact_id AND c.user_id = l.user_id' },
-    company: { alias: 'co', head: 'EXISTS (SELECT 1 FROM crm_companies co WHERE co.id = l.company_id AND co.user_id = l.user_id' },
+    contact: {
+      alias: 'c',
+      head: `EXISTS (SELECT 1 FROM crm_contacts c WHERE c.user_id = l.user_id
+        AND (c.id = l.contact_id OR c.id IN (SELECT xfa.contact_id FROM crm_lead_contacts xfa WHERE xfa.lead_id = l.id AND xfa.user_id = l.user_id))`,
+    },
+    company: {
+      alias: 'co',
+      head: `EXISTS (SELECT 1 FROM crm_companies co WHERE co.user_id = l.user_id
+        AND (co.id = l.company_id OR co.id IN (SELECT xfa.company_id FROM crm_lead_companies xfa WHERE xfa.lead_id = l.id AND xfa.user_id = l.user_id))`,
+    },
     deal: { alias: 'd', head: 'EXISTS (SELECT 1 FROM crm_deals d WHERE d.id = l.deal_id AND d.user_id = l.user_id' },
   },
 };

@@ -4,6 +4,7 @@ import { getCurrentUser, isWorkspaceAdmin, realUserId, type SessionUser } from '
 import { leadChangeBlock } from '@/lib/crm-object-rules';
 import { canSeeEntity, canSeeOwner, sessionScope } from '@/lib/crm-visibility';
 import { deleteLead, getLead, maskLeadRefs, updateLead } from '@/lib/crm-leads';
+import { listLeadAssoc } from '@/lib/crm-lead-assoc';
 import { leadUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 import { guardCustomWrite, hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
@@ -29,7 +30,10 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
   if (!lead) return notFound();
   // Qué puede hacer con él (la vista previa deja las propiedades de solo lectura si no lo puede editar).
   const access = await recordWriteAccess(sessionViewer(user), 'lead', id);
-  return NextResponse.json({ ...redactRow(lead, await hiddenFieldsFor(sessionFieldViewer(user), 'leads')), access });
+  // Todos sus contactos y empresas (el principal y los demás, lib/crm-lead-assoc.ts), solo los que la persona ve.
+  const scope = await sessionScope(user);
+  const [contacts, companies] = await Promise.all([listLeadAssoc(user.id, id, 'contact', scope ?? undefined), listLeadAssoc(user.id, id, 'company', scope ?? undefined)]);
+  return NextResponse.json({ ...redactRow(lead, await hiddenFieldsFor(sessionFieldViewer(user), 'leads')), access, associations: { contacts, companies } });
 }
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {

@@ -496,6 +496,8 @@ const PATHS: string[] = [
   "/api/crm/lead-stages/[id]",
   "/api/crm/leads",
   "/api/crm/leads/[id]",
+  "/api/crm/leads/[id]/companies",
+  "/api/crm/leads/[id]/contacts",
   "/api/crm/leads/[id]/convert",
   "/api/crm/list-folders",
   "/api/crm/lists",

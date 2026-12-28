@@ -240,13 +240,21 @@ function leadWhere(workspaceId: string, f: LeadFilter): { where: string; args: A
   // Filtrar por un contacto o una empresa que la persona no ve no trae nada (no confirma el vínculo).
   if (f.contactId) {
     const fc = scopeAnd('fc', f.ownerScope);
-    where.push(`l.contact_id = ? AND EXISTS (SELECT 1 FROM crm_contacts fc WHERE fc.id = l.contact_id AND fc.user_id = l.user_id${fc.sql})`);
-    args.push(f.contactId, ...fc.args);
+    // El contacto principal del lead o uno de los demás asociados (crm_lead_contacts).
+    where.push(
+      `(l.contact_id = ? OR EXISTS (SELECT 1 FROM crm_lead_contacts xlc WHERE xlc.lead_id = l.id AND xlc.contact_id = ? AND xlc.user_id = l.user_id))
+       AND EXISTS (SELECT 1 FROM crm_contacts fc WHERE fc.id = ? AND fc.user_id = l.user_id${fc.sql})`,
+    );
+    args.push(f.contactId, f.contactId, f.contactId, ...fc.args);
   }
   if (f.companyId) {
     const fco = scopeAnd('fco', f.ownerScope);
-    where.push(`l.company_id = ? AND EXISTS (SELECT 1 FROM crm_companies fco WHERE fco.id = l.company_id AND fco.user_id = l.user_id${fco.sql})`);
-    args.push(f.companyId, ...fco.args);
+    // La empresa principal del lead o una de las demás asociadas (crm_lead_companies).
+    where.push(
+      `(l.company_id = ? OR EXISTS (SELECT 1 FROM crm_lead_companies xlco WHERE xlco.lead_id = l.id AND xlco.company_id = ? AND xlco.user_id = l.user_id))
+       AND EXISTS (SELECT 1 FROM crm_companies fco WHERE fco.id = ? AND fco.user_id = l.user_id${fco.sql})`,
+    );
+    args.push(f.companyId, f.companyId, f.companyId, ...fco.args);
   }
   // Filtros avanzados: propiedades del lead, las propias y las de sus asociados (solo los que quien mira ve).
   appendAdvancedFilters(where, args, 'l', scopedListFilterFields('leads', f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
@@ -462,6 +470,9 @@ export async function updateLead(
       .prepare(`UPDATE crm_leads SET ${sets.map(([c]) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
       .run(...sets.map(([, v]) => v), now(), id);
   }
+  // El nuevo principal deja de estar entre los demás (lib/crm-lead-assoc.ts), para no aparecer dos veces.
+  if (data.contactId) await db.prepare('DELETE FROM crm_lead_contacts WHERE lead_id = ? AND contact_id = ? AND user_id = ?').run(id, data.contactId, workspaceId);
+  if (data.companyId) await db.prepare('DELETE FROM crm_lead_companies WHERE lead_id = ? AND company_id = ? AND user_id = ?').run(id, data.companyId, workspaceId);
   return (await db.prepare('SELECT * FROM crm_leads WHERE id = ?').get(id)) as CrmLeadRow;
 }
 
@@ -533,8 +544,10 @@ export async function convertLead(
     closeDate: data.closeDate ?? null,
     ownerId: lead.owner_id,
     source,
-    contactIds: lead.contact_id ? [lead.contact_id] : [],
+    // Todos sus contactos y empresas (lib/crm-lead-assoc.ts); el principal del lead es el del deal.
+    contactIds: await leadSecondaryIds(workspaceId, id, 'contact', lead.contact_id, db),
     companyId: lead.company_id,
+    companyIds: (await leadSecondaryIds(workspaceId, id, 'company', lead.company_id, db)).filter((x) => x !== lead.company_id),
   });
   if (!res.ok) return { ok: false, reason: res.reason };
   const stages = await ensureLeadStages(workspaceId, {}, db);
@@ -543,6 +556,21 @@ export async function convertLead(
     .prepare(`UPDATE crm_leads SET deal_id = ?, converted_at = ?, stage_id = ?, updated_at = ? WHERE id = ?`)
     .run(res.deal.id, now(), qualified?.id ?? lead.stage_id, now(), id);
   return { ok: true, dealId: res.deal.id };
+}
+
+/**
+ * El principal (si hay) y los demás contactos o empresas del lead que siguen existiendo, del más antiguo al más nuevo.
+ * Convertir el lead en deal los lleva a todos.
+ */
+async function leadSecondaryIds(workspaceId: string, leadId: string, kind: 'contact' | 'company', primaryId: string | null, db: Db): Promise<string[]> {
+  const [link, col, target] = kind === 'contact' ? ['crm_lead_contacts', 'contact_id', 'crm_contacts'] : ['crm_lead_companies', 'company_id', 'crm_companies'];
+  const rows = (await db
+    .prepare(
+      `SELECT lx.${col} AS id FROM ${link} lx JOIN ${target} x ON x.id = lx.${col} AND x.user_id = lx.user_id
+       WHERE lx.lead_id = ? AND lx.user_id = ? ORDER BY lx.created_at ASC, lx.rowid ASC`,
+    )
+    .all(leadId, workspaceId)) as Array<{ id: string }>;
+  return [...(primaryId ? [primaryId] : []), ...rows.map((r) => r.id).filter((x) => x !== primaryId)];
 }
 
 /** Cmd+K: leads por nombre, contacto o empresa. */
