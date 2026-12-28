@@ -273,6 +273,13 @@
       "nameHelp": "Si lo dejás vacío, usa tu primer nombre."
     },
     "groupAvatars": "Mostrar las fotos al lado de los mensajes en grupos",
+    "keyboard": {
+      "label": "Teclado",
+      "enterSends": "Enter manda el mensaje",
+      "enterSendsHelp": "Apagado, Enter hace un renglón nuevo y se manda con el botón o con ⌘/Ctrl+Enter.",
+      "spellCheck": "Revisar la ortografía mientras escribís",
+      "emojiReplace": "Reemplazar texto por emojis mientras escribís, como :) por 🙂"
+    },
     "sample": {
       "author": "Ana",
       "in": "¿Viste la nueva página de precios? La subimos hoy con los planes anuales.",

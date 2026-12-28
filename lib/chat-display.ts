@@ -33,6 +33,13 @@ export type ChatDisplay = { [K in DisplayChoice]: Options[K][number] } & {
   groupAvatars: boolean;
   /** El nombre de la firma (cleanSignatureName); vacío hasta que la persona prende la firma. */
   signatureName: string;
+  /**
+   * Teclado, como WhatsApp Web (Ajustes › Chats): Enter manda el mensaje (apagado, Enter hace un renglón nuevo y se
+   * manda con el botón o ⌘/Ctrl+Enter), revisar la ortografía, y reemplazar texto por emojis (":)" → 🙂, lib/emoticons.ts).
+   */
+  enterSends: boolean;
+  spellCheck: boolean;
+  emojiReplace: boolean;
 };
 
 export const DEFAULT_DISPLAY: ChatDisplay = {
@@ -47,7 +54,14 @@ export const DEFAULT_DISPLAY: ChatDisplay = {
   signature: 'off',
   groupAvatars: true,
   signatureName: '',
+  enterSends: true,
+  spellCheck: true,
+  // Apagado hasta que la persona lo prende: nadie ve que le cambien lo que escribe sin pedirlo.
+  emojiReplace: false,
 };
+
+/** Los ajustes de sí o no (casillas). */
+export const DISPLAY_FLAGS = ['groupAvatars', 'enterSends', 'spellCheck', 'emojiReplace'] as const;
 
 /** Lo guardado o lo que manda el cliente → un ajuste válido (lo desconocido vuelve al valor por defecto). */
 export function cleanDisplay(raw: unknown): ChatDisplay {
@@ -65,7 +79,7 @@ export function cleanDisplay(raw: unknown): ChatDisplay {
     const v = o[key];
     if (typeof v === 'string' && (DISPLAY_OPTIONS[key] as readonly string[]).includes(v)) out[key] = v;
   }
-  if (typeof o.groupAvatars === 'boolean') out.groupAvatars = o.groupAvatars;
+  for (const key of DISPLAY_FLAGS) if (typeof o[key] === 'boolean') out[key] = o[key];
   if (typeof o.signatureName === 'string') out.signatureName = cleanSignatureName(o.signatureName);
   return out as ChatDisplay;
 }

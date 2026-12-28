@@ -157,7 +157,8 @@ function SignatureName({ value, onSave, label, help }: { value: string; onSave: 
 /**
  * Ajuste "Visualización" de los chats (Inbox y Lines), por persona: tamaño
  * del texto, vista previa de links, fotos y videos, densidad de la lista,
- * ancho de los mensajes, fondo (con dibujo o liso, y su color) y avatares en grupos. Cada opción se ve en la
+ * ancho de los mensajes, fondo (con dibujo o liso, y su color), avatares en grupos y el teclado (Enter manda,
+ * ortografía, emojis por texto). Cada opción se ve en la
  * vista previa (una lista y un chat de grupo con las mismas clases que los
  * chats) y en los chats al instante, y se guarda sola. Se llega también desde
  * el menú ⋯ de un chat (#chat-display).
@@ -251,6 +252,19 @@ export default function DisplaySection({ variant = 'ui' }: { variant?: 'ui' | 'i
               <input type="checkbox" checked={display.groupAvatars} onChange={(e) => void pick({ groupAvatars: e.target.checked })} />
               <span>{t('groupAvatars')}</span>
             </label>
+            {/* Teclado, como WhatsApp Web (Ajustes › Chats): Enter manda, ortografía y emojis. Vale en Lines y en Inbox. */}
+            <div className="wa-display-row" role="group" aria-labelledby="wa-display-keyboard" data-testid="display-keyboard">
+              <span className="wa-display-label" id="wa-display-keyboard">
+                {t('keyboard.label')}
+              </span>
+              {(['enterSends', 'spellCheck', 'emojiReplace'] as const).map((key) => (
+                <label key={key} className="ui-check wa-display-check">
+                  <input type="checkbox" checked={display[key]} data-testid={`display-${key}`} onChange={(e) => void pick({ [key]: e.target.checked })} />
+                  <span>{t(`keyboard.${key}`)}</span>
+                </label>
+              ))}
+              {!display.enterSends && <span className={c.help}>{t('keyboard.enterSendsHelp')}</span>}
+            </div>
           </div>
           {/* Vista previa con las mismas clases y componentes que los chats: lo que cambia cada opción se ve acá. */}
           <div className="wa-display-preview">

@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-27',
+  lastReviewed: '2026-12-28',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -937,6 +937,13 @@ const parity: ProductParity = {
         'Like Chat lock in WhatsApp: from the chat menu, a chat leaves your list, search and counters and goes to Locked chats, at the top of the list, which opens only with your PIN (4 to 12 digits, saved as a hash, the same one in Inbox; 5 tries every 15 minutes). Opening a locked chat by its link asks for the PIN too, and its push notifications say neither who wrote nor what. The lock is yours: teammates still see a shared chat as usual. Forgot PIN unlocks every chat and deletes the PIN, without deleting messages. It uses a PIN of its own, not a passkey or Face ID, and notices of an assignment still show the chat name. Tested with the fake provider',
         'Como Bloquear chat de WhatsApp: desde el menú del chat, el chat sale de tu lista, de la búsqueda y de los contadores y va a Chats bloqueados, arriba de la lista, que se abre solo con tu PIN (de 4 a 12 dígitos, guardado con hash, el mismo que en Inbox; 5 intentos cada 15 minutos). Abrir un chat bloqueado por su link también pide el PIN, y sus avisos push no dicen quién escribió ni qué. El bloqueo es tuyo: el equipo sigue viendo un chat compartido como siempre. Olvidé el PIN desbloquea todos los chats y borra el PIN, sin borrar mensajes. Usa un PIN propio, no una passkey ni Face ID, y los avisos de una asignación siguen mostrando el nombre del chat. Probado con el proveedor falso',
         'Como Trancar conversa do WhatsApp: pelo menu da conversa, ela sai da sua lista, da busca e dos contadores e vai para Conversas trancadas, no topo da lista, que só abre com o seu PIN (de 4 a 12 dígitos, salvo com hash, o mesmo do Inbox; 5 tentativas a cada 15 minutos). Abrir uma conversa trancada pelo link também pede o PIN, e os avisos push não dizem quem escreveu nem o quê. A trava é sua: a equipe continua vendo uma conversa compartilhada como sempre. Esqueci o PIN destranca todas as conversas e apaga o PIN, sem apagar mensagens. Usa um PIN próprio, não uma passkey nem Face ID, e os avisos de uma atribuição continuam mostrando o nome da conversa. Testado com o provedor falso',
+      ],
+    }),
+    row('wa-keyboard-settings', 'inbox', ['Keyboard settings: Enter sends, text to emoji, spell check', 'Ajustes del teclado: Enter manda, texto a emoji, ortografía', 'Ajustes do teclado: Enter envia, texto para emoji, ortografia'], 'have', {
+      detail: [
+        'Like Settings › Chats in WhatsApp Web, in Settings › Display › Keyboard: "Enter sends the message" (off, Enter adds a new line and you send with the button or ⌘/Ctrl+Enter), "Replace text with emoji" (:) becomes 🙂 as you type; :D or <3 after the space; off by default) and spell check. One setting per person for Lines and Inbox, in the chat box and in photo captions',
+        'Como Ajustes › Chats de WhatsApp Web, en Ajustes › Visualización › Teclado: "Enter manda el mensaje" (apagado, Enter hace un renglón nuevo y se manda con el botón o con ⌘/Ctrl+Enter), "Reemplazar texto por emojis" (:) se vuelve 🙂 mientras escribís; :D o <3 después del espacio; apagado de entrada) y ortografía. Un ajuste por persona para Lines e Inbox, en el campo del chat y en el texto de las fotos',
+        'Como Configurações › Conversas do WhatsApp Web, em Ajustes › Visualização › Teclado: "Enter envia a mensagem" (desligado, Enter cria uma nova linha e você envia com o botão ou com ⌘/Ctrl+Enter), "Substituir texto por emojis" (:) vira 🙂 enquanto você digita; :D ou <3 depois do espaço; desligado no início) e ortografia. Um ajuste por pessoa para Lines e Inbox, no campo da conversa e na legenda das fotos',
       ],
     }),
   ],

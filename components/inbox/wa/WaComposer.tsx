@@ -21,6 +21,7 @@ import { useEmojiSuggest } from '@/components/groups/wa/useEmojiSuggest';
 import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import { enterSends } from '@/components/groups/wa/keyboard';
+import { typedEmoticon } from '@/lib/emoticons';
 import { CalendarCheck, CheckIcon, ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
 import { AvailabilityDialog } from '@/components/groups/wa/lazy-dialogs';
 import { insertBlock } from '@/lib/availability';
@@ -693,6 +694,7 @@ const WaComposer = forwardRef<
           aria-busy={paused || undefined}
           className="wa-input"
           data-testid="composer-input"
+          spellCheck={chatDisplay.spellCheck}
           rows={1}
           value={text}
           disabled={disabled}
@@ -714,7 +716,8 @@ const WaComposer = forwardRef<
             if (e.key === 'Tab') setQuickOn(true);
           }}
           onChange={(e) => {
-            const v = e.target.value;
+            // "Reemplazar texto por emojis" (Ajustes › Visualización › Teclado): ":)" → 🙂 mientras se escribe.
+            const v = typedEmoticon(e.target, (e.nativeEvent as InputEvent).inputType, chatDisplay.emojiReplace);
             setText(v);
             setCaret(e.target.selectionStart ?? v.length);
             if (v.trim()) onTyping?.();
@@ -808,7 +811,7 @@ const WaComposer = forwardRef<
               return;
             }
             // En el teléfono Enter hace un renglón nuevo y se manda con el botón (keyboard.ts enterSends).
-            if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing && enterSends(e)) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing && enterSends(e, chatDisplay.enterSends)) {
               e.preventDefault();
               void send();
               return;

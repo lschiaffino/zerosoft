@@ -7,6 +7,8 @@ import { extensionOf, fileSize, posterFrame } from './format';
 import { ClockIcon, Close, DocIcon, Plus, SendIcon, Smiley } from './icons';
 import ImageEditor from './ImageEditor';
 import { enterSends } from './keyboard';
+import { useChatDisplay } from '@/components/chat-style/ChatStyle';
+import { typedEmoticon } from '@/lib/emoticons';
 import EmojiPicker from './EmojiPicker';
 import MentionTextarea from './MentionTextarea';
 import Avatar from './Avatar';
@@ -162,6 +164,8 @@ export default function AttachPreview({
 }) {
   const t = useTranslations('groups');
   const te = useTranslations('groups.wa.editor');
+  // Teclado de la persona (Ajustes › Visualización): Enter manda, ortografía y emojis, como en el campo del chat.
+  const keys = useChatDisplay();
   const locale = useLocale();
   const [current, setCurrent] = useState(items[0]?.key ?? '');
   const captionRef = useRef<HTMLTextAreaElement>(null);
@@ -505,11 +509,13 @@ export default function AttachPreview({
             className="input wa-attach-input"
             data-testid="attach-caption"
             rows={1}
+            spellCheck={keys.spellCheck}
             highlights={hits}
             value={caption}
             onChange={(e) => {
-              setCaptionOf(it.key, e.target.value);
-              setCaret(e.target.selectionStart ?? e.target.value.length);
+              const v = typedEmoticon(e.target, (e.nativeEvent as InputEvent).inputType, keys.emojiReplace);
+              setCaptionOf(it.key, v);
+              setCaret(e.target.selectionStart ?? v.length);
               setMentionIdx(0);
               if (closedAt !== null && !e.target.value.slice(closedAt).startsWith('@')) setClosedAt(null);
             }}
@@ -560,7 +566,7 @@ export default function AttachPreview({
                 void send('later');
                 return;
               }
-              if (e.key === 'Enter' && !e.shiftKey && enterSends(e)) {
+              if (e.key === 'Enter' && !e.shiftKey && enterSends(e, keys.enterSends)) {
                 e.preventDefault();
                 e.stopPropagation();
                 void send();
