@@ -5094,8 +5094,10 @@ export default function DocsEditor({
                   <button
                     type="button"
                     role="menuitem"
-                    className="docs-menu-item docs-menu-toggle"
+                    className="docs-menu-item"
                     data-testid="docs-all-toggles"
+                    // El atajo va en el tooltip: al lado del texto no entra en el menú de 240px en es/pt.
+                    title={IS_MAC ? '⌘⌥T' : 'Ctrl+Alt+T'}
                     aria-keyshortcuts={IS_MAC ? 'Meta+Alt+T' : 'Control+Alt+T'}
                     onClick={() => {
                       setMenuOpen(false);
@@ -5103,7 +5105,6 @@ export default function DocsEditor({
                     }}
                   >
                     {t(togglesAction === 'expand' ? 'editor.expandAllToggles' : 'editor.collapseAllToggles')}
-                    <span className="docs-command-shortcut" aria-hidden="true">{IS_MAC ? '⌘⌥T' : 'Ctrl+Alt+T'}</span>
                   </button>
                 )}
                 {menuExtra && (
