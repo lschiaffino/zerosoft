@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Áurea Bienestar · Concepto</title>
+<link rel="stylesheet" href="aurea.css">
+<script src="products.js"></script>
+<script src="aurea.js"></script>
+</head>
+<body>
+<div id="site-header"></div>
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Dormí, trabajá y movete sin dolor</h1>
+      <p>Soluciones ergonómicas para tu descanso, tu postura y tu día a día. Envíos a todo el país.</p>
+      <a class="btn btn-primary" href="#productos">Ver productos</a>
+      <a class="btn btn-ghost" href="separador-de-piernas.html" style="margin-left:8px">Separador de piernas</a>
+    </div>
+    <div class="art"><img src="https://acdn-us.mitiendanube.com/stores/005/865/186/products/separador-de-piernas-75d0369707887f1ce117693068545260-1024-1024.webp" alt="Almohada separadora de piernas en uso"></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>Encontrá lo que necesitás</h2>
+    <div class="cats">
+      <a class="cat" href="https://www.aureabienestar.com/almohadas/">Almohadas<small>Cervicales, memory foam, viaje</small></a>
+      <a class="cat" href="https://www.aureabienestar.com/almohadones-posturales/">Almohadones posturales<small>Para sentarse y dormir</small></a>
+      <a class="cat" href="https://www.aureabienestar.com/postura-y-espalda/">Postura y espalda<small>Fajas, correctores, plantillas</small></a>
+      <a class="cat" href="https://www.aureabienestar.com/home-office/">Home office<small>Lumbares y asientos</small></a>
+      <a class="cat" href="https://www.aureabienestar.com/rehabilitacion-y-movilidad/">Rehabilitación<small>Frío-calor, movilidad</small></a>
+      <a class="cat" href="https://www.aureabienestar.com/bastones-y-andadores/">Bastones y andadores<small>Seguridad al caminar</small></a>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="productos" style="padding-top:0">
+  <div class="wrap">
+    <h2>Los más elegidos</h2>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0">
+  <div class="wrap">
+    <div class="promo">
+      <div>
+        <h3>¿Dormís de costado y te duele la espalda?</h3>
+        <p>Conocé cómo un separador de piernas alinea tu cadera y tu columna mientras dormís.</p>
+      </div>
+      <a class="btn" href="separador-de-piernas.html">Ver cómo funciona</a>
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0">
+  <div class="wrap trust">
+    <div><b>Envío gratis</b>En compras desde $99.000, a todo el país.</div>
+    <div><b>5% off por transferencia</b>Pagando por transferencia bancaria.</div>
+    <div><b>Cambios y devoluciones</b><a href="https://www.aureabienestar.com/cambios-y-devoluciones/">Conocé la política</a>.</div>
+    <div><b>Atención personalizada</b>Te ayudamos a elegir el producto ideal.</div>
+  </div>
+</section>
+
+<div id="site-footer"></div>
+
+<script>
+  (function () {
+    var A = window.AUREA;
+    var items = window.AUREA_PRODUCTS.slice().sort(function (a, b) { return (b.slug.indexOf('separador') >= 0) - (a.slug.indexOf('separador') >= 0); });
+    document.getElementById('grid').innerHTML = items.map(function (p) {
+      return '<a class="card" href="producto.html?p=' + encodeURIComponent(p.slug) + '">' +
+        '<div class="ph"><img loading="lazy" src="' + p.thumb + '" alt=""></div>' +
+        '<div class="body"><div class="name">' + A.esc(p.name) + '</div>' +
+        '<div class="price">' + A.fmt(p.price) + '</div>' +
+        '<div class="xfer">' + A.fmt(p.price * (1 - A.XFER)) + ' por transferencia</div></div></a>';
+    }).join('');
+  })();
+</script>
+</body>
+</html>

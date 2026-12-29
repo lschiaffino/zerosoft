@@ -295,6 +295,7 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
 
   const responses: Array<Extract<InboundEvent, { type: 'event_response' }>> = [];
   const edits: Array<Extract<InboundEvent, { type: 'event_edit' }>> = [];
+  const notices: Array<Extract<InboundEvent, { type: 'notice' }>> = [];
   for (const ev of events.slice(0, 2000)) {
     try {
       if (ev.type === 'message') {
@@ -398,6 +399,9 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
         edits.push(ev);
       } else if (ev.type === 'contact') {
         await applyContact(number, ev);
+      } else if (ev.type === 'notice') {
+        // Al final: el chat puede llegar con un mensaje más adelante en la misma tanda.
+        notices.push(ev);
       } else res.ignored++;
     } catch (err) {
       // Historial: se cuenta y se loguea, nunca pide un reintento (no se reenvía la tanda entera por un mensaje).
@@ -439,6 +443,21 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
     await db
       .prepare('UPDATE groups_chats SET last_message_at = ?, last_message_preview = ? WHERE id = ? AND (last_message_at IS NULL OR last_message_at <= ?)')
       .run(l.at, l.preview, chatId, l.at);
+  }
+  // Los mensajes de sistema del historial ("Tu código de seguridad cambió", llamadas perdidas, avisos del grupo):
+  // después de los mensajes, así el chat ya está y la vista previa compara contra lo último (lib/wa-group-system.ts).
+  if (notices.length) {
+    const { linesNotice } = await import('./wa-group-system');
+    for (const ev of notices) {
+      try {
+        if (await linesNotice(number, { ...ev, history: true })) res.messages++;
+        else res.ignored++;
+      } catch (err) {
+        res.ignored++;
+        // eslint-disable-next-line no-console
+        console.error('[groups] history event failed', ev.type, (err as Error)?.name ?? 'error');
+      }
+    }
   }
   // Una respuesta que llegó por acá (el teléfono respondió y el mensaje entró tarde, como historial): el chat deja de
   // esperar si respondía a lo que lo hacía esperar.

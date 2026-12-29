@@ -13,6 +13,7 @@
  * La URL del gateway pasa por safeFetch (sin hosts privados) salvo en
  * self-host con ALLOW_PRIVATE_WEBHOOKS=true. Los errores no llevan la key.
  */
+import { noticeFromProtocol, noticeFromStub, noticePerson } from './wa-system-notices';
 import { readTextCapped, safeFetch, UnsafeUrlError } from './safe-fetch';
 import { gatewayReason, mediaWireOf, wireMessage, type MediaWire } from './wa-media-wire';
 import { linkHqOf } from './wa-link-thumb';
@@ -1154,6 +1155,18 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
       ? firstLid(key.participant, m.participant, key.participantAlt, key.participantLid, m.participantLid)
       : firstLid(key.remoteJid, key.remoteJidAlt, key.senderLid, m.senderLid);
   const chatLid = isGroup ? '' : firstLid(key.remoteJid, key.remoteJidAlt, key.senderLid, m.senderLid);
+  // Quién hizo lo que dice un aviso: la cuenta, quien escribe en el grupo o la otra persona del 1:1.
+  const actor = fromMe ? 'me' : noticePerson(isGroup ? participant || (senderLid ? `${senderLid}@lid` : '') : chatId);
+  const evTsRaw = Number(m.messageTimestamp);
+  const noticeAt = Number.isFinite(evTsRaw) && evTsRaw > 0 ? { at: new Date(evTsRaw > 1e12 ? evTsRaw : evTsRaw * 1000).toISOString() } : {};
+  // Un mensaje de sistema de WhatsApp (stub, sin `message`): parche 0025 de infra/evolution (lib/wa-system-notices.ts).
+  if (!m.message && m.messageStubType !== undefined && m.zsUndecryptable !== true) {
+    const notice = noticeFromStub(m.messageStubType, m.messageStubParameters, actor, isGroup);
+    return notice ? [{ type: 'notice', chatId, providerMessageId: id, notice, ...noticeAt, ...(history ? { history: true } : {}) }] : [];
+  }
+  // Mensajes temporales en un 1:1 (protocolMessage EPHEMERAL_SETTING): el aviso.
+  const ephemeral = noticeFromProtocol(unwrapBaileys((m.message ?? {}) as Json).message.protocolMessage, actor);
+  if (ephemeral) return [{ type: 'notice', chatId, providerMessageId: id, notice: ephemeral, ...noticeAt, ...(history ? { history: true } : {}) }];
   const pollUpdate = ((m.message ?? {}) as Json).pollUpdateMessage as Json | undefined;
   if (pollUpdate) {
     // Evolution (2.3.x, MESSAGES_UPSERT) manda el voto descifrado en vote.selectedOptions: los nombres de las opciones
@@ -1196,6 +1209,7 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
         providerMessageId: pinIn.target,
         pinned: pinIn.pinned,
         ...(pinIn.durationSec ? { durationSec: pinIn.durationSec } : {}),
+        ...(actor ? { by: actor } : {}),
         ...(Number.isFinite(pinTs) && pinTs > 0 ? { at: new Date(pinTs > 1e12 ? pinTs : pinTs * 1000).toISOString() } : {}),
       },
     ];
@@ -1557,7 +1571,7 @@ export function parseEvolutionWebhook(body: unknown): InboundEvent[] {
         if (typeof g.subject === 'string' && g.subject.trim()) return [{ type: 'group', chatId: id, event: 'subject', subject: g.subject.replace(/\s+/g, ' ').trim().slice(0, 200), author }];
         if (typeof g.desc === 'string') return [{ type: 'group', chatId: id, event: 'description', author }];
         // La foto (parche 0008: el mensaje de sistema GROUP_CHANGE_ICON sale como groups.update con `picture`).
-        if (g.picture === 'changed' || g.picture === 'removed') return [{ type: 'group', chatId: id, event: 'icon', author }];
+        if (g.picture === 'changed' || g.picture === 'removed') return [{ type: 'group', chatId: id, event: 'icon', author, ...(g.picture === 'removed' ? { removed: true } : {}) }];
         // Ajustes (Baileys los manda en groups.update con quién los cambió): solo admins escriben, solo admins editan,
         // mensajes temporales. Pueden venir juntos.
         const out: InboundEvent[] = [];

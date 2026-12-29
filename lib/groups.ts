@@ -3692,6 +3692,16 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         // Fijado o desfijado en WhatsApp (el teléfono o alguien del chat): lo mismo en Lines.
         const { ingestPin } = await import('./groups-inbox');
         if (!(await ingestPin(number, ev))) res.ignored++;
+        else {
+          // Y el aviso en el chat, como en WhatsApp: "Ana fijó un mensaje".
+          const { linesNotice, pinNotice } = await import('./wa-group-system');
+          const n = pinNotice(ev);
+          if (n) await linesNotice(number, n).catch((err: unknown) => console.error('[groups] aviso de pin', err instanceof Error ? err.name : 'error'));
+        }
+      } else if (ev.type === 'notice') {
+        // Un mensaje de sistema de WhatsApp (código de seguridad, mensajes temporales, link de invitación…): lib/wa-group-system.ts.
+        const { linesNotice } = await import('./wa-group-system');
+        if (!(await linesNotice(number, ev))) res.ignored++;
       } else if (ev.type === 'call') {
         const { ingestCall } = await import('./groups-inbox');
         await ingestCall(number, ev);
