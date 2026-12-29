@@ -129,9 +129,12 @@ test('lista: ⌘K › Make a copy sobre una fila, y a 390 sin scroll lateral', a
 
 test('con sub-issues: la casilla los copia debajo de la copia; sin marcarla no', async ({ page, request }) => {
   const s = await seed(request);
+  const subs: Record<string, string> = {};
   for (const title of ['Write the query', 'Add the button']) {
-    await ok(request.post(`/api/track/projects/${s.team}/issues`, { data: { title: `${title} ${s.tag}`, parentId: s.original.id } }));
+    subs[title] = (await ok<{ id: string }>(request.post(`/api/track/projects/${s.team}/issues`, { data: { title: `${title} ${s.tag}`, parentId: s.original.id } }))).id;
   }
+  // Un sub-issue de un sub-issue: también viaja, debajo de la copia de su padre (como Linear).
+  await ok(request.post(`/api/track/projects/${s.team}/issues`, { data: { title: `Index the table ${s.tag}`, parentId: subs['Write the query'] } }));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/en/app/track/issues/${s.original.id}`, { waitUntil: 'networkidle' });
   const qc = page.getByTestId('track-qc');
@@ -169,6 +172,12 @@ test('con sub-issues: la casilla los copia debajo de la copia; sin marcarla no',
   const kids = (await ok<{ rows: Issue[] }>(request.get(`/api/track/issues/${full.id}/children`))).rows;
   expect(kids.map((k) => k.title).sort()).toEqual([`Add the button ${s.tag}`, `Write the query ${s.tag}`]);
   expect((await ok<{ rows: Issue[] }>(request.get(`/api/track/issues/${s.original.id}/children`))).rows).toHaveLength(2);
+  const query = kids.find((k) => k.title === `Write the query ${s.tag}`)!;
+  expect(query.id).not.toBe(subs['Write the query']);
+  const grand = (await ok<{ rows: Issue[] }>(request.get(`/api/track/issues/${query.id}/children`))).rows;
+  expect(grand.map((g) => g.title)).toEqual([`Index the table ${s.tag}`]);
+  // El nieto del original sigue en su lugar.
+  expect((await ok<{ rows: Issue[] }>(request.get(`/api/track/issues/${subs['Write the query']}/children`))).rows).toHaveLength(1);
 
   // Un issue sin sub-issues no muestra la casilla. A 390 la casilla entra y mide 40px.
   await page.setViewportSize({ width: 390, height: 844 });

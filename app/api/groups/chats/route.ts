@@ -96,11 +96,11 @@ export async function GET(req: Request) {
       if (!(await chatLockOpen(s.me))) return groupsError(423, 'locked');
     }
     const { activeImports, kickImport } = await import('@/lib/groups-import');
-    const { countUnreadChats, countArchivedChats, countHiddenChats, droppedNumbers, delayedNumbers } = await import('@/lib/groups');
+    const { countUnreadChats, countArchivedChats, countHiddenChats, droppedNumbers, delayedNumbers, archiveBrokenNumbers } = await import('@/lib/groups');
     const { hubspotConnected } = await import('@/lib/groups-hubspot');
     // La lista y lo que la acompaña van juntos: ninguna consulta espera a la otra.
     const { lockedCount } = await import('@/lib/chat-lock');
-    const [res, imports, unreadChats, archived, dropped, hubspotOn, hidden, delayed, lockedChats] = await Promise.all([
+    const [res, imports, unreadChats, archived, dropped, hubspotOn, hidden, delayed, lockedChats, archiveBroken] = await Promise.all([
       listChats(s.ws, s.me, {
         ...base,
         locale: pageLocale(req),
@@ -144,14 +144,16 @@ export async function GET(req: Request) {
       withMeta ? delayedNumbers(s.ws, viewer).catch(() => []) : Promise.resolve([]),
       // Cuántos bloqueó quien mira (la fila "Chats bloqueados").
       withMeta ? lockedCount('lines', s.me, s.ws).catch(() => 0) : Promise.resolve(0),
+      // Líneas que no pueden sincronizar el archivado con WhatsApp: aviso para volver a vincularlas.
+      withMeta ? archiveBrokenNumbers(s.ws, viewer).catch(() => []) : Promise.resolve([]),
     ]);
     // Mientras alguien mira la bandeja, la importación avanza sin esperar al cron (cada tanda reclama su fila).
     for (const im of imports) if (im.status === 'queued' || im.status === 'running') await kickImport(im.numberId);
     if (paged) {
       const page = { rows: res.rows, next: res.next ?? null, pinned: res.pinned ?? 0 };
-      return conditionalJson(req, withMeta ? { ...page, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn, locked: lockedChats } : page);
+      return conditionalJson(req, withMeta ? { ...page, imports, unreadChats, archived, hidden, dropped, delayed, archiveBroken, hubspot: hubspotOn, locked: lockedChats } : page);
     }
-    return conditionalJson(req, withMeta ? { ...res, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn, locked: lockedChats } : res);
+    return conditionalJson(req, withMeta ? { ...res, imports, unreadChats, archived, hidden, dropped, delayed, archiveBroken, hubspot: hubspotOn, locked: lockedChats } : res);
   })().finally(speed);
 }
 

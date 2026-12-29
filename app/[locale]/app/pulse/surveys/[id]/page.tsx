@@ -7,6 +7,7 @@ import { recordProjectId } from '@/lib/analytics/guard';
 import { analyticsPage } from '@/lib/analytics/page';
 import { listFlags } from '@/lib/analytics/records';
 import { getSurvey } from '@/lib/analytics/surveys';
+import { projectTz } from '@/lib/analytics/tz';
 import { requireUser } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,7 @@ export default async function AnalyticsSurveyPage(props: { params: Promise<{ loc
   return (
     <>
       <SyncProject projectId={ctx.project.id} currentId={cookieCtx.project?.id ?? null} />
-      <SurveyEditor key={survey.id} survey={survey} flagKeys={flags.map((f) => f.key)} publicKey={ctx.project.public_key} tzOffsetMin={Number(ctx.project.tz_offset_min)} now={Date.now()} />
+      <SurveyEditor key={survey.id} survey={survey} flagKeys={flags.map((f) => f.key)} publicKey={ctx.project.public_key} tz={projectTz(ctx.project)} now={Date.now()} />
     </>
   );
 }

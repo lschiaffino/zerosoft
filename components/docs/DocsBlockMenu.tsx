@@ -55,6 +55,8 @@ const DocsBlockMenu = forwardRef<
     onTurnInto: (cmd: BlockMenuCommand) => void;
     onColor: (color: DocsBlockColor | undefined) => void;
     onDuplicate: () => void;
+    /** Imagen, video, audio, PDF o archivo: elegir otro archivo para el mismo bloque. */
+    onReplace?: () => void;
     onCopyLink?: () => void;
     onInsertBelow: () => void;
     onComment?: () => void;
@@ -78,6 +80,7 @@ const DocsBlockMenu = forwardRef<
 
   const actions: Action[] = useMemo(() => {
     const list: Action[] = [];
+    if (p.onReplace) list.push({ id: 'replace', label: t('editor.blockMenu.replace'), run: p.onReplace });
     if (p.onMoveTo) list.push({ id: 'move', label: t('editor.blockMenu.moveTo'), hint: '', run: () => setSub('move') });
     list.push({ id: 'duplicate', label: t('editor.blockMenu.duplicate'), hint: `${MOD}D`, run: p.onDuplicate });
     if (p.onCopyLink) list.push({ id: 'copy', label: t('editor.blockMenu.copyLink'), run: p.onCopyLink });

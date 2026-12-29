@@ -3,7 +3,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import type { DocsBlock } from '@/lib/docs-types';
-import { formatFileSize, isDocsUploadUrl } from '@/lib/docs-files';
+import { formatFileSize, isDocsUploadUrl, versionedFileHref } from '@/lib/docs-files';
 import { sanitizeHtml, serializeEditable } from '@/lib/docs-richtext';
 import DocsGlyph from './DocsGlyphs';
 import DocsEditorImage, { uploadPreview, uploadSize } from './DocsEditorImage';
@@ -16,6 +16,8 @@ interface Props {
   onChange: (index: number, patch: Partial<DocsBlock>) => void;
   onKeyDown: (index: number, e: React.KeyboardEvent<HTMLElement>) => void;
   onFocus: (index: number) => void;
+  /** Reemplazar el archivo (sin esto, no se ofrece: lectura o sin subidas). */
+  onReplace?: (blockId: string) => void;
 }
 
 const SIZED = new Set(['image', 'video', 'pdf']);
@@ -26,12 +28,13 @@ const SIZED = new Set(['image', 'video', 'pdf']);
  * reproductor; PDF embebido con su visor. Todo se pide a la ruta con permisos
  * (/api/docs/files o la de Notes). Bloque atómico: se enfoca entero.
  */
-const DocsMediaBlock = forwardRef<HTMLDivElement, Props>(({ block, index, focused, fileHref, onChange, onKeyDown, onFocus }, ref) => {
+const DocsMediaBlock = forwardRef<HTMLDivElement, Props>(({ block, index, focused, fileHref, onChange, onKeyDown, onFocus, onReplace }, ref) => {
   const t = useTranslations('docs');
   const hasFile = isDocsUploadUrl(block.url) || block.url === '';
   const name = block.name || t('editor.upload.untitledFile');
-  const href = fileHref ? fileHref(block.id) : block.url ?? '';
-  const download = fileHref ? fileHref(block.id, { download: true }) : block.url ?? '';
+  // La ruta del bloque no cambia al reemplazar el archivo: la versión evita que se vea el anterior.
+  const href = fileHref ? versionedFileHref(fileHref(block.id), block.url) : block.url ?? '';
+  const download = fileHref ? versionedFileHref(fileHref(block.id, { download: true }), block.url) : block.url ?? '';
   const local = uploadPreview(block.url);
   const videoSize = block.type === 'video' ? uploadSize(block.url) : undefined;
   const src = local ?? href;
@@ -221,6 +224,18 @@ const DocsMediaBlock = forwardRef<HTMLDivElement, Props>(({ block, index, focuse
             >
               <DocsGlyph name="caption" size={14} />
             </button>
+            {onReplace && (
+              <button
+                type="button"
+                className="docs-media-tool"
+                aria-label={t('editor.media.replace')}
+                title={t('editor.media.replace')}
+                data-testid="docs-media-replace"
+                onClick={() => onReplace(block.id)}
+              >
+                <DocsGlyph name="sync" size={14} />
+              </button>
+            )}
             <a
               className="docs-media-tool"
               href={download}

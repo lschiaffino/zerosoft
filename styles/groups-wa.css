@@ -51,6 +51,9 @@
   --wa-input: #ffffff;
   --wa-menu: #ffffff;
   --wa-note: #fff6d6;
+  /* Aviso de cifrado y de código de seguridad (como el amarillo de WhatsApp). */
+  --wa-e2e-chip: #fdf3c8;
+  --wa-e2e-ink: #54656f;
   --wa-note-line: #e8c46a;
   --wa-viewer-bg: rgba(233, 237, 239, 0.97);
   --wa-drop: rgba(240, 242, 245, 0.95);
@@ -105,7 +108,7 @@
     --wa-meta-out: rgba(255, 255, 255, 0.6); --wa-icon: #aebac1; --wa-border: #222d34; --wa-border-strong: #2a3942;
     --wa-row-hover: #202c33; --wa-row-active: #2a3942; --wa-search-bg: #202c33; --wa-chip-bg: #202c33; --wa-chip-on-bg: #0a332c;
     --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-primary-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
-    --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e;
+    --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e; --wa-e2e-chip: #182229; --wa-e2e-ink: #ffd279;
     --wa-viewer-bg: rgba(11, 20, 26, 0.97); --wa-drop: rgba(11, 20, 26, 0.95);
     --wa-n0: #ff72a1; --wa-n1: #06cf9c; --wa-n2: #ffa97a; --wa-n3: #a791ff; --wa-n4: #53bdeb; --wa-n5: #ff8f8f;
     --wa-n6: #4fc3f7; --wa-n7: #c3a6ff; --wa-n8: #25d366; --wa-n9: #f27ec3; --wa-n10: #ffd279; --wa-n11: #39d3c0;
@@ -123,7 +126,7 @@
   --wa-meta-out: rgba(255, 255, 255, 0.6); --wa-icon: #aebac1; --wa-border: #222d34; --wa-border-strong: #2a3942;
   --wa-row-hover: #202c33; --wa-row-active: #2a3942; --wa-search-bg: #202c33; --wa-chip-bg: #202c33; --wa-chip-on-bg: #0a332c;
   --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-primary-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
-  --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e;
+  --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e; --wa-e2e-chip: #182229; --wa-e2e-ink: #ffd279;
   --wa-viewer-bg: rgba(11, 20, 26, 0.97); --wa-drop: rgba(11, 20, 26, 0.95);
   --wa-n0: #ff72a1; --wa-n1: #06cf9c; --wa-n2: #ffa97a; --wa-n3: #a791ff; --wa-n4: #53bdeb; --wa-n5: #ff8f8f;
   --wa-n6: #4fc3f7; --wa-n7: #c3a6ff; --wa-n8: #25d366; --wa-n9: #f27ec3; --wa-n10: #ffd279; --wa-n11: #39d3c0;
@@ -2205,8 +2208,18 @@ button.wa-rx-row:disabled { cursor: progress; opacity: 0.6; }
 .ib-app .gr-messages:focus, .ib-app .gr-messages:focus-visible { outline: none; }
 
 /* ---------- Grupos: avisos del sistema y grupo nuevo sin mensajes (lib/wa-group-events.ts) ---------- */
-.gr-inbox .wa-sys-event { text-align: center; }
+/* Un bloque centrado (no flex): el ícono va en la primera línea y el texto largo se parte centrado, como en WhatsApp Web. */
+.gr-inbox .wa-sys-event { display: block; text-align: center; line-height: 1.4; overflow-wrap: anywhere; }
+.wa-sys-icon { display: inline-flex; vertical-align: -2px; margin-inline-end: 5px; color: var(--wa-text-2); }
+.wa-sys-icon svg { display: block; }
+.gr-inbox .wa-sys-event:is(.is-lock, .is-security) { background: var(--wa-e2e-chip); color: var(--wa-e2e-ink); }
+.gr-inbox .wa-sys-event:is(.is-lock, .is-security) .wa-sys-icon { color: inherit; }
+.gr-inbox .wa-sys-event:is(.is-call, .is-video) .wa-sys-icon { color: var(--wa-danger); }
+.wa-sys-action { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--wa-link); cursor: pointer; white-space: nowrap; }
+.wa-sys-action:hover { text-decoration: underline; }
+.wa-sys-action:focus-visible { outline: 2px solid var(--wa-link); outline-offset: 1px; border-radius: 2px; }
 .gr-inbox[data-chat-style='zerosoft'] .wa-sys-event { border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); color: var(--ink-3); font-family: var(--font-data); font-size: var(--wa-fs-meta); box-shadow: none; }
+.gr-inbox[data-chat-style='zerosoft'] .wa-sys-event .wa-sys-icon { color: var(--ink-3); }
 .wa-row-sys, .gr-row-sys { color: var(--wa-text-2); font-style: normal; }
 .wa-newgroup {
   align-self: center; display: flex; flex-direction: column; align-items: center; gap: 6px;

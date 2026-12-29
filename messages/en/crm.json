@@ -1952,7 +1952,12 @@
     "too_many_contacts": "This ticket already has the most contacts it can have (50).",
     "too_many_companies": "This ticket already has the most companies it can have (50).",
     "lead_too_many_contacts": "This lead already has the most contacts it can have (50).",
-    "lead_too_many_companies": "This lead already has the most companies it can have (50)."
+    "lead_too_many_companies": "This lead already has the most companies it can have (50).",
+    "assoc_limit_contact": "This record already has the most contacts the limit allows. An admin can change it in CRM › Settings › Data.",
+    "assoc_limit_company": "This record already has the most companies the limit allows. An admin can change it in CRM › Settings › Data.",
+    "assoc_limit_deal": "This record already has the most deals the limit allows. An admin can change it in CRM › Settings › Data.",
+    "assoc_limit_ticket": "This record already has the most tickets the limit allows. An admin can change it in CRM › Settings › Data.",
+    "assoc_limit_lead": "This record already has the most leads the limit allows. An admin can change it in CRM › Settings › Data."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -7876,5 +7881,55 @@
     "focusOne": "Showing one call.",
     "focusMissing": "This call was not found or you cannot see it.",
     "focusShowAll": "Show all calls"
+  },
+  "assocLimits": {
+    "title": "Association limits",
+    "desc": "Cap how many records of one object a record can have, like one company per deal. Records that already have more keep them; only new associations are blocked.",
+    "show": "Limits per pair of objects",
+    "count": "{count, plural, =0 {None set} one {# set} other {# set}}",
+    "help": "Leave a box empty for no limit. Limits apply when someone associates records from a record page, a preview or the API.",
+    "none": "No limit",
+    "saved": "Saved",
+    "invalid": "Type a whole number from 1 to {max}, or leave it empty.",
+    "groups": {
+      "contact": "On each contact",
+      "company": "On each company",
+      "deal": "On each deal",
+      "ticket": "On each ticket",
+      "lead": "On each lead"
+    },
+    "pairs": {
+      "contact": {
+        "company": "Companies per contact",
+        "deal": "Deals per contact",
+        "ticket": "Tickets per contact",
+        "lead": "Leads per contact"
+      },
+      "company": {
+        "contact": "Contacts per company",
+        "deal": "Deals per company",
+        "ticket": "Tickets per company",
+        "lead": "Leads per company"
+      },
+      "deal": {
+        "contact": "Contacts per deal",
+        "company": "Companies per deal"
+      },
+      "ticket": {
+        "contact": "Contacts per ticket",
+        "company": "Companies per ticket"
+      },
+      "lead": {
+        "contact": "Contacts per lead",
+        "company": "Companies per lead"
+      }
+    },
+    "objects": {
+      "contact": "Contacts",
+      "company": "Companies",
+      "deal": "Deals",
+      "ticket": "Tickets",
+      "lead": "Leads"
+    }
   }
 }
