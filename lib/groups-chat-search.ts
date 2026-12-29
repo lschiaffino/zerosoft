@@ -106,15 +106,20 @@ export async function searchChatMessages(
     where.push('NOT EXISTS (SELECT 1 FROM groups_message_hidden h WHERE h.member_id = ? AND h.message_id = m.id)');
     args.push(viewer.me);
   }
-  for (const t of terms) {
-    where.push("(m.body LIKE ? ESCAPE '\\' OR m.media_name LIKE ? ESCAPE '\\')");
-    const p = looseLike(t);
-    args.push(p, p);
-  }
   const before = opts.before && !Number.isNaN(Date.parse(opts.before)) ? opts.before : null;
   if (before) {
     where.push('m.created_at < ?');
     args.push(before);
+  }
+  // Lo mismo, pero buscando en la transcripción de los audios (como Inbox).
+  const audioWhere = [...where];
+  const audioArgs = [...args];
+  for (const t of terms) {
+    const p = looseLike(t);
+    where.push("(m.body LIKE ? ESCAPE '\\' OR m.media_name LIKE ? ESCAPE '\\')");
+    args.push(p, p);
+    audioWhere.push("x.text LIKE ? ESCAPE '\\'");
+    audioArgs.push(p);
   }
   // LIKE de SQLite no sabe de tildes: el patrón grueso trae candidatos y acá se
   // queda lo que coincide sin tildes ni mayúsculas, por vueltas hasta llenar la página.
@@ -136,6 +141,23 @@ export async function searchChatMessages(
     const last = read[read.length - 1];
     cursor = { at: last.created_at, rowid: last.rowid };
   }
+  // Audios transcriptos (lib/groups-transcript.ts): pocos por chat, alcanza con una lectura.
+  const transcripts = new Map<string, string>();
+  const audios = (await getDb()
+    .prepare(
+      `SELECT m.*, m.rowid AS rowid, x.text AS transcript FROM wa_transcripts x JOIN groups_messages m ON m.id = x.message_id
+       WHERE x.scope = 'lines' AND x.owner_id = m.user_id AND x.status = 'done' AND ${audioWhere.join(' AND ')}
+       ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`,
+    )
+    .all(...audioArgs, batch)
+    .catch(() => [])) as Array<MessageRow & { rowid: number; transcript: string }>;
+  const seen = new Set(rows.map((r) => r.id));
+  for (const a of audios) {
+    if (seen.has(a.id) || !matchesTerms(a.transcript, null, terms)) continue;
+    transcripts.set(a.id, a.transcript);
+    rows.push(a);
+  }
+  if (transcripts.size) rows.sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
   const page = rows.slice(0, limit);
   // Varias líneas en el mismo grupo reciben el mismo mensaje: queda uno (el propio, si hay).
   const kept =
@@ -154,8 +176,9 @@ export async function searchChatMessages(
   const mask = Boolean(viewer?.mask);
   const hits = dtos.map((raw): ChatSearchHit => {
     const m = maskMessage(viewer, raw);
-    const text = namedMentions(m, mask) || m.media?.name || '';
-    const snippet = markSnippet(mask ? maskPhoneText(text) : text, terms).slice(0, 400);
+    const heard = transcripts.get(m.id);
+    const text = heard ?? (namedMentions(m, mask) || m.media?.name || '');
+    const snippet = `${heard !== undefined ? '🎤 ' : ''}${markSnippet(mask ? maskPhoneText(text) : text, terms)}`.slice(0, 400);
     const who = m.direction === 'in' ? m.senderName || (m.senderPhone ? (mask ? maskPhone(m.senderPhone) : `+${m.senderPhone}`) : '') : '';
     const sender = mask ? maskPhoneText(who) : who;
     return { id: m.id, chatId: m.chatId, sentAt: m.createdAt, fromMe: m.direction === 'out' || m.direction === 'note', senderName: sender, note: m.direction === 'note', snippet };
