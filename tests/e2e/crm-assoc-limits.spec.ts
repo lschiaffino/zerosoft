@@ -44,7 +44,9 @@ async function firstPipeline(request: APIRequestContext) {
 }
 
 async function searchAndPick(page: Page, panel: Locator, type: 'contact' | 'company', text: string) {
-  await panel.getByTestId('assoc-add').click();
+  // Las tarjetas con "+ Agregar" en la cabecera esconden el botón de adentro (data-head-add).
+  const headAdd = panel.getByTestId('record-card-add');
+  await ((await headAdd.isVisible()) ? headAdd : panel.getByTestId('assoc-add')).click();
   const input = panel.getByTestId('assoc-picker-search');
   await expect(input).toBeFocused();
   const searched = page.waitForResponse((r) => r.url().includes('/api/crm/associations/search') && r.url().includes(`type=${type}`));
