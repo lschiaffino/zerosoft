@@ -953,6 +953,13 @@ const parity: ProductParity = {
         'Como Configurações › Conversas do WhatsApp Web, em Ajustes › Visualização › Teclado: "Enter envia a mensagem" (desligado, Enter cria uma nova linha e você envia com o botão ou com ⌘/Ctrl+Enter), "Substituir texto por emojis" (:) vira 🙂 enquanto você digita; :D ou <3 depois do espaço; desligado no início) e ortografia. Um ajuste por pessoa para Lines e Inbox, no campo da conversa e na legenda das fotos',
       ],
     }),
+    row('wa-profile', 'inbox', ['Your WhatsApp profile: photo, name and about', 'Tu perfil de WhatsApp: foto, nombre e info', 'Seu perfil do WhatsApp: foto, nome e recado'], 'partial', {
+      detail: [
+        'Like Settings › Profile in WhatsApp Web, from Settings › Numbers, in the detail of each connected line: change the photo (cropped square in the browser, and it can be removed), the name (up to 25 characters) and the about (up to 139), each with its pencil; Enter saves and Esc leaves the edit. Read from and saved to the WhatsApp of that number. Tested with the fake provider; not yet tried with a real phone',
+        'Como Ajustes › Perfil de WhatsApp Web, desde Ajustes › Números, en el detalle de cada línea conectada: cambiar la foto (se recorta cuadrada en el navegador y se puede sacar), el nombre (hasta 25 caracteres) y la info (hasta 139), cada uno con su lápiz; Enter guarda y Esc deja la edición. Se lee y se guarda en el WhatsApp de ese número. Probado con el proveedor falso; todavía no con un teléfono real',
+        'Como Configurações › Perfil do WhatsApp Web, a partir de Ajustes › Números, no detalhe de cada linha conectada: mudar a foto (cortada quadrada no navegador, e pode ser removida), o nome (até 25 caracteres) e o recado (até 139), cada um com seu lápis; Enter salva e Esc sai da edição. Lido e salvo no WhatsApp desse número. Testado com o provedor falso; ainda não com um celular real',
+      ],
+    }),
     row('wa-blocked-contacts', 'inbox', ['Blocked contacts list', 'Lista de contactos bloqueados', 'Lista de contatos bloqueados'], 'partial', {
       detail: [
         'Like Settings › Privacy › Blocked contacts in WhatsApp, from Settings › Numbers › a line: who you blocked on that line, Unblock on each one, and Add blocked contact, which searches the line\'s 1:1 chats by name or number. WhatsApp doesn\'t share the phone\'s list with linked devices, so it shows who was blocked from zerosoft. Tested against a simulated gateway; not yet tried with real WhatsApp',

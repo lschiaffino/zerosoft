@@ -672,6 +672,40 @@
       "generic": "Algo salió mal. Probá de nuevo."
     }
   },
+  "profile": {
+    "open": "Perfil de WhatsApp",
+    "title": "Perfil",
+    "photoAlt": "Foto de perfil",
+    "changePhoto": "Cambiar la foto de perfil",
+    "addPhoto": "Agregar foto de perfil",
+    "removePhoto": "Sacar la foto",
+    "name": "Tu nombre",
+    "nameHelp": "No es tu nombre de usuario ni un PIN. Este nombre lo ven tus contactos de WhatsApp.",
+    "about": "Info.",
+    "aboutEmpty": "Sin info",
+    "phone": "Teléfono",
+    "edit": "Editar {field}",
+    "save": "Guardar {field}",
+    "cancel": "Cancelar",
+    "left": "Quedan {count} caracteres",
+    "loading": "Leyendo el perfil de WhatsApp",
+    "loadError": "No se pudo leer el perfil de WhatsApp.",
+    "retry": "Reintentar",
+    "saved": "Guardado en WhatsApp",
+    "photoSaved": "Foto de perfil cambiada",
+    "photoRemoved": "Foto de perfil sacada",
+    "close": "Cerrar",
+    "note": "Los cambios van directo al WhatsApp de este número, como si los hicieras en el teléfono.",
+    "errors": {
+      "name_required": "El nombre no puede quedar vacío.",
+      "too_long": "Es más largo de lo que deja WhatsApp.",
+      "invalid_image": "Elegí una foto JPEG, PNG o WebP.",
+      "not_connected": "Este WhatsApp no está conectado. Vinculalo de nuevo y probá.",
+      "unsupported": "Este servidor de WhatsApp no puede cambiar el perfil.",
+      "send_failed": "WhatsApp no tomó el cambio. Probá de nuevo.",
+      "generic": "Algo salió mal. Probá de nuevo."
+    }
+  },
   "blockedList": {
     "open": "Contactos bloqueados",
     "title": "Contactos bloqueados",

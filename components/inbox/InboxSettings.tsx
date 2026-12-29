@@ -22,6 +22,7 @@ import AutoRepliesPanel from '@/components/groups/AutoRepliesPanel';
 import ChatLinkPanel from '@/components/groups/ChatLinkPanel';
 import PairByPhone from '@/components/groups/wa/PairByPhone';
 import CatalogPanel from '@/components/groups/wa/CatalogPanel';
+import WaProfileDialog from '@/components/groups/wa/WaProfileDialog';
 import WaBlockedDialog from '@/components/groups/wa/WaBlockedDialog';
 import WaPrivacyDialog from '@/components/groups/wa/WaPrivacyDialog';
 import SavedMediaField, { SavedMediaTag, appendSavedMedia, type SavedMediaValue } from '@/components/ui/SavedMediaField';
@@ -182,6 +183,8 @@ function WhatsappCard({
   const [linking, setLinking] = useState<false | 'link' | 'resync' | 'add'>(false);
   const [err, setErr] = useState('');
   const [confirm, setConfirm] = useState<'' | 'unlink' | 'remove' | 'resync'>('');
+  const [profileOpen, setProfileOpen] = useState(false);
+  const tp = useTranslations('inboxWa.profile');
 
   const unlink = async () => {
     setConfirm('');
@@ -232,6 +235,12 @@ function WhatsappCard({
               {t('connect')}
             </button>
           )}
+          {/* El perfil de WhatsApp del número (foto, nombre e info), como Ajustes › Perfil. */}
+          {connected && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setProfileOpen(true)} data-testid="inbox-wa-profile">
+              {tp('open')}
+            </button>
+          )}
           {connected && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirm('resync')} data-testid="inbox-wa-resync">
               {t('resync')}
@@ -275,6 +284,9 @@ function WhatsappCard({
         <p className="ib-help" data-testid="inbox-wa-privacy">
           {t('privacy')}
         </p>
+      )}
+      {account && connected && (
+        <WaProfileDialog open={profileOpen} api={`/api/inbox/whatsapp/profile?account=${encodeURIComponent(account.id)}`} onClose={() => setProfileOpen(false)} />
       )}
       <WhatsappQrDialog
         // Una sesión por cuenta: agregar un número no reusa el estado del QR de este.
