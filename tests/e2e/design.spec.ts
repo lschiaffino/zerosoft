@@ -259,10 +259,10 @@ test('colors in this design: one click reuses a color from another element', asy
   const fill = page.getByTestId('design-fill').locator('input.dz-color-hex');
   await fill.fill('#7a3cff');
   await fill.press('Enter');
-  await page.getByTestId('design-add-shape-circle').click();
+  await page.getByTestId('design-add-shape-ellipse').click();
   await page.getByTestId('design-tab-brand').click();
   const used = page.getByTestId('design-doc-colors');
-  await expect(used.getByRole('button')).toHaveCount(3); // fondo, violeta y el celeste del círculo
+  await expect(used.getByRole('button')).toHaveCount(3); // fondo, violeta y el celeste de la elipse
   await used.getByRole('button', { name: 'Apply #7a3cff' }).click();
   await expect(page.getByTestId('design-page').locator('g[data-el] path[fill="#7a3cff"]')).toHaveCount(2);
 });
