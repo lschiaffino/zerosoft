@@ -245,7 +245,7 @@ function WhatsappCard({
           )}
           {/* Ajustes › Privacidad de WhatsApp del número. */}
           {connected && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPrivacyOpen(true)} data-testid="inbox-wa-privacy">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPrivacyOpen(true)} data-testid="inbox-wa-privacy-btn">
               {tpv('open')}
             </button>
           )}

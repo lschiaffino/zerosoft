@@ -13,12 +13,14 @@ import { waLinkIp } from './helpers/wa-link';
  * WhatsApp); por rol y testid. Capturas en E2E_SHOTS_DIR (en CI, e2e-results/shots).
  */
 
-test.describe.configure({ timeout: 480_000 });
+test.describe.configure({ timeout: process.env.E2E_DEV === '1' ? 1_200_000 : 480_000 });
 
 ownWorkspace('wa-privacy');
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
 const uid = () => Math.random().toString(36).slice(2, 8);
+// next dev (E2E_DEV) compila cada ruta la primera vez, varias a la vez al abrir Ajustes: más margen que en CI.
+const LOAD_MS = process.env.E2E_DEV === '1' ? 300_000 : 60_000;
 
 type App = 'lines' | 'inbox';
 interface Setup {
@@ -68,18 +70,18 @@ async function openPrivacy(page: Page, s: Setup): Promise<Locator> {
   if (s.app === 'lines') {
     await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
     const row = page.locator(`[data-number-id="${s.id}"]`);
-    await expect(row).toBeVisible({ timeout: 60_000 });
+    await expect(row).toBeVisible({ timeout: LOAD_MS });
     await openLine(row);
     await row.getByTestId('line-privacy-btn').click();
   } else {
     await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
     const card = page.getByTestId('inbox-wa-card').first();
     await card.scrollIntoViewIfNeeded();
-    await card.getByTestId('inbox-wa-privacy').click({ timeout: 60_000 });
+    await card.getByTestId('inbox-wa-privacy-btn').click({ timeout: LOAD_MS });
   }
   const dialog = page.getByRole('dialog').filter({ has: page.getByTestId('wa-privacy') });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByTestId('wa-privacy-list')).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.getByTestId('wa-privacy-list')).toBeVisible({ timeout: LOAD_MS });
   return dialog;
 }
 
