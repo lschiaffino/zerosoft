@@ -14,8 +14,9 @@ import { api, Dialog, Field, Tabs, useDay, useErrorText, useToast, useCountry } 
 import { DocumentList, UploadDocumentDialog, useLoad, Loading, LoadError } from './ProfileSections';
 import type { PeopleDocument } from '@/lib/people-docs';
 import type { ChangeRequest } from '@/lib/people-extras';
+import { TrainingSettings } from './Training';
 
-type TabKey = 'policies' | 'holidays' | 'fields' | 'visibility' | 'documents' | 'access' | 'changes';
+type TabKey = 'policies' | 'holidays' | 'fields' | 'training' | 'visibility' | 'documents' | 'access' | 'changes';
 
 export interface SettingsProps {
   settings: Settings;
@@ -134,6 +135,7 @@ export default function PeopleSettings({ settings, policies, fields, holidays, s
     { key: 'policies', label: t('settings.tabs.policies') },
     { key: 'holidays', label: t('settings.tabs.holidays') },
     { key: 'fields', label: t('settings.tabs.fields') },
+    { key: 'training', label: t('settings.tabs.training') },
     { key: 'visibility', label: t('settings.tabs.visibility') },
     { key: 'changes', label: t('settings.tabs.changes'), count: changesCount || undefined },
     { key: 'documents', label: t('settings.tabs.documents') },
@@ -385,6 +387,8 @@ export default function PeopleSettings({ settings, policies, fields, holidays, s
             )}
           </section>
         )}
+
+        {tab === 'training' && <TrainingSettings />}
 
         {tab === 'visibility' && (
           <form

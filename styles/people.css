@@ -971,3 +971,35 @@ td.ppl-ellipsis {
     grid-column: 1 / -1;
   }
 }
+
+/* Capacitaciones: nombre y fecha a la izquierda, estado y acciones a la derecha. */
+.ppl-training-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.ppl-training-name {
+  overflow-wrap: anywhere;
+}
+.ppl-training-row .ppl-actions {
+  align-items: center;
+}
+.ppl-training-note {
+  display: block;
+  font-weight: 400;
+  white-space: pre-wrap;
+}
+.ppl-training-name a {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ppl-training-due {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}

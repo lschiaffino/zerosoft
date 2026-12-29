@@ -4520,7 +4520,9 @@
     "description": "BambooHR tracks trainings per employee, with categories, completion dates and a cost, and shows who is overdue (https://documentation.bamboohr.com/docs/training-tracking). People has no training records: nothing in lib/people*.ts or components/people stores them. A small team still needs to know who finished the safety or compliance course and when a certificate expires. First scope: a Training section on the profile with name, completed date, optional expiry date and a file link, plus a Reports list of expired and expiring-in-30-days items for HR.",
     "product": "people",
     "kind": "idea",
-    "parity": "training-tracking"
+    "parity": "training-tracking",
+    "status": "done",
+    "changelog": "2026-12-29-1353-people-training"
   },
   {
     "title": "People: Add a skip-level reviewer to review cycles",
