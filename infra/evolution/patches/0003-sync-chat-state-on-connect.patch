@@ -1,8 +1,8 @@
 diff --git a/src/api/controllers/chat.controller.ts b/src/api/controllers/chat.controller.ts
-index 09a3575..bba2ec5 100644
+index 4f637f07bb389dfa4eb69382560fc090b99b2edf..a4ac84aa8af9df6be7becb7efaf612b5bab84f18 100644
 --- a/src/api/controllers/chat.controller.ts
 +++ b/src/api/controllers/chat.controller.ts
-@@ -36,6 +36,13 @@ export class ChatController {
+@@ -44,6 +44,13 @@ export class ChatController {
      return await this.waMonitor.waInstances[instanceName].archiveChat(data);
    }
  
@@ -17,10 +17,10 @@ index 09a3575..bba2ec5 100644
    public async fetchHistory({ instanceName }: InstanceDto, data: FetchHistoryDto) {
      const instance = this.waMonitor.waInstances[instanceName];
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index 906ba69..fd1ce5b 100644
+index 67161b70dae7f86df0e447814d1bc3a7f1a93c85..78504e28645f6b8cffc66b9ba144d21e89622ba5 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -514,6 +514,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -755,6 +755,7 @@ export class BaileysStartupService extends ChannelStartupService {
          profilePictureUrl: this.instance.profilePictureUrl,
          ...this.stateConnection,
        });
@@ -28,7 +28,7 @@ index 906ba69..fd1ce5b 100644
      }
  
      if (connection === 'connecting') {
-@@ -3741,6 +3742,18 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -4781,6 +4782,18 @@ export class BaileysStartupService extends ChannelStartupService {
    // zerosoft: on-demand history for a chat. WhatsApp sends `count` messages older than the anchor (a message stored
    // here); they arrive through messaging-history.set (ON_DEMAND) and go out as MESSAGES_SET. Anchor: the oldest
    // stored message newer than `after` (seconds) when given, if not the newest stored message of the chat.
@@ -48,10 +48,10 @@ index 906ba69..fd1ce5b 100644
      const jid = createJid(data.remoteJid);
      const sameChat = {
 diff --git a/src/api/routes/chat.router.ts b/src/api/routes/chat.router.ts
-index b789abc..6c354b4 100644
+index d802c820af30b6b9371119f2cc92e0d7cd715e29..bc363ca865fb1e50a3a03c4f876c00d06ffc47dd 100644
 --- a/src/api/routes/chat.router.ts
 +++ b/src/api/routes/chat.router.ts
-@@ -82,6 +82,16 @@ export class ChatRouter extends RouterBroker {
+@@ -99,6 +99,16 @@ export class ChatRouter extends RouterBroker {
  
          return res.status(HttpStatus.CREATED).json(response);
        })

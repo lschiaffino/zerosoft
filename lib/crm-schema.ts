@@ -343,6 +343,8 @@ export const dealMoveSchema = z.object({
     .optional(),
   /** Solo pregunta qué propiedades faltarían para entrar a la etapa; no mueve nada. */
   dryRun: z.boolean().optional(),
+  /** "Deshacer" de un movimiento recién hecho: además de mover, borra del historial de etapas el paso equivocado. */
+  undo: z.boolean().optional(),
 });
 
 // ---------- Activities ----------

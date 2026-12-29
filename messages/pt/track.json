@@ -2324,6 +2324,7 @@
       "noAssignee": "Sem responsável",
       "noCycle": "Sem cycle",
       "noMilestone": "Sem milestone",
+      "noLabels": "Sem labels",
       "points": "{count, plural, one {# ponto} other {# pontos}}",
       "relation": {
         "blocked": "Bloqueado",

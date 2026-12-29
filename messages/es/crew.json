@@ -20,7 +20,18 @@
     },
     "archiveTask": "Archivar {title}",
     "unarchiveTask": "Desarchivar {title}",
-    "allArchived": "Todas las tareas están archivadas. Las encontrás en Archivadas."
+    "allArchived": "Todas las tareas están archivadas. Las encontrás en Archivadas.",
+    "bulk": {
+      "label": "Tareas elegidas",
+      "selected": "{n, plural, one {# elegida} other {# elegidas}}",
+      "all": "Elegir las {n}",
+      "clear": "Soltar",
+      "pick": "Elegir {title}",
+      "archived": "{n, plural, one {Archivaste # tarea} other {Archivaste # tareas}}",
+      "unarchived": "{n, plural, one {Desarchivaste # tarea} other {Desarchivaste # tareas}}",
+      "undo": "Deshacer",
+      "dismiss": "Cerrar aviso"
+    }
   },
   "status": {
     "queued": "En cola",
@@ -152,7 +163,11 @@
       "modified": "cambiado",
       "deleted": "borrado",
       "renamed": "renombrado"
-    }
+    },
+    "viewed": "Visto",
+    "viewedFile": "Visto: {path}",
+    "seen": "{n} de {total} {total, plural, one {archivo visto} other {archivos vistos}}",
+    "changedSince": "cambios nuevos desde que lo viste"
   },
   "settings": {
     "title": "Ajustes de Crew",

@@ -899,7 +899,16 @@
     "aiScoring": "Puntuar las conversaciones con AI",
     "aiScoringHint": "Apagado por defecto. Prendido, cada conversación se puntúa media hora después de que queda quieta, hasta 300 por día, y usa la cuota de AI del workspace.",
     "redactNames": "Tapar también nombres y direcciones (AI)",
-    "redactNamesHint": "Con la redacción activa, la AI encuentra nombres de personas y direcciones en lo que escribieron los visitantes y también los tapa. Gasta tokens de AI."
+    "redactNamesHint": "Con la redacción activa, la AI encuentra nombres de personas y direcciones en lo que escribieron los visitantes y también los tapa. Gasta tokens de AI.",
+    "toneTitle": "Tono de voz",
+    "toneHint": "Cómo suena el agente en cada respuesta. Si tus instrucciones piden otra cosa, mandan ellas.",
+    "tone": "Tono",
+    "tones": {
+      "default": "Como dicen las instrucciones",
+      "professional": "Profesional",
+      "friendly": "Cercano",
+      "direct": "Directo"
+    }
   },
   "rules": {
     "check": "Revisar reglas",

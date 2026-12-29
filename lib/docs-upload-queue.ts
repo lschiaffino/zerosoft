@@ -33,6 +33,12 @@ export interface PendingUpload {
    * seguir escribiendo. Así nada se esconde mientras sube.
    */
   beforeId: string | null;
+  /**
+   * "Reemplazar" en un bloque de archivo: el esqueleto ocupa su lugar y, al
+   * terminar, el mismo bloque (mismo id, leyenda, ancho y alineación) toma el
+   * archivo nuevo. Cancelar lo deja como estaba.
+   */
+  swapId?: string | null;
   /** Nivel pedido (un drop adentro de una columna); sin él, el del ancla. */
   indent?: number;
   /** Lo que se va a ver (según el tipo del archivo local); al terminar manda el del servidor. */
@@ -139,9 +145,18 @@ export function createUploadQueue(): UploadQueue {
 export function placeUploadedBlock(
   blocks: DocsBlock[],
   block: DocsBlock,
-  at: { anchorId: string | null; beforeId: string | null; indent?: number },
+  at: { anchorId: string | null; beforeId: string | null; indent?: number; swapId?: string | null },
 ): DocsBlock[] {
   const next = [...blocks];
+  if (at.swapId) {
+    const si = next.findIndex((b) => b.id === at.swapId);
+    if (si !== -1) {
+      next[si] = swapFile(next[si], block);
+      return next;
+    }
+    // Se borró mientras subía: el archivo nuevo queda donde estaba (después de su anterior), con su id.
+    block = { ...block, id: at.swapId };
+  }
   const bi = at.beforeId ? next.findIndex((b) => b.id === at.beforeId) : -1;
   if (bi !== -1) {
     next.splice(bi, 0, setIndent(block, blockIndent(next[bi])));
@@ -154,6 +169,17 @@ export function placeUploadedBlock(
   const placed = ai === -1 && at.indent === undefined ? block : setIndent(block, level);
   next.splice(at.anchorId === null ? 0 : ai === -1 ? next.length : ai + 1, 0, placed);
   return next;
+}
+
+/**
+ * El bloque `old` con el archivo de `upload`: mismo id, leyenda, alineación,
+ * color y sangría. El ancho queda si el tipo no cambia (una imagen que pasa a
+ * ser un archivo no tiene ancho).
+ */
+export function swapFile(old: DocsBlock, upload: DocsBlock): DocsBlock {
+  const out: DocsBlock = { ...old, type: upload.type, url: upload.url, name: upload.name, size: upload.size, mime: upload.mime };
+  if (upload.type !== old.type) delete out.width;
+  return out;
 }
 
 /**
@@ -174,8 +200,14 @@ export function uploadSlots(blocks: readonly DocsBlock[], pending: readonly Pend
   const after = new Map<string, PendingUpload[]>();
   const top: PendingUpload[] = [];
   const end: PendingUpload[] = [];
+  /** Reemplazos: el esqueleto se dibuja en lugar del bloque. */
+  const swap = new Map<string, PendingUpload[]>();
   const push = (m: Map<string, PendingUpload[]>, k: string, u: PendingUpload) => m.set(k, [...(m.get(k) ?? []), u]);
   for (const u of pending) {
+    if (u.swapId && index.has(u.swapId)) {
+      push(swap, u.swapId, u);
+      continue;
+    }
     if (u.beforeId && index.has(u.beforeId)) {
       push(before, u.beforeId, u);
       continue;
@@ -197,5 +229,5 @@ export function uploadSlots(blocks: readonly DocsBlock[], pending: readonly Pend
     if (u.indent !== undefined) while (i > 0 && blockIndent(blocks[i]) > u.indent) i--;
     push(after, blocks[i].id, u);
   }
-  return { before, inside, after, top, end };
+  return { before, inside, after, top, end, swap };
 }

@@ -41,6 +41,7 @@ import {
   removeLeadContactAction,
 } from '@/components/crm/leadServerActions';
 import { LEAD_ASSOC_MAX, listLeadAssoc } from '@/lib/crm-lead-assoc';
+import { assocRoomLeft } from '@/lib/crm-assoc-limits';
 import PrivateRecord from '@/components/crm/PrivateRecord';
 import RecordColumns, { RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
 import RecordCard from '@/components/crm/RecordCard';
@@ -334,8 +335,10 @@ export default async function LeadPage(props: {
   // ---------- Derecha: contacto, empresa, deal y registros de objetos propios del lead ----------
   const contactName = (c: { first_name: string; last_name: string; email: string }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
   // Un lead lleva varios contactos y empresas (como en HubSpot): se siguen agregando mientras haya permiso de edición.
-  const contactFull = !writeAccess.edit || leadContacts.records.length + leadContacts.hidden >= LEAD_ASSOC_MAX;
-  const companyFull = !writeAccess.edit || leadCompanies.records.length + leadCompanies.hidden >= LEAD_ASSOC_MAX;
+  // También lleno si llegó al límite por par de Ajustes › Datos (lib/crm-assoc-limits.ts).
+  const [contactRoom, companyRoom] = await Promise.all([assocRoomLeft(user.id, 'lead', lead.id, 'contact'), assocRoomLeft(user.id, 'lead', lead.id, 'company')]);
+  const contactFull = !writeAccess.edit || leadContacts.records.length + leadContacts.hidden >= LEAD_ASSOC_MAX || contactRoom === 0;
+  const companyFull = !writeAccess.edit || leadCompanies.records.length + leadCompanies.hidden >= LEAD_ASSOC_MAX || companyRoom === 0;
   const rightCards: RecordCardNodes = {
     contact: (
       <RecordCard id="lead.contact" label={t('leads.contactsCard')} count={leadContacts.records.length + leadContacts.hidden}>

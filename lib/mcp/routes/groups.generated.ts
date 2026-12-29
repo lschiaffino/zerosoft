@@ -5,6 +5,7 @@ import * as r_groups_assignments_47dac0 from "@/app/api/groups/assignments/route
 import * as r_groups_audit_a56d7c from "@/app/api/groups/audit/route";
 import * as r_groups_auto_replies_c29d51 from "@/app/api/groups/auto-replies/route";
 import * as r_groups_availability_4bd541 from "@/app/api/groups/availability/route";
+import * as r_groups_blocked_2e98b1 from "@/app/api/groups/blocked/route";
 import * as r_groups_brief_30d29a from "@/app/api/groups/brief/route";
 import * as r_groups_broadcasts_0dfc18 from "@/app/api/groups/broadcasts/route";
 import * as r_groups_broadcasts_id_d14b1c from "@/lib/routes/groups/broadcasts/[id]/route";
@@ -90,6 +91,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/audit": r_groups_audit_a56d7c,
   "/api/groups/auto-replies": r_groups_auto_replies_c29d51,
   "/api/groups/availability": r_groups_availability_4bd541,
+  "/api/groups/blocked": r_groups_blocked_2e98b1,
   "/api/groups/brief": r_groups_brief_30d29a,
   "/api/groups/broadcasts": r_groups_broadcasts_0dfc18,
   "/api/groups/broadcasts/[id]": r_groups_broadcasts_id_d14b1c,

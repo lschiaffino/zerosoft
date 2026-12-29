@@ -899,7 +899,16 @@
     "aiScoring": "Pontuar as conversas com IA",
     "aiScoringHint": "Desligado por padrão. Ligado, cada conversa é pontuada meia hora depois que para, até 300 por dia, e usa a cota de IA do workspace.",
     "redactNames": "Ocultar também nomes e endereços (IA)",
-    "redactNamesHint": "Com a ocultação ativa, a IA encontra nomes de pessoas e endereços no que os visitantes escreveram e também os oculta. Gasta tokens de IA."
+    "redactNamesHint": "Com a ocultação ativa, a IA encontra nomes de pessoas e endereços no que os visitantes escreveram e também os oculta. Gasta tokens de IA.",
+    "toneTitle": "Tom de voz",
+    "toneHint": "Como o agente soa em cada resposta. Se suas instruções pedirem outra coisa, elas mandam.",
+    "tone": "Tom",
+    "tones": {
+      "default": "Como dizem as instruções",
+      "professional": "Profissional",
+      "friendly": "Próximo",
+      "direct": "Direto"
+    }
   },
   "rules": {
     "check": "Revisar regras",

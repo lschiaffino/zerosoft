@@ -705,5 +705,38 @@
       "send_failed": "WhatsApp did not take the change. Try again.",
       "generic": "Something went wrong. Try again."
     }
+  },
+  "blockedList": {
+    "open": "Blocked contacts",
+    "title": "Blocked contacts",
+    "loading": "Loading…",
+    "loadError": "Couldn't load the blocked contacts.",
+    "retry": "Try again",
+    "add": "Add blocked contact",
+    "listLabel": "Blocked contacts",
+    "candidatesLabel": "Chats you can block",
+    "empty": "No blocked contacts",
+    "help": "Blocked contacts can't call you or send you messages. The list shows who you blocked from zerosoft: WhatsApp doesn't share the phone's list with linked devices.",
+    "unsupported": "This number's WhatsApp connection can't block contacts.",
+    "block": "Block",
+    "unblock": "Unblock",
+    "blockName": "Block {name}",
+    "unblockName": "Unblock {name}",
+    "blockedStatus": "{name} is blocked",
+    "unblockedStatus": "{name} is unblocked",
+    "back": "Back to blocked contacts",
+    "searchLabel": "Search chats to block",
+    "searchPlaceholder": "Search name or number",
+    "noMatch": "No chats match.",
+    "noChats": "No chats to block.",
+    "unknown": "WhatsApp contact",
+    "close": "Close",
+    "errors": {
+      "not_connected": "The number is not connected. Reconnect it and try again.",
+      "unsupported": "This number's WhatsApp connection can't block contacts.",
+      "not_found": "That chat is no longer here.",
+      "forbidden": "You can't manage this number.",
+      "generic": "Something went wrong. Try again."
+    }
   }
 }

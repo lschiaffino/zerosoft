@@ -7,6 +7,7 @@
  */
 import { getDb, type Db } from './db';
 import { CrmRefError } from './crm-refs';
+import { assertAssocLimit } from './crm-assoc-limits';
 import { updateLead } from './crm-leads';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 import { LEAD_ASSOC_MAX } from './crm-lead-assoc-shared';
@@ -112,13 +113,15 @@ export async function addLeadAssoc(
   if (!(await db.prepare(`SELECT 1 FROM ${k.target} WHERE id = ? AND user_id = ?`).get(recordId, workspaceId))) throw new CrmRefError(k.invalid);
   const primaryId = lead[k.col];
   if (primaryId === recordId) return { added: false, primary: true };
+  const already = await db.prepare(`SELECT 1 FROM ${k.link} WHERE lead_id = ? AND ${k.col} = ? AND user_id = ?`).get(leadId, recordId, workspaceId);
+  if (already && primaryId) return { added: false, primary: false };
+  // Un vínculo nuevo respeta los límites por par de Ajustes › Datos (lib/crm-assoc-limits.ts).
+  if (!already) await assertAssocLimit(workspaceId, { type: 'lead', id: leadId }, { type: kind, id: recordId }, db);
   if (!primaryId) {
     await db.prepare(`DELETE FROM ${k.link} WHERE lead_id = ? AND ${k.col} = ? AND user_id = ?`).run(leadId, recordId, workspaceId);
     await updateLead(workspaceId, leadId, { [k.input]: recordId }, db);
     return { added: true, primary: true };
   }
-  const already = await db.prepare(`SELECT 1 FROM ${k.link} WHERE lead_id = ? AND ${k.col} = ? AND user_id = ?`).get(leadId, recordId, workspaceId);
-  if (already) return { added: false, primary: false };
   // Cuenta solo los que siguen existiendo (uno borrado no ocupa lugar).
   const count = (await db
     .prepare(`SELECT COUNT(*) AS n FROM ${k.link} lx JOIN ${k.target} x ON x.id = lx.${k.col} AND x.user_id = lx.user_id WHERE lx.lead_id = ? AND lx.user_id = ?`)
