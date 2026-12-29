@@ -139,12 +139,59 @@ test('contactos por lead: 1. Con uno puesto, la ficha del lead ya no ofrece Agre
   }
 });
 
+test('objetos propios: "contactos por vehículo: 1" en Ajustes; la ficha del vehículo no deja sumar un segundo', async ({ browser, baseURL }) => {
+  const tag = uid();
+  const ctx = await workspace(browser, baseURL!, `obj-${tag}`);
+  try {
+    const obj = await ok<{ id: string; slug: string }>(
+      ctx.request.post('/api/crm/objects', { data: { singular: `Vehicle ${tag}`, plural: `Vehicles ${tag}`, primaryLabel: 'Plate' } }),
+    );
+    const car = await ok<{ id: string }>(ctx.request.post(`/api/crm/objects/${obj.id}/records`, { data: { name: `Car ${tag}` } }));
+    const mk = (first: string) => ok<{ id: string }>(ctx.request.post('/api/crm/contacts', { data: { firstName: first, lastName: `Obj ${tag}`, email: `${first.toLowerCase()}-obj-${tag}@limits.example` } }));
+    const [, beto] = [await mk('Ana'), await mk('Beto')];
+
+    const page = await ctx.newPage();
+    await page.goto('/en/app/crm/settings?tab=data', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('assoc-limits');
+    await panel.locator('summary').click();
+    // El objeto tiene su grupo, y cada objeto de fábrica una fila para él.
+    await expect(panel.getByTestId(`assoc-limits-obj:${obj.id}`)).toBeVisible();
+    await expect(panel.getByTestId('assoc-limits-contact').locator(`[data-pair="contact:obj:${obj.id}"]`)).toBeVisible();
+    const perVehicle = panel.locator(`[data-pair="obj:${obj.id}:contact"]`).getByTestId('assoc-limits-input');
+    await perVehicle.fill('1');
+    const saved = page.waitForResponse((r) => r.url().includes('/api/crm/association-limits') && r.request().method() === 'PUT');
+    await perVehicle.press('Enter');
+    expect((await saved).ok()).toBe(true);
+    expect((await ok<{ rows: unknown[] }>(ctx.request.get('/api/crm/association-limits'))).rows).toEqual([{ from: `obj:${obj.id}`, to: 'contact', max: 1 }]);
+
+    await page.goto(`/en/app/crm/objects/${obj.slug}/${car.id}`, { waitUntil: 'networkidle' });
+    const card = page.locator('[data-card="object.contacts"]');
+    await searchAndPick(page, card, 'contact', `Ana Obj ${tag}`);
+    await expect(card.locator('.assoc-row')).toHaveCount(1);
+    await searchAndPick(page, card, 'contact', `Beto Obj ${tag}`);
+    await expect(card.getByRole('alert')).toBeVisible();
+    await expect(card.locator('.assoc-row')).toHaveCount(1);
+    // La API de vínculos dice lo mismo; un objeto que no existe no tiene límite.
+    const res = await ctx.request.post(`/api/crm/records/${car.id}/links`, { data: { entity: 'contact', entityId: beto.id } });
+    expect(res.status()).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'assoc_limit_contact' });
+    expect((await ctx.request.put('/api/crm/association-limits', { data: { from: 'obj:missing', to: 'contact', max: 1 } })).status()).toBe(400);
+  } finally {
+    await ctx.close();
+  }
+});
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`el panel de límites en los cinco aspectos a 390 (${scheme}): nada se sale y los campos miden 40px`, async ({ browser, baseURL }) => {
     test.setTimeout(400_000);
     const ctx = await workspace(browser, baseURL!, `${scheme}-${uid()}`, { phone: true, scheme });
     try {
       await ok(ctx.request.put('/api/crm/association-limits', { data: { from: 'company', to: 'contact', max: 25 } }));
+      // Un objeto propio con nombre largo: su grupo y sus filas tampoco se salen.
+      const obj = await ok<{ id: string }>(
+        ctx.request.post('/api/crm/objects', { data: { singular: 'Refrigerated delivery vehicle', plural: 'Refrigerated delivery vehicles' } }),
+      );
+      await ok(ctx.request.put('/api/crm/association-limits', { data: { from: `obj:${obj.id}`, to: `obj:${obj.id}`, max: 3 } }));
       const page = await ctx.newPage();
       for (const look of LOOKS) {
         await switchLook(page, look, ctx.request);
@@ -160,6 +207,11 @@ for (const scheme of ['light', 'dark'] as const) {
         const box = (await row.getByTestId('assoc-limits-input').boundingBox())!;
         expect(box.x + box.width, `${look}: el campo se sale por la derecha`).toBeLessThanOrEqual(view.client + 1);
         expect(box.height, `${look}: el campo mide menos de 40px`).toBeGreaterThanOrEqual(39.5);
+        const own = panel.locator(`[data-pair="obj:${obj.id}:obj:${obj.id}"]`).getByTestId('assoc-limits-input');
+        await own.scrollIntoViewIfNeeded();
+        await expect(own).toHaveValue('3');
+        const ownBox = (await own.boundingBox())!;
+        expect(ownBox.x + ownBox.width, `${look}: el campo del objeto propio se sale por la derecha`).toBeLessThanOrEqual(view.client + 1);
         const summary = (await panel.locator('summary').boundingBox())!;
         expect(summary.height, `${look}: el resumen mide menos de 40px`).toBeGreaterThanOrEqual(39.5);
       }

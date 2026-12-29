@@ -6,9 +6,19 @@
  */
 import { getDb, type Db } from './db';
 import { CrmRefError } from './crm-refs';
-import { ASSOC_LIMIT_MAX, ASSOC_LIMIT_PAIRS, type AssocLimit, type AssocLimitObject } from './crm-assoc-limits-shared';
+import {
+  ASSOC_LIMIT_MAX,
+  ASSOC_LIMIT_PAIRS,
+  assocLimitPairs,
+  customSideId,
+  isAssocLimitPair,
+  isCustomSide,
+  type AssocLimit,
+  type AssocLimitObject,
+  type AssocLimitSide,
+} from './crm-assoc-limits-shared';
 
-export { ASSOC_LIMIT_MAX, ASSOC_LIMIT_PAIRS, type AssocLimit, type AssocLimitObject };
+export { ASSOC_LIMIT_MAX, ASSOC_LIMIT_PAIRS, type AssocLimit, type AssocLimitObject, type AssocLimitSide };
 
 /**
  * Cuántos registros de `to` tiene asociados un registro de `from` (solo los que siguen existiendo). Los tickets y
@@ -49,23 +59,36 @@ const COUNT_SQL: Record<string, string> = {
     AND (o.company_id = :id OR o.id IN (SELECT lead_id FROM crm_lead_companies WHERE company_id = :id AND user_id = :ws))`,
 };
 
-/** Los límites del workspace (solo los puestos), en el orden de ASSOC_LIMIT_PAIRS. */
+/** Los ids de los objetos propios del workspace. */
+async function objectIds(workspaceId: string, db: Db): Promise<string[]> {
+  const rows = (await db.prepare('SELECT id FROM crm_objects WHERE user_id = ? ORDER BY position, created_at').all(workspaceId)) as Array<{ id: string }>;
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Los límites del workspace (solo los puestos), en el orden del panel (assocLimitPairs). Los de un objeto propio que
+ * ya no existe no salen (y se borran con el objeto: forgetObjectLimits).
+ */
 export async function listAssocLimits(workspaceId: string, db: Db = getDb()): Promise<AssocLimit[]> {
   const rows = (await db.prepare('SELECT from_object, to_object, max_count FROM crm_assoc_limits WHERE user_id = ?').all(workspaceId)) as Array<{
     from_object: string;
     to_object: string;
     max_count: number;
   }>;
+  if (!rows.length) return [];
   const byKey = new Map(rows.map((r) => [`${r.from_object}:${r.to_object}`, Number(r.max_count)]));
-  return ASSOC_LIMIT_PAIRS.flatMap(([from, to]) => {
+  const custom = rows.some((r) => isCustomSide(r.from_object) || isCustomSide(r.to_object));
+  const pairs = custom ? assocLimitPairs(await objectIds(workspaceId, db)) : ASSOC_LIMIT_PAIRS;
+  return pairs.flatMap(([from, to]) => {
     const max = byKey.get(`${from}:${to}`);
     return max ? [{ from, to, max }] : [];
   });
 }
 
 /** Pone (o saca, con null) el límite de un par. Quien llama ya revisó que la persona es admin. */
-export async function setAssocLimit(workspaceId: string, from: AssocLimitObject, to: AssocLimitObject, max: number | null, db: Db = getDb()): Promise<void> {
-  if (!ASSOC_LIMIT_PAIRS.some(([f, t]) => f === from && t === to)) throw new CrmRefError('invalid_association');
+export async function setAssocLimit(workspaceId: string, from: AssocLimitSide, to: AssocLimitSide, max: number | null, db: Db = getDb()): Promise<void> {
+  const custom = isCustomSide(from) || isCustomSide(to);
+  if (!isAssocLimitPair(from, to, custom ? await objectIds(workspaceId, db) : [])) throw new CrmRefError('invalid_association');
   if (max === null) {
     await db.prepare('DELETE FROM crm_assoc_limits WHERE user_id = ? AND from_object = ? AND to_object = ?').run(workspaceId, from, to);
     return;
@@ -79,7 +102,52 @@ export async function setAssocLimit(workspaceId: string, from: AssocLimitObject,
     .run(workspaceId, from, to, max);
 }
 
-async function countAssoc(workspaceId: string, from: AssocLimitObject, id: string, to: AssocLimitObject, db: Db): Promise<number> {
+/** Al borrar un objeto propio: sus límites (en cualquiera de las dos puntas) se van con él. */
+export async function forgetObjectLimits(workspaceId: string, objectId: string, db: Db = getDb()): Promise<void> {
+  const side = `obj:${objectId}`;
+  await db.prepare('DELETE FROM crm_assoc_limits WHERE user_id = ? AND (from_object = ? OR to_object = ?)').run(workspaceId, side, side);
+}
+
+/** Las tablas de los objetos de fábrica con los que se asocia un registro de objeto propio (crm_object_links.entity). */
+const BASE_TABLE: Record<string, string> = {
+  contact: 'crm_contacts',
+  company: 'crm_companies',
+  deal: 'crm_deals',
+  lead: 'crm_leads',
+  ticket: 'crm_tickets',
+};
+
+/**
+ * Cuántos registros de `to` tiene un registro cuando una de las puntas es un objeto propio (crm_object_links). Un
+ * par de registros se guarda una sola vez, en la dirección en que se asoció: entre dos registros se cuentan las dos.
+ */
+async function countCustomAssoc(workspaceId: string, from: AssocLimitSide, id: string, to: AssocLimitSide, db: Db): Promise<number> {
+  let sql: string;
+  let args: string[];
+  if (isCustomSide(from) && isCustomSide(to)) {
+    sql = `SELECT COUNT(*) AS n FROM crm_object_records r WHERE r.user_id = ? AND r.object_id = ? AND r.id != ? AND r.id IN (
+      SELECT entity_id FROM crm_object_links WHERE user_id = ? AND record_id = ? AND entity = 'record'
+      UNION SELECT record_id FROM crm_object_links WHERE user_id = ? AND entity = 'record' AND entity_id = ?)`;
+    args = [workspaceId, customSideId(to), id, workspaceId, id, workspaceId, id];
+  } else if (isCustomSide(from)) {
+    const table = BASE_TABLE[to];
+    if (!table) return 0;
+    sql = `SELECT COUNT(*) AS n FROM crm_object_links l JOIN ${table} o ON o.id = l.entity_id AND o.user_id = l.user_id
+      WHERE l.user_id = ? AND l.record_id = ? AND l.entity = ?`;
+    args = [workspaceId, id, to];
+  } else if (isCustomSide(to)) {
+    sql = `SELECT COUNT(*) AS n FROM crm_object_links l JOIN crm_object_records r ON r.id = l.record_id AND r.user_id = l.user_id
+      WHERE l.user_id = ? AND l.entity = ? AND l.entity_id = ? AND r.object_id = ?`;
+    args = [workspaceId, from, id, customSideId(to)];
+  } else {
+    return 0;
+  }
+  const row = (await db.prepare(sql).get(...args)) as { n: number } | undefined;
+  return Number(row?.n ?? 0);
+}
+
+async function countAssoc(workspaceId: string, from: AssocLimitSide, id: string, to: AssocLimitSide, db: Db): Promise<number> {
+  if (isCustomSide(from) || isCustomSide(to)) return countCustomAssoc(workspaceId, from, id, to, db);
   const sql = COUNT_SQL[`${from}:${to}`];
   if (!sql) return 0;
   // Parámetros con nombre a mano: el mismo id y workspace aparecen varias veces.
@@ -94,12 +162,13 @@ async function countAssoc(workspaceId: string, from: AssocLimitObject, id: strin
 
 /**
  * Antes de asociar dos registros que todavía no lo están: si alguna de las dos puntas ya tiene tantos registros del
- * otro objeto como permite su límite, lanza CrmRefError(`assoc_limit_<objeto del que no entran más>`).
+ * otro objeto como permite su límite, lanza CrmRefError(`assoc_limit_<objeto del que no entran más>`); cuando el que
+ * no entra es un registro de objeto propio, `assoc_limit_record`.
  */
 export async function assertAssocLimit(
   workspaceId: string,
-  a: { type: AssocLimitObject; id: string },
-  b: { type: AssocLimitObject; id: string },
+  a: { type: AssocLimitSide; id: string },
+  b: { type: AssocLimitSide; id: string },
   db: Db = getDb(),
 ): Promise<void> {
   const limits = await listAssocLimits(workspaceId, db);
@@ -110,12 +179,12 @@ export async function assertAssocLimit(
   ] as const) {
     const limit = limits.find((l) => l.from === x.type && l.to === y.type);
     if (!limit) continue;
-    if ((await countAssoc(workspaceId, x.type, x.id, y.type, db)) >= limit.max) throw new CrmRefError(`assoc_limit_${y.type}`);
+    if ((await countAssoc(workspaceId, x.type, x.id, y.type, db)) >= limit.max) throw new CrmRefError(`assoc_limit_${isCustomSide(y.type) ? 'record' : y.type}`);
   }
 }
 
 /** Cuántos registros de `to` le entran todavía a un registro (null = sin límite). La ficha esconde "Agregar" en 0. */
-export async function assocRoomLeft(workspaceId: string, from: AssocLimitObject, id: string, to: AssocLimitObject, db: Db = getDb()): Promise<number | null> {
+export async function assocRoomLeft(workspaceId: string, from: AssocLimitSide, id: string, to: AssocLimitSide, db: Db = getDb()): Promise<number | null> {
   const limit = (await listAssocLimits(workspaceId, db)).find((l) => l.from === from && l.to === to);
   if (!limit) return null;
   return Math.max(0, limit.max - (await countAssoc(workspaceId, from, id, to, db)));
