@@ -32,7 +32,16 @@ import AssociationPanel from '@/components/crm/AssociationPanel';
 import LeadActions, { LeadStagePath } from '@/components/crm/LeadActions';
 import { editorTeams, getObjectRules } from '@/lib/crm-object-rules';
 import { customFieldSections, customPropFields } from '@/components/crm/customPropFields';
-import { clearLeadCompany, clearLeadContact, setLeadCompany, setLeadContact } from '@/components/crm/leadServerActions';
+import {
+  addLeadCompanyAction,
+  addLeadContactAction,
+  primaryLeadCompanyAction,
+  primaryLeadContactAction,
+  removeLeadCompanyAction,
+  removeLeadContactAction,
+} from '@/components/crm/leadServerActions';
+import { LEAD_ASSOC_MAX, listLeadAssoc } from '@/lib/crm-lead-assoc';
+import { assocRoomLeft } from '@/lib/crm-assoc-limits';
 import PrivateRecord from '@/components/crm/PrivateRecord';
 import RecordColumns, { RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
 import RecordCard from '@/components/crm/RecordCard';
@@ -74,7 +83,7 @@ export default async function LeadPage(props: {
   const db = getDb();
   // La ficha carga todo de una vez: las tres columnas están a la vista juntas.
   const chatReader = await sessionChatReader(user, locale);
-  const [stages, owners, pipelines, settings, followed, access, recordLayout, rawTimeline, contacts, companies] = await Promise.all([
+  const [stages, owners, pipelines, settings, followed, access, recordLayout, rawTimeline, contacts, companies, leadContacts, leadCompanies] = await Promise.all([
     ensureLeadStages(user.id),
     ownerOptions(user),
     listPipelinesWithStages(user.id, scope),
@@ -90,6 +99,9 @@ export default async function LeadPage(props: {
     db
       .prepare(`SELECT id, name FROM crm_companies WHERE user_id = ?${scopeAnd('crm_companies', scope).sql} ORDER BY name COLLATE NOCASE LIMIT 300`)
       .all(user.id, ...scopeAnd('crm_companies', scope).args) as Promise<Array<{ id: string; name: string }>>,
+    // Todos los contactos y empresas del lead (el principal y los demás), solo los que la persona ve.
+    listLeadAssoc(user.id, lead.id, 'contact', scope ?? undefined),
+    listLeadAssoc(user.id, lead.id, 'company', scope ?? undefined),
   ]);
   const tab = parseLayoutTab(sp.tab, recordLayout.tabs[0], recordLayout.customTabs.map((x) => x.id));
   const ownerLabel = owners.find((o) => o.value === (lead.owner_id ?? user.id))?.label ?? '—';
@@ -157,13 +169,28 @@ export default async function LeadPage(props: {
     </>
   );
 
+  // El principal y, si tiene más, cuántos (los que la persona no ve también cuentan).
+  const more = (list: { records: unknown[]; hidden: number }, testId: string) => {
+    const n = list.records.length + list.hidden - 1;
+    return n > 0 ? (
+      <span className="muted lead-ref-more" data-testid={testId}>
+        {t('leads.andMore', { count: n })}
+      </span>
+    ) : null;
+  };
   const contactLink = lead.contact_id ? (
-    <Link href={`/app/crm/contacts/${lead.contact_id}`}>{lead.contact_name ?? lead.contact_email}</Link>
+    <span className="lead-ref-main">
+      <Link href={`/app/crm/contacts/${lead.contact_id}`}>{lead.contact_name ?? lead.contact_email}</Link>
+      {more(leadContacts, 'lead-contacts-more')}
+    </span>
   ) : lead.contact_private ? (
     <PrivateRecord label={t('common.privateRecord')} />
   ) : null;
   const companyLink = lead.company_id ? (
-    <Link href={`/app/crm/companies/${lead.company_id}`}>{lead.company_name}</Link>
+    <span className="lead-ref-main">
+      <Link href={`/app/crm/companies/${lead.company_id}`}>{lead.company_name}</Link>
+      {more(leadCompanies, 'lead-companies-more')}
+    </span>
   ) : lead.company_private ? (
     <PrivateRecord label={t('common.privateRecord')} />
   ) : null;
@@ -307,37 +334,68 @@ export default async function LeadPage(props: {
 
   // ---------- Derecha: contacto, empresa, deal y registros de objetos propios del lead ----------
   const contactName = (c: { first_name: string; last_name: string; email: string }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
+  // Un lead lleva varios contactos y empresas (como en HubSpot): se siguen agregando mientras haya permiso de edición.
+  // También lleno si llegó al límite por par de Ajustes › Datos (lib/crm-assoc-limits.ts).
+  const [contactRoom, companyRoom] = await Promise.all([assocRoomLeft(user.id, 'lead', lead.id, 'contact'), assocRoomLeft(user.id, 'lead', lead.id, 'company')]);
+  const contactFull = !writeAccess.edit || leadContacts.records.length + leadContacts.hidden >= LEAD_ASSOC_MAX || contactRoom === 0;
+  const companyFull = !writeAccess.edit || leadCompanies.records.length + leadCompanies.hidden >= LEAD_ASSOC_MAX || companyRoom === 0;
   const rightCards: RecordCardNodes = {
     contact: (
-      <RecordCard id="lead.contact" label={t('leads.summaryContact')} count={lead.contact_id ? 1 : 0}>
+      <RecordCard id="lead.contact" label={t('leads.contactsCard')} count={leadContacts.records.length + leadContacts.hidden}>
         <AssociationPanel
-          searchType={lead.contact_id || lead.contact_private ? undefined : 'contact'}
-          records={
-            lead.contact_id
-              ? [{ id: lead.contact_id, name: lead.contact_name ?? lead.contact_email ?? '', href: `/app/crm/contacts/${lead.contact_id}`, meta: lead.contact_email ?? undefined }]
-              : []
-          }
-          options={lead.contact_id || lead.contact_private ? [] : contacts.map((c) => ({ id: c.id, value: contactName(c) }))}
-          onAssociate={setLeadContact.bind(null, lead.id)}
-          onRemove={clearLeadContact.bind(null, lead.id)}
+          searchType={contactFull ? undefined : 'contact'}
+          records={leadContacts.records.map((c) => ({
+            id: c.id,
+            name: c.name,
+            href: `/app/crm/contacts/${c.id}`,
+            meta: c.meta && c.meta !== c.name ? c.meta : undefined,
+            // Con un solo contacto no hace falta decir cuál es el principal.
+            ...(leadContacts.records.length > 1 ? { primary: c.primary } : {}),
+          }))}
+          options={contactFull ? [] : contacts.filter((c) => !leadContacts.records.some((x) => x.id === c.id)).map((c) => ({ id: c.id, value: contactName(c) }))}
+          exclude={leadContacts.records.map((c) => c.id)}
+          onAssociate={addLeadContactAction.bind(null, lead.id)}
+          onRemove={removeLeadContactAction.bind(null, lead.id)}
+          onSetPrimary={writeAccess.edit ? primaryLeadContactAction.bind(null, lead.id) : undefined}
           addLabel={t('assoc.pickContact')}
-          emptyLabel={lead.contact_private ? t('common.privateRecord') : t('leads.none')}
-          full={!!lead.contact_id || !!lead.contact_private}
+          emptyLabel={leadContacts.hidden ? t('common.privateRecord') : t('leads.none')}
+          full={contactFull}
+          testId="lead-assoc-contact"
         />
+        {leadContacts.hidden > 0 && leadContacts.records.length > 0 && (
+          <p className="muted assoc-hidden" data-testid="lead-contacts-hidden">
+            {t('leads.hiddenContacts', { count: leadContacts.hidden })}
+          </p>
+        )}
       </RecordCard>
     ),
     company: (
-      <RecordCard id="lead.company" label={t('leads.summaryCompany')} count={lead.company_id ? 1 : 0}>
+      <RecordCard id="lead.company" label={t('leads.companiesCard')} count={leadCompanies.records.length + leadCompanies.hidden}>
         <AssociationPanel
-          searchType={lead.company_id || lead.company_private ? undefined : 'company'}
-          records={lead.company_id ? [{ id: lead.company_id, name: lead.company_name ?? '', href: `/app/crm/companies/${lead.company_id}` }] : []}
-          options={lead.company_id || lead.company_private ? [] : companies.map((c) => ({ id: c.id, value: c.name }))}
-          onAssociate={setLeadCompany.bind(null, lead.id)}
-          onRemove={clearLeadCompany.bind(null, lead.id)}
+          searchType={companyFull ? undefined : 'company'}
+          records={leadCompanies.records.map((c) => ({
+            id: c.id,
+            name: c.name,
+            href: `/app/crm/companies/${c.id}`,
+            meta: c.meta && c.meta !== c.name ? c.meta : undefined,
+            // Con una sola empresa no hace falta decir cuál es la principal.
+            ...(leadCompanies.records.length > 1 ? { primary: c.primary } : {}),
+          }))}
+          options={companyFull ? [] : companies.filter((c) => !leadCompanies.records.some((x) => x.id === c.id)).map((c) => ({ id: c.id, value: c.name }))}
+          exclude={leadCompanies.records.map((c) => c.id)}
+          onAssociate={addLeadCompanyAction.bind(null, lead.id)}
+          onRemove={removeLeadCompanyAction.bind(null, lead.id)}
+          onSetPrimary={writeAccess.edit ? primaryLeadCompanyAction.bind(null, lead.id) : undefined}
           addLabel={t('objects.pickCompany')}
-          emptyLabel={lead.company_private ? t('common.privateRecord') : t('leads.none')}
-          full={!!lead.company_id || !!lead.company_private}
+          emptyLabel={leadCompanies.hidden ? t('common.privateRecord') : t('leads.none')}
+          full={companyFull}
+          testId="lead-assoc-company"
         />
+        {leadCompanies.hidden > 0 && leadCompanies.records.length > 0 && (
+          <p className="muted assoc-hidden" data-testid="lead-companies-hidden">
+            {t('leads.hiddenCompanies', { count: leadCompanies.hidden })}
+          </p>
+        )}
       </RecordCard>
     ),
     deal: (

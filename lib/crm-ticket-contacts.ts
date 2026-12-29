@@ -6,6 +6,7 @@
  */
 import { getDb, type Db } from './db';
 import { CrmRefError } from './crm-refs';
+import { assertAssocLimit } from './crm-assoc-limits';
 import { updateTicket } from './crm-tickets';
 import { resolveRecipients } from './crm-email-recipients';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
@@ -73,6 +74,10 @@ export async function addTicketContact(workspaceId: string, ticketId: string, co
   if (!ticket) return null;
   if (!(await db.prepare('SELECT 1 FROM crm_contacts WHERE id = ? AND user_id = ?').get(contactId, workspaceId))) throw new CrmRefError('invalid_contact');
   if (ticket.contact_id === contactId) return { added: false, primary: true };
+  // Un vínculo nuevo respeta los límites por par de Ajustes › Datos (lib/crm-assoc-limits.ts).
+  if (!(await db.prepare('SELECT 1 FROM crm_ticket_contacts WHERE ticket_id = ? AND contact_id = ? AND user_id = ?').get(ticketId, contactId, workspaceId))) {
+    await assertAssocLimit(workspaceId, { type: 'ticket', id: ticketId }, { type: 'contact', id: contactId }, db);
+  }
   if (!ticket.contact_id) {
     // Pasa por updateTicket: los workflows de tickets ven el cambio de contacto.
     await db.prepare('DELETE FROM crm_ticket_contacts WHERE ticket_id = ? AND contact_id = ? AND user_id = ?').run(ticketId, contactId, workspaceId);

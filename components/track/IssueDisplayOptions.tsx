@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { DISPLAY_PROPS, ISSUE_SORTS, type DisplayProp, type IssueGroupBy, type IssueSort } from '@/lib/track-views';
+import { GROUP_TOTALS, type GroupTotal } from '@/lib/track-issue-list';
 import type { ViewType } from './ViewSwitcher';
 import TrackIcon from './TrackIcon';
 import { KeyMenu } from './IssueFilters';
@@ -65,6 +66,8 @@ interface IssueDisplayOptionsProps {
   completedWindow?: { value: CompletedWindow; onChange: (v: CompletedWindow) => void };
   /** "Show empty groups". */
   emptyGroups?: { show: boolean; onChange: (show: boolean) => void };
+  /** "Group totals": el número de cada grupo y columna, issues o suma de estimaciones (como Linear). */
+  groupTotal?: { value: GroupTotal; onChange: (v: GroupTotal) => void };
   properties?: { visible: DisplayProp[]; available: readonly DisplayProp[]; onChange: (props: DisplayProp[]) => void };
   /** Muestra el botón "Volver a lo predeterminado". */
   onReset?: () => void;
@@ -178,10 +181,12 @@ export default function IssueDisplayOptions({
   completed,
   completedWindow,
   emptyGroups,
+  groupTotal,
   properties,
   onReset,
 }: IssueDisplayOptionsProps) {
   const t = useTranslations('track.ux.display');
+  const tl = useTranslations('trackList');
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -270,6 +275,16 @@ export default function IssueDisplayOptions({
             onChange={onSortChange}
             testId="track-sort-by"
           />
+          {groupTotal && (
+            <Choice
+              label={tl('groupTotal')}
+              value={groupTotal.value}
+              options={GROUP_TOTALS}
+              optionLabel={(v) => tl(`groupTotals.${v}`)}
+              onChange={groupTotal.onChange}
+              testId="track-group-total"
+            />
+          )}
           {(subIssues || subTeams || completed || completedWindow || emptyGroups) && <div className="track-display-sep" />}
           {completedWindow && (
             <Choice

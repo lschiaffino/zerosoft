@@ -124,6 +124,18 @@ export function docsFileHref(pageId: string, blockId: string, opts: { download?:
   return opts.download ? `${base}?download=1` : base;
 }
 
+/**
+ * La ruta de un bloque es la misma aunque se reemplace su archivo, y el
+ * navegador la guarda unos minutos: se le suma una versión que sale del
+ * archivo guardado, así un reemplazo se ve en el momento (la ruta la ignora).
+ */
+export function versionedFileHref(href: string, storageUrl: string | undefined): string {
+  if (!storageUrl || !href) return href;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < storageUrl.length; i++) h = Math.imul(h ^ storageUrl.charCodeAt(i), 0x01000193);
+  return `${href}${href.includes('?') ? '&' : '?'}v=${(h >>> 0).toString(36)}`;
+}
+
 /** "980 B", "12.4 KB", "3.1 MB". */
 export function formatFileSize(bytes: number | null | undefined): string {
   const n = Math.max(0, Number(bytes) || 0);

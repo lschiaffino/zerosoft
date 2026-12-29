@@ -2,6 +2,7 @@
 
 import { highlightParts, type SearchHit } from '@/lib/lines-search-hits';
 import { listTime } from './format';
+import { plainWa } from './rich';
 
 /**
  * Lines: los otros mensajes de un chat que coinciden con la búsqueda de la bandeja, debajo de la fila del chat (que
@@ -34,7 +35,7 @@ export default function SearchHits({
             <button type="button" className="gr-hit" data-testid="lines-search-hit" data-message={h.id} onClick={() => onPick(h)}>
               <span className="gr-hit-text">
                 {who && <span className="gr-hit-who">{who}: </span>}
-                {highlightParts(h.text, q).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}
+                {highlightParts(plainWa(h.text), q).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}
               </span>
               <span className="gr-hit-time">{listTime(h.at, locale)}</span>
             </button>

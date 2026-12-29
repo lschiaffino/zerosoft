@@ -164,7 +164,7 @@
     "actions": "Actions"
   },
   "questions": {
-    "help": "Questions candidates answer when they apply. A knock-out question flags the application when the answer is not the expected one. A person still decides: nothing is rejected on its own.",
+    "help": "Questions candidates answer when they apply. A knock-out question flags the application when the answer is not the expected one. A person still decides: nothing is rejected on its own. Candidates see them in this order, after their contact details and resume.",
     "label": "Question",
     "type": "Type",
     "types": {
@@ -181,7 +181,10 @@
     "acceptedOptions": "Accepted options",
     "min": "Minimum",
     "add": "Add question",
-    "autoReject": "Reject automatically when the answer does not qualify (the candidate is not told; you can reactivate them)"
+    "autoReject": "Reject automatically when the answer does not qualify (the candidate is not told; you can reactivate them)",
+    "up": "Move {name} up",
+    "down": "Move {name} down",
+    "untitled": "question {n}"
   },
   "team": {
     "help": "Recruiters and hiring managers see every candidate of this job. Interviewers only see the candidates they are asked to evaluate. Admins see everything.",
@@ -578,7 +581,13 @@
     "newReason": "New reason",
     "addReason": "Add reason",
     "resetReasons": "Go back to the default reasons",
-    "requireReason": "Ask for a reason to reject a candidate"
+    "requireReason": "Ask for a reason to reject a candidate",
+    "embedTitle": "Job list for your website",
+    "embedHelp": "Paste this code where the list should appear on your site. It shows the published jobs, grouped by department, with links to apply here. It uses your site's fonts and colors.",
+    "embedCopy": "Copy code",
+    "embedCopied": "Copied",
+    "embedCopyError": "Could not copy. Select the code and copy it by hand.",
+    "embedOptions": "To group by location, add data-group=\"location\" to the script tag, or data-group=\"none\" for a single list."
   },
   "errors": {
     "generic": "Something went wrong. Try again.",

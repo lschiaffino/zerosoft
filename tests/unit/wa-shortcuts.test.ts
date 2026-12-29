@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { WA_SHORTCUT_KEYS, waShortcutOf } from '@/components/groups/wa/wa-shortcuts';
+import { nextExpression } from '@/components/groups/wa/useExpressionShortcuts';
 
 type Key = Parameters<typeof waShortcutOf>[0];
 const key = (code: string, mods: Partial<Key> = {}, altGraph = false): Key => ({
@@ -31,6 +32,17 @@ describe('WhatsApp Web shortcuts (Lines and Inbox)', () => {
     expect(waShortcutOf(key('Tab', ctrlAlt))).toBe('nextChat');
   });
 
+  it('opens the emoji, GIF and sticker panels with Ctrl+Alt+E, G and S (Shift+E stays archive)', () => {
+    expect(waShortcutOf(key('KeyE', ctrlAlt))).toBe('emoji');
+    expect(waShortcutOf(key('KeyG', ctrlAlt))).toBe('gifs');
+    expect(waShortcutOf(key('KeyS', ctrlAlt))).toBe('stickers');
+    expect(waShortcutOf(key('KeyS', { metaKey: true, ctrlKey: true }))).toBe('stickers');
+    expect(waShortcutOf(key('KeyE', ctrlAltShift))).toBe('archive');
+    expect(waShortcutOf(key('KeyG', ctrlAltShift))).toBeNull();
+    // AltGr+E escribe € en muchos teclados: no abre el panel.
+    expect(waShortcutOf(key('KeyE', ctrlAlt, true))).toBeNull();
+  });
+
   it('takes Cmd+Ctrl on a Mac too', () => {
     expect(waShortcutOf(key('KeyU', { metaKey: true, ctrlKey: true, shiftKey: true }))).toBe('unread');
     expect(waShortcutOf(key('KeyN', { metaKey: true, ctrlKey: true }))).toBe('newChat');
@@ -55,5 +67,23 @@ describe('WhatsApp Web shortcuts (Lines and Inbox)', () => {
       expect(m.mac, locale).toBeTruthy();
       for (const s of WA_SHORTCUT_KEYS) expect(m[s.id], `${locale} ${s.id}`).toBeTruthy();
     }
+  });
+});
+
+describe('the expression panel shortcuts (Lines and Inbox composers)', () => {
+  const all = { gifs: true, stickers: true };
+  it('opens the panel on the asked tab', () => {
+    expect(nextExpression(false, null, 'gifs', all)).toBe('gifs');
+    expect(nextExpression(false, null, 'emoji', all)).toBe('emoji');
+  });
+  it('switches tab when open on another one, and closes when open on the same one', () => {
+    expect(nextExpression(true, 'emoji', 'stickers', all)).toBe('stickers');
+    expect(nextExpression(true, 'stickers', 'stickers', all)).toBeNull();
+  });
+  it('does nothing for a tab the field does not have (editing, internal note)', () => {
+    const none = { gifs: false, stickers: false };
+    expect(nextExpression(false, null, 'gifs', none)).toBeUndefined();
+    expect(nextExpression(true, 'emoji', 'stickers', none)).toBeUndefined();
+    expect(nextExpression(false, null, 'emoji', none)).toBe('emoji');
   });
 });

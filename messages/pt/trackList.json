@@ -2,6 +2,12 @@
   "subGrouping": "Subagrupar",
   "boardRows": "Linhas",
   "boardRowToggle": "Mostrar ou ocultar a linha {name}",
+  "groupTotal": "Totais do grupo",
+  "groupTotals": {
+    "count": "Issues",
+    "estimate": "Estimativa"
+  },
+  "estimateTotal": "Estimativa total: {n}",
   "search": {
     "title": "Buscar",
     "label": "Buscar issues",

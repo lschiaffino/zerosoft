@@ -18,6 +18,7 @@ import { openWire, sealWire } from './wa-media-wire-seal';
 import { publicLink, storeLinkHq, type StoredLink } from './wa-link-thumb';
 import { linesSortKey } from './schema/inbox-lines-perf-migration';
 import { chatNameHit, chatNameRank, type SearchRank } from './chat-search-rank';
+import { excerptAround } from './lines-search-hits';
 import { chatKey, lineRefs, siblingsByKey, type SiblingRow } from './groups-same-chat';
 import { collapseSameChats, dedupeLineMessages, firstBy, mergedUnread } from './same-chat';
 import { open, seal } from './secret-box';
@@ -89,6 +90,7 @@ import { MUTE_ALWAYS, parseMuteUntil } from './mute';
 import { pinActive } from './wa-pins';
 import { ackApplies } from './wa-ack';
 import { lastReactionField, nextLastReaction, type LastReactionDto } from './wa-reaction-preview';
+import { appendEditHistorySql, parseEditHistory, type EditVersion } from './wa-edit-history';
 
 export { mediaKind, propertyText };
 
@@ -350,6 +352,20 @@ export async function delayedNumbers(ws: string, viewer?: GroupsViewer): Promise
     const d = delayNotice(r.wa_delay, now, restartableProvider(r.provider));
     return d ? [{ id: r.id, name: r.name, phone: r.phone, maxMin: d.maxMin }] : [];
   });
+}
+
+/**
+ * Líneas conectadas que no pueden sincronizar el archivado con WhatsApp (archive_sync_error; lib/wa-archive-sync.ts):
+ * la bandeja lo avisa arriba de la lista, no solo en Ajustes. La línea de prueba (sample) no cuenta.
+ */
+export async function archiveBrokenNumbers(ws: string, viewer?: GroupsViewer): Promise<Array<{ id: string; name: string; phone: string }>> {
+  const access = numberAccessSql(viewer, 'n');
+  return (await getDb()
+    .prepare(
+      `SELECT n.id, n.name, n.phone FROM groups_numbers n
+       WHERE n.user_id = ? AND n.archive_sync_error <> '' AND n.status = 'connected' AND n.provider <> 'sample'${access ? ` AND ${access.sql}` : ''} ORDER BY n.created_at`,
+    )
+    .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string }>;
 }
 
 export async function getNumberRow(ws: string, id: string): Promise<NumberRow | null> {
@@ -1485,7 +1501,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
       const sender = rest.join('|');
       const match = (r.match ?? snippets?.get(r.id)?.body) ? named[i * 2 + 1] : null;
       const matches = hitRows.flatMap(({ chat, hit }, k): ChatMatch[] =>
-        chat.id === r.id ? [{ id: hit.id, at: hit.at, out: hit.direction === 'out', note: hit.direction === 'note', sender: hit.direction === 'in' && r.kind === 'group' ? hit.sender : '', text: matchExcerpt(named[texts.length + k], q) }] : [],
+        chat.id === r.id ? [{ id: hit.id, at: hit.at, out: hit.direction === 'out', note: hit.direction === 'note', sender: hit.direction === 'in' && r.kind === 'group' ? hit.sender : '', text: excerptAround(named[texts.length + k], q) }] : [],
       );
       return maskChat(query.viewer, {
         ...toChatDto(r, labels.get(r.id) ?? [], locale),
@@ -1499,7 +1515,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
         lastKind: lastKind || null,
         ...lastReactionField(r.last_reaction, r.last_message_at, r.kind === 'group'),
         ...(presences.has(r.id) ? { presence: presences.get(r.id) } : {}),
-        ...(match ? { match: matchExcerpt(match, q) } : {}),
+        ...(match ? { match: excerptAround(match, q) } : {}),
         ...(matches.length ? { matches } : {}),
         ...(r.hubspot_name ? { hubspotName: r.hubspot_name } : {}),
         ...(r.kind === 'dm' && isInternalHandle(internal, r.phone || r.provider_chat_id) ? { internal: true } : {}),
@@ -1517,16 +1533,6 @@ function sameChatFields(kind: string, siblings: SiblingRow[] | undefined, viewer
   const lines = lineRefs(siblings, viewer);
   if (!lines.length) return {};
   return { lines, unread: mergedUnread(kind, lines), markedUnread: (siblings ?? []).some((s) => Boolean(s.marked_unread)) };
-}
-
-/** El fragmento del mensaje alrededor de lo buscado (160 caracteres), para que la coincidencia se vea. */
-function matchExcerpt(body: string, q: string): string {
-  if (body.length <= 160) return body;
-  const first = q.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
-  const at = first ? body.toLowerCase().indexOf(first) : -1;
-  if (at < 100) return body.slice(0, 160);
-  const from = Math.max(0, at - 40);
-  return `…${body.slice(from, from + 159)}`;
 }
 
 /** Quién escribe en los grupos de la página con presencia vigente: una consulta para todos (antes, una por grupo). */
@@ -1951,6 +1957,8 @@ export interface MessageRow {
   poll?: string;
   created_at: string;
   edited_at?: string | null;
+  /** Ediciones anteriores (JSON, lib/wa-edit-history.ts). */
+  edit_history?: string | null;
   deleted_at?: string | null;
   pinned_at?: string | null;
   pinned_until?: string | null;
@@ -1998,6 +2006,8 @@ export interface MessageDto {
   createdAt: string;
   ticketId?: string | null;
   editedAt: string | null;
+  /** Los textos que tuvo antes de cada edición, del más viejo al más nuevo (solo si hay; lib/wa-edit-history.ts). */
+  editHistory?: EditVersion[];
   /** Borrado para todos (el texto queda para el equipo). */
   deletedAt: string | null;
   pinnedAt: string | null;
@@ -2106,6 +2116,7 @@ export function toMessageDto(row: MessageRow & { ticket_id?: string | null; poll
     createdAt: row.created_at,
     ticketId: row.ticket_id ?? null,
     editedAt: row.edited_at ?? null,
+    ...(row.edited_at && row.edit_history ? { editHistory: parseEditHistory(row.edit_history) } : {}),
     deletedAt: row.deleted_at ?? null,
     // Un pin vencido (24 horas, 7 o 30 días, como WhatsApp) ya no está fijado.
     pinnedAt: pinActive(row.pinned_at, row.pinned_until) ? (row.pinned_at ?? null) : null,
@@ -3663,7 +3674,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
           // Con la hora de la edición: una más vieja que la que ya está (un reintento que llega tarde) no la pisa.
           const when = ev.at && Number.isFinite(Date.parse(ev.at)) ? new Date(ev.at).toISOString() : nowIso();
           const r = await getDb()
-            .prepare('UPDATE groups_messages SET body = ?, edited_at = ? WHERE id = ? AND (edited_at IS NULL OR edited_at <= ?) AND body IS NOT ?')
+            .prepare(`UPDATE groups_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, created_at)')}, body = ?, edited_at = ? WHERE id = ? AND (edited_at IS NULL OR edited_at <= ?) AND body IS NOT ?`)
             .run(ev.body.slice(0, 8000), when, msg.id, when, ev.body.slice(0, 8000));
           if (r.changes === 0) {
             res.ignored++;
@@ -3677,6 +3688,16 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         // Fijado o desfijado en WhatsApp (el teléfono o alguien del chat): lo mismo en Lines.
         const { ingestPin } = await import('./groups-inbox');
         if (!(await ingestPin(number, ev))) res.ignored++;
+        else {
+          // Y el aviso en el chat, como en WhatsApp: "Ana fijó un mensaje".
+          const { linesNotice, pinNotice } = await import('./wa-group-system');
+          const n = pinNotice(ev);
+          if (n) await linesNotice(number, n).catch((err: unknown) => console.error('[groups] aviso de pin', err instanceof Error ? err.name : 'error'));
+        }
+      } else if (ev.type === 'notice') {
+        // Un mensaje de sistema de WhatsApp (código de seguridad, mensajes temporales, link de invitación…): lib/wa-group-system.ts.
+        const { linesNotice } = await import('./wa-group-system');
+        if (!(await linesNotice(number, ev))) res.ignored++;
       } else if (ev.type === 'call') {
         const { ingestCall } = await import('./groups-inbox');
         await ingestCall(number, ev);
@@ -3792,7 +3813,12 @@ export async function applyPhoneArchive(number: Pick<NumberRow, 'id' | 'user_id'
   const db = getDb();
   const chat = await findPhoneChat(number, chatId);
   const { isArchiveEcho, isStaleUnarchive, keptUnarchiveCause, releaseKeptLater, traceArchive } = await import('./wa-archive-sync');
-  if (!chat || chat.hidden_at) return traceArchive('lines', chatId, archived, chat ? 'hidden' : 'not_found');
+  if (chat?.hidden_at) return traceArchive('lines', chatId, archived, 'hidden');
+  if (!chat) {
+    // El chat todavía no está o vino por un lid sin teléfono conocido: se aplica cuando aparece (lib/wa-archive-pending.ts).
+    await import('./wa-archive-pending').then((m) => m.rememberPhoneArchive('lines', number.id, chatId, archived)).catch(() => null);
+    return traceArchive('lines', chatId, archived, 'not_found');
+  }
   if (!!chat.archived_at === archived) return traceArchive('lines', chatId, archived, 'same');
   if (await isStaleUnarchive('lines', number.id, archived)) return traceArchive('lines', chatId, archived, 'stale');
   // "Mantener archivado": el desarchivado que WhatsApp hace por un mensaje se ignora (lo re-archivamos); el que hizo la
@@ -3817,7 +3843,7 @@ export async function applyPhoneArchive(number: Pick<NumberRow, 'id' | 'user_id'
 }
 
 /** El chat de un aviso de WhatsApp, que puede venir con el otro sufijo o con el lid (no crea nada). */
-async function findPhoneChat(number: Pick<NumberRow, 'id'>, chatId: string): Promise<ChatRow | undefined> {
+export async function findPhoneChat(number: Pick<NumberRow, 'id'>, chatId: string): Promise<ChatRow | undefined> {
   const db = getDb();
   const find = (jid: string) =>
     db.prepare('SELECT * FROM groups_chats WHERE number_id = ? AND provider_chat_id = ?').get(number.id, jid) as Promise<ChatRow | undefined>;

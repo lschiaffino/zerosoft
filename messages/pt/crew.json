@@ -20,7 +20,18 @@
     },
     "archiveTask": "Arquivar {title}",
     "unarchiveTask": "Desarquivar {title}",
-    "allArchived": "Todas as tarefas estão arquivadas. Elas ficam em Arquivadas."
+    "allArchived": "Todas as tarefas estão arquivadas. Elas ficam em Arquivadas.",
+    "bulk": {
+      "label": "Tarefas selecionadas",
+      "selected": "{n, plural, one {# selecionada} other {# selecionadas}}",
+      "all": "Selecionar as {n}",
+      "clear": "Limpar",
+      "pick": "Selecionar {title}",
+      "archived": "{n, plural, one {# tarefa arquivada} other {# tarefas arquivadas}}",
+      "unarchived": "{n, plural, one {# tarefa desarquivada} other {# tarefas desarquivadas}}",
+      "undo": "Desfazer",
+      "dismiss": "Fechar aviso"
+    }
   },
   "status": {
     "queued": "Na fila",
@@ -281,7 +292,7 @@
     "growUp": "Incluir a linha de cima",
     "growDown": "Incluir a linha de baixo",
     "single": "Só uma linha",
-    "shift": "Shift + clique em outro + para anotar várias linhas."
+    "shift": "Arraste o + por várias linhas, ou Shift + clique em outro +, para anotar um intervalo."
   },
   "keys": {
     "title": "Chaves do modelo",

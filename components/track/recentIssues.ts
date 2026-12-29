@@ -29,6 +29,22 @@ export function rememberRecent(userId: string, id: string): void {
   }
 }
 
+/** Cuántos vistos hace poco muestra ⌘K sin tipear (Track › Search muestra todos). */
+export const RECENT_CMDK_MAX = 5;
+
+/** Filas de /api/track/issues/recent → filas de ⌘K: título, el ID a la derecha y el link al issue. */
+export function recentCmdkItems(
+  rows: ReadonlyArray<{ id: string; identifier: string; title: string }>,
+  max = RECENT_CMDK_MAX,
+): Array<{ group: 'trackRecent'; label: string; meta: string; href: string }> {
+  return rows.slice(0, max).map((r) => ({
+    group: 'trackRecent',
+    label: r.title,
+    meta: r.identifier,
+    href: `/app/track/issues/${encodeURIComponent(r.id)}`,
+  }));
+}
+
 export function clearRecent(userId: string): void {
   try {
     window.localStorage.removeItem(key(userId));

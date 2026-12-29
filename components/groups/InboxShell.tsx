@@ -177,6 +177,8 @@ interface ListData {
   dropped?: DroppedNumber[];
   /** Líneas conectadas que reciben en tandas atrasadas y no se curaron solas (lib/wa-delivery-delay.ts). */
   delayed?: DelayedNumber[];
+  /** Líneas conectadas que no pueden sincronizar el archivado con WhatsApp (lib/wa-archive-sync.ts). */
+  archiveBroken?: ArchiveBrokenNumber[];
   hubspot?: boolean;
   /** Chats que bloqueó quien mira (la fila "Chats bloqueados", lib/chat-lock.ts). */
   locked?: number;
@@ -204,6 +206,13 @@ interface DelayedNumber {
   phone: string;
   maxMin: number;
 }
+interface ArchiveBrokenNumber {
+  id: string;
+  name: string;
+  phone: string;
+}
+/** Avisos de archivado cerrados en esta pestaña (vuelven a aparecer en la próxima sesión). */
+const ARCHIVE_CLOSED_KEY = 'zs-lines-archive-closed';
 export const useGroupsInbox = () => useContext(Ctx);
 
 /** Los filtros que quedaron puestos en esta pestaña del navegador (también los guardados con el formato anterior). */
@@ -339,6 +348,25 @@ export default function InboxShell({
   const [hiddenTotal, setHiddenTotal] = useState(0);
   const [dropped, setDropped] = useState<DroppedNumber[]>([]);
   const [delayed, setDelayed] = useState<DelayedNumber[]>([]);
+  const [archiveBroken, setArchiveBroken] = useState<ArchiveBrokenNumber[]>([]);
+  const [archiveClosed, setArchiveClosed] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(window.sessionStorage.getItem(ARCHIVE_CLOSED_KEY) ?? '[]') as unknown;
+      if (Array.isArray(raw)) setArchiveClosed(raw.filter((x): x is string => typeof x === 'string').slice(-20));
+    } catch {
+      /* vale para esta vista */
+    }
+  }, []);
+  const closeArchiveNotice = (id: string) => {
+    const next = [...archiveClosed.filter((x) => x !== id), id].slice(-20);
+    setArchiveClosed(next);
+    try {
+      window.sessionStorage.setItem(ARCHIVE_CLOSED_KEY, JSON.stringify(next));
+    } catch {
+      /* queda cerrado en esta vista */
+    }
+  };
   const [hiding, setHiding] = useState<ChatDto | null>(null);
   // "Vaciar chat" (lib/groups-clear.ts): el chat que se pregunta, y un número que cambia para volver a montar el abierto.
   const [clearing, setClearing] = useState<{ id: string; name: string } | null>(null);
@@ -743,6 +771,7 @@ export default function InboxShell({
       if (typeof data.locked === 'number') setLockedTotal(data.locked);
       setDropped((cur) => (JSON.stringify(cur) === JSON.stringify(data.dropped ?? []) ? cur : (data.dropped ?? [])));
       setDelayed((cur) => (JSON.stringify(cur) === JSON.stringify(data.delayed ?? []) ? cur : (data.delayed ?? [])));
+      setArchiveBroken((cur) => (JSON.stringify(cur) === JSON.stringify(data.archiveBroken ?? []) ? cur : (data.archiveBroken ?? [])));
       setHubspotOn(data.hubspot === true);
       if (typeof data.unreadChats === 'number') setUnreadTotal(data.unreadChats);
     },
@@ -1500,7 +1529,7 @@ export default function InboxShell({
               <span className="gr-row-preview">
                 {opts.snippet && c.match ? (
                   // Cada palabra buscada va marcada (no solo la frase entera), igual que en las filas de abajo.
-                  <span>{highlightParts(c.match, debounced).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</span>
+                  <span>{highlightParts(plainWa(c.match), debounced).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</span>
                 ) : draft ? (
                   <>
                     <span className="gr-row-draft">{t('wa.draft')}</span>
@@ -2249,6 +2278,18 @@ export default function InboxShell({
                 {t('wa.relinkDelayed')}
               </Link>
               <button type="button" className="wa-icon-btn wa-import-close" onClick={() => closeImport(`late:${n.id}`)} aria-label={t('common.close')} title={t('common.close')}>
+                <Close size={16} />
+              </button>
+            </div>
+          ))}
+          {/* Una línea que no puede sincronizar el archivado con WhatsApp (lib/wa-archive-sync.ts): se cierra por sesión. */}
+          {archiveBroken.filter((n) => inLine(n.id) && !archiveClosed.includes(n.id)).map((n) => (
+            <div key={`arch-${n.id}`} className="wa-import is-bad wa-dropped wa-archive-notice" role="status" data-testid="lines-archive-notice" data-number={n.id}>
+              <span>{archiveBroken.length > 1 ? t('wa.archiveNoticeNamed', { name: n.name || (n.phone ? `+${n.phone}` : t('wa.line')) }) : t('wa.archiveNotice')}</span>
+              <Link className="btn btn-secondary btn-sm" href={`/app/lines/settings?tab=numbers&relink=${n.id}`} data-testid="lines-archive-fix">
+                {t('wa.archiveNoticeFix')}
+              </Link>
+              <button type="button" className="wa-icon-btn wa-import-close" onClick={() => closeArchiveNotice(n.id)} aria-label={t('common.close')} title={t('common.close')} data-testid="lines-archive-close">
                 <Close size={16} />
               </button>
             </div>

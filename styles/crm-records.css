@@ -772,6 +772,20 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* Tickets: el filtro de etapa con "Pipeline · Etapa" no se estira hasta el ancho de la opción más larga. */
 .crm-tickets-page [data-testid='tickets-filter-stage'] { max-width: 240px; }
 
+/* Ajustes: límites de asociaciones por par (plegados; una fila por dirección). */
+.assoc-limits { border: 1px solid var(--line); border-radius: var(--radius-1); padding: 0 12px; min-width: 0; }
+.assoc-limits-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; cursor: pointer; font-size: 0.875rem; font-weight: 500; list-style-position: inside; }
+.assoc-limits-summary > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.assoc-limits-summary > span:last-child { flex: none; font-weight: 400; }
+.assoc-limits-body { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 14px; }
+.assoc-limits-body > .ui-help { margin: 0; }
+.assoc-limits-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.assoc-limits-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.assoc-limits-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px; column-gap: 12px; row-gap: 2px; align-items: center; }
+.assoc-limits-label { min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; }
+.assoc-limits-input { width: 100%; min-height: 40px; }
+.assoc-limits-saved { grid-column: 2; font-size: 0.75rem; }
+
 /* Ajustes: labels de asociación. */
 .assoc-labels { display: flex; flex-direction: column; gap: 18px; }
 .assoc-labels-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -1375,6 +1389,13 @@ a.crm-lf-item { text-decoration: none; }
   .crm-lf-subkind { font-size: 0.8125rem; padding-left: 24px; }
 }
 .assoc-hidden { font-size: 12px; margin: 6px 0 0; }
+/* Lead: el contacto o la empresa principal y cuántos más tiene ("+2 más"). */
+.lead-ref-main { min-width: 0; overflow-wrap: anywhere; }
+.lead-ref-more { margin-left: 6px; white-space: nowrap; }
+/* En una celda de una línea (Destacados) se corta el nombre, nunca el "+2 más". */
+.record-facts dd .lead-ref-main { display: flex; align-items: baseline; }
+.record-facts dd .lead-ref-main > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.record-facts dd .lead-ref-main > .lead-ref-more { flex: none; }
 @media (pointer: coarse) {
   /* Quitar un asociado y "Hacer principal": 40px para el dedo. */
   .assoc-row .assoc-remove { min-width: 40px; min-height: 40px; }

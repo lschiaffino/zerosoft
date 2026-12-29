@@ -1037,8 +1037,13 @@ export default function DocsEditorClient({
         onClick={() => toggle('comments')}
         data-tour="docs-comments"
         aria-pressed={side === 'comments'}
+        data-testid="docs-comments-toggle"
       >
-        {t('comments.title')}
+        {/* En el teléfono va solo el ícono (la palabra queda para los lectores de pantalla) y el título de la barra respira. */}
+        <svg className="docs-top-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        <span className="docs-top-label">{t('comments.title')}</span>
         {openComments + suggestions.length > 0 && <span className="docs-top-count">{openComments + suggestions.length}</span>}
       </button>
       {favorite !== null && <DocsFavoriteButton pageId={page.id} initial={favorite} />}

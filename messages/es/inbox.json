@@ -128,6 +128,8 @@
     "waDelayed": "Tu WhatsApp está recibiendo los mensajes con demora: llegan de a tandas, hasta una hora tarde, y reconectarlo solo no alcanzó. Volvé a vincularlo con el QR.",
     "waDelayedNumber": "El WhatsApp {phone} está recibiendo los mensajes con demora: llegan de a tandas, hasta una hora tarde, y reconectarlo solo no alcanzó. Volvé a vincularlo con el QR.",
     "waRelink": "Volver a vincular",
+    "waArchive": "El archivado no se está sincronizando con WhatsApp: lo que archivás acá no llega al teléfono y lo que archivás allá no aparece acá.",
+    "waArchiveNumber": "El archivado no se está sincronizando con el WhatsApp {phone}: lo que archivás acá no llega al teléfono y lo que archivás allá no aparece acá.",
     "awayOn": "La respuesta automática está prendida",
     "awayOnUntil": "La respuesta automática está prendida hasta el {when}",
     "awayOnAccount": "La respuesta automática está prendida en {address}",

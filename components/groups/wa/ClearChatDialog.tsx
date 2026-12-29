@@ -89,7 +89,8 @@ export default function ClearChatDialog({
       {open && (
         <>
           <div className="ui-modal-head">
-            <h2 className="ui-modal-title" id={titleId}>
+            {/* Un nombre largo no estira el diálogo: dos renglones como mucho, el resto en el tooltip. */}
+            <h2 className="ui-modal-title wa-clear-title" id={titleId} title={t('title', { name })}>
               {t('title', { name })}
             </h2>
           </div>

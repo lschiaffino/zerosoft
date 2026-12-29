@@ -154,6 +154,7 @@
   "lib/routes/crm/v/[token]/file/route.ts": "share link: unguessable token",
   "lib/routes/crm/v/[token]/track/route.ts": "share link: unguessable token",
   "lib/routes/docs/pages/[id]/files/blob/route.ts": "retired client upload: always 501, no data",
+  "lib/routes/hiring/public/[handle]/embed/route.ts": "embeddable script",
   "lib/routes/hiring/public/[handle]/feed/route.ts": "public page by design",
   "lib/routes/hiring/public/[handle]/sitemap/route.ts": "public page by design",
   "lib/routes/inbox/o/[file]/route.ts": "email read receipt pixel: unguessable token, always the same 1x1 GIF, no data",
