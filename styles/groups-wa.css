@@ -51,6 +51,9 @@
   --wa-input: #ffffff;
   --wa-menu: #ffffff;
   --wa-note: #fff6d6;
+  /* Aviso de cifrado y de código de seguridad (como el amarillo de WhatsApp). */
+  --wa-e2e-chip: #fdf3c8;
+  --wa-e2e-ink: #54656f;
   --wa-note-line: #e8c46a;
   --wa-viewer-bg: rgba(233, 237, 239, 0.97);
   --wa-drop: rgba(240, 242, 245, 0.95);
@@ -105,7 +108,7 @@
     --wa-meta-out: rgba(255, 255, 255, 0.6); --wa-icon: #aebac1; --wa-border: #222d34; --wa-border-strong: #2a3942;
     --wa-row-hover: #202c33; --wa-row-active: #2a3942; --wa-search-bg: #202c33; --wa-chip-bg: #202c33; --wa-chip-on-bg: #0a332c;
     --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-primary-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
-    --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e;
+    --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e; --wa-e2e-chip: #182229; --wa-e2e-ink: #ffd279;
     --wa-viewer-bg: rgba(11, 20, 26, 0.97); --wa-drop: rgba(11, 20, 26, 0.95);
     --wa-n0: #ff72a1; --wa-n1: #06cf9c; --wa-n2: #ffa97a; --wa-n3: #a791ff; --wa-n4: #53bdeb; --wa-n5: #ff8f8f;
     --wa-n6: #4fc3f7; --wa-n7: #c3a6ff; --wa-n8: #25d366; --wa-n9: #f27ec3; --wa-n10: #ffd279; --wa-n11: #39d3c0;
@@ -123,7 +126,7 @@
   --wa-meta-out: rgba(255, 255, 255, 0.6); --wa-icon: #aebac1; --wa-border: #222d34; --wa-border-strong: #2a3942;
   --wa-row-hover: #202c33; --wa-row-active: #2a3942; --wa-search-bg: #202c33; --wa-chip-bg: #202c33; --wa-chip-on-bg: #0a332c;
   --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-primary-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
-  --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e;
+  --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e; --wa-e2e-chip: #182229; --wa-e2e-ink: #ffd279;
   --wa-viewer-bg: rgba(11, 20, 26, 0.97); --wa-drop: rgba(11, 20, 26, 0.95);
   --wa-n0: #ff72a1; --wa-n1: #06cf9c; --wa-n2: #ffa97a; --wa-n3: #a791ff; --wa-n4: #53bdeb; --wa-n5: #ff8f8f;
   --wa-n6: #4fc3f7; --wa-n7: #c3a6ff; --wa-n8: #25d366; --wa-n9: #f27ec3; --wa-n10: #ffd279; --wa-n11: #39d3c0;
@@ -2165,6 +2168,39 @@ button.wa-rx-row:disabled { cursor: progress; opacity: 0.6; }
 .wa-info-pop[data-chat-style='zerosoft'] .wa-info-bubble { border: 1px solid var(--line); border-radius: var(--radius-1); box-shadow: none; }
 .wa-info-pop[data-chat-style='zerosoft'] .wa-info-close { border-radius: var(--radius-1); }
 
+/* Ediciones anteriores de un mensaje (components/groups/wa/EditHistory.tsx): el cuadro de la info del mensaje, con el
+   texto de ahora arriba y las versiones de antes debajo, más apagadas, de la más nueva a la más vieja. */
+.gr-msg-foot .wa-edited.is-history {
+  position: relative; display: inline; padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
+  text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 2px; pointer-events: auto;
+}
+.gr-msg-foot .wa-edited.is-history:hover { color: var(--wa-text); text-decoration-style: solid; }
+.gr-msg-foot .wa-edited.is-history:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; border-radius: 2px; }
+/* Con el dedo, un blanco de 40 px de alto (el texto mide 14) sin mover el pie. */
+@media (pointer: coarse) {
+  .gr-msg-foot .wa-edited.is-history::after { content: ''; position: absolute; inset: -13px -8px; }
+}
+.wa-edits-pop { width: 380px; }
+.wa-edits-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--wa-border); }
+.wa-edits-now { padding: 12px 22px 14px; background: var(--wa-conv-bg); border-bottom: 1px solid var(--wa-border); }
+.wa-edits-label {
+  display: flex; align-items: baseline; gap: 12px; margin: 0 0 6px; font-size: var(--wa-fs-small); font-weight: 500;
+  line-height: 1.3; letter-spacing: 0.04em; text-transform: uppercase; color: var(--wa-text-2);
+}
+.wa-edits-label > span { flex: 1 1 auto; min-width: 0; }
+.wa-edits-label time { flex: none; font-weight: 400; letter-spacing: normal; text-transform: none; font-variant-numeric: tabular-nums; }
+.wa-edits-text { margin: 0; font-size: var(--wa-fs-body); line-height: var(--wa-lh-body); color: var(--wa-text); overflow-wrap: anywhere; white-space: pre-wrap; }
+.wa-edits-prev { padding: 12px 0 4px; }
+.wa-edits-prev .wa-edits-label { padding: 0 22px; margin-bottom: 2px; }
+.wa-edits-list { margin: 0; padding: 0; list-style: none; }
+.wa-edits-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 22px; }
+.wa-edits-item + .wa-edits-item { border-top: 1px solid var(--wa-border); }
+.wa-edits-item .wa-edits-text { color: var(--wa-text-2); }
+.wa-edits-when { align-self: flex-end; font-size: var(--wa-fs-small); color: var(--wa-text-2); font-variant-numeric: tabular-nums; }
+.wa-edits-pop.is-sheet :is(.wa-edits-now, .wa-edits-item, .wa-edits-prev .wa-edits-label) { padding-inline: 20px; }
+/* En la hoja, el título queda en la fila del botón de cerrar (la regla de la hoja le daba margen propio). */
+.wa-edits-pop.is-sheet .wa-info-head .wa-rx-title { margin: 0; }
+
 /* La lista de mensajes recibe el foco (tabIndex -1) para que el teclado la mueva: sin recuadro al tocar
    una tecla después de hacer clic en ella (Chrome activa :focus-visible y quedaba un borde verde alrededor
    de todo el chat). Ni en Inbox ni en Lines; WhatsApp tampoco lo muestra. */
@@ -2172,8 +2208,18 @@ button.wa-rx-row:disabled { cursor: progress; opacity: 0.6; }
 .ib-app .gr-messages:focus, .ib-app .gr-messages:focus-visible { outline: none; }
 
 /* ---------- Grupos: avisos del sistema y grupo nuevo sin mensajes (lib/wa-group-events.ts) ---------- */
-.gr-inbox .wa-sys-event { text-align: center; }
+/* Un bloque centrado (no flex): el ícono va en la primera línea y el texto largo se parte centrado, como en WhatsApp Web. */
+.gr-inbox .wa-sys-event { display: block; text-align: center; line-height: 1.4; overflow-wrap: anywhere; }
+.wa-sys-icon { display: inline-flex; vertical-align: -2px; margin-inline-end: 5px; color: var(--wa-text-2); }
+.wa-sys-icon svg { display: block; }
+.gr-inbox .wa-sys-event:is(.is-lock, .is-security) { background: var(--wa-e2e-chip); color: var(--wa-e2e-ink); }
+.gr-inbox .wa-sys-event:is(.is-lock, .is-security) .wa-sys-icon { color: inherit; }
+.gr-inbox .wa-sys-event:is(.is-call, .is-video) .wa-sys-icon { color: var(--wa-danger); }
+.wa-sys-action { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--wa-link); cursor: pointer; white-space: nowrap; }
+.wa-sys-action:hover { text-decoration: underline; }
+.wa-sys-action:focus-visible { outline: 2px solid var(--wa-link); outline-offset: 1px; border-radius: 2px; }
 .gr-inbox[data-chat-style='zerosoft'] .wa-sys-event { border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); color: var(--ink-3); font-family: var(--font-data); font-size: var(--wa-fs-meta); box-shadow: none; }
+.gr-inbox[data-chat-style='zerosoft'] .wa-sys-event .wa-sys-icon { color: var(--ink-3); }
 .wa-row-sys, .gr-row-sys { color: var(--wa-text-2); font-style: normal; }
 .wa-newgroup {
   align-self: center; display: flex; flex-direction: column; align-items: center; gap: 6px;

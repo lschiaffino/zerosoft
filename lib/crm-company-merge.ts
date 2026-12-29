@@ -19,6 +19,7 @@ import { moveActivityLinks } from './crm-activity-links';
 import { trashRecords } from './crm-trash';
 import { parseCustom } from './crm';
 import { normalizeCompanyDomain } from './crm-domain';
+import { moveLeadAssoc } from './crm-lead-assoc';
 
 export { normalizeCompanyDomain };
 
@@ -270,6 +271,8 @@ export async function mergeCompanies(
     await tdb
       .prepare('DELETE FROM crm_ticket_companies WHERE company_id = ? AND user_id = ? AND ticket_id IN (SELECT id FROM crm_tickets WHERE company_id = ? AND user_id = ?)')
       .run(keepId, userId, keepId, userId);
+    // Leads: igual que los tickets (lib/crm-lead-assoc.ts).
+    await moveLeadAssoc(userId, 'company', dropId, keepId, tdb);
 
     // 6) Borra la descartada (lo que no se pudo mover se va en cascada; está en el snapshot).
     await tdb.prepare('DELETE FROM crm_companies WHERE id = ? AND user_id = ?').run(dropId, userId);

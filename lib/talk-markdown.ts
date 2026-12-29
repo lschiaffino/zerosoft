@@ -35,7 +35,7 @@ export type TalkBlock =
   | { t: 'ol'; start: number; items: TalkInline[][] };
 
 const URL_RE = /^(?:https?:\/\/|mailto:)[^\s<>]+/i;
-const TRAILING = /[.,;:!?)\]'"]+$/;
+const TRAILING = '.,;:!?)]\'"';
 
 /** Sólo http(s) y mailto: nada de javascript: ni data:. */
 export function safeHref(raw: string): string | null {
@@ -47,6 +47,24 @@ export function safeHref(raw: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Saca la puntuación que cierra la oración del final de una URL suelta. Un ")"
+ * se queda si cierra un "(" de la propia URL (Wikipedia: `Python_(lenguaje)`).
+ */
+function trimUrlTail(url: string): string {
+  const opens = url.split('(').length - 1;
+  let closes = url.split(')').length - 1;
+  let end = url.length;
+  while (end > 0 && TRAILING.includes(url[end - 1])) {
+    if (url[end - 1] === ')') {
+      if (opens >= closes) break;
+      closes -= 1;
+    }
+    end -= 1;
+  }
+  return url.slice(0, end);
 }
 
 function isWordChar(ch: string | undefined): boolean {
@@ -129,10 +147,7 @@ export function parseInline(s: string, depth = 0): TalkInline[] {
     if ((ch === 'h' || ch === 'H' || ch === 'm' || ch === 'M') && !isWordChar(s[i - 1])) {
       const m = URL_RE.exec(rest);
       if (m) {
-        let raw = m[0];
-        const trail = TRAILING.exec(raw);
-        // Un ")" final es parte del link si abre un "(" adentro (Wikipedia).
-        if (trail && !(trail[0] === ')' && raw.includes('('))) raw = raw.slice(0, raw.length - trail[0].length);
+        const raw = trimUrlTail(m[0]);
         const href = safeHref(raw);
         if (href) {
           out.push({ t: 'link', href, label: raw });

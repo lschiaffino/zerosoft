@@ -126,6 +126,8 @@ import * as r_crm_lead_stages_5959d2 from "@/app/api/crm/lead-stages/route";
 import * as r_crm_lead_stages_id_a78667 from "@/lib/routes/crm/lead-stages/[id]/route";
 import * as r_crm_leads_50b7f7 from "@/app/api/crm/leads/route";
 import * as r_crm_leads_id_d1b033 from "@/lib/routes/crm/leads/[id]/route";
+import * as r_crm_leads_id_companies_769f31 from "@/lib/routes/crm/leads/[id]/companies/route";
+import * as r_crm_leads_id_contacts_dde63d from "@/lib/routes/crm/leads/[id]/contacts/route";
 import * as r_crm_leads_id_convert_750fd7 from "@/lib/routes/crm/leads/[id]/convert/route";
 import * as r_crm_list_folders_7d3137 from "@/app/api/crm/list-folders/route";
 import * as r_crm_lists_157a5c from "@/app/api/crm/lists/route";
@@ -358,6 +360,8 @@ export const routes: Record<string, unknown> = {
   "/api/crm/lead-stages/[id]": r_crm_lead_stages_id_a78667,
   "/api/crm/leads": r_crm_leads_50b7f7,
   "/api/crm/leads/[id]": r_crm_leads_id_d1b033,
+  "/api/crm/leads/[id]/companies": r_crm_leads_id_companies_769f31,
+  "/api/crm/leads/[id]/contacts": r_crm_leads_id_contacts_dde63d,
   "/api/crm/leads/[id]/convert": r_crm_leads_id_convert_750fd7,
   "/api/crm/list-folders": r_crm_list_folders_7d3137,
   "/api/crm/lists": r_crm_lists_157a5c,

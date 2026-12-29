@@ -161,6 +161,9 @@
 .cw-note-add { display: flex; align-items: center; justify-content: center; width: 24px; height: 1.5em; padding: 0; border: 0; border-radius: var(--radius-1, 3px); background: transparent; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
 .cw-note-add:hover, .cw-note-add[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
 .cw-note-add:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* Arrastrar el + para elegir un rango (mouse o lápiz): sin selección de texto mientras dura. */
+.cw-diff-table.has-notes .cw-note-add { user-select: none; }
+.cw-diff-table.is-dragging, .cw-diff-table.is-dragging .cw-note-add { cursor: row-resize; user-select: none; }
 @media (hover: hover) and (pointer: fine) {
   .cw-dl .cw-note-add { opacity: 0; }
   .cw-dl:hover .cw-note-add, .cw-note-add:focus-visible, .cw-note-add[aria-expanded="true"], .cw-dl.has-note .cw-note-add { opacity: 1; }

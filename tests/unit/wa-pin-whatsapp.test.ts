@@ -87,7 +87,7 @@ describe('Evolution: fijar en WhatsApp', () => {
     expect(pinInChatOf({ pinInChatMessage: { key: { id: 'X' }, type: 2 }, messageContextInfo: { messageAddOnDurationInSecs: 86400 } })).toEqual({ target: 'X', pinned: false });
     expect(pinInChatOf({ conversation: 'hola' })).toBeNull();
     expect(parseEvolutionWebhook(evolutionPin('M1', 1))).toEqual([
-      { type: 'pin', chatId: `${ANA}@s.whatsapp.net`, providerMessageId: 'M1', pinned: true, durationSec: 604800, at: new Date(1_760_000_000_000).toISOString() },
+      { type: 'pin', chatId: `${ANA}@s.whatsapp.net`, providerMessageId: 'M1', pinned: true, durationSec: 604800, at: new Date(1_760_000_000_000).toISOString(), by: ANA },
     ]);
     expect(parseEvolutionWebhook(evolutionPin('M1', 2))).toMatchObject([{ type: 'pin', pinned: false }]);
     expect(parseEvolutionWebhook({ ...evolutionPin('M1', 1), event: 'messages.set' })).toEqual([]);

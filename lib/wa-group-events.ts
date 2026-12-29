@@ -25,7 +25,33 @@
  *   también al hacerlo.
  */
 
-export const WA_GROUP_EVENT_TYPES = ['create', 'add', 'remove', 'leave', 'join', 'promote', 'demote', 'subject', 'description', 'icon', 'announce', 'locked', 'ephemeral'] as const;
+export const WA_GROUP_EVENT_TYPES = [
+  'create',
+  'add',
+  'remove',
+  'leave',
+  'join',
+  'promote',
+  'demote',
+  'subject',
+  'description',
+  'icon',
+  'announce',
+  'locked',
+  'ephemeral',
+  // Avisos de WhatsApp que no son solo de grupos (lib/wa-system-notices.ts): también en los chats 1:1.
+  'inviteLink',
+  'approval',
+  'addMode',
+  'security',
+  'number',
+  'encrypted',
+  'missedCall',
+  'business',
+  'pin',
+  'keep',
+  'blocked',
+] as const;
 export type WaGroupEventType = (typeof WA_GROUP_EVENT_TYPES)[number];
 
 /** Una persona del aviso: `p` son los dígitos del teléfono (o "<dígitos>@lid"), o "me"; `n`, el nombre si se conoce. */
@@ -43,8 +69,11 @@ export interface WaGroupEvent {
   /** Asunto del grupo (al crearlo o al cambiarlo). */
   subject?: string;
   /**
-   * Ajustes: 1 o 0 para solo admins escriben (announce) o editan la info (locked); los segundos de los mensajes
-   * temporales (ephemeral, 0 los apaga).
+   * Ajustes: 1 o 0 para solo admins escriben (announce) o editan la info (locked), aprobación de admins para unirse
+   * (approval), todos pueden agregar (addMode, 0: solo admins), bloqueado (blocked); los segundos de los mensajes
+   * temporales (ephemeral, 0 los apaga); foto cambiada (icon, 0: la sacaron); llamada perdida (missedCall: 0 voz,
+   * 1 video, 2 grupal de voz, 3 grupal de video); aviso de empresa (business: 0 es una cuenta de empresa, 1 cambió
+   * de nombre, 2 pasó a cuenta estándar, 3 usa un servicio de Meta).
    */
   v?: number;
 }
@@ -103,6 +132,23 @@ export function bumpsChat(e: WaGroupEvent): boolean {
   if (e.t === 'create') return true;
   if (e.t === 'add' || e.t === 'join') return (e.who ?? []).some(isMe) || (e.t === 'join' && isMe(e.by));
   return false;
+}
+
+/**
+ * ¿El aviso queda como vista previa de la lista si es lo último del chat? Como en WhatsApp: los de cifrado, código
+ * de seguridad, empresa y "guardó un mensaje" se ven en el chat pero no en la lista.
+ */
+export function showsInPreview(e: WaGroupEvent): boolean {
+  return !(['encrypted', 'security', 'business', 'keep'] as WaGroupEventType[]).includes(e.t);
+}
+
+/**
+ * Los avisos que en un grupo ya llegan en vivo por GROUP_PARTICIPANTS_UPDATE / GROUPS_UPSERT / GROUPS_UPDATE
+ * (lib/wa-group-system.ts, eventFromInbound). El mismo aviso como mensaje de sistema en vivo se ignora (no se
+ * duplica); en el historial no hay otra fuente y entra con el mismo id que habría tenido en vivo (groupEventId).
+ */
+export function liveGroupKind(t: WaGroupEventType): boolean {
+  return (['create', 'add', 'remove', 'leave', 'join', 'promote', 'demote', 'subject', 'description', 'icon', 'announce', 'locked', 'ephemeral'] as WaGroupEventType[]).includes(t);
 }
 
 /**
@@ -195,7 +241,7 @@ export function groupEventMessage(e: WaGroupEvent, name: (p: WaGroupPerson) => s
     case 'description':
       return { key: pick('descriptionMe', 'description', 'descriptionUnknown'), values: { by } };
     case 'icon':
-      return { key: pick('iconMe', 'icon', 'iconUnknown'), values: { by } };
+      return e.v === 0 ? { key: pick('iconRemovedMe', 'iconRemoved', 'iconRemovedUnknown'), values: { by } } : { key: pick('iconMe', 'icon', 'iconUnknown'), values: { by } };
     case 'announce':
       return { key: pick(e.v ? 'announceOnMe' : 'announceOffMe', e.v ? 'announceOn' : 'announceOff', e.v ? 'announceOnUnknown' : 'announceOffUnknown'), values: { by } };
     case 'locked':
@@ -204,6 +250,79 @@ export function groupEventMessage(e: WaGroupEvent, name: (p: WaGroupPerson) => s
       return e.v
         ? { key: pick('ephemeralOnMe', 'ephemeralOn', 'ephemeralOnUnknown'), values: { by, span: ephemeralSpan(e.v) } }
         : { key: pick('ephemeralOffMe', 'ephemeralOff', 'ephemeralOffUnknown'), values: { by } };
+    case 'inviteLink':
+      return { key: pick('inviteLinkMe', 'inviteLink', 'inviteLinkUnknown'), values: { by } };
+    case 'approval':
+      return { key: pick(e.v ? 'approvalOnMe' : 'approvalOffMe', e.v ? 'approvalOn' : 'approvalOff', e.v ? 'approvalOnUnknown' : 'approvalOffUnknown'), values: { by } };
+    case 'addMode':
+      return { key: pick(e.v ? 'addModeAllMe' : 'addModeAdminsMe', e.v ? 'addModeAll' : 'addModeAdmins', e.v ? 'addModeAllUnknown' : 'addModeAdminsUnknown'), values: { by } };
+    case 'security':
+      return by ? { key: 'security', values: { by } } : { key: 'securityUnknown', values: {} };
+    case 'number':
+      if (!by) return { key: 'numberUnknown', values: {} };
+      return others ? { key: 'numberTo', values: { by, who: others } } : { key: 'number', values: { by } };
+    case 'encrypted':
+      return { key: 'encrypted', values: {} };
+    case 'missedCall':
+      return { key: (['missedVoice', 'missedVideo', 'missedGroupVoice', 'missedGroupVideo'] as const)[e.v ?? 0] ?? 'missedVoice', values: {} };
+    case 'business':
+      return { key: (['businessIntro', 'businessName', 'businessStandard', 'businessMeta'] as const)[e.v ?? 0] ?? 'businessIntro', values: {} };
+    case 'pin':
+      return { key: pick('pinnedMe', 'pinned', 'pinnedUnknown'), values: { by } };
+    case 'keep':
+      return { key: pick('keptMe', 'kept', 'keptUnknown'), values: { by } };
+    case 'blocked':
+      return { key: e.v ? 'blockedMe' : 'unblockedMe', values: {} };
+  }
+}
+
+/** El ícono de cada aviso (components/groups/wa/GroupEvent.tsx). */
+export type WaNoticeIcon = 'group' | 'add' | 'remove' | 'exit' | 'admin' | 'edit' | 'photo' | 'settings' | 'link' | 'timer' | 'security' | 'number' | 'lock' | 'call' | 'video' | 'business' | 'pin' | 'keep' | 'ban';
+
+export function noticeIcon(e: WaGroupEvent): WaNoticeIcon {
+  switch (e.t) {
+    case 'create':
+      return 'group';
+    case 'add':
+    case 'join':
+      return 'add';
+    case 'remove':
+      return 'remove';
+    case 'leave':
+      return 'exit';
+    case 'promote':
+    case 'demote':
+      return 'admin';
+    case 'subject':
+    case 'description':
+      return 'edit';
+    case 'icon':
+      return 'photo';
+    case 'announce':
+    case 'locked':
+    case 'approval':
+    case 'addMode':
+      return 'settings';
+    case 'inviteLink':
+      return 'link';
+    case 'ephemeral':
+      return 'timer';
+    case 'security':
+      return 'security';
+    case 'number':
+      return 'number';
+    case 'encrypted':
+      return 'lock';
+    case 'missedCall':
+      return e.v === 1 || e.v === 3 ? 'video' : 'call';
+    case 'business':
+      return 'business';
+    case 'pin':
+      return 'pin';
+    case 'keep':
+      return 'keep';
+    case 'blocked':
+      return 'ban';
   }
 }
 

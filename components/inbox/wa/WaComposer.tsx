@@ -18,6 +18,7 @@ import { findMentionHits, mentionQueryAt, mentionText } from '@/lib/crm-mentions
 import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionId, waMentionLid, waMentionables, waMentionPicks, waMentionSuggestions, type WaMentionPick } from '@/lib/wa-compose-mentions';
 import { MENTION_ALL } from '@/lib/wa-mention-all';
 import { useEmojiSuggest } from '@/components/groups/wa/useEmojiSuggest';
+import { useExpressionShortcuts } from '@/components/groups/wa/useExpressionShortcuts';
 import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import { enterSends } from '@/components/groups/wa/keyboard';
@@ -122,6 +123,8 @@ const WaComposer = forwardRef<
   const ts = useTranslations('common.slash');
   const [busy, setBusy] = useState<'' | 'send'>('');
   const [emoji, setEmoji] = useState(false);
+  // Ctrl+Alt+E, G y S abren el panel de emojis, GIF o stickers, como WhatsApp Web y Lines (GIF y stickers no al editar).
+  const expression = useExpressionShortcuts(emoji, setEmoji, { gifs: !editing, stickers: !editing }, !disabled);
   const [availOpen, setAvailOpen] = useState(false);
   const [snipQ, setSnipQ] = useState<string | null>(null);
   const [snipIdx, setSnipIdx] = useState(0);
@@ -670,6 +673,9 @@ const WaComposer = forwardRef<
           </button>
           {emoji && (
             <EmojiPicker
+              key={expression.key}
+              initialPanel={expression.initialPanel}
+              onPanelChange={expression.onPanelChange}
               stickers={editing ? undefined : { api: '/api/inbox/stickers', line: stickerLine, onSend: (s) => sendSticker(s.id) }}
               gifs={editing ? undefined : { api: '/api/inbox/gifs', onSend: sendGif }}
               onPick={(e) => insertAtCaret(e)}

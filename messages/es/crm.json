@@ -1950,7 +1950,9 @@
     "attachment_not_found": "Uno de los archivos adjuntos ya no está en este registro. Quitalo y adjuntalo de nuevo.",
     "attachment_unavailable": "Uno de los archivos adjuntos no se pudo leer. Probá de nuevo.",
     "too_many_contacts": "Este ticket ya tiene el máximo de contactos (50).",
-    "too_many_companies": "Este ticket ya tiene el máximo de empresas (50)."
+    "too_many_companies": "Este ticket ya tiene el máximo de empresas (50).",
+    "lead_too_many_contacts": "Este lead ya tiene el máximo de contactos (50).",
+    "lead_too_many_companies": "Este lead ya tiene el máximo de empresas (50)."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -4035,7 +4037,12 @@
       "created": "Creado",
       "updated": "Última modificación"
     },
-    "ownerMe": "Yo"
+    "ownerMe": "Yo",
+    "contactsCard": "Contactos",
+    "companiesCard": "Empresas",
+    "andMore": "{count, plural, one {+# más} other {+# más}}",
+    "hiddenContacts": "{count, plural, one {Y # contacto que no podés ver.} other {Y # contactos que no podés ver.}}",
+    "hiddenCompanies": "{count, plural, one {Y # empresa que no podés ver.} other {Y # empresas que no podés ver.}}"
   },
   "tickets": {
     "title": "Tickets",
