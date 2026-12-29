@@ -162,7 +162,7 @@ test('knock-out desde el editor: la persona postula en la página de empleos y q
   await page.getByRole('tab', { name: 'Application form' }).click();
   await page.getByRole('button', { name: /Add a question|Add question/ }).click();
   const form = page.locator('main');
-  await form.getByLabel('Question', { exact: false }).last().fill('Do you have a work visa?');
+  await form.getByRole('textbox', { name: 'Question', exact: true }).last().fill('Do you have a work visa?');
   await form.getByRole('combobox').filter({ has: page.locator('option[value="yesno"]') }).last().selectOption('yesno');
   await form.getByRole('checkbox', { name: /knock-out/i }).last().check();
   await page.getByTestId('hiring-auto-reject').check();

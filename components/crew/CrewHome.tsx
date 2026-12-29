@@ -12,7 +12,7 @@ import { ModelField, useModelName } from './ModelField';
 import SetupChecklist from './SetupChecklist';
 import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
 
-type View = 'all' | 'active' | 'finished';
+type View = 'all' | 'active' | 'finished' | 'archived';
 const POLL_MS = 4000;
 
 /** Lo que quedó en el diálogo de tarea nueva al cerrarlo sin crear: vuelve al reabrirlo. Solo en memoria de la página. */
@@ -86,14 +86,35 @@ export default function CrewHome({
     return () => window.clearInterval(id);
   }, [anyActive, refresh]);
 
-  const counts = useMemo(
-    () => ({ all: tasks.length, active: tasks.filter((x) => isActive(x.status)).length, finished: tasks.filter((x) => !isActive(x.status)).length }),
-    [tasks],
-  );
+  // Las archivadas salen de Todas, Trabajando y Terminadas y quedan solo en Archivadas (la pestaña aparece si hay).
+  const counts = useMemo(() => {
+    const listed = tasks.filter((x) => !x.archivedAt);
+    return { all: listed.length, active: listed.filter((x) => isActive(x.status)).length, finished: listed.filter((x) => !isActive(x.status)).length, archived: tasks.length - listed.length };
+  }, [tasks]);
+  const views: View[] = counts.archived > 0 || view === 'archived' ? ['all', 'active', 'finished', 'archived'] : ['all', 'active', 'finished'];
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return tasks.filter((x) => (view === 'all' || (view === 'active') === isActive(x.status)) && (!q || `${x.title} ${x.repo} ${x.branch}`.toLowerCase().includes(q)));
+    return tasks.filter(
+      (x) =>
+        (view === 'archived' ? Boolean(x.archivedAt) : !x.archivedAt && (view === 'all' || (view === 'active') === isActive(x.status))) &&
+        (!q || `${x.title} ${x.repo} ${x.branch}`.toLowerCase().includes(q)),
+    );
   }, [tasks, view, query]);
+
+  // Archivar o desarchivar desde la fila: la lista cambia al toque y vuelve atrás si el servidor dice que no.
+  const [archiveError, setArchiveError] = useState('');
+  const errorText = useErrorText();
+  const setArchived = async (task: TaskDto, archived: boolean) => {
+    setArchiveError('');
+    const before = task.archivedAt;
+    setTasks((cur) => cur.map((x) => (x.id === task.id ? { ...x, archivedAt: archived ? new Date().toISOString() : null } : x)));
+    const r = await api<{ task: TaskDto }>(`/api/crew/tasks/${task.id}`, { method: 'PATCH', json: { archived } });
+    if (r.ok) setTasks((cur) => cur.map((x) => (x.id === task.id ? r.data.task : x)));
+    else {
+      setTasks((cur) => cur.map((x) => (x.id === task.id ? { ...x, archivedAt: before } : x)));
+      setArchiveError(errorText(r.data.error));
+    }
+  };
 
   const newButton = canCreate ? (
     <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)} data-testid="crew-new">
@@ -108,6 +129,11 @@ export default function CrewHome({
       {loadError && (
         <p className="ui-error" role="alert">
           {t('home.loadError')}
+        </p>
+      )}
+      {archiveError && (
+        <p className="ui-error" role="alert" data-testid="crew-archive-error">
+          {archiveError}
         </p>
       )}
       {tasks.length === 0 ? (
@@ -127,7 +153,7 @@ export default function CrewHome({
         <>
           <div className="cw-toolbar">
             <div className="ui-tabs cw-tabs" role="tablist" aria-label={t('nav.tasks')}>
-              {(['all', 'active', 'finished'] as const).map((v) => (
+              {views.map((v) => (
                 <button key={v} type="button" role="tab" className="ui-tab" aria-selected={view === v} onClick={() => setView(v)} data-testid={`crew-view-${v}`}>
                   {t(`home.view.${v}`)}
                   <span className="cw-count num">{counts[v]}</span>
@@ -139,7 +165,7 @@ export default function CrewHome({
             </div>
           </div>
           {shown.length === 0 ? (
-            <EmptyState compact body={t('home.noMatch')} />
+            <EmptyState compact body={!query.trim() && view !== 'archived' && counts.archived > 0 && counts.all === 0 ? t('home.allArchived') : t('home.noMatch')} />
           ) : (
             <ul className="cw-list" data-testid="crew-list" aria-live="polite">
               {shown.map((x) => (
@@ -179,6 +205,26 @@ export default function CrewHome({
                     )}
                     {x.prNumber != null && <span className="cw-row-meta">{t('task.prShort', { n: x.prNumber })}</span>}
                   </span>
+                  {x.mine && (x.archivedAt || !isActive(x.status)) ? (
+                    <button
+                      type="button"
+                      className="cw-row-archive"
+                      onClick={() => void setArchived(x, !x.archivedAt)}
+                      aria-label={x.archivedAt ? t('home.unarchiveTask', { title: x.title }) : t('home.archiveTask', { title: x.title })}
+                      title={x.archivedAt ? t('task.unarchive') : t('task.archive')}
+                      data-testid="crew-row-archive"
+                    >
+                      {x.archivedAt ? (
+                        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                          <path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      ) : (
+                        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                          <path d="M2 3.5h12v3H2zM3 6.5v6.5h10V6.5M6.5 9h3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
+                        </svg>
+                      )}
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>

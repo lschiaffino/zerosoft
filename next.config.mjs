@@ -163,6 +163,9 @@ const nextConfig = {
       // Solo rutas con punto: una sin punto (como /feed) puede ser el slug de un link corto en cualquier dominio.
       ...['/rss.xml', '/feed.xml'].map((source) => ({ source, destination: '/en/blog/rss.xml', permanent: true })),
       { source: '/atom.xml', destination: '/en/blog/atom.xml', permanent: true },
+      // Demo estática en public/aurea (concepto de rediseño para mostrar). Solo en zerosoft.ai: en un dominio de
+      // links cortos /aurea puede ser el slug de un link.
+      ...['/aurea', '/aurea/'].map((source) => ({ source, destination: '/aurea/index.html', permanent: false, has: [{ type: 'host', value: '(?:www\\.)?zerosoft\\.ai' }] })),
       ...renamed.flatMap(([from, to]) => [
         { source: `/:locale(en|es|pt)/blog/${from}`, destination: `/:locale/blog/${to}`, permanent: true },
         { source: `/blog/${from}`, destination: `/blog/${to}`, permanent: true },
@@ -192,6 +195,8 @@ const nextConfig = {
         { source: '/store/:handle/sitemap.xml', destination: '/api/shop/public/:handle/sitemap' },
         // sitemap.xml de cada página de empleos de Hiring (lib/hiring/careers.ts).
         { source: '/careers/:handle/sitemap.xml', destination: '/api/hiring/public/:handle/sitemap' },
+        // Lista de puestos para embeber en el sitio de la empresa (lib/hiring/embed.ts).
+        { source: '/careers/:handle/embed.js', destination: '/api/hiring/public/:handle/embed' },
       ],
       afterFiles: [],
       fallback: [],

@@ -325,6 +325,24 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   cola sigue, y los parámetros que no son JSON se leen como el JID que son (`{ id, phoneNumber }`). El build falla si
   cambian las líneas de referencia. Se saca al pasar a una versión de Evolution con un Baileys que lo resuelva.
 
+- `0025-system-messages.patch`: los mensajes de sistema de WhatsApp llegan a zerosoft. Baileys los entrega sin
+  `message`, con `messageStubType` y `messageStubParameters`, y Evolution los descartaba en vivo y en el historial:
+  "Tu código de seguridad cambió", las llamadas perdidas del historial, el aviso de cifrado, el link de invitación
+  restablecido, la aprobación de admins para unirse, quién puede agregar participantes, "cambió de número", fijar o
+  guardar un mensaje, los avisos de cuentas de empresa. Ahora:
+  - en vivo salen como `MESSAGES_UPSERT` con `{ key, participant, pushName, messageTimestamp, messageStubType: <nombre
+    del enum>, messageStubParameters: [texto], zsSystem: true }`. Los cambios de grupo que ya llegan como eventos del
+    grupo (participantes, asunto, descripción, foto, ajustes, mensajes temporales) no se repiten;
+  - en el historial (`messaging-history.set`) van en el mismo `MESSAGES_SET`, con la misma forma, y no se guardan en
+    la base de Evolution (no tienen contenido);
+  - los mensajes temporales de un chat 1:1 llegan como protocolMessage `EPHEMERAL_SETTING`, que Evolution tomaba por
+    una edición (`MESSAGES_EDITED`, sin el chat): también salen como un stub `CHANGE_EPHEMERAL_SETTING` del chat con
+    los segundos en el primer parámetro.
+
+  zerosoft los lee en `parseEvolutionWebhook` (`{ type: 'notice' }`, lib/wa-system-notices.ts) y los muestra en Inbox
+  y Lines como avisos centrados (lib/wa-group-events.ts). Los parámetros se leen con cuidado (un JID crudo donde se
+  esperaba JSON no rompe nada, ver 0024). Quien no conoce `zsSystem` los ignora porque no traen contenido.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`

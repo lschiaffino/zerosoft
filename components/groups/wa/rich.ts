@@ -83,3 +83,13 @@ export function plainWa(text: string): string {
   return walk(parseWa(text));
 }
 
+/**
+ * Un fragmento de la búsqueda (lo encontrado entre \u0002 y \u0003) partido en tramos, sin los marcadores de formato:
+ * "*Factura* de marzo" se veía con los asteriscos en los resultados, y la fila de la lista ya los saca.
+ */
+export function snippetParts(snippet: string): Array<{ text: string; hit: boolean }> {
+  return plainWa(snippet)
+    .split(/(\u0002[^\u0003]*\u0003)/)
+    .filter(Boolean)
+    .map((p) => (p.startsWith('\u0002') ? { text: p.slice(1, -1), hit: true } : { text: p, hit: false }));
+}

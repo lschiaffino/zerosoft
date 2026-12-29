@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { cJson, parseBody, withCrew, type Ctx } from '@/lib/crew/http';
-import { deleteTask, getTask, settleTask, updateTask } from '@/lib/crew/core';
+import { archiveTask, deleteTask, getTask, settleTask, updateTask } from '@/lib/crew/core';
 import { CrewError, LIMITS } from '@/lib/crew/types';
 
 export const runtime = 'nodejs';
@@ -19,14 +19,16 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   });
 }
 
-const patchSchema = z.object({ title: z.string().max(LIMITS.title).optional(), shared: z.boolean().optional() });
+const patchSchema = z.object({ title: z.string().max(LIMITS.title).optional(), shared: z.boolean().optional(), archived: z.boolean().optional() });
 
-/** PATCH: renombrar o compartir con el workspace (solo quien la creó). */
+/** PATCH: renombrar, compartir con el workspace o archivar (solo quien la creó). */
 export async function PATCH(req: NextRequest, ctx: Ctx) {
   return withCrew(async ({ actor }) => {
     const { id } = await ctx.params;
-    const input = await parseBody(req, patchSchema);
-    return cJson({ task: await updateTask(actor, id, input) });
+    const { archived, ...input } = await parseBody(req, patchSchema);
+    let task = await updateTask(actor, id, input);
+    if (archived !== undefined) task = await archiveTask(actor, id, archived);
+    return cJson({ task });
   });
 }
 

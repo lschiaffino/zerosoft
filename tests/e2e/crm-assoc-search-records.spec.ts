@@ -51,8 +51,8 @@ test('lead record: contact and company pickers search the server', async ({ page
   const companyCard = page.locator('[data-card="lead.company"]');
   await searchAndPick(page, contactCard, 'contact', `Person ${tag}`);
   await expect(contactCard.locator(`a[href$="/app/crm/contacts/${s.contact}"]`)).toBeVisible();
-  // Con el contacto puesto no queda otro "+ Agregar" (el lead tiene uno solo).
-  await expect(contactCard.getByTestId('assoc-add')).toHaveCount(0);
+  // Con el contacto puesto se pueden sumar más (un lead lleva varios, como en HubSpot).
+  await expect(contactCard.getByTestId('assoc-add')).toBeVisible();
 
   await searchAndPick(page, companyCard, 'company', `Assoc Co ${tag}`);
   await expect(companyCard.locator(`a[href$="/app/crm/companies/${s.company}"]`)).toBeVisible();

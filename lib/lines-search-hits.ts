@@ -74,5 +74,37 @@ export function highlightParts(text: string, q: string): TextPart[] {
   return parts;
 }
 
+/** Largo del fragmento de un mensaje largo en la lista (con "…" adelante cuando no empieza al principio). */
+const EXCERPT = 160;
+
+/**
+ * El tramo de un mensaje largo que muestra la lista: desde el principio si lo encontrado cae en los primeros 100
+ * caracteres; si no, unos 40 antes de la primera coincidencia. Busca como el índice (sin tildes, cualquier palabra,
+ * al comienzo de una palabra): antes buscaba la primera palabra tal cual, y "credito" (que el índice encuentra en
+ * "crédito") o "factura?" no aparecían, el fragmento quedaba en el principio y lo encontrado afuera. Sin partir un emoji.
+ */
+export function excerptAround(body: string, q: string): string {
+  if (body.length <= EXCERPT) return body;
+  const hay = fold(body);
+  const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch);
+  const words = searchWords(q).map(fold).filter(Boolean);
+  let at = -1;
+  for (const w of words) {
+    for (let i = hay.indexOf(w); i >= 0 && (at < 0 || i < at); i = hay.indexOf(w, i + 1)) {
+      if (!isWordChar(hay[i - 1])) {
+        at = i;
+        break;
+      }
+    }
+  }
+  // Sin índice, la búsqueda usa LIKE y encuentra también en medio de una palabra ("tura" en "factura").
+  if (at < 0) for (const w of words) if (hay.includes(w) && (at < 0 || hay.indexOf(w) < at)) at = hay.indexOf(w);
+  const isLow = (i: number) => /[\uDC00-\uDFFF]/.test(body[i] ?? '');
+  const cut = (from: number, to: number) => body.slice(isLow(from) ? from + 1 : from, isLow(to) ? to - 1 : to);
+  if (at < 100) return cut(0, EXCERPT);
+  const from = Math.max(0, at - 40);
+  return `…${cut(from, from + EXCERPT - 1)}`;
+}
+
 /** Aviso de la lista al chat abierto: ir a un mensaje (detail: { chatId, id }). */
 export const LINES_JUMP_EVENT = 'zs:lines-jump';

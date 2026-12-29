@@ -1950,7 +1950,9 @@
     "attachment_not_found": "One of the attached files is no longer in this record. Remove it and attach it again.",
     "attachment_unavailable": "One of the attached files could not be read. Try again.",
     "too_many_contacts": "This ticket already has the most contacts it can have (50).",
-    "too_many_companies": "This ticket already has the most companies it can have (50)."
+    "too_many_companies": "This ticket already has the most companies it can have (50).",
+    "lead_too_many_contacts": "This lead already has the most contacts it can have (50).",
+    "lead_too_many_companies": "This lead already has the most companies it can have (50)."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -2122,7 +2124,9 @@
       "any": "Any associated record",
       "all": "All associated records",
       "chip": "(all) {op}"
-    }
+    },
+    "groupTicket": "Ticket properties",
+    "groupLead": "Lead properties"
   },
   "meetings": {
     "book": "Book meeting",
@@ -4032,7 +4036,13 @@
       "lastActivity": "Last activity",
       "created": "Created",
       "updated": "Last modified"
-    }
+    },
+    "ownerMe": "Me",
+    "contactsCard": "Contacts",
+    "companiesCard": "Companies",
+    "andMore": "{count, plural, one {+# more} other {+# more}}",
+    "hiddenContacts": "{count, plural, one {And # contact you cannot see.} other {And # contacts you cannot see.}}",
+    "hiddenCompanies": "{count, plural, one {And # company you cannot see.} other {And # companies you cannot see.}}"
   },
   "tickets": {
     "title": "Tickets",
@@ -6170,7 +6180,10 @@
       "allCalls": "All calls",
       "myCalls": "My calls",
       "callsToday": "Today",
-      "callsThisWeek": "This week"
+      "callsThisWeek": "This week",
+      "allLeads": "All leads",
+      "myOpenLeads": "My open leads",
+      "openLeads": "Open leads"
     },
     "columns": {
       "button": "Edit columns",
@@ -6199,7 +6212,8 @@
         "tasks": "Tasks",
         "meetings": "Meetings",
         "tickets": "Tickets",
-        "calls": "Calls"
+        "calls": "Calls",
+        "leads": "Leads"
       },
       "you": "You",
       "formerMember": "Former member",

@@ -255,6 +255,17 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
           {busy === 'rerun' ? t('task.rerunning') : t('task.rerun')}
         </button>
       )}
+      {!active && (
+        <button
+          type="button"
+          className="btn"
+          disabled={busy !== null}
+          onClick={() => void act('archive', `/api/crew/tasks/${task.id}`, { method: 'PATCH', json: { archived: !task.archivedAt } }).then(() => router.refresh())}
+          data-testid="crew-archive"
+        >
+          {task.archivedAt ? t('task.unarchive') : t('task.archive')}
+        </button>
+      )}
       <button type="button" className="btn" onClick={() => setRenaming(true)} data-testid="crew-rename">
         {t('task.rename')}
       </button>
@@ -309,6 +320,12 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
           <dt>{t('task.state')}</dt>
           <dd>
             <StatusMark status={task.status} />
+            {task.archivedAt ? (
+              <span className="ui-help" data-testid="crew-task-archived">
+                {' · '}
+                {t('task.archived')}
+              </span>
+            ) : null}
           </dd>
         </div>
         <div>

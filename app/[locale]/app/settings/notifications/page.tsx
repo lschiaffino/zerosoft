@@ -32,6 +32,12 @@ export default async function NotificationsSettingsPage(props: { params: Promise
   const updates = { frequency: saved.frequency, inbox: saved.inbox, email: saved.email };
   // La frecuencia por defecto del workspace en el que está (la elige un admin en los ajustes de Track).
   const updatesDefault = await pulseDefault(workspaceKey({ teamId: user.team?.id ?? null, ownerId: user.id })).catch(() => 'off' as const);
+  // Links a los avisos propios de cada app: solo las que la persona usa (sin ninguna, no hay sección).
+  const appLinks = {
+    track: userCanUseApp(user, 'track'),
+    crm: userCanUseApp(user, 'crm'),
+    crew: userCanUseApp(user, 'crew') && user.role !== 'guest',
+  };
   return (
     <div className="st-stack">
       <EmailPreferences initial={prefs} />
@@ -41,21 +47,24 @@ export default async function NotificationsSettingsPage(props: { params: Promise
       {(userCanUseApp(user, 'track') || (updates.frequency !== 'off' && updates.frequency !== 'default')) && (
         <TrackUpdatesEmail initial={updates} workspaceDefault={updatesDefault} />
       )}
+      {(appLinks.track || appLinks.crm || appLinks.crew) && (
       <FormSection setting="notifications-apps" title={t('appsTitle')} description={t('appsDesc')}>
         <ul className="st-links">
-          <li>
-            <Link href="/app/track/settings?tab=notifications" className="st-link" prefetch={false}>
-              {t('track')}
-            </Link>
-          </li>
-          {userCanUseApp(user, 'crm') && (
+          {appLinks.track && (
+            <li>
+              <Link href="/app/track/settings?tab=notifications" className="st-link" prefetch={false} data-testid="notifications-track-link">
+                {t('track')}
+              </Link>
+            </li>
+          )}
+          {appLinks.crm && (
             <li>
               <Link href="/app/crm/settings?tab=notifications" className="st-link" prefetch={false} data-testid="notifications-crm-link">
                 {t('crm')}
               </Link>
             </li>
           )}
-          {userCanUseApp(user, 'crew') && user.role !== 'guest' && (
+          {appLinks.crew && (
             <li>
               <Link href="/app/crew/settings" className="st-link" prefetch={false} data-testid="notifications-crew-link">
                 {t('crew')}
@@ -64,6 +73,7 @@ export default async function NotificationsSettingsPage(props: { params: Promise
           )}
         </ul>
       </FormSection>
+      )}
     </div>
   );
 }

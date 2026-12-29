@@ -78,10 +78,12 @@ export const EMPTY_FILTER: FilterModel = { v: 1, groups: [] };
 export type AssocFilterKind = 'company' | 'contact' | 'deal' | 'lead' | 'ticket';
 
 /** Objetos asociados de cada listado, en el orden del panel de filtros. */
-export const ASSOC_KINDS_OF: Record<'contacts' | 'companies' | 'deals', readonly AssocFilterKind[]> = {
+export const ASSOC_KINDS_OF: Record<'contacts' | 'companies' | 'deals' | 'tickets' | 'leads', readonly AssocFilterKind[]> = {
   contacts: ['company', 'deal', 'lead', 'ticket'],
   companies: ['contact', 'deal', 'lead', 'ticket'],
   deals: ['company', 'contact', 'lead', 'ticket'],
+  tickets: ['contact', 'company', 'deal'],
+  leads: ['contact', 'company', 'deal'],
 };
 
 /** Propiedad de asociado que admite "todos los asociados" (no las etiquetas ni los recuentos). */

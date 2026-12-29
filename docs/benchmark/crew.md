@@ -346,12 +346,24 @@ la primera; el código viaja con su marca (`+`, `-` o espacio) línea por línea
 siendo un borrador del navegador hasta el seguimiento). De paso: la miga de arriba decía "Workspaces" en la página de
 una tarea; ahora dice "Tareas". Falta: arrastrar el + para elegir el rango.
 
+### 2026-12-28: elegir el rango de una nota arrastrando el +
+
+Como en GitHub: con el mouse o un lápiz, apretás el + de una línea, lo arrastrás hasta otra y al soltar se abre la nota
+con ese rango, con el foco en el texto. Mientras arrastrás, las filas elegidas se marcan con el gris de selección. La
+fila se elige por la altura del puntero (entre medio puede haber una nota guardada; fuera de la tabla vale la primera o
+la última), y el rango se corta en el borde del bloque y en el tope de 30 líneas, sin saltar filas
+(`lib/crew/diff-drag.ts`, con su prueba unitaria). Un clic sin moverse sigue abriendo una sola línea; Shift + clic y los
+botones de sumar línea siguen igual. En una pantalla táctil el arrastre queda para el scroll de la página (en el
+teléfono el + mide 40 px y ocupa toda la columna): ahí se usan los botones. Si la última línea ya tenía nota, se edita
+esa. Base: cero escrituras (la nota sigue siendo un borrador del navegador hasta el seguimiento). Falta: arrastrar con
+el dedo (una pulsación larga, por ejemplo).
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
    sesión de Claude Code (`--resume`) para que recuerde su razonamiento.
-2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17) y ~~rangos de líneas~~ (2026-12-26).
-   Pendiente: elegir el rango arrastrando.
+2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17), ~~rangos de líneas~~ (2026-12-26) y
+   ~~elegir el rango arrastrando~~ (2026-12-28). Pendiente: arrastrar con el dedo (hoy el dedo hace scroll).
 3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Pendiente: dispararlo solo al
    fallar un check y esconder los hilos resueltos.
 4. ~~Arrancar una tarea desde un issue de GitHub o de Track~~ (Track desde el 2026-12-15, GitHub el 2026-12-20,

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { CalendarIcon, Close, Search } from './icons';
 import { listTime } from './format';
+import { snippetParts } from './rich';
 import SearchClear from '@/components/app/SearchClear';
 import { waShortcutOf } from './wa-shortcuts';
 
@@ -49,13 +50,10 @@ export function dayBounds(day: string): { start: string; end: string } | null {
   return { start: start.toISOString(), end: end.toISOString() };
 }
 
-const HIT_RE = /(\u0002[^\u0003]*\u0003)/;
-
 function Snippet({ text }: { text: string }) {
-  const parts = text.split(HIT_RE).filter(Boolean);
   return (
     <>
-      {parts.map((p, i) => (p.startsWith('\u0002') ? <mark key={i}>{p.slice(1, -1)}</mark> : <span key={i}>{p}</span>))}
+      {snippetParts(text).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
     </>
   );
 }

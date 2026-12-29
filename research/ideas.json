@@ -3027,7 +3027,9 @@
     "title": "Forms: Keep chosen options pinned while the rest are randomized",
     "description": "Typeform cannot randomize choices while keeping an option such as None of the above in place, and its community asks for it repeatedly (https://community.typeform.com/build-your-typeform-7/how-do-i-randomize-choices-while-fixing-position-of-certain-options-4957). Forms now randomizes the order of choices per respondent, but the whole list moves. Surveys usually need Other or I don't know to stay last. First scope: a pinned flag on each choice that keeps it at the end of the shuffled list, editable in the options list of the builder and covered by the shuffle unit test.",
     "product": "forms",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-28-1645-forms-pinned-choices"
   },
   {
     "title": "Forms: Pass the answers to the redirect URL as query parameters",

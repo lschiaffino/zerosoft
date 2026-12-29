@@ -15,8 +15,12 @@
     "view": {
       "all": "All",
       "active": "Working",
-      "finished": "Finished"
-    }
+      "finished": "Finished",
+      "archived": "Archived"
+    },
+    "archiveTask": "Archive {title}",
+    "unarchiveTask": "Unarchive {title}",
+    "allArchived": "Every task here is archived. They are under Archived."
   },
   "status": {
     "queued": "Queued",
@@ -133,7 +137,10 @@
     "trackIssue": "Track issue",
     "workspaceKey": "workspace key",
     "cost": "Cost",
-    "ghIssue": "GitHub issue"
+    "ghIssue": "GitHub issue",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "archived": "archived"
   },
   "diff": {
     "truncated": "The diff is too long to show whole: this is the start.",
@@ -274,7 +281,7 @@
     "growUp": "Add the line above",
     "growDown": "Add the line below",
     "single": "Just one line",
-    "shift": "Shift + click another + to note a range of lines."
+    "shift": "Drag the + across several lines, or Shift + click another +, to note a range."
   },
   "keys": {
     "title": "Model keys",

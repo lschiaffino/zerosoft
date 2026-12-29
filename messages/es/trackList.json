@@ -2,6 +2,12 @@
   "subGrouping": "Subagrupar",
   "boardRows": "Filas",
   "boardRowToggle": "Mostrar u ocultar la fila {name}",
+  "groupTotal": "Totales de grupo",
+  "groupTotals": {
+    "count": "Issues",
+    "estimate": "Estimación"
+  },
+  "estimateTotal": "Estimación total: {n}",
   "search": {
     "title": "Buscar",
     "label": "Buscar issues",

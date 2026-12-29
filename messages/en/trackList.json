@@ -2,6 +2,12 @@
   "subGrouping": "Sub-grouping",
   "boardRows": "Rows",
   "boardRowToggle": "Show or hide the row {name}",
+  "groupTotal": "Group totals",
+  "groupTotals": {
+    "count": "Issues",
+    "estimate": "Estimate"
+  },
+  "estimateTotal": "Estimate total: {n}",
   "search": {
     "title": "Search",
     "label": "Search issues",

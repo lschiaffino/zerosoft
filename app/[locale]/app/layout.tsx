@@ -952,7 +952,7 @@ export default async function AppLayout(
             {children}
           </main>
         </div>
-        <CommandSearch allowedApps={allowedApps} staff={staff} />
+        <CommandSearch allowedApps={allowedApps} staff={staff} userId={real.id} />
         {/* Marca el ajuste que pidió la búsqueda de Ajustes (#setting-<ancla>). */}
         <Suspense fallback={null}>
           <SettingHighlighter />

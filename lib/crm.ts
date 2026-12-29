@@ -1242,6 +1242,8 @@ export async function mergeContacts(
     await tdb
       .prepare('DELETE FROM crm_ticket_contacts WHERE contact_id = ? AND user_id = ? AND ticket_id IN (SELECT id FROM crm_tickets WHERE contact_id = ? AND user_id = ?)')
       .run(keepId, userId, keepId, userId);
+    // Leads: los del descartado pasan al que queda, como principal o como uno de los demás (sin repetirlo).
+    await (await import('./crm-lead-assoc')).moveLeadAssoc(userId, 'contact', dropId, keepId, tdb);
     // Activities.
     await tdb
       .prepare('UPDATE crm_activities SET contact_id = ?, updated_at = ? WHERE contact_id = ?')
@@ -2133,16 +2135,39 @@ const TICKET_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
   closedAt: { expr: 'tk.closed_at', type: 'date' },
 };
 
+/** Propiedades de fábrica del listado de tickets (alias t), para su filtro avanzado. */
+const TICKET_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 't.name', type: 'text' },
+  description: { expr: 't.description', type: 'text' },
+  pipeline: { expr: '(SELECT xts.pipeline_id FROM crm_ticket_stages xts WHERE xts.id = t.stage_id)', type: 'select' },
+  stage: { expr: 't.stage_id', type: 'select' },
+  status: { expr: '(SELECT xts.kind FROM crm_ticket_stages xts WHERE xts.id = t.stage_id)', type: 'select' },
+  priority: { expr: 't.priority', type: 'select' },
+  source: { expr: 't.source', type: 'select' },
+  owner: { expr: 't.owner_id', type: 'select', owner: true },
+  created: { expr: 't.created_at', type: 'date', date: 'utc' },
+  updated: { expr: 't.updated_at', type: 'date', date: 'utc' },
+  closedAt: { expr: 't.closed_at', type: 'date' },
+};
+
+/** Propiedades de fábrica del listado de leads (alias l), para su filtro avanzado. */
+const LEAD_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
+  ...LEAD_ASSOC_FIELDS,
+  disqualifyReason: { expr: 'l.disqualify_reason', type: 'text' },
+  updated: { expr: 'l.updated_at', type: 'date', date: 'utc' },
+  convertedAt: { expr: 'l.converted_at', type: 'date' },
+};
+
 /**
  * Cómo se llega del registro del listado (alias de afuera) a cada objeto
  * asociado (alias de adentro, el de su mapa de propiedades). La empresa de un
- * contacto cuenta la principal y las demás asociadas. Los leads son los del
- * contacto o la empresa, y el de un deal es el lead que se convirtió en él.
- * Los tickets de un contacto o una empresa son aquellos donde es el principal
- * o uno de los demás (crm_ticket_contacts, crm_ticket_companies); los de un
- * deal, los que lo tienen como deal.
+ * contacto cuenta la principal y las demás asociadas. El lead de un deal es
+ * el que se convirtió en él. Los leads y los tickets de un contacto o una
+ * empresa son aquellos donde es el principal o uno de los demás
+ * (crm_lead_contacts, crm_lead_companies, crm_ticket_contacts,
+ * crm_ticket_companies); los tickets de un deal, los que lo tienen como deal.
  */
-const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
+const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals' | 'tickets' | 'leads', Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
   contacts: {
     company: {
       alias: 'co',
@@ -2153,7 +2178,11 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       alias: 'd',
       head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.contact_id = c.id AND d.user_id = c.user_id',
     },
-    lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.contact_id = c.id AND l.user_id = c.user_id' },
+    lead: {
+      alias: 'l',
+      head: `EXISTS (SELECT 1 FROM crm_leads l WHERE l.user_id = c.user_id
+        AND (l.contact_id = c.id OR l.id IN (SELECT xfa.lead_id FROM crm_lead_contacts xfa WHERE xfa.contact_id = c.id AND xfa.user_id = c.user_id))`,
+    },
     ticket: {
       alias: 'tk',
       head: `EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.user_id = c.user_id
@@ -2170,7 +2199,11 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       alias: 'd',
       head: 'EXISTS (SELECT 1 FROM crm_deal_companies xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.company_id = co.id AND d.user_id = co.user_id',
     },
-    lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.company_id = co.id AND l.user_id = co.user_id' },
+    lead: {
+      alias: 'l',
+      head: `EXISTS (SELECT 1 FROM crm_leads l WHERE l.user_id = co.user_id
+        AND (l.company_id = co.id OR l.id IN (SELECT xfa.lead_id FROM crm_lead_companies xfa WHERE xfa.company_id = co.id AND xfa.user_id = co.user_id))`,
+    },
     ticket: {
       alias: 'tk',
       head: `EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.user_id = co.user_id
@@ -2189,6 +2222,34 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
     lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.deal_id = d.id AND l.user_id = d.user_id' },
     ticket: { alias: 'tk', head: 'EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.deal_id = d.id AND tk.user_id = d.user_id' },
   },
+  // Un ticket: su contacto y su empresa (el principal y los demás, crm_ticket_contacts y crm_ticket_companies) y su deal.
+  tickets: {
+    contact: {
+      alias: 'c',
+      head: `EXISTS (SELECT 1 FROM crm_contacts c WHERE c.user_id = t.user_id
+        AND (c.id = t.contact_id OR c.id IN (SELECT xfa.contact_id FROM crm_ticket_contacts xfa WHERE xfa.ticket_id = t.id AND xfa.user_id = t.user_id))`,
+    },
+    company: {
+      alias: 'co',
+      head: `EXISTS (SELECT 1 FROM crm_companies co WHERE co.user_id = t.user_id
+        AND (co.id = t.company_id OR co.id IN (SELECT xfa.company_id FROM crm_ticket_companies xfa WHERE xfa.ticket_id = t.id AND xfa.user_id = t.user_id))`,
+    },
+    deal: { alias: 'd', head: 'EXISTS (SELECT 1 FROM crm_deals d WHERE d.id = t.deal_id AND d.user_id = t.user_id' },
+  },
+  // Un lead: sus contactos y empresas (el principal y los demás, crm_lead_contacts y crm_lead_companies) y el deal que salió de convertirlo.
+  leads: {
+    contact: {
+      alias: 'c',
+      head: `EXISTS (SELECT 1 FROM crm_contacts c WHERE c.user_id = l.user_id
+        AND (c.id = l.contact_id OR c.id IN (SELECT xfa.contact_id FROM crm_lead_contacts xfa WHERE xfa.lead_id = l.id AND xfa.user_id = l.user_id))`,
+    },
+    company: {
+      alias: 'co',
+      head: `EXISTS (SELECT 1 FROM crm_companies co WHERE co.user_id = l.user_id
+        AND (co.id = l.company_id OR co.id IN (SELECT xfa.company_id FROM crm_lead_companies xfa WHERE xfa.lead_id = l.id AND xfa.user_id = l.user_id))`,
+    },
+    deal: { alias: 'd', head: 'EXISTS (SELECT 1 FROM crm_deals d WHERE d.id = l.deal_id AND d.user_id = l.user_id' },
+  },
 };
 
 const ASSOC_BASE_FIELDS: Record<AssocFilterKind, Record<string, AdvancedFieldDef>> = {
@@ -2205,7 +2266,7 @@ const ASSOC_BASE_FIELDS: Record<AssocFilterKind, Record<string, AdvancedFieldDef
  * el alcance de quien mira). La empresa principal de un contacto también está
  * en crm_contact_companies (lib/crm-assoc.ts la espeja en company_id).
  */
-const ASSOC_LABEL_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
+const ASSOC_LABEL_LINKS: Record<keyof typeof ASSOC_LINKS, Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
   contacts: {
     company: {
       alias: 'co',
@@ -2236,6 +2297,9 @@ const ASSOC_LABEL_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Reco
       head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xal JOIN crm_contacts c ON c.id = xal.contact_id WHERE xal.deal_id = d.id AND c.user_id = d.user_id',
     },
   },
+  // Los vínculos de tickets y leads con contactos, empresas y deals no llevan etiquetas.
+  tickets: {},
+  leads: {},
 };
 
 /** Propiedades de un registro de objeto propio asociado (alias orc), las del listado del objeto. */
@@ -2251,7 +2315,7 @@ const OBJECT_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
  * (crm_object_links, del lado del registro del objeto), con OBJECT_ASSOC_ID en
  * lugar del id del objeto (lib/crm-filters.ts fieldDefOf lo reemplaza).
  */
-function objectAssocHead(entity: 'contact' | 'company' | 'deal', outer: string): string {
+function objectAssocHead(entity: 'contact' | 'company' | 'deal' | 'ticket' | 'lead', outer: string): string {
   return `EXISTS (SELECT 1 FROM crm_object_links xol JOIN crm_object_records orc ON orc.id = xol.record_id
         WHERE xol.user_id = ${outer}.user_id AND xol.entity = '${entity}' AND xol.entity_id = ${outer}.id
         AND orc.user_id = ${outer}.user_id AND orc.object_id = '${OBJECT_ASSOC_ID}'`;
@@ -2261,6 +2325,8 @@ const OBJECT_ASSOC_LINKS: Record<keyof typeof ASSOC_LINKS, { alias: string; head
   contacts: { alias: 'orc', head: objectAssocHead('contact', 'c') },
   companies: { alias: 'orc', head: objectAssocHead('company', 'co') },
   deals: { alias: 'orc', head: objectAssocHead('deal', 'd') },
+  tickets: { alias: 'orc', head: objectAssocHead('ticket', 't') },
+  leads: { alias: 'orc', head: objectAssocHead('lead', 'l') },
 };
 
 function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, AdvancedFieldDef> {
@@ -2365,6 +2431,8 @@ export const CRM_FILTER_FIELDS = {
   contacts: { alias: 'c', fields: { ...CONTACT_ADV_FIELDS, ...assocFilterFields('contacts') } },
   companies: { alias: 'co', fields: { ...COMPANY_ADV_FIELDS, ...assocFilterFields('companies') } },
   deals: { alias: 'd', fields: { ...DEAL_ADV_FIELDS, ...assocFilterFields('deals') } },
+  tickets: { alias: 't', fields: { ...TICKET_ADV_FIELDS, ...assocFilterFields('tickets') } },
+  leads: { alias: 'l', fields: { ...LEAD_ADV_FIELDS, ...assocFilterFields('leads') } },
 } as const;
 
 /**
@@ -2379,6 +2447,14 @@ function scopedAssocFilterFields(fields: Record<string, AdvancedFieldDef>, scope
     if (def.countHead && def.countAlias) out[key] = { ...def, expr: `${def.countHead} AND ${inlineScopeSql(def.countAlias, scope)})` };
   }
   return out;
+}
+
+/**
+ * Las propiedades del filtro avanzado de tickets o leads con el alcance de
+ * quien mira (lib/crm-tickets.ts y lib/crm-leads.ts arman su WHERE con esto).
+ */
+export function scopedListFilterFields(entity: 'tickets' | 'leads', scope: OwnerScope | undefined): Record<string, AdvancedFieldDef> {
+  return scopedFilterFields(CRM_FILTER_FIELDS[entity].fields, scope);
 }
 
 /** El mapa de propiedades de un listado con todo lo que depende del alcance de quien mira. */
