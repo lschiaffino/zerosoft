@@ -108,6 +108,13 @@ function isTypingTarget(el: EventTarget | null): boolean {
   return node.isContentEditable || Boolean(node.closest('input, textarea, [contenteditable="true"]'));
 }
 
+/** Hay un diálogo modal abierto. Los <dialog> cerrados (el ConfirmDialog vive montado) no cuentan. */
+function hasOpenModal(): boolean {
+  return Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"], [role="alertdialog"]')).some(
+    (el) => !(el instanceof HTMLDialogElement && !el.open) && el.getClientRects().length > 0,
+  );
+}
+
 interface PendingMove {
   dealId: string;
   stageId: string;
@@ -323,7 +330,7 @@ export default function DealsBoard({
     const timer = window.setTimeout(() => setUndoMove((u) => (u?.at === at ? null : u)), UNDO_MS);
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
-      if (isTypingTarget(e.target) || document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')) return;
+      if (isTypingTarget(e.target) || hasOpenModal()) return;
       e.preventDefault();
       runUndoRef.current();
     };
