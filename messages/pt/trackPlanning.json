@@ -203,10 +203,10 @@
     "noLeadTeam": "Sem time líder",
     "leadTeamIs": "Líder: {team}",
     "groupLeadTeam": "Agrupar por time líder",
-    "filterLabel": "Label",
-    "anyLabel": "Qualquer label",
-    "noLabels": "Sem labels",
-    "groupLabel": "Agrupar por label"
+    "filterLabel": "Etiqueta",
+    "anyLabel": "Qualquer etiqueta",
+    "noLabels": "Sem etiquetas",
+    "groupLabel": "Agrupar por etiqueta"
   },
   "plan": {
     "tabs": {
@@ -275,8 +275,8 @@
     "noIssues": "Este projeto não tem issues",
     "noIssuesBody": "Crie um issue acima ou busque os existentes para adicioná-los.",
     "removeFromPlan": "Tirar {id} do projeto",
-    "labels": "Labels",
-    "createLabel": "Criar label “{name}”",
+    "labels": "Etiquetas",
+    "createLabel": "Criar etiqueta “{name}”",
     "more": "Mais ações",
     "unfollow": "Deixar de seguir",
     "icon": "Ícone do project",
@@ -496,7 +496,7 @@
   },
   "insights": {
     "title": "Insights",
-    "subtitle": "Meça seus issues: quantidade, esforço, cycle time e lead time, por status, responsável, label, projeto ou equipe.",
+    "subtitle": "Meça seus issues: quantidade, esforço, cycle time e lead time, por status, responsável, etiqueta, projeto ou equipe.",
     "measure": "Medida",
     "slice": "Eixo",
     "segment": "Segmento",
@@ -505,7 +505,7 @@
     "monthly": "Mensal",
     "team": "Equipe",
     "plan": "Projeto",
-    "label": "Label",
+    "label": "Etiqueta",
     "createdFrom": "Criado desde",
     "createdTo": "Criado até",
     "includeArchived": "Incluir arquivados",
@@ -523,7 +523,7 @@
       "status_type": "Tipo de status",
       "assignee": "Responsável",
       "priority": "Prioridade",
-      "label": "Label",
+      "label": "Etiqueta",
       "team": "Equipe",
       "plan": "Projeto",
       "cycle": "Cycle",
