@@ -27,8 +27,9 @@ on:
 permissions:
   contents: read
 
+# Un reintento va en su propio grupo, como en ci.yml: el de una corrida vieja no corta la del último commit.
 concurrency:
-  group: desktop-mac-${{ github.ref }}
+  group: desktop-mac-${{ github.ref }}${{ github.run_attempt != '1' && format('-rerun-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
