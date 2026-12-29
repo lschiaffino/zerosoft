@@ -1,42 +1,29 @@
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index 78504e28645f6b8cffc66b9ba144d21e89622ba5..0f8c6ad0bea183da4c8fb9d0528c7829cf36542e 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -1755,8 +1755,14 @@
-     'groups.update': (groupMetadataUpdate: Partial<GroupMetadata>[]) => {
-       this.sendDataWebhook(Events.GROUPS_UPDATE, groupMetadataUpdate);
- 
-+      // zerosoft: al conectar, Baileys trae todos los grupos de una (groupFetchAllParticipating) y los emite acá con
-+      // la metadata completa. Releerla grupo por grupo eran decenas de groupMetadata seguidos y 429 de WhatsApp: si
-+      // trae participantes se guarda tal cual; si no (cambio de asunto, ajustes), se relee una sola vez.
-       groupMetadataUpdate.forEach((group) => {
--        if (isJidGroup(group.id)) {
-+        if (!isJidGroup(group.id)) return;
-+        if (Array.isArray(group.participants) && group.subject !== undefined) {
-+          this.storeGroupMetadata(group.id, group as GroupMetadata).catch(() => undefined);
-+        } else {
-           this.updateGroupMetadataCache(group.id);
-         }
-       });
-@@ -1780,7 +1786,9 @@
+@@ -2218,7 +2218,10 @@ export class BaileysStartupService extends ChannelStartupService {
  
        try {
          // Usa o mesmo método que o endpoint /group/participants
 -        const groupParticipants = await this.findParticipants({ groupJid: participantsUpdate.id });
-+        // zerosoft: se relee la metadata una vez (queda en caché) y los participantes salen de ahí.
-+        await this.updateGroupMetadataCache(participantsUpdate.id);
++        // zerosoft: se relee la metadata una vez (queda en caché, o se borra si la línea salió del grupo) y los
++        // participantes salen de ahí.
++        await this.syncGroupMetadataCache(participantsUpdate);
 +        const groupParticipants = await this.findParticipants({ groupJid: participantsUpdate.id }, true);
  
          // Validação para garantir que temos dados válidos
          if (!groupParticipants?.participants || !Array.isArray(groupParticipants.participants)) {
-@@ -1822,8 +1830,6 @@
+@@ -2260,8 +2263,6 @@ export class BaileysStartupService extends ChannelStartupService {
          // Fallback - envia sem conversão
          this.sendDataWebhook(Events.GROUP_PARTICIPANTS_UPDATE, participantsUpdate);
        }
 -
--      this.updateGroupMetadataCache(participantsUpdate.id);
+-      this.syncGroupMetadataCache(participantsUpdate);
      },
    };
  
-@@ -3804,7 +3810,25 @@
+@@ -4844,7 +4845,25 @@ export class BaileysStartupService extends ChannelStartupService {
      return lastMessage as unknown as LastMessage;
    }
  
@@ -62,7 +49,7 @@
      try {
        let last_message = data.lastMessage;
        let number = data.chat;
-@@ -3833,6 +3857,7 @@
+@@ -4873,6 +4892,7 @@ export class BaileysStartupService extends ChannelStartupService {
    }
  
    public async markChatUnread(data: MarkChatUnreadDto) {
@@ -70,26 +57,23 @@
      try {
        let last_message = data.lastMessage;
        let number = data.chat;
-@@ -4376,24 +4401,56 @@
+@@ -5577,22 +5597,61 @@ export class BaileysStartupService extends ChannelStartupService {
    }
  
    // Group
--  private async updateGroupMetadataCache(groupJid: string) {
+-  private async updateGroupMetadataCache(groupJid: string, metadata?: GroupMetadata) {
 -    try {
--      const meta = await this.client.groupMetadata(groupJid);
--
 -      const cacheConf = this.configService.get<CacheConf>('CACHE');
 +  // zerosoft: pedidos de metadata en vuelo por grupo (dos eventos seguidos comparten uno) y pausa tras un 429.
 +  private groupMetaInFlight = new Map<string, Promise<GroupMetadata | null>>();
 +  private groupMetaPausedUntil = 0;
- 
--      if ((cacheConf?.REDIS?.ENABLED && cacheConf?.REDIS?.URI !== '') || cacheConf?.LOCAL?.ENABLED) {
--        this.logger.verbose(`Updating cache for group: ${groupJid}`);
--        await groupMetadataCache.set(groupJid, { timestamp: Date.now(), data: meta });
++
 +  private isRateOverlimit(error: any) {
 +    return error?.data === 429 || /rate-overlimit/.test(String(error?.message ?? ''));
 +  }
-+
+ 
+-      // Without a cache the fetched metadata would be thrown away, and each fetch counts against the rate limit.
+-      if (!((cacheConf?.REDIS?.ENABLED && cacheConf?.REDIS?.URI !== '') || cacheConf?.LOCAL?.ENABLED)) return null;
 +  // zerosoft: groupMetadata con pausa: después de un rate-overlimit no se le pide nada a WhatsApp por un minuto
 +  // (insistir con 429 seguidos arriesga la cuenta). Lanza el error como antes.
 +  private async groupMetadataPaced(groupJid: string) {
@@ -100,30 +84,39 @@
 +      if (this.isRateOverlimit(error)) {
 +        this.groupMetaPausedUntil = Date.now() + 60_000;
 +        this.logger.warn(`groupMetadata rate-overlimit: paused for 60s`);
-       }
++      }
 +      throw error;
 +    }
 +  }
+ 
+-      const meta = metadata ?? (await this.client.groupMetadata(groupJid));
++  private async updateGroupMetadataCache(groupJid: string, metadata?: GroupMetadata) {
++    const cacheConf = this.configService.get<CacheConf>('CACHE');
+ 
+-      await groupMetadataCache.set(groupJid, { timestamp: Date.now(), data: meta });
++    // Without a cache the fetched metadata would be thrown away, and each fetch counts against the rate limit.
++    if (!((cacheConf?.REDIS?.ENABLED && cacheConf?.REDIS?.URI !== '') || cacheConf?.LOCAL?.ENABLED)) return null;
  
 -      return meta;
 -    } catch (error) {
 -      this.logger.error(error);
 -      return null;
-+  private async storeGroupMetadata(groupJid: string, meta: GroupMetadata) {
-+    const cacheConf = this.configService.get<CacheConf>('CACHE');
-+    if ((cacheConf?.REDIS?.ENABLED && cacheConf?.REDIS?.URI !== '') || cacheConf?.LOCAL?.ENABLED) {
-+      await groupMetadataCache.set(groupJid, { timestamp: Date.now(), data: meta });
++    if (metadata) {
++      try {
++        await groupMetadataCache.set(groupJid, { timestamp: Date.now(), data: metadata });
++      } catch (error) {
++        this.logger.error(error);
++      }
++      return metadata;
      }
-   }
- 
-+  private async updateGroupMetadataCache(groupJid: string) {
++
++    // zerosoft: un solo pedido en vuelo por grupo, y nada durante la pausa de un rate-overlimit.
 +    const pending = this.groupMetaInFlight.get(groupJid);
 +    if (pending) return pending;
 +    const run = (async () => {
 +      try {
 +        const meta = await this.groupMetadataPaced(groupJid);
-+        this.logger.verbose(`Updating cache for group: ${groupJid}`);
-+        await this.storeGroupMetadata(groupJid, meta);
++        await groupMetadataCache.set(groupJid, { timestamp: Date.now(), data: meta });
 +        return meta;
 +      } catch (error) {
 +        if (!this.isRateOverlimit(error) && Date.now() >= this.groupMetaPausedUntil) this.logger.error(error);
@@ -134,12 +127,10 @@
 +    })();
 +    this.groupMetaInFlight.set(groupJid, run);
 +    return run;
-+  }
-+
-   private getGroupMetadataCache = async (groupJid: string) => {
-     if (!isJidGroup(groupJid)) return null;
+   }
  
-@@ -4630,9 +4687,13 @@
+   // A group the instance was removed from would otherwise keep answering as existing from the cache.
+@@ -5853,9 +5912,13 @@ export class BaileysStartupService extends ChannelStartupService {
      }
    }
  

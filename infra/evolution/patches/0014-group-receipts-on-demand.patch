@@ -1,44 +1,44 @@
 diff --git a/Dockerfile b/Dockerfile
-index 28c453e..a2d661d 100644
+index 6e9322f5eedd6734ee5d1730544da34d9b02ecaf..efd409fb9915cd9765f63887fbf427124a149962 100644
 --- a/Dockerfile
 +++ b/Dockerfile
-@@ -75,6 +75,14 @@ RUN f=node_modules/baileys/lib/Socket/chats.js && \
-     sed -i 's/                const decoded = await extractSyncdPatches(result, config?.options);/                try { for (const c of getBinaryNodeChildren(getBinaryNodeChild(result, "sync"), "collection")) { (globalThis.__zsAppStateLast = globalThis.__zsAppStateLast || {})[(authState.creds.me?.id || "").split(":")[0].slice(-4) + ":" + c.attrs.name] = { attrs: c.attrs, children: (Array.isArray(c.content) ? c.content : []).map(n => ({ tag: n.tag, attrs: n.attrs, size: n.content?.length })), at: new Date().toISOString() }; } } catch { }\n                const decoded = await extractSyncdPatches(result, config?.options);/' "$f" && \
-     grep -q '__zsAppStateLast' "$f"
+@@ -30,6 +30,14 @@ RUN f=node_modules/baileys/lib/Socket/chats.js && \
+     sed -i "s/logger.warn({ err, name, attempts, version: state.version }, 'app-state page failed');/logger.error({ err, name, attempts, version: state.version }, 'app-state page failed');/" "$f" && \
+     grep -q "logger.error({ err, name, attempts, version: state.version }, 'app-state page failed');" "$f"
  
-+# zerosoft (0014): en un grupo, Baileys 7.0.0-rc.9 guarda la confirmación de "escuchado" (un audio) como
-+# readTimestamp, igual que "leído". Acá va como playedTimestamp, para la Info del mensaje ("Escuchado por").
-+# Falla el build si la línea cambió.
++# zerosoft (0014): en un grupo, Baileys 7.2.0 guarda la confirmación de "escuchado" (un audio) como readTimestamp,
++# igual que "leído" (en los chats de a dos ya la separa). Acá va como playedTimestamp, para la Info del mensaje
++# ("Escuchado por"). Falla el build si la línea cambió.
 +RUN f=node_modules/baileys/lib/Socket/messages-recv.js && \
 +    grep -q "const updateKey = status === proto.WebMessageInfo.Status.DELIVERY_ACK ? 'receiptTimestamp' : 'readTimestamp';" "$f" && \
 +    sed -i "s/const updateKey = status === proto.WebMessageInfo.Status.DELIVERY_ACK ? 'receiptTimestamp' : 'readTimestamp';/const updateKey = status === proto.WebMessageInfo.Status.DELIVERY_ACK ? 'receiptTimestamp' : status === proto.WebMessageInfo.Status.PLAYED ? 'playedTimestamp' : 'readTimestamp';/" "$f" && \
-+    grep -q "Status.PLAYED ? 'playedTimestamp'" "$f"
++    grep -q "Status.PLAYED ? 'playedTimestamp' : 'readTimestamp'" "$f"
 +
  COPY ./src ./src
  COPY ./public ./public
  COPY ./prisma ./prisma
 diff --git a/src/api/controllers/chat.controller.ts b/src/api/controllers/chat.controller.ts
-index 6425754..e02fd21 100644
+index 96ecb0effd824dc9b3fe07d67fc284bc800bd6d8..69d5be76e6044b584a0adb83a561cdc1cf94f1f6 100644
 --- a/src/api/controllers/chat.controller.ts
 +++ b/src/api/controllers/chat.controller.ts
-@@ -5,6 +5,7 @@ import {
-   FetchHistoryDto,
+@@ -7,6 +7,7 @@ import {
    getBase64FromMediaMessageDto,
    MarkChatUnreadDto,
+   MarkMessageAsPlayedDto,
 +  MessageReceiptsDto,
    NumberDto,
    PrivacySettingDto,
    ProfileNameDto,
-@@ -18,7 +19,7 @@ import {
+@@ -21,7 +22,7 @@ import {
  import { InstanceDto } from '@api/dto/instance.dto';
  import { Query } from '@api/repository/repository.service';
  import { WAMonitoringService } from '@api/services/monitor.service';
 -import { BadRequestException } from '@exceptions';
 +import { BadRequestException, NotFoundException } from '@exceptions';
  import { Contact, Message, MessageUpdate } from '@prisma/client';
+ import { assertPublicMediaUrl } from '@utils/outboundAddress';
  
- export class ChatController {
-@@ -57,6 +58,14 @@ export class ChatController {
+@@ -65,6 +66,14 @@ export class ChatController {
      return await instance.fetchHistory(data);
    }
  
@@ -54,10 +54,10 @@ index 6425754..e02fd21 100644
      return await this.waMonitor.waInstances[instanceName].markChatUnread(data);
    }
 diff --git a/src/api/dto/chat.dto.ts b/src/api/dto/chat.dto.ts
-index 0c3add0..94cee4e 100644
+index f7318b641d456891e637bb8b810cdf116ffc10b1..f2b268db9908b4b8e38b3a12e33585ed2347f74e 100644
 --- a/src/api/dto/chat.dto.ts
 +++ b/src/api/dto/chat.dto.ts
-@@ -90,6 +90,12 @@ export class FetchHistoryDto {
+@@ -101,6 +101,12 @@ export class FetchHistoryDto {
    anchor?: { id: string; fromMe?: boolean; timestamp: number; participant?: string };
  }
  
@@ -71,7 +71,7 @@ index 0c3add0..94cee4e 100644
    lastMessage?: LastMessage;
    chat?: string;
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index 7aecbdd..c362901 100644
+index c79cde3ee7bef3bb5c632b2343e8180757a9d443..1aa9f260a77a326147f6cfe1fed18c0d3da91df3 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 @@ -5,6 +5,7 @@ import {
@@ -82,8 +82,8 @@ index 7aecbdd..c362901 100644
    getBase64FromMediaMessageDto,
    LastMessage,
    MarkChatUnreadDto,
-@@ -225,6 +226,145 @@ async function getVideoDuration(input: Buffer | string | Readable): Promise<numb
-   return Math.round(parseFloat(duration));
+@@ -265,6 +266,145 @@ function unwrapEphemeral(message?: proto.IMessage | null): proto.IMessage | null
+   return message?.ephemeralMessage?.message ?? message;
  }
  
 +// zerosoft (0014): "Leído por" / "Entregado a" de los mensajes propios en grupos, sin webhooks.
@@ -228,7 +228,7 @@ index 7aecbdd..c362901 100644
  export class BaileysStartupService extends ChannelStartupService {
    private messageProcessor = new BaileysMessageProcessor();
  
-@@ -1970,6 +2110,12 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -2430,12 +2570,21 @@ export class BaileysStartupService extends ChannelStartupService {
  
              if (events['message-receipt.update']) {
                const payload = events['message-receipt.update'] as MessageUserReceiptUpdate[];
@@ -241,7 +241,17 @@ index 7aecbdd..c362901 100644
                const remotesJidMap: Record<string, number> = {};
  
                for (const event of payload) {
-@@ -3996,6 +4142,49 @@ export class BaileysStartupService extends ChannelStartupService {
+                 // Group receipts only arrive here, with delivery in `receiptTimestamp` and read in
+                 // `readTimestamp`. One-to-one receipts also come through `messages.update`, already emitted.
+-                if (isJidGroup(event.key.remoteJid)) {
++                // zerosoft (0014): apagado salvo ZS_GROUP_RECEIPT_WEBHOOKS=true. Es un webhook por persona y por
++                // mensaje (en un grupo de 200, 400 por mensaje): lo mismo que hacía 0011 y saturó la base de zerosoft
++                // el 18/11. Quién recibió y leyó se pide con POST /chat/messageReceipts.
++                if (isJidGroup(event.key.remoteJid) && process.env.ZS_GROUP_RECEIPT_WEBHOOKS === 'true') {
+                   this.sendDataWebhook(Events.MESSAGES_UPDATE, {
+                     keyId: event.key.id,
+                     remoteJid: event.key.remoteJid,
+@@ -5062,6 +5211,49 @@ export class BaileysStartupService extends ChannelStartupService {
      };
    }
  
@@ -292,26 +302,26 @@ index 7aecbdd..c362901 100644
    public async appStateInfo() {
      const keyId = this.client?.authState?.creds?.myAppStateKeyId;
 diff --git a/src/api/routes/chat.router.ts b/src/api/routes/chat.router.ts
-index 6813c8a..fac90d3 100644
+index 9dd3ac1daaee065f777496300d826fdecee079c2..19b7dc8e675f7cd8621226aecf8ab3f3cceef535 100644
 --- a/src/api/routes/chat.router.ts
 +++ b/src/api/routes/chat.router.ts
-@@ -6,6 +6,7 @@ import {
-   FetchHistoryDto,
+@@ -8,6 +8,7 @@ import {
    getBase64FromMediaMessageDto,
    MarkChatUnreadDto,
+   MarkMessageAsPlayedDto,
 +  MessageReceiptsDto,
    NumberDto,
    PrivacySettingDto,
    ProfileNameDto,
-@@ -27,6 +28,7 @@ import {
-   deleteMessageSchema,
-   fetchHistorySchema,
+@@ -33,6 +34,7 @@ import {
+   fetchLidSchema,
    markChatUnreadSchema,
+   markMessageAsPlayedSchema,
 +  messageReceiptsSchema,
    messageUpSchema,
    messageValidateSchema,
    presenceSchema,
-@@ -112,6 +114,16 @@ export class ChatRouter extends RouterBroker {
+@@ -129,6 +131,16 @@ export class ChatRouter extends RouterBroker {
  
          return res.status(HttpStatus.CREATED).json(response);
        })
@@ -329,10 +339,10 @@ index 6813c8a..fac90d3 100644
          const response = await this.dataValidate<MarkChatUnreadDto>({
            request: req,
 diff --git a/src/validate/chat.schema.ts b/src/validate/chat.schema.ts
-index 17df601..7b0f7a4 100644
+index 3bae880680591eec8d1a74387cf6bebfbc3bd70a..98255b4de2b14f885d740a00c4c2c294c232d884 100644
 --- a/src/validate/chat.schema.ts
 +++ b/src/validate/chat.schema.ts
-@@ -114,6 +114,17 @@ export const fetchHistorySchema: JSONSchema7 = {
+@@ -136,6 +136,17 @@ export const fetchHistorySchema: JSONSchema7 = {
    ...isNotEmpty('remoteJid'),
  };
  
@@ -350,3 +360,39 @@ index 17df601..7b0f7a4 100644
  export const markChatUnreadSchema: JSONSchema7 = {
    $id: v4(),
    type: 'object',
+diff --git a/test/contract/baileys.contract.test.ts b/test/contract/baileys.contract.test.ts
+index 884573896cb19531ab89738bf0f75a5a35ad02fd..dc28997b5c383061b655cbc592529f33cf6bddc8 100644
+--- a/test/contract/baileys.contract.test.ts
++++ b/test/contract/baileys.contract.test.ts
+@@ -721,7 +721,23 @@ describe('BaileysStartupService contract', () => {
+       expect(socketRef.config.fetchAgent).toBeInstanceOf(http.Agent);
+     });
+ 
++    // zerosoft (0014): one webhook per person and message is off unless ZS_GROUP_RECEIPT_WEBHOOKS=true.
++    it('does not emit receipts of group messages by default', async () => {
++      await socket.emitEvents({
++        'message-receipt.update': [
++          {
++            key: { id: 'G-1', remoteJid: group, fromMe: true },
++            receipt: { userJid: jid, receiptTimestamp: 1700000000 },
++          },
++        ],
++      });
++      await settle();
++
++      expect(emitted('messages.update')).toHaveLength(0);
++    });
++
+     it('emits delivery and read receipts of group messages', async () => {
++      vi.stubEnv('ZS_GROUP_RECEIPT_WEBHOOKS', 'true');
+       await socket.emitEvents({
+         'message-receipt.update': [
+           {
+@@ -737,6 +753,7 @@ describe('BaileysStartupService contract', () => {
+       expect(emitted('messages.update')[0].data).toEqual(
+         expect.objectContaining({ keyId: 'G-1', remoteJid: group, participant: jid }),
+       );
++      vi.unstubAllEnvs();
+     });
+ 
+     it('stores the error status of an outgoing message and marks it failed in Chatwoot', async () => {

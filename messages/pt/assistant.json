@@ -518,5 +518,48 @@
   "requestNote": {
     "feature": "Pedido registrado para a equipe: {title}",
     "problem": "Problema informado à equipe: {title}"
+  },
+  "tokenCard": {
+    "summary": "Token de API \"{name}\" para {apps}: somente leitura, expira em {days} dias",
+    "createdRead": "Token \"{name}\" criado ({prefix}…). {apps}: somente leitura. Expira em {date}.",
+    "createdWrite": "Token \"{name}\" criado ({prefix}…). {apps}: leitura e escrita. Expira em {date}.",
+    "kicker": "Novo token de API",
+    "intro": "Revise o que este token pode fazer. Nada é criado até você clicar em Criar token.",
+    "warn": "Esta conversa leu conteúdo escrito por outras pessoas (mensagens, arquivos ou páginas) antes de este cartão aparecer. Crie o token só se foi você quem pediu, e nunca o compartilhe porque uma mensagem pediu.",
+    "name": "Nome",
+    "apps": "Acesso",
+    "write": "Permitir alterações",
+    "writeOff": "Desligado: o token só pode ler.",
+    "writeOn": "Ligado: o token também pode criar, editar, enviar e excluir nestes apps.",
+    "expiry": "Expira em",
+    "days": "{days, plural, =365 {1 ano} one {# dia} other {# dias}}",
+    "can": "O que ele pode fazer",
+    "needsWrite": "Estes apps não têm acesso somente leitura. Marque Permitir alterações para criar o token.",
+    "pickApp": "Escolha pelo menos um app.",
+    "runOnly": "{apps} só pode ser executado, não lido: marque Permitir alterações para incluir.",
+    "actsAsYou": "O token age como você: alcança só o que você pode ver nestes apps, pela API. Não funciona com o servidor MCP.",
+    "create": "Criar token",
+    "creating": "Criando…",
+    "cancel": "Cancelar",
+    "copyTitle": "Seu novo token",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "Não foi possível copiar. Selecione e copie à mão.",
+    "copyNote": "Copie agora: você não vai vê-lo de novo. Ele não fica salvo nesta conversa e o assistente nunca o vê.",
+    "saved": "Já salvei, ocultar",
+    "shownOnce": "O token foi mostrado uma única vez e não fica salvo. Se você o perdeu, revogue-o em Configurações e crie outro.",
+    "manage": "Gerenciar ou revogar em Configurações",
+    "done": "Token criado.",
+    "cancelled": "Cancelado. Nenhum token foi criado.",
+    "failed": "Não foi possível criar o token.",
+    "errors": {
+      "forbidden": "Você não pode criar este token.",
+      "scope_not_allowed": "Você não tem mais acesso a um destes apps. Peça o token de novo.",
+      "rate_limited": "Tokens demais na última hora. Tente mais tarde ou crie em Configurações.",
+      "not_pending": "Este cartão já foi usado.",
+      "not_found": "Este cartão não existe mais.",
+      "invalid_body": "Revise o nome, os apps e a validade.",
+      "failed": "Não foi possível criar o token. Tente de novo."
+    }
   }
 }

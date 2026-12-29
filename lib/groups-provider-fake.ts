@@ -70,6 +70,7 @@ import {
   ProviderError,
   type InviteFailure,
   phoneDigits,
+  type ArchiveHealthProbe,
   type ArchiveRef,
   type ConnectState,
   type GroupInfo,
@@ -145,6 +146,8 @@ interface FakeState {
   failArchives?: number;
   /** Con qué falla (por defecto 'unreachable'; 'app_state_unavailable': la línea no puede sincronizar el archivado). */
   failArchivesCode?: 'unreachable' | 'app_state_unavailable';
+  /** Lo que responde archiveHealth (sin valor: la línea sana; null: el gateway no lo informa). */
+  appState?: ArchiveHealthProbe | null;
   /** "Confirmaciones de lectura" de la cuenta (sin valor: prendidas). */
   readReceipts?: 'all' | 'none';
   /** Mensajes que "no se pudieron descifrar", por chat: los devuelve fetchHistory. */
@@ -358,6 +361,11 @@ function withhold(s: FakeState, raw: unknown): InboundEvent | null {
 export function fakeFailArchives(numberId: string, n: number, code: 'unreachable' | 'app_state_unavailable' = 'unreachable'): void {
   stateFor(numberId).failArchives = Math.max(0, n);
   stateFor(numberId).failArchivesCode = code;
+}
+
+/** Lo que informa archiveHealth del número falso (undefined: sana; null: el gateway no lo dice) (tests). */
+export function fakeSetAppState(numberId: string, probe: ArchiveHealthProbe | null | undefined): void {
+  stateFor(numberId).appState = probe;
 }
 
 /** Estado de un grupo del número falso (tests). */
@@ -793,6 +801,10 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       }
       (s.archives ??= []).push({ chatId, archive, ...(last ? { last } : {}), at: Date.now() });
       void send(chatId, archive ? 'archive' : 'unarchive', 'archive');
+    },
+    archiveHealth: async () => {
+      if (s.appState !== undefined) return s.appState;
+      return { connection: s.connectedAt ? 'open' : 'close', hasKeyId: true, hasKey: true, missingKeys: 0, regularLow: 1 };
     },
     sendPresence: async () => undefined,
     /** El historial del chat "desde el teléfono": lo que se guardó con fake_withheld, como historial. */

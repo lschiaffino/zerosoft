@@ -79,6 +79,11 @@ export async function handleGroupsWebhook(req: Request, id: string, secret: stri
     const { noteInboundBatch } = await import('./wa-delivery-delay');
     await noteInboundBatch('lines', row, events);
   }
+  // Avisos de archivado del teléfono: la prueba de que esa dirección anda (lib/wa-archive-health.ts), una vez por hora.
+  if (!history && events.some((e) => e.type === 'archive')) {
+    const { noteArchiveEvents } = await import('./wa-archive-health');
+    await noteArchiveEvents('lines', row);
+  }
   // Un mensaje en vivo que no se pudo guardar por algo pasajero (la base, la red): 500 para que el proveedor
   // reintente. Evolution reintenta lo que no es 2xx (hasta 10 veces, de 5 s a 5 min); la Cloud API de Meta reintenta
   // la tanda por más tiempo (horas). Reintentar es seguro: lo ya guardado no se duplica (índice único por id del

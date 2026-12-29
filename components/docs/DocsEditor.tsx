@@ -100,6 +100,7 @@ import { DOCS_PAGE_DRAG_TYPE, isPageDrag, parsePageDrag } from '@/lib/docs-drag'
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
 import { tableBlockToDatabase } from '@/lib/docs-table-to-database';
 import {
+  allTogglesAction,
   blockIndent,
   collapsedAncestors,
   deleteRange,
@@ -114,6 +115,7 @@ import {
   moveRange,
   nextVisible,
   normalizeIndents,
+  setAllToggles,
   setIndent,
   subtreeEnd,
 } from '@/lib/docs-blocks';
@@ -4394,6 +4396,41 @@ export default function DocsEditor({
     [blocks, mode, setBlocks, triggerSave],
   );
 
+  // Abrir o cerrar todos los toggles (⌘⌥T / Ctrl+Alt+T y el menú de la página), como Notion.
+  const togglesAction = useMemo(() => allTogglesAction(blocks), [blocks]);
+  const applyAllToggles = useCallback(() => {
+    const action = allTogglesAction(blocks);
+    if (!action) return;
+    const next = setAllToggles(blocks, action === 'collapse');
+    if (next === blocks) return;
+    // Si el cursor queda adentro de un toggle que se cierra, pasa al toggle de afuera de todo.
+    const at = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('[data-block-anchor]') : null;
+    const i = at ? next.findIndex((b) => b.id === at.dataset.blockAnchor) : -1;
+    const outer = i !== -1 && hiddenBlocks(next)[i] ? collapsedAncestors(next, i)[0] : undefined;
+    setBlocks(next);
+    if (mode === 'edit') triggerSave(next);
+    if (outer !== undefined) {
+      pendingCaret.current = { index: outer, offset: htmlToFlatText(next[outer].content ?? '').length };
+      setFocusIndex(outer);
+      setFocusTick((v) => v + 1);
+    }
+  }, [blocks, mode, setBlocks, triggerSave]);
+  const applyAllTogglesRef = useRef(applyAllToggles);
+  applyAllTogglesRef.current = applyAllToggles;
+  useEffect(() => {
+    if (embedded) return;
+    const onKey = (e: KeyboardEvent) => {
+      // e.code: con Option en Mac e.key es "†". AltGr (Ctrl+Alt en Windows) escribe letras: no es el atajo.
+      const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey && !e.getModifierState('AltGraph');
+      if (!mod || !e.altKey || e.shiftKey || e.code !== 'KeyT' || e.isComposing) return;
+      if (e.target instanceof Element && e.target.closest('dialog, [role="dialog"]')) return;
+      e.preventDefault();
+      applyAllTogglesRef.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [embedded]);
+
   const hashDone = useRef(false);
   useEffect(() => {
     if (hashDone.current || embedded) return;
@@ -5051,6 +5088,23 @@ export default function DocsEditor({
                 {onDuplicate && (
                   <button type="button" role="menuitem" className="docs-menu-item" onClick={onDuplicate}>
                     {t('editor.duplicate')}
+                  </button>
+                )}
+                {togglesAction && !embedded && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="docs-menu-item"
+                    data-testid="docs-all-toggles"
+                    // El atajo va en el tooltip: al lado del texto no entra en el menú de 240px en es/pt.
+                    title={IS_MAC ? '⌘⌥T' : 'Ctrl+Alt+T'}
+                    aria-keyshortcuts={IS_MAC ? 'Meta+Alt+T' : 'Control+Alt+T'}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      applyAllToggles();
+                    }}
+                  >
+                    {t(togglesAction === 'expand' ? 'editor.expandAllToggles' : 'editor.collapseAllToggles')}
                   </button>
                 )}
                 {menuExtra && (

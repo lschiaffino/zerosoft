@@ -63,6 +63,9 @@ import * as r_v1_crm_tags_id_baa5fc from "@/lib/routes/v1/crm/tags/[id]/route";
 import * as r_v1_crm_tags_id_records_f68ab8 from "@/lib/routes/v1/crm/tags/[id]/records/route";
 import * as r_v1_crm_tasks_769d24 from "@/app/api/v1/crm/tasks/route";
 import * as r_v1_crm_tasks_id_8f4c61 from "@/lib/routes/v1/crm/tasks/[id]/route";
+import * as r_v1_crm_tickets_8edc89 from "@/app/api/v1/crm/tickets/route";
+import * as r_v1_crm_tickets_id_4d9966 from "@/lib/routes/v1/crm/tickets/[id]/route";
+import * as r_v1_crm_tickets_pipelines_330d97 from "@/app/api/v1/crm/tickets/pipelines/route";
 import * as r_v1_crm_timeline_events_e79611 from "@/app/api/v1/crm/timeline-events/route";
 import * as r_v1_crm_timeline_events_id_18ca27 from "@/lib/routes/v1/crm/timeline-events/[id]/route";
 import * as r_v1_design_5b0431 from "@/app/api/v1/design/route";
@@ -207,6 +210,9 @@ export const routes: Record<string, unknown> = {
   "/api/v1/crm/tags/[id]/records": r_v1_crm_tags_id_records_f68ab8,
   "/api/v1/crm/tasks": r_v1_crm_tasks_769d24,
   "/api/v1/crm/tasks/[id]": r_v1_crm_tasks_id_8f4c61,
+  "/api/v1/crm/tickets": r_v1_crm_tickets_8edc89,
+  "/api/v1/crm/tickets/[id]": r_v1_crm_tickets_id_4d9966,
+  "/api/v1/crm/tickets/pipelines": r_v1_crm_tickets_pipelines_330d97,
   "/api/v1/crm/timeline-events": r_v1_crm_timeline_events_e79611,
   "/api/v1/crm/timeline-events/[id]": r_v1_crm_timeline_events_id_18ca27,
   "/api/v1/design": r_v1_design_5b0431,

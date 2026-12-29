@@ -671,5 +671,38 @@
       "pin_exists": "Você já tem um PIN. Mude em Conversas trancadas.",
       "generic": "Algo deu errado. Tente de novo."
     }
+  },
+  "blockedList": {
+    "open": "Contatos bloqueados",
+    "title": "Contatos bloqueados",
+    "loading": "Carregando…",
+    "loadError": "Não foi possível carregar os contatos bloqueados.",
+    "retry": "Tentar de novo",
+    "add": "Adicionar contato bloqueado",
+    "listLabel": "Contatos bloqueados",
+    "candidatesLabel": "Conversas que você pode bloquear",
+    "empty": "Nenhum contato bloqueado",
+    "help": "Contatos bloqueados não podem ligar nem mandar mensagens para você. A lista mostra quem você bloqueou pelo zerosoft: o WhatsApp não passa a lista do celular para os dispositivos conectados.",
+    "unsupported": "A conexão de WhatsApp deste número não pode bloquear contatos.",
+    "block": "Bloquear",
+    "unblock": "Desbloquear",
+    "blockName": "Bloquear {name}",
+    "unblockName": "Desbloquear {name}",
+    "blockedStatus": "{name} foi bloqueado",
+    "unblockedStatus": "{name} foi desbloqueado",
+    "back": "Voltar aos contatos bloqueados",
+    "searchLabel": "Pesquisar conversas para bloquear",
+    "searchPlaceholder": "Pesquisar nome ou número",
+    "noMatch": "Nenhuma conversa corresponde.",
+    "noChats": "Nenhuma conversa para bloquear.",
+    "unknown": "Contato do WhatsApp",
+    "close": "Fechar",
+    "errors": {
+      "not_connected": "O número não está conectado. Reconecte e tente de novo.",
+      "unsupported": "A conexão de WhatsApp deste número não pode bloquear contatos.",
+      "not_found": "Essa conversa não está mais aqui.",
+      "forbidden": "Você não pode administrar este número.",
+      "generic": "Algo deu errado. Tente de novo."
+    }
   }
 }

@@ -55,6 +55,8 @@ export async function validateApiKeyAuth(rawKey: string): Promise<ApiKeyAuth | n
     .prepare('SELECT * FROM api_keys WHERE key_hash = ? AND revoked = 0')
     .get(sha256(rawKey))) as ApiKeyRow | undefined;
   if (!row) return null;
+  // Vencida (las keys de la tarjeta del asistente vencen): no sirve, igual que una revocada.
+  if (apiKeyExpired(row.expires_at)) return null;
   await db.prepare(`UPDATE api_keys SET last_used_at = datetime('now') WHERE id = ?`).run(row.id);
   const user = (await db.prepare('SELECT * FROM users WHERE id = ?').get(row.user_id)) as UserRow | undefined;
   // Workspace suspendido (lib/account-suspension.ts): sus keys no sirven.
@@ -105,6 +107,13 @@ export async function personAppAccess(ownerId: string, personId: string): Promis
 
 async function personRow(personId: string): Promise<{ email: string; suspended_at: string | null } | undefined> {
   return (await getDb().prepare('SELECT email, suspended_at FROM users WHERE id = ?').get(personId)) as { email: string; suspended_at: string | null } | undefined;
+}
+
+/** ¿Ya pasó el vencimiento de la key? Sin vencimiento (null) no vence; una fecha que no se entiende cuenta como vencida. */
+export function apiKeyExpired(expiresAt: string | null | undefined, now = Date.now()): boolean {
+  if (!expiresAt) return false;
+  const at = Date.parse(expiresAt);
+  return !Number.isFinite(at) || at <= now;
 }
 
 /** Compat: solo el dueño del workspace. */
@@ -162,7 +171,7 @@ export async function requireApiUser(req: Request, scope: ApiScope): Promise<Api
     // Keys inválidas: además, tope por IP para frenar enumeración.
     const byIp = await rateLimit(`api-invalid:${clientIp(req)}`, 20, 60);
     if (!byIp.ok) return { res: withRetryAfter(apiError(429, 'rate_limited', 'Too many invalid keys.'), byIp.resetAt) };
-    return { res: apiError(401, 'invalid_key', 'Invalid or revoked API key.') };
+    return { res: apiError(401, 'invalid_key', 'Invalid, expired or revoked API key.') };
   }
   if (!hasScope(auth.scopes, scope)) {
     const app = SCOPE_APP[scope.split(':')[0]] ?? '';
@@ -204,7 +213,8 @@ export interface ApiKeyDto {
   /** Scopes efectivos (todos si la key es anterior a los scopes). */
   scopes: ApiScope[];
   /** Puede usar el MCP unificado (opt-in al crearla). */
-  mcp: boolean;
+  mcp: boolean;  /** Vencimiento (ISO, UTC); null o ausente = no vence. */
+  expires_at?: string | null;
 }
 
 /** Generates `zs_<nanoid(32)>`, stores only its sha256. Full key is returned once. */
@@ -214,6 +224,8 @@ export async function createApiKey(
   createdBy: string = userId,
   scopes: readonly string[] | '*' = '*',
   mcp = false,
+  /** Vencimiento (ISO, UTC). null = no vence. */
+  expiresAt: string | null = null,
 ): Promise<{ id: string; key: string; scopes: ApiScope[] }> {
   const db = getDb();
   const key = `zs_${nanoid(32)}`;
@@ -223,8 +235,8 @@ export async function createApiKey(
   const base = scopes === '*' ? '*' : serializeScopes(scopes);
   const stored = mcp ? `${parseScopes(base).join(' ')} ${MCP_KEY_SCOPE}` : base;
   await db
-    .prepare('INSERT INTO api_keys (id, user_id, name, prefix, key_hash, created_by, scopes) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(id, userId, name, key.slice(0, 10), sha256(key), createdBy, stored);
+    .prepare('INSERT INTO api_keys (id, user_id, name, prefix, key_hash, created_by, scopes, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, userId, name, key.slice(0, 10), sha256(key), createdBy, stored, expiresAt);
   return { id, key, scopes: parseScopes(stored) };
 }
 
@@ -232,7 +244,7 @@ export async function createApiKey(
 export async function listApiKeys(userId: string, onlyCreatedBy?: string): Promise<ApiKeyDto[]> {
   const rows = (await getDb()
     .prepare(
-      `SELECT k.id, k.name, k.prefix, k.created_at, k.last_used_at, k.created_by, k.scopes, u.email AS created_by_email
+      `SELECT k.id, k.name, k.prefix, k.created_at, k.last_used_at, k.created_by, k.scopes, k.expires_at, u.email AS created_by_email
        FROM api_keys k LEFT JOIN users u ON u.id = k.created_by
        WHERE k.user_id = ? AND k.revoked = 0 AND (? IS NULL OR k.created_by = ?)
        ORDER BY k.created_at DESC`,
