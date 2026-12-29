@@ -135,6 +135,9 @@ test('los vistos siguen a la persona a otro dispositivo, y Clear los borra en to
   await clearRecent(page);
   await view(page, s.a);
   await view(page, s.b);
+  // Los abiertos se suben en tandas (no una escritura por issue): al salir del issue va lo pendiente.
+  await page.goto('/en/app/track/search', { waitUntil: 'networkidle' });
+  await expect(hits(page)).toHaveCount(2);
 
   // Otro navegador de la misma persona: sin nada en su localStorage, igual ve los dos, el último primero.
   const baseURL = test.info().project.use.baseURL!;

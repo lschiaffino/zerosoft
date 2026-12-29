@@ -1,8 +1,8 @@
 /**
- * Issues vistos hace poco (Track › Search sin búsqueda, como "Recently viewed" de Linear). Abrir un issue lo anota en
- * `track_recent_views` (por persona y workspace, las 12 más nuevas), así la lista sigue a la persona entre
- * dispositivos; el navegador guarda además su copia (components/track/recentIssues.ts), que se suma detrás de la del
- * servidor. Al mostrarla se resuelven los IDs a lo que la persona puede ver ahora: su workspace, sin teams privados
+ * Issues vistos hace poco (Track › Search sin búsqueda, como "Recently viewed" de Linear). Los issues abiertos se anotan
+ * en `track_recent_views` (por persona y workspace, las 12 más nuevas), así la lista sigue a la persona entre
+ * dispositivos. El navegador los junta y los sube en tandas (components/track/recentIssues.ts): abrir un issue no
+ * escribe en la base cada vez. Al mostrarla se resuelven los IDs a lo que la persona puede ver ahora: su workspace, sin teams privados
  * ajenos ni archivados.
  */
 import { getDb } from './db';
@@ -76,28 +76,38 @@ export function mergeRecentIds(stored: readonly string[], local: readonly string
 }
 
 /**
- * Anota que la persona abrió `issueId` ahora, solo si lo puede ver (otro workspace o un team privado ajeno no deja
- * rastro), y recorta la lista a las más nuevas. `ownerId` es el de la sesión (alcance de los datos) y `userId` la
- * persona real (de quién es la lista). Devuelve si quedó anotado.
+ * Anota que la persona abrió `issueIds` (el más reciente primero, una tanda del navegador), solo los que puede ver
+ * (otro workspace o un team privado ajeno no deja rastro), y recorta la lista a las más nuevas. `ownerId` es el de
+ * la sesión (alcance de los datos) y `userId` la persona real (de quién es la lista). Devuelve cuántos anotó.
+ *
+ * Turso cobra por fila escrita: si la lista ya empieza con esos issues en ese orden (recargar, volver al mismo) no
+ * escribe nada; si no, una sola sentencia para toda la tanda, y el recorte solo cuando la lista pasa del tope.
  */
-export async function recordRecentView(teamId: string | null, ownerId: string, userId: string, issueId: string): Promise<boolean> {
-  const id = issueId.trim();
-  if (!id || id.length > 64) return false;
-  if (!(await listRecentIssues(teamId, ownerId, [id])).length) return false;
+export async function recordRecentViews(teamId: string | null, ownerId: string, userId: string, issueIds: readonly unknown[]): Promise<number> {
+  const ids = recentIds(issueIds.filter((x): x is string => typeof x === 'string' && !x.includes(',')).join(','));
+  if (!ids.length) return 0;
+  const workspace = ws(teamId, ownerId);
+  const [visible, stored] = await Promise.all([listRecentIssues(teamId, ownerId, ids), storedRecentIds(teamId, ownerId, userId)]);
+  const seen = visible.map((r) => r.id);
+  if (!seen.length) return 0;
+  if (seen.every((id, i) => stored[i] === id)) return seen.length;
   const db = getDb();
+  const now = Date.now();
   await db
     .prepare(
-      `INSERT INTO track_recent_views (user_id, workspace, issue_id, viewed_at) VALUES (?, ?, ?, ?)
+      `INSERT INTO track_recent_views (user_id, workspace, issue_id, viewed_at) VALUES ${seen.map(() => '(?, ?, ?, ?)').join(', ')}
        ON CONFLICT (user_id, workspace, issue_id) DO UPDATE SET viewed_at = excluded.viewed_at`,
     )
-    .run(userId, ws(teamId, ownerId), id, new Date().toISOString());
-  await db
-    .prepare(
-      `DELETE FROM track_recent_views WHERE user_id = ? AND workspace = ? AND issue_id NOT IN (
-         SELECT issue_id FROM track_recent_views WHERE user_id = ? AND workspace = ? ORDER BY viewed_at DESC, rowid DESC LIMIT ?)`,
-    )
-    .run(userId, ws(teamId, ownerId), userId, ws(teamId, ownerId), RECENT_ISSUES_MAX);
-  return true;
+    .run(...seen.flatMap((id, i) => [userId, workspace, id, new Date(now - i).toISOString()]));
+  if (new Set([...stored, ...seen]).size > RECENT_ISSUES_MAX) {
+    await db
+      .prepare(
+        `DELETE FROM track_recent_views WHERE user_id = ? AND workspace = ? AND issue_id NOT IN (
+           SELECT issue_id FROM track_recent_views WHERE user_id = ? AND workspace = ? ORDER BY viewed_at DESC, rowid DESC LIMIT ?)`,
+      )
+      .run(userId, workspace, userId, workspace, RECENT_ISSUES_MAX);
+  }
+  return seen.length;
 }
 
 /** Borra la lista de la persona en este workspace (Track › Search › Borrar). */

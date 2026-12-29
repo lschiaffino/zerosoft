@@ -40,7 +40,7 @@ export default function TrackRecentIssues({ userId }: { userId: string }) {
           data-testid="track-search-recent-clear"
           onClick={() => {
             setRows([]);
-            void clearRecent();
+            void clearRecent(userId);
           }}
         >
           {t('search.recentClear')}

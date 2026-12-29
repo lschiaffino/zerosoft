@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
-import { clearRecentViews, listRecentIssues, mergeRecentIds, recentIds, recordRecentView, storedRecentIds } from '@/lib/track-recent';
+import { clearRecentViews, listRecentIssues, mergeRecentIds, recentIds, recordRecentViews, storedRecentIds } from '@/lib/track-recent';
 import { unauthorized } from '@/lib/track-http';
 
 export const runtime = 'nodejs';
@@ -18,13 +18,13 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ rows: await listRecentIssues(teamId, user.id, ids) });
 }
 
-/** Anota un issue como visto ahora, al abrirlo. Body: { id }. */
+/** Anota una tanda de issues vistos, el más reciente primero. Body: { ids: string[] } (o { id } para uno). */
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
-  const body = (await req.json().catch(() => null)) as { id?: unknown } | null;
-  const id = typeof body?.id === 'string' ? body.id : '';
-  if (!(await recordRecentView(user.team?.id ?? null, user.id, realUserId(user), id))) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  const body = (await req.json().catch(() => null)) as { id?: unknown; ids?: unknown } | null;
+  const ids = Array.isArray(body?.ids) ? body.ids : [body?.id];
+  if (!(await recordRecentViews(user.team?.id ?? null, user.id, realUserId(user), ids))) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
 

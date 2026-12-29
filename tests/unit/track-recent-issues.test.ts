@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db';
 import { addMember, createTeam } from '@/lib/teams';
 import { createIssue, createProject } from '@/lib/track-data';
 import { mergeRecentIds, recentIds, RECENT_ISSUES_MAX } from '@/lib/track-recent';
-import { parseLocalRecent } from '@/components/track/recentIssues';
+import { mergeLocal, parseLocalRecent, pushRecent } from '@/components/track/recentIssues';
 import { makeUser } from './helpers';
 
 /**
@@ -26,6 +26,8 @@ const get = async (ids: string[]) => {
 };
 const post = async (id: unknown) =>
   (await route.POST(new NextRequest('http://x/api/track/issues/recent', { method: 'POST', body: JSON.stringify({ id }) }) as never)).status;
+const postMany = async (ids: unknown[]) =>
+  (await route.POST(new NextRequest('http://x/api/track/issues/recent', { method: 'POST', body: JSON.stringify({ ids }) }) as never)).status;
 const del = async () => (await route.DELETE()).status;
 const uid = () => crypto.randomUUID().slice(0, 6);
 
@@ -53,6 +55,13 @@ describe('Track: vistos hace poco', () => {
     expect(parseLocalRecent('{"a":1}')).toEqual([]);
     expect(parseLocalRecent(JSON.stringify(['a', 3, '', 'x'.repeat(65), 'b']))).toEqual(['a', 'b']);
     expect(parseLocalRecent(JSON.stringify(Array.from({ length: 30 }, (_, i) => `i${i}`)))).toHaveLength(12);
+  });
+
+  it('la cola del navegador: lo último al frente, sin repetir y con tope', () => {
+    expect(pushRecent(['a', 'b'], 'b')).toEqual(['b', 'a']);
+    expect(pushRecent(['a'], '')).toEqual(['a']);
+    expect(pushRecent(Array.from({ length: 12 }, (_, i) => `x${i}`), 'y')).toHaveLength(12);
+    expect(mergeLocal(['c', 'a'], ['a', 'b'])).toEqual(['c', 'a', 'b']);
   });
 
   it('recentIds limpia vacíos y repetidos y corta en el tope', () => {
@@ -164,5 +173,25 @@ describe('Track: vistos hace poco', () => {
     expect(await del()).toBe(200);
     session.user = { ...s.owner, team: s.team, role: 'member', actingUser: s.member };
     expect((await get([])).rows.map((r) => r.title)).toEqual(['First']);
+  });
+
+  it('una tanda se anota de una vez, en orden; y si el orden ya es ese no escribe', async () => {
+    const s = await setup();
+    session.user = { ...s.owner, team: s.team, role: 'owner' };
+    expect(await postMany([s.a.id, s.b.id, 42, 'no-such-id'])).toBe(200);
+    expect((await get([])).rows.map((r) => r.title)).toEqual(['First', 'Second']);
+    const at = async () =>
+      ((await getDb().prepare('SELECT issue_id, viewed_at FROM track_recent_views WHERE user_id = ? ORDER BY issue_id').all(s.owner.id)) as Array<{ viewed_at: string }>).map((r) => r.viewed_at);
+    const before = await at();
+    await new Promise((r) => setTimeout(r, 5));
+    // Recargar el mismo issue (o reenviar la misma tanda): ninguna fila escrita.
+    expect(await postMany([s.a.id])).toBe(200);
+    expect(await postMany([s.a.id, s.b.id])).toBe(200);
+    expect(await at()).toEqual(before);
+    // Cambia el orden: ahora sí.
+    expect(await postMany([s.b.id])).toBe(200);
+    expect(await at()).not.toEqual(before);
+    expect((await get([])).rows.map((r) => r.title)).toEqual(['Second', 'First']);
+    expect(await postMany([])).toBe(404);
   });
 });
