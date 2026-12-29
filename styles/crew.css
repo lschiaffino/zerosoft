@@ -4,6 +4,9 @@
 .cw-mono { font-family: var(--font-data); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .cw-block { display: block; }
 .cw-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Tarea anterior / siguiente de la lista, antes de las acciones: ‹ 3 de 12 ›. */
+.cw-task-nav { display: inline-flex; align-items: center; gap: 2px; }
+.cw-task-nav-pos { padding: 0 4px; color: var(--muted); font-family: var(--font-data); font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Estado: un cuadrado de color y el texto. */
 .cw-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; white-space: nowrap; }
