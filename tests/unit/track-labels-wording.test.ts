@@ -23,10 +23,18 @@ describe('Track: etiquetas, no labels, en es y pt', () => {
         const english = strings(json).filter(([, v]) => /(^|[^-\w])labels?\b/i.test(v.replace(/\{[^}]*\}/g, '')));
         expect(english).toEqual([]);
       });
+      // Lo mismo con "ciclo": la lista del workspace decía "Ciclos" y la del team, "Cycles". La medida "cycle time"
+      // queda en inglés, como "lead time" al lado.
+      it(`${locale}/${file}.json: ciclo, no cycle`, () => {
+        const json = JSON.parse(readFileSync(path.join(process.cwd(), 'messages', locale, `${file}.json`), 'utf8'));
+        const english = strings(json).filter(([, v]) => /\bcycles?\b(?! time)/i.test(v.replace(/\{[^}]*\}/g, '')));
+        expect(english).toEqual([]);
+      });
     }
-    it(`${locale}/common.json: el grupo de Track en el sidebar`, () => {
+    it(`${locale}/common.json: los grupos de Track en el sidebar`, () => {
       const json = JSON.parse(readFileSync(path.join(process.cwd(), 'messages', locale, 'common.json'), 'utf8'));
       expect(json.sidebar.groupTrackLabels).toBe('Etiquetas');
+      expect(json.sidebar.groupTrackCycles).toBe('Ciclos');
     });
   }
 });
