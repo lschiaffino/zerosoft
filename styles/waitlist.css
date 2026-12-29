@@ -56,6 +56,8 @@
 /* /app/browser (staff): la nota de la primera apertura trae un comando que tiene que poder partirse a 390 px. */
 .browser-note { max-width: 60ch; }
 .browser-note code { font-family: var(--mono); font-size: 0.75rem; overflow-wrap: anywhere; }
+/* Dentro del marco de la app los botones miden 36 px; los de descarga quedan en 40 px para el dedo. */
+.wait-page .wait-actions .btn { --btn-h: 40px; }
 .wait-others { display: flex; flex-direction: column; gap: 8px; }
 
 @media (max-width: 560px) {
