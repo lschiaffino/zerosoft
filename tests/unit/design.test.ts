@@ -694,7 +694,7 @@ describe('docColors', () => {
     const doc = blankDoc(400, 400);
     doc.pages.push({ id: 'p2', background: { color: '#FFF', image: null }, elements: [] });
     const shape = { ...makeShape(size, 'rect', '#ff5b3a'), stroke: '#123456', strokeWidth: 0 } as DesignElement;
-    const hollow = { ...makeShape(size, 'circle', 'transparent'), stroke: '#222222', strokeWidth: 2 } as DesignElement;
+    const hollow = { ...makeShape(size, 'ellipse', 'transparent'), stroke: '#222222', strokeWidth: 2 } as DesignElement;
     const text = makeText(size, 'body', { text: 'Hi', color: '#FF5B3A' });
     const line = makeLine(size, 'solid');
     doc.pages[0].elements = [shape, hollow, text];
