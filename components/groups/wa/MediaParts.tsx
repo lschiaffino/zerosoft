@@ -11,6 +11,7 @@ import { videoBox } from './video-poster';
 import { mediaBox, mediaBoxStyle, mediaFit, placeholderBox } from './media-box';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { nextVoiceInRun } from '@/lib/wa-voice-chain';
+import { onePlayerProps, useOnePlayer } from '@/lib/one-player';
 
 const SPEEDS = [1, 1.5, 2];
 const POS_KEY = 'wa-voice-pos:';
@@ -166,6 +167,7 @@ export function VoicePlayer({
   const wantPlay = useRef(false);
   const recoveredRef = useRef(onRecovered);
   recoveredRef.current = onRecovered;
+  useOnePlayer();
   useEffect(() => {
     setUrl(src);
     setMissing(!src);
@@ -270,6 +272,7 @@ export function VoicePlayer({
       <audio
         ref={ref}
         className="wa-audio-el"
+        {...onePlayerProps}
         src={url || undefined}
         preload={voice ? 'none' : 'metadata'}
         onPlay={() => setPlaying(true)}
@@ -778,7 +781,8 @@ export function VideoView({ url, seconds, thumbnail, width, height, onOpen }: { 
   // Medidas leídas del archivo cuando el mensaje no las trae.
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const style = boxStyle(videoBox(width, height, natural));
-  if (!onOpen) return <video className="wa-video" src={url} controls preload="metadata" playsInline />;
+  useOnePlayer();
+  if (!onOpen) return <video className="wa-video" {...onePlayerProps} src={url} controls preload="metadata" playsInline />;
   return (
     <button type="button" className="wa-video-thumb" style={style} onClick={onOpen} aria-label={t('wa.playVideo')}>
       <VideoPoster url={url} thumbnail={thumbnail} onSize={(w, h) => setNatural((n) => (n && n.w === w && n.h === h ? n : { w, h }))} />
