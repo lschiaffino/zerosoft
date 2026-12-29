@@ -13,6 +13,7 @@ import type { ConnectState, ProviderKind } from '@/lib/groups-provider';
 import type { LineElsewhere } from '@/lib/groups-line-twins';
 import { Modal, api, useErrorText, useToast } from './ui';
 import PairByPhone from './wa/PairByPhone';
+import WaBlockedDialog from './wa/WaBlockedDialog';
 import MenuSelect from '@/components/ui/MenuSelect';
 import { LINE_COLORS } from '@/lib/line-colors';
 import LineDot from './LineDot';
@@ -141,6 +142,8 @@ export default function NumbersSettings({
   const [accessFor, setAccessFor] = useState<NumberDto | null>(null);
   const [ownerFilter, setOwnerFilter] = useState('');
   const owners = people.filter((p) => numbers.some((n) => n.ownerId === p.id));
+  const [blockedFor, setBlockedFor] = useState<NumberDto | null>(null);
+  const tb = useTranslations('inboxWa.blockedList');
 
   const syncStatus = useCallback((id: string, status: ConnectState['status']) => {
     setNumbers((list) => (list.some((x) => x.id === id && x.status !== status) ? list.map((x) => (x.id === id ? { ...x, status } : x)) : list));
@@ -703,6 +706,12 @@ export default function NumbersSettings({
                                       {t('numbers.sync')}
                                     </button>
                                   )}
+                                  {/* Contactos bloqueados de la línea, como Ajustes › Privacidad de WhatsApp (la Cloud API no bloquea). */}
+                                  {n.status === 'connected' && n.provider !== 'cloud' && n.provider !== 'sample' && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBlockedFor(n)} data-testid="line-blocked-btn">
+                                      {tb('open')}
+                                    </button>
+                                  )}
                                   {n.fullControl && (n.provider === 'managed' || n.provider === 'evolution') && n.status === 'connected' && (
                                     <span className="gr-reimport" title={t('wa.reimportHelp')}>
                                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => void reimport(n)}>
@@ -832,6 +841,7 @@ export default function NumbersSettings({
           router.refresh();
         }}
       />
+      <WaBlockedDialog open={!!blockedFor} api={`/api/groups/blocked?number=${encodeURIComponent(blockedFor?.id ?? '')}`} onClose={() => setBlockedFor(null)} />
       <ConfirmDialog
         open={!!removing}
         title={removing?.provider === 'sample' ? t('sample.clearTitle') : t('numbers.deleteTitle')}

@@ -1,8 +1,11 @@
 # Evolution API con parches de zerosoft
 
-Las líneas de WhatsApp de Lines e Inbox corren sobre [Evolution API](https://github.com/EvolutionAPI/evolution-api)
+Las líneas de WhatsApp de Lines e Inbox corren sobre [Evolution API](https://github.com/evolution-foundation/evolution-api)
 (Railway, proyecto `zerosoft-groups-whatsapp`, servicio `evolution`). Esta carpeta arma una imagen de Evolution con
 los parches de `patches/` aplicados sobre su código fuente, para lo que la versión oficial todavía no resuelve.
+
+Desde el 29/12 la base es la estable **2.4.0** (Baileys 7.2.0). Antes de pasar a producción, leer
+[Pasar a 2.4.0](#pasar-a-240-paso-del-dueño): pide activar una licencia y tiene migraciones de base.
 
 | Archivo | Qué es |
 |---|---|
@@ -11,14 +14,15 @@ los parches de `patches/` aplicados sobre su código fuente, para lo que la vers
 | `patches/*.patch` | Diffs contra el código fuente, en orden. |
 
 La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_LEVEL>` (y `:latest`), desde
-`.github/workflows/evolution-image.yml`.
+`.github/workflows/evolution-image.yml`. Antes de armarla, el workflow corre los tests unitarios y de contrato de
+Evolution (`tsc --noEmit` y `vitest`, sin base) sobre el código con los parches; si fallan, no se publica nada.
 
 ## Parches
 
-- `0001-chats-update-forward-state.patch`: el webhook `CHATS_UPDATE` solo mandaba el id del chat
-  (`{ remoteJid, instanceId }`), así que archivar, fijar o leer un chat desde el teléfono nunca llegaba a zerosoft.
-  Ahora manda también `archived`, `pinned` y `unreadCount` cuando WhatsApp los informa. Propuesto a Evolution; se
-  saca cuando una versión oficial lo traiga.
+- `0001-chats-update-forward-state.patch` (retirado el 29/12): el webhook `CHATS_UPDATE` solo mandaba el id del chat;
+  el parche sumaba `archived`, `pinned` y `unreadCount`. Lo propusimos a Evolution
+  ([#2791](https://github.com/evolution-foundation/evolution-api/pull/2791)) y está en 2.4.0 (un chat desfijado
+  llega ahora con `pinned: 0`).
 - `0002-recover-dropped-messages.patch`: los mensajes que llegan y no se pueden descifrar (`No session record`,
   `Invalid PreKey ID`, `Message absent from node`, etc.) Evolution los tiraba con un "Message ignored" en el log, y
   nunca llegaban ni a su base ni a zerosoft (pasó con mensajes mandados desde el teléfono). Ahora:
@@ -46,23 +50,23 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
 
 - `0004-group-metadata-pace-app-state-guard.patch`:
   - **Metadata de grupos sin 429.** Al conectar, Baileys trae todos los grupos de una y Evolution los volvía a pedir
-    uno por uno (`groupMetadata`), con decenas de `rate-overlimit` por línea en cada reinicio. Ahora la metadata que
-    ya vino se guarda en la caché; cada grupo tiene un solo pedido en vuelo; un cambio de participantes hace un pedido
-    (antes dos); `/group/participants` responde desde la caché (1 h, renovada con cada evento del grupo); y después de
-    un `rate-overlimit` no se le pide metadata a WhatsApp por un minuto.
+    uno por uno (`groupMetadata`), con decenas de `rate-overlimit` por línea en cada reinicio. Guardar en la caché la
+    metadata que ya vino lo hace Evolution desde 2.4.0 (lo propusimos en
+    [#2797](https://github.com/evolution-foundation/evolution-api/pull/2797)); el parche deja lo nuestro: cada grupo
+    tiene un solo pedido en vuelo; un cambio de participantes hace un pedido (antes dos), y si la línea salió del
+    grupo lo saca de la caché sin pedir nada (lo de 2.4.0); `/group/participants` responde desde la caché (1 h,
+    renovada con cada evento del grupo); y después de un `rate-overlimit` no se le pide metadata a WhatsApp por un
+    minuto.
   - **Archivar no miente.** `/chat/archiveChat` y `/chat/markChatUnread` responden `409` con
     `app_state_unavailable: missing_key | sync_failed | not_connected` (en `response.message`) cuando la línea no
     tiene su clave de app-state o no puede sincronizar `regular_low`. Antes Baileys armaba el cambio sobre un estado
     vacío, WhatsApp no lo aplicaba y Evolution respondía "archivado". zerosoft lo muestra como "volvé a vincular la
     línea". Una cuenta cuyo `regular_low` nunca tuvo cambios también da `sync_failed` (caso raro).
 
-- `0005-baileys-skip-patch-mac.patch` (sobre el `Dockerfile`, porque Baileys vive en `node_modules`): Baileys
-  7.0.0-rc.9 valida siempre el MAC de cada patch de app-state y, si uno no da (`Invalid patch mac`), borra el estado
-  de `regular_low` y no lo vuelve a leer; el archivado del teléfono deja de llegar. El 15/11 pasó en la línea del
-  dueño 7 minutos después de vincularla de cero, con un patch escrito por el teléfono (no por zerosoft). Baileys
-  7.0.0-rc14 usa `appStateMacVerification.patch` (false por defecto, como WhatsApp Web) y saltea lo que no puede
-  leer; el parche hace lo mismo con un `sed` después de `npm ci`, y el build falla si la línea cambió. Se saca al
-  pasar a una versión de Evolution con Baileys rc14 o posterior.
+- `0005-baileys-skip-patch-mac.patch` (retirado el 29/12): Baileys 7.0.0-rc.9 validaba siempre el MAC de cada patch
+  de app-state y, si uno no daba (`Invalid patch mac`), borraba el estado de `regular_low`. Baileys 7.2.0 (el de
+  Evolution 2.4.0) usa `appStateMacVerification` (false por defecto, como WhatsApp Web), lee el app-state en
+  `baileys-core` y, si una página falla, deja el estado como estaba en vez de borrarlo.
 
 - `0006-fetch-history-given-anchor.patch`: `POST /chat/fetchHistory/{instance}` acepta `anchor: { id, fromMe?, timestamp,
   participant? }` (segundos): el mensaje exacto desde el que se piden los anteriores, aunque Evolution no lo tenga
@@ -74,13 +78,16 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
 - `0007-archive-last-message-filter.patch`: `/chat/archiveChat` y `/chat/markChatUnread` sin `lastMessage` buscan el
   último mensaje del chat con `{ key: { remoteJid } }`, un filtro que Prisma no acepta sobre la columna JSON `key`:
   respondían 500 siempre (en producción, cada archivado de zerosoft era un 500 y después un 201 con la referencia
-  nuestra). Ahora filtra por path (`key.remoteJid`, y si no hay, `key.remoteJidAlt`), como el resto del servicio.
+  nuestra). Evolution 2.4.0 ya filtra por path (`key.remoteJid`); el parche suma probar con `key.remoteJidAlt` (el
+  otro id del chat, teléfono ↔ lid) cuando no hay ninguno.
 
 - `0008-group-updates-reach-webhook.patch`: los cambios de un grupo hechos en el teléfono (o por otra persona)
   llegan al webhook:
   - **Asunto y descripción.** Baileys los emite como `groups.update` (con `author`), pero el filtro del webhook de
     la instancia comparaba el evento `GROUPS_UPDATE` contra la opción `GROUP_UPDATE` (la única que acepta la
     validación) y nunca coincidía. Ahora `GROUP_UPDATE` en los eventos de la instancia recibe `groups.update`.
+    Evolution 2.4.0 guarda `GROUP_UPDATE` como `GROUPS_UPDATE` al registrar un webhook nuevo, pero no cambia los ya
+    guardados (los de todas nuestras líneas): por eso sigue.
   - **Solo cambios.** Al conectar, Baileys emite la metadata completa de todos los grupos por `groups.update`:
     eso ya no sale por el webhook (eran megas por línea); se sigue guardando en la caché como en 0004.
   - **Foto del grupo.** Llegaba solo como mensaje de sistema sin contenido (GROUP_CHANGE_ICON), que Evolution
@@ -88,16 +95,10 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
 
   zerosoft lo lee en `parseEvolutionWebhook` (`groups.update` → `{ type: 'group' }`, lib/wa-group-events.ts).
 
-- `0009-sticker-animated.patch`: los stickers animados llegaban quietos.
-  - `/message/sendSticker` pasa el archivo por sharp y decidía si era animado mirando si el texto del pedido decía
-    `.webp` o `.gif`: en base64 nunca lo dice, así que convertía sin `animated` y salía solo el primer cuadro. Ahora,
-    sin nombre que mirar, se fija en el archivo (GIF, o WebP con el chunk `ANIM`).
-  - El `StickerMessage` salía sin `isAnimated` (Evolution no se lo pasaba a Baileys), y WhatsApp lo dibuja quieto.
-    Ahora va `isAnimated: true` cuando el WebP que sale es animado.
-
-  zerosoft además manda los WebP ya listos de la colección en base64 con `notConvertSticker: true` (lo acepta la
-  versión oficial; `evolutionStickerBody` en lib/groups-media.ts), así salen tal cual. Sin este parche ese camino ya
-  conserva la animación del archivo, pero el mensaje no lleva `isAnimated`.
+- `0009-sticker-animated.patch` (retirado el 29/12): los stickers animados en base64 salían quietos (sharp sin
+  `animated` y el `StickerMessage` sin `isAnimated`). Lo propusimos a Evolution
+  ([#2798](https://github.com/evolution-foundation/evolution-api/pull/2798)) y está en 2.4.0. zerosoft sigue mandando
+  los WebP de la colección con `notConvertSticker: true` (`evolutionStickerBody` en lib/groups-media.ts).
 
 - **La causa de fondo del archivado roto (18/11), arreglada en 0010.** Evolution guarda cada clave de app-state en
   disco con `JSON.stringify`, que usa el `toJSON` del mensaje protobuf y deja los bytes de la clave como texto
@@ -116,32 +117,30 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
     vez cada 10 minutos;
   - si el teléfono no las manda, sigue el `409` (`missing_key`, `sync_failed`, o `sync_failed_missing_keys` cuando
     lo que impide leer la colección son claves que faltan) y hay que volver a vincular;
-  - cuando Baileys no puede leer una colección de app-state, el motivo sale en el log como error (antes iba en
-    nivel info, que no se guarda, y la línea dejaba de archivar sin rastro);
-  - un `REMOVE` sobre una entrada que el estado local no tiene ya no tira la colección entera (`tried remove, but
-    no previous op`: dos intentos y Baileys abandonaba `regular_low`, también en líneas recién vinculadas). Se
-    saltea ese cambio, como WhatsApp Web y Baileys 7.0.0-rc14 (`sed` sobre `chat-utils.js`; el build falla si la
-    línea cambió);
-  - un registro que no se puede descifrar (`bad decrypt`) ya no tira la colección entera. El 18/11 la línea del
-    dueño, recién vinculada, no pudo leer nunca `regular_low` por un registro así en su snapshot, y no archivaba en
-    ninguna dirección. Ese registro se saltea, pero su MAC igual entra en el hash de la colección (el hash se arma
-    con los MAC, no con el contenido), así el estado local sigue igual al del teléfono. Baileys 7.0.0-rc14 también
-    lo saltea, pero sin sumar el MAC;
+  - cuando Baileys no puede leer una página de una colección de app-state, el motivo sale en el log como error
+    (Baileys 7.2.0 lo anota como warn, que con `LOG_BAILEYS=error` no se guarda; `sed` sobre `chats.js`, el build
+    falla si la línea cambió);
   - `POST /chat/appState/{instance}` (sin cuerpo, mismo `apikey`) responde el diagnóstico sin tocar nada ni mostrar
     claves: `{ connection, hasKeyId, hasKey, missingKeys, keysAsked, versions: { regular_low, ... } }`.
+
+  Retirado el 29/12, con Baileys 7.2.0 (lee el app-state en `baileys-core`, compilado, donde ya no se puede hacer
+  `sed`): saltear un `REMOVE` sin entrada previa (`tried remove, but no previous op`) y saltear un registro que no
+  se puede descifrar o decodificar. Baileys 7.2.0 hace las dos cosas solo, y si igual falla una página deja el
+  estado como estaba (antes lo borraba). Con eso también se fueron los contadores `records` y `lastServerAnswer` de
+  `/chat/appState` (ahora vienen vacíos).
 
 - `0011-group-receipts-reach-webhook.patch` (retirado el 19/11): mandaba al webhook los tildes de "entregado" y
   "leído" de los mensajes propios en grupos. Salió en `zs18` el 18/11 y a la hora y media la línea de Inbox empezó a
   mandar tandas de 150 a 200 avisos juntos que saturaron la base de zerosoft; se volvió a `zs17`. No quedó probado
   que fuera la causa, pero era el único cambio. Para reponerlo hace falta un tope de avisos por minuto. El parche
   está en el historial de git.
-- `0012-skip-mutations-without-key.patch`: un cambio de app-state cifrado con una clave que la línea no tiene ya no
-  tira la colección. El 19/11 la línea de Inbox recibió un cambio de `regular_low` firmado con una clave del
-  teléfono que nunca le llegó (y el teléfono no respondió al pedido de 0010): Baileys cortaba con "failed to find
-  key", la colección quedaba sin versión y la línea no archivaba en ninguna dirección. Ahora ese cambio se saltea y
-  su MAC igual entra en el hash, así los demás cambios se leen y se mandan. Lo que decía el cambio salteado no se
-  llega a saber (si era un archivado hecho en el teléfono, ese no aparece). Cuenta por clave en
-  `globalThis.__zsAppStateNoKey`.
+- `0012-skip-mutations-without-key.patch` (retirado el 29/12): un cambio de app-state cifrado con una clave que la
+  línea no tiene tiraba la colección (el 19/11 en la línea de Inbox: "failed to find key", `regular_low` sin versión
+  y sin archivado en ninguna dirección); el parche lo salteaba. Baileys 7.2.0 lo resuelve distinto y en
+  `baileys-core`, donde no se puede hacer `sed`: la colección queda "bloqueada" con el estado que tenía (no se
+  borra), se vuelve a leer sola cuando llega la clave, y 0010 se la pide al teléfono. **A mirar:** si el teléfono
+  nunca manda esa clave, la línea no recibe los archivados hechos en el teléfono después de ese cambio (antes del
+  parche pasaba lo mismo, y además se perdía todo); volver a vincularla lo arregla.
 - `0013-forward-flag.patch`: los reenvíos de zerosoft salen marcados como reenvíos. WhatsApp muestra "Reenviado" con
   `contextInfo.isForwarded` y "Reenviado muchas veces" con `contextInfo.forwardingScore` >= 5; Evolution no dejaba
   pasar ninguno de los dos y el reenvío llegaba como un mensaje nuevo.
@@ -174,8 +173,12 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
     `{ id, receipts: [{ userJid, phone?, deliveredAt, readAt, playedAt }] }` (segundos Unix; `phone` es el
     teléfono de un lid si Baileys lo sabe). zerosoft lo pide solo cuando alguien abre la Info del mensaje
     (lib/wa-receipts-store.ts: como mucho un pedido cada 15 s por mensaje, y nada por 10 min en una línea que da 404);
-  - en el `Dockerfile`, un `sed` hace que Baileys guarde "escuchado" (audio) como `playedTimestamp` en vez de
-    `readTimestamp` (el build falla si la línea cambió).
+  - en el `Dockerfile`, un `sed` hace que Baileys guarde "escuchado" (audio) en un grupo como `playedTimestamp` en
+    vez de `readTimestamp` (el build falla si la línea cambió; Baileys 7.2.0 ya lo separa en los chats de a dos);
+  - Evolution 2.4.0 manda cada confirmación de un grupo al webhook como un `MESSAGES_UPDATE` por persona y por mensaje
+    ([#2763](https://github.com/evolution-foundation/evolution-api/pull/2763)): lo mismo que hacía 0011 y saturó la
+    base de zerosoft el 18/11, y zerosoft lo tomaría como el estado del mensaje entero. El parche lo apaga salvo
+    `ZS_GROUP_RECEIPT_WEBHOOKS=true` (y ajusta el test de contrato de Evolution que lo prueba).
 
   **Apagado por defecto:** solo con `ZS_MESSAGE_RECEIPTS=true` en el servicio y con Postgres. Apagado, no se guarda
   nada y el endpoint responde 404, como un Evolution sin el parche: zerosoft muestra lo que tiene (las horas de los
@@ -228,13 +231,16 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   bien (`sendPollVote` en lib/groups-provider-bridge.ts). Un Evolution sin este parche responde 404 y la app vuelve a
   mostrar la nota de votar desde el teléfono.
 
-- `0018-gif-playback.patch`: los GIF de la pestaña GIFs llegan como GIF. WhatsApp manda un GIF como un video MP4 con
-  `videoMessage.gifPlayback` (mudo, en loop y con la marca GIF); Evolution 2.3.7 lo fijaba siempre en `false`, así que
-  llegaba como un video común. Ahora `/message/sendMedia` con `mediatype: 'video'` acepta `gifPlayback: true` (también
-  como texto `'true'` en multipart) y lo pasa al mensaje; sin el campo sigue en `false` como antes. La rama `develop`
-  de Evolution ya lo lee del pedido: el parche se saca al pasar a una versión que lo traiga. zerosoft lo manda desde
-  hace tiempo al mandar un GIF o reenviar uno (`sendMedia` en lib/groups-provider-bridge.ts, Lines e Inbox); un
-  Evolution sin este parche lo ignora.
+  Evolution 2.4.0 trae su propio `/message/sendPollVote` con otra forma (`{ key, options, jidMode? }`,
+  [#2777](https://github.com/evolution-foundation/evolution-api/pull/2777)). Desde 2.4.0 el parche no suma otra
+  ruta: la misma acepta las dos formas (con `pollMessageId` va por la nuestra, si no por la de Evolution). Y el voto
+  sale con `<meta polltype="vote" content_type="add_on"/>`, como el de Evolution: según ellos, sin `content_type` el
+  servidor confirma pero no entrega el voto. Pasar zerosoft a la forma de Evolution queda para otro PR.
+
+- `0018-gif-playback.patch` (retirado el 29/12): `/message/sendMedia` con `mediatype: 'video'` y `gifPlayback: true`
+  (también `'true'` en multipart) manda el video como GIF. Está en Evolution 2.4.0
+  ([#2540](https://github.com/evolution-foundation/evolution-api/pull/2540)), con la misma forma; zerosoft lo sigue
+  mandando igual (`sendMedia` en lib/groups-provider-bridge.ts).
 
 - `0019-event-response.patch`: quién va a un evento (Voy, Quizás, No voy). Cada respuesta llega como
   `encEventResponseMessage`, cifrada con el `messageSecret` del evento (como un voto de encuesta, con
@@ -270,6 +276,11 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   lib/groups-provider-bridge.ts, Lines e Inbox). Un Evolution sin este parche responde 404 y la app deja los botones
   deshabilitados con la nota de responder desde el teléfono.
 
+  Como en 0017, Evolution 2.4.0 trae su propio `/message/sendEventResponse` (`{ key, response: 'going' | 'maybe' |
+  'not_going' }`, [#2907](https://github.com/evolution-foundation/evolution-api/pull/2907)); la ruta acepta las dos
+  formas (con `eventMessageId` va por la nuestra). Desde 2.4.0 la stanza sale como la de Evolution y el teléfono
+  (`type="event"` y `<meta event_type="response"/>`) en vez de `type="text"`.
+
 - `0021-event-edit.patch`: un evento cambiado o cancelado después de mandarlo (nombre, descripción, cuándo, dónde,
   cancelado). WhatsApp manda un `secretEncryptedMessage { targetMessageKey, encPayload, encIv, secretEncType:
   EVENT_EDIT }` cifrado con el `messageSecret` del evento, que Baileys 7.0.0-rc.9 no lee: el cambio se veía solo en el
@@ -297,33 +308,21 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   endpoint responde bien (`editEvent` en lib/groups-provider-bridge.ts). Un Evolution sin el parche responde 404 y la
   app avisa que hay que cambiarlo desde el teléfono. Falta probarlo con un teléfono real.
 
-- `0023-ack-status-stanza.patch` (sobre el `Dockerfile`, porque Baileys vive en `node_modules`): confirma (ack) los
-  nodos `<status>` que Baileys 7.0.0-rc.9 no conoce. WhatsApp empezó a mandar los estados (historias) de los contactos
-  a algunas cuentas como un `<status>` suelto en vez de `<message from="status@broadcast">`. Sin confirmarlo, WhatsApp
-  retiene todo lo demás detrás (el socket sigue "abierto" y no llega nada), a los 50 minutos corta el stream
-  (`stream errored out` con `<ack class="status" type="media">`), al reconectar entrega de golpe lo retenido y vuelve
-  a mandar el mismo `<status>`. Pasó en la línea de Inbox del dueño desde el 7/12: webhooks en tandas cada 50
-  minutos, con el mismo id de estado pedido una y otra vez. Volver a vincular no lo arregla (el próximo estado de
-  un contacto lo repite). Es [Baileys #2858](https://github.com/WhiskeySockets/Baileys/issues/2858), arreglado en
-  Baileys 7.0.1 (#2958); Evolution 2.3.8 sigue con rc.9, así que actualizar Evolution no alcanza. Acá solo se
-  confirma el `<status>` (sin leerlo, guardarlo ni mandarlo al webhook), también los que llegan en la tanda offline
-  (por `processNode`, con `status` en el mapa de nodos offline, envuelto en `try/catch` para no trabar la cola).
-  Cuenta en `globalThis.__zsStatusAcks`. El build falla si cambian las líneas de referencia. Se saca al pasar a una
-  versión de Evolution con Baileys 7.0.1 o posterior. Del lado de la app, lib/wa-delivery-delay.ts detecta una línea
-  que recibe en tandas, la reinicia sola (`/instance/restart`, hasta 3 veces) y si no alcanza pide volver a
-  vincularla.
+- `0023-ack-status-stanza.patch` (retirado el 29/12): confirmaba (ack) los nodos `<status>` sueltos (los estados de
+  los contactos) que Baileys 7.0.0-rc.9 no conocía: sin el ack WhatsApp retenía todo detrás y cortaba el stream cada
+  50 minutos (webhooks en tandas en la línea de Inbox del dueño desde el 7/12, [Baileys
+  #2858](https://github.com/WhiskeySockets/Baileys/issues/2858)). Baileys 7.2.0 los confirma solo, en vivo y en la
+  tanda offline (`CB:status` y `status` en el procesador offline), y Evolution 2.3.8 ya sumaba su propio ack. Del
+  lado de la app, lib/wa-delivery-delay.ts sigue detectando una línea que recibe en tandas.
 
-- `0024-offline-queue-survives-bad-node.patch` (sobre el `Dockerfile`): la tanda offline (lo que WhatsApp guardó
-  mientras el socket estaba caído) se procesa en una cola de a un nodo, y en Baileys 7.0.0-rc.9 un nodo que tira error
-  la traba para siempre (`isProcessing` queda en `true`): nada de lo que viene detrás se confirma, WhatsApp retiene
-  todo, a los 50 minutos corta el stream (`stream errored out` con `<ack class="notification" type="encrypt">`), al
-  reconectar manda la misma tanda y se vuelve a trabar. Mismo síntoma que 0023, otra causa. El nodo que lo disparó el
-  16/12 (con `zs31`): un "cambió de número" en un grupo (notificación `modify`), que Baileys arma con los JID crudos en
-  `messageStubParameters` y después lee con `JSON.parse` (`Unexpected non-whitespace character after JSON at position
-  15`, en `process-message.js`). Reiniciar no lo arregla: la tanda vuelve igual. Acá un error en un nodo offline se
-  anota (`unexpected error in 'processing offline node <tipo>'`, cuenta en `globalThis.__zsOfflineNodeErrors`) y la
-  cola sigue, y los parámetros que no son JSON se leen como el JID que son (`{ id, phoneNumber }`). El build falla si
-  cambian las líneas de referencia. Se saca al pasar a una versión de Evolution con un Baileys que lo resuelva.
+- `0024-change-number-stub-params.patch` (sobre el `Dockerfile`, porque Baileys vive en `node_modules`; antes
+  `0024-offline-queue-survives-bad-node.patch`): un "cambió de número" en un grupo (notificación `modify`) llega con
+  los JID crudos en `messageStubParameters`, y Baileys los lee con `JSON.parse` (`Unexpected non-whitespace character
+  after JSON at position 15`, en `process-message.js`). En rc.9 ese error trababa para siempre la cola de la tanda
+  offline (pasó el 16/12 con `zs31`: tandas cada 50 minutos, `<ack class="notification" type="encrypt">`). Baileys
+  7.2.0 ya no traba la cola (cada nodo offline tiene su `catch`), así que esa parte se retiró; el `JSON.parse` sigue
+  igual en 7.2.0 y el parche se queda con eso: los parámetros que no son JSON se leen como el JID que son
+  (`{ id, phoneNumber }`). El build falla si cambian las líneas de referencia.
 
 - `0025-system-messages.patch`: los mensajes de sistema de WhatsApp llegan a zerosoft. Baileys los entrega sin
   `message`, con `messageStubType` y `messageStubParameters`, y Evolution los descartaba en vivo y en el historial:
@@ -377,6 +376,54 @@ nada. Lo explica `lib/wa-webhook-secret.ts`.
    `app/api/inbox/webhook/[id]/[secret]`. La de Lines se queda: la usa la Cloud API de Meta, que no deja mandar
    headers propios (y firma cada evento con `X-Hub-Signature-256`).
 
+## Pasar a 2.4.0 (paso del dueño)
+
+La imagen `2.4.0-zs1` se publica sola al mergear, pero Railway sigue con la anterior (al 29/12, la última publicada
+es `2.3.7-zs33`; confirmar cuál corre con `railway deployment list -s evolution --json`, `meta.image`). Antes de
+cambiarla:
+
+1. **Licencia.** Desde 2.4.0 Evolution pide activar una licencia (gratis) contra el servidor de Evolution
+   Foundation. Sin activar, todas las rutas de negocio responden `503 LICENSE_REQUIRED` (mandar, archivar, QR...):
+   las líneas quedarían mudas para zerosoft. Quedan abiertas `/license/*`, `/manager`, `/health` y `/server/ok`. Se
+   activa una sola vez y queda guardada en la base (tabla `RuntimeConfig`); después anda aunque ese servidor no
+   responda. Dos caminos:
+   - antes del deploy, registrar un e-mail en Evolution Foundation y ponerlo en `EVOLUTION_OPERATOR_EMAIL` del
+     servicio: al arrancar se activa solo;
+   - o, apenas termina el deploy, abrir `https://<host de evolution>/manager/login` y completar el registro (las
+     líneas no mandan nada hasta terminar).
+
+   Cada 30 minutos manda un latido con el id de la instalación, la versión, el tiempo encendido y cuántos mensajes
+   se mandaron y recibieron (solo cuentas, sin contenido ni números).
+2. **Migraciones.** Al arrancar corre `db:deploy`: crea `RuntimeConfig`, pasa `Chat.name`, `Contact.pushName` y
+   `Message.pushName` a `TEXT` y crea índices de la clave de `Message` con `CONCURRENTLY` (no traban escrituras pero
+   pueden tardar con una tabla `Message` grande). Si uno queda `INVALID`, ver las notas de 2.4.0-rc3 en el
+   CHANGELOG de Evolution.
+3. **Variables.** Las `*_GROUP_UPDATE` (por ejemplo `WEBHOOK_EVENTS_GROUP_UPDATE`) pasan a llamarse
+   `*_GROUPS_UPDATE`: el nombre viejo deja de leerse. Proxy o media por URL a una red interna se rechazan salvo
+   `OUTBOUND_ALLOW_PRIVATE_NETWORK=true` (zerosoft manda URLs públicas; mirar si alguna línea usa un proxy
+   interno). `fetchInstances` ya no devuelve tokens (zerosoft solo lee `ownerJid`). `ZS_MESSAGE_RECEIPTS` sigue
+   igual; `ZS_GROUP_RECEIPT_WEBHOOKS` no hace falta.
+4. **Cambiar la imagen** (la CLI `railway environment edit` responde "No changes" y no hace nada; va por la API):
+
+   ```sh
+   railway api 'mutation($s:String!,$e:String!,$i:String!){ serviceInstanceUpdate(serviceId:$s, environmentId:$e, input:{source:{image:$i}}) }' \
+     --raw-var s=4e324b38-1e4d-4e0d-8828-2d4ad8cfa2d5 --raw-var e=bcdcdd24-76d3-425f-af92-5892df0343b8 \
+     --raw-var i=ghcr.io/lschiaffino/zerosoft-evolution:2.4.0-zs1
+   railway api 'mutation($s:String!,$e:String!){ serviceInstanceDeployV2(serviceId:$s, environmentId:$e) }' \
+     --raw-var s=4e324b38-1e4d-4e0d-8828-2d4ad8cfa2d5 --raw-var e=bcdcdd24-76d3-425f-af92-5892df0343b8
+   railway deployment list -s evolution --json   # meta.image tiene que decir 2.4.0-zs1
+   ```
+
+5. **Después:** activar la licencia si no se activó sola; mirar que cada línea siga `open`, que lleguen mensajes y
+   que archivar desde zerosoft y desde el teléfono ande en las dos direcciones (`POST /chat/appState/{instancia}`
+   para el diagnóstico). Probar con un teléfono el voto de una encuesta y la respuesta a un evento (0017 y 0020
+   cambiaron la stanza).
+
+**Volver atrás:** los mismos dos comandos con la etiqueta anterior (`--raw-var i=ghcr.io/lschiaffino/zerosoft-evolution:2.3.7-zs33`,
+o la que mostraba `meta.image` antes). Lo que 2.4.0 cambió en la base es compatible con 2.3.7 (una tabla de más,
+columnas `TEXT` e índices) y las sesiones de WhatsApp están en los mismos archivos del volumen: no hace falta volver
+a vincular ni borrar ninguna instancia.
+
 ## Mantenimiento (automático)
 
 El workflow corre todos los lunes:
@@ -384,4 +431,6 @@ El workflow corre todos los lunes:
 - Si salió una versión nueva de Evolution y los parches aplican, abre un PR que sube `VERSION`. Al mergearlo se
   arma la imagen; en Railway se cambia la etiqueta de la imagen del servicio.
 - Si los parches ya no aplican (Evolution cambió ese código), abre un issue en vez de publicar algo roto.
-- Si la versión nueva ya trae el arreglo, abre un issue para volver a la imagen oficial.
+- Antes de armar la imagen corre los tests de Evolution con los parches (job `test`); si fallan, no publica.
+- Que una versión nueva ya traiga lo de un parche se ve a mano, con el diff y las notas de la versión (como al
+  pasar a 2.4.0: 0001, 0005, 0009, 0012, 0018 y 0023 se retiraron, y parte de 0004, 0007 y 0024).

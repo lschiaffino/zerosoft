@@ -2324,6 +2324,7 @@
       "noAssignee": "No assignee",
       "noCycle": "No cycle",
       "noMilestone": "No milestone",
+      "noLabels": "No labels",
       "points": "{count, plural, one {# point} other {# points}}",
       "relation": {
         "blocked": "Blocked",

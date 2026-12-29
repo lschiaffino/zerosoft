@@ -11,6 +11,7 @@ import { canFollowUp, canPushPr, cleanNotes, clip, isActive, LIMITS, titleFromPr
 import { api, StatusMark, useAgo, useErrorText, useUsd } from './ui';
 import { ModelField, useModelName } from './ModelField';
 import DiffView from './DiffView';
+import { viewedKey } from '@/lib/crew/diff-viewed';
 import PrFeedback from './PrFeedback';
 import PrDialog, { type PrSubmit } from './PrDialog';
 import TaskGroup from './TaskGroup';
@@ -534,7 +535,7 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
                   )}
                 </div>
               )}
-              <DiffView patch={diff.patch} truncated={diff.truncated} notes={notesOn ? notes : []} onNotes={notesOn ? changeNotes : undefined} />
+              <DiffView patch={diff.patch} truncated={diff.truncated} notes={notesOn ? notes : []} onNotes={notesOn ? changeNotes : undefined} viewedKey={viewedKey('task', initial.id)} />
             </>
           ) : (
             <EmptyState compact body={t('task.noChanges')} />

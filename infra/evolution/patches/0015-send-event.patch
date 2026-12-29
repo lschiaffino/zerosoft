@@ -1,17 +1,17 @@
 diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
-index 64aa1c8..0e49024 100644
+index 5aeb2449796b662983e80342ccbe36f515821164..150c0c85c34ec477d02f6b0ee403af81c8e0d0b8 100644
 --- a/src/api/controllers/sendMessage.controller.ts
 +++ b/src/api/controllers/sendMessage.controller.ts
-@@ -6,6 +6,7 @@ import {
+@@ -8,6 +8,7 @@ import {
    SendListDto,
    SendLocationDto,
    SendMediaDto,
 +  SendEventDto,
    SendPollDto,
-   SendPtvDto,
-   SendReactionDto,
-@@ -101,6 +102,14 @@ export class SendMessageController {
-     return await this.waMonitor.waInstances[instanceName].pollMessage(data);
+   SendPollVoteDto,
+   SendProductDto,
+@@ -130,6 +131,14 @@ export class SendMessageController {
+     return await this.waMonitor.waInstances[instanceName].productMessage(data);
    }
  
 +  // zerosoft: evento de WhatsApp (solo Baileys).
@@ -23,13 +23,13 @@ index 64aa1c8..0e49024 100644
 +  }
 +
    public async sendStatus({ instanceName }: InstanceDto, data: SendStatusDto, file?: any) {
+     if (!file && data?.type !== 'text') await assertPublicMediaUrl(data?.content);
      return await this.waMonitor.waInstances[instanceName].statusMessage(data, file);
-   }
 diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
-index f45b3de..66667df 100644
+index b015a9fd0340859eaed87fb64afb33201f20cbe7..9c233b48e4bd69bfab7209cf03adacbee128eca4 100644
 --- a/src/api/dto/sendMessage.dto.ts
 +++ b/src/api/dto/sendMessage.dto.ts
-@@ -80,6 +80,16 @@ export class SendPollDto extends Metadata {
+@@ -88,6 +88,16 @@ export class SendPollDto extends Metadata {
    messageSecret?: Uint8Array;
  }
  
@@ -47,18 +47,18 @@ index f45b3de..66667df 100644
  
  export class SendMediaDto extends Metadata {
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index 1dacd4f..78ea97a 100644
+index 1aa9f260a77a326147f6cfe1fed18c0d3da91df3..7698c6cfe40d378ab05c9d846fe9ed7b955c5650 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -45,6 +45,7 @@ import {
+@@ -51,6 +51,7 @@ import {
    SendListDto,
    SendLocationDto,
    SendMediaDto,
 +  SendEventDto,
    SendPollDto,
-   SendPtvDto,
-   SendReactionDto,
-@@ -2377,6 +2378,7 @@ export class BaileysStartupService extends ChannelStartupService {
+   SendPollVoteDto,
+   SendProductDto,
+@@ -2917,6 +2918,7 @@ export class BaileysStartupService extends ChannelStartupService {
      if (
        !message['audio'] &&
        !message['poll'] &&
@@ -66,16 +66,16 @@ index 1dacd4f..78ea97a 100644
        !message['sticker'] &&
        !message['conversation'] &&
        sender !== 'status@broadcast'
-@@ -2409,7 +2411,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -2956,7 +2958,7 @@ export class BaileysStartupService extends ChannelStartupService {
+         option as unknown as MiscMessageGenerationOptions,
        );
      }
- 
 -    if (!message['audio'] && !message['poll'] && !message['sticker'] && sender != 'status@broadcast') {
 +    if (!message['audio'] && !message['poll'] && !message['event'] && !message['sticker'] && sender != 'status@broadcast') {
        return await this.client.sendMessage(
          sender,
          {
-@@ -2875,6 +2877,34 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -3472,6 +3474,34 @@ export class BaileysStartupService extends ChannelStartupService {
      );
    }
  
@@ -111,26 +111,26 @@ index 1dacd4f..78ea97a 100644
      if (!status.type) {
        throw new BadRequestException('Type is required');
 diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
-index cd073db..71423e3 100644
+index de27aedb1f99fc1cec1d8c87d4c93000c16aa699..a52839e1e225928962ceb121e13c944ced7a0ea2 100644
 --- a/src/api/routes/sendMessage.router.ts
 +++ b/src/api/routes/sendMessage.router.ts
-@@ -6,6 +6,7 @@ import {
+@@ -8,6 +8,7 @@ import {
    SendListDto,
    SendLocationDto,
    SendMediaDto,
 +  SendEventDto,
    SendPollDto,
-   SendPtvDto,
-   SendReactionDto,
-@@ -22,6 +23,7 @@ import {
+   SendPollVoteDto,
+   SendProductDto,
+@@ -28,6 +29,7 @@ import {
    listMessageSchema,
    locationMessageSchema,
    mediaMessageSchema,
 +  eventMessageSchema,
    pollMessageSchema,
-   ptvMessageSchema,
-   reactionMessageSchema,
-@@ -162,6 +164,17 @@ export class MessageRouter extends RouterBroker {
+   pollVoteMessageSchema,
+   productMessageSchema,
+@@ -200,6 +202,17 @@ export class MessageRouter extends RouterBroker {
  
          return res.status(HttpStatus.CREATED).json(response);
        })
@@ -149,10 +149,10 @@ index cd073db..71423e3 100644
          const response = await this.dataValidate<SendListDto>({
            request: req,
 diff --git a/src/validate/message.schema.ts b/src/validate/message.schema.ts
-index d514c61..925e569 100644
+index ebce5e3122ca1975b270acf6c89d513cb4a12b57..6c5c21b72b3055f1bdf4a438d35d2af23d19aeea 100644
 --- a/src/validate/message.schema.ts
 +++ b/src/validate/message.schema.ts
-@@ -340,6 +340,42 @@ export const pollMessageSchema: JSONSchema7 = {
+@@ -390,6 +390,42 @@ export const pollMessageSchema: JSONSchema7 = {
    required: ['number', 'name', 'selectableCount', 'values'],
  };
  

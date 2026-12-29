@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { LIMITS, type DiffNote, type PrFeedback as Feedback, type WorkspaceDto } from '@/lib/crew/types';
 import DiffView from './DiffView';
+import { viewedKey } from '@/lib/crew/diff-viewed';
 import PrFeedback from './PrFeedback';
 import { api, useErrorText } from './ui';
 
@@ -94,7 +95,7 @@ export function ChangesTab({ ws, visible, sendToAgent }: { ws: WorkspaceDto; vis
       {diff && diff.patch && (
         <>
           <p className="ui-help">{notes.length ? tn('notes.pending', { n: notes.length }) : t('changes.notesHint')}</p>
-          <DiffView patch={diff.patch} truncated={diff.truncated} notes={notes} onNotes={changeNotes} />
+          <DiffView patch={diff.patch} truncated={diff.truncated} notes={notes} onNotes={changeNotes} viewedKey={viewedKey('ws', ws.id)} />
         </>
       )}
     </div>

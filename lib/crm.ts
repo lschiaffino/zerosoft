@@ -4,7 +4,7 @@
  * paginación con clamp, ids crypto.randomUUID(), timestamps UTC.
  */
 import { shiftReminder } from './crm-tasks-shared';
-import { recordStageEntry } from './crm-stage-history';
+import { recordStageEntry, undoStageEntry } from './crm-stage-history';
 import { closeDateAfterMove, closeDateAutoOf, closeDateClearOnReopenOf, closedOnCreate, stageKind, todayIn } from './crm-deal-close';
 import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds, workspaceEditRule } from './crm-refs';
 import { activityBodyText, plainToMarkdown, sanitizeNoteMarkdown, type NoteFormat } from './crm-note-format';
@@ -3112,6 +3112,8 @@ export async function moveDeal(
     pipelineRules?: boolean;
     /** Quien mueve escribió la fecha de cierre en este mismo movimiento: no se pisa con la de hoy. */
     keepCloseDate?: boolean;
+    /** "Deshacer" del board: vuelve a la etapa de recién y borra del historial el paso equivocado (undoStageEntry). */
+    undo?: boolean;
   } = {},
 ): Promise<MoveDealResult> {
   const db = getDb();
@@ -3209,7 +3211,10 @@ export async function moveDeal(
   }
   const oldStageId = deal.stage_id;
   // Historial completo de etapas (recorrido de deals, lib/crm-stage-history.ts).
-  if (oldStageId !== stageId) await recordStageEntry({ userId, dealId: id, pipelineId: deal.pipeline_id, stageId, at: ts }, db);
+  if (oldStageId !== stageId) {
+    const entry = { userId, dealId: id, pipelineId: deal.pipeline_id, stageId, at: ts };
+    await (opts.undo ? undoStageEntry(entry, db) : recordStageEntry(entry, db));
+  }
   if (oldStageName !== stage.name) {
     await db
       .prepare(

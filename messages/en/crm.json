@@ -583,6 +583,11 @@
     "addStageConfirm": "Add stage",
     "bulkSelected": "{count} selected",
     "bulkConfirmDelete": "Move {count} deals to the recycle bin?",
+    "undoMove": {
+      "action": "Undo",
+      "dismiss": "Dismiss",
+      "done": "{deal} is back in {stage}"
+    },
     "keyboard": {
       "hint": "Keyboard: arrows move between cards, Shift + left or right arrow changes the stage, Enter opens the preview, M opens the stage menu.",
       "cardLabel": "{deal}, in {stage}",
