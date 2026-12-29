@@ -22,6 +22,7 @@ import AutoRepliesPanel from '@/components/groups/AutoRepliesPanel';
 import ChatLinkPanel from '@/components/groups/ChatLinkPanel';
 import PairByPhone from '@/components/groups/wa/PairByPhone';
 import CatalogPanel from '@/components/groups/wa/CatalogPanel';
+import WaBlockedDialog from '@/components/groups/wa/WaBlockedDialog';
 import SavedMediaField, { SavedMediaTag, appendSavedMedia, type SavedMediaValue } from '@/components/ui/SavedMediaField';
 
 interface ConnectState {
@@ -173,6 +174,8 @@ function WhatsappCard({
 }) {
   const t = useTranslations('inbox.settings.whatsapp');
   const te = useTranslations('inbox.errors');
+  const tb = useTranslations('inboxWa.blockedList');
+  const [blockedOpen, setBlockedOpen] = useState(false);
   const [linking, setLinking] = useState<false | 'link' | 'resync' | 'add'>(false);
   const [err, setErr] = useState('');
   const [confirm, setConfirm] = useState<'' | 'unlink' | 'remove' | 'resync'>('');
@@ -231,6 +234,12 @@ function WhatsappCard({
               {t('resync')}
             </button>
           )}
+          {/* Contactos bloqueados del número, como Ajustes › Privacidad de WhatsApp. */}
+          {connected && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setBlockedOpen(true)} data-testid="inbox-wa-blocked">
+              {tb('open')}
+            </button>
+          )}
           {connected && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirm('unlink')} data-testid="inbox-wa-unlink">
               {t('unlink')}
@@ -272,6 +281,9 @@ function WhatsappCard({
         }}
         onLinked={onChange}
       />
+      {account && connected && (
+        <WaBlockedDialog open={blockedOpen} api={`/api/inbox/whatsapp/blocked?account=${encodeURIComponent(account.id)}`} onClose={() => setBlockedOpen(false)} />
+      )}
       <Modal open={!!confirm} title={confirm === 'remove' ? t('removeTitle') : confirm === 'resync' ? t('resyncTitle') : t('unlinkTitle')} onClose={() => setConfirm('')}>
         <div className="ui-modal-body">
           <p>{confirm === 'remove' ? t('removeBody') : confirm === 'resync' ? t('resyncBody') : t('unlinkBody')}</p>
