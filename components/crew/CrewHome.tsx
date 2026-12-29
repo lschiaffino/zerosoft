@@ -12,6 +12,7 @@ import { ModelField, useModelName } from './ModelField';
 import SetupChecklist from './SetupChecklist';
 import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
 import { pickRange, runEach, selectable } from '@/lib/crew/bulk';
+import { taskMatch, taskQuery } from '@/lib/crew/task-search';
 
 type View = 'all' | 'active' | 'finished' | 'archived';
 const POLL_MS = 4000;
@@ -89,20 +90,29 @@ export default function CrewHome({
     return () => window.clearInterval(id);
   }, [anyActive, refresh]);
 
+  // Filtro por repositorio (como los filtros por proyecto de Conductor o Cursor): aparece con tareas en 2 o más repos.
+  // '' = todos. Si el repo elegido se queda sin tareas, vuelve a todos.
+  const [repo, setRepo] = useState('');
+  const repoNames = useMemo(() => Array.from(new Set(tasks.map((x) => x.repo))).sort((a, b) => a.localeCompare(b)), [tasks]);
+  const repoFilter = repo && repoNames.includes(repo) ? repo : '';
+  const inRepo = useMemo(() => (repoFilter ? tasks.filter((x) => x.repo === repoFilter) : tasks), [tasks, repoFilter]);
+
   // Las archivadas salen de Todas, Trabajando y Terminadas y quedan solo en Archivadas (la pestaña aparece si hay).
+  // Los números siguen al repositorio elegido.
   const counts = useMemo(() => {
-    const listed = tasks.filter((x) => !x.archivedAt);
-    return { all: listed.length, active: listed.filter((x) => isActive(x.status)).length, finished: listed.filter((x) => !isActive(x.status)).length, archived: tasks.length - listed.length };
-  }, [tasks]);
+    const listed = inRepo.filter((x) => !x.archivedAt);
+    return { all: listed.length, active: listed.filter((x) => isActive(x.status)).length, finished: listed.filter((x) => !isActive(x.status)).length, archived: inRepo.length - listed.length };
+  }, [inRepo]);
   const views: View[] = counts.archived > 0 || view === 'archived' ? ['all', 'active', 'finished', 'archived'] : ['all', 'active', 'finished'];
+  // La misma búsqueda que ⌘K (lib/crew/task-search): cada palabra en cualquier parte, sin acentos; #N es el PR o el issue.
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return tasks.filter(
+    const terms = taskQuery(query);
+    return inRepo.filter(
       (x) =>
         (view === 'archived' ? Boolean(x.archivedAt) : !x.archivedAt && (view === 'all' || (view === 'active') === isActive(x.status))) &&
-        (!q || `${x.title} ${x.repo} ${x.branch}`.toLowerCase().includes(q)),
+        taskMatch(x, terms) !== null,
     );
-  }, [tasks, view, query]);
+  }, [inRepo, view, query]);
 
   // Archivar o desarchivar (desde la fila o varias elegidas): la lista cambia al toque, vuelve atrás lo que el servidor
   // rechaza y queda un aviso con Deshacer unos segundos.
@@ -142,7 +152,7 @@ export default function CrewHome({
     setSelected(new Set());
     anchor.current = null;
   }, []);
-  useEffect(clearPick, [view, query, clearPick]);
+  useEffect(clearPick, [view, query, repoFilter, clearPick]);
   const anyPicked = picked.length > 0;
   useEffect(() => {
     if (!anyPicked || formOpen) return;
@@ -208,8 +218,18 @@ export default function CrewHome({
                 </button>
               ))}
             </div>
-            <div role="search" className="cw-search">
-              <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('home.search')} aria-label={t('home.search')} />
+            <div role="search" className={`cw-search${repoNames.length > 1 ? ' has-repo' : ''}`}>
+              {repoNames.length > 1 && (
+                <select className="input cw-repo-filter" value={repoFilter} onChange={(e) => setRepo(e.target.value)} aria-label={t('home.repoFilter')} data-testid="crew-repo-filter">
+                  <option value="">{t('home.allRepos')}</option>
+                  {repoNames.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('home.search')} aria-label={t('home.search')} data-testid="crew-search" />
             </div>
           </div>
           {anyPicked && (
