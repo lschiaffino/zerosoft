@@ -1952,7 +1952,12 @@
     "too_many_contacts": "Este ticket ya tiene el máximo de contactos (50).",
     "too_many_companies": "Este ticket ya tiene el máximo de empresas (50).",
     "lead_too_many_contacts": "Este lead ya tiene el máximo de contactos (50).",
-    "lead_too_many_companies": "Este lead ya tiene el máximo de empresas (50)."
+    "lead_too_many_companies": "Este lead ya tiene el máximo de empresas (50).",
+    "assoc_limit_contact": "Este registro ya llegó al límite de contactos. Un admin lo cambia en CRM › Ajustes › Datos.",
+    "assoc_limit_company": "Este registro ya llegó al límite de empresas. Un admin lo cambia en CRM › Ajustes › Datos.",
+    "assoc_limit_deal": "Este registro ya llegó al límite de deals. Un admin lo cambia en CRM › Ajustes › Datos.",
+    "assoc_limit_ticket": "Este registro ya llegó al límite de tickets. Un admin lo cambia en CRM › Ajustes › Datos.",
+    "assoc_limit_lead": "Este registro ya llegó al límite de leads. Un admin lo cambia en CRM › Ajustes › Datos."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -7876,5 +7881,55 @@
     "focusOne": "Se muestra una llamada.",
     "focusMissing": "Esta llamada no existe o no la podés ver.",
     "focusShowAll": "Ver todas las llamadas"
+  },
+  "assocLimits": {
+    "title": "Límites de asociaciones",
+    "desc": "Poné un tope a cuántos registros de un objeto puede tener un registro, como una empresa por deal. Los que ya tienen más se quedan con ellos; solo se frenan las asociaciones nuevas.",
+    "show": "Límites por par de objetos",
+    "count": "{count, plural, =0 {Ninguno puesto} one {# puesto} other {# puestos}}",
+    "help": "Dejá el campo vacío para no poner límite. Los límites valen cuando alguien asocia registros desde una ficha, una vista previa o la API.",
+    "none": "Sin límite",
+    "saved": "Guardado",
+    "invalid": "Escribí un número entero del 1 al {max}, o dejalo vacío.",
+    "groups": {
+      "contact": "En cada contacto",
+      "company": "En cada empresa",
+      "deal": "En cada deal",
+      "ticket": "En cada ticket",
+      "lead": "En cada lead"
+    },
+    "pairs": {
+      "contact": {
+        "company": "Empresas por contacto",
+        "deal": "Deals por contacto",
+        "ticket": "Tickets por contacto",
+        "lead": "Leads por contacto"
+      },
+      "company": {
+        "contact": "Contactos por empresa",
+        "deal": "Deals por empresa",
+        "ticket": "Tickets por empresa",
+        "lead": "Leads por empresa"
+      },
+      "deal": {
+        "contact": "Contactos por deal",
+        "company": "Empresas por deal"
+      },
+      "ticket": {
+        "contact": "Contactos por ticket",
+        "company": "Empresas por ticket"
+      },
+      "lead": {
+        "contact": "Contactos por lead",
+        "company": "Empresas por lead"
+      }
+    },
+    "objects": {
+      "contact": "Contactos",
+      "company": "Empresas",
+      "deal": "Deals",
+      "ticket": "Tickets",
+      "lead": "Leads"
+    }
   }
 }

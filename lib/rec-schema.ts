@@ -230,6 +230,20 @@ export function cleanCtaUrl(raw: string): string | null {
   return u.toString().slice(0, 2000);
 }
 
+/**
+ * Texto de un cue: en WebVTT `<` abre una etiqueta y `&` una entidad (el texto
+ * se perdía), y una línea en blanco termina el cue. Se escapa y queda en una línea.
+ */
+function cueText(text: string): string {
+  return text
+    .trim()
+    .replace(/\s*[\r\n]+\s*/g, ' ')
+    .replace(/-->/g, '→')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 /** Subtítulos WebVTT desde la transcripción, corridos por el recorte. */
 export function segmentsToVtt(segments: RecSegment[], offset = 0): string {
   const ts = (sec: number) => {
@@ -241,7 +255,7 @@ export function segmentsToVtt(segments: RecSegment[], offset = 0): string {
   };
   const cues = segments
     .filter((s) => s.text.trim() && s.end > s.start)
-    .map((s, i) => `${i + 1}\n${ts(s.start - offset)} --> ${ts(s.end - offset)}\n${s.text.trim().replace(/-->/g, '→')}`);
+    .map((s, i) => `${i + 1}\n${ts(s.start - offset)} --> ${ts(s.end - offset)}\n${cueText(s.text)}`);
   return `WEBVTT\n\n${cues.join('\n\n')}\n`;
 }
 

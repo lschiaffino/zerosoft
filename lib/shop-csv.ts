@@ -120,7 +120,8 @@ function col(header: string[], ...names: string[]): number {
   return -1;
 }
 
-const cell = (row: string[], i: number) => (i >= 0 ? (row[i] ?? '').trim() : '');
+/** Celda sin espacios y sin el ' que csvCell (o una planilla) antepone a = + - @: así un CSV exportado vuelve igual. */
+const cell = (row: string[], i: number) => (i >= 0 ? (row[i] ?? '').trim().replace(/^'(?=[=+\-@\t\r])/, '') : '');
 
 function truthy(v: string, dflt: boolean): boolean {
   const s = norm(v);

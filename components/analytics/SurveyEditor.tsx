@@ -19,6 +19,7 @@ import {
   type SurveyTargeting,
 } from '@/lib/analytics/more-types';
 import { dayToMs, msToDay, surveyDisplayStatus } from '@/lib/analytics/surveys-core';
+import type { Tz } from '@/lib/analytics/tz';
 import SurveyPreview from './SurveyPreview';
 import { SurveyStatusBadge, SurveyTabs } from './SurveyStatusBadge';
 import { ApiError, api, notifyChanged } from './client';
@@ -45,13 +46,13 @@ export default function SurveyEditor({
   survey,
   flagKeys,
   publicKey,
-  tzOffsetMin,
+  tz,
   now,
 }: {
   survey: SurveyDto;
   flagKeys: string[];
   publicKey: string;
-  tzOffsetMin: number;
+  tz: Tz;
   now: number;
 }) {
   const t = useTranslations('analyticsMore.surveys');
@@ -65,8 +66,8 @@ export default function SurveyEditor({
   const [questions, setQuestions] = useState<SurveyQuestion[]>(survey.questions);
   const [appearance, setAppearance] = useState<SurveyAppearance>(survey.appearance);
   const [targeting, setTargeting] = useState<SurveyTargeting>(survey.targeting);
-  const [startDay, setStartDay] = useState(msToDay(survey.startAt, tzOffsetMin));
-  const [endDay, setEndDay] = useState(msToDay(survey.endAt, tzOffsetMin));
+  const [startDay, setStartDay] = useState(msToDay(survey.startAt, tz));
+  const [endDay, setEndDay] = useState(msToDay(survey.endAt, tz));
   const [previewIndex, setPreviewIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -74,8 +75,8 @@ export default function SurveyEditor({
   const [origin, setOrigin] = useState('https://zerosoft.ai');
   useEffect(() => setOrigin(window.location.origin), []);
 
-  const startAt = startDay ? dayToMs(startDay, tzOffsetMin, 'start') : null;
-  const endAt = endDay ? dayToMs(endDay, tzOffsetMin, 'end') : null;
+  const startAt = startDay ? dayToMs(startDay, tz, 'start') : null;
+  const endAt = endDay ? dayToMs(endDay, tz, 'end') : null;
   const display = surveyDisplayStatus({ status, startAt, endAt }, now);
   const endPassed = endAt !== null && endAt <= now;
   const setQ = (i: number, patch: Partial<SurveyQuestion>) => setQuestions((list) => list.map((q, j) => (j === i ? { ...q, ...patch } : q)));

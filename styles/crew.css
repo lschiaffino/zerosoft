@@ -36,6 +36,16 @@
 .cw-row-archive:hover { background: var(--ui-hover); color: var(--ink); }
 .cw-row-archive:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 @media (hover: none) { .cw-row-archive { opacity: 1; } }
+/* Elegir varias: la casilla al principio de la fila (40px para tocar), la barra con lo elegido y el aviso con Deshacer. */
+.cw-list.has-pick .cw-row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px 8px; }
+.cw-list.has-pick .cw-row:has(> .cw-row-archive) { grid-template-columns: 40px minmax(0, 1fr) auto auto; }
+.cw-row-pick { display: inline-grid; place-items: center; width: 40px; height: 40px; cursor: pointer; }
+.cw-row-pick input { margin: 0; cursor: pointer; }
+.cw-row[data-picked] { background: var(--ui-hover); }
+.cw-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-1, 3px); }
+.cw-bulk-count { flex: 1 1 auto; font-weight: 600; }
+.cw-bulk .btn { min-height: 40px; }
+.cw-undo-toasts .ui-toast-action { min-height: 40px; min-width: 40px; }
 .cw-stat { font-family: var(--font-data); font-size: 0.8125rem; white-space: nowrap; }
 .cw-add { color: var(--ok-ink); }
 .cw-del { color: var(--bad-ink); }
