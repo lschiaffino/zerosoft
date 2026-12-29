@@ -10,6 +10,8 @@ import { DEFAULT_LEAD_CARD_PROPERTIES } from '@/lib/crm-layouts-shared';
 import { RULE_ERRORS } from '@/lib/crm-pipeline-rules';
 import { useLeadPreview } from './LeadsPreview';
 import QuickModal from '@/components/app/QuickModal';
+import { BoardUndoToast, useBoardUndo, type BoardUndo } from './BoardUndoToast';
+import { restoreBoardItem, undoableBoardMove } from '@/lib/crm-board-undo';
 
 export interface BoardLead extends CardLead {
   id: string;
@@ -30,7 +32,8 @@ export interface BoardColumn {
  * etapa (la columna entera es zona de soltar); con teclado, el select
  * "Mover a" de cada card hace lo mismo. Llevarla a una etapa de descalificado
  * pide el motivo antes (como el botón Descalificar y como HubSpot); cancelar
- * deja la card donde estaba.
+ * deja la card donde estaba. Entre dos etapas abiertas, un toast "Deshacer"
+ * (o ⌘Z) la vuelve a su lugar, como en el board de deals.
  */
 export default function LeadsBoard({
   columns: initial,
@@ -58,6 +61,7 @@ export default function LeadsBoard({
   const [disqualify, setDisqualify] = useState<{ leadId: string; stageId: string } | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const { undo, setUndo } = useBoardUndo(runUndo);
 
   useEffect(() => setColumns(initial), [initial]);
 
@@ -87,22 +91,21 @@ export default function LeadsBoard({
     if (ok) setDisqualify(null);
   }
 
-  /** `reason`: motivo al descalificar. Al salir de descalificado se borra, como al reabrir. */
-  async function move(leadId: string, stageId: string, reason?: string): Promise<boolean> {
+  /**
+   * `reason`: motivo al descalificar. Al salir de descalificado se borra, como al reabrir.
+   * `back`: el "Deshacer" de un movimiento; la card vuelve a esa posición y no se ofrece deshacer de nuevo.
+   */
+  async function move(leadId: string, stageId: string, reason?: string, back?: { index: number }): Promise<boolean> {
     const from = columns.find((c) => c.leads.some((l) => l.id === leadId));
     const to = columns.find((c) => c.id === stageId);
     if (!from || !to || from.id === stageId) return false;
     const lead = from.leads.find((l) => l.id === leadId)!;
+    const fromIndex = from.leads.indexOf(lead);
     const prev = columns;
-    // Optimista: la card pasa arriba de la columna nueva.
+    setUndo(null);
+    // Optimista: la card pasa arriba de la columna nueva (al deshacer, a donde estaba).
     setColumns((cols) =>
-      cols.map((c) =>
-        c.id === from.id
-          ? { ...c, count: c.count - 1, leads: c.leads.filter((l) => l.id !== leadId) }
-          : c.id === stageId
-            ? { ...c, count: c.count + 1, leads: [lead, ...c.leads] }
-            : c,
-      ),
+      restoreBoardItem(cols, (c) => c.leads, (c, leads, delta) => ({ ...c, leads, count: c.count + delta }), leadId, stageId, back?.index ?? 0),
     );
     setError(null);
     const body: { stageId: string; disqualifyReason?: string } = { stageId };
@@ -120,8 +123,16 @@ export default function LeadsBoard({
       setError(code && RULE_ERRORS.has(code) ? t(`errors.${code}` as 'errors.generic') : t('errors.generic'));
       return false;
     }
+    if (!back && undoableBoardMove(from.kind, to.kind)) {
+      setUndo({ itemId: leadId, label: t('deals.keyboard.moved', { deal: lead.name, stage: to.name }), fromStageId: from.id, fromIndex, at: Date.now() });
+    }
     router.refresh();
     return true;
+  }
+
+  function runUndo(u: BoardUndo) {
+    setUndo(null);
+    void move(u.itemId, u.fromStageId, undefined, { index: u.fromIndex });
   }
 
   return (
@@ -223,6 +234,7 @@ export default function LeadsBoard({
           </div>
         ))}
       </div>
+      <BoardUndoToast undo={undo} onUndo={runUndo} onDismiss={() => setUndo(null)} />
       <QuickModal
         open={disqualify !== null}
         onClose={() => setDisqualify(null)}

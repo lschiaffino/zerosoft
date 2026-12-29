@@ -5,6 +5,8 @@ import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useTicketPreview } from './TicketsPreview';
 import { ownerInitials } from './DealCardFields';
+import { BoardUndoToast, useBoardUndo, type BoardUndo } from './BoardUndoToast';
+import { restoreBoardItem, undoableBoardMove } from '@/lib/crm-board-undo';
 
 export interface BoardTicket {
   id: string;
@@ -27,6 +29,7 @@ export interface TicketBoardColumn {
  * Tablero de tickets por etapa, como el de leads: arrastrar una tarjeta a
  * otra columna cambia la etapa (la columna entera es zona de soltar); con
  * teclado o en el teléfono, el select "Mover a" de cada tarjeta hace lo mismo.
+ * Entre dos etapas abiertas, un toast "Deshacer" (o ⌘Z) la vuelve a su lugar.
  */
 export default function TicketsBoard({ columns: initial }: { columns: TicketBoardColumn[] }) {
   const t = useTranslations('crm');
@@ -39,21 +42,20 @@ export default function TicketsBoard({ columns: initial }: { columns: TicketBoar
 
   useEffect(() => setColumns(initial), [initial]);
 
-  async function move(ticketId: string, stageId: string): Promise<void> {
+  const { undo, setUndo } = useBoardUndo(runUndo);
+
+  /** `back`: el "Deshacer" de un movimiento; la tarjeta vuelve a esa posición y no se ofrece deshacer de nuevo. */
+  async function move(ticketId: string, stageId: string, back?: { index: number }): Promise<void> {
     const from = columns.find((c) => c.tickets.some((x) => x.id === ticketId));
     const to = columns.find((c) => c.id === stageId);
     if (!from || !to || from.id === stageId) return;
     const ticket = from.tickets.find((x) => x.id === ticketId)!;
+    const fromIndex = from.tickets.indexOf(ticket);
     const prev = columns;
-    // Optimista: la tarjeta pasa arriba de la columna nueva.
+    setUndo(null);
+    // Optimista: la tarjeta pasa arriba de la columna nueva (al deshacer, a donde estaba).
     setColumns((cols) =>
-      cols.map((c) =>
-        c.id === from.id
-          ? { ...c, count: c.count - 1, tickets: c.tickets.filter((x) => x.id !== ticketId) }
-          : c.id === stageId
-            ? { ...c, count: c.count + 1, tickets: [ticket, ...c.tickets] }
-            : c,
-      ),
+      restoreBoardItem(cols, (c) => c.tickets, (c, tickets, delta) => ({ ...c, tickets, count: c.count + delta }), ticketId, stageId, back?.index ?? 0),
     );
     setError(null);
     const res = await fetch(`/api/crm/tickets/${ticketId}`, {
@@ -68,7 +70,15 @@ export default function TicketsBoard({ columns: initial }: { columns: TicketBoar
       setError(code === 'edit_not_allowed' ? t('errors.edit_not_allowed') : t('errors.generic'));
       return;
     }
+    if (!back && undoableBoardMove(from.kind, to.kind)) {
+      setUndo({ itemId: ticketId, label: t('deals.keyboard.moved', { deal: ticket.name, stage: to.name }), fromStageId: from.id, fromIndex, at: Date.now() });
+    }
     router.refresh();
+  }
+
+  function runUndo(u: BoardUndo) {
+    setUndo(null);
+    void move(u.itemId, u.fromStageId, { index: u.fromIndex });
   }
 
   return (
@@ -174,6 +184,7 @@ export default function TicketsBoard({ columns: initial }: { columns: TicketBoar
           </div>
         ))}
       </div>
+      <BoardUndoToast undo={undo} onUndo={runUndo} onDismiss={() => setUndo(null)} />
     </>
   );
 }
