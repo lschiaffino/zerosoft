@@ -4632,5 +4632,37 @@
     "description": "Notion's MCP server added a notion-restore-version tool that returns a page or database to an earlier state (https://developers.notion.com/page/changelog). We keep version history in lib/docs-versions.ts and lib/docs-revisions.ts and restore from the page UI, but app/api/v1/docs and lib/docs-mcp.ts expose no way to list or restore versions. An agent or script that makes a bad edit cannot undo it. A first scope is GET and POST routes for versions under docs:read and docs:write, and a matching MCP tool.",
     "product": "docs",
     "kind": "idea"
+  },
+  {
+    "title": "Agents: Add a tone of voice setting that applies to every reply",
+    "description": "Fin lets you pick its tone of voice (professional, friendly, humorous and others) under Train > Guidance > Basics, and the tone also shapes follow-up messages and whether emojis appear (https://www.intercom.com/help/en/articles/10560969-fin-guidance-best-practices). Today the only way to set a tone in Agents is to write it into the free-text instructions in lib/agents.ts (buildSystemPrompt), so every owner words it differently and it is easy to lose when editing instructions. A small team wants a consistent voice without writing prompt text. First scope: a settings.tone select (default, professional, friendly, direct) in the Settings tab, one extra rule in the system prompt, versioned like the rest of the settings.",
+    "product": "agents",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-29-1215-agents-tone"
+  },
+  {
+    "title": "Agents: Add an answer length preset (short, standard, detailed)",
+    "description": "Fin has a length setting for AI answers, shorter and concise or longer and more thorough, and it does not touch greetings or custom answers (https://www.intercom.com/help/en/articles/10560969-fin-guidance-best-practices). Agents only has the guardrail maxReplyChars (lib/agents-config.ts), a hard cut that truncates mid-thought instead of asking the model to be brief. A team that wants short chat answers has to guess a character count. First scope: a preset that adds a prompt rule and sets a sensible maxReplyChars default, with the number still editable under Advanced.",
+    "product": "agents",
+    "kind": "idea"
+  },
+  {
+    "title": "Agents: Split resolutions into confirmed and assumed in analytics",
+    "description": "Fin counts a resolution as confirmed when the customer says it helped and as assumed when they leave without asking for more help, and its reports show both (https://www.intercom.com/help/en/articles/8205718-fin-ai-agent-outcomes). Agents counts a conversation as resolved when it was answered and not handed off (lib/agents-analytics.ts, the resolved column), so a visitor who left unhappy counts the same as one who said thanks. This overstates the resolution rate for a team deciding whether the agent works. First scope: treat a thumbs up or an explicit thanks as confirmed, silence after 24 hours as assumed, and show both numbers on the analytics tab.",
+    "product": "agents",
+    "kind": "idea"
+  },
+  {
+    "title": "Agents: Ask one clarifying question before handing off to a person",
+    "description": "Fin has an option to ask for more information before handover, so the person who takes the conversation gets context instead of a bare request (https://www.intercom.com/help/en/articles/7120684-fin-ai-agent-explained). Agents hands off right away when the visitor asks for a person or the model is unsure (handoffConfigSchema in lib/agents-config.ts), and the teammate opens an empty thread. For a small team this saves one round trip per handoff. First scope: a handoff.askFirst toggle that makes the agent ask what the visitor needs once, then hands off with a short summary note, skipping the question when the visitor already explained.",
+    "product": "agents",
+    "kind": "idea"
+  },
+  {
+    "title": "Agents: Hand off when the visitor sounds frustrated",
+    "description": "Fin escalates to a person when it detects frustration, and those escalations are not billed as resolutions (https://www.intercom.com/help/en/articles/8205718-fin-ai-agent-outcomes). Agents scores sentiment per conversation after the fact when aiScoring is on (lib/agents-quality.ts), but it never acts on it while the conversation is live, and the handoff rules only cover requests, uncertainty and keywords. An angry visitor keeps talking to the bot until they type a keyword. First scope: a handoff.onFrustration toggle that checks the last message with a cheap model call and hands off with the reason recorded as frustration in the reports.",
+    "product": "agents",
+    "kind": "idea"
   }
 ]
