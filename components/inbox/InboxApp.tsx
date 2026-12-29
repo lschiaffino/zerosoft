@@ -1879,6 +1879,8 @@ export default function InboxApp(props: {
                 maxLength={200}
                 clearLabel={gw('clearSearch')}
                 onCommit={setQ}
+                // Con un tipo elegido, Esc vuelve a los chats sin borrar lo escrito.
+                clearOnEscape={!searchKind}
                 {...kindFocus.bind}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape' && searchKind) {

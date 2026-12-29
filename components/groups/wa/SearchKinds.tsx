@@ -18,12 +18,43 @@ type FocusBind = { onFocus: () => void; onBlur: (e: FocusEvent<HTMLElement>) => 
  */
 export function useSearchKindFocus(): { focused: boolean; bind: FocusBind } {
   const [focused, setFocused] = useState(false);
+  // Un clic afuera saca el foco al apretar: si la fila se escondiera ahí, todo lo de abajo subiría antes de soltar y el
+  // clic caería en otra cosa (otro chat, o ninguno). Con el botón apretado, se esconde recién después del clic.
+  const pressed = useRef(false);
+  const pendingHide = useRef(false);
+  useEffect(() => {
+    // Un foco que llegó antes de que la página hidratara no avisó con onFocus.
+    if ((document.activeElement as HTMLElement | null)?.closest?.('[data-kinds-scope]')) setFocused(true);
+    const down = () => {
+      pressed.current = true;
+    };
+    const up = () => {
+      pressed.current = false;
+      if (!pendingHide.current) return;
+      pendingHide.current = false;
+      // Después del click que sigue a soltar el botón.
+      window.setTimeout(() => setFocused(false), 0);
+    };
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('pointercancel', up, true);
+    return () => {
+      document.removeEventListener('pointerdown', down, true);
+      document.removeEventListener('pointerup', up, true);
+      document.removeEventListener('pointercancel', up, true);
+    };
+  }, []);
   const bind = useMemo<FocusBind>(
     () => ({
-      onFocus: () => setFocused(true),
+      onFocus: () => {
+        pendingHide.current = false;
+        setFocused(true);
+      },
       onBlur: (e) => {
         const next = e.relatedTarget as HTMLElement | null;
-        if (!next?.closest?.('[data-kinds-scope]')) setFocused(false);
+        if (next?.closest?.('[data-kinds-scope]')) return;
+        if (pressed.current) pendingHide.current = true;
+        else setFocused(false);
       },
       'data-kinds-scope': '',
     }),
