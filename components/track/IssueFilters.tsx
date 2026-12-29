@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { TrackCycleRow, TrackStatusRow } from '@/lib/db';
 import type { IssueLabel } from '@/lib/track-schema';
@@ -261,6 +261,9 @@ export function KeyMenu({
   );
 }
 
+/** Margen mínimo entre un menú de filtro y el borde de la ventana. */
+const MENU_MARGIN = 8;
+
 /** Menú desplegable simple (Esc y clic afuera lo cierran, el foco vuelve al botón). */
 export function Dropdown({
   open,
@@ -281,6 +284,32 @@ export function Dropdown({
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  // El menú cuelga del botón (left: 0). Un chip a la derecha de la fila lo sacaba de la ventana
+  // (a 390, scroll lateral): se corre hacia adentro, de costado nada más.
+  useLayoutEffect(() => {
+    const panel = menu.current;
+    if (!open || !panel) return;
+    const fit = () => {
+      panel.style.translate = '';
+      const r = panel.getBoundingClientRect();
+      if (!r.width) return;
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      let dx = 0;
+      if (r.right > vw - MENU_MARGIN) dx = vw - MENU_MARGIN - r.right;
+      if (r.left + dx < MENU_MARGIN) dx = MENU_MARGIN - r.left;
+      if (dx) panel.style.translate = `${Math.round(dx)}px 0`;
+    };
+    fit();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    ro?.observe(panel);
+    if (wrap.current) ro?.observe(wrap.current);
+    window.addEventListener('resize', fit);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', fit);
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -315,7 +344,7 @@ export function Dropdown({
         {trigger}
       </button>
       {open && (
-        <div className="track-filter-menu" role="group" aria-label={label}>
+        <div ref={menu} className="track-filter-menu" role="group" aria-label={label}>
           {children}
         </div>
       )}
