@@ -81,7 +81,8 @@ async function oneAtATime(page: Page, baseURL: string, open: () => Promise<void>
       await thumb.scrollIntoViewIfNeeded();
       await thumb.click();
       const video = page.getByRole('dialog').locator('.wa-viewer-stage video');
-      await expect(video).toBeVisible();
+      // El visor se carga aparte la primera vez (lazy-panels).
+      await expect(video).toBeVisible({ timeout: 90_000 });
       // El visor arranca el video solo (el clic es del usuario).
       await expect.poll(() => playing(video), { timeout: 30_000 }).toBe(true);
       await expect.poll(() => playing(audio)).toBe(false);
