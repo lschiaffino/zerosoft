@@ -156,7 +156,7 @@ const parity: ProductParity = {
       id: 'multi-block-select',
       area: 'editing',
       label: { en: 'Multi-block selection, bulk actions and editor undo', es: 'Selección de varios bloques, acciones en lote y deshacer del editor', pt: 'Seleção de vários blocos, ações em lote e desfazer do editor' },
-      detail: { en: 'Drag from one block to another, drag a box from the margin, Shift+click or Esc and Shift+arrows; then copy, delete, indent, duplicate, move or color them', es: 'Arrastrando de un bloque a otro, un rectángulo desde el margen, Shift+click o Esc y Shift+flechas; después copiar, borrar, anidar, duplicar, mover o pintar', pt: 'Arrastando de um bloco a outro, um retângulo a partir da margem, Shift+clique ou Esc e Shift+setas; depois copiar, apagar, aninhar, duplicar, mover ou colorir' },
+      detail: { en: 'Drag from one block to another, drag a box from the margin, Shift+click or Esc and Shift+arrows; then copy, delete, indent, duplicate, move or color them, or paste over them to replace them (Notion ignores that paste)', es: 'Arrastrando de un bloque a otro, un rectángulo desde el margen, Shift+click o Esc y Shift+flechas; después copiar, borrar, anidar, duplicar, mover o pintar, o pegar encima para reemplazarlos (Notion ignora ese pegado)', pt: 'Arrastando de um bloco a outro, um retângulo a partir da margem, Shift+clique ou Esc e Shift+setas; depois copiar, apagar, aninhar, duplicar, mover ou colorir, ou colar por cima para substituí-los (o Notion ignora essa colagem)' },
       status: 'have',
       competitorHas: true,
     },
