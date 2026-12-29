@@ -648,7 +648,7 @@ const parity: ProductParity = {
       id: 'deals-board',
       area: 'index',
       label: { en: 'Deal board with drag and drop', es: 'Board de deals con arrastre', pt: 'Quadro de negócios com arrastar e soltar' },
-      detail: { en: 'Drop anywhere on the column, including empty columns', es: 'Se suelta en cualquier parte de la columna, también en columnas vacías', pt: 'Solta em qualquer parte da coluna, inclusive colunas vazias' },
+      detail: { en: 'Drop anywhere on the column, including empty columns. After a move between open stages, Undo (or ⌘Z) for 8 seconds puts the deal back in its place and leaves no step in the stage history', es: 'Se suelta en cualquier parte de la columna, también en columnas vacías. Después de pasar un deal entre etapas abiertas, Deshacer (o ⌘Z) durante 8 segundos lo vuelve a su lugar sin dejar el paso en el historial de etapas', pt: 'Solta em qualquer parte da coluna, inclusive colunas vazias. Depois de mover um negócio entre etapas abertas, Desfazer (ou ⌘Z) por 8 segundos o devolve ao seu lugar sem deixar o passo no histórico de etapas' },
       status: 'have',
       competitorHas: true,
       weight: 2,
