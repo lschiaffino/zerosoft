@@ -661,7 +661,7 @@ export default function ChatThread(props: ThreadProps) {
     // Un mensaje más viejo que lo cargado (un resultado de la búsqueda de la bandeja, un destacado): se cargan los
     // anteriores hasta llegar a él, como al elegir un resultado de la búsqueda del chat.
     if (hash.startsWith('m-')) void jumpToHitRef.current({ id: hash.slice(2), sentAt: '', fromMe: false, senderName: '', snippet: '' }, false);
-  }, [scrollToEnd, unreadMark]);
+  }, [scrollToEnd, unreadMark, props.chat.id]);
 
   // Lo nuevo al final: si estábamos abajo se sigue abajo; si no, el botón cuenta lo que llegó.
   // Lo viejo arriba (cargar más): se mantiene lo que se estaba mirando.
