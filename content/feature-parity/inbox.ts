@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-28',
+  lastReviewed: '2026-12-29',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -784,6 +784,13 @@ const parity: ProductParity = {
         'Like Settings › Chats in WhatsApp Web, in Settings › Display › Keyboard: "Enter sends the message" (off, Enter adds a new line and you send with the button or ⌘/Ctrl+Enter), "Replace text with emoji" (:) becomes 🙂 as you type; :D or <3 after the space; off by default) and spell check. One setting per person for Lines and Inbox, in the chat box and in photo captions',
         'Como Ajustes › Chats de WhatsApp Web, en Ajustes › Visualización › Teclado: "Enter manda el mensaje" (apagado, Enter hace un renglón nuevo y se manda con el botón o con ⌘/Ctrl+Enter), "Reemplazar texto por emojis" (:) se vuelve 🙂 mientras escribís; :D o <3 después del espacio; apagado de entrada) y ortografía. Un ajuste por persona para Lines e Inbox, en el campo del chat y en el texto de las fotos',
         'Como Configurações › Conversas do WhatsApp Web, em Ajustes › Visualização › Teclado: "Enter envia a mensagem" (desligado, Enter cria uma nova linha e você envia com o botão ou com ⌘/Ctrl+Enter), "Substituir texto por emojis" (:) vira 🙂 enquanto você digita; :D ou <3 depois do espaço; desligado no início) e ortografia. Um ajuste por pessoa para Lines e Inbox, no campo da conversa e na legenda das fotos',
+      ],
+    }),
+    row('wa-profile', 'whatsapp', ['Your WhatsApp profile: photo, name and about', 'Tu perfil de WhatsApp: foto, nombre e info', 'Seu perfil do WhatsApp: foto, nome e recado'], 'partial', {
+      detail: [
+        'Like Settings › Profile in WhatsApp Web, from Settings, on the card of each WhatsApp number: change the photo (cropped square in the browser, and it can be removed), the name (up to 25 characters) and the about (up to 139), each with its pencil; Enter saves and Esc leaves the edit. Read from and saved to the WhatsApp of that number. Tested with the fake provider; not yet tried with a real phone',
+        'Como Ajustes › Perfil de WhatsApp Web, desde Ajustes, en la tarjeta de cada número de WhatsApp: cambiar la foto (se recorta cuadrada en el navegador y se puede sacar), el nombre (hasta 25 caracteres) y la info (hasta 139), cada uno con su lápiz; Enter guarda y Esc deja la edición. Se lee y se guarda en el WhatsApp de ese número. Probado con el proveedor falso; todavía no con un teléfono real',
+        'Como Configurações › Perfil do WhatsApp Web, a partir de Ajustes, no cartão de cada número de WhatsApp: mudar a foto (cortada quadrada no navegador, e pode ser removida), o nome (até 25 caracteres) e o recado (até 139), cada um com seu lápis; Enter salva e Esc sai da edição. Lido e salvo no WhatsApp desse número. Testado com o provedor falso; ainda não com um celular real',
       ],
     }),
   ],
