@@ -78,7 +78,7 @@ export async function listAssocLimits(workspaceId: string, db: Db = getDb()): Pr
   if (!rows.length) return [];
   const byKey = new Map(rows.map((r) => [`${r.from_object}:${r.to_object}`, Number(r.max_count)]));
   const custom = rows.some((r) => isCustomSide(r.from_object) || isCustomSide(r.to_object));
-  const pairs = custom ? assocLimitPairs(await objectIds(workspaceId, db)) : ASSOC_LIMIT_PAIRS;
+  const pairs: ReadonlyArray<readonly [AssocLimitSide, AssocLimitSide]> = custom ? assocLimitPairs(await objectIds(workspaceId, db)) : ASSOC_LIMIT_PAIRS;
   return pairs.flatMap(([from, to]) => {
     const max = byKey.get(`${from}:${to}`);
     return max ? [{ from, to, max }] : [];
