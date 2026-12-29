@@ -776,6 +776,7 @@ const PATHS: string[] = [
   "/api/groups/people/person",
   "/api/groups/phone-check",
   "/api/groups/prefs",
+  "/api/groups/profile",
   "/api/groups/properties",
   "/api/groups/push",
   "/api/groups/push/test",

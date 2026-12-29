@@ -160,7 +160,12 @@ interface FakeState {
   receiptsUnsupported?: boolean;
   /** Cuántas veces la app pidió confirmaciones (tests). */
   receiptRequests?: number;
+  /** El perfil propio (Ajustes › Perfil). Sin valor: FAKE_OWN_PROFILE. */
+  profile?: { name: string; about: string; picture: string };
 }
+
+/** El perfil con el que arranca toda línea falsa: nombre e info de ejemplo, sin foto. */
+export const FAKE_OWN_PROFILE = { name: 'zerosoft', about: 'Hey there! I am using WhatsApp.', picture: '' } as const;
 
 export interface FakeHistoryRequest {
   chatId: string;
@@ -779,6 +784,24 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
     privacySettings: async () => {
       requireConnected();
       return { readReceipts: s.readReceipts ?? 'all' };
+    },
+    /**
+     * El perfil propio. Cambiarlo lo guarda (la foto como data URL, que vuelve como pictureUrl). Un nombre que empieza
+     * con "fail" falla como un servidor que no responde, para probar el error.
+     */
+    ownProfile: async () => {
+      requireConnected();
+      const p = s.profile ?? FAKE_OWN_PROFILE;
+      return { name: p.name, about: p.about, pictureUrl: p.picture };
+    },
+    updateOwnProfile: async (patch) => {
+      requireConnected();
+      if (patch.name?.toLowerCase().startsWith('fail')) throw new ProviderError('unreachable');
+      const p = { ...(s.profile ?? FAKE_OWN_PROFILE) };
+      if (patch.name !== undefined) p.name = patch.name;
+      if (patch.about !== undefined) p.about = patch.about;
+      if (patch.picture !== undefined) p.picture = patch.picture ? `data:${patch.picture.mimetype};base64,${patch.picture.data}` : '';
+      s.profile = p;
     },
     messageReceipts: async (_chatId, providerMessageId) => {
       requireConnected();

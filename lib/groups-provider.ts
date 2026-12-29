@@ -114,17 +114,19 @@ export interface ProviderCaps {
   archiveSync?: boolean;
   /** Vincular con un código de 8 caracteres en el teléfono en vez del QR (WhatsApp › Vincular con el número de teléfono). */
   pairing?: boolean;
+  /** El perfil propio de la cuenta (foto, nombre e info), como Ajustes › Perfil de WhatsApp. Evolution y WAHA. */
+  profile?: boolean;
 }
 
 export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   // Cloud API: los mensajes no se editan ni se borran; las llamadas llegan por el webhook "calls" (Calling API).
   cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, pollVote: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
-  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true, pairing: true },
+  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true, pairing: true, profile: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
-  evolution: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true },
-  managed: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true },
+  evolution: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
+  managed: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
   sample: { events: true, groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
-  fake: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true, pairing: true },
+  fake: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true, pairing: true, profile: true },
 };
 
 export type ConnectStatus = 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -561,6 +563,23 @@ export interface PrivacySettings {
   readReceipts: ReadReceiptsSetting;
 }
 
+/**
+ * El perfil propio de la cuenta en WhatsApp (Ajustes › Perfil): el nombre que ven los contactos, la info ("about") y
+ * la URL de la foto en el servidor de WhatsApp ('' sin foto). Lo que el servidor no dice llega como ''.
+ */
+export interface OwnProfile {
+  name: string;
+  about: string;
+  pictureUrl: string;
+}
+
+/** Cambios al perfil propio. `picture`: la foto nueva en base64 (JPEG cuadrado), null la saca. */
+export interface OwnProfilePatch {
+  name?: string;
+  about?: string;
+  picture?: { data: string; mimetype: string } | null;
+}
+
 export interface GroupsProvider {
   readonly kind: ProviderKind;
   /** Nombre, foto y datos de un chat (grupo: asunto, descripción y participantes; persona: perfil). */
@@ -689,6 +708,10 @@ export interface GroupsProvider {
    * administrado) y el falso: WAHA no tiene un equivalente.
    */
   privacySettings?(): Promise<PrivacySettings | null>;
+  /** El perfil propio (caps.profile). `phone`: el número de la cuenta, en dígitos. null si el servidor no lo dijo. */
+  ownProfile?(phone: string): Promise<OwnProfile | null>;
+  /** Cambia el perfil propio en WhatsApp (caps.profile): nombre, info y foto, en ese orden. */
+  updateOwnProfile?(patch: OwnProfilePatch): Promise<void>;
   /**
    * Las confirmaciones por persona ("Leído por", "Entregado a") de un mensaje
    * propio en un grupo. Solo Evolution con el parche 0014 de infra/evolution
