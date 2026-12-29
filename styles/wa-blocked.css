@@ -1,0 +1,119 @@
+/* ============================================================
+   Contactos bloqueados de una línea (Lines) o de un número (Inbox), como Ajustes › Privacidad › Contactos
+   bloqueados de WhatsApp Web (components/groups/wa/WaBlockedDialog.tsx): "Agregar" arriba, la lista con
+   "Desbloquear" en cada fila, y la búsqueda de chats 1:1 para bloquear.
+   ============================================================ */
+
+.wa-blocked { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.wa-blocked > .ui-help[role='status'] { margin: 0; padding: 20px 0; text-align: center; }
+.wa-blocked-failed { display: grid; justify-items: start; gap: 8px; }
+.wa-blocked .ui-error { margin: 0; }
+
+.wa-blocked-add {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.wa-blocked-add:hover:not(:disabled) { background: var(--ui-hover); }
+.wa-blocked-add:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wa-blocked-add:disabled { opacity: 0.6; cursor: default; }
+.wa-blocked-add-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg, #fff);
+}
+
+.wa-blocked-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wa-blocked-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+}
+.wa-blocked-row:first-child { border-top: 0; }
+.wa-blocked-row .wa-avatar { flex: none; }
+.wa-blocked-who { display: grid; flex: 1 1 auto; min-width: 0; }
+.wa-blocked-name,
+.wa-blocked-phone { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-blocked-phone { font-size: 0.8125rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.wa-blocked-row .btn { flex: none; }
+
+.wa-blocked-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px 8px;
+  color: var(--ink-3);
+  text-align: center;
+}
+.wa-blocked-empty p { margin: 0; }
+.wa-blocked-help { margin: 0; }
+
+.wa-blocked-search { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wa-blocked-back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.wa-blocked-back:hover { background: var(--ui-hover); color: var(--ink); }
+.wa-blocked-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wa-blocked-field {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--bg);
+  color: var(--ink-3);
+}
+.wa-blocked-field:focus-within { border-color: var(--accent); }
+.wa-blocked-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+.wa-blocked-input:focus { outline: none; }
+.wa-blocked-pick { display: grid; gap: 8px; min-width: 0; }
+.wa-blocked-none { margin: 0; padding: 16px 8px; text-align: center; }

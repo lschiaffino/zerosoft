@@ -50,6 +50,8 @@
     "copyLink": "Copiar link",
     "copyContents": "Copiar conteúdo da página",
     "duplicate": "Duplicar",
+    "expandAllToggles": "Abrir os recolhíveis",
+    "collapseAllToggles": "Fechar os recolhíveis",
     "archive": "Arquivar",
     "smallText": "Texto pequeno",
     "stats": "{words} palavras · {characters} caracteres · {minutes} min de leitura",

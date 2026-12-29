@@ -21,6 +21,13 @@ async function ok<T>(res: Promise<import('@playwright/test').APIResponse>, statu
   return (await r.json()) as T;
 }
 
+/**
+ * La tarjeta que se ve. Al cargar, React deja cada bloque ya terminado del streaming en un <div hidden id="S:n">
+ * y lo pasa a su lugar un rato después (hasta ~300 ms, el $RC/$RV de react-dom): en ese lapso la misma tarjeta
+ * está dos veces en el DOM, una oculta, y el locator estricto fallaba (CI de main 2026-12-28, run 52356439000).
+ */
+const shown = (cards: Locator) => cards.filter({ visible: true });
+
 async function noHorizontalScroll(page: Page) {
   const { scroll, client } = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
@@ -90,7 +97,7 @@ for (const [name, viewport] of [
       // Ficha del registro: la tarjeta Contactos elige dos etiquetas.
       // A 390 la columna de asociados es la pestaña "related".
       await page.goto(`/en/app/crm/objects/${s.vehicles.slug}/${s.truck.id}${name === '390' ? '?tab=related' : ''}`, { waitUntil: 'networkidle' });
-      const card = page.locator('[data-card="object.contacts"]');
+      const card = shown(page.locator('[data-card="object.contacts"]'));
       const button = card.getByTestId('assoc-labels-btn');
       await expect(button).toHaveAttribute('data-labels', '', NAV);
       await pickLabels(page, button, [s.owner, s.driver], saved);
@@ -100,7 +107,7 @@ for (const [name, viewport] of [
 
       // Desde el contacto, la tarjeta del objeto muestra las mismas y se cambian ahí.
       await page.goto(`/en/app/crm/contacts/${s.contact.id}${name === '390' ? '?tab=related' : ''}`, { waitUntil: 'networkidle' });
-      const fromContact = page.getByTestId(`related-object-${s.vehicles.slug}`).getByTestId('assoc-labels-btn');
+      const fromContact = shown(page.getByTestId(`related-object-${s.vehicles.slug}`)).getByTestId('assoc-labels-btn');
       await expect(fromContact).toHaveAttribute('data-labels', `${s.owner} ${s.driver}`, NAV);
       await pickLabels(page, fromContact, [s.driver], saved);
       await noHorizontalScroll(page);
@@ -128,7 +135,7 @@ test('las etiquetas de un registro se leen en los cinco aspectos, claro y oscuro
           await page.setViewportSize({ width: vw, height: vw === 390 ? 844 : 800 });
           await page.goto(url);
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
-          const button = page.locator('[data-card="object.contacts"]').getByTestId('assoc-labels-btn');
+          const button = shown(page.locator('[data-card="object.contacts"]')).getByTestId('assoc-labels-btn');
           await expect(button).toHaveAttribute('data-labels', `${s.owner} ${s.driver}`, NAV);
           await noHorizontalScroll(page);
           await page.screenshot({ path: test.info().outputPath(`object-link-labels-${look}-${theme}-${vw}.png`) });

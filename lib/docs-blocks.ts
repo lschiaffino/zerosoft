@@ -55,6 +55,36 @@ export function collapsedAncestors(blocks: DocsBlock[], i: number): number[] {
   return out;
 }
 
+/**
+ * Qué hace "todos los toggles" (⌘⌥T, como Notion) en esta página: abrir si alguno con contenido
+ * está plegado, si no cerrar. null si la página no tiene toggles.
+ */
+export function allTogglesAction(blocks: DocsBlock[]): 'expand' | 'collapse' | null {
+  let any = false;
+  let open = false;
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (!isToggleBlock(b)) continue;
+    any = true;
+    if (!b.collapsed) open = true;
+    else if (subtreeEnd(blocks, i) > i) return 'expand';
+  }
+  if (!any) return null;
+  // Solo quedan plegados los vacíos: si además ninguno está abierto se abren, así el atajo siempre cambia algo.
+  return open ? 'collapse' : 'expand';
+}
+
+/** Pliega o despliega todos los toggles (listas y headings). El mismo array si no cambia nada. */
+export function setAllToggles(blocks: DocsBlock[], collapsed: boolean): DocsBlock[] {
+  let changed = false;
+  const next = blocks.map((b) => {
+    if (!isToggleBlock(b) || !!b.collapsed === collapsed) return b;
+    changed = true;
+    return { ...b, collapsed };
+  });
+  return changed ? next : blocks;
+}
+
 /** Índice visible anterior/siguiente a `i` (-1 si no hay). */
 export function nextVisible(hidden: boolean[], i: number, dir: -1 | 1): number {
   for (let j = i + dir; j >= 0 && j < hidden.length; j += dir) if (!hidden[j]) return j;
