@@ -123,6 +123,10 @@ export interface NumberRow {
   last_error: string;
   /** No puede sincronizar el archivado con WhatsApp ('app_state_unavailable'; lib/wa-archive-sync.ts). */
   archive_sync_error?: string;
+  /** Lo que vio el chequeo de salud del archivado ('' = bien; lib/wa-archive-health.ts). */
+  archive_health?: string;
+  /** El último aviso de archivado del teléfono, con una hora de resolución (lib/wa-archive-health.ts). */
+  last_archive_event_at?: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -208,7 +212,7 @@ export function toNumberDto(row: NumberRow): NumberDto {
     phone: row.phone,
     status: row.status,
     lastError: row.last_error,
-    archiveSyncBroken: !!row.archive_sync_error,
+    archiveSyncBroken: !!row.archive_sync_error || !!row.archive_health,
     deliveryDelay: row.status === 'connected' ? delayNotice(row.wa_delay, Date.now(), restartableProvider(row.provider)) : null,
     caps: PROVIDER_CAPS[row.provider],
     configured,
@@ -363,7 +367,7 @@ export async function archiveBrokenNumbers(ws: string, viewer?: GroupsViewer): P
   return (await getDb()
     .prepare(
       `SELECT n.id, n.name, n.phone FROM groups_numbers n
-       WHERE n.user_id = ? AND n.archive_sync_error <> '' AND n.status = 'connected' AND n.provider <> 'sample'${access ? ` AND ${access.sql}` : ''} ORDER BY n.created_at`,
+       WHERE n.user_id = ? AND (n.archive_sync_error <> '' OR n.archive_health <> '') AND n.status = 'connected' AND n.provider <> 'sample'${access ? ` AND ${access.sql}` : ''} ORDER BY n.created_at`,
     )
     .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string }>;
 }

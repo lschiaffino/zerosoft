@@ -57,6 +57,11 @@ export async function handleInboxWebhook(req: Request, id: string, secret: strin
   if (!history) {
     const { noteInboundBatch } = await import('../wa-delivery-delay');
     await noteInboundBatch('inbox', account, events);
+    // Avisos de archivado del teléfono: la prueba de que esa dirección anda (lib/wa-archive-health.ts), una vez por hora.
+    if (events.some((e) => e.type === 'archive')) {
+      const { noteArchiveEvents } = await import('../wa-archive-health');
+      await noteArchiveEvents('inbox', account);
+    }
   }
   // Llegó una tanda del historial: la importación desde el servidor corre cuando termine de llegar.
   if (history || event === 'chats.set') await scheduleWhatsappBackfill(account.id).catch(() => null);
