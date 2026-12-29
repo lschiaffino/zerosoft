@@ -1,53 +1,58 @@
 ---
-title: "CRM vs. HubSpot: qué hace cada uno hoy"
-description: "Dónde HubSpot está adelante (marketing, integraciones, IA, apps móviles), qué hace hoy el CRM de zerosoft (secuencias, cotizaciones, formularios, lead scoring, API) y quién debería quedarse donde está."
+title: "CRM de zerosoft vs. HubSpot: qué hace cada uno hoy"
+description: "HubSpot vs. el CRM de zerosoft, revisado en diciembre de 2026: dónde gana HubSpot, qué hace hoy zerosoft (firma y cobro, llamadas, IA) y quién debería elegir cuál."
 date: "2026-10-05"
+updated: "2026-12-29"
 author: "zerosoft"
 tags: ["crm", "hubspot", "comparativa"]
 ---
 
-HubSpot es una plataforma de marketing, ventas, soporte y contenido con un CRM en el medio, construida durante casi dos décadas por una empresa grande. El CRM de zerosoft es un CRM de ventas: contactos, empresas, deals, email, tareas y reportes. Este post dice dónde gana HubSpot, qué hace hoy nuestro CRM y quién debería elegir cuál.
+HubSpot es una plataforma de marketing, ventas, soporte y contenido con un CRM en el medio, construida durante casi dos décadas por una empresa grande. El CRM de zerosoft es un CRM de ventas: contactos, empresas, deals, leads y tickets, con email, llamadas, cotizaciones y reportes alrededor. Este post dice dónde gana HubSpot, qué hace hoy nuestro CRM y quién debería elegir cuál.
+
+La primera versión es de octubre. La revisamos el 29 de diciembre de 2026 contra el código y la [tabla de paridad del CRM](/products/crm), porque varias cosas que decíamos que faltaban ya están: firma y cobro en cotizaciones, llamadas desde el navegador, resúmenes y asistente con IA, auditoría, permisos por campo y sync con HubSpot.
 
 ## La versión corta
 
-- **Quedate en HubSpot** si tu marketing pasa por el CRM (campañas masivas, landing pages, nurturing según el comportamiento en tu sitio), si dependés de su marketplace de integraciones o de sus apps móviles, o si necesitás SSO y audit logs hoy.
-- **Mirá el CRM de zerosoft** si usás el pipeline, las fichas, el email de ventas y los reportes, pagás asientos que no aprovechás y preferís ser dueño de la base, la API y el código.
+- **Quedate en HubSpot** si tu marketing pasa por el CRM (campañas masivas, landing pages, nurturing según el comportamiento en tu sitio), si dependés de su marketplace de integraciones, si tu equipo vende desde la app del celular o si usás objetos propios con pipelines y workflows.
+- **Mirá el CRM de zerosoft** si usás el pipeline, las fichas, el email y las llamadas de ventas, las cotizaciones y los reportes, pagás asientos que no aprovechás y preferís ser dueño de la base, la API y el código.
 
-## Dónde HubSpot está adelante
+## Dónde HubSpot sigue adelante
 
-**Marketing.** Campañas de email masivas, landing pages, flujos de nurturing y segmentación por comportamiento web. Nuestro CRM no tiene módulo de marketing: tiene formularios de captura y secuencias de ventas uno a uno.
+**Marketing.** Campañas de email masivas, landing pages, flujos de nurturing y segmentación por comportamiento web. Nuestro CRM no tiene módulo de marketing: tiene formularios de captura, lead scoring y secuencias de ventas uno a uno.
 
-**Email.** HubSpot conecta Gmail y Outlook. Nosotros, solo Gmail, y conectarlo requiere que Google verifique la app para los permisos de lectura y envío; hasta entonces solo funciona con usuarios de prueba. Las secuencias corren desde un cron por hora, así que un paso sale dentro de la hora en que vence.
+**Integraciones.** HubSpot tiene un marketplace enorme de apps de terceros. Nosotros tenemos Slack, Zoom, Stripe, Zapier y Make integrados, API REST, webhooks y Flow, que conecta con el resto de la suite y con cualquier API por HTTP. No hay un directorio de apps de terceros.
 
-**Cotizaciones con cobro.** Nuestras cotizaciones tienen página pública, aceptación con nombre y PDF por impresión, pero no firma electrónica ni cobro.
+**Apps móviles.** HubSpot tiene apps nativas en App Store y Google Play. Nuestro CRM se instala como app web (PWA) en iOS y Android, las vistas ya abiertas andan sin conexión y las listas y el board pasan a tarjetas en el celular, pero no hay app en las tiendas.
 
-**Integraciones.** HubSpot tiene un marketplace enorme. Nosotros tenemos API REST, webhooks, Flow (que conecta con el resto de la suite y con cualquier API por HTTP) y la acción `webhook` de los workflows.
+**Email.** HubSpot conecta Gmail y Outlook hace años. Conectar Gmail en zerosoft requiere que Google verifique la app para los permisos de lectura y envío; hasta entonces solo funciona con usuarios de prueba. La conexión con Outlook y Microsoft 365 es nueva y todavía no la probamos con cuentas reales.
 
-**IA.** HubSpot trae asistentes para redactar, resumir y prospectar. Nuestro CRM tiene "redactar con IA" en el email, si la IA está activada, y nada más por ahora.
+**Objetos propios y automatización.** En zerosoft podés crear hasta 20 objetos propios, con ficha, tabla, asociaciones, import y API, pero todavía sin pipelines, listas, workflows ni reportes sobre ellos. Los workflows se arman en una lista de pasos, sin lienzo visual.
 
-**Apps móviles.** HubSpot tiene apps para iOS y Android. Nuestro CRM se usa desde el navegador del celular, y las tablas se desplazan de costado en lugar de pasar a tarjetas.
+**Reuniones grabadas.** Las llamadas y reuniones del timeline tienen resumen con IA y próximos pasos, pero nuestro bot que entra a grabar solo funciona en Google Meet; Zoom y Teams todavía no.
 
-**Enterprise.** SSO, SCIM, audit logs y permisos por campo. Nuestras funciones enterprise viven en `/ee` y siguen en desarrollo.
+**Madurez.** Años de uso por miles de empresas, una red de partners y documentación de cumplimiento. Eso no se reemplaza con funciones.
 
 ## Qué hace hoy el CRM de zerosoft
 
-**Registros y asociaciones.** Contactos, empresas y deals con su timeline y sus tareas. Un contacto puede estar en varias empresas, con etiquetas (decisor, facturación, champion) y una primaria. Las empresas tienen jerarquía y suman el valor de los deals del árbol. Campos personalizados y tags.
+**Registros y asociaciones.** Contactos, empresas, deals, leads y tickets con su timeline y sus tareas. Un contacto puede estar en varias empresas, con etiquetas (decisor, facturación, champion) y una primaria. Jerarquía de empresas, detección y merge de duplicados, papelera, campos propios, tags e historial de cada propiedad.
 
-**Pipelines.** Varios pipelines con etapas y probabilidades propias, tabla y tablero kanban, ganado o perdido con motivo e indicador de deals estancados.
+**Pipelines.** Varios pipelines con etapas y probabilidades propias, campos obligatorios por etapa, reglas para no saltear etapas, tabla y tablero kanban, ganado o perdido con motivo e indicador de deals estancados. Más en [cómo mantener el pipeline al día](/blog/higiene-del-pipeline).
 
-**Email de ventas.** Envío desde tu Gmail en el timeline, sync automático de la bandeja con los hilos en el contacto correcto, plantillas y snippets con variables, tracking de aperturas y clics, y secuencias de varios pasos que se cortan solas si el contacto responde, reserva en Cal o se da de baja.
+**Email y llamadas.** Envío desde tu Gmail en el timeline, sync de la bandeja con los hilos en el contacto correcto, plantillas y snippets con variables, tracking de aperturas y clics, y secuencias que se cortan solas si el contacto responde, reserva o se da de baja. Llamadas desde el navegador con Twilio (la cuenta y los minutos los ponés vos), con grabación opcional con aviso, transcripción y resumen en el timeline.
 
-**Productos y cotizaciones.** Catálogo con SKU, impuestos y recurrencia; líneas en cada deal; cotizaciones con página pública donde el cliente acepta o rechaza. Varias monedas con tipos de cambio manuales.
+**Productos y cotizaciones.** Catálogo con SKU, impuestos y recurrencia; líneas en cada deal; varias monedas. Las cotizaciones tienen página pública donde el cliente firma (nombre y firma dibujada, con certificado de auditoría descargable) y paga con Stripe Checkout; al pagar, la cotización queda pagada y el deal ganado.
 
-**Captura y calificación.** Formularios hosteados o embebidos que crean el contacto, guardan UTMs y pueden asignar dueño por round-robin. Lead scoring por propiedades y por actividad reciente.
+**Captura y calificación.** Formularios en pasos, con campos condicionales, UTMs, CAPTCHA y dueño por respuesta o round-robin. Hasta 10 lead scores con reglas de propiedades, actividad y email.
 
-**Equipos.** Visibilidad por miembro (todo, lo propio o lo de su equipo de ventas), cuotas mensuales o trimestrales y asignación de leads por round-robin.
+**IA.** Si la IA está activada: borrador de emails, resumen de contactos, empresas y deals, un asistente que busca y propone cambios que se aplican solo al confirmar, y agentes que completan datos de empresas y contactos o escriben el primer email de prospección. Cada cambio y cada email pasa por tu revisión.
 
-**Workflows y reportes.** Disparadores por cambios en registros, tareas, emails, reuniones, cotizaciones aceptadas, formularios y score, con ramas sí/no. Reportes de embudo, forecast, origen, responsable y actividad, más dashboards con widgets. Ver [cinco recetas](/blog/workflows-crm-tareas-de-seguimiento) y [la revisión semanal](/blog/revision-semanal-del-crm).
+**Equipos y permisos.** Equipos anidados, permisos de ver, editar y borrar por objeto (todo, lo propio o lo del equipo), propiedades propias de solo lectura u ocultas por equipo, cuotas y un registro de auditoría de exports, imports, borrados y cambios de ajustes. SSO por SAML y SCIM están en la edición Enterprise (carpeta `/ee`, con licencia aparte de la AGPL).
 
-**Importar, exportar y API.** Importación CSV de contactos, empresas y deals con mapeo, deduplicado y un preset para la exportación de HubSpot. Exportación en CSV o JSON. API REST en `/api/v1/crm/*` con scopes por clave, documentada en [/docs](/docs).
+**Workflows y reportes.** Workflows para contactos, empresas, deals y tickets con 22 disparadores, ramas y esperas. Reportes de embudo, forecast, origen, responsable y actividad, reportes entre objetos y dashboards con widgets. Ver [cinco recetas](/blog/workflows-crm-tareas-de-seguimiento) y [la revisión semanal](/blog/revision-semanal-del-crm).
 
-**El resto de la suite.** Cada reserva de Cal crea el contacto y registra la reunión; desde Chat creás el contacto y guardás la conversación.
+**Importar, exportar y API.** Migración directa desde HubSpot por API (registros, actividades, asociaciones, propiedades y listas), import CSV con presets para HubSpot y otros CRMs, y exportación a Excel, CSV o JSON. API REST en `/api/v1/crm/*` con scopes por clave, documentada en [/docs](/docs).
+
+**El resto de la suite.** Cada reserva de Cal crea el contacto y registra la reunión, y los chats de WhatsApp de Inbox y Lines crean contactos y se ven en su ficha.
 
 ## Precios
 
@@ -58,19 +63,21 @@ El CRM de zerosoft cuesta $0 en tu servidor, con todas las funciones del core, b
 ## Quién debería quedarse en HubSpot
 
 - Equipos donde **marketing y ventas comparten el CRM** y viven de campañas y landing pages.
-- Quien necesita **Outlook**, **firma electrónica** o **cobrar desde la cotización**.
 - Empresas cuyo stack depende del **marketplace de integraciones**.
-- Vendedores que trabajan desde **la app del celular**.
-- Organizaciones que necesitan **SSO, audit logs y permisos por campo** hoy.
+- Vendedores que trabajan desde **la app nativa del celular**.
+- Equipos que **dependen de Outlook** y no quieren ser los primeros en probar una conexión nueva.
+- Quien modela su negocio con **objetos propios con pipelines, workflows y reportes**.
 
 ## A quién le sirve el CRM de zerosoft
 
-- Equipos chicos que usan HubSpot como **base de contactos, pipeline y email de ventas** y pagan por mucho más.
-- Founders y agencias que quieren **secuencias, cotizaciones y reportes** sin una llamada de ventas.
+- Equipos chicos que usan HubSpot como **base de contactos, pipeline, email y cotizaciones** y pagan por mucho más.
+- Founders y agencias que quieren **secuencias, cotizaciones con firma y cobro, y reportes** sin una llamada de ventas.
 - **Developers** que quieren una API documentada, exportación completa y self-hosting sobre SQLite o Turso.
-- Equipos a los que les importa **dónde viven los datos de sus clientes**.
-- Quien ya usa **Cal, Link o Chat** de zerosoft.
+- Equipos a los que les importa **dónde viven los datos de sus clientes**. Más sobre eso en [tus contactos son tuyos](/blog/tus-contactos-son-tuyos-no-de-hubspot).
+- Quien ya usa **Cal, Link, Inbox o Lines** de zerosoft.
 
 ## Probalo con tus datos
 
-Exportá una parte de tus contactos y empresas de HubSpot, importalos con el preset, armá un pipeline y hacé tu próxima revisión semanal desde ahí. Con una tarde alcanza para saber si te sirve.
+Hay dos caminos. El rápido: conectá tu cuenta de HubSpot en Ajustes del CRM, mirá la vista previa y traé contactos, empresas, deals y actividades; reimportar actualiza en vez de duplicar. Si querés usar los dos un tiempo, el sync de ida y vuelta mantiene a zerosoft al día con HubSpot cada minuto, y la escritura hacia HubSpot es un interruptor aparte, apagado por defecto. El manual: exportá un CSV y seguí [la guía de migración por CSV](/blog/migrar-contactos-de-hubspot-por-csv).
+
+Después armá un pipeline y hacé tu próxima revisión semanal desde ahí. Con una tarde alcanza para saber si te sirve.

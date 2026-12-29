@@ -158,3 +158,7 @@
   .rl-delete, .rl-confirm { margin-left: 0; }
   .rl-ctab .rl-create-row .btn, .rl-ctab-new .btn { min-height: 40px; }
 }
+
+/* Toast "Deshacer" del board de deals: botones de 40px para el dedo; la × sin borde. */
+.kb-undo-toasts .ui-toast .ui-toast-action { min-height: 40px; min-width: 40px; }
+.kb-undo-toasts .ui-toast .kb-undo-close { margin-left: 0; border-color: transparent; font-size: 1.125rem; line-height: 1; }

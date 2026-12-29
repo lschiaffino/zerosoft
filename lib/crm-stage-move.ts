@@ -103,7 +103,7 @@ export async function describeMissing(
 export async function moveDealWithFields(
   userId: string,
   dealId: string,
-  payload: Pick<DealMovePayload, 'stageId' | 'beforeId' | 'lostReason' | 'fields'>,
+  payload: Pick<DealMovePayload, 'stageId' | 'beforeId' | 'lostReason' | 'fields' | 'undo'>,
   actorEmail: string,
   actorId: string | null = null,
   opts: { pipelineRules?: boolean } = {},
@@ -141,5 +141,6 @@ export async function moveDealWithFields(
     pipelineRules: opts.pipelineRules,
     // La fecha de cierre que se completó en el diálogo de la etapa vale más que la de hoy.
     keepCloseDate: Boolean(f && 'closeDate' in f && f.closeDate),
+    undo: payload.undo === true,
   });
 }

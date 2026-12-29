@@ -1,24 +1,24 @@
 diff --git a/src/api/controllers/chat.controller.ts b/src/api/controllers/chat.controller.ts
-index 22e90b9..09a3575 100644
+index 06a4686d86d11f907fd1df8a4f8c1a3cdee7c290..4f637f07bb389dfa4eb69382560fc090b99b2edf 100644
 --- a/src/api/controllers/chat.controller.ts
 +++ b/src/api/controllers/chat.controller.ts
-@@ -2,6 +2,7 @@ import {
-   ArchiveChatDto,
+@@ -3,6 +3,7 @@ import {
    BlockUserDto,
+   DecryptPollVoteDto,
    DeleteMessage,
 +  FetchHistoryDto,
    getBase64FromMediaMessageDto,
    MarkChatUnreadDto,
-   NumberDto,
-@@ -17,6 +18,7 @@ import {
+   MarkMessageAsPlayedDto,
+@@ -20,6 +21,7 @@ import {
  import { InstanceDto } from '@api/dto/instance.dto';
  import { Query } from '@api/repository/repository.service';
  import { WAMonitoringService } from '@api/services/monitor.service';
 +import { BadRequestException } from '@exceptions';
  import { Contact, Message, MessageUpdate } from '@prisma/client';
+ import { assertPublicMediaUrl } from '@utils/outboundAddress';
  
- export class ChatController {
-@@ -34,6 +36,13 @@ export class ChatController {
+@@ -42,6 +44,13 @@ export class ChatController {
      return await this.waMonitor.waInstances[instanceName].archiveChat(data);
    }
  
@@ -33,10 +33,10 @@ index 22e90b9..09a3575 100644
      return await this.waMonitor.waInstances[instanceName].markChatUnread(data);
    }
 diff --git a/src/api/dto/chat.dto.ts b/src/api/dto/chat.dto.ts
-index b11f32b..9be1ca8 100644
+index 807153335d342ce3ac8013895005dce4e7124454..b9e7df772d4a6436d1889401676c5df3a58d2f2f 100644
 --- a/src/api/dto/chat.dto.ts
 +++ b/src/api/dto/chat.dto.ts
-@@ -81,6 +81,13 @@ export class ArchiveChatDto {
+@@ -92,6 +92,13 @@ export class ArchiveChatDto {
    archive: boolean;
  }
  
@@ -51,7 +51,7 @@ index b11f32b..9be1ca8 100644
    lastMessage?: LastMessage;
    chat?: string;
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index c1d9104..906ba69 100644
+index 5585c5c8ff12330ece6901806eb36ed75b172a8d..67161b70dae7f86df0e447814d1bc3a7f1a93c85 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 @@ -4,6 +4,7 @@ import {
@@ -62,20 +62,26 @@ index c1d9104..906ba69 100644
    getBase64FromMediaMessageDto,
    LastMessage,
    MarkChatUnreadDto,
-@@ -948,9 +949,9 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1254,6 +1255,9 @@ export class BaileysStartupService extends ChannelStartupService {
        syncType?: proto.HistorySync.HistorySyncType;
      }) => {
        try {
--        if (syncType === proto.HistorySync.HistorySyncType.ON_DEMAND) {
--          console.log('received on-demand history sync, messages=', messages);
--        }
 +        // zerosoft: on-demand history (POST /chat/fetchHistory) is checked against the database, not against the
 +        // cache of the first sync, which no longer has the messages that came after it.
 +        const onDemand = syncType === proto.HistorySync.HistorySyncType.ON_DEMAND;
+         const normalizedProgress = progress ?? -1;
+ 
+         if (normalizedProgress <= this.historySyncLastProgress) {
+@@ -1264,7 +1268,7 @@ export class BaileysStartupService extends ChannelStartupService {
+ 
+         this.historySyncLastProgress = normalizedProgress;
+ 
+-        if (syncType === proto.HistorySync.HistorySyncType.ON_DEMAND) {
++        if (onDemand) {
+           console.log('received on-demand history sync, message count=', messages.length);
+         }
          console.log(
-           `recv ${chats.length} chats, ${contacts.length} contacts, ${messages.length} msgs (is latest: ${isLatest}, progress: ${progress}%), type: ${syncType}`,
-         );
-@@ -1006,11 +1007,16 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1371,11 +1375,16 @@ export class BaileysStartupService extends ChannelStartupService {
          const messagesRaw: any[] = [];
  
          const messagesRepository: Set<string> = new Set(
@@ -94,7 +100,7 @@ index c1d9104..906ba69 100644
                })
              ).map((message) => {
                const key = message.key as { id: string };
-@@ -1019,7 +1025,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1384,7 +1393,7 @@ export class BaileysStartupService extends ChannelStartupService {
              }),
          );
  
@@ -103,23 +109,23 @@ index c1d9104..906ba69 100644
            chatwootImport.setRepositoryMessagesCache(instance, messagesRepository);
          }
  
-@@ -1057,6 +1063,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1428,6 +1437,7 @@ export class BaileysStartupService extends ChannelStartupService {
          this.sendDataWebhook(Events.MESSAGES_SET, [...messagesRaw], true, undefined, {
            isLatest,
            progress,
 +          ...(onDemand ? { syncType: 'ON_DEMAND' } : {}),
          });
  
-         if (this.configService.get<Database>('DATABASE').SAVE_DATA.HISTORIC) {
-@@ -1108,6 +1115,7 @@ export class BaileysStartupService extends ChannelStartupService {
+         if (
+@@ -1492,6 +1502,7 @@ export class BaileysStartupService extends ChannelStartupService {
              )
            ) {
-             this.logger.warn(`Message ignored with messageStubParameters: ${JSON.stringify(received, null, 2)}`);
+             this.logger.warn('Message ignored with messageStubParameters');
 +            this.zsUndecryptable(received);
              continue;
            }
            if (received.message?.conversation || received.message?.extendedTextMessage?.text) {
-@@ -3696,6 +3704,69 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -4733,6 +4744,69 @@ export class BaileysStartupService extends ChannelStartupService {
      }
    }
  
@@ -187,29 +193,29 @@ index c1d9104..906ba69 100644
 +  }
 +
    public async getLastMessage(number: string) {
-     const where: any = { key: { remoteJid: number }, instanceId: this.instance.id };
+     const where: any = { key: { path: jsonPath('remoteJid'), equals: number }, instanceId: this.instanceId };
  
 diff --git a/src/api/routes/chat.router.ts b/src/api/routes/chat.router.ts
-index 158947e..b789abc 100644
+index 4764726906965cb84909f2fe7981aafc98b99e85..d802c820af30b6b9371119f2cc92e0d7cd715e29 100644
 --- a/src/api/routes/chat.router.ts
 +++ b/src/api/routes/chat.router.ts
-@@ -3,6 +3,7 @@ import {
-   ArchiveChatDto,
+@@ -4,6 +4,7 @@ import {
    BlockUserDto,
+   DecryptPollVoteDto,
    DeleteMessage,
 +  FetchHistoryDto,
    getBase64FromMediaMessageDto,
    MarkChatUnreadDto,
-   NumberDto,
-@@ -24,6 +25,7 @@ import {
-   blockUserSchema,
+   MarkMessageAsPlayedDto,
+@@ -28,6 +29,7 @@ import {
    contactValidateSchema,
+   decryptPollVoteSchema,
    deleteMessageSchema,
 +  fetchHistorySchema,
+   fetchLidSchema,
    markChatUnreadSchema,
-   messageUpSchema,
-   messageValidateSchema,
-@@ -80,6 +82,16 @@ export class ChatRouter extends RouterBroker {
+   markMessageAsPlayedSchema,
+@@ -97,6 +99,16 @@ export class ChatRouter extends RouterBroker {
  
          return res.status(HttpStatus.CREATED).json(response);
        })
@@ -227,10 +233,10 @@ index 158947e..b789abc 100644
          const response = await this.dataValidate<MarkChatUnreadDto>({
            request: req,
 diff --git a/src/validate/chat.schema.ts b/src/validate/chat.schema.ts
-index 7dae445..44de458 100644
+index ebbb278ed63f52b10610512f0eba6d129f65811b..24d1c87eacb7c4e505655593b5d5f1af1cb9514a 100644
 --- a/src/validate/chat.schema.ts
 +++ b/src/validate/chat.schema.ts
-@@ -91,6 +91,19 @@ export const archiveChatSchema: JSONSchema7 = {
+@@ -113,6 +113,19 @@ export const archiveChatSchema: JSONSchema7 = {
    required: ['archive'],
  };
  
