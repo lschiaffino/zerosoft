@@ -51,6 +51,8 @@ describe('sidebar de la app', () => {
     expect(appProductFromPath('/app/links/overview')).toBe('link');
     // Ajustes de la plataforma: shell neutro, sin app activa.
     expect(appProductFromPath('/app/settings')).toBe('home');
+    expect(appProductFromPath('/app/soon/browser')).toBe('home');
+    expect(appProductFromPath('/app/soon/crew')).toBe('home');
     expect(appProductFromPath('/app/settings/api')).toBe('home');
     expect(appProductFromPath('/app/links/settings')).toBe('link');
     expect(appProductFromPath('/app/calendar/settings')).toBe('calendar');

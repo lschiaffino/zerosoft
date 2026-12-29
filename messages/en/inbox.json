@@ -128,6 +128,8 @@
     "waDelayed": "Your WhatsApp is receiving messages late: they arrive in batches, up to an hour behind, and reconnecting it automatically didn’t help. Link it again with the QR code.",
     "waDelayedNumber": "WhatsApp {phone} is receiving messages late: they arrive in batches, up to an hour behind, and reconnecting it automatically didn’t help. Link it again with the QR code.",
     "waRelink": "Link again",
+    "waArchive": "Archiving isn't syncing with WhatsApp: what you archive here doesn't reach your phone, and what you archive there doesn't show up here.",
+    "waArchiveNumber": "Archiving isn't syncing with WhatsApp {phone}: what you archive here doesn't reach your phone, and what you archive there doesn't show up here.",
     "awayOn": "Automatic reply is on",
     "awayOnUntil": "Automatic reply is on until {when}",
     "awayOnAccount": "Automatic reply is on for {address}",

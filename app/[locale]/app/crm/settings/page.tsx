@@ -87,6 +87,8 @@ import CreateFormPanel from '@/components/crm/CreateFormPanel';
 import AutoCreateCompanySetting from '@/components/crm/AutoCreateCompanySetting';
 import { resolveCreateForm } from '@/lib/crm-create-form';
 import { listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { listAssocLimits } from '@/lib/crm-assoc-limits';
+import AssociationLimitsPanel from '@/components/crm/AssociationLimitsPanel';
 import HubspotSyncPanel from '@/components/crm/HubspotSyncPanel';
 import CrmDataSettingsLive from '@/components/crm/CrmDataSettingsLive';
 import { listApps } from '@/lib/crm-apps';
@@ -338,7 +340,7 @@ export default async function CrmSettingsPage(props: {
       listPropertyLabels(user.id),
     ]);
     const optionUsageMap = { lifecycle: lifecycleUsage, leadStatus: leadStatusUsage, dealType: dealTypeUsage, priority: priorityUsage, source: sourceUsage };
-    const [customFields, tags, objects, permissions, salesTeams, assocLabels, contactForm, companyForm, dealForm] = await Promise.all([
+    const [customFields, tags, objects, permissions, salesTeams, assocLabels, contactForm, companyForm, dealForm, assocLimits] = await Promise.all([
       visibleFieldDefinitions(viewer),
       listTags(user.id, undefined, await sessionScope(user)),
       listObjects(user.id),
@@ -348,6 +350,7 @@ export default async function CrmSettingsPage(props: {
       resolveCreateForm(viewer, 'contacts'),
       resolveCreateForm(viewer, 'companies'),
       resolveCreateForm(viewer, 'deals'),
+      listAssocLimits(user.id),
     ]);
     // Uso de cada propiedad y propiedades archivadas: cuentan todo el workspace, solo para owners y admins.
     const listedFields = customFields.filter((f) => !f.entity.startsWith('obj:') && !f.calc);
@@ -487,6 +490,9 @@ export default async function CrmSettingsPage(props: {
             canEdit={admin}
             objects={objects.map((o) => ({ id: o.id, slug: o.slug, plural: o.plural, singular: midSentence(o.singular, locale) }))}
           />
+        </FormSection>
+        <FormSection setting="crm-assoc-limits" title={t('assocLimits.title')} description={t('assocLimits.desc')}>
+          <AssociationLimitsPanel initial={assocLimits} canEdit={admin} />
         </FormSection>
         <FormSection setting="crm-tags" title={t('settings.tags')} description={t('settings.tagsDesc')}>
           <TagsManager

@@ -52,6 +52,10 @@
  *   ISO) y messageReceipts las devuelve; `{ type: 'fake_receipts_unsupported',
  *   on: true }` hace de gateway sin el parche (null, como un 404).
  *   fakeReceiptRequests() cuenta los pedidos.
+ * - Mensajes de sistema (como Evolution con el parche 0025): `{ type: 'fake_evolution', body: <webhook de
+ *   Evolution> }` pasa por el mismo parser que el servidor real (parseEvolutionWebhook): un stub con
+ *   messageStubType, un protocolMessage EPHEMERAL_SETTING, un MESSAGES_SET con avisos del historial. Los eventos
+ *   `notice` y `group` ya armados también pasan tal cual.
  */
 import { randomUUID } from 'crypto';
 import { deflateSync } from 'zlib';
@@ -76,6 +80,7 @@ import {
   type Participant,
 } from './groups-provider';
 import type { GatewayReceipt } from './wa-receipts';
+import { parseEvolutionWebhook } from './groups-provider-bridge';
 import type { WaEventInfo } from './wa-event';
 
 export function fakeProviderAllowed(): boolean {
@@ -1009,7 +1014,10 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
           withhold(s, (e as { message?: unknown }).message);
           return [];
         }
-        return ['message', 'reaction', 'status', 'participants', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'event_response', 'event_edit', 'contact', 'presence', 'archive', 'read', 'missing', 'pin'].includes(String(t)) ? [e as InboundEvent] : [];
+        if (t === 'fake_evolution') return parseEvolutionWebhook((e as { body?: unknown }).body);
+        return ['message', 'reaction', 'status', 'participants', 'group', 'notice', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'event_response', 'event_edit', 'contact', 'presence', 'archive', 'read', 'missing', 'pin'].includes(String(t))
+          ? [e as InboundEvent]
+          : [];
       });
       // El asunto que llegó con el mensaje es el que devuelve chatInfo (como el servidor real).
       for (const e of out) {

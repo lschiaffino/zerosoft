@@ -147,6 +147,10 @@ describe('Flow: rate limit del webhook entrante', () => {
 
   it('una IP que prueba tokens inexistentes queda bloqueada', async () => {
     vi.stubEnv('RATE_LIMIT_DISABLED', 'false');
+    // El límite es de ventana fija (60 s): si las 122 llamadas cruzan el borde del minuto, el contador vuelve a
+    // cero y la última da 404. El reloj queda fijo en el medio de una ventana.
+    const midWindow = Math.floor(Date.now() / 60_000) * 60_000 + 30_000;
+    vi.spyOn(Date, 'now').mockReturnValue(midWindow);
     const ip = `198.51.100.${Math.floor(Math.random() * 250)}`;
     const statuses: number[] = [];
     for (let i = 0; i < 122; i++) statuses.push((await post(`fh_${crypto.randomUUID().replace(/-/g, '')}`, ip)).status);

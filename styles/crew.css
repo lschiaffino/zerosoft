@@ -36,6 +36,16 @@
 .cw-row-archive:hover { background: var(--ui-hover); color: var(--ink); }
 .cw-row-archive:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 @media (hover: none) { .cw-row-archive { opacity: 1; } }
+/* Elegir varias: la casilla al principio de la fila (40px para tocar), la barra con lo elegido y el aviso con Deshacer. */
+.cw-list.has-pick .cw-row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px 8px; }
+.cw-list.has-pick .cw-row:has(> .cw-row-archive) { grid-template-columns: 40px minmax(0, 1fr) auto auto; }
+.cw-row-pick { display: inline-grid; place-items: center; width: 40px; height: 40px; cursor: pointer; }
+.cw-row-pick input { margin: 0; cursor: pointer; }
+.cw-row[data-picked] { background: var(--ui-hover); }
+.cw-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-1, 3px); }
+.cw-bulk-count { flex: 1 1 auto; font-weight: 600; }
+.cw-bulk .btn { min-height: 40px; }
+.cw-undo-toasts .ui-toast-action { min-height: 40px; min-width: 40px; }
 .cw-stat { font-family: var(--font-data); font-size: 0.8125rem; white-space: nowrap; }
 .cw-add { color: var(--ok-ink); }
 .cw-del { color: var(--bad-ink); }
@@ -155,6 +165,9 @@
 .cw-note-add { display: flex; align-items: center; justify-content: center; width: 24px; height: 1.5em; padding: 0; border: 0; border-radius: var(--radius-1, 3px); background: transparent; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
 .cw-note-add:hover, .cw-note-add[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
 .cw-note-add:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* Arrastrar el + para elegir un rango (mouse o lápiz): sin selección de texto mientras dura. */
+.cw-diff-table.has-notes .cw-note-add { user-select: none; }
+.cw-diff-table.is-dragging, .cw-diff-table.is-dragging .cw-note-add { cursor: row-resize; user-select: none; }
 @media (hover: hover) and (pointer: fine) {
   .cw-dl .cw-note-add { opacity: 0; }
   .cw-dl:hover .cw-note-add, .cw-note-add:focus-visible, .cw-note-add[aria-expanded="true"], .cw-dl.has-note .cw-note-add { opacity: 1; }
