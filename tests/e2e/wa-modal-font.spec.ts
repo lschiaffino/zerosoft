@@ -132,6 +132,9 @@ test('the modals inside the Lines and Inbox chat use the look font: five looks, 
           const event = page.getByRole('dialog').filter({ has: page.getByTestId('event-dialog') });
           await expect(event).toBeVisible({ timeout: 120_000 });
           expect(await offFont(event)).toEqual([]);
+          // "Empieza" es un fieldset: sin el borde gris del navegador alrededor de la fecha y la hora.
+          const when = event.getByTestId('event-dialog').locator('fieldset').first();
+          expect(await when.evaluate((f) => getComputedStyle(f).borderTopStyle)).toBe('none');
           await shot('event');
           await page.keyboard.press('Escape');
           await expect(event).toBeHidden();
