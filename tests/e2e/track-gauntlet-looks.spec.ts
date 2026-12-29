@@ -79,7 +79,7 @@ async function seedOnce(page: Page): Promise<Seed> {
     issues.push(is.id);
   }
   // Favoritos del sidebar y la pestaña de triage (vacía) del team.
-  await ok(page, page.request.post('/api/track/favorites', { data: { kind: 'plan', id: plan.id, favorite: true } }));
+  await ok(page, page.request.put('/api/track/favorites', { data: { kind: 'plan', id: plan.id, favorite: true } }));
   await ok(page, page.request.patch(`/api/track/projects/${t.id}`, { data: { triageEnabled: true } }));
   seed = { team: t.id, key: t.slug.toUpperCase(), cycle: cycle.id, plan: plan.id, issues };
   return seed;
