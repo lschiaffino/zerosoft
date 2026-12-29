@@ -1192,6 +1192,14 @@
     "previewTag": "Internal preview",
     "previewBanner": "{name} isn't available to customers yet. You see it because you're on the zerosoft team."
   },
+  "browserDownload": {
+    "title": "ZeroBrowser for Mac",
+    "lead": "Internal preview for the zerosoft team. Needs macOS 14 or later on a Mac with Apple silicon.",
+    "download": "Download for Mac",
+    "releases": "All versions",
+    "version": "v{version}",
+    "note": "Apple hasn't notarized it yet. The first time, right-click the app and choose Open, or run <code>xattr -dr com.apple.quarantine ZeroBrowser.app</code>."
+  },
   "desktop": {
     "pickLabel": "Your computer",
     "macArm": "Mac with Apple silicon",

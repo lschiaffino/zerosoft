@@ -20,8 +20,39 @@ env:
   IMAGE: ghcr.io/lschiaffino/zerosoft-evolution
 
 jobs:
+  # Los tests unitarios y de contrato de Evolution (vitest, sin base) sobre el código con los parches. La imagen se
+  # arma y se publica solo si pasan.
+  test:
+    if: github.event_name != 'schedule'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Código de Evolution con los parches
+        run: |
+          version=$(cat infra/evolution/VERSION)
+          git clone --depth 1 --branch "$version" https://github.com/evolution-foundation/evolution-api.git evolution
+          cd evolution
+          for p in ../infra/evolution/patches/*.patch; do echo "aplicando $p"; git apply --whitespace=nowarn "$p"; done
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+      - name: Tests de Evolution
+        working-directory: evolution
+        env:
+          DATABASE_PROVIDER: postgresql
+          DATABASE_CONNECTION_URI: postgresql://user:pass@localhost:5432/evolution?schema=public
+        run: |
+          npm ci
+          npm run db:generate
+          npx tsc --noEmit
+          npm test
+
   build:
     if: github.event_name != 'schedule'
+    needs: test
     permissions:
       contents: read
       packages: write
@@ -34,7 +65,7 @@ jobs:
           version=$(cat infra/evolution/VERSION)
           level=$(cat infra/evolution/PATCH_LEVEL)
           echo "TAG=${version}-zs${level}" >> "$GITHUB_ENV"
-          git clone --depth 1 --branch "$version" https://github.com/EvolutionAPI/evolution-api.git evolution
+          git clone --depth 1 --branch "$version" https://github.com/evolution-foundation/evolution-api.git evolution
           cd evolution
           for p in ../infra/evolution/patches/*.patch; do echo "aplicando $p"; git apply --whitespace=nowarn "$p"; done
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -70,19 +101,13 @@ jobs:
       - name: ¿Hay una versión nueva de Evolution?
         run: |
           current=$(cat infra/evolution/VERSION)
-          latest=$(gh api repos/EvolutionAPI/evolution-api/releases/latest -q .tag_name)
+          latest=$(gh api repos/evolution-foundation/evolution-api/releases/latest -q .tag_name)
           echo "actual $current, última $latest"
           if [ "$latest" = "$current" ]; then echo "sin cambios"; exit 0; fi
           # Ya avisado: no se repite el issue o el PR cada lunes.
           if gh pr list --search "Evolution $latest in:title" --state all --json number -q '.[0].number' | grep -q .; then exit 0; fi
           if gh issue list --search "Evolution $latest in:title" --state all --json number -q '.[0].number' | grep -q .; then exit 0; fi
-          git clone --depth 1 --branch "$latest" https://github.com/EvolutionAPI/evolution-api.git evo
-          src=evo/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-          if grep -A6 "'chats.update'" "$src" | grep -q "archived"; then
-            gh issue create --title "Evolution $latest ya manda el estado del chat en CHATS_UPDATE" \
-              --body "La versión oficial $latest ya incluye lo que hace infra/evolution/patches/0001. Se puede volver a la imagen oficial (evoapicloud/evolution-api:v$latest) y borrar el parche."
-            exit 0
-          fi
+          git clone --depth 1 --branch "$latest" https://github.com/evolution-foundation/evolution-api.git evo
           ok=true
           # En orden y uno sobre otro, como al armar la imagen: un parche puede tocar lo que agregó uno anterior.
           for p in infra/evolution/patches/*.patch; do (cd evo && git apply --whitespace=nowarn "../$p") || ok=false; done

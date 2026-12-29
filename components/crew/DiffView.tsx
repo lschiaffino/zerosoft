@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { dragRange } from '@/lib/crew/diff-drag';
 import { LIMITS, clip, noteKey, parsePatch, rangeCode, type DiffFile, type DiffLine, type DiffNote } from '@/lib/crew/types';
+import { fileSig, parseViewed, setViewed, viewedState, type ViewedMap } from '@/lib/crew/diff-viewed';
 
 type CodeLine = DiffLine & { kind: 'add' | 'del' | 'ctx' };
 
@@ -62,27 +63,35 @@ type Editing = { path: string; start: number; end: number; pivot: number; origin
  * formulario para sumar la línea de arriba o la de abajo (sin teclado, en el teléfono). Con el mouse o un lápiz, además,
  * se arrastra el + de una línea hasta otra y al soltar se abre la nota con ese rango. En una pantalla táctil el arrastre
  * queda para el scroll. Sin `onNotes`, solo lectura.
+ *
+ * Con `viewedKey`, cada archivo tiene "Visto" (lib/crew/diff-viewed): lo pliega y queda guardado en este navegador. Si
+ * un seguimiento lo vuelve a cambiar, vuelve abierto y sin marcar, con "Cambió desde que lo viste".
  */
 export default function DiffView({
   patch,
   truncated,
   notes = [],
   onNotes,
+  viewedKey,
 }: {
   patch: string;
   truncated: boolean;
   notes?: DiffNote[];
   onNotes?: (next: DiffNote[]) => void;
+  viewedKey?: string;
 }) {
   const t = useTranslations('crew.diff');
   const tn = useTranslations('crew.notes');
-  const files = useMemo(() => parsePatch(patch).map((f) => ({ ...f, rows: fileRows(f) })), [patch]);
+  const files = useMemo(() => parsePatch(patch).map((f) => ({ ...f, rows: fileRows(f), sig: fileSig(f) })), [patch]);
   const byKey = useMemo(() => new Map(notes.map((n) => [noteKey(n), n])), [notes]);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const editingOpen = !!editing;
+  const [viewed, setViewedMap] = useState<ViewedMap>({});
+  // Lo que se abrió o plegó a mano, por ruta y firma: si el archivo cambia, vuelve a lo que diga "Visto".
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
   const dragRef = useRef<Drag | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   /** El clic que llega justo después de soltar un arrastre no abre otra nota. */
@@ -92,7 +101,32 @@ export default function DiffView({
     if (editingOpen) inputRef.current?.focus();
   }, [editingOpen]);
 
+  useEffect(() => {
+    if (!viewedKey) return;
+    try {
+      setViewedMap(parseViewed(window.localStorage.getItem(viewedKey)));
+    } catch {
+      setViewedMap({});
+    }
+  }, [viewedKey]);
+
   if (!files.length) return null;
+  const foldKey = (f: (typeof files)[number]) => `${f.path}\n${f.sig}`;
+  const stateOf = (f: (typeof files)[number]) => (viewedKey ? viewedState(viewed, f.path, f.sig) : 'unviewed');
+  const isOpen = (f: (typeof files)[number]) => folded[foldKey(f)] ?? stateOf(f) !== 'viewed';
+  const markViewed = (f: (typeof files)[number], on: boolean) => {
+    if (!viewedKey) return;
+    const next = setViewed(viewed, files, f.path, f.sig, on);
+    setViewedMap(next);
+    setFolded((m) => ({ ...m, [foldKey(f)]: !on }));
+    try {
+      if (Object.keys(next).length) window.localStorage.setItem(viewedKey, JSON.stringify(next));
+      else window.localStorage.removeItem(viewedKey);
+    } catch {
+      // Sin almacenamiento (ventana privada): vale mientras la página está abierta.
+    }
+  };
+  const seen = viewedKey ? files.filter((f) => stateOf(f) === 'viewed').length : 0;
   const editable = !!onNotes;
   const fileOf = (path: string) => files.find((f) => f.path === path);
 
@@ -188,14 +222,48 @@ export default function DiffView({
   return (
     <div className="cw-diff" data-testid="crew-diff">
       {truncated && <p className="ui-help">{t('truncated')}</p>}
-      {files.map((f) => (
-        <details key={`${f.oldPath}>${f.path}`} className="cw-diff-file" open data-testid="crew-diff-file">
+      {viewedKey && (
+        <p className="ui-help cw-diff-seen num" role="status" data-testid="crew-diff-seen" data-seen={seen}>
+          {t('seen', { n: seen, total: files.length })}
+        </p>
+      )}
+      {files.map((f) => {
+        const state = stateOf(f);
+        return (
+        <details
+          key={`${f.oldPath}>${f.path}`}
+          className="cw-diff-file"
+          open={isOpen(f)}
+          onToggle={(e) => {
+            const open = e.currentTarget.open;
+            if (open !== isOpen(f)) setFolded((m) => ({ ...m, [foldKey(f)]: open }));
+          }}
+          data-testid="crew-diff-file"
+          data-viewed={viewedKey ? state : undefined}
+        >
           <summary className="cw-diff-head">
             <span className="cw-diff-path cw-mono">{f.status === 'renamed' ? `${f.oldPath} → ${f.path}` : f.path}</span>
             <span className="cw-diff-kind">{t(`kind.${f.status}`)}</span>
+            {state === 'changed' && (
+              <span className="cw-diff-changed" data-testid="crew-diff-changed">
+                {t('changedSince')}
+              </span>
+            )}
             <span className="cw-stat num">
               <span className="cw-add">+{f.additions}</span> <span className="cw-del">−{f.deletions}</span>
             </span>
+            {viewedKey && (
+              <label className="ui-check cw-diff-viewed">
+                <input
+                  type="checkbox"
+                  checked={state === 'viewed'}
+                  onChange={(e) => markViewed(f, e.target.checked)}
+                  aria-label={t('viewedFile', { path: f.path })}
+                  data-testid="crew-diff-viewed"
+                />
+                <span>{t('viewed')}</span>
+              </label>
+            )}
           </summary>
           {f.binary ? (
             <p className="cw-diff-note">{t('binary')}</p>
@@ -413,7 +481,8 @@ export default function DiffView({
             </div>
           )}
         </details>
-      ))}
+        );
+      })}
     </div>
   );
 }

@@ -222,6 +222,8 @@
   line-height: 1.1;
 }
 .docs-cell-page { display: inline-flex; align-items: center; gap: 8px; }
+/* El ícono (emoji, imagen o el documento genérico) ocupa siempre lo mismo: los títulos quedan alineados. */
+.docs-cell-page > :first-child { flex: none; display: inline-flex; justify-content: center; width: 18px; line-height: 1; }
 .docs-inline-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .docs-inline-link:hover { color: var(--accent-ink); }
 

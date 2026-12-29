@@ -15,6 +15,26 @@ const phone = () => `54911${Math.floor(10_000_000 + Math.random() * 89_999_999)}
 const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const indent = (l: Locator) => l.evaluate((el) => parseFloat(getComputedStyle(el).paddingInlineStart));
 
+/**
+ * Abre el diálogo desde el menú del clic derecho de la fila. El menú se abre debajo del puntero: a 390 el puntero
+ * puede quedar sobre "Silenciar", que abre su submenú encima de la opción buscada. Por eso la opción se elige con el
+ * teclado (foco y Enter, como una persona sin mouse), y un menú que quedó abierto de un intento anterior se cierra
+ * con Esc antes de volver a probar (si no, tapa la fila y el clic derecho no llega).
+ */
+async function openFromMenu(page: Page, row: Locator, item: string, dialog: Locator) {
+  await expect(async () => {
+    if (!(await dialog.isVisible())) {
+      if (await page.getByTestId('context-menu').isVisible()) await page.keyboard.press('Escape');
+      await expect(page.getByTestId('context-menu')).toHaveCount(0, { timeout: 2_000 });
+      await row.click({ button: 'right', timeout: 5_000 });
+      const option = page.getByRole('menuitem', { name: item });
+      await option.focus({ timeout: 5_000 });
+      await option.press('Enter');
+    }
+    await expect(dialog).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
 async function sql(statement: string, args: Array<string | number> = []): Promise<Array<Record<string, unknown>>> {
   const db = e2eDb();
   try {
@@ -105,15 +125,7 @@ for (const size of [
       const row = page.locator(`[data-testid="chat-row"][data-chat-id="${line.chatId}"]`);
       await expect(row).toBeVisible({ timeout: 30_000 });
       const dialog = page.getByRole('dialog', { name: 'Move to folder' });
-      const open = async () => {
-        await expect(async () => {
-          if (!(await dialog.isVisible())) {
-            await row.click({ button: 'right', timeout: 5_000 });
-            await page.getByRole('menuitem', { name: 'Move to folder' }).click({ timeout: 5_000 });
-          }
-          await expect(dialog).toBeVisible({ timeout: 2_000 });
-        }).toPass({ timeout: 30_000 });
-      };
+      const open = () => openFromMenu(page, row, 'Move to folder', dialog);
       const q = dialog.getByTestId('lines-move-q');
       const mine = dialog.getByTestId('lines-move-mine');
       const btn = (name: string) => mine.getByRole('button', { name });
@@ -226,15 +238,7 @@ for (const size of [
       const row = page.locator('.ib-item', { hasText: title });
       await expect(row).toBeVisible({ timeout: 30_000 });
       const dialog = page.getByRole('dialog', { name: 'Add to folder' });
-      const open = async () => {
-        await expect(async () => {
-          if (!(await dialog.isVisible())) {
-            await row.click({ button: 'right', timeout: 5_000 });
-            await page.getByRole('menuitem', { name: 'Add to folder' }).click({ timeout: 5_000 });
-          }
-          await expect(dialog).toBeVisible({ timeout: 2_000 });
-        }).toPass({ timeout: 30_000 });
-      };
+      const open = () => openFromMenu(page, row, 'Add to folder', dialog);
       const q = dialog.getByTestId('ib-move-q');
       const list = dialog.getByTestId('ib-move-list');
       const btn = (name: string) => list.getByRole('button', { name });

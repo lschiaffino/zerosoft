@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Notion',
   alsoCompared: ['Confluence'],
-  lastReviewed: '2026-12-28',
+  lastReviewed: '2026-12-29',
   areas: [
     { id: 'editing', label: { en: 'Editing', es: 'Edición', pt: 'Edição' } },
     { id: 'databases', label: { en: 'Databases', es: 'Bases de datos', pt: 'Bancos de dados' } },
@@ -33,7 +33,11 @@ const parity: ProductParity = {
       id: 'toggles-callouts',
       area: 'editing',
       label: { en: 'Toggles, toggle headings, callouts and nesting', es: 'Toggles, títulos plegables, callouts y anidado', pt: 'Toggles, títulos recolhíveis, callouts e aninhamento' },
-      detail: { en: 'Nest with Tab up to 6 levels', es: 'Anidado con Tab hasta 6 niveles', pt: 'Aninhamento com Tab até 6 níveis' },
+      detail: {
+        en: 'Nest with Tab up to 6 levels. Open or close every toggle on the page at once from the page menu or with ⌘⌥T (Ctrl+Alt+T)',
+        es: 'Anidado con Tab hasta 6 niveles. Abrir o cerrar todos los toggles de la página de una vez desde el menú de la página o con ⌘⌥T (Ctrl+Alt+T)',
+        pt: 'Aninhamento com Tab até 6 níveis. Abrir ou fechar todos os toggles da página de uma vez pelo menu da página ou com ⌘⌥T (Ctrl+Alt+T)',
+      },
       status: 'have',
       competitorHas: true,
     },
@@ -164,7 +168,7 @@ const parity: ProductParity = {
       id: 'block-menu',
       area: 'editing',
       label: { en: 'Block menu: drag to reorder, turn into, duplicate', es: 'Menú de bloque: arrastrar para reordenar, convertir, duplicar', pt: 'Menu de bloco: arrastar para reordenar, transformar, duplicar' },
-      detail: { en: 'With search, shortcuts, text and background color, copy link to block and move to another page. Turn into is offered only where nothing is lost: text blocks change type, a table becomes a database, and images, files, embeds, columns and databases have no Turn into', es: 'Con buscador, atajos, color de texto y fondo, copiar link al bloque y mover a otra página. Convertir en aparece solo donde no se pierde nada: los bloques de texto cambian de tipo, una tabla pasa a base de datos, y las imágenes, archivos, embeds, columnas y bases no tienen Convertir en', pt: 'Com busca, atalhos, cor de texto e fundo, copiar link do bloco e mover para outra página. Transformar em aparece só onde nada se perde: blocos de texto mudam de tipo, uma tabela vira banco de dados, e imagens, arquivos, embeds, colunas e bancos não têm Transformar em' },
+      detail: { en: 'With search, shortcuts, text and background color, copy link to block and move to another page. Turn into is offered only where nothing is lost: text blocks change type, a table becomes a database, and images, files, embeds, columns and databases have no Turn into. Images, videos, audio, PDFs and files have Replace instead: another file in the same block, keeping its caption, width and alignment', es: 'Con buscador, atajos, color de texto y fondo, copiar link al bloque y mover a otra página. Convertir en aparece solo donde no se pierde nada: los bloques de texto cambian de tipo, una tabla pasa a base de datos, y las imágenes, archivos, embeds, columnas y bases no tienen Convertir en. Las imágenes, videos, audios, PDFs y archivos tienen Reemplazar: otro archivo en el mismo bloque, con su leyenda, ancho y alineación', pt: 'Com busca, atalhos, cor de texto e fundo, copiar link do bloco e mover para outra página. Transformar em aparece só onde nada se perde: blocos de texto mudam de tipo, uma tabela vira banco de dados, e imagens, arquivos, embeds, colunas e bancos não têm Transformar em. Imagens, vídeos, áudios, PDFs e arquivos têm Substituir: outro arquivo no mesmo bloco, com legenda, largura e alinhamento' },
       status: 'have',
       competitorHas: true,
     },

@@ -50,7 +50,7 @@ import { applyCitations, buildAgentTools, docsActorOf, type AgentRunContext } fr
 import type { AgentVisitorIdentity } from './agents-context';
 import { changedKeys, draftOf, DRAFTED_KEYS, snapshotColumns, snapshotOfRow, versioningOn, withDraft, type AgentSnapshot } from './agents-draft';
 import { agentRuntimeModel, agentsAiEnabled } from './agents-ai';
-import type { AgentReplyUi } from './agents-config';
+import { AGENT_TONE_RULES, type AgentReplyUi } from './agents-config';
 import { parseUi, resolveNumberedChoice, validateFormSubmission } from './agents-ui-blocks';
 import { parseProcedureState, procedureByKeyword, runProcedureTurn, type AgentProcedureState, type ProcedureTurnResult } from './agents-procedures';
 
@@ -1373,6 +1373,8 @@ export function buildAgentInstructions(
     '- Never invent facts such as prices, policies, dates, links, availability or features. If you do not know, say so.',
     `- Reply in the visitor's language (the language of their last message), in plain text without markdown headings or tables, at most ${agent.guardrails.maxReplyChars} characters.`,
   ];
+  const toneRule = agent.settings.tone ? AGENT_TONE_RULES[agent.settings.tone] : '';
+  if (toneRule) rules.push(`- ${toneRule}`);
   if (agent.guardrails.avoidTopics.length) {
     rules.push(`- Do not discuss these topics; politely decline: ${agent.guardrails.avoidTopics.join('; ')}.`);
   }

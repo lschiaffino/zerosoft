@@ -50,6 +50,8 @@
     "copyLink": "Copiar enlace",
     "copyContents": "Copiar contenido de la página",
     "duplicate": "Duplicar",
+    "expandAllToggles": "Abrir los desplegables",
+    "collapseAllToggles": "Cerrar los desplegables",
     "archive": "Archivar",
     "smallText": "Texto pequeño",
     "stats": "{words} palabras · {characters} caracteres · {minutes} min de lectura",
@@ -85,6 +87,7 @@
       "title": "Emoji"
     },
     "blockMenu": {
+      "replace": "Reemplazar",
       "turnInto": "Convertir en",
       "duplicate": "Duplicar",
       "delete": "Eliminar",
@@ -219,6 +222,7 @@
       "inline": "En línea"
     },
     "media": {
+      "replace": "Reemplazar archivo",
       "videoLabel": "Video: {name}",
       "audioLabel": "Audio: {name}",
       "pdfLabel": "PDF: {name}",
