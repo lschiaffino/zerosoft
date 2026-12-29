@@ -1,8 +1,8 @@
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index 8fceed0..00e334e 100644
+index 07d818615413aafe96e32d2315ded03227ded603..408516351dc26e8c4341b718b99d42822166c58c 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -104,6 +104,7 @@ import makeWASocket, {
+@@ -116,6 +116,7 @@ import makeWASocket, {
    Chat,
    ConnectionState,
    Contact,
@@ -10,19 +10,19 @@ index 8fceed0..00e334e 100644
    decryptPollVote,
    delay,
    DisconnectReason,
-@@ -1485,6 +1486,11 @@ export class BaileysStartupService extends ChannelStartupService {
-             }
+@@ -1866,6 +1867,11 @@ export class BaileysStartupService extends ChannelStartupService {
            }
  
+           const content = unwrapEphemeral(received?.message);
 +          // zerosoft (patches/0019): quién va a un evento. La respuesta llega cifrada con el secreto del evento.
 +          if (messageRaw.messageType === 'encEventResponseMessage') {
 +            await this.zsEventResponse(messageRaw, received);
 +          }
 +
            const isMedia =
-             received?.message?.imageMessage ||
-             received?.message?.videoMessage ||
-@@ -5353,6 +5359,69 @@ export class BaileysStartupService extends ChannelStartupService {
+             content?.imageMessage ||
+             content?.videoMessage ||
+@@ -6654,6 +6660,69 @@ export class BaileysStartupService extends ChannelStartupService {
      return out;
    }
  

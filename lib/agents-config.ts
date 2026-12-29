@@ -347,6 +347,18 @@ const countryCode = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/);
  * citas, contexto del visitante identificado, memoria, privacidad, bloqueos
  * y el scorecard de calidad. Entra en las versiones como el resto.
  */
+/** Tonos que se eligen en Ajustes; 'default' no agrega ninguna regla. */
+export const AGENT_TONES = ['default', 'professional', 'friendly', 'direct'] as const;
+export type AgentTone = (typeof AGENT_TONES)[number];
+
+/** La regla que entra al prompt por cada tono. */
+export const AGENT_TONE_RULES: Record<AgentTone, string> = {
+  default: '',
+  professional: 'Tone: professional. Polite and precise, no slang, no emojis, no exclamation marks.',
+  friendly: 'Tone: friendly. Warm and conversational, short sentences, an occasional emoji is fine.',
+  direct: 'Tone: direct. Give the answer first in as few words as possible, no filler and no emojis.',
+};
+
 export const settingsConfigSchema = z.object({
   /** Instrucciones que se suman a las generales según por dónde llega la conversación. */
   channelInstructions: z
@@ -358,6 +370,8 @@ export const settingsConfigSchema = z.object({
     .prefault({}),
   /** Cita la fuente (con link si es pública) cuando responde con el conocimiento. */
   citations: z.boolean().default(true),
+  /** Tono de las respuestas. Sin valor o 'default': el que pidan las instrucciones. */
+  tone: z.enum(AGENT_TONES).optional(),
   /** Lee el CRM, las reservas de Cal y los issues de Track del visitante identificado. */
   visitorContext: z.boolean().default(false),
   /** Recuerda datos del visitante identificado entre conversaciones. */

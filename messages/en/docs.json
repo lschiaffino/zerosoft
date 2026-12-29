@@ -50,6 +50,8 @@
     "copyLink": "Copy link",
     "copyContents": "Copy page contents",
     "duplicate": "Duplicate",
+    "expandAllToggles": "Expand all toggles",
+    "collapseAllToggles": "Collapse all toggles",
     "archive": "Archive",
     "smallText": "Small text",
     "stats": "{words} words · {characters} characters · {minutes} min read",

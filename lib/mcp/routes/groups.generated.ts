@@ -5,6 +5,7 @@ import * as r_groups_assignments_47dac0 from "@/app/api/groups/assignments/route
 import * as r_groups_audit_a56d7c from "@/app/api/groups/audit/route";
 import * as r_groups_auto_replies_c29d51 from "@/app/api/groups/auto-replies/route";
 import * as r_groups_availability_4bd541 from "@/app/api/groups/availability/route";
+import * as r_groups_blocked_2e98b1 from "@/app/api/groups/blocked/route";
 import * as r_groups_brief_30d29a from "@/app/api/groups/brief/route";
 import * as r_groups_broadcasts_0dfc18 from "@/app/api/groups/broadcasts/route";
 import * as r_groups_broadcasts_id_d14b1c from "@/lib/routes/groups/broadcasts/[id]/route";
@@ -55,6 +56,7 @@ import * as r_groups_people_9dc092 from "@/app/api/groups/people/route";
 import * as r_groups_people_person_acb116 from "@/app/api/groups/people/person/route";
 import * as r_groups_phone_check_588093 from "@/app/api/groups/phone-check/route";
 import * as r_groups_prefs_5ff743 from "@/app/api/groups/prefs/route";
+import * as r_groups_profile_07a5d9 from "@/app/api/groups/profile/route";
 import * as r_groups_properties_402189 from "@/app/api/groups/properties/route";
 import * as r_groups_push_d7ad63 from "@/app/api/groups/push/route";
 import * as r_groups_push_test_482441 from "@/app/api/groups/push/test/route";
@@ -89,6 +91,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/audit": r_groups_audit_a56d7c,
   "/api/groups/auto-replies": r_groups_auto_replies_c29d51,
   "/api/groups/availability": r_groups_availability_4bd541,
+  "/api/groups/blocked": r_groups_blocked_2e98b1,
   "/api/groups/brief": r_groups_brief_30d29a,
   "/api/groups/broadcasts": r_groups_broadcasts_0dfc18,
   "/api/groups/broadcasts/[id]": r_groups_broadcasts_id_d14b1c,
@@ -139,6 +142,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/people/person": r_groups_people_person_acb116,
   "/api/groups/phone-check": r_groups_phone_check_588093,
   "/api/groups/prefs": r_groups_prefs_5ff743,
+  "/api/groups/profile": r_groups_profile_07a5d9,
   "/api/groups/properties": r_groups_properties_402189,
   "/api/groups/push": r_groups_push_d7ad63,
   "/api/groups/push/test": r_groups_push_test_482441,

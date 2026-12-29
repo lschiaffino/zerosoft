@@ -211,6 +211,13 @@
   border-radius: 0;
 }
 
+/* "No labels": el mismo cuadrado, vacío. */
+.track-filter-swatch-empty {
+  box-sizing: border-box;
+  background: transparent;
+  border: 1px dashed var(--brand-gray-3);
+}
+
 .track-filter-dates {
   display: grid;
   gap: 10px;
