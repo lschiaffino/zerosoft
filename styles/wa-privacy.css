@@ -1,0 +1,74 @@
+/* ============================================================
+   Privacidad de WhatsApp de una línea (Lines) o de un número (Inbox), como Ajustes › Privacidad de WhatsApp Web
+   (components/groups/wa/WaPrivacyDialog.tsx): una fila por ajuste con lo que está puesto, y cada una abre su lista
+   de opciones.
+   ============================================================ */
+
+.wa-privacy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.wa-privacy > .ui-help[role='status'] { margin: 0; padding: 20px 0; text-align: center; }
+.wa-privacy-failed { display: grid; justify-items: start; gap: 8px; }
+.wa-privacy .ui-error { margin: 0; }
+.wa-privacy-lead { margin: 0; }
+
+.wa-privacy-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.wa-privacy-list > li { border-top: 1px solid var(--line); }
+.wa-privacy-list > li:first-child { border-top: 0; }
+.wa-privacy-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.wa-privacy-row:hover { background: var(--ui-hover); }
+button.wa-privacy-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wa-privacy-row > svg { flex: none; color: var(--ink-3); }
+.wa-privacy-text { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.wa-privacy-label { overflow-wrap: anywhere; }
+.wa-privacy-value { font-size: 0.8125rem; color: var(--ink-3); overflow-wrap: anywhere; }
+.wa-privacy-switch .ui-switch { flex: none; }
+
+.wa-privacy-screen { display: grid; gap: 12px; min-width: 0; }
+.wa-privacy-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wa-privacy-title { margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.wa-privacy-back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.wa-privacy-back:hover { background: var(--ui-hover); color: var(--ink); }
+.wa-privacy-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.wa-privacy-options { display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.wa-privacy-options legend { padding: 0 0 6px; font-size: 0.8125rem; color: var(--ink-3); }
+.wa-privacy-options .ui-help { margin: 6px 0 0; }
+.wa-privacy-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+.wa-privacy-option:hover { background: var(--ui-hover); }
+.wa-privacy-option input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.wa-privacy-option input:disabled + span { color: var(--ink-3); }
+.wa-privacy-option:has(input:disabled) { cursor: default; }

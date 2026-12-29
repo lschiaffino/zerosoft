@@ -793,6 +793,13 @@ const parity: ProductParity = {
         'Como Configurações › Privacidade › Contatos bloqueados do WhatsApp, em Ajustes › o cartão de um número de WhatsApp: quem você bloqueou nesse número, Desbloquear em cada um e Adicionar contato bloqueado, que pesquisa as conversas 1:1 dele por nome ou número. O WhatsApp não passa a lista do celular para os dispositivos conectados, então mostra quem foi bloqueado pelo zerosoft. Testado contra um gateway simulado; falta testar com WhatsApp real',
       ],
     }),
+    row('wa-privacy', 'whatsapp', ['Privacy: last seen, online, profile photo, about, groups and read receipts', 'Privacidad: última vez, en línea, foto, info, grupos y confirmaciones de lectura', 'Privacidade: visto por último, online, foto, recado, grupos e confirmações de leitura'], 'partial', {
+      detail: [
+        'Like Settings › Privacy in WhatsApp Web, from Settings › the card of a WhatsApp number: each setting with what is set now, its options one tap away, and read receipts as a switch. Each change goes to WhatsApp at once. "My contacts except" stays if it was set on the phone, but its list is picked there. Tested against a simulated gateway; not yet tried with real WhatsApp',
+        'Como Ajustes › Privacidad de WhatsApp Web, desde Ajustes › la tarjeta de un número de WhatsApp: cada ajuste con lo que está puesto, sus opciones a un toque y las confirmaciones de lectura como interruptor. Cada cambio va a WhatsApp en el acto. "Mis contactos, excepto" queda si se puso en el teléfono, pero su lista se elige ahí. Probado contra un gateway simulado; falta probarlo con WhatsApp real',
+        'Como Configurações › Privacidade do WhatsApp Web, em Ajustes › o cartão de um número de WhatsApp: cada ajuste com o que está definido, suas opções a um toque e as confirmações de leitura como chave. Cada mudança vai para o WhatsApp na hora. "Meus contatos, exceto" fica se foi definido no celular, mas a lista é escolhida lá. Testado contra um gateway simulado; falta testar com WhatsApp real',
+      ],
+    }),
   ],
 };
 

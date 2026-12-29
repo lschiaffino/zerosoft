@@ -72,6 +72,7 @@ import {
   phoneDigits,
   type ArchiveRef,
   type ConnectState,
+  type FullPrivacySettings,
   type GroupInfo,
   type GroupsProvider,
   type HistoryChat,
@@ -79,6 +80,9 @@ import {
   type InboundEvent,
   type Participant,
 } from './groups-provider';
+
+/** La privacidad de fábrica de WhatsApp (sin las confirmaciones de lectura, que van aparte). */
+const FAKE_PRIVACY_DEFAULTS: Omit<FullPrivacySettings, 'readreceipts'> = { last: 'all', online: 'all', profile: 'all', status: 'all', groupadd: 'all' };
 import type { GatewayReceipt } from './wa-receipts';
 import { parseEvolutionWebhook } from './groups-provider-bridge';
 import type { WaEventInfo } from './wa-event';
@@ -147,6 +151,10 @@ interface FakeState {
   failArchivesCode?: 'unreachable' | 'app_state_unavailable';
   /** "Confirmaciones de lectura" de la cuenta (sin valor: prendidas). */
   readReceipts?: 'all' | 'none';
+  /** El resto de Ajustes › Privacidad (sin valor: los de fábrica de WhatsApp). */
+  privacy?: Omit<FullPrivacySettings, 'readreceipts'>;
+  /** Cada cambio de privacidad que pidió la app (tests). */
+  privacyUpdates?: FullPrivacySettings[];
   /** Mensajes que "no se pudieron descifrar", por chat: los devuelve fetchHistory. */
   withheld?: Map<string, InboundEvent[]>;
   /** Cada pedido de historial que hizo la app (tests). */
@@ -772,6 +780,17 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       requireConnected();
       return { readReceipts: s.readReceipts ?? 'all' };
     },
+    fullPrivacy: async () => {
+      requireConnected();
+      return { ...FAKE_PRIVACY_DEFAULTS, ...s.privacy, readreceipts: s.readReceipts ?? 'all' };
+    },
+    updatePrivacy: async (next) => {
+      requireConnected();
+      s.privacyUpdates = [...(s.privacyUpdates ?? []), next].slice(-50);
+      const { readreceipts, ...rest } = next;
+      s.readReceipts = readreceipts;
+      s.privacy = rest;
+    },
     messageReceipts: async (_chatId, providerMessageId) => {
       requireConnected();
       s.receiptRequests = (s.receiptRequests ?? 0) + 1;
@@ -963,6 +982,15 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       for (const e of events) {
         const ev = (e ?? {}) as { type?: unknown; readreceipts?: unknown };
         if (ev.type === 'fake_privacy' && (ev.readreceipts === 'all' || ev.readreceipts === 'none')) s.readReceipts = ev.readreceipts;
+        // { type: 'fake_privacy', last: 'none', ... }: el resto, como si se cambiara en el teléfono.
+        if (ev.type === 'fake_privacy') {
+          const e2 = ev as Record<string, unknown>;
+          const next = { ...FAKE_PRIVACY_DEFAULTS, ...s.privacy };
+          for (const k of ['last', 'profile', 'status'] as const) if (['all', 'contacts', 'contact_blacklist', 'none'].includes(String(e2[k]))) next[k] = e2[k] as typeof next[typeof k];
+          if (e2.online === 'all' || e2.online === 'match_last_seen') next.online = e2.online;
+          if (['all', 'contacts', 'contact_blacklist'].includes(String(e2.groupadd))) next.groupadd = e2.groupadd as typeof next.groupadd;
+          s.privacy = next;
+        }
       }
       // Otro teléfono para la cuenta (el próximo estado lo informa).
       for (const e of events) {

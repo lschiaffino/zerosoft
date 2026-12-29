@@ -704,5 +704,53 @@
       "forbidden": "Você não pode administrar este número.",
       "generic": "Algo deu errado. Tente de novo."
     }
+  },
+  "privacySettings": {
+    "open": "Privacidade",
+    "title": "Privacidade",
+    "lead": "Quem pode ver suas informações pessoais neste número do WhatsApp. As mudanças vão direto para o WhatsApp, como se você as fizesse no celular.",
+    "loading": "Lendo a privacidade do WhatsApp",
+    "loadError": "Não foi possível ler a privacidade do WhatsApp.",
+    "retry": "Tentar de novo",
+    "close": "Fechar",
+    "back": "Voltar para privacidade",
+    "saved": "Salvo no WhatsApp",
+    "rows": {
+      "last": "Visto por último e online",
+      "profile": "Foto do perfil",
+      "status": "Recado",
+      "groupadd": "Grupos",
+      "readreceipts": "Confirmações de leitura"
+    },
+    "legends": {
+      "last": "Quem pode ver meu visto por último",
+      "online": "Quem pode ver quando estou online",
+      "profile": "Quem pode ver minha foto do perfil",
+      "status": "Quem pode ver meu recado",
+      "groupadd": "Quem pode me adicionar a grupos"
+    },
+    "values": {
+      "all": "Todos",
+      "contacts": "Meus contatos",
+      "contact_blacklist": "Meus contatos, exceto alguns",
+      "none": "Ninguém",
+      "online_all": "Todos",
+      "online_match_last_seen": "Igual ao visto por último"
+    },
+    "lastAndOnline": "{last}, online visível para todos",
+    "readHelp": "Se você desativar, não vai enviar nem receber confirmações de leitura. Em grupos elas são sempre enviadas.",
+    "onlineHelp": "Se você não compartilhar o visto por último ou quando está online, não vai poder ver o das outras pessoas.",
+    "groupaddHelp": "Os admins que não puderem adicionar você a um grupo ainda podem convidar você no privado.",
+    "exceptHelp": "A lista de exceções é escolhida no celular. Escolha outra opção para substituí-la.",
+    "errors": {
+      "not_connected": "Este WhatsApp não está conectado. Conecte de novo e tente.",
+      "unsupported": "A conexão do WhatsApp deste número não pode mudar a privacidade.",
+      "unknown_current": "O WhatsApp não informou a privacidade atual. Tente de novo em instantes.",
+      "send_failed": "O WhatsApp não aceitou a mudança. Tente de novo.",
+      "invalid_input": "Essa opção não está disponível.",
+      "forbidden": "Você não pode gerenciar este número.",
+      "not_found": "Este número não está mais aqui.",
+      "generic": "Algo deu errado. Tente de novo."
+    }
   }
 }

@@ -65,6 +65,7 @@ import {
   type Participant,
   type ParticipantAction,
   type PrivacySettings,
+  type FullPrivacySettings,
   type ParticipantResult,
   type PinKey,
   type ProviderKind,
@@ -819,6 +820,38 @@ export function parseEvolutionPrivacy(raw: unknown): PrivacySettings | null {
   const body = (r.readreceipts !== undefined ? r : (r.privacySettings ?? r.data ?? r.response ?? {})) as Json;
   const v = String(body?.readreceipts ?? '').toLowerCase();
   return v === 'all' || v === 'none' ? { readReceipts: v } : null;
+}
+
+const AUDIENCES = ['all', 'contacts', 'contact_blacklist', 'none'];
+
+/**
+ * La misma respuesta, completa (Ajustes › Privacidad): `last`, `online`, `profile`, `status`, `groupadd` y
+ * `readreceipts`. Si falta uno o trae un valor que no se conoce: null (cambiarla mandaría los seis y podría pisar
+ * uno que no se leyó).
+ */
+export function parseEvolutionFullPrivacy(raw: unknown): FullPrivacySettings | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Json;
+  const body = (r.readreceipts !== undefined ? r : (r.privacySettings ?? r.data ?? r.response ?? {})) as Json;
+  const v = (k: string) => String(body?.[k] ?? '').toLowerCase();
+  const last = v('last');
+  const online = v('online');
+  const profile = v('profile');
+  const status = v('status');
+  const groupadd = v('groupadd');
+  const readreceipts = v('readreceipts');
+  if (![last, profile, status].every((x) => AUDIENCES.includes(x))) return null;
+  if (online !== 'all' && online !== 'match_last_seen') return null;
+  if (!['all', 'contacts', 'contact_blacklist'].includes(groupadd)) return null;
+  if (readreceipts !== 'all' && readreceipts !== 'none') return null;
+  return {
+    last: last as FullPrivacySettings['last'],
+    online,
+    profile: profile as FullPrivacySettings['profile'],
+    status: status as FullPrivacySettings['status'],
+    groupadd: groupadd as FullPrivacySettings['groupadd'],
+    readreceipts,
+  };
 }
 
 /**
@@ -2174,6 +2207,13 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
     /** /chat/fetchPrivacySettings: { readreceipts: 'all' | 'none', profile, status, online, last, groupadd }. */
     async privacySettings() {
       return parseEvolutionPrivacy(await api(`/chat/fetchPrivacySettings/${instance}`));
+    },
+    async fullPrivacy() {
+      return parseEvolutionFullPrivacy(await api(`/chat/fetchPrivacySettings/${instance}`));
+    },
+    /** /chat/updatePrivacySettings: Evolution valida los seis campos y los cambia uno por uno en WhatsApp. */
+    async updatePrivacy(settings) {
+      await api(`/chat/updatePrivacySettings/${instance}`, 'POST', { ...settings });
     },
     /**
      * /chat/messageReceipts (parche 0014 de infra/evolution): las confirmaciones

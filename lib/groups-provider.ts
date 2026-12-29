@@ -547,6 +547,23 @@ export interface PrivacySettings {
   readReceipts: ReadReceiptsSetting;
 }
 
+/** Quién ve algo (WhatsApp › Privacidad): todos, mis contactos, mis contactos excepto…, nadie. */
+export type PrivacyAudience = 'all' | 'contacts' | 'contact_blacklist' | 'none';
+
+/**
+ * Ajustes › Privacidad de WhatsApp completos, con los nombres de Baileys/Evolution: `last` (última vez), `online`
+ * ('all' o 'match_last_seen': igual que la última vez), `profile` (foto), `status` (info), `groupadd` (quién te
+ * agrega a grupos: sin 'none') y `readreceipts`.
+ */
+export interface FullPrivacySettings {
+  last: PrivacyAudience;
+  online: 'all' | 'match_last_seen';
+  profile: PrivacyAudience;
+  status: PrivacyAudience;
+  groupadd: Exclude<PrivacyAudience, 'none'>;
+  readreceipts: ReadReceiptsSetting;
+}
+
 export interface GroupsProvider {
   readonly kind: ProviderKind;
   /** Nombre, foto y datos de un chat (grupo: asunto, descripción y participantes; persona: perfil). */
@@ -669,6 +686,13 @@ export interface GroupsProvider {
    * administrado) y el falso: WAHA no tiene un equivalente.
    */
   privacySettings?(): Promise<PrivacySettings | null>;
+  /**
+   * Ajustes › Privacidad completos de la cuenta (lib/wa-privacy-settings.ts). null si el servidor no los dio todos.
+   * Evolution (y el QR administrado) y el falso.
+   */
+  fullPrivacy?(): Promise<FullPrivacySettings | null>;
+  /** Cambia la privacidad de la cuenta en WhatsApp. Evolution pide los seis a la vez. */
+  updatePrivacy?(settings: FullPrivacySettings): Promise<void>;
   /**
    * Las confirmaciones por persona ("Leído por", "Entregado a") de un mensaje
    * propio en un grupo. Solo Evolution con el parche 0014 de infra/evolution
