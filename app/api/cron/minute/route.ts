@@ -107,6 +107,8 @@ export async function GET(req: NextRequest) {
   await pruneChatEvents().catch(() => null);
   // Inbox y Lines: archivar en WhatsApp lo que no salió en el momento (reintentos con backoff, claim por fila) y el feed en vivo de las listas.
   const waArchive = await import('@/lib/wa-archive-sync').then((m) => m.runArchivePushes({ limit: 100, deadline: start + 30_000 })).catch(() => null);
+  // Inbox y Lines: archivados del teléfono para chats que todavía no estaban (se aplican cuando aparecen; lib/wa-archive-pending.ts).
+  const waArchivePending = await import('@/lib/wa-archive-pending').then((m) => m.runPendingArchives({ limit: 100, deadline: start + 33_000 })).catch(() => null);
   // Inbox y Lines: el historial de los chats con mensajes que WhatsApp no pudo entregar (lib/wa-history-gaps.ts).
   const waHistory = await import('@/lib/wa-history-gaps').then((m) => m.runHistoryFetches({ limit: 20, deadline: start + 35_000 })).catch(() => null);
   // Inbox y Lines: los archivos de WhatsApp que no se pudieron bajar al llegar (reintentos espaciados, claim por fila).
@@ -212,5 +214,5 @@ export async function GET(req: NextRequest) {
     .then((r) => r?.map(({ job, mode, status }) => ({ job, mode, status })) ?? null)
     .catch(() => null);
   const deployNotify = await deployNotifyRun;
-  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, crmScheduledEmails, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, waDelay, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackPush, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, chatExports, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmExports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
+  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, crmScheduledEmails, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waArchivePending, waHistory, waMedia, waDelay, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackPush, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, chatExports, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmExports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
 }

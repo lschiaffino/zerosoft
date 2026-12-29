@@ -50,6 +50,7 @@ import WhenDialog, { type WhenKind } from './WhenDialog';
 import ScheduleDialog, { type ScheduleTarget } from './ScheduleDialog';
 import ImportBanner from './ImportBanner';
 import WaDelayBanner from './WaDelayBanner';
+import WaArchiveBanner from './WaArchiveBanner';
 import AwayBanner from './AwayBanner';
 import DailyBrief, { useDailyBrief } from '@/components/groups/DailyBrief';
 import type { BriefPayload } from '@/lib/daily-brief';
@@ -1952,6 +1953,7 @@ export default function InboxApp(props: {
         {!q && <ImportBanner />}
         {/* Un WhatsApp que recibe en tandas atrasadas y no se curó solo (lib/wa-delivery-delay.ts). */}
         {!q && <WaDelayBanner accounts={accounts} onLinked={() => void reloadState()} />}
+        {!q && <WaArchiveBanner accounts={accounts} onLinked={() => void reloadState()} />}
         {/* La respuesta automática de ausencia contestando (lib/inbox/away.ts), con Apagar. */}
         {!q && <AwayBanner accounts={accounts} onChanged={() => void reloadState()} />}
         {/* "Chats bloqueados" (como WhatsApp): arriba de todo en la bandeja, solo si hay alguno. Abre con el PIN. */}

@@ -666,6 +666,11 @@ export default function NumbersSettings({
                                   {t('wa.archiveBroken')}
                                 </p>
                               )}
+                              {n.status === 'connected' && !n.caps.archiveSync && n.provider !== 'sample' && (
+                                <p className="ui-help" data-testid="line-archive-unsupported">
+                                  {t('wa.archiveUnsupported')}
+                                </p>
+                              )}
                               {n.deliveryDelay && (
                                 <p className="gr-banner is-warn" role="status" data-testid="line-delivery-delayed">
                                   {t('wa.lineDelayedHere')}

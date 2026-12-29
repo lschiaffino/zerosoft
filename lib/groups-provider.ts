@@ -19,6 +19,7 @@
  * nunca incluyen credenciales en los errores: ProviderError lleva un código
  * corto y, a lo sumo, el status HTTP del proveedor.
  */
+import type { RawNotice } from './wa-system-notices';
 import type { MediaWire } from './wa-media-wire';
 import type { LinkHqRef } from './wa-link-thumb';
 import type { ForwardFlag } from './wa-forward';
@@ -106,6 +107,11 @@ export interface ProviderCaps {
   mentionAll: boolean;
   /** Sacar la foto de un grupo (WAHA sí; Evolution solo la cambia). */
   pictureRemove?: boolean;
+  /**
+   * Archivar se sincroniza con WhatsApp en las dos direcciones (archiveChat y los avisos `archive` del teléfono).
+   * Evolution sí (parches 0001 y 0004 de infra/evolution); WAHA y la Cloud API no: Ajustes lo dice.
+   */
+  archiveSync?: boolean;
   /** Vincular con un código de 8 caracteres en el teléfono en vez del QR (WhatsApp › Vincular con el número de teléfono). */
   pairing?: boolean;
   /** El perfil propio de la cuenta (foto, nombre e info), como Ajustes › Perfil de WhatsApp. Evolution y WAHA. */
@@ -117,10 +123,10 @@ export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, pollVote: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
   waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true, pairing: true, profile: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
-  evolution: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
-  managed: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
+  evolution: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
+  managed: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
   sample: { events: true, groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
-  fake: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true, pairing: true, profile: true },
+  fake: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true, pairing: true, profile: true },
 };
 
 export type ConnectStatus = 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -331,7 +337,13 @@ export type InboundEvent =
    * Alguien fijó o desfijó un mensaje en el chat de WhatsApp (desde el teléfono, otra persona del chat o el eco de uno
    * de zerosoft): pinInChatMessage. `at`: cuándo, si el proveedor lo dice.
    */
-  | { type: 'pin'; chatId: string; providerMessageId: string; pinned: boolean; at?: string; durationSec?: number }
+  | { type: 'pin'; chatId: string; providerMessageId: string; pinned: boolean; at?: string; durationSec?: number; /** Quién lo fijó: "me", teléfono o "<dígitos>@lid" (el aviso "Ana fijó un mensaje"). */ by?: string }
+  /**
+   * Un mensaje de sistema de WhatsApp ("Tu código de seguridad con Ana cambió", "Llamada perdida", mensajes
+   * temporales, link de invitación…): lib/wa-system-notices.ts. `providerMessageId`: el id del stub (no se repite).
+   * `history`: vino con el historial (no sube el chat ni cambia ajustes).
+   */
+  | { type: 'notice'; chatId: string; providerMessageId: string; notice: RawNotice; at?: string; history?: boolean }
   /**
    * WhatsApp entregó un mensaje que no se pudo descifrar (Evolution con el
    * parche 0002: MESSAGES_UPSERT con `zsUndecryptable`). Falta en el chat
@@ -405,6 +417,8 @@ export type InboundEvent =
       type: 'group';
       chatId: string;
       event: 'create' | 'subject' | 'description' | 'icon' | 'announce' | 'locked' | 'ephemeral';
+      /** La foto: true si la sacaron. */
+      removed?: boolean;
       subject?: string;
       owner?: string;
       author?: string;

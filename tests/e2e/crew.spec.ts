@@ -560,6 +560,61 @@ test('notas sobre un rango de líneas: Shift + clic o los botones, y salen al ag
   await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
 });
 
+test('notas sobre un rango arrastrando el +: hacia arriba o abajo, sin salir del bloque, y un clic sigue siendo una línea', async ({ page }) => {
+  await page.goto('/en/app/crew/tasks', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const task = await createTask(page.request, { title: `Crew drag notes ${uid()}`, prompt: 'Add a getting started section to the README.' });
+  await waitDone(page.request, task.id);
+  await page.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
+  await page.getByTestId('crew-tab-changes').click();
+  await expect(page.getByTestId('crew-diff')).toBeVisible();
+  // El diff del corredor falso: líneas 1 a 3 de contexto y 4 a 7 agregadas, en un solo bloque.
+  const adds = page.getByTestId('crew-note-add');
+  const lines = page.getByTestId('crew-note-lines');
+  const rows = page.getByTestId('crew-diff-file').first().locator('tr[data-row]');
+  const center = async (i: number) => {
+    const box = (await rows.nth(i).boundingBox())!;
+    return { x: box.x + 12, y: box.y + box.height / 2 };
+  };
+
+  // Del + de la línea 6 hasta la 2: mientras se arrastra se marcan las filas; al soltar se abre la nota con el rango.
+  await adds.nth(5).hover();
+  await page.mouse.down();
+  const up = await center(1);
+  await page.mouse.move(up.x, up.y, { steps: 6 });
+  await expect(page.locator('tr[data-sel="true"]')).toHaveCount(5);
+  await expect(page.getByTestId('crew-note-form')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(lines).toHaveAttribute('data-from', '2');
+  await expect(lines).toHaveAttribute('data-to', '6');
+  await expect(page.getByTestId('crew-note-input')).toBeFocused();
+  await page.getByTestId('crew-note-input').fill('Shorter, please.');
+  await page.getByTestId('crew-note-save').click();
+  const note = page.getByTestId('crew-note');
+  await expect(note).toHaveCount(1);
+  await expect(note).toHaveAttribute('data-from', '2');
+  await expect(note).toHaveAttribute('data-line', '6');
+
+  // Hacia abajo y más allá del final del diff: el rango se corta en la última línea del bloque.
+  await adds.nth(3).hover();
+  await page.mouse.down();
+  const last = await center(6);
+  await page.mouse.move(last.x, last.y + 200, { steps: 6 });
+  await page.mouse.up();
+  await expect(lines).toHaveAttribute('data-from', '4');
+  await expect(lines).toHaveAttribute('data-to', '7');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('crew-note-form')).toHaveCount(0);
+
+  // Un clic sin moverse abre la nota de una sola línea, como antes.
+  await adds.nth(0).click();
+  await expect(lines).toHaveAttribute('data-from', '1');
+  await expect(lines).toHaveAttribute('data-to', '1');
+  await expect(page.locator('tr[data-sel="true"]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(note).toHaveCount(1);
+});
+
 test('checks en rojo y comentarios del PR: se traen, se eligen y salen al agente con el seguimiento', async ({ page }) => {
   await page.goto('/en/app/crew/tasks', { waitUntil: 'domcontentloaded' });
   await connect(page.request);

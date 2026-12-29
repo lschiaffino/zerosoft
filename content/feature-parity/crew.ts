@@ -135,9 +135,9 @@ const parity: ProductParity = {
     row('diff-notes', 'review', ['Notes on diff lines sent back to the agent', 'Notas en líneas del diff que vuelven al agente', 'Notas em linhas do diff enviadas de volta ao agente'], 'have', {
       weight: 2,
       detail: [
-        'A note on any line of the diff or on a range of lines in a row, sent with the next follow-up on the same branch, with or without text',
-        'Una nota en cualquier línea del diff o sobre varias líneas seguidas, que sale con el próximo seguimiento en la misma rama, con o sin texto',
-        'Uma nota em qualquer linha do diff ou sobre várias linhas seguidas, enviada com o próximo acompanhamento no mesmo branch, com ou sem texto',
+        'A note on any line of the diff or on a range of lines in a row (drag the + or Shift + click), sent with the next follow-up on the same branch, with or without text',
+        'Una nota en cualquier línea del diff o sobre varias líneas seguidas (arrastrando el + o con Shift + clic), que sale con el próximo seguimiento en la misma rama, con o sin texto',
+        'Uma nota em qualquer linha do diff ou sobre várias linhas seguidas (arrastando o + ou com Shift + clique), enviada com o próximo acompanhamento no mesmo branch, com ou sem texto',
       ],
     }),
     row('commit-message', 'review', ['Drafted commit message and PR description', 'Mensaje de commit y descripción del PR redactados', 'Mensagem de commit e descrição do PR redigidas'], 'have', {
