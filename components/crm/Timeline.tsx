@@ -2463,202 +2463,205 @@ export default function Timeline({
 
   return (
     <div className="timeline-wrap atl" ref={wrapRef}>
-      <div className="atl-tabs" role="tablist" aria-label={tl('tabsLabel')}>
-        {visibleTabs.map((v) => (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={tab === v}
-            className="atl-tab"
-            data-testid={`timeline-tab-${v}`}
-            onClick={() => setTab(v)}
-          >
-            {tl(`tabs.${v}`)}
-            {counts[v] > 0 && <span className="tl-count">{counts[v]}</span>}
-          </button>
-        ))}
-      </div>
+      {/* Pestañas y barra: en la ficha de tres columnas quedan fijas arriba al bajar por el timeline (styles/crm-timeline.css). */}
+      <div className="atl-head" data-testid="timeline-head">
+        <div className="atl-tabs" role="tablist" aria-label={tl('tabsLabel')}>
+          {visibleTabs.map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={tab === v}
+              className="atl-tab"
+              data-testid={`timeline-tab-${v}`}
+              onClick={() => setTab(v)}
+            >
+              {tl(`tabs.${v}`)}
+              {counts[v] > 0 && <span className="tl-count">{counts[v]}</span>}
+            </button>
+          ))}
+        </div>
 
-      <div className="atl-toolbar">
-        <label className="atl-search">
-          <CrmIcon name="search" />
-          <input type="search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tl('search')} aria-label={tl('search')} data-testid="timeline-search" />
-        </label>
-        {tab === 'all' || hasAssociated ? (
-          <TimelineMenu
-            label={tl('filterActivity')}
-            button={
-              <>
-                <CrmIcon name="filter" />
-                <span>{typesFiltered ? tl('filterActive', { count: typesOnCount }) : tl('filterActivity')}</span>
-              </>
-            }
-            buttonClassName={`btn btn-secondary btn-sm atl-tool${typesFiltered || (hasAssociated && !associated) ? ' is-active' : ''}`}
-            testId="timeline-filter"
-          >
-            {() => (
-              <>
-                {tab === 'all' && (
-                  <>
-                    <p className="atl-menu-label">{tl('types')}</p>
-                    <button
-                      type="button"
-                      role="menuitemcheckbox"
-                      aria-checked={allTypesOn}
-                      className="atl-menu-item atl-check"
-                      onClick={() => {
-                        chooseTypes(allTypesOn ? [] : [...TIMELINE_TYPES]);
-                        if (hasChanges) chooseChanges(!allTypesOn);
-                        if (hasApps) chooseApps(!allTypesOn);
-                      }}
-                    >
-                      <Check on={allTypesOn} />
-                      {tl('selectAll')}
-                    </button>
-                    {typeOptions.map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={types.includes(v)}
-                        className="atl-menu-item atl-check"
-                        data-testid={`timeline-filter-${v}`}
-                        onClick={() => chooseTypes(types.includes(v) ? types.filter((x) => x !== v) : [...types, v])}
-                      >
-                        <Check on={types.includes(v)} />
-                        {tl(`tabs.${v}`)}
-                      </button>
-                    ))}
-                    {hasChanges && (
-                      <button
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={showChanges}
-                        className="atl-menu-item atl-check"
-                        data-testid="timeline-filter-changes"
-                        onClick={() => chooseChanges(!showChanges)}
-                      >
-                        <Check on={showChanges} />
-                        {tl('changes')}
-                      </button>
-                    )}
-                    {hasApps && (
-                      <button
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={showApps}
-                        className="atl-menu-item atl-check"
-                        data-testid="timeline-filter-apps"
-                        onClick={() => chooseApps(!showApps)}
-                      >
-                        <Check on={showApps} />
-                        {tl('appEvents')}
-                      </button>
-                    )}
-                  </>
-                )}
-                {hasAssociated && (
-                  <>
-                    {tab === 'all' && <hr className="atl-menu-rule" />}
-                    <button
-                      type="button"
-                      role="menuitemcheckbox"
-                      aria-checked={associated}
-                      className="atl-menu-item atl-check"
-                      data-testid="timeline-associated"
-                      onClick={() => chooseAssociated(!associated)}
-                    >
-                      <Check on={associated} />
-                      <span>
-                        {tl('associated')}
-                        <small className="atl-menu-hint">{recordType === 'deal' ? tl('associatedHintDeal') : tl('associatedHint')}</small>
-                      </span>
-                    </button>
-                  </>
-                )}
-              </>
-            )}
-          </TimelineMenu>
-        ) : null}
-        {authors.length > 0 && (
-          <TimelineMenu
-            label={tl('users')}
-            button={
-              <>
-                <CrmIcon name="user" />
-                <span>{users ? tl('usersCount', { count: users.length }) : tl('allUsers')}</span>
-              </>
-            }
-            buttonClassName={`btn btn-secondary btn-sm atl-tool${users ? ' is-active' : ''}`}
-            testId="timeline-users"
-          >
-            {() => (
-              <>
-                <button type="button" role="menuitemcheckbox" aria-checked={users === null} className="atl-menu-item atl-check" onClick={() => setUsers(null)}>
-                  <Check on={users === null} />
-                  {tl('allUsers')}
-                </button>
-                {authors.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={!!users?.includes(a.id)}
-                    className="atl-menu-item atl-check"
-                    data-testid={`timeline-user-${a.id}`}
-                    onClick={() => {
-                      const cur = users ?? [];
-                      const next = cur.includes(a.id) ? cur.filter((x) => x !== a.id) : [...cur, a.id];
-                      setUsers(next.length ? next : null);
-                    }}
-                  >
-                    <Check on={!!users?.includes(a.id)} />
-                    {a.name || '—'}
-                  </button>
-                ))}
-              </>
-            )}
-          </TimelineMenu>
-        )}
-        <button type="button" className="btn btn-ghost btn-sm atl-tool" onClick={() => setAllOpen(collapsedAll)} data-testid="timeline-collapse-all">
-          {collapsedAll ? tl('expandAll') : tl('collapseAll')}
-        </button>
-        <div className="atl-create">
-          {tab === 'all' ? (
+        <div className="atl-toolbar">
+          <label className="atl-search">
+            <CrmIcon name="search" />
+            <input type="search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tl('search')} aria-label={tl('search')} data-testid="timeline-search" />
+          </label>
+          {tab === 'all' || hasAssociated ? (
             <TimelineMenu
-              label={tl('createMenu')}
+              label={tl('filterActivity')}
               button={
                 <>
-                  <CrmIcon name="plus" />
-                  <span>{tl('createMenu')}</span>
+                  <CrmIcon name="filter" />
+                  <span>{typesFiltered ? tl('filterActive', { count: typesOnCount }) : tl('filterActivity')}</span>
                 </>
               }
-              buttonClassName="btn btn-solid btn-sm atl-tool"
-              align="end"
-              testId="timeline-create"
+              buttonClassName={`btn btn-secondary btn-sm atl-tool${typesFiltered || (hasAssociated && !associated) ? ' is-active' : ''}`}
+              testId="timeline-filter"
             >
-              {(close) =>
-                createKinds.map((k) => (
-                  <button key={k} type="button" role="menuitem" className="atl-menu-item" data-testid={`timeline-create-${k}`} onClick={() => { close(); openComposer(k); }}>
-                    {tl(`create.${k}`)}
-                  </button>
-                ))
-              }
+              {() => (
+                <>
+                  {tab === 'all' && (
+                    <>
+                      <p className="atl-menu-label">{tl('types')}</p>
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={allTypesOn}
+                        className="atl-menu-item atl-check"
+                        onClick={() => {
+                          chooseTypes(allTypesOn ? [] : [...TIMELINE_TYPES]);
+                          if (hasChanges) chooseChanges(!allTypesOn);
+                          if (hasApps) chooseApps(!allTypesOn);
+                        }}
+                      >
+                        <Check on={allTypesOn} />
+                        {tl('selectAll')}
+                      </button>
+                      {typeOptions.map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked={types.includes(v)}
+                          className="atl-menu-item atl-check"
+                          data-testid={`timeline-filter-${v}`}
+                          onClick={() => chooseTypes(types.includes(v) ? types.filter((x) => x !== v) : [...types, v])}
+                        >
+                          <Check on={types.includes(v)} />
+                          {tl(`tabs.${v}`)}
+                        </button>
+                      ))}
+                      {hasChanges && (
+                        <button
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked={showChanges}
+                          className="atl-menu-item atl-check"
+                          data-testid="timeline-filter-changes"
+                          onClick={() => chooseChanges(!showChanges)}
+                        >
+                          <Check on={showChanges} />
+                          {tl('changes')}
+                        </button>
+                      )}
+                      {hasApps && (
+                        <button
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked={showApps}
+                          className="atl-menu-item atl-check"
+                          data-testid="timeline-filter-apps"
+                          onClick={() => chooseApps(!showApps)}
+                        >
+                          <Check on={showApps} />
+                          {tl('appEvents')}
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {hasAssociated && (
+                    <>
+                      {tab === 'all' && <hr className="atl-menu-rule" />}
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={associated}
+                        className="atl-menu-item atl-check"
+                        data-testid="timeline-associated"
+                        onClick={() => chooseAssociated(!associated)}
+                      >
+                        <Check on={associated} />
+                        <span>
+                          {tl('associated')}
+                          <small className="atl-menu-hint">{recordType === 'deal' ? tl('associatedHintDeal') : tl('associatedHint')}</small>
+                        </span>
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
             </TimelineMenu>
-          ) : (
-            createKinds.map((k, i) => (
-              <button
-                key={k}
-                type="button"
-                className={`btn ${i === 0 ? 'btn-solid' : 'btn-secondary'} btn-sm`}
-                data-testid={`timeline-create-${k}`}
-                onClick={() => openComposer(k)}
-              >
-                {tl(`create.${k}`)}
-              </button>
-            ))
+          ) : null}
+          {authors.length > 0 && (
+            <TimelineMenu
+              label={tl('users')}
+              button={
+                <>
+                  <CrmIcon name="user" />
+                  <span>{users ? tl('usersCount', { count: users.length }) : tl('allUsers')}</span>
+                </>
+              }
+              buttonClassName={`btn btn-secondary btn-sm atl-tool${users ? ' is-active' : ''}`}
+              testId="timeline-users"
+            >
+              {() => (
+                <>
+                  <button type="button" role="menuitemcheckbox" aria-checked={users === null} className="atl-menu-item atl-check" onClick={() => setUsers(null)}>
+                    <Check on={users === null} />
+                    {tl('allUsers')}
+                  </button>
+                  {authors.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={!!users?.includes(a.id)}
+                      className="atl-menu-item atl-check"
+                      data-testid={`timeline-user-${a.id}`}
+                      onClick={() => {
+                        const cur = users ?? [];
+                        const next = cur.includes(a.id) ? cur.filter((x) => x !== a.id) : [...cur, a.id];
+                        setUsers(next.length ? next : null);
+                      }}
+                    >
+                      <Check on={!!users?.includes(a.id)} />
+                      {a.name || '—'}
+                    </button>
+                  ))}
+                </>
+              )}
+            </TimelineMenu>
           )}
+          <button type="button" className="btn btn-ghost btn-sm atl-tool" onClick={() => setAllOpen(collapsedAll)} data-testid="timeline-collapse-all">
+            {collapsedAll ? tl('expandAll') : tl('collapseAll')}
+          </button>
+          <div className="atl-create">
+            {tab === 'all' ? (
+              <TimelineMenu
+                label={tl('createMenu')}
+                button={
+                  <>
+                    <CrmIcon name="plus" />
+                    <span>{tl('createMenu')}</span>
+                  </>
+                }
+                buttonClassName="btn btn-solid btn-sm atl-tool"
+                align="end"
+                testId="timeline-create"
+              >
+                {(close) =>
+                  createKinds.map((k) => (
+                    <button key={k} type="button" role="menuitem" className="atl-menu-item" data-testid={`timeline-create-${k}`} onClick={() => { close(); openComposer(k); }}>
+                      {tl(`create.${k}`)}
+                    </button>
+                  ))
+                }
+              </TimelineMenu>
+            ) : (
+              createKinds.map((k, i) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`btn ${i === 0 ? 'btn-solid' : 'btn-secondary'} btn-sm`}
+                  data-testid={`timeline-create-${k}`}
+                  onClick={() => openComposer(k)}
+                >
+                  {tl(`create.${k}`)}
+                </button>
+              ))
+            )}
+          </div>
         </div>
       </div>
 
