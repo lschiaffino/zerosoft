@@ -10,6 +10,7 @@
  */
 import { getDb, type CrmContactRow, type CrmCustomFieldRow, type CrmObjectRecordRow, type CrmObjectRow, type Db } from './db';
 import { appendAdvancedFilters, parseCustom, recordAssocFilterFields, type AdvancedFieldDef, type FilterFieldType, type FilterRule } from './crm';
+import type { FilterEnv, FilterModel } from './crm-filters';
 import { assertRefs, CrmRefError } from './crm-refs';
 import { canSeeEntity, canSeeOwnedRow, filterByScope, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { deleteFieldPermissions } from './crm-field-perms';
@@ -169,8 +170,11 @@ export async function deleteObject(workspaceId: string, id: string, db: Db = get
 export interface RecordFilter {
   q?: string;
   owner?: string;
-  filters?: FilterRule[];
+  /** El modelo con grupos del panel de filtros (o la lista plana de antes: todas sus reglas con AND). */
+  filters?: FilterRule[] | FilterModel;
   customTypes?: Record<string, FilterFieldType>;
+  /** Quien mira ("Yo" en los owners), su zona y las propiedades propias que ve de cada asociado. */
+  filterEnv?: FilterEnv & { strictCustom?: boolean };
   ownerScope?: OwnerScope;
   sort?: 'newest' | 'oldest' | 'name' | 'name_desc';
   page?: number;
@@ -181,9 +185,15 @@ export type RecordListRow = CrmObjectRecordRow & { owner_name: string | null };
 
 const RECORD_FIELDS: Record<string, AdvancedFieldDef> = {
   name: { expr: 'r.name', type: 'text' },
-  owner: { expr: 'r.owner_id', type: 'select' },
-  created: { expr: 'r.created_at', type: 'date' },
+  owner: { expr: 'r.owner_id', type: 'select', owner: true },
+  created: { expr: 'r.created_at', type: 'date', date: 'utc' },
+  updated: { expr: 'r.updated_at', type: 'date', date: 'utc' },
 };
+
+/** Lo que admite el filtro avanzado del listado de un objeto (alias r): sus propiedades y las de sus asociados que ve quien mira. */
+export function recordFilterFields(scope: OwnerScope | undefined): Record<string, AdvancedFieldDef> {
+  return { ...RECORD_FIELDS, ...recordAssocFilterFields(scope) };
+}
 
 const RECORD_ORDER: Record<NonNullable<RecordFilter['sort']>, string> = {
   newest: 'r.created_at DESC, r.rowid DESC',
@@ -204,7 +214,7 @@ function recordWhere(workspaceId: string, objectId: string, f: RecordFilter): { 
     args.push(f.owner);
   }
   // Además de las propias, las de sus asociados (`assoc.<objeto>.*`, `assoc.obj:<id>.*`): solo cuentan los que quien mira ve.
-  appendAdvancedFilters(where, args, 'r', { ...RECORD_FIELDS, ...recordAssocFilterFields(f.ownerScope) }, f.filters, f.customTypes);
+  appendAdvancedFilters(where, args, 'r', recordFilterFields(f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
   const scope = ownerScopeSql('r', f.ownerScope);
   if (scope.sql) {
     where.push(scope.sql);

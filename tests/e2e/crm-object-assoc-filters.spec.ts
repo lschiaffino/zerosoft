@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
 import { setTheme } from './responsive-audit';
 import { switchLook } from './helpers/look';
@@ -50,6 +50,18 @@ async function seed(request: APIRequestContext, tag: string) {
   return { vehicles, parts };
 }
 
+/** Elige una propiedad en el buscador de la regla (filtra por texto y baja hasta la clave). */
+async function pickProperty(rule: Locator, search: string, key: string) {
+  const input = rule.getByTestId('adv-filters-prop-search');
+  await expect(input).toBeFocused();
+  await input.fill(search);
+  const option = rule.locator(`[data-key="${key}"]`);
+  await expect(option).toBeVisible();
+  for (let i = 0; i < 30 && (await option.getAttribute('aria-selected')) !== 'true'; i += 1) await input.press('ArrowDown');
+  await input.press('Enter');
+  await expect(rule.getByTestId('adv-filters-op')).toBeFocused();
+}
+
 /** Los nombres que lista la tabla del objeto. */
 async function rowNames(page: Page): Promise<string[]> {
   const table = page.getByRole('main').getByTestId('object-records');
@@ -71,17 +83,21 @@ for (const [name, viewport] of [
       const s = await seed(request, tag);
       const base = `/en/app/crm/objects/${s.vehicles.slug}`;
 
-      // Desde el constructor: vehículos con un contacto cuyo nombre contiene el tag.
+      // Desde el panel de filtros: vehículos con un contacto cuyo nombre contiene el tag.
       await page.goto(base);
-      await page.getByTestId('filter-builder-toggle').click();
-      await page.getByTestId('filter-builder-add').click();
-      await page.getByRole('main').getByTestId('filter-builder-prop').selectOption('assoc.contact.name');
-      await page.getByTestId('filter-builder-op').selectOption('contains');
-      await page.getByTestId('filter-builder-value').fill(`Ana${tag}`);
+      await page.getByTestId('adv-filters-open').click();
+      const panel = page.getByTestId('adv-filters-panel');
+      await expect(panel).toBeVisible();
+      const rule = panel.getByTestId('adv-filters-rule').nth(0);
+      await pickProperty(rule, 'Associated contact', 'assoc.contact.name');
+      await rule.getByTestId('adv-filters-op').selectOption('contains');
+      await rule.getByTestId('adv-filters-value').fill(`Ana${tag}`);
       await noHorizontalScroll(page);
-      await page.getByTestId('filter-builder-apply').click();
+      await panel.getByTestId('adv-filters-apply').click();
+      await expect(panel).toBeHidden();
       await expect(page).toHaveURL(/filters=/, NAV);
       await expect.poll(() => rowNames(page), NAV).toEqual([`Truck ${tag}`]);
+      await expect(page.getByTestId('adv-filters-chip')).toHaveCount(1);
       await noHorizontalScroll(page);
 
       // Por URL, como una vista compartida.
@@ -116,11 +132,110 @@ test('el constructor con una regla por asociado se lee en los cinco aspectos, cl
           await page.setViewportSize({ width: vw, height: vw === 390 ? 844 : 800 });
           await page.goto(url);
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
-          // Con filtros aplicados el constructor ya está abierto, con su regla.
-          await expect(page.getByRole('main').getByTestId('filter-builder-prop')).toHaveValue(`assoc.obj:${s.parts.id}.name`, NAV);
+          // Con filtros aplicados se ven como chips arriba de la tabla.
+          await expect(page.getByTestId('adv-filters-chip')).toHaveCount(1, NAV);
           expect(await rowNames(page)).toEqual([`Truck ${tag}`]);
           await noHorizontalScroll(page);
           await page.screenshot({ path: test.info().outputPath(`object-assoc-filters-${look}-${theme}-${vw}.png`) });
+        }
+      }
+    }
+  } finally {
+    await request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
+  }
+});
+
+/**
+ * Propiedades propias de la empresa asociada y "Todos los registros asociados":
+ * el camión tiene una empresa Gold y una Silver, la camioneta solo una Gold.
+ */
+async function seedTiers(request: APIRequestContext, tag: string) {
+  const s = await seed(request, tag);
+  const field = `tier_${tag}`;
+  await ok(request.post('/api/crm/custom-fields', { data: { entity: 'companies', name: field, label: `Tier ${tag}`, type: 'select', options: ['Gold', 'Silver'] } }), 201);
+  const gold = await ok<{ id: string }>(request.post('/api/crm/companies', { data: { name: `Gold ${tag}`, custom: { [field]: 'Gold' } } }), 201);
+  const silver = await ok<{ id: string }>(request.post('/api/crm/companies', { data: { name: `Silver ${tag}`, custom: { [field]: 'Silver' } } }), 201);
+  const list = await ok<{ rows: Array<{ id: string; name: string }> }>(request.get(`/api/crm/objects/${s.vehicles.id}/records?pageSize=100`));
+  const id = (n: string) => list.rows.find((r) => r.name === `${n} ${tag}`)!.id;
+  const link = (rid: string, entityId: string) => ok(request.post(`/api/crm/records/${rid}/links`, { data: { entity: 'company', entityId } }), 201);
+  await link(id('Truck'), gold.id);
+  await link(id('Truck'), silver.id);
+  await link(id('Van'), gold.id);
+  return { ...s, field };
+}
+
+for (const [name, viewport] of [
+  ['1280', { width: 1280, height: 800 }],
+  ['390', { width: 390, height: 844 }],
+] as const) {
+  test.describe(`propiedades propias y "todos los asociados" en el listado de un objeto a ${name}px`, () => {
+    test.use({ viewport, ...(name === '390' ? { hasTouch: true, isMobile: true } : {}) });
+
+    test('la propiedad propia de la empresa asociada, con algún asociado y con todos', async ({ page, request }) => {
+      test.setTimeout(180_000);
+      const tag = uid();
+      const s = await seedTiers(request, tag);
+      await page.goto(`/en/app/crm/objects/${s.vehicles.slug}`);
+      await expect.poll(() => rowNames(page), NAV).toEqual([`Bike ${tag}`, `Truck ${tag}`, `Van ${tag}`]);
+
+      await page.getByTestId('adv-filters-open').click();
+      const panel = page.getByTestId('adv-filters-panel');
+      await expect(panel).toBeVisible();
+      const rule = panel.getByTestId('adv-filters-rule').nth(0);
+      await pickProperty(rule, `Tier ${tag}`, `assoc.company.custom:${s.field}`);
+      await rule.getByTestId('adv-filters-options').getByRole('checkbox', { name: 'Gold' }).check();
+      await noHorizontalScroll(page);
+      await panel.getByTestId('adv-filters-apply').click();
+      await expect(panel).toBeHidden();
+      // Alguna empresa Gold: el camión y la camioneta.
+      await expect.poll(() => rowNames(page), NAV).toEqual([`Truck ${tag}`, `Van ${tag}`]);
+
+      // Todas Gold: solo la camioneta (el camión también tiene una Silver).
+      await page.getByTestId('adv-filters-open').click();
+      await expect(panel).toBeVisible();
+      await panel.getByTestId('adv-filters-rule').nth(0).getByTestId('adv-filters-quantifier').selectOption('all');
+      await panel.getByTestId('adv-filters-apply').click();
+      await expect(panel).toBeHidden();
+      await expect(page).toHaveURL(/%22q%22%3A%22all%22|"q":"all"/, NAV);
+      await expect.poll(() => rowNames(page), NAV).toEqual([`Van ${tag}`]);
+      await expect(page.getByTestId('adv-filters-chip')).toHaveCount(1);
+      await noHorizontalScroll(page);
+
+      // Dos grupos (uno u otro): con un contacto asociado, o sin empresas.
+      const groups = { v: 1, groups: [{ rules: [{ f: 'assoc.contact.count', o: 'gt', v: '0' }] }, { rules: [{ f: 'assoc.company.count', o: 'eq', v: '0' }] }] };
+      await page.goto(`/en/app/crm/objects/${s.vehicles.slug}?filters=${encodeURIComponent(JSON.stringify(groups))}`);
+      await expect.poll(() => rowNames(page), NAV).toEqual([`Bike ${tag}`, `Truck ${tag}`]);
+    });
+  });
+}
+
+test('el panel con "todos los asociados" en los cinco aspectos, claro y oscuro, a 1280 y 390', async ({ page, request, context }) => {
+  test.setTimeout(420_000);
+  const tag = uid();
+  const s = await seedTiers(request, tag);
+  const rules = [{ f: `assoc.company.custom:${s.field}`, o: 'is', v: ['Gold'], q: 'all' }];
+  const url = `/en/app/crm/objects/${s.vehicles.slug}?filters=${encodeURIComponent(JSON.stringify({ v: 1, groups: [{ rules }] }))}`;
+  const baseURL = test.info().project.use.baseURL as string;
+  const panel = page.getByTestId('adv-filters-panel');
+  try {
+    for (const look of LOOKS) {
+      for (const theme of ['light', 'dark'] as const) {
+        await switchLook(page, look, request);
+        await setTheme(context, baseURL, theme);
+        for (const vw of [1280, 390]) {
+          await page.setViewportSize({ width: vw, height: vw === 390 ? 844 : 800 });
+          await page.goto(url);
+          await expect(page.locator('html')).toHaveAttribute('data-look', look);
+          expect(await rowNames(page)).toEqual([`Van ${tag}`]);
+          await expect(page.getByTestId('adv-filters-chip')).toHaveCount(1);
+          await noHorizontalScroll(page);
+          await page.screenshot({ path: test.info().outputPath(`object-all-assoc-${look}-${theme}-${vw}.png`) });
+          await page.getByTestId('adv-filters-open').click();
+          await expect(panel.getByTestId('adv-filters-quantifier')).toHaveValue('all');
+          await noHorizontalScroll(page);
+          await page.screenshot({ path: test.info().outputPath(`object-all-assoc-panel-${look}-${theme}-${vw}.png`) });
+          await page.keyboard.press('Escape');
+          await expect(panel).toBeHidden();
         }
       }
     }

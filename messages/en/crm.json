@@ -2126,7 +2126,8 @@
       "chip": "(all) {op}"
     },
     "groupTicket": "Ticket properties",
-    "groupLead": "Lead properties"
+    "groupLead": "Lead properties",
+    "groupObject": "{name} properties"
   },
   "meetings": {
     "book": "Book meeting",

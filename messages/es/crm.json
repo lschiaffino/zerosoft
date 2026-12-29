@@ -2126,7 +2126,8 @@
       "chip": "(todos) {op}"
     },
     "groupTicket": "Propiedades del ticket",
-    "groupLead": "Propiedades del lead"
+    "groupLead": "Propiedades del lead",
+    "groupObject": "Propiedades de {name}"
   },
   "meetings": {
     "book": "Agendar reunión",

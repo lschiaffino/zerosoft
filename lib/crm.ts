@@ -2405,6 +2405,8 @@ const RECORD_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = (() => {
       const base = ASSOC_BASE_FIELDS[kind][key];
       if (base) out[`assoc.${kind}.${key}`] = { ...base, exists: link.head, existsAlias: link.alias };
     }
+    // Sus propiedades propias (`assoc.<objeto>.custom:<name>`); el tipo viene de FilterEnv.assocCustomTypes.
+    out[`assoc.${kind}.custom`] = { expr: '', type: 'text', linkOnly: true, exists: link.head, existsAlias: link.alias };
     const countHead = link.head.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
     out[`assoc.${kind}.count`] = { expr: `${countHead})`, type: 'number', countHead, countAlias: link.alias };
     // Las etiquetas del vínculo (las del objeto del listado, lista JSON en xol.labels).
@@ -2412,6 +2414,7 @@ const RECORD_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = (() => {
   }
   out['assoc.obj:*.label'] = { expr: 'xol', type: 'select', assocLabels: true, labelList: true, exists: RECORD_OBJECT_LINK_HEAD, existsAlias: 'orc' };
   for (const [key, base] of Object.entries(OBJECT_ASSOC_FIELDS)) out[`assoc.obj:*.${key}`] = { ...base, exists: RECORD_OBJECT_ASSOC_HEAD, existsAlias: 'orc' };
+  out['assoc.obj:*.custom'] = { expr: '', type: 'text', linkOnly: true, exists: RECORD_OBJECT_ASSOC_HEAD, existsAlias: 'orc' };
   const objCountHead = RECORD_OBJECT_ASSOC_HEAD.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
   out['assoc.obj:*.count'] = { expr: `${objCountHead})`, type: 'number', countHead: objCountHead, countAlias: 'orc' };
   return out;
