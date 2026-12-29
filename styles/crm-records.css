@@ -1401,3 +1401,6 @@ a.crm-lf-item { text-decoration: none; }
   .assoc-row .assoc-remove { min-width: 40px; min-height: 40px; }
   .assoc-row .assoc-row-meta .btn { min-height: 40px; }
 }
+
+/* Límites de asociaciones: el nombre de un objeto propio puede ser largo. */
+.assoc-limits-group > .assoc-labels-title { overflow-wrap: anywhere; }
