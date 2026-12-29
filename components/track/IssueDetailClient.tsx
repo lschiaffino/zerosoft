@@ -1304,13 +1304,15 @@ export default function IssueDetailClient({
   }, [goSibling, navIndex, listNav, router, panel]);
   // Atrás del navegador (botón, gesto, Alt+←) hacia una lista: igual que Esc, la fila de este issue queda
   // marcada y a la vista (como Linear). Si Atrás lleva a otro issue, no se toca nada.
+  // En captura: el popstate de Next se registró antes y React pinta la lista en el mismo evento (render
+  // sincrónico en popstate); al desmontarse este componente su listener se quitaba antes de correr.
   useEffect(() => {
     if (panel) return;
     const onPop = () => {
       if (!isIssuePage(window.location.pathname)) restoreCursorOnReturn(issueRef.current.id);
     };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    window.addEventListener('popstate', onPop, true);
+    return () => window.removeEventListener('popstate', onPop, true);
   }, [panel]);
 
   const outgoing = relations.filter((r) => r.direction === 'outgoing');
