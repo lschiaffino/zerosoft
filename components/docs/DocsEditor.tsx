@@ -773,7 +773,7 @@ export default function DocsEditor({
   const pageLinksEnabled = !embedded || Boolean(pageLinks);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   /** Destino del selector de archivos abierto desde el menú `/`. */
-  const uploadTarget = useRef<{ anchorId: string | null; replaceId: string | null; kind: DocsFileKind } | null>(null);
+  const uploadTarget = useRef<{ anchorId: string | null; replaceId: string | null; kind: DocsFileKind; swapId?: string } | null>(null);
   const [uploading, setUploading] = useState(0);
   /** Subidas de archivos en curso: cada una con su esqueleto en el lugar del bloque (lib/docs-upload-queue). */
   const uploadQueue = useMemo(() => createUploadQueue(), []);
@@ -1616,6 +1616,81 @@ export default function DocsEditor({
     };
   }, []);
 
+  /**
+   * "Reemplazar" en una imagen, video, audio, PDF o archivo: el esqueleto ocupa
+   * su lugar mientras sube y el mismo bloque toma el archivo nuevo (mismo id,
+   * así los links y comentarios siguen; leyenda, ancho y alineación quedan).
+   */
+  const replaceFile = useCallback(
+    async (blockId: string, file: File) => {
+      if (!uploadsEnabled) return;
+      const i = blocks.findIndex((b) => b.id === blockId);
+      const target = blocks[i];
+      if (!target || !isFileBlockType(target.type)) return;
+      setUploadError(null);
+      const requested = target.type as DocsFileKind;
+      const u: PendingUpload = {
+        id: newId(),
+        group: newId(),
+        // Si el bloque se borra mientras sube, el archivo queda donde estaba.
+        anchorId: i > 0 ? blocks[i - 1].id : null,
+        beforeId: null,
+        swapId: target.id,
+        indent: blockIndent(target),
+        kind: fileKindForRequest(requested, file.type || 'application/octet-stream'),
+        requested,
+        name: cleanFileName(file.name) || t('editor.upload.untitledFile'),
+        size: file.size,
+        status: 'queued',
+        progress: 0,
+      };
+      uploadSources.current.set(u.id, file);
+      uploadQueue.add([u]);
+      if (u.kind === 'image' || u.kind === 'video') {
+        void localMediaSize(file, u.kind).then((size) => size && uploadQueue.measure(u.id, size.width, size.height));
+      }
+      const max = await uploadLimit(uploadUrl);
+      uploadMax.current = max;
+      if (uploadsDisposed.current || !uploadQueue.find(u.id)) return;
+      if (u.size > max) {
+        uploadQueue.fail(u.id, 'tooLarge', max);
+        return;
+      }
+      if (!(await runUpload(u.id))) return;
+      // El botón que se apretó ya no está: si el foco quedó suelto, vuelve al bloque (no a la página, donde corren los atajos).
+      const active = document.activeElement;
+      if (!active || active === document.body || active === fileInputRef.current) {
+        blocksWrapRef.current?.querySelector<HTMLElement>(`[data-block-anchor="${CSS.escape(target.id)}"] .docs-file-block`)?.focus();
+      }
+    },
+    [uploadsEnabled, blocks, uploadQueue, uploadUrl, runUpload, t],
+  );
+
+  /** Abre el selector para reemplazar el archivo de un bloque (uno solo, del mismo tipo salvo "archivo"). */
+  const pickReplacement = useCallback(
+    (blockId: string) => {
+      const target = blocks.find((b) => b.id === blockId);
+      const input = fileInputRef.current;
+      if (!target || !isFileBlockType(target.type) || !input) return;
+      const kind = target.type as DocsFileKind;
+      uploadTarget.current = { anchorId: null, replaceId: null, kind, swapId: target.id };
+      input.accept = acceptFor(kind);
+      input.multiple = false;
+      input.value = '';
+      // Si se cierra el selector sin elegir, el próximo "/imagen" vuelve a aceptar varios.
+      input.addEventListener(
+        'cancel',
+        () => {
+          input.multiple = true;
+          if (uploadTarget.current?.swapId) uploadTarget.current = null;
+        },
+        { once: true },
+      );
+      input.click();
+    },
+    [blocks],
+  );
+
   /** Pegar archivos en un bloque: si es un párrafo vacío, lo reemplaza. */
   const handlePasteFiles = useCallback(
     (index: number, files: File[]) => {
@@ -2348,6 +2423,7 @@ export default function DocsEditor({
         const input = fileInputRef.current;
         if (input) {
           input.accept = acceptFor(cmd.type as DocsFileKind);
+          input.multiple = true;
           input.value = '';
           input.click();
         }
@@ -4374,8 +4450,8 @@ export default function DocsEditor({
   );
 
   // Callbacks estables para los bloques (memo): siempre llaman a la versión más nueva.
-  const latest = useRef({ handleBlockChange, handleKeyDown, handleFocus, fileHref, handlePasteFiles, handlePasteBlocks, onPasteUrl, onPasteSynced, runButton, openInlineEquation, deleteBlocks, editBlock });
-  latest.current = { handleBlockChange, handleKeyDown, handleFocus, fileHref, handlePasteFiles, handlePasteBlocks, onPasteUrl, onPasteSynced, runButton, openInlineEquation, deleteBlocks, editBlock };
+  const latest = useRef({ handleBlockChange, handleKeyDown, handleFocus, fileHref, handlePasteFiles, pickReplacement, handlePasteBlocks, onPasteUrl, onPasteSynced, runButton, openInlineEquation, deleteBlocks, editBlock });
+  latest.current = { handleBlockChange, handleKeyDown, handleFocus, fileHref, handlePasteFiles, pickReplacement, handlePasteBlocks, onPasteUrl, onPasteSynced, runButton, openInlineEquation, deleteBlocks, editBlock };
   const stable = useMemo(
     () => ({
       onChange: (...a: Parameters<typeof handleBlockChange>) => latest.current.handleBlockChange(...a),
@@ -4383,6 +4459,7 @@ export default function DocsEditor({
       onFocus: (...a: Parameters<typeof handleFocus>) => latest.current.handleFocus(...a),
       fileHref: (...a: Parameters<typeof fileHref>) => latest.current.fileHref(...a),
       onPasteFiles: (...a: Parameters<typeof handlePasteFiles>) => latest.current.handlePasteFiles(...a),
+      onReplaceFile: (blockId: string) => latest.current.pickReplacement(blockId),
       onPasteBlocks: (...a: Parameters<typeof handlePasteBlocks>) => latest.current.handlePasteBlocks(...a),
       onPasteUrl: (...a: Parameters<typeof onPasteUrl>) => latest.current.onPasteUrl(...a),
       onPasteSynced: (...a: Parameters<typeof onPasteSynced>) => latest.current.onPasteSynced(...a),
@@ -4489,6 +4566,7 @@ export default function DocsEditor({
                     onTurnInto={(cmd) => convertBlock(index, cmd.type, cmd.level, undefined, 0, { toggle: cmd.toggle, linked: cmd.linked })}
                     onColor={(c) => setBlockColor(index, c)}
                     onDuplicate={() => duplicateBlocks(index, index)}
+                    onReplace={uploadsEnabled && isFileBlockType(block.type) && !noEdit[index] ? () => pickReplacement(block.id) : undefined}
                     onCopyLink={
                       embedded
                         ? undefined
@@ -4547,6 +4625,7 @@ export default function DocsEditor({
                   cellMentionPage={embedded || mode !== 'edit' ? undefined : page.id}
                   database={block.type === 'database' || block.type === 'meeting' ? dbHooks : undefined}
                   onPasteFiles={uploadsEnabled && mode === 'edit' ? stable.onPasteFiles : undefined}
+                  onReplaceFile={uploadsEnabled && mode === 'edit' && !noEdit[index] ? stable.onReplaceFile : undefined}
                   onPasteBlocks={mode === 'edit' ? stable.onPasteBlocks : undefined}
                   onPasteUrl={(embedded && !pageLinks) || mode !== 'edit' ? undefined : stable.onPasteUrl}
                   onPasteSynced={embedded || mode !== 'edit' ? undefined : stable.onPasteSynced}
@@ -4870,7 +4949,10 @@ export default function DocsEditor({
       } else {
         // "/imagen" en una línea vacía: el esqueleto va arriba y la línea queda debajo, con el foco.
         out.push(...renderUploads(slots.before.get(b.id), i));
-        out.push(renderLeaf(b, i));
+        // Reemplazando su archivo: el esqueleto ocupa el lugar del bloque hasta que termina (o se cancela).
+        const swapping = slots.swap.get(b.id);
+        if (swapping) out.push(...renderUploads(swapping, i));
+        else out.push(renderLeaf(b, i));
         out.push(...renderUploads(slots.after.get(b.id), i));
         i++;
       }
@@ -5343,7 +5425,12 @@ export default function DocsEditor({
             const target = uploadTarget.current;
             uploadTarget.current = null;
             e.target.value = '';
+            e.target.multiple = true;
             if (files.length === 0) return;
+            if (target?.swapId) {
+              void replaceFile(target.swapId, files[0]);
+              return;
+            }
             void uploadFiles(files, target ? target.anchorId : blocks[blocks.length - 1]?.id ?? null, {
               replaceId: target?.replaceId,
               kind: target?.kind,

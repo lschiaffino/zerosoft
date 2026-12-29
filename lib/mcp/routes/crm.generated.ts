@@ -28,6 +28,7 @@ import * as r_crm_apps_e2856b from "@/app/api/crm/apps/route";
 import * as r_crm_assignment_166bf2 from "@/app/api/crm/assignment/route";
 import * as r_crm_assignment_availability_4bec32 from "@/app/api/crm/assignment/availability/route";
 import * as r_crm_association_labels_ad63e4 from "@/app/api/crm/association-labels/route";
+import * as r_crm_association_limits_574df1 from "@/app/api/crm/association-limits/route";
 import * as r_crm_associations_aab74e from "@/app/api/crm/associations/route";
 import * as r_crm_associations_search_cf1bb3 from "@/app/api/crm/associations/search/route";
 import * as r_crm_audit_e80cc9 from "@/app/api/crm/audit/route";
@@ -262,6 +263,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/assignment": r_crm_assignment_166bf2,
   "/api/crm/assignment/availability": r_crm_assignment_availability_4bec32,
   "/api/crm/association-labels": r_crm_association_labels_ad63e4,
+  "/api/crm/association-limits": r_crm_association_limits_574df1,
   "/api/crm/associations": r_crm_associations_aab74e,
   "/api/crm/associations/search": r_crm_associations_search_cf1bb3,
   "/api/crm/audit": r_crm_audit_e80cc9,
