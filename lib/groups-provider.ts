@@ -19,6 +19,7 @@
  * nunca incluyen credenciales en los errores: ProviderError lleva un código
  * corto y, a lo sumo, el status HTTP del proveedor.
  */
+import type { RawNotice } from './wa-system-notices';
 import type { MediaWire } from './wa-media-wire';
 import type { LinkHqRef } from './wa-link-thumb';
 import type { ForwardFlag } from './wa-forward';
@@ -334,7 +335,13 @@ export type InboundEvent =
    * Alguien fijó o desfijó un mensaje en el chat de WhatsApp (desde el teléfono, otra persona del chat o el eco de uno
    * de zerosoft): pinInChatMessage. `at`: cuándo, si el proveedor lo dice.
    */
-  | { type: 'pin'; chatId: string; providerMessageId: string; pinned: boolean; at?: string; durationSec?: number }
+  | { type: 'pin'; chatId: string; providerMessageId: string; pinned: boolean; at?: string; durationSec?: number; /** Quién lo fijó: "me", teléfono o "<dígitos>@lid" (el aviso "Ana fijó un mensaje"). */ by?: string }
+  /**
+   * Un mensaje de sistema de WhatsApp ("Tu código de seguridad con Ana cambió", "Llamada perdida", mensajes
+   * temporales, link de invitación…): lib/wa-system-notices.ts. `providerMessageId`: el id del stub (no se repite).
+   * `history`: vino con el historial (no sube el chat ni cambia ajustes).
+   */
+  | { type: 'notice'; chatId: string; providerMessageId: string; notice: RawNotice; at?: string; history?: boolean }
   /**
    * WhatsApp entregó un mensaje que no se pudo descifrar (Evolution con el
    * parche 0002: MESSAGES_UPSERT con `zsUndecryptable`). Falta en el chat
@@ -408,6 +415,8 @@ export type InboundEvent =
       type: 'group';
       chatId: string;
       event: 'create' | 'subject' | 'description' | 'icon' | 'announce' | 'locked' | 'ephemeral';
+      /** La foto: true si la sacaron. */
+      removed?: boolean;
       subject?: string;
       owner?: string;
       author?: string;

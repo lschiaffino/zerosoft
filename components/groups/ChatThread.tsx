@@ -387,6 +387,11 @@ export default function ChatThread(props: ThreadProps) {
     };
     requestAnimationFrame(focus);
   }
+  // "Cambiar duración" en el aviso de mensajes temporales: lleva al ajuste del panel, solo si la línea puede cambiarlo.
+  const changeTimer =
+    chat.kind === 'group' && props.caps.groups && props.caps.ephemeral && !chat.leftAt && !props.sample && (chat.selfRole !== 'member' || !chat.locked)
+      ? () => openDetailsAt('ephemeral')
+      : undefined;
   /** "Copiar link al chat" (como Front y Missive): la dirección de este chat en Lines, para el equipo. */
   async function copyChatLink() {
     const ok = await navigator.clipboard?.writeText(linesChatUrl(chat.id)).then(() => true, () => false);
@@ -2520,7 +2525,7 @@ export default function ChatThread(props: ThreadProps) {
     }
     const rows = days[days.length - 1].items;
     if (m.direction === 'system') {
-      rows.push(<SystemLine key={m.id} m={m} nameOf={nameOf} />);
+      rows.push(<SystemLine key={m.id} m={m} nameOf={nameOf} onChangeTimer={changeTimer} />);
       prev = null;
       continue;
     }
