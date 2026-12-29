@@ -1,32 +1,51 @@
 /**
- * Issues vistos hace poco, por persona y por navegador (localStorage): solo los IDs, del más reciente al más viejo.
- * Los títulos no se guardan: Track › Search los pide al mostrarlos, con el acceso de ese momento.
+ * Issues vistos hace poco, por persona y workspace: viven en el servidor (/api/track/issues/recent,
+ * lib/track-recent.ts), así siguen a la persona entre dispositivos y Borrar los vacía en todos. Los títulos no se
+ * guardan: Track › Search y ⌘K los piden al mostrarlos, con el acceso de ese momento.
+ *
+ * Antes la lista vivía en el navegador (localStorage, solo IDs, del más reciente al más viejo). La que quede se sube
+ * una vez al servidor, del más viejo al más nuevo, y se borra.
  */
-export const RECENT_MAX = 12;
-
+export const RECENT_URL = '/api/track/issues/recent';
 const key = (userId: string) => `zs.track.recent.${userId}`;
 
-/** `id` pasa al frente, sin repetirse, y la lista no pasa del tope. */
-export function pushRecent(list: readonly string[], id: string, max = RECENT_MAX): string[] {
-  if (!id) return list.slice(0, max);
-  return [id, ...list.filter((x) => x !== id)].slice(0, max);
+function post(id: string): Promise<void> {
+  return fetch(RECENT_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id }),
+    keepalive: true,
+  }).then(
+    () => undefined,
+    () => undefined,
+  );
 }
 
-export function readRecent(userId: string): string[] {
+/** Los IDs que guardaba el navegador, del más reciente al más viejo (vacío si no hay o no se pueden leer). */
+export function parseLocalRecent(raw: string | null): string[] {
   try {
-    const raw = JSON.parse(window.localStorage.getItem(key(userId)) ?? '[]') as unknown;
-    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && x.length > 0).slice(0, RECENT_MAX) : [];
+    const list = JSON.parse(raw ?? '[]') as unknown;
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 64).slice(0, 12) : [];
   } catch {
     return [];
   }
 }
 
-export function rememberRecent(userId: string, id: string): void {
+/** Sube al servidor la lista vieja del navegador, si queda, y la borra. Se llama antes de leer o anotar. */
+export async function syncRecent(userId: string): Promise<void> {
+  let ids: string[] = [];
   try {
-    window.localStorage.setItem(key(userId), JSON.stringify(pushRecent(readRecent(userId), id)));
+    ids = parseLocalRecent(window.localStorage.getItem(key(userId)));
+    window.localStorage.removeItem(key(userId));
   } catch {
-    /* sin localStorage (modo privado): no se recuerda */
+    return; // sin localStorage (modo privado): no hay nada viejo
   }
+  for (const id of [...ids].reverse()) await post(id);
+}
+
+/** Anota el issue como visto ahora. Si falla la red, no se recuerda: no es un dato que valga reintentar. */
+export function rememberRecent(userId: string, id: string): void {
+  void syncRecent(userId).then(() => post(id));
 }
 
 /** Cuántos vistos hace poco muestra ⌘K sin tipear (Track › Search muestra todos). */
@@ -45,10 +64,10 @@ export function recentCmdkItems(
   }));
 }
 
-export function clearRecent(userId: string): void {
-  try {
-    window.localStorage.removeItem(key(userId));
-  } catch {
-    /* nada que borrar */
-  }
+/** Borra la lista de la persona en este workspace, en todos sus dispositivos. */
+export function clearRecent(): Promise<boolean> {
+  return fetch(RECENT_URL, { method: 'DELETE' }).then(
+    (r) => r.ok,
+    () => false,
+  );
 }

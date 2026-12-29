@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-26',
+  lastReviewed: '2026-12-29',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -275,11 +275,11 @@ const parity: ProductParity = {
       area: 'views',
       label: { en: 'Recently viewed issues', es: 'Issues vistos hace poco', pt: 'Issues vistos recentemente' },
       detail: {
-        en: 'Track › Search opens with the last 12 issues the person opened in that browser, the latest first, reachable with the arrow keys; the list lives in the browser and can be cleared. ⌘K in Track, with nothing typed, shows the last 5 on top, like Linear\'s command menu. Linear also keeps them across devices',
-        es: 'Track › Search abre con los últimos 12 issues que la persona abrió en ese navegador, el último primero, y se recorren con las flechas; la lista vive en el navegador y se puede borrar. ⌘K en Track, sin tipear, muestra los últimos 5 arriba, como el menú de comandos de Linear. Linear además los conserva entre dispositivos',
-        pt: 'O Track › Search abre com os últimos 12 issues que a pessoa abriu naquele navegador, o último primeiro, e dá para percorrer com as setas; a lista fica no navegador e pode ser limpa. O ⌘K no Track, sem digitar, mostra os últimos 5 no topo, como o menu de comandos do Linear. O Linear também os mantém entre dispositivos',
+        en: 'Track › Search opens with the last 12 issues the person opened, the latest first, reachable with the arrow keys, on every device where they sign in (the list is kept per person and workspace, as in Linear) and can be cleared everywhere at once. ⌘K in Track, with nothing typed, shows the last 5 on top, like Linear\'s command menu',
+        es: 'Track › Search abre con los últimos 12 issues que la persona abrió, el último primero, y se recorren con las flechas, en cualquier dispositivo donde entre (la lista se guarda por persona y workspace, como en Linear) y se puede borrar en todos a la vez. ⌘K en Track, sin tipear, muestra los últimos 5 arriba, como el menú de comandos de Linear',
+        pt: 'O Track › Search abre com os últimos 12 issues que a pessoa abriu, o último primeiro, e dá para percorrer com as setas, em qualquer dispositivo onde ela entrar (a lista fica guardada por pessoa e workspace, como no Linear) e pode ser limpa em todos de uma vez. O ⌘K no Track, sem digitar, mostra os últimos 5 no topo, como o menu de comandos do Linear',
       },
-      status: 'partial',
+      status: 'have',
       competitorHas: true,
     },
     {

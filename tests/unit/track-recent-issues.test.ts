@@ -3,13 +3,13 @@ import { NextRequest } from 'next/server';
 import { getDb } from '@/lib/db';
 import { addMember, createTeam } from '@/lib/teams';
 import { createIssue, createProject } from '@/lib/track-data';
-import { recentIds, RECENT_ISSUES_MAX } from '@/lib/track-recent';
-import { pushRecent, RECENT_MAX } from '@/components/track/recentIssues';
+import { mergeRecentIds, recentIds, RECENT_ISSUES_MAX } from '@/lib/track-recent';
+import { parseLocalRecent } from '@/components/track/recentIssues';
 import { makeUser } from './helpers';
 
 /**
- * Vistos hace poco (Track › Search): la lista de IDs es del navegador; el servidor solo devuelve los issues que la
- * persona puede ver ahora, en el orden pedido. Ni otro workspace, ni un team privado ajeno, ni archivados.
+ * Vistos hace poco (Track › Search): la lista vive en el servidor por persona y workspace; devuelve solo los issues
+ * que la persona puede ver ahora, el último primero. Ni otro workspace, ni un team privado ajeno, ni archivados.
  */
 
 const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
@@ -24,6 +24,9 @@ const get = async (ids: string[]) => {
   const res = await route.GET(new NextRequest(`http://x/api/track/issues/recent?ids=${encodeURIComponent(ids.join(','))}`) as never);
   return { status: res.status, rows: res.status === 200 ? ((await res.json()) as { rows: Array<{ id: string; title: string; team_name: string }> }).rows : [] };
 };
+const post = async (id: unknown) =>
+  (await route.POST(new NextRequest('http://x/api/track/issues/recent', { method: 'POST', body: JSON.stringify({ id }) }) as never)).status;
+const del = async () => (await route.DELETE()).status;
 const uid = () => crypto.randomUUID().slice(0, 6);
 
 async function setup() {
@@ -43,15 +46,13 @@ async function setup() {
 }
 
 describe('Track: vistos hace poco', () => {
-  it('pushRecent pone el último al frente, sin repetir y con tope', () => {
-    expect(pushRecent(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c']);
-    expect(pushRecent([], 'a')).toEqual(['a']);
-    expect(pushRecent(['a'], '')).toEqual(['a']);
-    const full = Array.from({ length: RECENT_MAX }, (_, i) => `i${i}`);
-    const next = pushRecent(full, 'new');
-    expect(next).toHaveLength(RECENT_MAX);
-    expect(next[0]).toBe('new');
-    expect(next).not.toContain(`i${RECENT_MAX - 1}`);
+  it('parseLocalRecent lee la lista vieja del navegador sin romperse', () => {
+    expect(parseLocalRecent('["b","a"]')).toEqual(['b', 'a']);
+    expect(parseLocalRecent(null)).toEqual([]);
+    expect(parseLocalRecent('no json')).toEqual([]);
+    expect(parseLocalRecent('{"a":1}')).toEqual([]);
+    expect(parseLocalRecent(JSON.stringify(['a', 3, '', 'x'.repeat(65), 'b']))).toEqual(['a', 'b']);
+    expect(parseLocalRecent(JSON.stringify(Array.from({ length: 30 }, (_, i) => `i${i}`)))).toHaveLength(12);
   });
 
   it('recentIds limpia vacíos y repetidos y corta en el tope', () => {
@@ -87,5 +88,65 @@ describe('Track: vistos hace poco', () => {
     await getDb().prepare("UPDATE track_issues SET archived_at = datetime('now') WHERE id = ?").run(s.a.id);
     session.user = { ...s.owner, team: s.team, role: 'owner' };
     expect((await get([s.a.id, s.b.id])).rows.map((r) => r.title)).toEqual(['Second']);
+  });
+
+  it('mergeRecentIds: los del servidor primero, después los del navegador que falten, con tope', () => {
+    expect(mergeRecentIds(['b', 'a'], ['a', 'c', ''])).toEqual(['b', 'a', 'c']);
+    expect(mergeRecentIds([], [])).toEqual([]);
+    const many = Array.from({ length: 30 }, (_, i) => `x${i}`);
+    expect(mergeRecentIds(many, ['y'])).toHaveLength(RECENT_ISSUES_MAX);
+  });
+
+  it('abrir un issue lo guarda en el servidor: sigue a la persona sin IDs del navegador, y Clear lo borra', async () => {
+    const s = await setup();
+    session.user = null;
+    expect(await post(s.a.id)).toBe(401);
+    expect(await del()).toBe(401);
+    session.user = { ...s.owner, team: s.team, role: 'owner' };
+    expect(await post(s.a.id)).toBe(200);
+    expect(await post(s.b.id)).toBe(200);
+    // Otro dispositivo: sin IDs en el pedido, igual vienen, el último primero.
+    expect((await get([])).rows.map((r) => r.title)).toEqual(['Second', 'First']);
+    // Volver a abrir el primero lo sube, sin repetirse; los del navegador que falten van detrás.
+    expect(await post(s.a.id)).toBe(200);
+    expect((await get([s.hidden.id, s.b.id])).rows.map((r) => r.title)).toEqual(['First', 'Second', 'Hidden']);
+    // Las de otra persona del mismo workspace no se mezclan.
+    session.user = { ...s.member, team: s.team, role: 'member' };
+    expect((await get([])).rows).toEqual([]);
+    session.user = { ...s.owner, team: s.team, role: 'owner' };
+    expect(await del()).toBe(200);
+    expect((await get([])).rows).toEqual([]);
+  });
+
+  it('no anota lo que la persona no ve, ni basura; y recorta a las más nuevas', async () => {
+    const s = await setup();
+    // Un team privado ajeno o un id inventado: 404 y sin rastro.
+    session.user = { ...s.member, team: s.team, role: 'member' };
+    expect(await post(s.hidden.id)).toBe(404);
+    expect(await post('no-such-id')).toBe(404);
+    expect(await post('')).toBe(404);
+    expect(await post(42)).toBe(404);
+    expect(await post('x'.repeat(200))).toBe(404);
+    const stored = await getDb().prepare('SELECT COUNT(*) AS n FROM track_recent_views WHERE user_id = ?').get(s.member.id) as { n: number };
+    expect(stored.n).toBe(0);
+    // Otro workspace con el id en la mano: tampoco.
+    const outsider = await makeUser('tri-out2');
+    const other = await createTeam(outsider.id, 'Elsewhere 2');
+    session.user = { ...outsider, team: other, role: 'owner' };
+    expect(await post(s.a.id)).toBe(404);
+    // Tope: quedan las últimas RECENT_ISSUES_MAX.
+    session.user = { ...s.owner, team: s.team, role: 'owner' };
+    const open = await createProject(s.owner.id, s.team.id, { name: 'Many', slug: `trm-${uid()}` });
+    const made: string[] = [];
+    for (let i = 0; i < RECENT_ISSUES_MAX + 2; i++) {
+      const it = await createIssue(open.id, s.owner.id, { title: `N${i}` }, { source: 'app' });
+      made.push(it.id);
+      expect(await post(it.id)).toBe(200);
+    }
+    const left = (await getDb().prepare('SELECT issue_id FROM track_recent_views WHERE user_id = ? AND workspace = ?').all(s.owner.id, s.team.id)) as Array<{ issue_id: string }>;
+    expect(left).toHaveLength(RECENT_ISSUES_MAX);
+    expect(left.map((r) => r.issue_id)).not.toContain(made[0]);
+    const rows = (await get([])).rows;
+    expect(rows[0].title).toBe(`N${RECENT_ISSUES_MAX + 1}`);
   });
 });
