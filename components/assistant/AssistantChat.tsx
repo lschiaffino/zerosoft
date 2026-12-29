@@ -18,6 +18,8 @@ import {
 import { MessageAttachments, PendingTray, useAttachments } from './Attachments';
 import { Activity, AssistantMarkdown, RequestNotes, UserText, type StepPart } from './Parts';
 import { CollapsedRows } from './Rows';
+import TokenCard from './TokenCard';
+import { TOKEN_TOOL } from '@/lib/assistant/token-card';
 import { HoldScrollContext, useFollow } from './useFollow';
 
 export interface PageInfo {
@@ -515,9 +517,14 @@ export default function AssistantChat({
                 )}
                 {m.content && (m.role === 'user' ? <UserText text={m.content} /> : <AssistantMarkdown text={m.content} streaming={Boolean(m.streaming)} />)}
                 {m.role === 'assistant' && <RequestNotes parts={steps} />}
-                {actions.map((p) => (
-                  <ActionCard key={p.action.id} action={p.action} onDecided={updateAction} onGranted={() => setContinueQueued(t('consentCard.continue'))} />
-                ))}
+                {actions.map((p) =>
+                  // Un token de API tiene su propia tarjeta: se crea con su botón y el valor se muestra una sola vez ahí.
+                  p.action.tool === TOKEN_TOOL ? (
+                    <TokenCard key={p.action.id} action={p.action} onDecided={updateAction} />
+                  ) : (
+                    <ActionCard key={p.action.id} action={p.action} onDecided={updateAction} onGranted={() => setContinueQueued(t('consentCard.continue'))} />
+                  ),
+                )}
                 {m.role === 'assistant' && m.limit != null && (
                   // Llegó al tope de pasos (servidor): lo dice y, en la última respuesta, ofrece seguir con otro pedido.
                   <div className="asst-limit" data-testid="assistant-step-limit">

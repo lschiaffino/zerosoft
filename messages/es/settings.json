@@ -93,7 +93,9 @@
     "error": "No se pudo crear la key. Probá de nuevo.",
     "revokeError": "No se pudo revocar la key.",
     "mcpAccess": "Acceso al MCP",
-    "mcpAccessHelp": "Deja que esta key use el endpoint MCP, dentro de los permisos de arriba. Sin esto, la key solo sirve para la API REST."
+    "mcpAccessHelp": "Deja que esta key use el endpoint MCP, dentro de los permisos de arriba. Sin esto, la key solo sirve para la API REST.",
+    "expires": "Vence el {date}",
+    "expired": "Vencida"
   },
   "webhooks": {
     "title": "Webhooks",
