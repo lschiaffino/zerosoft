@@ -30,7 +30,7 @@ index 4fdf61255cd80e1ad6e170eb3af308486fa33a18..02a62f669cee47d12fcbb09db108265e
  
  export class SendReactionDto {
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index f552e66062288f037160db3264013466f8eff3e9..b658aaf07a67abde6923548f517a910dd954810e 100644
+index 408516351dc26e8c4341b718b99d42822166c58c..7cb2530b02fe9d121ec181c2d52161ce0ab34973 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 @@ -52,6 +52,7 @@ import {
@@ -41,7 +41,7 @@ index f552e66062288f037160db3264013466f8eff3e9..b658aaf07a67abde6923548f517a910d
    SendPinDto,
    SendPollDto,
    SendPollVoteDto,
-@@ -1520,6 +1521,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1519,6 +1520,7 @@ export class BaileysStartupService extends ChannelStartupService {
          this.sendDataWebhook(Events.CHATS_SET, chatsRaw);
  
          const messagesRaw: any[] = [];
@@ -49,7 +49,7 @@ index f552e66062288f037160db3264013466f8eff3e9..b658aaf07a67abde6923548f517a910d
  
          const messagesRepository: Set<string> = new Set(
            (!onDemand && chatwootImport.getRepositoryMessagesCache(instance)) ||
-@@ -1573,6 +1575,20 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1572,6 +1574,20 @@ export class BaileysStartupService extends ChannelStartupService {
            }
  
            messagesRaw.push(this.prepareMessage(m));
@@ -70,7 +70,7 @@ index f552e66062288f037160db3264013466f8eff3e9..b658aaf07a67abde6923548f517a910d
          }
  
          this.historySyncMessageCount += messagesRaw.length;
-@@ -3622,6 +3638,74 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -3621,6 +3637,74 @@ export class BaileysStartupService extends ChannelStartupService {
      return { key: { remoteJid, fromMe: true, id: messageId }, pollMessageId: id, options: chosen };
    }
  
@@ -145,7 +145,7 @@ index f552e66062288f037160db3264013466f8eff3e9..b658aaf07a67abde6923548f517a910d
    private async formatStatusMessage(status: StatusMessage) {
      if (!status.type) {
        throw new BadRequestException('Type is required');
-@@ -4836,6 +4920,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -4835,6 +4919,7 @@ export class BaileysStartupService extends ChannelStartupService {
    }
  
    public async eventResponseMessage(data: SendEventResponseDto) {
@@ -153,7 +153,7 @@ index f552e66062288f037160db3264013466f8eff3e9..b658aaf07a67abde6923548f517a910d
      const context = await this.getMessageSecretContext(data.key, ['eventMessage'], data.jidMode);
  
      const responseTypes = {
-@@ -4845,7 +4930,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -4844,7 +4929,7 @@ export class BaileysStartupService extends ChannelStartupService {
      };
  
      const plaintext = proto.Message.EventResponseMessage.encode({
@@ -162,7 +162,7 @@ index f552e66062288f037160db3264013466f8eff3e9..b658aaf07a67abde6923548f517a910d
        timestampMs: Date.now(),
        extraGuestCount: data.extraGuestCount || 0,
      }).finish();
-@@ -6667,13 +6752,14 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -6666,13 +6751,14 @@ export class BaileysStartupService extends ChannelStartupService {
    // busca el evento en la tabla Message, se prueban los pares creador/quien responde (LID y teléfono, como en los votos)
    // y el resultado va en `encEventResponseMessage.zsResponse = { response: 'GOING' | 'NOT_GOING' | 'MAYBE',
    // timestampMs, extraGuestCount }` del MESSAGES_UPSERT. Si no se puede descifrar, el mensaje sale como antes.

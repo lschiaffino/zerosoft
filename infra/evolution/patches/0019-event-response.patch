@@ -1,5 +1,5 @@
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index 947725e61b7dc296e264daf4a2c0cb69b51eeecf..f552e66062288f037160db3264013466f8eff3e9 100644
+index 07d818615413aafe96e32d2315ded03227ded603..408516351dc26e8c4341b718b99d42822166c58c 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 @@ -116,6 +116,7 @@ import makeWASocket, {
@@ -10,7 +10,7 @@ index 947725e61b7dc296e264daf4a2c0cb69b51eeecf..f552e66062288f037160db3264013466
    decryptPollVote,
    delay,
    DisconnectReason,
-@@ -1867,6 +1868,11 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1866,6 +1867,11 @@ export class BaileysStartupService extends ChannelStartupService {
            }
  
            const content = unwrapEphemeral(received?.message);
@@ -22,7 +22,7 @@ index 947725e61b7dc296e264daf4a2c0cb69b51eeecf..f552e66062288f037160db3264013466
            const isMedia =
              content?.imageMessage ||
              content?.videoMessage ||
-@@ -6655,6 +6661,69 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -6654,6 +6660,69 @@ export class BaileysStartupService extends ChannelStartupService {
      return out;
    }
  

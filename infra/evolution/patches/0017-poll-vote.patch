@@ -14,18 +14,10 @@ index 116e2cfe2adcdc27227714a0debd6eafe3846bc8..4fdf61255cd80e1ad6e170eb3af30848
  
  export class SendEventResponseDto {
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index f2c08c8b477478f5fca482200c4bdac84e7e3330..947725e61b7dc296e264daf4a2c0cb69b51eeecf 100644
+index f2c08c8b477478f5fca482200c4bdac84e7e3330..07d818615413aafe96e32d2315ded03227ded603 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -136,6 +136,7 @@ import makeWASocket, {
-   isPnUser,
-   jidNormalizedUser,
-   generateForwardMessageContent,
-+  generateMessageIDV2,
-   makeCacheableSignalKeyStore,
-   MessageUpsertType,
-   normalizeMessageContent,
-@@ -157,7 +158,7 @@ import { Label } from 'baileys/lib/Types/Label';
+@@ -157,7 +157,7 @@ import { Label } from 'baileys/lib/Types/Label';
  import { LabelAssociation } from 'baileys/lib/Types/LabelAssociation';
  import { spawn } from 'child_process';
  import { isArray, isBase64, isURL } from 'class-validator';
@@ -34,7 +26,7 @@ index f2c08c8b477478f5fca482200c4bdac84e7e3330..947725e61b7dc296e264daf4a2c0cb69
  import EventEmitter2 from 'eventemitter2';
  import ffmpeg from 'fluent-ffmpeg';
  import FormData from 'form-data';
-@@ -3542,6 +3543,79 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -3542,6 +3542,79 @@ export class BaileysStartupService extends ChannelStartupService {
      );
    }
  
@@ -114,7 +106,7 @@ index f2c08c8b477478f5fca482200c4bdac84e7e3330..947725e61b7dc296e264daf4a2c0cb69
    private async formatStatusMessage(status: StatusMessage) {
      if (!status.type) {
        throw new BadRequestException('Type is required');
-@@ -4689,6 +4763,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -4689,6 +4762,7 @@ export class BaileysStartupService extends ChannelStartupService {
    }
  
    public async pollVoteMessage(data: SendPollVoteDto) {

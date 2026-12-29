@@ -360,3 +360,39 @@ index 3bae880680591eec8d1a74387cf6bebfbc3bd70a..98255b4de2b14f885d740a00c4c2c294
  export const markChatUnreadSchema: JSONSchema7 = {
    $id: v4(),
    type: 'object',
+diff --git a/test/contract/baileys.contract.test.ts b/test/contract/baileys.contract.test.ts
+index 884573896cb19531ab89738bf0f75a5a35ad02fd..dc28997b5c383061b655cbc592529f33cf6bddc8 100644
+--- a/test/contract/baileys.contract.test.ts
++++ b/test/contract/baileys.contract.test.ts
+@@ -721,7 +721,23 @@ describe('BaileysStartupService contract', () => {
+       expect(socketRef.config.fetchAgent).toBeInstanceOf(http.Agent);
+     });
+ 
++    // zerosoft (0014): one webhook per person and message is off unless ZS_GROUP_RECEIPT_WEBHOOKS=true.
++    it('does not emit receipts of group messages by default', async () => {
++      await socket.emitEvents({
++        'message-receipt.update': [
++          {
++            key: { id: 'G-1', remoteJid: group, fromMe: true },
++            receipt: { userJid: jid, receiptTimestamp: 1700000000 },
++          },
++        ],
++      });
++      await settle();
++
++      expect(emitted('messages.update')).toHaveLength(0);
++    });
++
+     it('emits delivery and read receipts of group messages', async () => {
++      vi.stubEnv('ZS_GROUP_RECEIPT_WEBHOOKS', 'true');
+       await socket.emitEvents({
+         'message-receipt.update': [
+           {
+@@ -737,6 +753,7 @@ describe('BaileysStartupService contract', () => {
+       expect(emitted('messages.update')[0].data).toEqual(
+         expect.objectContaining({ keyId: 'G-1', remoteJid: group, participant: jid }),
+       );
++      vi.unstubAllEnvs();
+     });
+ 
+     it('stores the error status of an outgoing message and marks it failed in Chatwoot', async () => {

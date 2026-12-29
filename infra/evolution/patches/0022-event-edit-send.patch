@@ -1,16 +1,17 @@
 diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
-index bc097653048d2e245075084609ea610fde730690..2fbc98223219854052a6bd133ad147101e6ae933 100644
+index bc097653048d2e245075084609ea610fde730690..810ce9b56cdebe69c9a9cb98bd02b47eec068613 100644
 --- a/src/api/controllers/sendMessage.controller.ts
 +++ b/src/api/controllers/sendMessage.controller.ts
-@@ -9,6 +9,7 @@ import {
+@@ -9,7 +9,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
+-  SendEventResponseDto,
 +  SendEventEditDto,
-   SendEventResponseDto,
    SendPinDto,
    SendPollDto,
-@@ -149,6 +150,14 @@ export class SendMessageController {
+   SendPollVoteDto,
+@@ -149,6 +149,14 @@ export class SendMessageController {
      return await this.waMonitor.waInstances[instanceName].pinMessage(data);
    }
  
@@ -49,18 +50,19 @@ index 02a62f669cee47d12fcbb09db108265e8226ceec..bcd3bf16bcbc160195e30205a8c31ca7
  
  export class SendMediaDto extends Metadata {
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index a435d5ac8ae68cdb3a5eedbb253892bc42b0f96d..ee9a58dba3f05f3c3b1723b664765c44e044f4fb 100644
+index 8e55dfb8971e37b109a7409828aa235e37530c70..992a5fe064c90488e4f91fc4d7d9bee82b3853b6 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -52,6 +52,7 @@ import {
+@@ -52,7 +52,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
+-  SendEventResponseDto,
 +  SendEventEditDto,
-   SendEventResponseDto,
    SendPinDto,
    SendPollDto,
-@@ -3725,6 +3726,127 @@ export class BaileysStartupService extends ChannelStartupService {
+   SendPollVoteDto,
+@@ -3724,6 +3724,127 @@ export class BaileysStartupService extends ChannelStartupService {
      return { key: { remoteJid, fromMe: true, id: messageId }, eventMessageId: id, response: name };
    }
  
@@ -189,18 +191,19 @@ index a435d5ac8ae68cdb3a5eedbb253892bc42b0f96d..ee9a58dba3f05f3c3b1723b664765c44
      if (!status.type) {
        throw new BadRequestException('Type is required');
 diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
-index 3330651dfdb0bd0c6c22ba509c70c20c4c0175cd..bce4b158d34f1725c32e8294df648434927f77ee 100644
+index 3330651dfdb0bd0c6c22ba509c70c20c4c0175cd..fd4af85572883500fd2ba92c3fbafd410fab1502 100644
 --- a/src/api/routes/sendMessage.router.ts
 +++ b/src/api/routes/sendMessage.router.ts
-@@ -9,6 +9,7 @@ import {
+@@ -9,7 +9,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
+-  SendEventResponseDto,
 +  SendEventEditDto,
-   SendEventResponseDto,
    SendPinDto,
    SendPollDto,
-@@ -33,6 +34,7 @@ import {
+   SendPollVoteDto,
+@@ -33,6 +33,7 @@ import {
    mediaMessageSchema,
    eventMessageSchema,
    zsEventResponseMessageSchema,
@@ -208,7 +211,7 @@ index 3330651dfdb0bd0c6c22ba509c70c20c4c0175cd..bce4b158d34f1725c32e8294df648434
    pinMessageSchema,
    pollMessageSchema,
    pollVoteMessageSchema,
-@@ -231,6 +233,17 @@ export class MessageRouter extends RouterBroker {
+@@ -231,6 +232,17 @@ export class MessageRouter extends RouterBroker {
  
          return res.status(HttpStatus.CREATED).json(response);
        })
