@@ -122,6 +122,12 @@
     "cancel": "Cancel task",
     "rerun": "Run again",
     "rerunning": "Starting…",
+    "nav": {
+      "label": "Tasks in the list",
+      "prev": "Previous task",
+      "next": "Next task",
+      "position": "{n} of {total}"
+    },
     "rename": "Rename",
     "delete": "Delete",
     "deleteTitle": "Delete this task?",

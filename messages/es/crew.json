@@ -122,6 +122,12 @@
     "cancel": "Cancelar tarea",
     "rerun": "Correr de nuevo",
     "rerunning": "Arrancando…",
+    "nav": {
+      "label": "Tareas de la lista",
+      "prev": "Tarea anterior",
+      "next": "Tarea siguiente",
+      "position": "{n} de {total}"
+    },
     "rename": "Renombrar",
     "delete": "Borrar",
     "deleteTitle": "¿Borrar esta tarea?",

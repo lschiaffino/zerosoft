@@ -6,6 +6,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
+import { saveTaskNav } from '@/lib/crew/task-nav';
 import { isActive, LIMITS, PLAN, type CrewAgent, type CrewIssuePrefill, type CrewModel, type PlanPart, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
 import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
 import { ModelField, useModelName } from './ModelField';
@@ -163,6 +164,10 @@ export default function CrewHome({
     clearPick();
     void applyArchived(ids, view !== 'archived');
   };
+
+  // La página de una tarea camina con J/K por lo que se ve acá, con su pestaña y su búsqueda (lib/crew/task-nav).
+  const shownIds = shown.map((x) => x.id).join(',');
+  useEffect(() => saveTaskNav(shownIds ? shownIds.split(',') : []), [shownIds]);
 
   const newButton = canCreate ? (
     <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)} data-testid="crew-new">

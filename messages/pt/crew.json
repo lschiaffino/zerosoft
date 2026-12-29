@@ -122,6 +122,12 @@
     "cancel": "Cancelar tarefa",
     "rerun": "Rodar de novo",
     "rerunning": "Iniciando…",
+    "nav": {
+      "label": "Tarefas da lista",
+      "prev": "Tarefa anterior",
+      "next": "Próxima tarefa",
+      "position": "{n} de {total}"
+    },
     "rename": "Renomear",
     "delete": "Excluir",
     "deleteTitle": "Excluir esta tarefa?",
