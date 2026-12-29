@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { dragRange } from '@/lib/crew/diff-drag';
 import { LIMITS, clip, noteKey, parsePatch, rangeCode, type DiffFile, type DiffLine, type DiffNote } from '@/lib/crew/types';
 
 type CodeLine = DiffLine & { kind: 'add' | 'del' | 'ctx' };
@@ -33,6 +34,21 @@ function fileRows(f: DiffFile) {
   return { keys, hunks, index };
 }
 
+/** La fila de código de la tabla de `el` a la altura `y`: la última que empieza arriba de `y`, o la primera. */
+function rowAtY(el: HTMLElement, y: number): number | null {
+  const rows = el.closest('tbody')?.querySelectorAll<HTMLElement>('tr[data-row]');
+  if (!rows?.length) return null;
+  let hit = rows[0];
+  for (const r of rows) {
+    if (r.getBoundingClientRect().top > y) break;
+    hit = r;
+  }
+  return Number(hit.dataset.row);
+}
+
+/** Un arrastre del + en curso: la fila donde empezó, las filas que abarca hasta ahora y el botón que lo empezó. */
+type Drag = { path: string; pivot: number; start: number; end: number; el: HTMLElement };
+
 /** Lo que se está escribiendo: el archivo, las filas elegidas (de `start` a `end`, inclusive) y la nota que se edita. */
 type Editing = { path: string; start: number; end: number; pivot: number; original: string | null };
 
@@ -43,7 +59,9 @@ type Editing = { path: string; start: number; end: number; pivot: number; origin
  * Con `onNotes` (la dueña, con la tarea terminada) cada línea tiene un botón para dejarle una nota al agente, como en
  * la revisión de Orca: la nota queda debajo de la línea y sale con el próximo seguimiento. Una nota puede abarcar
  * varias líneas seguidas del mismo bloque, como en GitHub: Shift + clic en el + de otra línea, o los botones del
- * formulario para sumar la línea de arriba o la de abajo (sin teclado, en el teléfono). Sin `onNotes`, solo lectura.
+ * formulario para sumar la línea de arriba o la de abajo (sin teclado, en el teléfono). Con el mouse o un lápiz, además,
+ * se arrastra el + de una línea hasta otra y al soltar se abre la nota con ese rango. En una pantalla táctil el arrastre
+ * queda para el scroll. Sin `onNotes`, solo lectura.
  */
 export default function DiffView({
   patch,
@@ -65,6 +83,10 @@ export default function DiffView({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const editingOpen = !!editing;
+  const dragRef = useRef<Drag | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  /** El clic que llega justo después de soltar un arrastre no abre otra nota. */
+  const skipClick = useRef(false);
 
   useEffect(() => {
     if (editingOpen) inputRef.current?.focus();
@@ -100,6 +122,19 @@ export default function DiffView({
     setEditing({ path: f.path, start: sp?.[0] ?? row, end: row, pivot: sp?.[0] ?? row, original: note && key ? key : null });
     setDraft(note?.text ?? '');
     requestAnimationFrame(() => inputRef.current?.focus());
+  };
+  /** Abre el formulario sobre las filas `lo` a `hi` (tras un arrastre). Si la última ya tiene nota, se edita esa. */
+  const openRange = (f: (typeof files)[number], lo: number, hi: number, pivot: number, from: HTMLElement) => {
+    returnTo.current = from;
+    const key = f.rows.keys[hi];
+    const note = key ? byKey.get(key) : undefined;
+    setEditing({ path: f.path, start: lo, end: hi, pivot, original: note && key ? key : null });
+    setDraft(note?.text ?? '');
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+  const endDrag = () => {
+    dragRef.current = null;
+    setDrag(null);
   };
   const close = () => {
     setEditing(null);
@@ -166,7 +201,7 @@ export default function DiffView({
             <p className="cw-diff-note">{t('binary')}</p>
           ) : (
             <div className="cw-diff-scroll" tabIndex={0} role="region" aria-label={f.path}>
-              <table className={`cw-diff-table${editable ? ' has-notes' : ''}`}>
+              <table className={`cw-diff-table${editable ? ' has-notes' : ''}${drag?.path === f.path ? ' is-dragging' : ''}`}>
                 <tbody>
                   {(() => {
                     // Filas que cubre alguna nota guardada con rango, y las elegidas en el formulario abierto.
@@ -177,6 +212,7 @@ export default function DiffView({
                       if (sp) for (let r = sp[0]; r <= sp[1]; r++) covered.add(r);
                     }
                     const sel = editing && editing.path === f.path ? editing : null;
+                    const dragSel = drag && drag.path === f.path ? drag : null;
                     return f.lines.map((l, i) => {
                     if (l.kind === 'hunk') {
                       return (
@@ -190,13 +226,14 @@ export default function DiffView({
                     const key = f.rows.keys[i] ?? '';
                     const note = byKey.get(key);
                     const isEditing = !!sel && sel.end === i;
-                    const inSel = !!sel && i >= sel.start && i <= sel.end;
+                    const inSel = (!!sel && i >= sel.start && i <= sel.end) || (!!dragSel && i >= dragSel.start && i <= dragSel.end);
                     const noteSpan = note ? span(f, note) : null;
                     return (
                       <Fragment key={i}>
                         <tr
                           className={`cw-dl is-${line.kind}${note ? ' has-note' : ''}${covered.has(i) && !note ? ' in-range' : ''}${inSel ? ' is-sel' : ''}`}
                           data-sel={inSel ? 'true' : undefined}
+                          data-row={i}
                         >
                           {editable && (
                             <td className="cw-note-gutter">
@@ -207,7 +244,42 @@ export default function DiffView({
                                   aria-label={tn('add', { line: no })}
                                   title={tn('add', { line: no })}
                                   aria-expanded={isEditing}
-                                  onClick={(e) => openAt(f, i, e.currentTarget, e.shiftKey)}
+                                  onClick={(e) => {
+                                    if (skipClick.current) {
+                                      skipClick.current = false;
+                                      return;
+                                    }
+                                    openAt(f, i, e.currentTarget, e.shiftKey);
+                                  }}
+                                  onPointerDown={(e) => {
+                                    skipClick.current = false;
+                                    // Solo mouse (botón principal) o lápiz: con el dedo, arrastrar es hacer scroll.
+                                    if (e.pointerType === 'touch' || e.button !== 0 || e.shiftKey) return;
+                                    e.preventDefault(); // sin selección de texto mientras se arrastra
+                                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                                    dragRef.current = { path: f.path, pivot: i, start: i, end: i, el: e.currentTarget };
+                                  }}
+                                  onPointerMove={(e) => {
+                                    const d = dragRef.current;
+                                    if (!d) return;
+                                    // La fila a la altura del puntero (por su posición vertical: entre medio puede haber una
+                                    // nota, y fuera de la tabla vale la primera o la última).
+                                    const target = rowAtY(d.el, e.clientY);
+                                    if (target === null) return;
+                                    const [lo, hi] = dragRange(f.rows, d.pivot, target, LIMITS.noteRange);
+                                    if (lo === d.start && hi === d.end) return;
+                                    dragRef.current = { ...d, start: lo, end: hi };
+                                    setDrag(dragRef.current);
+                                  }}
+                                  onPointerUp={() => {
+                                    const d = dragRef.current;
+                                    endDrag();
+                                    if (!d || d.start === d.end) return; // sin moverse: es un clic común
+                                    skipClick.current = true;
+                                    openRange(f, d.start, d.end, d.pivot, d.el);
+                                  }}
+                                  onPointerCancel={endDrag}
+                                  onLostPointerCapture={() => dragRef.current && endDrag()}
                                   data-testid="crew-note-add"
                                 >
                                   <span aria-hidden="true">+</span>
