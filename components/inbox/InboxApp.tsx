@@ -23,6 +23,8 @@ import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
 import InboxFirstUp from './InboxFirstUp';
 import { StarredAllButton } from '@/components/groups/wa/StarredAll';
+import { SearchKindChips, SearchKindResults, useSearchKindFocus, type KindLoader } from '@/components/groups/wa/SearchKinds';
+import { SEARCH_KIND_PAGE, inboxKindQuery, linksIn, plainSnippet, type SearchKind } from '@/lib/wa-search-kinds';
 import ClearChatDialog from '@/components/groups/wa/ClearChatDialog';
 import { MarkAllReadBar } from '@/components/groups/wa/MarkAllRead';
 import { snippetParts } from '@/components/groups/wa/rich';
@@ -247,6 +249,37 @@ export default function InboxApp(props: {
   const [detailErr, setDetailErr] = useState('');
   const [listErr, setListErr] = useState(false);
   const [q, setQ] = useState('');
+  // Buscar por tipo (components/groups/wa/SearchKinds.tsx), lo mismo que en Lines: la búsqueda de mensajes con has:.
+  const [searchKind, setSearchKind] = useState<SearchKind | null>(null);
+  const kindFocus = useSearchKindFocus();
+  const loadKind = useCallback<KindLoader>(async (kind, text, before) => {
+    const sp = new URLSearchParams({ q: inboxKindQuery(kind, text), limit: String(SEARCH_KIND_PAGE) });
+    if (before) sp.set('before', before);
+    const r = await api<{ messages: MessageHit[]; more: boolean }>(`/api/inbox/search?${sp}`);
+    if (!r.ok) return null;
+    const media = kind === 'photos' || kind === 'videos';
+    return {
+      more: r.data.more,
+      items: r.data.messages.map((h) => {
+        const body = plainSnippet(h.snippet);
+        return {
+          id: h.id,
+          chatId: h.threadId,
+          chatName: h.threadTitle,
+          group: h.kind === 'group',
+          fromMe: h.fromMe,
+          senderName: h.kind === 'group' && !h.fromMe ? h.senderName : '',
+          body: body === h.mediaName ? '' : body,
+          name: h.mediaName,
+          // Las fotos y videos de WhatsApp se sirven por /api/inbox/media (como en la pestaña Archivos del chat).
+          url: media && h.channel === 'whatsapp' ? `/api/inbox/media/${h.id}` : '',
+          video: kind === 'videos',
+          ...(kind === 'links' ? { links: linksIn(body) } : {}),
+          sentAt: h.sentAt,
+        };
+      }),
+    };
+  }, []);
   // En el teléfono no hay tecla "/": el campo dice solo "Buscar".
   const touch = useMediaQuery(TOUCH_QUERY);
   // Resumen del día (lib/daily-brief.ts): se pide una vez; la tarjeta va donde esté la lista.
@@ -1846,7 +1879,14 @@ export default function InboxApp(props: {
                 maxLength={200}
                 clearLabel={gw('clearSearch')}
                 onCommit={setQ}
+                {...kindFocus.bind}
                 onKeyDown={(e) => {
+                  if (e.key === 'Escape' && searchKind) {
+                    // Con un tipo elegido, Esc vuelve a los chats (y deja lo escrito).
+                    e.preventDefault();
+                    setSearchKind(null);
+                    return;
+                  }
                   if (e.key === 'Escape') {
                     e.preventDefault();
                     setQ('');
@@ -1882,6 +1922,8 @@ export default function InboxApp(props: {
             <AgendaButton />
             </div>
           )}
+          {/* Mientras se busca, los filtros por tipo del buscador de WhatsApp (Fotos, Videos, Links, Audio, Documentos). */}
+          {(kindFocus.focused || q.trim() !== '' || searchKind) && view !== 'removed' && <SearchKindChips value={searchKind} onChange={setSearchKind} bind={kindFocus.bind} />}
           {tabView && !q && (
             <nav ref={tabsEdges} className="ui-tabs ib-tabs" aria-label={t('list.filters')} data-tour={noAccounts ? undefined : 'inbox-filters'}>
               {tabs.map((v) => (
@@ -2005,7 +2047,18 @@ export default function InboxApp(props: {
             <span>{t('removed.back')}</span>
           </Link>
         )}
-        {view === 'removed' && !folder ? (
+        {searchKind && view !== 'removed' ? (
+          <SearchKindResults
+            kind={searchKind}
+            q={q}
+            load={loadKind}
+            onOpen={(it) => openHit({ threadId: it.chatId, id: it.id })}
+            onBack={() => {
+              setSearchKind(null);
+              searchRef.current?.focus();
+            }}
+          />
+        ) : view === 'removed' && !folder ? (
           listErr && threads.length === 0 ? (
             <div className="ib-list-msg" role="alert" data-testid="inbox-list-error">
               <p>{t('errors.list')}</p>

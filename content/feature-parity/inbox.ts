@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-28',
+  lastReviewed: '2026-12-29',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -655,6 +655,13 @@ const parity: ProductParity = {
         'Like WhatsApp: when a group has unread messages that mention you (or the line) or reply to one of your messages, an @ above the button to go to the latest message takes you to each one, oldest first, and marks it; the number on it says how many are left. A mention you scroll past, reaching the end of the chat or sending a message clears them. Tested with the fake provider; not yet tried with real WhatsApp',
         'Como WhatsApp: cuando un grupo tiene sin leer mensajes que te mencionan (o a la línea) o responden a uno tuyo, una @ arriba del botón para ir al último mensaje lleva a cada uno, del más viejo al más nuevo, y lo marca; el número dice cuántos quedan. Una mención que pasa por la pantalla, llegar al final del chat o mandar un mensaje las da por leídas. Probado con el proveedor falso; falta probarlo con WhatsApp real',
         'Como no WhatsApp: quando um grupo tem mensagens não lidas que mencionam você (ou a linha) ou respondem a uma mensagem sua, um @ acima do botão de ir para a última mensagem leva a cada uma, da mais antiga para a mais nova, e a destaca; o número diz quantas faltam. Uma menção que passa pela tela, chegar ao fim da conversa ou enviar uma mensagem as dá por lidas. Testado com o provedor falso; falta testar com WhatsApp real',
+      ],
+    }),
+    row('wa-search-kinds', 'whatsapp', ['Search by type: photos, videos, links, audio, documents', 'Buscar por tipo: fotos, videos, links, audio, documentos', 'Pesquisar por tipo: fotos, vídeos, links, áudio, documentos'], 'have', {
+      detail: [
+        'Like the WhatsApp search filters: while you search the chat list, Photos, Videos, Links, Audio and Documents show below the field. One shows that type from every chat, newest first (photos and videos as a grid), narrowed by what you type (text, file name or chat), and a click opens the chat at that message. Esc or the arrow goes back to the chats. No GIF or poll filter yet. Tested with the fake provider',
+        'Como los filtros del buscador de WhatsApp: al buscar en la lista de chats, debajo del campo aparecen Fotos, Videos, Links, Audio y Documentos. Uno muestra eso de todos los chats, lo más nuevo primero (fotos y videos en cuadrícula), filtrado por lo que escribís (texto, nombre del archivo o chat), y un clic abre el chat en ese mensaje. Esc o la flecha vuelven a los chats. Todavía sin filtro de GIF ni de encuestas. Probado con el proveedor de prueba',
+        'Como os filtros da pesquisa do WhatsApp: ao pesquisar na lista de conversas, abaixo do campo aparecem Fotos, Vídeos, Links, Áudio e Documentos. Um mostra esse tipo de todas as conversas, do mais novo ao mais antigo (fotos e vídeos em grade), filtrado pelo que você digita (texto, nome do arquivo ou conversa), e um clique abre a conversa nessa mensagem. Esc ou a seta voltam às conversas. Ainda sem filtro de GIF nem de enquetes. Testado com o provedor falso',
       ],
     }),
     row('wa-link-previews', 'whatsapp', ['Link previews', 'Vista previa de links', 'Prévia de links'], 'partial', {

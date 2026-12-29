@@ -49,6 +49,8 @@ import { MarkAllReadBar } from './wa/MarkAllRead';
 import LinesZeroDialog from './wa/LinesZeroDialog';
 import { useMessageCue } from './wa/useMessageCue';
 import SearchHits from './wa/SearchHits';
+import { SearchKindChips, SearchKindResults, useSearchKindFocus, type KindLoader } from './wa/SearchKinds';
+import type { KindItem, SearchKind } from '@/lib/wa-search-kinds';
 import { highlightParts, LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRelativeTime, useSwitchingTo, useToast } from './ui';
@@ -448,6 +450,15 @@ export default function InboxShell({
   // HubSpot conectado en el workspace: la bandeja ofrece el filtro de vinculados.
   const [hubspotOn, setHubspotOn] = useState(false);
   const [debounced, setDebounced] = useState('');
+  // Buscar por tipo (components/groups/wa/SearchKinds.tsx): Fotos, Videos, Links, Audio o Documentos de todos los chats.
+  const [searchKind, setSearchKind] = useState<SearchKind | null>(null);
+  const kindFocus = useSearchKindFocus();
+  const loadKind = useCallback<KindLoader>(async (kind, text, before) => {
+    const sp = new URLSearchParams({ kind });
+    if (text) sp.set('q', text);
+    if (before) sp.set('before', before);
+    return (await api<{ items: KindItem[]; more: boolean }>(`/api/groups/search-kind?${sp}`)).data ?? null;
+  }, []);
   // Mandar un mensaje desde un chat encontrado con la búsqueda vuelve a la bandeja (como WhatsApp).
   useOnChatSent(() => {
     setQ('');
@@ -2118,8 +2129,12 @@ export default function InboxShell({
                 setDebounced(v.trim());
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
+                if (e.key !== 'Escape') return;
+                // Con un tipo elegido, Esc vuelve a los chats; si no, deja el buscador.
+                if (searchKind) setSearchKind(null);
+                else (e.target as HTMLInputElement).blur();
               }}
+              {...kindFocus.bind}
               placeholder={touch ? t('inbox.searchPlaceholderTouch') : t('inbox.searchPlaceholder')}
               aria-label={t('inbox.search')}
             />
@@ -2160,6 +2175,10 @@ export default function InboxShell({
               <CheckIcon size={20} />
             </button>
             </div>
+            {/* Mientras se busca, los filtros por tipo del buscador de WhatsApp (Fotos, Videos, Links, Audio, Documentos). */}
+            {(kindFocus.focused || debounced !== '' || searchKind) && !archivedView && !deletedView && (
+              <SearchKindChips value={searchKind} onChange={setSearchKind} bind={kindFocus.bind} />
+            )}
             <FilterChips chips={chips} onRemove={removeChip} onClear={() => applyFilters({})} onOpen={(id) => openPanel(id)}>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSaving('new')}>
                 {t('lists.save')}
@@ -2373,7 +2392,18 @@ export default function InboxShell({
               </button>
             </div>
           )}
-          {kanban ? (
+          {searchKind && !archivedView && !deletedView ? (
+            <SearchKindResults
+              kind={searchKind}
+              q={debounced}
+              load={loadKind}
+              onOpen={(it) => jumpToLoadedMessage(it.id) || pickSearchHit(it.chatId, it.id)}
+              onBack={() => {
+                setSearchKind(null);
+                searchRef.current?.focus();
+              }}
+            />
+          ) : kanban ? (
             <>
               {briefCard('div', true)}
               {agentsRowEl}

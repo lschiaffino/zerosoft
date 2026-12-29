@@ -671,5 +671,37 @@
       "pin_exists": "Ya tenés un PIN. Cambialo desde Chats bloqueados.",
       "generic": "Algo salió mal. Probá de nuevo."
     }
+  },
+  "searchKinds": {
+    "label": "Buscar por tipo",
+    "kinds": {
+      "photos": "Fotos",
+      "videos": "Videos",
+      "links": "Links",
+      "audio": "Audio",
+      "docs": "Documentos"
+    },
+    "one": {
+      "photos": "Foto",
+      "videos": "Video",
+      "links": "Link",
+      "audio": "Audio",
+      "docs": "Documento"
+    },
+    "results": "{kind} de todos los chats",
+    "back": "Volver a los chats",
+    "loading": "Cargando",
+    "loadError": "No se pudieron cargar.",
+    "retry": "Reintentar",
+    "more": "Cargar más",
+    "you": "Vos",
+    "noMatch": "Nada de este tipo coincide con la búsqueda.",
+    "empty": {
+      "photos": "Todavía no hay fotos en tus chats.",
+      "videos": "Todavía no hay videos en tus chats.",
+      "links": "Todavía no hay links en tus chats.",
+      "audio": "Todavía no hay audios ni notas de voz en tus chats.",
+      "docs": "Todavía no hay documentos en tus chats."
+    }
   }
 }
