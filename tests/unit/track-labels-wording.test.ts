@@ -37,6 +37,21 @@ describe('Track: etiquetas, no labels, en es y pt', () => {
         const english = strings(json).filter(([, v]) => /\bteam(?!:mobile)s?\b|\bsub-teams?\b/i.test(v.replace(/\{[^}]*\}/g, '').replace(/Microsoft Teams|\bTeams\b/g, '')));
         expect(english).toEqual([]);
       });
+      // "Proyecto"/"projeto", como el sidebar. Quedan la JQL de Jira (project = ENG) y el evento project.* de webhooks.
+      it(`${locale}/${file}.json: proyecto, no project`, () => {
+        const json = JSON.parse(readFileSync(path.join(process.cwd(), 'messages', locale, `${file}.json`), 'utf8'));
+        const english = strings(json).filter(([, v]) => /\bprojects?\b(?!\s*=|\.\*)/i.test(v.replace(/\{[^}]*\}/g, '')));
+        expect(english).toEqual([]);
+      });
+      if (locale === 'pt') {
+        // En portugués algunas pantallas decían "time" (Brasil) y el resto "equipe": queda "equipe". Las medidas
+        // "cycle time" y "lead time" son otra cosa.
+        it(`pt/${file}.json: equipe, no time`, () => {
+          const json = JSON.parse(readFileSync(path.join(process.cwd(), 'messages', locale, `${file}.json`), 'utf8'));
+          const mixed = strings(json).filter(([, v]) => /\b(sub-)?times?\b/i.test(v.replace(/\{[^}]*\}/g, '').replace(/\b(cycle|lead) time\b/gi, '')));
+          expect(mixed).toEqual([]);
+        });
+      }
     }
     it(`${locale}/common.json: los grupos de Track en el sidebar`, () => {
       const json = JSON.parse(readFileSync(path.join(process.cwd(), 'messages', locale, 'common.json'), 'utf8'));
