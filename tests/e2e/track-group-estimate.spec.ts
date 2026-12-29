@@ -34,11 +34,22 @@ async function seed(request: APIRequestContext) {
   return { team: team.id, todo, doing };
 }
 
+/**
+ * Cierra el panel Display. Esc cierra primero el menú de una opción si quedó abierto y recién el segundo el
+ * panel: si el panel sigue en pantalla, el próximo clic en Display lo cerraría en vez de abrirlo.
+ */
+async function closeDisplay(page: Page) {
+  const panel = page.getByTestId('track-sort-by');
+  await page.keyboard.press('Escape');
+  if (await panel.isVisible()) await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+}
+
 async function chooseTotal(page: Page, value: 'count' | 'estimate') {
   await page.getByRole('button', { name: /^Display/ }).first().click();
   await page.getByTestId('track-group-total').click();
   await page.getByTestId(`track-group-total-${value}`).click();
-  await page.keyboard.press('Escape');
+  await closeDisplay(page);
 }
 
 const group = (page: Page, key: string) => page.locator(`[data-testid="track-group"][data-group-key="${key}"]`).getByTestId('track-group-count');
@@ -76,7 +87,7 @@ test('Display › Group totals › Estimate: grupos, columnas y filas suman esti
   await page.getByRole('button', { name: /^Display/ }).first().click();
   await page.getByTestId('track-subgroup-by').click();
   await page.getByTestId('track-subgroup-by-priority').click();
-  await page.keyboard.press('Escape');
+  await closeDisplay(page);
   const lane = (key: string) => page.locator(`[data-testid="track-board-lane"][data-lane-key="${key}"]`).getByTestId('track-board-lane-count');
   await expect(lane('high').getByTestId('track-estimate-total')).toHaveAttribute('data-value', '8');
   await expect(lane('low').getByTestId('track-estimate-total')).toHaveAttribute('data-value', '2');
