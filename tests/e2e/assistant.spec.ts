@@ -378,3 +378,28 @@ test('un envío que no llega deja el texto y los adjuntos para reintentar, y dic
   // Los avisos de los intentos que no llegaron se van con el que sí.
   await expect(panel.getByRole('alert').filter({ hasText: /You are offline|The server had a problem/ })).toHaveCount(0);
 });
+
+test('la pestaña de ideas queda pegada al borde del panel, también con el panel agrandado (flotante y fijo)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => window.localStorage.setItem('zs:assistant-panel-layout', JSON.stringify({ mode: 'float', width: 900 })));
+  await page.goto('/en/app/docs', { waitUntil: 'networkidle' });
+  const tab = page.locator('.fl-root .fl-button');
+  await expect(tab).toBeVisible();
+  await page.locator('[data-assistant-trigger]').click();
+  const panel = page.getByTestId('assistant-panel');
+  await expect(panel).toBeVisible();
+  for (const mode of ['float', 'pinned']) {
+    if (mode === 'pinned') {
+      await page.evaluate(() => window.localStorage.setItem('zs:assistant-panel-layout', JSON.stringify({ mode: 'pinned', width: 900 })));
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.locator('[data-assistant-trigger]').click();
+      await expect(panel).toBeVisible();
+    }
+    // Sin tapar el panel ni quedar flotando separada: su borde derecho es el izquierdo del panel.
+    await expect(async () => {
+      const p = (await panel.boundingBox())!;
+      const b = (await tab.boundingBox())!;
+      expect(Math.abs(b.x + b.width - p.x), mode).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 5_000 });
+  }
+});
