@@ -60,7 +60,7 @@ export default function TicketsBoard({ columns: initial }: { columns: TicketBoar
     // Optimista: la tarjeta pasa arriba de la columna nueva (al deshacer, a donde estaba).
     if (from && from.id !== stageId) {
       setColumns((cols) =>
-        restoreBoardItem(cols, (c) => c.tickets, (c, tickets, delta) => ({ ...c, tickets, count: c.count + delta }), ticketId, stageId, back?.index ?? 0),
+        restoreBoardItem(cols, (c) => c.tickets, (c, tickets, delta) => ({ ...c, tickets, count: c.count + delta }), ticketId, stageId, back?.index ?? 0, back ? { position: back.position } : undefined),
       );
     }
     setError(null);

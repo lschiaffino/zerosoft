@@ -52,4 +52,16 @@ describe('restoreBoardItem', () => {
     expect(restoreBoardItem(board(), items, withItems, 'a', 'gone', 0)).toEqual(board());
     expect(restoreBoardItem(board(), items, withItems, 'a', 'new', 2)).toEqual(board());
   });
+
+  it('al deshacer repone la posición guardada en la tarjeta, aunque en pantalla tuviera otra', () => {
+    type P = { id: string; position: number };
+    type PCol = { id: string; count: number; items: P[] };
+    const cols: PCol[] = [
+      { id: 'new', count: 1, items: [{ id: 'a', position: -1 }] },
+      // Un refresh ya la había puesto arriba de "work", con otra posición.
+      { id: 'work', count: 1, items: [{ id: 'b', position: -1 }] },
+    ];
+    const back = restoreBoardItem(cols, (c) => c.items, (c, next, d) => ({ ...c, items: next, count: c.count + d }), 'b', 'new', 0, { position: -2 });
+    expect(back[0].items).toEqual([{ id: 'b', position: -2 }, { id: 'a', position: -1 }]);
+  });
 });

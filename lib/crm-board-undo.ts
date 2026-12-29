@@ -20,6 +20,9 @@ export function undoableBoardMove(fromKind: string, toKind: string): boolean {
  * Columnas con `itemId` vuelto a `stageId` en la posición `index` (o al final
  * si la columna es más corta). Saca la tarjeta de donde esté ahora y ajusta
  * los contadores. Si la tarjeta o la etapa no están, devuelve `cols` igual.
+ * `patch` se aplica a la tarjeta movida: al deshacer lleva su `position`
+ * guardada, porque la copia en pantalla puede venir de un refresh que ya la
+ * había puesto arriba de la otra columna (y el próximo deshacer mandaría esa).
  */
 export function restoreBoardItem<T extends { id: string }, C extends { id: string; count: number }>(
   cols: readonly C[],
@@ -28,9 +31,11 @@ export function restoreBoardItem<T extends { id: string }, C extends { id: strin
   itemId: string,
   stageId: string,
   index: number,
+  patch?: Partial<T>,
 ): C[] {
   const from = cols.find((c) => items(c).some((x) => x.id === itemId));
-  const item = from && items(from).find((x) => x.id === itemId);
+  const found = from && items(from).find((x) => x.id === itemId);
+  const item = found && patch ? { ...found, ...patch } : found;
   if (!from || !item || !cols.some((c) => c.id === stageId) || from.id === stageId) return [...cols];
   return cols.map((c) => {
     if (c.id === from.id) return withItems(c, items(c).filter((x) => x.id !== itemId), -1);

@@ -110,7 +110,7 @@ export default function LeadsBoard({
     // Optimista: la card pasa arriba de la columna nueva (al deshacer, a donde estaba).
     if (from && from.id !== stageId) {
       setColumns((cols) =>
-        restoreBoardItem(cols, (c) => c.leads, (c, leads, delta) => ({ ...c, leads, count: c.count + delta }), leadId, stageId, back?.index ?? 0),
+        restoreBoardItem(cols, (c) => c.leads, (c, leads, delta) => ({ ...c, leads, count: c.count + delta }), leadId, stageId, back?.index ?? 0, back ? { position: back.position } : undefined),
       );
     }
     setError(null);
