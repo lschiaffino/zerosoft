@@ -466,6 +466,7 @@ export function maskMessage(viewer: GroupsViewer | null | undefined, m: MessageD
     ...m,
     // Una nota interna es texto del equipo, como las notas de una tarea: sin los teléfonos que alguien escribió.
     ...(m.direction === 'note' && m.body ? { body: maskPhoneText(m.body) } : {}),
+    ...(m.direction === 'note' && m.editHistory ? { editHistory: m.editHistory.map((v) => ({ ...v, body: maskPhoneText(v.body) })) } : {}),
     senderPhone: m.senderPhone ? maskField(m.senderPhone) : '',
     reactions: m.reactions.map((r) => ({ ...r, by: /^\d{6,}$/.test(r.by) ? maskPhone(r.by) : r.by })),
     // Tarjetas de contacto: los teléfonos también van ocultos ("Mensaje" usa el mensaje y la tarjeta, no el número).

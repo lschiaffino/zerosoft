@@ -4,6 +4,7 @@
  * las consultas filtran por él: no hay forma de pedir datos de otra persona,
  * tampoco siendo admin del workspace.
  */
+import { parseEditHistory } from '../wa-edit-history';
 import { resolveFrom, sendAsAddresses } from './send-as';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { dbBatch, getDb, type BatchStatement } from '../db';
@@ -1286,6 +1287,8 @@ interface MessageRow {
   media_ref: string;
   status: string;
   edited: number;
+  edited_at?: string | null;
+  edit_history?: string | null;
   revoked_at: string | null;
   sent_at: string;
   reply_to?: string;
@@ -1345,6 +1348,8 @@ function messageDto(r: MessageRow, reply: MessageQuote | null = null): MessageDt
     hasMedia: !!r.media_ref,
     status: r.status,
     edited: r.edited === 1,
+    ...(r.edited === 1 && r.edited_at ? { editedAt: r.edited_at } : {}),
+    ...(r.edited === 1 && r.edit_history ? { editHistory: parseEditHistory(r.edit_history) } : {}),
     revoked: !!r.revoked_at,
     sentAt: r.sent_at,
   };

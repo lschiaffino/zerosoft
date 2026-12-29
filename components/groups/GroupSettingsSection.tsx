@@ -148,7 +148,7 @@ export default function GroupSettingsSection({
       {caps.ephemeral ? (
         <label className="ui-field">
           <span className="label">{t('groupSettings.ephemeral')}</span>
-          <select className="select" data-testid="lines-group-ephemeral" value={chat.ephemeral} disabled={busy || !canInfo} onChange={(e) => void save({ ephemeral: Number(e.target.value) })}>
+          <select className="select" data-testid="lines-group-ephemeral" data-focus-target="ephemeral" value={chat.ephemeral} disabled={busy || !canInfo} onChange={(e) => void save({ ephemeral: Number(e.target.value) })}>
             {EPHEMERAL.map((s) => (
               <option key={s} value={s}>
                 {t(`groupSettings.ephemeralOptions.${s}`)}

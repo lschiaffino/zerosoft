@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Producto · Áurea Bienestar · Concepto</title>
+<link rel="stylesheet" href="aurea.css">
+<script src="products.js"></script>
+<script src="aurea.js"></script>
+</head>
+<body>
+<div id="site-header"></div>
+<main class="wrap" id="app"></main>
+<div class="sticky" id="sticky"><span class="p" id="sticky-price"></span><a class="btn btn-primary" id="sticky-buy" href="#">Comprar ahora</a></div>
+<div id="site-footer"></div>
+
+<script>
+(function () {
+  var A = window.AUREA;
+  var slug = new URLSearchParams(location.search).get('p') || 'almohada-separadora-de-piernas-y-rodillas-alivio-lumbar';
+  var p = A.bySlug(slug) || window.AUREA_PRODUCTS[0];
+  document.title = p.name + ' · Áurea Bienestar · Concepto';
+  var gallery = p.gallery || [p.img];
+  var xfer = p.price * (1 - A.XFER);
+  var isSep = p.slug.indexOf('separador') >= 0;
+  var kit = A.bySlug('kit-de-descanso-separador-de-piernas-cilindro-viscoelastico-multiuso-za70e');
+  var cil = A.bySlug('almohadon-cilindro-viscoelastico-cervical-lumbar-rodillas-afqiu');
+  var bullets = p.bullets || p.desc.replace(/Envío a todo el país\.?|Envíos a todo el país\.?|Comprá online\.?/g, '').split(/[.:]\s+/).map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 12; }).slice(0, 4);
+  var lowStock = typeof p.stock === 'number' && p.stock > 0 && p.stock <= 15;
+  var qty = 1;
+
+  function shipLine() {
+    var total = p.price * qty;
+    if (total >= A.FREE_SHIP) return '<div class="ship"><b>¡Tenés envío gratis!</b></div><div class="bar"><i style="width:100%"></i></div>';
+    var left = A.FREE_SHIP - total;
+    return '<div class="ship">Te faltan <b>' + A.fmt(left) + '</b> para el envío gratis</div><div class="bar"><i style="width:' + Math.round(total / A.FREE_SHIP * 100) + '%"></i></div>';
+  }
+
+  var html = '';
+  html += '<div class="crumbs"><a href="index.html">Inicio</a> › <a href="index.html#productos">Productos</a></div>';
+  html += '<div class="pdp">';
+  html += '<div class="gallery"><div class="main"><img id="main-img" src="' + gallery[0] + '" alt="' + A.esc(p.name) + '"></div>';
+  if (gallery.length > 1) html += '<div class="thumbs">' + gallery.map(function (g, i) { return '<button type="button" data-i="' + i + '" aria-current="' + (i === 0) + '" aria-label="Foto ' + (i + 1) + '"><img loading="lazy" src="' + g + '" alt=""></button>'; }).join('') + '</div>';
+  html += '</div>';
+
+  html += '<div class="buy">';
+  if (p.brand) html += '<div class="brand">' + A.esc(p.brand) + '</div>';
+  html += '<h1>' + A.esc(p.name) + '</h1>';
+  if (isSep) html += '<p class="lead">Dormí de costado con la cadera y la columna alineadas, y levantate sin dolor lumbar.</p>';
+  html += '<div class="pricebox"><div class="now">' + A.fmt(p.price) + '</div><div class="xfer">' + A.fmt(xfer) + ' pagando por transferencia (5% off)</div><div id="ship">' + shipLine() + '</div></div>';
+  if (lowStock) html += '<p class="stock">Quedan solo ' + p.stock + ' unidades</p>';
+  html += '<div class="qty"><div class="stepper"><button type="button" id="minus" aria-label="Menos">−</button><span id="q">1</span><button type="button" id="plus" aria-label="Más">+</button></div><a class="btn btn-primary" id="buy" href="' + p.url + '">Comprar ahora</a></div>';
+  html += '<div class="assure"><div><b>Envíos</b>a todo el país</div><div><b>5% off</b>por transferencia</div><div><b>Cambios</b>y devoluciones</div></div>';
+  if (bullets.length) html += '<ul class="bullets">' + bullets.map(function (b) { return '<li>' + A.esc(b) + '</li>'; }).join('') + '</ul>';
+  if (isSep && kit && cil && p.slug !== kit.slug) {
+    var save = p.price + cil.price - kit.price;
+    html += '<a class="upsell" href="producto.html?p=' + kit.slug + '"><img src="' + kit.thumb + '" alt=""><span><b>Llevá el Kit de Descanso: separador + cilindro</b><small>' + A.fmt(kit.price) + (save > 0 ? ' · ahorrás ' + A.fmt(save) + ' frente a comprarlos por separado' : '') + '</small></span></a>';
+  }
+  html += '<div style="margin-top:18px">';
+  if (p.forwho) html += '<details open><summary>¿Para quién es?</summary><div><ul class="bullets" style="margin:0">' + p.forwho.map(function (b) { return '<li>' + A.esc(b) + '</li>'; }).join('') + '</ul></div></details>';
+  if (p.specs) html += '<details><summary>Características</summary><div><table class="specs">' + p.specs.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table></div></details>';
+  else html += '<details><summary>Descripción</summary><div>' + A.esc(p.desc) + '</div></details>';
+  html += '<details><summary>Envíos</summary><div>Enviamos a todo el país. Envío gratis en compras desde ' + A.fmt(A.FREE_SHIP) + '. Calculá el costo y el plazo con tu código postal al comprar.</div></details>';
+  html += '<details><summary>Medios de pago</summary><div>Tarjetas, Mercado Pago y transferencia bancaria. Pagando por transferencia tenés 5% de descuento.</div></details>';
+  html += '<details><summary>Cambios y devoluciones</summary><div>Mirá la política completa en <a href="' + A.STORE + '/cambios-y-devoluciones/">Cambios y devoluciones</a>.</div></details>';
+  html += '</div></div></div>';
+
+  var related = window.AUREA_PRODUCTS.filter(function (x) { return x.slug !== p.slug; }).sort(function (a, b) { return (b.slug.indexOf('separador') >= 0) - (a.slug.indexOf('separador') >= 0); }).slice(0, 4);
+  html += '<section class="section" style="padding-top:8px"><h2>También te puede servir</h2><div class="grid">' + related.map(function (x) {
+    return '<a class="card" href="producto.html?p=' + encodeURIComponent(x.slug) + '"><div class="ph"><img loading="lazy" src="' + x.thumb + '" alt=""></div><div class="body"><div class="name">' + A.esc(x.name) + '</div><div class="price">' + A.fmt(x.price) + '</div><div class="xfer">' + A.fmt(x.price * (1 - A.XFER)) + ' por transferencia</div></div></a>';
+  }).join('') + '</div></section>';
+
+  document.getElementById('app').innerHTML = html;
+
+  document.querySelectorAll('.thumbs button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.getElementById('main-img').src = gallery[+b.dataset.i];
+      document.querySelectorAll('.thumbs button').forEach(function (x) { x.setAttribute('aria-current', String(x === b)); });
+    });
+  });
+  function setQty(n) {
+    qty = Math.max(1, Math.min(10, n));
+    document.getElementById('q').textContent = qty;
+    document.getElementById('ship').innerHTML = shipLine();
+  }
+  document.getElementById('minus').onclick = function () { setQty(qty - 1); };
+  document.getElementById('plus').onclick = function () { setQty(qty + 1); };
+
+  document.getElementById('sticky-price').textContent = A.fmt(p.price);
+  document.getElementById('sticky-buy').href = p.url;
+  var sticky = document.getElementById('sticky');
+  var buy = document.getElementById('buy');
+  new IntersectionObserver(function (e) {
+    sticky.classList.toggle('on', !e[0].isIntersecting && e[0].boundingClientRect.top < 0);
+  }).observe(buy);
+})();
+</script>
+</body>
+</html>

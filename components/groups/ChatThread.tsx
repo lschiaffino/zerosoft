@@ -24,6 +24,7 @@ import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/w
 import { syncPinned, type PinDuration } from '@/lib/wa-pins';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
 import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, restoreLinesPreviews, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
+import EditHistory from './wa/EditHistory';
 import PhoneCopy from './wa/PhoneCopy';
 import { visiblePhone } from '@/lib/wa-contact-phone';
 import { useLinesPersonSheet } from './person-sheet';
@@ -152,6 +153,7 @@ import {
 import { CLEAR_CHAT_EVENT } from './wa/clear-chat-event';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView, type JumpToDateFn } from './wa/ChatSearch';
 import { useWaShortcuts } from './wa/wa-shortcuts';
+import { useExpressionShortcuts } from './wa/useExpressionShortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
 import { orderMessageMenu } from './wa/message-menu-order';
 import { withMessageMenuIcons } from './wa/message-menu-icons';
@@ -385,6 +387,11 @@ export default function ChatThread(props: ThreadProps) {
     };
     requestAnimationFrame(focus);
   }
+  // "Cambiar duración" en el aviso de mensajes temporales: lleva al ajuste del panel, solo si la línea puede cambiarlo.
+  const changeTimer =
+    chat.kind === 'group' && props.caps.groups && props.caps.ephemeral && !chat.leftAt && !props.sample && (chat.selfRole !== 'member' || !chat.locked)
+      ? () => openDetailsAt('ephemeral')
+      : undefined;
   /** "Copiar link al chat" (como Front y Missive): la dirección de este chat en Lines, para el equipo. */
   async function copyChatLink() {
     const ok = await navigator.clipboard?.writeText(linesChatUrl(chat.id)).then(() => true, () => false);
@@ -2101,6 +2108,9 @@ export default function ChatThread(props: ThreadProps) {
     mute: () => void toggleMute(),
     archive: () => void patchChat({ archived: !chat.archived }).then((res) => res && showToast(res.archived ? t('wa.archived') : t('wa.unarchived'))),
   });
+  // Ctrl+Alt+E, G y S abren el panel de emojis, GIF o stickers, como WhatsApp Web, con el campo del mensaje a la vista.
+  const composerBar = !selecting && !recording && !((chat.leftAt || adminsOnlyFor(chat.kind === 'group' && chat.announce, chat.selfRole)) && mode === 'reply' && !editing);
+  const expression = useExpressionShortcuts(emojiOpen, setEmojiOpen, { gifs: mode === 'reply', stickers: mode === 'reply' }, composerBar);
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -2280,14 +2290,28 @@ export default function ChatThread(props: ThreadProps) {
     a.remove();
   }
 
-  /** "Borrar para mí": sale del hilo enseguida; si el servidor no lo guarda, vuelve con el error. */
+  /**
+   * "Borrar para mí": sale del hilo enseguida; si el servidor no lo guarda, vuelve con el error. Como WhatsApp, el
+   * aviso trae "Deshacer": el mensaje vuelve a su lugar (y a la barra de fijados, si estaba).
+   */
   async function hideForMe(m: MessageDto) {
     setMessages((all) => all.filter((x) => x.id !== m.id));
     setPinned((all) => all.filter((p) => p.id !== m.id));
     const res = await api<{ ok: boolean }>(`/api/groups/messages/${m.id}`, { body: { action: 'hide' } });
-    if (res.data) return;
-    merge([m]);
-    showToast(errText(res.error), true);
+    if (!res.data) {
+      merge([m]);
+      showToast(errText(res.error), true);
+      return;
+    }
+    showToast(t('wa.deletedForMe'), false, { label: t('wa.undoDelete'), onClick: () => void unhideForMe(m) });
+  }
+
+  async function unhideForMe(m: MessageDto) {
+    const res = await api<MessageDto>(`/api/groups/messages/${m.id}`, { body: { action: 'unhide' } });
+    if (!res.data) return showToast(errText(res.error), true);
+    const back = res.data;
+    merge([back]);
+    setPinned((list) => syncPinned(list, [back]));
   }
 
   async function toggleStar(m: MessageDto) {
@@ -2501,7 +2525,7 @@ export default function ChatThread(props: ThreadProps) {
     }
     const rows = days[days.length - 1].items;
     if (m.direction === 'system') {
-      rows.push(<SystemLine key={m.id} m={m} nameOf={nameOf} />);
+      rows.push(<SystemLine key={m.id} m={m} nameOf={nameOf} onChangeTimer={changeTimer} />);
       prev = null;
       continue;
     }
@@ -2940,7 +2964,7 @@ export default function ChatThread(props: ThreadProps) {
             {starred && <span className="wa-star" role="img" aria-label={t('wa.starred')}>★</span>}
             {m.pinnedAt && <PinIcon size={12} label={t('thread.pinned')} />}
             {!!(m.meta as Record<string, unknown>).reported && <FlagIcon size={12} label={t('wa.report.reported')} data-testid="msg-reported" />}
-            {m.editedAt && !m.deletedAt && <span className="wa-edited">{t('thread.edited')}</span>}
+            {m.editedAt && !m.deletedAt && <EditHistory label={t('thread.edited')} versions={m.editHistory} current={m.body} currentAt={m.editedAt} />}
             <time dateTime={m.createdAt} title={lineNames.size > 1 ? lineNames.get(m.chatId) : undefined}>
               <LocalText>{time}</LocalText>
             </time>
@@ -3577,6 +3601,9 @@ export default function ChatThread(props: ThreadProps) {
                 </button>
                 {emojiOpen && (
                   <EmojiPicker
+                    key={expression.key}
+                    initialPanel={expression.initialPanel}
+                    onPanelChange={expression.onPanelChange}
                     stickers={mode === 'reply' ? { api: '/api/groups/stickers', line: stickerLine, onSend: (s) => sendSticker(s.id) } : undefined}
                     gifs={mode === 'reply' ? { api: '/api/groups/gifs', onSend: sendGif } : undefined}
                     onPick={(e) => {
