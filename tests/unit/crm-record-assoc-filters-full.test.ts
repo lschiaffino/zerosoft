@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCompany, createContact, createCustomField } from '@/lib/crm';
 import { createObject, createRecord, linkRecord, listRecords } from '@/lib/crm-objects';
-import { objectAssocKey, type FilterCond, type FilterModel } from '@/lib/crm-filter-model';
+import { objectAssocKey, type FilterCond, type FilterFieldType, type FilterModel } from '@/lib/crm-filter-model';
 import { objectListFilterFor, requestObjectFilter } from '@/lib/crm-filter-http';
 import { makeUser } from './helpers';
 
@@ -44,7 +44,7 @@ describe('listado de un objeto propio: todas las propiedades de sus asociados', 
   it('propiedades de fábrica, propias, "todos los asociados" y grupos', async () => {
     const ws = (await makeUser('rafx-full')).id;
     const s = await seed(ws);
-    const types = { company: { tier: 'select' as const }, [`obj:${s.parts.id}`]: { weight: 'number' as const } };
+    const types: Record<string, Record<string, FilterFieldType>> = { company: { tier: 'select' }, [`obj:${s.parts.id}`]: { weight: 'number' } };
     const names = async (filters: FilterModel) =>
       (await listRecords(ws, s.vehicles.id, { filters, filterEnv: { assocCustomTypes: types }, pageSize: 100 })).rows.map((r) => r.name).sort();
 
