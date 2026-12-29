@@ -71,11 +71,12 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
   const orderBtn = useRef<HTMLButtonElement>(null);
   const [orderMenu, setOrderMenu] = useState<ContextMenuAnchor | null>(null);
   // El menú se cierra en el pointerdown de afuera; si ese pointerdown fue sobre este mismo botón, el click que sigue
-  // no lo vuelve a abrir (tocar el botón con el menú abierto lo cierra, como cualquier menú).
-  const orderClosedAt = useRef(0);
+  // no lo vuelve a abrir (tocar el botón con el menú abierto lo cierra, como cualquier menú). Se compara con la hora
+  // del propio evento: un cierre anterior (Esc, elegir una opción) nunca se come el click siguiente, por rápido que sea.
+  const orderClosedAt = useRef(-1);
   const skipOrderClick = useRef(false);
   const closeOrderMenu = () => {
-    orderClosedAt.current = Date.now();
+    orderClosedAt.current = performance.now();
     setOrderMenu(null);
   };
   const openOrderMenu = () => {
@@ -201,8 +202,8 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
                 className={`btn btn-ghost btn-sm ib-shared-order-btn${asOwner ? ' is-on' : ''}`}
                 aria-haspopup="menu"
                 aria-expanded={orderMenu !== null}
-                onPointerDown={() => {
-                  skipOrderClick.current = Date.now() - orderClosedAt.current < 100;
+                onPointerDown={(e) => {
+                  skipOrderClick.current = orderClosedAt.current >= e.timeStamp;
                 }}
                 onClick={openOrderMenu}
                 data-testid="inbox-shared-owner-order"
