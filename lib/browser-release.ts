@@ -69,9 +69,10 @@ export async function latestBrowserDownload(): Promise<BrowserDownload> {
     value = null;
   }
   // Si GitHub falla se sigue sirviendo lo último que anduvo, y se reintenta al minuto.
-  if (value === null && cache?.value) {
-    cache = { until: Date.now() + RETRY_MS, value: cache.value };
-    return cache.value;
+  const last = cache?.value ?? null;
+  if (value === null && last) {
+    cache = { until: Date.now() + RETRY_MS, value: last };
+    return last;
   }
   cache = { until: Date.now() + (value ? CACHE_MS : RETRY_MS), value };
   return value ?? fallback;
