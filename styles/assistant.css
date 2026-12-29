@@ -27,7 +27,8 @@
 /* Fijo: de arriba a abajo, sin sombra; la página deja su lugar. */
 .asst-panel.is-pinned { top: 0; box-shadow: none; }
 html[data-assistant-pinned] .app-frame { padding-right: var(--asst-w, 440px); }
-html[data-assistant-pinned] body .fl-root { right: calc(var(--asst-w, 440px) + 16px); }
+/* La pestaña de ideas (.fl-root) se pega al borde izquierdo del panel, como se pega al de la ventana. */
+html[data-assistant-pinned] body .fl-root { right: var(--asst-w, 440px); }
 /* Pantalla completa: arriba de todo, la charla en una columna centrada. */
 .asst-panel.is-full { top: 0; left: 0; width: auto; border-left: 0; box-shadow: none; z-index: var(--z-drawer); }
 .asst-panel.is-full .asst-panel-head { padding-inline: max(16px, calc((100% - 820px) / 2)); }
@@ -90,7 +91,7 @@ html[data-assistant-pinned] body .fl-root { right: calc(var(--asst-w, 440px) + 1
 }
 
 /* El launcher de feedback no tapa el panel. */
-body:has(.asst-panel.is-float) .fl-root { right: calc(min(var(--asst-w, 440px), 100vw) + 16px); }
+body:has(.asst-panel.is-float) .fl-root { right: min(var(--asst-w, 440px), 100vw); }
 body:has(.asst-panel.is-full) .fl-root { visibility: hidden; pointer-events: none; }
 @media (max-width: 760px) {
   body:has(.asst-panel) .fl-root,
