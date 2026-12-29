@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-28',
+  lastReviewed: '2026-12-29',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -784,6 +784,13 @@ const parity: ProductParity = {
         'Like Settings › Chats in WhatsApp Web, in Settings › Display › Keyboard: "Enter sends the message" (off, Enter adds a new line and you send with the button or ⌘/Ctrl+Enter), "Replace text with emoji" (:) becomes 🙂 as you type; :D or <3 after the space; off by default) and spell check. One setting per person for Lines and Inbox, in the chat box and in photo captions',
         'Como Ajustes › Chats de WhatsApp Web, en Ajustes › Visualización › Teclado: "Enter manda el mensaje" (apagado, Enter hace un renglón nuevo y se manda con el botón o con ⌘/Ctrl+Enter), "Reemplazar texto por emojis" (:) se vuelve 🙂 mientras escribís; :D o <3 después del espacio; apagado de entrada) y ortografía. Un ajuste por persona para Lines e Inbox, en el campo del chat y en el texto de las fotos',
         'Como Configurações › Conversas do WhatsApp Web, em Ajustes › Visualização › Teclado: "Enter envia a mensagem" (desligado, Enter cria uma nova linha e você envia com o botão ou com ⌘/Ctrl+Enter), "Substituir texto por emojis" (:) vira 🙂 enquanto você digita; :D ou <3 depois do espaço; desligado no início) e ortografia. Um ajuste por pessoa para Lines e Inbox, no campo da conversa e na legenda das fotos',
+      ],
+    }),
+    row('wa-blocked-contacts', 'whatsapp', ['Blocked contacts list', 'Lista de contactos bloqueados', 'Lista de contatos bloqueados'], 'partial', {
+      detail: [
+        'Like Settings › Privacy › Blocked contacts in WhatsApp, from Settings › the card of a WhatsApp number: who you blocked on that number, Unblock on each one, and Add blocked contact, which searches its 1:1 chats by name or number. WhatsApp doesn\'t share the phone\'s list with linked devices, so it shows who was blocked from zerosoft. Tested against a simulated gateway; not yet tried with real WhatsApp',
+        'Como Ajustes › Privacidad › Contactos bloqueados de WhatsApp, desde Ajustes › la tarjeta de un número de WhatsApp: a quiénes bloqueaste en ese número, Desbloquear en cada uno y Agregar contacto bloqueado, que busca entre sus chats 1:1 por nombre o número. WhatsApp no le pasa la lista del teléfono a los dispositivos vinculados, así que muestra a quienes se bloqueó desde zerosoft. Probado contra un gateway simulado; falta probarlo con WhatsApp real',
+        'Como Configurações › Privacidade › Contatos bloqueados do WhatsApp, em Ajustes › o cartão de um número de WhatsApp: quem você bloqueou nesse número, Desbloquear em cada um e Adicionar contato bloqueado, que pesquisa as conversas 1:1 dele por nome ou número. O WhatsApp não passa a lista do celular para os dispositivos conectados, então mostra quem foi bloqueado pelo zerosoft. Testado contra um gateway simulado; falta testar com WhatsApp real',
       ],
     }),
   ],

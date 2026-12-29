@@ -2936,6 +2936,8 @@ export const CATALOG_EXCLUDED: string[] = [
   "{\"path\":\"/api/inbox/whatsapp\",\"method\":\"DELETE\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",
   "{\"path\":\"/api/inbox/whatsapp\",\"method\":\"GET\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",
   "{\"path\":\"/api/inbox/whatsapp\",\"method\":\"POST\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",
+  "{\"path\":\"/api/inbox/whatsapp/blocked\",\"method\":\"GET\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",
+  "{\"path\":\"/api/inbox/whatsapp/blocked\",\"method\":\"POST\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",
   "{\"path\":\"/api/ingest/batch\",\"method\":\"POST\",\"reason\":\"ingest: public SDK or write-key endpoint, no person behind it\"}",
   "{\"path\":\"/api/ingest/capture\",\"method\":\"POST\",\"reason\":\"ingest: public SDK or write-key endpoint, no person behind it\"}",
   "{\"path\":\"/api/ingest/decide\",\"method\":\"POST\",\"reason\":\"ingest: public SDK or write-key endpoint, no person behind it\"}",
