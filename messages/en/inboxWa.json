@@ -704,6 +704,40 @@
       "docs": "No documents in your chats yet."
     }
   },
+  "profile": {
+    "open": "WhatsApp profile",
+    "title": "Profile",
+    "photoAlt": "Profile photo",
+    "changePhoto": "Change profile photo",
+    "addPhoto": "Add profile photo",
+    "removePhoto": "Remove photo",
+    "name": "Your name",
+    "nameHelp": "This is not your username or PIN. This name will be visible to your WhatsApp contacts.",
+    "about": "About",
+    "aboutEmpty": "No about yet",
+    "phone": "Phone",
+    "edit": "Edit {field}",
+    "save": "Save {field}",
+    "cancel": "Cancel",
+    "left": "{count} characters left",
+    "loading": "Reading the profile from WhatsApp",
+    "loadError": "Could not read the profile from WhatsApp.",
+    "retry": "Try again",
+    "saved": "Saved on WhatsApp",
+    "photoSaved": "Profile photo changed",
+    "photoRemoved": "Profile photo removed",
+    "close": "Close",
+    "note": "Changes go straight to the WhatsApp of this number, as if you made them on the phone.",
+    "errors": {
+      "name_required": "The name can't be empty.",
+      "too_long": "That is longer than WhatsApp allows.",
+      "invalid_image": "Pick a JPEG, PNG or WebP photo.",
+      "not_connected": "This WhatsApp is not connected. Link it again and try.",
+      "unsupported": "This WhatsApp server can't change the profile.",
+      "send_failed": "WhatsApp did not take the change. Try again.",
+      "generic": "Something went wrong. Try again."
+    }
+  },
   "blockedList": {
     "open": "Blocked contacts",
     "title": "Blocked contacts",

@@ -178,7 +178,7 @@ export async function moveLineHere(ws: string, id: string, actor: TwinActor, opt
   const now = new Date().toISOString();
   const moved = await getDb()
     .prepare(
-      `UPDATE groups_numbers SET provider = ?, config = ?, status = 'connected', phone = ?, last_error = '', archive_sync_error = '',
+      `UPDATE groups_numbers SET provider = ?, config = ?, status = 'connected', phone = ?, last_error = '', archive_sync_error = '', archive_health = '',
          status_since = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
     )
     .run(twin.provider, twin.config, twin.phone, now, now, row.id, ws);

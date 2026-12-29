@@ -68,7 +68,7 @@ for (const [name, viewport] of [
 
       await page.goto(`/en/app/crm/tickets/${s.ticket.id}${tab}`);
       await expect(page.getByRole('heading', { level: 1, name: `Ticket ${tag}` })).toBeVisible(NAV);
-      const card = right.locator(`[data-card="ticket.object.${s.assets.slug}"]`);
+      const card = right.locator(`[data-card="ticket.object.${s.assets.slug}"]`).filter({ visible: true });
       await expect(card).toBeVisible();
       await associate(card, `Printer ${tag}`);
       await noHorizontalScroll(page);
@@ -109,7 +109,9 @@ test('la tarjeta de registros del ticket se lee en los cinco aspectos, claro y o
           await page.setViewportSize({ width: vw, height: vw === 390 ? 844 : 800 });
           await page.goto(`/en/app/crm/tickets/${s.ticket.id}${vw === 390 ? '?tab=related' : ''}`);
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
-          const card = page.getByTestId('record-right').locator(`[data-card="ticket.object.${s.assets.slug}"]`);
+          // La tarjeta que se ve: al cargar, React deja un rato (hasta ~300 ms) la copia del streaming en un
+          // <div hidden id="S:n"> antes de pasarla a su lugar, y el locator estricto encontraba dos (CI 2026-12-29).
+          const card = page.getByTestId('record-right').locator(`[data-card="ticket.object.${s.assets.slug}"]`).filter({ visible: true });
           await expect(card.getByRole('link', { name: `Printer ${tag}`, exact: true })).toBeVisible(NAV);
           await card.scrollIntoViewIfNeeded();
           await noHorizontalScroll(page);

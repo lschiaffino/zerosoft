@@ -121,6 +121,8 @@ export function relDate(iso: string, locale: string = 'en'): string {
   if (Number.isNaN(ms)) return '';
   const diff = ms - Date.now();
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  // Recién: "now" / "ahora" / "agora" (con minutos, 0 se escribía "this minute").
+  if (Math.abs(diff) < 30_000) return rtf.format(0, 'second');
   const mins = Math.round(diff / 60_000);
   if (Math.abs(mins) < 60) return rtf.format(mins, 'minute');
   const hours = Math.round(mins / 60);

@@ -27,7 +27,8 @@
 /* Fijo: de arriba a abajo, sin sombra; la página deja su lugar. */
 .asst-panel.is-pinned { top: 0; box-shadow: none; }
 html[data-assistant-pinned] .app-frame { padding-right: var(--asst-w, 440px); }
-html[data-assistant-pinned] body .fl-root { right: calc(var(--asst-w, 440px) + 16px); }
+/* La pestaña de ideas (.fl-root) se pega al borde izquierdo del panel, como se pega al de la ventana. */
+html[data-assistant-pinned] body .fl-root { right: var(--asst-w, 440px); }
 /* Pantalla completa: arriba de todo, la charla en una columna centrada. */
 .asst-panel.is-full { top: 0; left: 0; width: auto; border-left: 0; box-shadow: none; z-index: var(--z-drawer); }
 .asst-panel.is-full .asst-panel-head { padding-inline: max(16px, calc((100% - 820px) / 2)); }
@@ -90,7 +91,7 @@ html[data-assistant-pinned] body .fl-root { right: calc(var(--asst-w, 440px) + 1
 }
 
 /* El launcher de feedback no tapa el panel. */
-body:has(.asst-panel.is-float) .fl-root { right: calc(min(var(--asst-w, 440px), 100vw) + 16px); }
+body:has(.asst-panel.is-float) .fl-root { right: min(var(--asst-w, 440px), 100vw); }
 body:has(.asst-panel.is-full) .fl-root { visibility: hidden; pointer-events: none; }
 @media (max-width: 760px) {
   body:has(.asst-panel) .fl-root,
@@ -526,3 +527,35 @@ a.asst-file:hover { border-color: var(--ink-2); }
 
 /* Un error después de la barra (que usa el relleno de la tarjeta): con aire. */
 .asst-action > .form-error { margin: 12px 0 0; }
+
+/* ---------- Tarjeta "Nuevo token de API" ---------- */
+/* Lo que se va a crear, editable, y después el token una sola vez con Copiar. Todo en una columna: entra en 390px. */
+.asst-token-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.asst-token-intro { margin: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+.asst-token-warn { margin: 0; padding: 8px 10px; font-size: 0.8125rem; color: var(--warn-ink); border: 1px solid var(--warn-ink); border-radius: var(--radius-1); overflow-wrap: anywhere; }
+.asst-token-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.asst-token-field .input, .asst-token-field .select { width: 100%; max-width: 320px; min-width: 0; }
+.asst-token-set { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.asst-token-set > legend { padding: 0; margin-bottom: 4px; }
+/* Cada casilla con su renglón entero como zona de toque. */
+.asst-token-check { display: flex; align-items: flex-start; padding: 6px 0; min-height: 32px; }
+.asst-token-help { display: block; margin: 0; font-size: 0.8125rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.asst-token-can { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); min-width: 0; }
+.asst-token-can > p { margin: 0; }
+.asst-token-scopes { font-size: 0.8125rem; overflow-wrap: anywhere; }
+.asst-token-reveal { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.asst-token-reveal > p { margin: 0; }
+.asst-token-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.asst-token-secret { flex: 1 1 220px; min-width: 0; padding: 8px 10px; font-size: 0.8125rem; overflow-wrap: anywhere; word-break: break-all; background: var(--bg-soft); border: 1px solid var(--line); border-radius: var(--radius-1); user-select: all; }
+.asst-token-saved { align-self: flex-start; }
+.asst-token-manage { margin: 0; font-size: 0.8125rem; }
+.asst-token-manage a { display: inline-flex; align-items: center; min-height: 32px; text-decoration: underline; text-underline-offset: 2px; }
+.asst-token :is(.input, .select, .btn, a, input[type='checkbox']):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Con el dedo: objetivos de 40px y letra de 16px en los campos (iOS no hace zoom al enfocar). */
+@media (pointer: coarse), (max-width: 640px) {
+  .asst-token .btn-sm { --btn-h: 40px; }
+  .asst-token-check { min-height: 40px; padding: 10px 0; }
+  .asst-token-field .input, .asst-token-field .select { min-height: 40px; max-width: none; font-size: 1rem; }
+  .asst-token-manage a { min-height: 40px; }
+}
+.asst-token .label { margin: 0; }

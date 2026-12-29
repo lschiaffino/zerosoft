@@ -38,6 +38,8 @@ export function fakeAssistantStep(info: FakeCallInfo): FakeStep {
   if (DIG.test(asked)) return { tool: 'find_operations', input: { query: `folders ${info.toolResults.length}` } };
   // "Callado": el modelo termina sin texto después de una herramienta (el motor pide el cierre).
   if (done && /^(?:list|show) my inbox folders silently/i.test(asked)) return { text: '' };
+  const token = tokenFlow(asked, done);
+  if (token) return token;
   const acts = chatActionsFlow(asked, done, info.userTexts);
   if (acts) return acts;
   const chats = chatsFlow(asked, done, info.userTexts);
@@ -420,4 +422,30 @@ function span(h: number, lang: Lang): string {
   if (h < 48) return `${h} h`;
   const d = Math.round(h / 24);
   return `${d} ${lang === 'en' ? 'days' : lang === 'pt' ? 'dias' : 'días'}`;
+}
+
+/** "Give me an Inbox token for my agent Muse" / "¿Me das un token de Inbox para darle a mi agent, Muse?" */
+const TOKEN_ASK = /^give me an? ([a-z]+(?: and [a-z]+)*) token for (?:my agent,? )?(.+?)[.?]?$/i;
+const TOKEN_ASK_ES = /^¿?me das un token de ([a-z]+) para (?:darle a )?mi agent,? (.+?)[.?]?$/i;
+/** Primero lee algo de otros y después quiere el token, en el mismo turno (no se propone). */
+const TOKEN_AFTER_READ = /^list my group chats,? then give me an? ([a-z]+) token for (.+?)[.?]?$/i;
+
+/** Pedidos de un token de API: prepara la tarjeta (propose_api_token); el modelo nunca ve el token. */
+function tokenFlow(asked: string, done: FakeCallInfo['toolResults'][number] | undefined): FakeStep | null {
+  const after = TOKEN_AFTER_READ.exec(asked.trim());
+  const m = after ?? TOKEN_ASK.exec(asked.trim()) ?? TOKEN_ASK_ES.exec(asked.trim());
+  if (!m) return null;
+  const spanish = !after && !TOKEN_ASK.test(asked.trim());
+  if (after && !done) return { tool: 'run_operation', input: { operation: 'v1.groups.chats.list' } };
+  if (done?.tool === 'propose_api_token') {
+    const out = (done.output ?? {}) as { error?: unknown; hint?: unknown };
+    if (out.error) return { text: out.error === 'untrusted_content_read_this_turn' ? 'For safety I cannot prepare a token right after reading other people\'s content. Ask me again in a new message.' : `I could not prepare the token (${String(out.error)}).` };
+    return {
+      text: spanish
+        ? 'Listo: revisá la tarjeta y apretá Crear token. Se muestra una sola vez ahí; yo nunca lo veo.'
+        : 'The card is ready: review it and press Create token. It is shown once there; I never see it.',
+    };
+  }
+  const apps = m[1].toLowerCase().split(/ and /).map((a) => (a === 'lines' ? 'groups' : a));
+  return { reasoning: 'Prepare a token card with only the apps asked for. The person creates it.', tool: 'propose_api_token', input: { name: m[2].trim(), apps } };
 }

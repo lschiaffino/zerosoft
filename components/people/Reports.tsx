@@ -8,6 +8,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import type { AuditEntry, PeopleReport } from '@/lib/people';
 import { Bar, useDay, useNumber } from './people-ui';
+import { TrainingReport } from './Training';
 
 function Breakdown({ title, rows, label }: { title: string; rows: Array<{ key: string; count: number }>; label: (k: string) => string }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
@@ -153,6 +154,7 @@ export default function Reports({ report, audit, canExport, custom }: { report: 
           </>
         )}
       </section>
+      <TrainingReport />
       {custom}
       <section className="ppl-panel">
         <h2 className="ppl-panel-title">{t('reports.audit')}</h2>

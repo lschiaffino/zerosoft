@@ -70,6 +70,7 @@ import {
   ProviderError,
   type InviteFailure,
   phoneDigits,
+  type ArchiveHealthProbe,
   type ArchiveRef,
   type ConnectState,
   type GroupInfo,
@@ -145,6 +146,8 @@ interface FakeState {
   failArchives?: number;
   /** Con qué falla (por defecto 'unreachable'; 'app_state_unavailable': la línea no puede sincronizar el archivado). */
   failArchivesCode?: 'unreachable' | 'app_state_unavailable';
+  /** Lo que responde archiveHealth (sin valor: la línea sana; null: el gateway no lo informa). */
+  appState?: ArchiveHealthProbe | null;
   /** "Confirmaciones de lectura" de la cuenta (sin valor: prendidas). */
   readReceipts?: 'all' | 'none';
   /** Mensajes que "no se pudieron descifrar", por chat: los devuelve fetchHistory. */
@@ -157,7 +160,12 @@ interface FakeState {
   receiptsUnsupported?: boolean;
   /** Cuántas veces la app pidió confirmaciones (tests). */
   receiptRequests?: number;
+  /** El perfil propio (Ajustes › Perfil). Sin valor: FAKE_OWN_PROFILE. */
+  profile?: { name: string; about: string; picture: string };
 }
+
+/** El perfil con el que arranca toda línea falsa: nombre e info de ejemplo, sin foto. */
+export const FAKE_OWN_PROFILE = { name: 'zerosoft', about: 'Hey there! I am using WhatsApp.', picture: '' } as const;
 
 export interface FakeHistoryRequest {
   chatId: string;
@@ -358,6 +366,11 @@ function withhold(s: FakeState, raw: unknown): InboundEvent | null {
 export function fakeFailArchives(numberId: string, n: number, code: 'unreachable' | 'app_state_unavailable' = 'unreachable'): void {
   stateFor(numberId).failArchives = Math.max(0, n);
   stateFor(numberId).failArchivesCode = code;
+}
+
+/** Lo que informa archiveHealth del número falso (undefined: sana; null: el gateway no lo dice) (tests). */
+export function fakeSetAppState(numberId: string, probe: ArchiveHealthProbe | null | undefined): void {
+  stateFor(numberId).appState = probe;
 }
 
 /** Estado de un grupo del número falso (tests). */
@@ -772,6 +785,24 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       requireConnected();
       return { readReceipts: s.readReceipts ?? 'all' };
     },
+    /**
+     * El perfil propio. Cambiarlo lo guarda (la foto como data URL, que vuelve como pictureUrl). Un nombre que empieza
+     * con "fail" falla como un servidor que no responde, para probar el error.
+     */
+    ownProfile: async () => {
+      requireConnected();
+      const p = s.profile ?? FAKE_OWN_PROFILE;
+      return { name: p.name, about: p.about, pictureUrl: p.picture };
+    },
+    updateOwnProfile: async (patch) => {
+      requireConnected();
+      if (patch.name?.toLowerCase().startsWith('fail')) throw new ProviderError('unreachable');
+      const p = { ...(s.profile ?? FAKE_OWN_PROFILE) };
+      if (patch.name !== undefined) p.name = patch.name;
+      if (patch.about !== undefined) p.about = patch.about;
+      if (patch.picture !== undefined) p.picture = patch.picture ? `data:${patch.picture.mimetype};base64,${patch.picture.data}` : '';
+      s.profile = p;
+    },
     messageReceipts: async (_chatId, providerMessageId) => {
       requireConnected();
       s.receiptRequests = (s.receiptRequests ?? 0) + 1;
@@ -793,6 +824,10 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       }
       (s.archives ??= []).push({ chatId, archive, ...(last ? { last } : {}), at: Date.now() });
       void send(chatId, archive ? 'archive' : 'unarchive', 'archive');
+    },
+    archiveHealth: async () => {
+      if (s.appState !== undefined) return s.appState;
+      return { connection: s.connectedAt ? 'open' : 'close', hasKeyId: true, hasKey: true, missingKeys: 0, regularLow: 1 };
     },
     sendPresence: async () => undefined,
     /** El historial del chat "desde el teléfono": lo que se guardó con fake_withheld, como historial. */

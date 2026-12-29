@@ -1962,7 +1962,8 @@
     "assoc_limit_company": "Este registro ya llegó al límite de empresas. Un admin lo cambia en CRM › Ajustes › Datos.",
     "assoc_limit_deal": "Este registro ya llegó al límite de deals. Un admin lo cambia en CRM › Ajustes › Datos.",
     "assoc_limit_ticket": "Este registro ya llegó al límite de tickets. Un admin lo cambia en CRM › Ajustes › Datos.",
-    "assoc_limit_lead": "Este registro ya llegó al límite de leads. Un admin lo cambia en CRM › Ajustes › Datos."
+    "assoc_limit_lead": "Este registro ya llegó al límite de leads. Un admin lo cambia en CRM › Ajustes › Datos.",
+    "assoc_limit_record": "Este registro ya tiene la mayor cantidad de registros de ese objeto que permite el límite. Un admin puede cambiarlo en CRM › Ajustes › Datos."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -7935,6 +7936,15 @@
       "deal": "Deals",
       "ticket": "Tickets",
       "lead": "Leads"
+    },
+    "customPer": "{objects} por {record}",
+    "groupCustom": "En cada {object}",
+    "singular": {
+      "contact": "contacto",
+      "company": "empresa",
+      "deal": "deal",
+      "lead": "lead",
+      "ticket": "ticket"
     }
   }
 }

@@ -181,3 +181,19 @@ test('Lines › Ajustes: un proveedor que no sincroniza el archivado lo dice', a
     await request.delete(`/api/groups/numbers/${line.id}`).catch(() => null);
   }
 });
+
+test('Inbox y Lines: lo que detecta el chequeo de salud (archive_health) usa el mismo aviso', async ({ page, request }) => {
+  const inbox = await linkInbox(request);
+  const line = await linesNumber(request);
+  await sql("UPDATE inbox_accounts SET archive_health = 'missing_key' WHERE id = ?", [inbox.id]);
+  await sql("UPDATE groups_numbers SET archive_health = 'push_failing' WHERE id = ?", [line.id]);
+  try {
+    await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('inbox-archive-notice')).toBeVisible();
+    await page.goto('/en/app/lines', { waitUntil: 'networkidle' });
+    await expect(page.locator(`[data-testid="lines-archive-notice"][data-number="${line.id}"]`)).toBeVisible();
+  } finally {
+    await sql("UPDATE inbox_accounts SET archive_health = '' WHERE id = ?", [inbox.id]);
+    await sql("UPDATE groups_numbers SET archive_health = '' WHERE id = ?", [line.id]);
+  }
+});
