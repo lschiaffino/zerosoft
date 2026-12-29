@@ -22,14 +22,17 @@ export class WaPrivacyError extends Error {
   }
 }
 
-/** Lo que se puede elegir desde acá en cada campo ("excepto…" no: se elige en el teléfono). */
+/**
+ * Lo que se puede elegir desde acá en cada campo ("excepto…" no: se elige en el teléfono). Las claves van entre
+ * comillas: son los campos del cuerpo de POST /api/groups/privacy y el test del esquema MCP las busca acá.
+ */
 export const PRIVACY_CHOICES = {
-  last: ['all', 'contacts', 'none'],
-  online: ['all', 'match_last_seen'],
-  profile: ['all', 'contacts', 'none'],
-  status: ['all', 'contacts', 'none'],
-  groupadd: ['all', 'contacts'],
-  readreceipts: ['all', 'none'],
+  'last': ['all', 'contacts', 'none'],
+  'online': ['all', 'match_last_seen'],
+  'profile': ['all', 'contacts', 'none'],
+  'status': ['all', 'contacts', 'none'],
+  'groupadd': ['all', 'contacts'],
+  'readreceipts': ['all', 'none'],
 } as const satisfies { [K in keyof FullPrivacySettings]: readonly FullPrivacySettings[K][] };
 
 export type PrivacyField = keyof typeof PRIVACY_CHOICES;
