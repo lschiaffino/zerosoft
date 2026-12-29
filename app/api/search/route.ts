@@ -153,7 +153,7 @@ async function getPrivate(req: NextRequest) {
     userCanUseApp(user, 'fleet') && user.role !== 'guest' ? searchFleet(fleetActorOf(user), q).catch(() => []) : Promise.resolve([]),
     // Time: proyectos por nombre, código o cliente (todos los miembros los ven).
     userCanUseApp(user, 'time') && user.role !== 'guest' ? searchTime(timeActorOf(user), q).catch(() => []) : Promise.resolve([]),
-    // Crew: tus workspaces y tus tareas (y las compartidas que podés ver), por nombre, título, repo o rama.
+    // Crew: tus workspaces y tus tareas (y las compartidas que podés ver), por nombre, título, repo, rama, pedido o #PR.
     userCanUseApp(user, 'crew') && user.role !== 'guest'
       ? Promise.all([searchCrewWorkspaces(crewActorOf(user), q).catch(() => []), searchCrewTasks(crewActorOf(user), q).catch(() => [])]).then(([w, t]) => [...w, ...t].slice(0, 10))
       : Promise.resolve([]),

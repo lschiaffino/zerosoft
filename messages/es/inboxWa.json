@@ -703,5 +703,38 @@
       "audio": "Todavía no hay audios ni notas de voz en tus chats.",
       "docs": "Todavía no hay documentos en tus chats."
     }
+  },
+  "blockedList": {
+    "open": "Contactos bloqueados",
+    "title": "Contactos bloqueados",
+    "loading": "Cargando…",
+    "loadError": "No se pudieron cargar los contactos bloqueados.",
+    "retry": "Reintentar",
+    "add": "Agregar contacto bloqueado",
+    "listLabel": "Contactos bloqueados",
+    "candidatesLabel": "Chats que podés bloquear",
+    "empty": "No hay contactos bloqueados",
+    "help": "Los contactos bloqueados no pueden llamarte ni mandarte mensajes. La lista muestra a quienes bloqueaste desde zerosoft: WhatsApp no le pasa la lista del teléfono a los dispositivos vinculados.",
+    "unsupported": "La conexión de WhatsApp de este número no puede bloquear contactos.",
+    "block": "Bloquear",
+    "unblock": "Desbloquear",
+    "blockName": "Bloquear a {name}",
+    "unblockName": "Desbloquear a {name}",
+    "blockedStatus": "{name} quedó bloqueado",
+    "unblockedStatus": "{name} quedó desbloqueado",
+    "back": "Volver a los contactos bloqueados",
+    "searchLabel": "Buscar chats para bloquear",
+    "searchPlaceholder": "Buscar nombre o número",
+    "noMatch": "Ningún chat coincide.",
+    "noChats": "No hay chats para bloquear.",
+    "unknown": "Contacto de WhatsApp",
+    "close": "Cerrar",
+    "errors": {
+      "not_connected": "El número no está conectado. Reconectalo y probá de nuevo.",
+      "unsupported": "La conexión de WhatsApp de este número no puede bloquear contactos.",
+      "not_found": "Ese chat ya no está.",
+      "forbidden": "No podés administrar este número.",
+      "generic": "Algo salió mal. Probá de nuevo."
+    }
   }
 }

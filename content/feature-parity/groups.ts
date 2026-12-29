@@ -960,6 +960,13 @@ const parity: ProductParity = {
         'Como Configurações › Conversas do WhatsApp Web, em Ajustes › Visualização › Teclado: "Enter envia a mensagem" (desligado, Enter cria uma nova linha e você envia com o botão ou com ⌘/Ctrl+Enter), "Substituir texto por emojis" (:) vira 🙂 enquanto você digita; :D ou <3 depois do espaço; desligado no início) e ortografia. Um ajuste por pessoa para Lines e Inbox, no campo da conversa e na legenda das fotos',
       ],
     }),
+    row('wa-blocked-contacts', 'inbox', ['Blocked contacts list', 'Lista de contactos bloqueados', 'Lista de contatos bloqueados'], 'partial', {
+      detail: [
+        'Like Settings › Privacy › Blocked contacts in WhatsApp, from Settings › Numbers › a line: who you blocked on that line, Unblock on each one, and Add blocked contact, which searches the line\'s 1:1 chats by name or number. WhatsApp doesn\'t share the phone\'s list with linked devices, so it shows who was blocked from zerosoft. Tested against a simulated gateway; not yet tried with real WhatsApp',
+        'Como Ajustes › Privacidad › Contactos bloqueados de WhatsApp, desde Ajustes › Números › una línea: a quiénes bloqueaste en esa línea, Desbloquear en cada uno y Agregar contacto bloqueado, que busca entre los chats 1:1 de la línea por nombre o número. WhatsApp no le pasa la lista del teléfono a los dispositivos vinculados, así que muestra a quienes se bloqueó desde zerosoft. Probado contra un gateway simulado; falta probarlo con WhatsApp real',
+        'Como Configurações › Privacidade › Contatos bloqueados do WhatsApp, em Ajustes › Números › uma linha: quem você bloqueou nessa linha, Desbloquear em cada um e Adicionar contato bloqueado, que pesquisa as conversas 1:1 da linha por nome ou número. O WhatsApp não passa a lista do celular para os dispositivos conectados, então mostra quem foi bloqueado pelo zerosoft. Testado contra um gateway simulado; falta testar com WhatsApp real',
+      ],
+    }),
   ],
 };
 

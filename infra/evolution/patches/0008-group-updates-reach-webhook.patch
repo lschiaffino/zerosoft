@@ -1,8 +1,8 @@
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index f0a3fc4..cf17669 100644
+index f2b67b9c1ee83138af271c0888aece11e0d0cc07..e614f68522b56be258182c7b2c1e04bc1e44488a 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -1180,6 +1180,24 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1562,6 +1562,24 @@ export class BaileysStartupService extends ChannelStartupService {
              }
            }
  
@@ -27,7 +27,7 @@ index f0a3fc4..cf17669 100644
            if ((type !== 'notify' && type !== 'append') || editedMessage || !received?.message) {
              continue;
            }
-@@ -1753,7 +1771,10 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -2187,7 +2205,10 @@ export class BaileysStartupService extends ChannelStartupService {
      },
  
      'groups.update': (groupMetadataUpdate: Partial<GroupMetadata>[]) => {
@@ -37,13 +37,13 @@ index f0a3fc4..cf17669 100644
 +      const changes = groupMetadataUpdate.filter((group) => !(Array.isArray(group.participants) && group.subject !== undefined));
 +      if (changes.length) this.sendDataWebhook(Events.GROUPS_UPDATE, changes);
  
-       // zerosoft: al conectar, Baileys trae todos los grupos de una (groupFetchAllParticipating) y los emite acá con
-       // la metadata completa. Releerla grupo por grupo eran decenas de groupMetadata seguidos y 429 de WhatsApp: si
+       groupMetadataUpdate.forEach((group) => {
+         if (isJidGroup(group.id)) {
 diff --git a/src/api/integrations/event/webhook/webhook.controller.ts b/src/api/integrations/event/webhook/webhook.controller.ts
-index 7f1dd8d..b5bb52d 100644
+index 5efd4f24da7e74149952db0791ebc91d6503d39d..8965d0d19edddc925bcb44dc2a49d259760a94ac 100644
 --- a/src/api/integrations/event/webhook/webhook.controller.ts
 +++ b/src/api/integrations/event/webhook/webhook.controller.ts
-@@ -103,7 +103,8 @@ export class WebhookController extends EventController implements EventControlle
+@@ -105,7 +105,8 @@ export class WebhookController extends EventController implements EventControlle
      };
  
      if (local && instance?.enabled) {
