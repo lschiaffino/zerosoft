@@ -23,6 +23,7 @@ import DangerDelete from '@/components/crm/DangerDelete';
 import Timeline from '@/components/crm/Timeline';
 import { listTicketContacts, TICKET_CONTACTS_MAX } from '@/lib/crm-ticket-contacts';
 import { listTicketCompanies, TICKET_COMPANIES_MAX } from '@/lib/crm-ticket-companies';
+import { assocRoomLeft } from '@/lib/crm-assoc-limits';
 import NextTaskBanner from '@/components/crm/NextTaskBanner';
 import PropertiesPanel from '@/components/crm/PropertiesPanel';
 import AssociationPanel from '@/components/crm/AssociationPanel';
@@ -304,8 +305,10 @@ export default async function TicketPage(props: {
   const contactName = (c: { first_name: string; last_name: string; email: string }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
   // Sin permiso de edición no se agregan asociados (quitar también lo rechaza el servidor).
   // Un ticket lleva varios contactos (como en HubSpot): se puede seguir agregando mientras haya permiso de edición.
-  const contactFull = !writeAccess.edit || ticketContacts.contacts.length + ticketContacts.hidden >= TICKET_CONTACTS_MAX;
-  const companyFull = !writeAccess.edit || ticketCompanies.companies.length + ticketCompanies.hidden >= TICKET_COMPANIES_MAX;
+  // También lleno si llegó al límite por par de Ajustes › Datos (lib/crm-assoc-limits.ts).
+  const [contactRoom, companyRoom] = await Promise.all([assocRoomLeft(user.id, 'ticket', ticket.id, 'contact'), assocRoomLeft(user.id, 'ticket', ticket.id, 'company')]);
+  const contactFull = !writeAccess.edit || ticketContacts.contacts.length + ticketContacts.hidden >= TICKET_CONTACTS_MAX || contactRoom === 0;
+  const companyFull = !writeAccess.edit || ticketCompanies.companies.length + ticketCompanies.hidden >= TICKET_COMPANIES_MAX || companyRoom === 0;
   const dealFull = !writeAccess.edit || !!ticket.deal_id || !!ticket.deal_private;
   const right = (
     <>

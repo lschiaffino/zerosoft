@@ -15,6 +15,7 @@
 import { CrmRefError } from './crm-refs';
 import { baseAmountSql, getCrmSettings } from './crm-currency';
 import { assocLabelsOf, encodeAssocLabels, normalizeAssocLabel, normalizeAssocLabels, type AssocLabelPair } from './crm-assoc-labels';
+import { assertAssocLimit } from './crm-assoc-limits';
 import {
   getDb,
   type CrmCompanyRow,
@@ -402,8 +403,27 @@ function normalizePair(a: AssociationInput): { pair: Pair; ids: [string, string]
   }
 }
 
+/** ¿Ya están asociados? (cambiar la etiqueta o la primaria de un vínculo que existe no choca con los límites). */
+async function linked(pair: Pair, ids: [string, string], db: Db): Promise<boolean> {
+  const sql =
+    pair === 'contact-company'
+      ? 'SELECT 1 FROM crm_contact_companies WHERE contact_id = ? AND company_id = ?'
+      : pair === 'deal-company'
+        ? 'SELECT 1 FROM crm_deal_companies WHERE deal_id = ? AND company_id = ?'
+        : 'SELECT 1 FROM crm_deal_contacts WHERE deal_id = ? AND contact_id = ?';
+  return !!(await db.prepare(sql).get(ids[0], ids[1]));
+}
+
+/**
+ * Asocia dos registros (la API de asociaciones y la vista previa). Un vínculo nuevo respeta los límites por par
+ * de Ajustes › Datos (lib/crm-assoc-limits.ts): CrmRefError(`assoc_limit_<objeto>`).
+ */
 export async function associate(userId: string, a: AssociationInput, db: Db = getDb()): Promise<void> {
   const { pair, ids } = normalizePair(a);
+  if (!(await linked(pair, ids, db))) {
+    const [x, y] = pair.split('-') as ['contact' | 'deal', 'company' | 'contact'];
+    await assertAssocLimit(userId, { type: x, id: ids[0] }, { type: y, id: ids[1] }, db);
+  }
   if (pair === 'contact-company') {
     await associateContactCompany(userId, ids[0], ids[1], { primary: a.primary, label: a.label, labels: a.labels }, db);
   } else if (pair === 'deal-company') {

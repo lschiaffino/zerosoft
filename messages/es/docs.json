@@ -85,6 +85,7 @@
       "title": "Emoji"
     },
     "blockMenu": {
+      "replace": "Reemplazar",
       "turnInto": "Convertir en",
       "duplicate": "Duplicar",
       "delete": "Eliminar",
@@ -219,6 +220,7 @@
       "inline": "En línea"
     },
     "media": {
+      "replace": "Reemplazar archivo",
       "videoLabel": "Video: {name}",
       "audioLabel": "Audio: {name}",
       "pdfLabel": "PDF: {name}",
