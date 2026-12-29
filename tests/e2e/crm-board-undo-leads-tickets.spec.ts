@@ -183,6 +183,9 @@ for (const [look, theme, width] of COMBOS) {
     await page.keyboard.press('ControlOrMeta+z');
     await expect(toast).toHaveCount(0);
     await expect.poll(() => stageOf(middle.id)).toBe(firstId);
+    // Vuelve a su lugar también al recargar (deshacer repone la posición guardada).
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect.poll(() => names(first, 'ticket-card-name')).toEqual(before);
 
     // 3. La × lo cierra sin deshacer.
     await select.selectOption(secondId);

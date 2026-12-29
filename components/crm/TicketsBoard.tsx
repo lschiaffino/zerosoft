@@ -11,6 +11,8 @@ import { restoreBoardItem, undoableBoardMove } from '@/lib/crm-board-undo';
 export interface BoardTicket {
   id: string;
   name: string;
+  /** Orden guardado en la columna (crm_tickets.position): "Deshacer" lo repone. */
+  position: number;
   priority: string;
   /** Contacto o empresa (o "Registro privado"), ya resuelto. */
   who: string;
@@ -45,23 +47,27 @@ export default function TicketsBoard({ columns: initial }: { columns: TicketBoar
   const { undo, setUndo } = useBoardUndo(runUndo);
 
   /** `back`: el "Deshacer" de un movimiento; la tarjeta vuelve a esa posición y no se ofrece deshacer de nuevo. */
-  async function move(ticketId: string, stageId: string, back?: { index: number }): Promise<void> {
+  async function move(ticketId: string, stageId: string, back?: { index: number; position: number }): Promise<void> {
     const from = columns.find((c) => c.tickets.some((x) => x.id === ticketId));
     const to = columns.find((c) => c.id === stageId);
-    if (!from || !to || from.id === stageId) return;
-    const ticket = from.tickets.find((x) => x.id === ticketId)!;
-    const fromIndex = from.tickets.indexOf(ticket);
+    // Al deshacer, la pantalla puede ir atrasada (un refresh anterior que llegó tarde): la etapa y la posición se
+    // guardan igual, sin el movimiento optimista.
+    if (!to || (!back && (!from || from.id === stageId))) return;
+    const ticket = from?.tickets.find((x) => x.id === ticketId);
+    const fromIndex = from && ticket ? from.tickets.indexOf(ticket) : 0;
     const prev = columns;
     setUndo(null);
     // Optimista: la tarjeta pasa arriba de la columna nueva (al deshacer, a donde estaba).
-    setColumns((cols) =>
-      restoreBoardItem(cols, (c) => c.tickets, (c, tickets, delta) => ({ ...c, tickets, count: c.count + delta }), ticketId, stageId, back?.index ?? 0),
-    );
+    if (from && from.id !== stageId) {
+      setColumns((cols) =>
+        restoreBoardItem(cols, (c) => c.tickets, (c, tickets, delta) => ({ ...c, tickets, count: c.count + delta }), ticketId, stageId, back?.index ?? 0),
+      );
+    }
     setError(null);
     const res = await fetch(`/api/crm/tickets/${ticketId}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ stageId }),
+      body: JSON.stringify(back ? { stageId, position: back.position } : { stageId }),
     }).catch(() => null);
     if (!res?.ok) {
       setColumns(prev);
@@ -70,15 +76,22 @@ export default function TicketsBoard({ columns: initial }: { columns: TicketBoar
       setError(code === 'edit_not_allowed' ? t('errors.edit_not_allowed') : t('errors.generic'));
       return;
     }
-    if (!back && undoableBoardMove(from.kind, to.kind)) {
-      setUndo({ itemId: ticketId, label: t('deals.keyboard.moved', { deal: ticket.name, stage: to.name }), fromStageId: from.id, fromIndex, at: Date.now() });
+    if (!back && from && ticket && undoableBoardMove(from.kind, to.kind)) {
+      setUndo({
+        itemId: ticketId,
+        label: t('deals.keyboard.moved', { deal: ticket.name, stage: to.name }),
+        fromStageId: from.id,
+        fromIndex,
+        fromPosition: ticket.position,
+        at: Date.now(),
+      });
     }
     router.refresh();
   }
 
   function runUndo(u: BoardUndo) {
     setUndo(null);
-    void move(u.itemId, u.fromStageId, { index: u.fromIndex });
+    void move(u.itemId, u.fromStageId, { index: u.fromIndex, position: u.fromPosition });
   }
 
   return (

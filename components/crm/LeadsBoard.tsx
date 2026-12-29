@@ -16,6 +16,8 @@ import { restoreBoardItem, undoableBoardMove } from '@/lib/crm-board-undo';
 export interface BoardLead extends CardLead {
   id: string;
   name: string;
+  /** Orden guardado en la columna (crm_leads.position): "Deshacer" lo repone. */
+  position: number;
   converted: boolean;
 }
 
@@ -95,22 +97,27 @@ export default function LeadsBoard({
    * `reason`: motivo al descalificar. Al salir de descalificado se borra, como al reabrir.
    * `back`: el "Deshacer" de un movimiento; la card vuelve a esa posición y no se ofrece deshacer de nuevo.
    */
-  async function move(leadId: string, stageId: string, reason?: string, back?: { index: number }): Promise<boolean> {
+  async function move(leadId: string, stageId: string, reason?: string, back?: { index: number; position: number }): Promise<boolean> {
     const from = columns.find((c) => c.leads.some((l) => l.id === leadId));
     const to = columns.find((c) => c.id === stageId);
-    if (!from || !to || from.id === stageId) return false;
-    const lead = from.leads.find((l) => l.id === leadId)!;
-    const fromIndex = from.leads.indexOf(lead);
+    // Al deshacer, la pantalla puede ir atrasada (un refresh anterior que llegó tarde): la etapa y la posición se
+    // guardan igual, sin el movimiento optimista.
+    if (!to || (!back && (!from || from.id === stageId))) return false;
+    const lead = from?.leads.find((l) => l.id === leadId);
+    const fromIndex = from && lead ? from.leads.indexOf(lead) : 0;
     const prev = columns;
     setUndo(null);
     // Optimista: la card pasa arriba de la columna nueva (al deshacer, a donde estaba).
-    setColumns((cols) =>
-      restoreBoardItem(cols, (c) => c.leads, (c, leads, delta) => ({ ...c, leads, count: c.count + delta }), leadId, stageId, back?.index ?? 0),
-    );
+    if (from && from.id !== stageId) {
+      setColumns((cols) =>
+        restoreBoardItem(cols, (c) => c.leads, (c, leads, delta) => ({ ...c, leads, count: c.count + delta }), leadId, stageId, back?.index ?? 0),
+      );
+    }
     setError(null);
-    const body: { stageId: string; disqualifyReason?: string } = { stageId };
+    const body: { stageId: string; disqualifyReason?: string; position?: number } = { stageId };
     if (to.kind === 'disqualified' && reason !== undefined) body.disqualifyReason = reason;
-    else if (from.kind === 'disqualified' && to.kind !== 'disqualified') body.disqualifyReason = '';
+    else if (from?.kind === 'disqualified' && to.kind !== 'disqualified') body.disqualifyReason = '';
+    if (back) body.position = back.position;
     const res = await fetch(`/api/crm/leads/${leadId}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
@@ -123,8 +130,15 @@ export default function LeadsBoard({
       setError(code && RULE_ERRORS.has(code) ? t(`errors.${code}` as 'errors.generic') : t('errors.generic'));
       return false;
     }
-    if (!back && undoableBoardMove(from.kind, to.kind)) {
-      setUndo({ itemId: leadId, label: t('deals.keyboard.moved', { deal: lead.name, stage: to.name }), fromStageId: from.id, fromIndex, at: Date.now() });
+    if (!back && from && lead && undoableBoardMove(from.kind, to.kind)) {
+      setUndo({
+        itemId: leadId,
+        label: t('deals.keyboard.moved', { deal: lead.name, stage: to.name }),
+        fromStageId: from.id,
+        fromIndex,
+        fromPosition: lead.position,
+        at: Date.now(),
+      });
     }
     router.refresh();
     return true;
@@ -132,7 +146,7 @@ export default function LeadsBoard({
 
   function runUndo(u: BoardUndo) {
     setUndo(null);
-    void move(u.itemId, u.fromStageId, undefined, { index: u.fromIndex });
+    void move(u.itemId, u.fromStageId, undefined, { index: u.fromIndex, position: u.fromPosition });
   }
 
   return (

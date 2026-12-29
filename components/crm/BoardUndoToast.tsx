@@ -10,8 +10,10 @@ export interface BoardUndo {
   /** "X moved to Y": el texto del toast. */
   label: string;
   fromStageId: string;
-  /** Posición que tenía la tarjeta en la columna de origen. */
+  /** Posición que tenía la tarjeta en la columna de origen (en pantalla). */
   fromIndex: number;
+  /** Su `position` guardada: deshacer la repone, así sigue en su lugar al recargar. */
+  fromPosition: number;
   at: number;
 }
 
