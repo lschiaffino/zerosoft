@@ -13,6 +13,12 @@ import EmptyState from '@/components/ui/EmptyState';
 import FormSection from '@/components/ui/FormSection';
 import { parseDbUtc } from '@/lib/utils';
 
+/** ¿Ya venció? (como lib/api-auth.ts → apiKeyExpired, que es del servidor) */
+function apiKeyExpired(expiresAt: string): boolean {
+  const at = Date.parse(expiresAt);
+  return !Number.isFinite(at) || at <= Date.now();
+}
+
 function formatTs(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
     parseDbUtc(iso),
@@ -173,7 +179,21 @@ export default function ApiKeysPanel({ initialKeys, isAdmin }: { initialKeys: Ap
         className="st-table-stack"
         empty={<EmptyState quiet title={t('emptyTitle')} body={t('emptyBody')} />}
         columns={[
-          { key: 'name', header: t('colName'), cell: (k) => <span className="st-strong">{k.name}</span> },
+          {
+            key: 'name',
+            header: t('colName'),
+            cell: (k) => (
+              <>
+                <span className="st-strong">{k.name}</span>
+                {/* Las keys con vencimiento (las de la tarjeta del asistente): cuándo vencen, o que ya vencieron. */}
+                {k.expires_at && (
+                  <span className="st-key-expiry st-muted" data-testid="api-key-expiry" data-expired={apiKeyExpired(k.expires_at) || undefined}>
+                    {apiKeyExpired(k.expires_at) ? t('expired') : <LocalText>{t('expires', { date: formatTs(k.expires_at, locale) })}</LocalText>}
+                  </span>
+                )}
+              </>
+            ),
+          },
           { key: 'prefix', header: t('colKey'), cell: (k) => `${k.prefix}…`, data: true },
           {
             key: 'scopes',

@@ -7,6 +7,8 @@ import {
   AGENT_MAX_SITEMAPS,
   AGENT_MAX_URLS,
   AGENT_SETTINGS_CHANNELS,
+  AGENT_TONES,
+  type AgentTone,
   AGENT_TEMPLATE_KEYS,
   AGENT_TOOL_GROUP_ORDER,
   agentToolsInGroup,
@@ -1155,6 +1157,28 @@ export default function AgentEditor(props: Props) {
                   <p className="ui-help">{t('model.hint')}</p>
                 </fieldset>
               </AdvancedSection>
+            </FormSection>
+
+            <FormSection title={t('settings.toneTitle')} description={t('settings.toneHint')}>
+              <div className="ui-field">
+                <label className="label" htmlFor="ag-tone">
+                  {t('settings.tone')}
+                </label>
+                <select
+                  id="ag-tone"
+                  className="select"
+                  data-testid="agent-tone"
+                  value={draft.settings.tone ?? 'default'}
+                  disabled={ro}
+                  onChange={(e) => set('settings', { ...draft.settings, tone: e.target.value as AgentTone })}
+                >
+                  {AGENT_TONES.map((k) => (
+                    <option key={k} value={k}>
+                      {t(`settings.tones.${k}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </FormSection>
 
             <FormSection title={t('settings.channelTitle')} description={t('settings.channelHint')}>

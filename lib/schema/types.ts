@@ -142,7 +142,8 @@ export interface ApiKeyRow {
   revoked: 0 | 1;
   created_by: string | null;
   /** '*' = todos; si no, scopes separados por espacio (lib/api-scopes.ts). */
-  scopes: string;
+  scopes: string;  /** Vencimiento (ISO, UTC). null = no vence (las keys de Ajustes). */
+  expires_at?: string | null;
 }
 
 // ---------- CRM ----------
