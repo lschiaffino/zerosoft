@@ -13,6 +13,8 @@ import type { ConnectState, ProviderKind } from '@/lib/groups-provider';
 import type { LineElsewhere } from '@/lib/groups-line-twins';
 import { Modal, api, useErrorText, useToast } from './ui';
 import PairByPhone from './wa/PairByPhone';
+import WaProfileDialog from './wa/WaProfileDialog';
+import WaBlockedDialog from './wa/WaBlockedDialog';
 import MenuSelect from '@/components/ui/MenuSelect';
 import { LINE_COLORS } from '@/lib/line-colors';
 import LineDot from './LineDot';
@@ -139,8 +141,12 @@ export default function NumbersSettings({
   const [disconnecting, setDisconnecting] = useState<NumberDto | null>(null);
   const [editing, setEditing] = useState<NumberDto | null>(null);
   const [accessFor, setAccessFor] = useState<NumberDto | null>(null);
+  const [profileFor, setProfileFor] = useState<NumberDto | null>(null);
+  const tp = useTranslations('inboxWa.profile');
   const [ownerFilter, setOwnerFilter] = useState('');
   const owners = people.filter((p) => numbers.some((n) => n.ownerId === p.id));
+  const [blockedFor, setBlockedFor] = useState<NumberDto | null>(null);
+  const tb = useTranslations('inboxWa.blockedList');
 
   const syncStatus = useCallback((id: string, status: ConnectState['status']) => {
     setNumbers((list) => (list.some((x) => x.id === id && x.status !== status) ? list.map((x) => (x.id === id ? { ...x, status } : x)) : list));
@@ -698,9 +704,21 @@ export default function NumbersSettings({
                                       {n.status === 'connected' ? t('numbers.status') : n.status === 'disconnected' || n.status === 'error' ? t('numbers.reconnect') : t('numbers.connect')}
                                     </button>
                                   )}
+                                  {/* El perfil de WhatsApp de la línea (foto, nombre e info), como Ajustes › Perfil. */}
+                                  {n.caps.profile && n.status === 'connected' && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setProfileFor(n)} data-testid="line-profile-btn">
+                                      {tp('open')}
+                                    </button>
+                                  )}
                                   {n.caps.groups && n.status === 'connected' && n.provider !== 'sample' && (
                                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act(n, 'sync')} data-testid="line-sync-btn">
                                       {t('numbers.sync')}
+                                    </button>
+                                  )}
+                                  {/* Contactos bloqueados de la línea, como Ajustes › Privacidad de WhatsApp (la Cloud API no bloquea). */}
+                                  {n.status === 'connected' && n.provider !== 'cloud' && n.provider !== 'sample' && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBlockedFor(n)} data-testid="line-blocked-btn">
+                                      {tb('open')}
                                     </button>
                                   )}
                                   {n.fullControl && (n.provider === 'managed' || n.provider === 'evolution') && n.status === 'connected' && (
@@ -817,6 +835,7 @@ export default function NumbersSettings({
           router.refresh();
         }}
       />
+      <WaProfileDialog open={!!profileFor} api={`/api/groups/profile?number=${encodeURIComponent(profileFor?.id ?? '')}`} onClose={() => setProfileFor(null)} />
       <ConnectModal
         number={connecting}
         onStatus={syncStatus}
@@ -832,6 +851,7 @@ export default function NumbersSettings({
           router.refresh();
         }}
       />
+      <WaBlockedDialog open={!!blockedFor} api={`/api/groups/blocked?number=${encodeURIComponent(blockedFor?.id ?? '')}`} onClose={() => setBlockedFor(null)} />
       <ConfirmDialog
         open={!!removing}
         title={removing?.provider === 'sample' ? t('sample.clearTitle') : t('numbers.deleteTitle')}

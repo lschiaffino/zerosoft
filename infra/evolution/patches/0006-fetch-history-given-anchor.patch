@@ -1,6 +1,8 @@
+diff --git a/src/api/dto/chat.dto.ts b/src/api/dto/chat.dto.ts
+index b9e7df772d4a6436d1889401676c5df3a58d2f2f..f7318b641d456891e637bb8b810cdf116ffc10b1 100644
 --- a/src/api/dto/chat.dto.ts
 +++ b/src/api/dto/chat.dto.ts
-@@ -86,6 +86,8 @@
+@@ -97,6 +97,8 @@ export class FetchHistoryDto {
    remoteJid: string;
    count?: number;
    after?: number;
@@ -9,9 +11,11 @@
  }
  
  export class MarkChatUnreadDto {
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index 0f8c6ad0bea183da4c8fb9d0528c7829cf36542e..d2dc65e3e596ad1d23ef6df99cd7ed33bb2e658c 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -3765,6 +3765,23 @@
+@@ -4800,6 +4800,23 @@ export class BaileysStartupService extends ChannelStartupService {
      const sameChat = {
        OR: [{ key: { path: ['remoteJid'], equals: jid } }, { key: { path: ['remoteJidAlt'], equals: jid } }],
      };
@@ -35,7 +39,7 @@
      const after = Number(data.after) > 0 ? Math.floor(Number(data.after)) : 0;
      const anchor =
        (after
-@@ -3780,7 +3797,6 @@
+@@ -4815,7 +4832,6 @@ export class BaileysStartupService extends ChannelStartupService {
      if (!anchor) throw new NotFoundException('No stored message in this chat to anchor the history request');
  
      const key = anchor.key as proto.IMessageKey;
@@ -43,9 +47,11 @@
      const requestId = await this.client.fetchMessageHistory(count, key, Number(anchor.messageTimestamp) * 1000);
      this.logger.info(`zerosoft: on-demand history for ${jid} (${count} before ${key.id}), request ${requestId}`);
      return { requestId, anchor: { id: key.id, fromMe: key.fromMe, timestamp: anchor.messageTimestamp }, count };
+diff --git a/src/validate/chat.schema.ts b/src/validate/chat.schema.ts
+index 24d1c87eacb7c4e505655593b5d5f1af1cb9514a..3bae880680591eec8d1a74387cf6bebfbc3bd70a 100644
 --- a/src/validate/chat.schema.ts
 +++ b/src/validate/chat.schema.ts
-@@ -99,6 +99,16 @@
+@@ -121,6 +121,16 @@ export const fetchHistorySchema: JSONSchema7 = {
      remoteJid: { type: 'string' },
      count: { type: 'integer', minimum: 1, maximum: 100 },
      after: { type: 'integer', minimum: 0 },

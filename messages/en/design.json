@@ -301,6 +301,7 @@
     "insert": "Add {name}",
     "brandColors": "Brand colors",
     "brandNoColors": "No brand colors yet.",
+    "docColors": "Colors in this design",
     "applyColor": "Apply {color}",
     "brandFonts": "Brand fonts",
     "brandFontUnset": "Default",

@@ -301,6 +301,7 @@
     "insert": "Adicionar {name}",
     "brandColors": "Cores da marca",
     "brandNoColors": "Ainda não há cores da marca.",
+    "docColors": "Cores deste design",
     "applyColor": "Aplicar {color}",
     "brandFonts": "Fontes da marca",
     "brandFontUnset": "Padrão",

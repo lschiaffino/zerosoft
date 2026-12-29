@@ -231,6 +231,8 @@ export default defineConfig({
       BOARD_AI_FAKE: '1',
       // /download y el feed de actualizaciones con un release fijo de la app de escritorio (lib/desktop-release.ts).
       DESKTOP_RELEASES_FAKE: '1',
+      // /app/browser (staff) con un release fijo del navegador de Mac (lib/browser-release.ts), sin preguntarle a GitHub.
+      BROWSER_RELEASES_FAKE: '1',
       // Asistente de la plataforma (⌘J) contra el modelo falso de lib/assistant/fake.ts: sin OpenRouter.
       ASSISTANT_FAKE: '1',
       // Shop: Stripe y Mercado Pago sin salir a internet; el pago lo marca un webhook firmado (lib/shop-payments.ts).

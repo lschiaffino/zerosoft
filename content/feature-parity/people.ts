@@ -32,7 +32,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'BambooHR',
   alsoCompared: ['Workable (Hiring, app aparte)'],
-  lastReviewed: '2026-12-26',
+  lastReviewed: '2026-12-29',
   percentHidden: { note: loc(['This table lists everything BambooHR documents, feature by feature, including payroll, benefits, time tracking and global employment, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que BambooHR documenta, función por función, con nómina, beneficios, registro de horas y empleo global, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o BambooHR documenta, função por função, com folha, benefícios, registro de horas e emprego global, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'records', label: loc(['Employee records', 'Fichas de personas', 'Perfis de pessoas']) },
@@ -274,7 +274,13 @@ const parity: ProductParity = {
         'Uma aba Notas no perfil para o RH e os gestores da pessoa, nunca para a pessoa. Cada nota mostra quem a escreveu e quando; o autor a edita, e o autor ou o RH a exclui. Ler e alterar fica no registro de acessos',
       ],
     }),
-    row('training-tracking', 'records', ['Training tracking', 'Seguimiento de capacitaciones', 'Acompanhamento de treinamentos'], 'missing'),
+    row('training-tracking', 'records', ['Training tracking', 'Seguimiento de capacitaciones', 'Acompanhamento de treinamentos'], 'have', {
+      detail: [
+        'Courses in Settings with a category, a link, required for everyone within N days of the start date, renewal every N months and an option for people to record their own. The profile shows each course as up to date, due or overdue, with the history (date, hours, instructor, notes); Reports lists what is overdue or due within 30 days. No cost field and no certificate upload',
+        'Cursos en Ajustes con categoría, link, obligatorios para todos a N días del ingreso, renovación cada N meses y la opción de que cada persona registre el suyo. La ficha muestra cada curso al día, pendiente o vencido, con el historial (fecha, horas, instructor, notas); Reportes lista lo vencido o por vencer en 30 días. Sin campo de costo ni carga de certificados',
+        'Cursos em Configurações com categoria, link, obrigatórios para todos em N dias após o início, renovação a cada N meses e a opção de cada pessoa registrar o seu. O perfil mostra cada curso em dia, pendente ou vencido, com o histórico (data, horas, instrutor, notas); Relatórios lista o que está vencido ou vence em 30 dias. Sem campo de custo nem envio de certificados',
+      ],
+    }),
     row('termination-tracking', 'records', ['Termination records', 'Registro de terminaciones', 'Registro de desligamentos'], 'partial', {
       detail: ['Offboarding, end date and exit interview. Built; not yet walked end to end in a browser for each role', 'Offboarding, fecha de salida y entrevista de salida. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Desligamento, data de saída e entrevista de saída. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
@@ -314,7 +320,13 @@ const parity: ProductParity = {
     row('leave-types', 'timeoff', ['Leave types', 'Tipos de licencia', 'Tipos de licença'], 'partial', {
       detail: ['Vacation, sick, personal and other as policy kinds. Built; not yet walked end to end in a browser for each role', 'Vacaciones, enfermedad, personal y otro como tipos de política. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Férias, doença, pessoal e outro como tipos de política. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
-    row('flexible-policies', 'timeoff', ['Flexible or unlimited policies', 'Políticas flexibles o ilimitadas', 'Políticas flexíveis ou ilimitadas'], 'missing'),
+    row('flexible-policies', 'timeoff', ['Flexible or unlimited policies', 'Políticas flexibles o ilimitadas', 'Políticas flexíveis ou ilimitadas'], 'have', {
+      detail: [
+        'A policy with "No balance (track only)" has no limit: requests are not checked against a balance, still go through approval, and the profile shows the days taken',
+        'Una política "Sin saldo (solo registro)" no tiene tope: los pedidos no se controlan contra un saldo, pasan igual por la aprobación y la ficha muestra los días tomados',
+        'Uma política "Sem saldo (só registro)" não tem limite: os pedidos não são conferidos contra um saldo, passam igual pela aprovação e o perfil mostra os dias tirados',
+      ],
+    }),
     row('manual-policies', 'timeoff', ['Manually updated policies', 'Políticas de actualización manual', 'Políticas com atualização manual'], 'have', {
       detail: [
         'A policy updated manually by HR starts at zero; HR adds or removes days with a date and a note, and requests are checked against that balance',
