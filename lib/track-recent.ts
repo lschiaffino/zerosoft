@@ -50,13 +50,17 @@ export async function listRecentIssues(teamId: string | null, ownerId: string, i
   return wanted.map((id) => byId.get(id)).filter((r): r is RecentIssue => Boolean(r));
 }
 
-const ws = (teamId: string | null) => teamId ?? '';
+/** El workspace: su team (de antes) o el dueño, que es la clave de los datos en los workspaces nuevos. */
+const ws = (teamId: string | null, ownerId: string) => teamId ?? ownerId;
 
-/** Los IDs guardados en el servidor, el más reciente primero. */
-export async function storedRecentIds(teamId: string | null, userId: string): Promise<string[]> {
+/**
+ * Los IDs guardados en el servidor, el más reciente primero. `userId` es la persona real (realUserId), no el dueño
+ * del workspace que la sesión usa de clave para los datos: cada miembro tiene su lista.
+ */
+export async function storedRecentIds(teamId: string | null, ownerId: string, userId: string): Promise<string[]> {
   const rows = (await getDb()
     .prepare('SELECT issue_id FROM track_recent_views WHERE user_id = ? AND workspace = ? ORDER BY viewed_at DESC, rowid DESC LIMIT ?')
-    .all(userId, ws(teamId), RECENT_ISSUES_MAX)) as Array<{ issue_id: string }>;
+    .all(userId, ws(teamId, ownerId), RECENT_ISSUES_MAX)) as Array<{ issue_id: string }>;
   return rows.map((r) => r.issue_id);
 }
 
@@ -73,29 +77,30 @@ export function mergeRecentIds(stored: readonly string[], local: readonly string
 
 /**
  * Anota que la persona abrió `issueId` ahora, solo si lo puede ver (otro workspace o un team privado ajeno no deja
- * rastro), y recorta la lista a las más nuevas. Devuelve si quedó anotado.
+ * rastro), y recorta la lista a las más nuevas. `ownerId` es el de la sesión (alcance de los datos) y `userId` la
+ * persona real (de quién es la lista). Devuelve si quedó anotado.
  */
-export async function recordRecentView(teamId: string | null, userId: string, issueId: string): Promise<boolean> {
+export async function recordRecentView(teamId: string | null, ownerId: string, userId: string, issueId: string): Promise<boolean> {
   const id = issueId.trim();
   if (!id || id.length > 64) return false;
-  if (!(await listRecentIssues(teamId, userId, [id])).length) return false;
+  if (!(await listRecentIssues(teamId, ownerId, [id])).length) return false;
   const db = getDb();
   await db
     .prepare(
       `INSERT INTO track_recent_views (user_id, workspace, issue_id, viewed_at) VALUES (?, ?, ?, ?)
        ON CONFLICT (user_id, workspace, issue_id) DO UPDATE SET viewed_at = excluded.viewed_at`,
     )
-    .run(userId, ws(teamId), id, new Date().toISOString());
+    .run(userId, ws(teamId, ownerId), id, new Date().toISOString());
   await db
     .prepare(
       `DELETE FROM track_recent_views WHERE user_id = ? AND workspace = ? AND issue_id NOT IN (
          SELECT issue_id FROM track_recent_views WHERE user_id = ? AND workspace = ? ORDER BY viewed_at DESC, rowid DESC LIMIT ?)`,
     )
-    .run(userId, ws(teamId), userId, ws(teamId), RECENT_ISSUES_MAX);
+    .run(userId, ws(teamId, ownerId), userId, ws(teamId, ownerId), RECENT_ISSUES_MAX);
   return true;
 }
 
 /** Borra la lista de la persona en este workspace (Track › Search › Borrar). */
-export async function clearRecentViews(teamId: string | null, userId: string): Promise<void> {
-  await getDb().prepare('DELETE FROM track_recent_views WHERE user_id = ? AND workspace = ?').run(userId, ws(teamId));
+export async function clearRecentViews(teamId: string | null, ownerId: string, userId: string): Promise<void> {
+  await getDb().prepare('DELETE FROM track_recent_views WHERE user_id = ? AND workspace = ?').run(userId, ws(teamId, ownerId));
 }

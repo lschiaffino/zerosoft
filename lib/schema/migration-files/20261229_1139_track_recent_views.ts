@@ -3,7 +3,7 @@ import type { Migration } from '../migrations';
 /**
  * Track: issues vistos hace poco guardados en el servidor (lib/track-recent.ts), así la lista sigue a la persona entre
  * dispositivos como "Recently viewed" de Linear. Una fila por persona, workspace e issue, con la hora de la última
- * vez que lo abrió; se recorta a las 12 más nuevas al anotar. `workspace` es el id del team (o '' sin workspace).
+ * vez que lo abrió; se recorta a las 12 más nuevas al anotar. `workspace` es el id del team o, en los workspaces nuevos, el del dueño.
  * Idempotente.
  */
 export default {

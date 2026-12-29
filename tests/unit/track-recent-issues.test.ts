@@ -149,4 +149,20 @@ describe('Track: vistos hace poco', () => {
     const rows = (await get([])).rows;
     expect(rows[0].title).toBe(`N${RECENT_ISSUES_MAX + 1}`);
   });
+
+  it('quien actúa en el workspace de otro tiene su propia lista, no la del dueño', async () => {
+    const s = await setup();
+    // La sesión de un miembro que actúa en un workspace ajeno: id del dueño, actingUser la persona real.
+    session.user = { ...s.owner, team: s.team, role: 'member', actingUser: s.member };
+    expect(await post(s.a.id)).toBe(200);
+    expect((await get([])).rows.map((r) => r.title)).toEqual(['First']);
+    const mine = (await getDb().prepare('SELECT user_id FROM track_recent_views WHERE issue_id = ?').all(s.a.id)) as Array<{ user_id: string }>;
+    expect(mine.map((r) => r.user_id)).toEqual([s.member.id]);
+    // El dueño, en su sesión, no la ve; y su Borrar no toca la del miembro.
+    session.user = { ...s.owner, team: s.team, role: 'owner' };
+    expect((await get([])).rows).toEqual([]);
+    expect(await del()).toBe(200);
+    session.user = { ...s.owner, team: s.team, role: 'member', actingUser: s.member };
+    expect((await get([])).rows.map((r) => r.title)).toEqual(['First']);
+  });
 });
