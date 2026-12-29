@@ -53,6 +53,9 @@
 /* Honeypot: fuera de la pantalla, no display:none (algunos bots lo saltean). */
 .wait-hp { position: absolute; left: -10000px; width: 1px; height: 1px; opacity: 0; }
 .wait-preview, .wait-back { margin: 0; font-size: 0.875rem; }
+/* /app/browser (staff): la nota de la primera apertura trae un comando que tiene que poder partirse a 390 px. */
+.browser-note { max-width: 60ch; }
+.browser-note code { font-family: var(--mono); font-size: 0.75rem; overflow-wrap: anywhere; }
 .wait-others { display: flex; flex-direction: column; gap: 8px; }
 
 @media (max-width: 560px) {
