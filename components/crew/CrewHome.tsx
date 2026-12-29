@@ -153,7 +153,9 @@ export default function CrewHome({
     return () => document.removeEventListener('keydown', onKey);
   }, [anyPicked, formOpen, clearPick]);
   const pick = (id: string, on: boolean, shift: boolean) => {
-    setSelected((cur) => pickRange(pickable, cur, id, on, shift ? anchor.current : null));
+    // El ancla se lee ya: React puede correr el updater después, cuando anchor.current ya es `id` (rango de una sola).
+    const from = shift ? anchor.current : null;
+    setSelected((cur) => pickRange(pickable, cur, id, on, from));
     anchor.current = id;
   };
   const archivePicked = () => {
