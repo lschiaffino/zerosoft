@@ -39,7 +39,38 @@ export function chatSearchTerms(raw: string): string[] {
     .slice(0, 8);
 }
 
-const like = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+/** Minúsculas y sin tildes, como el índice de la búsqueda de la lista ("Crédito" → "credito", "Ñ" → "n"). */
+export function foldSearch(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase();
+}
+
+/**
+ * Patrón LIKE grueso para una palabra: cada letra que puede llevar tilde o
+ * cambiar de mayúscula fuera de ASCII pasa a ser "_" (un carácter cualquiera),
+ * así "credito" deja pasar "crédito" y "CRÉDITO". Encuentra de más a propósito:
+ * `matchesTerms` después se queda solo con lo que coincide de verdad.
+ */
+export function looseLike(term: string): string {
+  let out = '';
+  for (const ch of term.normalize('NFC')) {
+    if (/[aeiouycnAEIOUYCN]/.test(ch) || (ch.charCodeAt(0) > 127 && /\p{L}/u.test(ch))) out += '_';
+    else out += ch.replace(/[\\%_]/g, (c) => `\\${c}`);
+  }
+  return `%${out}%`;
+}
+
+/** ¿Tiene el mensaje (texto o nombre del archivo) todas las palabras, sin importar tildes ni mayúsculas? */
+export function matchesTerms(body: string | null | undefined, mediaName: string | null | undefined, terms: string[]): boolean {
+  const b = foldSearch(body || '');
+  const n = foldSearch(mediaName || '');
+  return terms.every((t) => {
+    const f = foldSearch(t);
+    return b.includes(f) || n.includes(f);
+  });
+}
+
+/** Vueltas como mucho por página (el filtro grueso casi nunca deja pasar de más; cada vuelta lee la página y 20 filas extra). */
+const ROUNDS = 8;
 
 /** "@<dígitos>" → "@Nombre" (o el teléfono oculto) con las menciones del mensaje. */
 function namedMentions(m: MessageDto, mask: boolean): string {
@@ -77,16 +108,34 @@ export async function searchChatMessages(
   }
   for (const t of terms) {
     where.push("(m.body LIKE ? ESCAPE '\\' OR m.media_name LIKE ? ESCAPE '\\')");
-    args.push(like(t), like(t));
+    const p = looseLike(t);
+    args.push(p, p);
   }
   const before = opts.before && !Number.isNaN(Date.parse(opts.before)) ? opts.before : null;
   if (before) {
     where.push('m.created_at < ?');
     args.push(before);
   }
-  const rows = (await getDb()
-    .prepare(`SELECT m.* FROM groups_messages m WHERE ${where.join(' AND ')} ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`)
-    .all(...args, limit + 1)) as MessageRow[];
+  // LIKE de SQLite no sabe de tildes: el patrón grueso trae candidatos y acá se
+  // queda lo que coincide sin tildes ni mayúsculas, por vueltas hasta llenar la página.
+  const batch = limit + 21;
+  const rows: MessageRow[] = [];
+  let cursor: { at: string; rowid: number } | null = null;
+  // Si se acaban las vueltas con filas por leer, hay más (se sigue desde el último resultado).
+  let unread = false;
+  for (let round = 0; round < ROUNDS && rows.length <= limit; round++) {
+    const read: Array<MessageRow & { rowid: number }> = (await getDb()
+      .prepare(
+        `SELECT m.*, m.rowid AS rowid FROM groups_messages m WHERE ${[...where, ...(cursor ? ['(m.created_at < ? OR (m.created_at = ? AND m.rowid < ?))'] : [])].join(' AND ')}
+         ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`,
+      )
+      .all(...args, ...(cursor ? [cursor.at, cursor.at, cursor.rowid] : []), batch)) as Array<MessageRow & { rowid: number }>;
+    for (const r of read) if (rows.length <= limit && matchesTerms(r.body, r.media_name, terms)) rows.push(r);
+    unread = read.length === batch;
+    if (!unread) break;
+    const last = read[read.length - 1];
+    cursor = { at: last.created_at, rowid: last.rowid };
+  }
   const page = rows.slice(0, limit);
   // Varias líneas en el mismo grupo reciben el mismo mensaje: queda uno (el propio, si hay).
   const kept =
@@ -111,7 +160,7 @@ export async function searchChatMessages(
     const sender = mask ? maskPhoneText(who) : who;
     return { id: m.id, chatId: m.chatId, sentAt: m.createdAt, fromMe: m.direction === 'out' || m.direction === 'note', senderName: sender, note: m.direction === 'note', snippet };
   });
-  return { hits, more: rows.length > limit };
+  return { hits, more: rows.length > limit || (unread && hits.length > 0) };
 }
 
 export { HIT_START, HIT_END };
