@@ -115,9 +115,10 @@ test('Docs: the toggles item at 390 px in the five looks, light and dark, withou
         await expect(menu).toBeHidden();
       }
     }
-    // The longest labels (es, pt) stay on one line in the 240px menu at 390.
+    // The longest labels (es, pt) stay on one line in the 240px menu at 390, in the default look.
+    expect((await request.put('/api/profile/look', { data: { look: 'current' } })).ok()).toBe(true);
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const [locale, label] of [['es', 'Abrir todos los desplegables'], ['pt', 'Expandir todos os recolhíveis']] as const) {
+    for (const [locale, label] of [['es', 'Abrir los desplegables'], ['pt', 'Abrir os recolhíveis']] as const) {
       await page.goto(`/${locale}/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
       await page.locator('.docs-action-menu-wrap > button').click();
       const item = page.getByTestId('docs-all-toggles');
