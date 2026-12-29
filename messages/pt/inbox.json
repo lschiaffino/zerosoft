@@ -128,6 +128,8 @@
     "waDelayed": "Seu WhatsApp está recebendo as mensagens com atraso: chegam em lotes, até uma hora depois, e reconectar automaticamente não resolveu. Vincule de novo com o QR.",
     "waDelayedNumber": "O WhatsApp {phone} está recebendo as mensagens com atraso: chegam em lotes, até uma hora depois, e reconectar automaticamente não resolveu. Vincule de novo com o QR.",
     "waRelink": "Vincular de novo",
+    "waArchive": "O arquivamento não está sincronizando com o WhatsApp: o que você arquiva aqui não chega ao celular, e o que você arquiva lá não aparece aqui.",
+    "waArchiveNumber": "O arquivamento não está sincronizando com o WhatsApp {phone}: o que você arquiva aqui não chega ao celular, e o que você arquiva lá não aparece aqui.",
     "awayOn": "A resposta automática está ligada",
     "awayOnUntil": "A resposta automática está ligada até {when}",
     "awayOnAccount": "A resposta automática está ligada em {address}",

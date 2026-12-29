@@ -12,11 +12,16 @@ updates:
     open-pull-requests-limit: 5
     rebase-strategy: disabled
     labels: [dependencies]
+    # Excluded packages leave the group and come as their own PR, so one hard update doesn't
+    # keep the rest of the group red. Minor: 0.x jumps that break (SAML's XML types; the
+    # SQLite/Postgres drivers, "database is locked" in e2e). Major: framework migrations.
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+        exclude-patterns: ['@xmldom/xmldom', '@libsql/client', '@electric-sql/pglite*']
       npm-major:
         update-types: [major]
+        exclude-patterns: ['next', 'eslint', 'eslint-config-next', 'typescript']
 
   - package-ecosystem: github-actions
     directory: /
@@ -42,3 +47,5 @@ updates:
         update-types: [minor, patch]
       cargo-major:
         update-types: [major]
+        # screencapturekit 12 pulls apple-metal, which needs a newer macOS SDK than the runners have.
+        exclude-patterns: ['screencapturekit']

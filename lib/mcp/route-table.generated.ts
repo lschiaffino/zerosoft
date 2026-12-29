@@ -398,6 +398,7 @@ const PATHS: string[] = [
   "/api/crm/assignment",
   "/api/crm/assignment/availability",
   "/api/crm/association-labels",
+  "/api/crm/association-limits",
   "/api/crm/associations",
   "/api/crm/associations/search",
   "/api/crm/audit",

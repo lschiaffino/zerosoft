@@ -64,6 +64,42 @@ describe('Track: Make a copy con sub-issues', () => {
     expect((await children(s.parent.id)).length).toBe(2);
   });
 
+  it('copia también los sub-issues de los sub-issues, cada nivel debajo de su copia (como Linear)', async () => {
+    const s = await setup();
+    session.user = s.as;
+    const [card] = (await getDb().prepare("SELECT id FROM track_issues WHERE parent_id = ? AND title = 'Card form'").all(s.parent.id)) as Array<{ id: string }>;
+    const validation = await createIssue(s.project.id, s.owner.id, { title: 'Card validation', parentId: card.id }, { source: 'app' });
+    await createIssue(s.project.id, s.owner.id, { title: 'Luhn check', parentId: validation.id }, { source: 'app' });
+    const res = await issuesRoute.POST(post({ title: 'Checkout revamp (copy)', copySubIssuesOf: s.parent.id }), params(s.project.id));
+    expect(res.status).toBe(201);
+    const copy = (await res.json()) as { id: string };
+    const kids = (await getDb().prepare('SELECT id, title FROM track_issues WHERE parent_id = ? ORDER BY identifier').all(copy.id)) as Array<{ id: string; title: string }>;
+    expect(kids.map((k) => k.title)).toEqual(['Card form', 'Receipt email']);
+    const grand = (await getDb().prepare('SELECT id, title FROM track_issues WHERE parent_id = ?').all(kids[0].id)) as Array<{ id: string; title: string }>;
+    expect(grand.map((g) => g.title)).toEqual(['Card validation']);
+    expect(grand[0].id).not.toBe(validation.id);
+    expect((await children(grand[0].id)).map((g) => g.title)).toEqual(['Luhn check']);
+    // El original no se toca.
+    expect((await children(validation.id)).map((g) => g.title)).toEqual(['Luhn check']);
+  });
+
+  it('el tope de 50 cuenta todos los niveles', async () => {
+    const s = await setup();
+    session.user = s.as;
+    const [card] = (await getDb().prepare("SELECT id FROM track_issues WHERE parent_id = ? AND title = 'Card form'").all(s.parent.id)) as Array<{ id: string }>;
+    for (let i = 0; i < 55; i++) await createIssue(s.project.id, s.owner.id, { title: `Step ${i}`, parentId: card.id }, { source: 'app' });
+    const res = await issuesRoute.POST(post({ title: 'Big copy', copySubIssuesOf: s.parent.id }), params(s.project.id));
+    const copy = (await res.json()) as { id: string };
+    const total = (await getDb()
+      .prepare(
+        `WITH RECURSIVE d(id) AS (SELECT id FROM track_issues WHERE parent_id = ? UNION ALL SELECT i.id FROM track_issues i JOIN d ON i.parent_id = d.id) SELECT COUNT(*) AS c FROM d`,
+      )
+      .get(copy.id)) as { c: number };
+    expect(total.c).toBe(50);
+    // Los de arriba van primero: los dos directos están.
+    expect((await children(copy.id)).map((k) => k.title)).toEqual(['Card form', 'Receipt email']);
+  });
+
   it('sin pedirlo no copia nada', async () => {
     const s = await setup();
     session.user = s.as;

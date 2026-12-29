@@ -59,6 +59,8 @@ interface DocsBlockEditorProps {
   cellMentionPage?: string;
   /** Pegar archivos (captura de pantalla, archivo copiado): los sube el editor. */
   onPasteFiles?: (index: number, files: File[]) => void;
+  /** Reemplazar el archivo de una imagen, video, audio, PDF o archivo. */
+  onReplaceFile?: (blockId: string) => void;
   /** Pegado con estructura (varios párrafos, listas, Markdown): el editor lo parte en bloques. */
   onPasteBlocks?: (index: number, blocks: DocsBlock[]) => void;
   /** Bases de datos: abrir una fila como página, miembros (persona), página abierta y bases vecinas. */
@@ -119,7 +121,7 @@ function pastedBlocks(html: string, text: string, into: DocsBlockType): DocsBloc
 }
 
 const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
-  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, cellPageLinks, cellMentionPage, onPasteFiles, onPasteBlocks, database, toc, trail, subpage, onOpenSubpage, subpageDragFrom, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
+  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, cellPageLinks, cellMentionPage, onPasteFiles, onReplaceFile, onPasteBlocks, database, toc, trail, subpage, onOpenSubpage, subpageDragFrom, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
     const t = useTranslations('docs');
     const locale = useLocale();
     const router = useRouter();
@@ -272,6 +274,7 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
           onChange={onChange}
           onKeyDown={onKeyDown}
           onFocus={onFocus}
+          onReplace={onReplaceFile}
         />
       );
     }

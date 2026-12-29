@@ -6,6 +6,7 @@
  */
 import { getDb, type Db } from './db';
 import { CrmRefError } from './crm-refs';
+import { assertAssocLimit } from './crm-assoc-limits';
 import { updateTicket } from './crm-tickets';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 
@@ -72,6 +73,10 @@ export async function addTicketCompany(workspaceId: string, ticketId: string, co
   if (!ticket) return null;
   if (!(await db.prepare('SELECT 1 FROM crm_companies WHERE id = ? AND user_id = ?').get(companyId, workspaceId))) throw new CrmRefError('invalid_company');
   if (ticket.company_id === companyId) return { added: false, primary: true };
+  // Un vínculo nuevo respeta los límites por par de Ajustes › Datos (lib/crm-assoc-limits.ts).
+  if (!(await db.prepare('SELECT 1 FROM crm_ticket_companies WHERE ticket_id = ? AND company_id = ? AND user_id = ?').get(ticketId, companyId, workspaceId))) {
+    await assertAssocLimit(workspaceId, { type: 'ticket', id: ticketId }, { type: 'company', id: companyId }, db);
+  }
   if (!ticket.company_id) {
     // Pasa por updateTicket: los workflows de tickets ven el cambio de empresa.
     await db.prepare('DELETE FROM crm_ticket_companies WHERE ticket_id = ? AND company_id = ? AND user_id = ?').run(ticketId, companyId, workspaceId);

@@ -498,6 +498,8 @@ export function appProductFromPath(pathname: string): AppProduct {
   if (pathname === '/app/assistant' || pathname.startsWith('/app/assistant/')) return 'home';
   // La app de escritorio (menú de la cuenta) también: shell neutro, no el de Link.
   if (pathname === '/app/download') return 'home';
+  // La página de una app "Próximamente" (/app/soon/<app>) no es de ninguna app abierta: shell neutro, no el de Link.
+  if (pathname === '/app/soon' || pathname.startsWith('/app/soon/')) return 'home';
   for (const [prefix, product] of PRODUCT_PREFIXES) {
     if (pathname.includes(prefix)) return product;
   }
