@@ -321,9 +321,13 @@ function ruleSql(rule: FilterRule, today: string, opts: FilterSqlOptions = {}): 
     const empty = "(i.labels IS NULL OR i.labels = '[]' OR i.labels = '')";
     if (rule.op === 'empty') return { sql: empty, args: [] };
     if (rule.op === 'not_empty') return { sql: `NOT ${empty}`, args: [] };
-    const likes = rule.values.map(() => "i.labels LIKE ? ESCAPE '\\'");
-    const args = rule.values.map((id) => `%${escapeLike(`"id":"${id}"`)}%`);
-    const any = `(${likes.join(' OR ')})`;
+    // "No labels" (NONE_VALUE) dentro de "es": sin labels, como en Linear; también llega de vistas importadas.
+    const ids = rule.values.filter((v) => v !== NONE_VALUE);
+    const parts = ids.map(() => "i.labels LIKE ? ESCAPE '\\'");
+    const args = ids.map((id) => `%${escapeLike(`"id":"${id}"`)}%`);
+    if (rule.values.includes(NONE_VALUE)) parts.push(empty);
+    if (parts.length === 0) return null;
+    const any = `(${parts.join(' OR ')})`;
     return { sql: rule.op === 'is_not' ? `NOT ${any}` : any, args };
   }
   const col = rule.field === 'milestone' && opts.milestoneColumn ? opts.milestoneColumn : SET_COLUMNS[rule.field];

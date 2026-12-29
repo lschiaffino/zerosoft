@@ -461,7 +461,10 @@ export default function IssueFilters({
       case 'creator':
         return members.map((m) => ({ value: m.id, label: m.name ?? m.email, icon: avatar(m.name ?? m.email) }));
       case 'label':
-        return issueLabels.map((l) => ({ value: l.id, label: l.name, color: l.color, icon: swatch(l.color) }));
+        return [
+          { value: NONE_VALUE, label: tf('noLabels'), icon: <span className="track-filter-swatch track-filter-swatch-empty" aria-hidden /> },
+          ...issueLabels.map((l) => ({ value: l.id, label: l.name, color: l.color, icon: swatch(l.color) })),
+        ];
       case 'cycle':
         return [{ value: NONE_VALUE, label: tf('noCycle') }, ...cycles.map((c) => ({ value: c.id, label: c.name }))].map((o) => ({
           ...o,
