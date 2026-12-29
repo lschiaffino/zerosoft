@@ -546,7 +546,13 @@ const parity: ProductParity = {
         'Os admins marcam as pessoas da equipe e os números da empresa como internos em Ajustes ou pelos dados de um contato, e os números conectados no Lines contam como internos a menos que essa regra seja desligada; também dá para marcar alguém como não interno. O que um contato interno escreve conta como resposta da equipe (a conversa deixa de esperar e um ticket aberto recebe a primeira resposta; adicionar alguém também deixa atendidos os grupos onde já tinha respondido), não abre tickets por palavra-chave e fica fora dos Relatórios. Interno aparece ao lado do nome nas mensagens de um grupo e na lista de membros, e um filtro separa as conversas 1:1 com eles. A mesma lista vale no Inbox. Um número conta com ou sem o 9 (Argentina) ou o 1 (México), e os ids privados do WhatsApp (lid) contam quando os contatos da linha os ligam a esse número.',
       ],
     }),
-    row('labels', 'organize', ['Colored labels on chats', 'Etiquetas con color en chats', 'Etiquetas coloridas nos chats'], 'have'),
+    row('labels', 'organize', ['Colored labels on chats', 'Etiquetas con color en chats', 'Etiquetas coloridas nos chats'], 'have', {
+      detail: [
+        'Each label has a name and a color, and shows in the chat list under the last message. In the Retro look, the labels of the open chat stay readable on the blue selection',
+        'Cada etiqueta tiene nombre y color, y se ve en la lista de chats debajo del último mensaje. En el aspecto Retro, las etiquetas del chat abierto se siguen leyendo sobre la selección azul',
+        'Cada etiqueta tem nome e cor, e aparece na lista de conversas embaixo da última mensagem. No visual Retrô, as etiquetas da conversa aberta continuam legíveis sobre a seleção azul',
+      ],
+    }),
     row('custom-properties', 'organize', ['Custom properties on chats and groups', 'Propiedades propias en chats y grupos', 'Propriedades próprias em chats e grupos'], 'have', {
       detail: [
         'Text, number, option, multi-select, date, checkbox, link, file and dependent dropdowns up to 3 levels; filters, list columns and CSV',
