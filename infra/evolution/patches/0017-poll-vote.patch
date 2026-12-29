@@ -1,58 +1,23 @@
-diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
---- a/src/api/controllers/sendMessage.controller.ts
-+++ b/src/api/controllers/sendMessage.controller.ts
-@@ -9,6 +9,7 @@ import {
-   SendEventDto,
-   SendPinDto,
-   SendPollDto,
-+  SendPollVoteDto,
-   SendPtvDto,
-   SendReactionDto,
-   SendStatusDto,
-@@ -119,6 +120,14 @@ export class SendMessageController {
-     return await this.waMonitor.waInstances[instanceName].pinMessage(data);
-   }
- 
-+  // zerosoft: votar en una encuesta del chat como la cuenta (solo Baileys).
-+  public async sendPollVote({ instanceName }: InstanceDto, data: SendPollVoteDto) {
-+    if (typeof this.waMonitor.waInstances[instanceName]?.pollVoteMessage !== 'function') {
-+      throw new BadRequestException('Poll votes are not available for this instance');
-+    }
-+    return await this.waMonitor.waInstances[instanceName].pollVoteMessage(data);
-+  }
-+
-   public async sendStatus({ instanceName }: InstanceDto, data: SendStatusDto, file?: any) {
-     return await this.waMonitor.waInstances[instanceName].statusMessage(data, file);
-   }
 diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
+index 116e2cfe2adcdc27227714a0debd6eafe3846bc8..4fdf61255cd80e1ad6e170eb3af308486fa33a18 100644
 --- a/src/api/dto/sendMessage.dto.ts
 +++ b/src/api/dto/sendMessage.dto.ts
-@@ -100,6 +100,13 @@ export class SendPinDto {
-   duration?: 86400 | 604800 | 2592000;
+@@ -206,6 +206,10 @@ export class SendPollVoteDto {
+   key: proto.IMessageKey;
+   options: string[];
+   jidMode?: 'auto' | 'lid' | 'pn';
++  // zerosoft (0017): la otra forma, `{ number, pollMessageId, options }` (el voto de la cuenta en una encuesta del
++  // chat; `options`: los nombres elegidos, vacío saca el voto).
++  number?: string;
++  pollMessageId?: string;
  }
  
-+// zerosoft: el voto de la cuenta en una encuesta del chat. `options`: los nombres elegidos; vacío saca el voto.
-+export class SendPollVoteDto {
-+  number: string;
-+  pollMessageId: string;
-+  options: string[];
-+}
-+
- export type MediaType = 'image' | 'document' | 'video' | 'audio' | 'ptv';
- 
- export class SendMediaDto extends Metadata {
+ export class SendEventResponseDto {
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index f2c08c8b477478f5fca482200c4bdac84e7e3330..947725e61b7dc296e264daf4a2c0cb69b51eeecf 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -48,6 +48,7 @@ import {
-   SendEventDto,
-   SendPinDto,
-   SendPollDto,
-+  SendPollVoteDto,
-   SendPtvDto,
-   SendReactionDto,
-   SendStatusDto,
-@@ -120,6 +121,7 @@ import makeWASocket, {
+@@ -136,6 +136,7 @@ import makeWASocket, {
    isPnUser,
    jidNormalizedUser,
    generateForwardMessageContent,
@@ -60,16 +25,16 @@ diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b
    makeCacheableSignalKeyStore,
    MessageUpsertType,
    normalizeMessageContent,
-@@ -141,7 +143,7 @@ import { Label } from 'baileys/lib/Types/Label';
+@@ -157,7 +158,7 @@ import { Label } from 'baileys/lib/Types/Label';
  import { LabelAssociation } from 'baileys/lib/Types/LabelAssociation';
  import { spawn } from 'child_process';
  import { isArray, isBase64, isURL } from 'class-validator';
--import { createHash } from 'crypto';
-+import { createCipheriv, createHash, hkdfSync, randomBytes } from 'crypto';
+-import { createCipheriv, createHash, createHmac, randomBytes } from 'crypto';
++import { createCipheriv, createHash, createHmac, hkdfSync, randomBytes } from 'crypto';
  import EventEmitter2 from 'eventemitter2';
  import ffmpeg from 'fluent-ffmpeg';
  import FormData from 'form-data';
-@@ -2945,6 +2947,74 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -3542,6 +3543,79 @@ export class BaileysStartupService extends ChannelStartupService {
      );
    }
  
@@ -78,7 +43,9 @@ diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b
 +  // `<id de la encuesta><quién la creó><quién vota>Poll Vote`, AAD `<id>\0<quién vota>`), como WAWebAddonEncryption.
 +  // Las opciones van como el SHA-256 de su nombre; una lista vacía saca el voto. Quien recibe prueba los pares LID/LID
 +  // y PN/PN: acá se usa el par del direccionamiento del chat (LID si la encuesta llegó por lid o es un grupo nuestro).
-+  public async pollVoteMessage(data: SendPollVoteDto) {
++  // Evolution 2.4.0 trae su propio /message/sendPollVote con `{ key, options }`: esta es la forma `{ number,
++  // pollMessageId, options }` que usa zerosoft, y pollVoteMessage la deriva acá.
++  private async zsPollVoteMessage(data: SendPollVoteDto) {
 +    const id = String(data?.pollMessageId ?? '');
 +    if (!id || id.length > 128) throw new BadRequestException('pollMessageId is required');
 +    const row = (await this.getMessage({ id }, true)) as any;
@@ -129,67 +96,64 @@ diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b
 +
 +    const pollKey = { remoteJid, fromMe, id, ...(group && !fromMe && k.participant ? { participant: k.participant } : {}) };
 +    const message: proto.IMessage = {
-+      pollUpdateMessage: { pollCreationMessageKey: pollKey, vote: { encPayload, encIv }, senderTimestampMs: Date.now() },
++      pollUpdateMessage: { pollCreationMessageKey: pollKey, vote: { encPayload, encIv }, metadata: {}, senderTimestampMs: Date.now() },
 +    };
 +    const messageId = generateMessageIDV2(this.client.user?.id);
 +    // WhatsApp Web manda el voto con type="poll" (Baileys rc.9 lo pondría como "text").
++    // Con las mismas marcas que el teléfono (como el sendPollVote de Evolution 2.4.0): sin content_type el servidor
++    // confirma pero no entrega el voto.
 +    await this.client.relayMessage(remoteJid, message, {
 +      messageId,
 +      additionalAttributes: { type: 'poll' },
++      additionalNodes: [{ tag: 'meta', attrs: { polltype: 'vote', content_type: 'add_on' } }],
 +      ...(group ? { useCachedGroupMetadata: true } : {}),
-+    });
++    } as any);
 +    return { key: { remoteJid, fromMe: true, id: messageId }, pollMessageId: id, options: chosen };
 +  }
 +
    private async formatStatusMessage(status: StatusMessage) {
      if (!status.type) {
        throw new BadRequestException('Type is required');
+@@ -4689,6 +4763,7 @@ export class BaileysStartupService extends ChannelStartupService {
+   }
+ 
+   public async pollVoteMessage(data: SendPollVoteDto) {
++    if (data?.pollMessageId !== undefined) return await this.zsPollVoteMessage(data);
+     const context = await this.getMessageSecretContext(
+       data.key,
+       ['pollCreationMessage', 'pollCreationMessageV2', 'pollCreationMessageV3'],
 diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
+index 1a31b609732a2bfec607a3c5fe40b0ab762994e2..b7c16d1b930aab45f9a90d0735fc09b79ed26a78 100644
 --- a/src/api/routes/sendMessage.router.ts
 +++ b/src/api/routes/sendMessage.router.ts
-@@ -9,6 +9,7 @@ import {
-   SendEventDto,
-   SendPinDto,
-   SendPollDto,
-+  SendPollVoteDto,
-   SendPtvDto,
-   SendReactionDto,
-   SendStatusDto,
-@@ -27,6 +28,7 @@ import {
-   eventMessageSchema,
+@@ -34,6 +34,7 @@ import {
    pinMessageSchema,
    pollMessageSchema,
-+  pollVoteMessageSchema,
+   pollVoteMessageSchema,
++  zsPollVoteMessageSchema,
+   productMessageSchema,
    ptvMessageSchema,
    reactionMessageSchema,
-   statusMessageSchema,
-@@ -188,6 +190,17 @@ export class MessageRouter extends RouterBroker {
- 
-         return res.status(HttpStatus.CREATED).json(response);
-       })
-+      // zerosoft: votar en una encuesta.
-+      .post(this.routerPath('sendPollVote'), ...guards, async (req, res) => {
-+        const response = await this.dataValidate<SendPollVoteDto>({
-+          request: req,
-+          schema: pollVoteMessageSchema,
-+          ClassRef: SendPollVoteDto,
-+          execute: (instance, data) => sendMessageController.sendPollVote(instance, data),
-+        });
-+
-+        return res.status(HttpStatus.CREATED).json(response);
-+      })
-       .post(this.routerPath('sendList'), ...guards, async (req, res) => {
-         const response = await this.dataValidate<SendListDto>({
+@@ -167,7 +168,8 @@ export class MessageRouter extends RouterBroker {
+       .post(this.routerPath('sendPollVote'), ...guards, async (req, res) => {
+         const response = await this.dataValidate<SendPollVoteDto>({
            request: req,
+-          schema: pollVoteMessageSchema,
++          // zerosoft (0017): `{ number, pollMessageId, options }` (la forma que usa zerosoft) además de `{ key, options }`.
++          schema: req.body?.pollMessageId !== undefined ? zsPollVoteMessageSchema : pollVoteMessageSchema,
+           ClassRef: SendPollVoteDto,
+           execute: (instance, data) => sendMessageController.sendPollVote(instance, data),
+         });
 diff --git a/src/validate/message.schema.ts b/src/validate/message.schema.ts
+index 0b0cac6e5026682c6b8d641f10ac3e1cfeed8e33..c30aeb3b61e3c3fce37666fd7d3bbff12fcd8d59 100644
 --- a/src/validate/message.schema.ts
 +++ b/src/validate/message.schema.ts
-@@ -397,6 +397,18 @@ export const pinMessageSchema: JSONSchema7 = {
+@@ -447,6 +447,18 @@ export const pinMessageSchema: JSONSchema7 = {
    required: ['number', 'key', 'pin'],
  };
  
-+// zerosoft: votar en una encuesta (POST /message/sendPollVote).
-+export const pollVoteMessageSchema: JSONSchema7 = {
++// zerosoft: votar en una encuesta (POST /message/sendPollVote) con la forma de 0017: el id de la encuesta y el chat.
++export const zsPollVoteMessageSchema: JSONSchema7 = {
 +  $id: v4(),
 +  type: 'object',
 +  properties: {

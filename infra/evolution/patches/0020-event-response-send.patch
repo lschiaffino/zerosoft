@@ -1,8 +1,8 @@
 diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
-index 55b9785..8f043d5 100644
+index 2c1d241c94c1b11a969711a9959d8e743630a496..bc097653048d2e245075084609ea610fde730690 100644
 --- a/src/api/controllers/sendMessage.controller.ts
 +++ b/src/api/controllers/sendMessage.controller.ts
-@@ -7,6 +7,7 @@ import {
+@@ -9,6 +9,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
@@ -10,44 +10,30 @@ index 55b9785..8f043d5 100644
    SendPinDto,
    SendPollDto,
    SendPollVoteDto,
-@@ -128,6 +129,14 @@ export class SendMessageController {
-     return await this.waMonitor.waInstances[instanceName].pollVoteMessage(data);
-   }
- 
-+  // zerosoft: responder a un evento del chat como la cuenta (solo Baileys).
-+  public async sendEventResponse({ instanceName }: InstanceDto, data: SendEventResponseDto) {
-+    if (typeof this.waMonitor.waInstances[instanceName]?.eventResponseMessage !== 'function') {
-+      throw new BadRequestException('Event responses are not available for this instance');
-+    }
-+    return await this.waMonitor.waInstances[instanceName].eventResponseMessage(data);
-+  }
-+
-   public async sendStatus({ instanceName }: InstanceDto, data: SendStatusDto, file?: any) {
-     return await this.waMonitor.waInstances[instanceName].statusMessage(data, file);
-   }
 diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
-index e7c8738..80b99ef 100644
+index 4fdf61255cd80e1ad6e170eb3af308486fa33a18..02a62f669cee47d12fcbb09db108265e8226ceec 100644
 --- a/src/api/dto/sendMessage.dto.ts
 +++ b/src/api/dto/sendMessage.dto.ts
-@@ -109,6 +109,13 @@ export class SendPollVoteDto {
-   options: string[];
+@@ -214,9 +214,13 @@ export class SendPollVoteDto {
+ 
+ export class SendEventResponseDto {
+   key: proto.IMessageKey;
+-  response: 'going' | 'maybe' | 'not_going';
++  response: 'going' | 'maybe' | 'not_going' | 'GOING' | 'NOT_GOING' | 'MAYBE';
+   extraGuestCount?: number;
+   jidMode?: 'auto' | 'lid' | 'pn';
++  // zerosoft (0020): la otra forma, `{ number, eventMessageId, response: 'GOING' | 'NOT_GOING' | 'MAYBE' }` (la
++  // respuesta de la cuenta a un evento del chat).
++  number?: string;
++  eventMessageId?: string;
  }
  
-+// zerosoft: la respuesta de la cuenta a un evento del chat (Voy, No voy, Quizás).
-+export class SendEventResponseDto {
-+  number: string;
-+  eventMessageId: string;
-+  response: 'GOING' | 'NOT_GOING' | 'MAYBE';
-+}
-+
- export type MediaType = 'image' | 'document' | 'video' | 'audio' | 'ptv';
- 
- export class SendMediaDto extends Metadata {
+ export class SendReactionDto {
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index 00e334e..6a6e91e 100644
+index f552e66062288f037160db3264013466f8eff3e9..b658aaf07a67abde6923548f517a910dd954810e 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -46,6 +46,7 @@ import {
+@@ -52,6 +52,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
@@ -55,15 +41,15 @@ index 00e334e..6a6e91e 100644
    SendPinDto,
    SendPollDto,
    SendPollVoteDto,
-@@ -1153,6 +1154,7 @@ export class BaileysStartupService extends ChannelStartupService {
-         }
+@@ -1520,6 +1521,7 @@ export class BaileysStartupService extends ChannelStartupService {
+         this.sendDataWebhook(Events.CHATS_SET, chatsRaw);
  
          const messagesRaw: any[] = [];
 +        const zsResponses: Array<[any, proto.IWebMessageInfo]> = [];
  
          const messagesRepository: Set<string> = new Set(
            (!onDemand && chatwootImport.getRepositoryMessagesCache(instance)) ||
-@@ -1206,6 +1208,20 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1573,6 +1575,20 @@ export class BaileysStartupService extends ChannelStartupService {
            }
  
            messagesRaw.push(this.prepareMessage(m));
@@ -83,8 +69,8 @@ index 00e334e..6a6e91e 100644
 +          for (const [raw, m] of zsResponses) await this.zsEventResponse(raw, m, zsEvents);
          }
  
-         this.sendDataWebhook(Events.MESSAGES_SET, [...messagesRaw], true, undefined, {
-@@ -3021,6 +3037,66 @@ export class BaileysStartupService extends ChannelStartupService {
+         this.historySyncMessageCount += messagesRaw.length;
+@@ -3622,6 +3638,74 @@ export class BaileysStartupService extends ChannelStartupService {
      return { key: { remoteJid, fromMe: true, id: messageId }, pollMessageId: id, options: chosen };
    }
  
@@ -94,7 +80,10 @@ index 00e334e..6a6e91e 100644
 +  // creó><quién responde>Event Response`, AAD `<id>\0<quién responde>`), como WAWebAddonEncryption. El texto plano es un
 +  // EventResponseMessage { response, timestampMs, extraGuestCount }. La stanza va con type="text" (WhatsApp Web y
 +  // whatsmeow no le ponen otro). Quien recibe prueba los pares LID/LID y PN/PN, como en los votos.
-+  public async eventResponseMessage(data: SendEventResponseDto) {
++  // Evolution 2.4.0 trae su propio /message/sendEventResponse con `{ key, response }`: esta es la forma `{ number,
++  // eventMessageId, response }` que usa zerosoft, y eventResponseMessage la deriva acá. La stanza va ahora como la
++  // de Evolution 2.4.0 (type="event" y <meta event_type="response"/>, lo que manda el teléfono).
++  private async zsEventResponseMessage(data: SendEventResponseDto) {
 +    const id = String(data?.eventMessageId ?? '');
 +    if (!id || id.length > 128) throw new BadRequestException('eventMessageId is required');
 +    const types = proto.Message.EventResponseMessage.EventResponseType as unknown as Record<string, number>;
@@ -144,14 +133,36 @@ index 00e334e..6a6e91e 100644
 +    const eventKey = { remoteJid, fromMe, id, ...(group && !fromMe && k.participant ? { participant: k.participant } : {}) };
 +    const message: proto.IMessage = { encEventResponseMessage: { eventCreationMessageKey: eventKey, encPayload, encIv } };
 +    const messageId = generateMessageIDV2(this.client.user?.id);
-+    await this.client.relayMessage(remoteJid, message, { messageId, ...(group ? { useCachedGroupMetadata: true } : {}) });
++    await this.client.relayMessage(remoteJid, message, {
++      messageId,
++      additionalAttributes: { type: 'event' },
++      additionalNodes: [{ tag: 'meta', attrs: { event_type: 'response' } }],
++      ...(group ? { useCachedGroupMetadata: true } : {}),
++    } as any);
 +    return { key: { remoteJid, fromMe: true, id: messageId }, eventMessageId: id, response: name };
 +  }
 +
    private async formatStatusMessage(status: StatusMessage) {
      if (!status.type) {
        throw new BadRequestException('Type is required');
-@@ -5365,13 +5441,14 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -4836,6 +4920,7 @@ export class BaileysStartupService extends ChannelStartupService {
+   }
+ 
+   public async eventResponseMessage(data: SendEventResponseDto) {
++    if (data?.eventMessageId !== undefined) return await this.zsEventResponseMessage(data);
+     const context = await this.getMessageSecretContext(data.key, ['eventMessage'], data.jidMode);
+ 
+     const responseTypes = {
+@@ -4845,7 +4930,7 @@ export class BaileysStartupService extends ChannelStartupService {
+     };
+ 
+     const plaintext = proto.Message.EventResponseMessage.encode({
+-      response: responseTypes[data.response],
++      response: responseTypes[data.response as 'going' | 'maybe' | 'not_going'],
+       timestampMs: Date.now(),
+       extraGuestCount: data.extraGuestCount || 0,
+     }).finish();
+@@ -6667,13 +6752,14 @@ export class BaileysStartupService extends ChannelStartupService {
    // busca el evento en la tabla Message, se prueban los pares creador/quien responde (LID y teléfono, como en los votos)
    // y el resultado va en `encEventResponseMessage.zsResponse = { response: 'GOING' | 'NOT_GOING' | 'MAYBE',
    // timestampMs, extraGuestCount }` del MESSAGES_UPSERT. Si no se puede descifrar, el mensaje sale como antes.
@@ -169,10 +180,10 @@ index 00e334e..6a6e91e 100644
        const raw = this.zsRevive(row.message);
        if (!raw.eventMessage) return;
 diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
-index 09bad1d..98d657a 100644
+index b7c16d1b930aab45f9a90d0735fc09b79ed26a78..3330651dfdb0bd0c6c22ba509c70c20c4c0175cd 100644
 --- a/src/api/routes/sendMessage.router.ts
 +++ b/src/api/routes/sendMessage.router.ts
-@@ -7,6 +7,7 @@ import {
+@@ -9,6 +9,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
@@ -180,42 +191,34 @@ index 09bad1d..98d657a 100644
    SendPinDto,
    SendPollDto,
    SendPollVoteDto,
-@@ -26,6 +27,7 @@ import {
+@@ -31,6 +32,7 @@ import {
    locationMessageSchema,
    mediaMessageSchema,
    eventMessageSchema,
-+  eventResponseMessageSchema,
++  zsEventResponseMessageSchema,
    pinMessageSchema,
    pollMessageSchema,
    pollVoteMessageSchema,
-@@ -201,6 +203,17 @@ export class MessageRouter extends RouterBroker {
- 
-         return res.status(HttpStatus.CREATED).json(response);
-       })
-+      // zerosoft: responder a un evento.
-+      .post(this.routerPath('sendEventResponse'), ...guards, async (req, res) => {
-+        const response = await this.dataValidate<SendEventResponseDto>({
-+          request: req,
-+          schema: eventResponseMessageSchema,
-+          ClassRef: SendEventResponseDto,
-+          execute: (instance, data) => sendMessageController.sendEventResponse(instance, data),
-+        });
-+
-+        return res.status(HttpStatus.CREATED).json(response);
-+      })
-       .post(this.routerPath('sendList'), ...guards, async (req, res) => {
-         const response = await this.dataValidate<SendListDto>({
+@@ -179,7 +181,8 @@ export class MessageRouter extends RouterBroker {
+       .post(this.routerPath('sendEventResponse'), ...guards, async (req, res) => {
+         const response = await this.dataValidate<SendEventResponseDto>({
            request: req,
+-          schema: eventResponseMessageSchema,
++          // zerosoft (0020): `{ number, eventMessageId, response }` (la forma que usa zerosoft) además de `{ key, response }`.
++          schema: req.body?.eventMessageId !== undefined ? zsEventResponseMessageSchema : eventResponseMessageSchema,
+           ClassRef: SendEventResponseDto,
+           execute: (instance, data) => sendMessageController.sendEventResponse(instance, data),
+         });
 diff --git a/src/validate/message.schema.ts b/src/validate/message.schema.ts
-index c8f3820..fe14a84 100644
+index c30aeb3b61e3c3fce37666fd7d3bbff12fcd8d59..99eea34278f6cdf5ebf0d64d3603b6c7c82836ec 100644
 --- a/src/validate/message.schema.ts
 +++ b/src/validate/message.schema.ts
-@@ -409,6 +409,18 @@ export const pollVoteMessageSchema: JSONSchema7 = {
+@@ -459,6 +459,18 @@ export const zsPollVoteMessageSchema: JSONSchema7 = {
    required: ['number', 'pollMessageId', 'options'],
  };
  
-+// zerosoft: responder a un evento (POST /message/sendEventResponse).
-+export const eventResponseMessageSchema: JSONSchema7 = {
++// zerosoft: responder a un evento (POST /message/sendEventResponse) con la forma de 0020: el id del evento y el chat.
++export const zsEventResponseMessageSchema: JSONSchema7 = {
 +  $id: v4(),
 +  type: 'object',
 +  properties: {

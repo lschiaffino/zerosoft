@@ -1,17 +1,17 @@
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index 6a6e91e..8e3c699 100644
+index b658aaf07a67abde6923548f517a910dd954810e..a435d5ac8ae68cdb3a5eedbb253892bc42b0f96d 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -145,7 +145,7 @@ import { Label } from 'baileys/lib/Types/Label';
+@@ -160,7 +160,7 @@ import { Label } from 'baileys/lib/Types/Label';
  import { LabelAssociation } from 'baileys/lib/Types/LabelAssociation';
  import { spawn } from 'child_process';
  import { isArray, isBase64, isURL } from 'class-validator';
--import { createCipheriv, createHash, hkdfSync, randomBytes } from 'crypto';
-+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'crypto';
+-import { createCipheriv, createHash, createHmac, hkdfSync, randomBytes } from 'crypto';
++import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes } from 'crypto';
  import EventEmitter2 from 'eventemitter2';
  import ffmpeg from 'fluent-ffmpeg';
  import FormData from 'form-data';
-@@ -1155,6 +1155,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1522,6 +1522,7 @@ export class BaileysStartupService extends ChannelStartupService {
  
          const messagesRaw: any[] = [];
          const zsResponses: Array<[any, proto.IWebMessageInfo]> = [];
@@ -19,7 +19,7 @@ index 6a6e91e..8e3c699 100644
  
          const messagesRepository: Set<string> = new Set(
            (!onDemand && chatwootImport.getRepositoryMessagesCache(instance)) ||
-@@ -1212,6 +1213,10 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1579,6 +1580,10 @@ export class BaileysStartupService extends ChannelStartupService {
            if (messagesRaw[messagesRaw.length - 1].messageType === 'encEventResponseMessage') {
              zsResponses.push([messagesRaw[messagesRaw.length - 1], m]);
            }
@@ -30,7 +30,7 @@ index 6a6e91e..8e3c699 100644
          }
  
          // zerosoft (patches/0020): quién va a un evento, también en el historial (al vincular, o lo que llegó antes de
-@@ -1224,6 +1229,15 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1591,6 +1596,15 @@ export class BaileysStartupService extends ChannelStartupService {
            for (const [raw, m] of zsResponses) await this.zsEventResponse(raw, m, zsEvents);
          }
  
@@ -43,10 +43,10 @@ index 6a6e91e..8e3c699 100644
 +          for (const [raw, m] of zsEdits) await this.zsEventEdit(raw, m, zsEvents);
 +        }
 +
-         this.sendDataWebhook(Events.MESSAGES_SET, [...messagesRaw], true, undefined, {
-           isLatest,
-           progress,
-@@ -1507,6 +1521,11 @@ export class BaileysStartupService extends ChannelStartupService {
+         this.historySyncMessageCount += messagesRaw.length;
+ 
+         if (this.configService.get<Database>('DATABASE').SAVE_DATA.HISTORIC) {
+@@ -1889,6 +1903,11 @@ export class BaileysStartupService extends ChannelStartupService {
              await this.zsEventResponse(messageRaw, received);
            }
  
@@ -56,9 +56,9 @@ index 6a6e91e..8e3c699 100644
 +          }
 +
            const isMedia =
-             received?.message?.imageMessage ||
-             received?.message?.videoMessage ||
-@@ -5499,6 +5518,90 @@ export class BaileysStartupService extends ChannelStartupService {
+             content?.imageMessage ||
+             content?.videoMessage ||
+@@ -6810,6 +6829,90 @@ export class BaileysStartupService extends ChannelStartupService {
      }
    }
  

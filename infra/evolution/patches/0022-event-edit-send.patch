@@ -1,8 +1,8 @@
 diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
-index 8f043d5..c90c56e 100644
+index bc097653048d2e245075084609ea610fde730690..2fbc98223219854052a6bd133ad147101e6ae933 100644
 --- a/src/api/controllers/sendMessage.controller.ts
 +++ b/src/api/controllers/sendMessage.controller.ts
-@@ -7,6 +7,7 @@ import {
+@@ -9,6 +9,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
@@ -10,8 +10,8 @@ index 8f043d5..c90c56e 100644
    SendEventResponseDto,
    SendPinDto,
    SendPollDto,
-@@ -137,6 +138,14 @@ export class SendMessageController {
-     return await this.waMonitor.waInstances[instanceName].eventResponseMessage(data);
+@@ -149,6 +150,14 @@ export class SendMessageController {
+     return await this.waMonitor.waInstances[instanceName].pinMessage(data);
    }
  
 +  // zerosoft: cambiar o cancelar un evento que mandó la cuenta (solo Baileys).
@@ -23,14 +23,14 @@ index 8f043d5..c90c56e 100644
 +  }
 +
    public async sendStatus({ instanceName }: InstanceDto, data: SendStatusDto, file?: any) {
+     if (!file && data?.type !== 'text') await assertPublicMediaUrl(data?.content);
      return await this.waMonitor.waInstances[instanceName].statusMessage(data, file);
-   }
 diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
-index 80b99ef..f6a8e05 100644
+index 02a62f669cee47d12fcbb09db108265e8226ceec..bcd3bf16bcbc160195e30205a8c31ca774e4b59b 100644
 --- a/src/api/dto/sendMessage.dto.ts
 +++ b/src/api/dto/sendMessage.dto.ts
-@@ -116,6 +116,18 @@ export class SendEventResponseDto {
-   response: 'GOING' | 'NOT_GOING' | 'MAYBE';
+@@ -108,6 +108,18 @@ export class SendPinDto {
+   duration?: 86400 | 604800 | 2592000;
  }
  
 +// zerosoft: el evento nuevo entero (segundos Unix), o isCanceled para cancelarlo. Solo eventos que mandó la cuenta.
@@ -49,10 +49,10 @@ index 80b99ef..f6a8e05 100644
  
  export class SendMediaDto extends Metadata {
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index 8e3c699..0d4ee78 100644
+index a435d5ac8ae68cdb3a5eedbb253892bc42b0f96d..ee9a58dba3f05f3c3b1723b664765c44e044f4fb 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -46,6 +46,7 @@ import {
+@@ -52,6 +52,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
@@ -60,7 +60,7 @@ index 8e3c699..0d4ee78 100644
    SendEventResponseDto,
    SendPinDto,
    SendPollDto,
-@@ -3116,6 +3117,127 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -3725,6 +3726,127 @@ export class BaileysStartupService extends ChannelStartupService {
      return { key: { remoteJid, fromMe: true, id: messageId }, eventMessageId: id, response: name };
    }
  
@@ -189,10 +189,10 @@ index 8e3c699..0d4ee78 100644
      if (!status.type) {
        throw new BadRequestException('Type is required');
 diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
-index 98d657a..e3d7fe2 100644
+index 3330651dfdb0bd0c6c22ba509c70c20c4c0175cd..bce4b158d34f1725c32e8294df648434927f77ee 100644
 --- a/src/api/routes/sendMessage.router.ts
 +++ b/src/api/routes/sendMessage.router.ts
-@@ -7,6 +7,7 @@ import {
+@@ -9,6 +9,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
@@ -200,15 +200,15 @@ index 98d657a..e3d7fe2 100644
    SendEventResponseDto,
    SendPinDto,
    SendPollDto,
-@@ -27,6 +28,7 @@ import {
-   locationMessageSchema,
+@@ -33,6 +34,7 @@ import {
    mediaMessageSchema,
    eventMessageSchema,
+   zsEventResponseMessageSchema,
 +  eventEditMessageSchema,
-   eventResponseMessageSchema,
    pinMessageSchema,
    pollMessageSchema,
-@@ -214,6 +216,17 @@ export class MessageRouter extends RouterBroker {
+   pollVoteMessageSchema,
+@@ -231,6 +233,17 @@ export class MessageRouter extends RouterBroker {
  
          return res.status(HttpStatus.CREATED).json(response);
        })
@@ -227,10 +227,10 @@ index 98d657a..e3d7fe2 100644
          const response = await this.dataValidate<SendListDto>({
            request: req,
 diff --git a/src/validate/message.schema.ts b/src/validate/message.schema.ts
-index fe14a84..5d56733 100644
+index 99eea34278f6cdf5ebf0d64d3603b6c7c82836ec..8cf5ad2a171522403ed233f1d910e98c80de4a36 100644
 --- a/src/validate/message.schema.ts
 +++ b/src/validate/message.schema.ts
-@@ -421,6 +421,27 @@ export const eventResponseMessageSchema: JSONSchema7 = {
+@@ -471,6 +471,27 @@ export const zsEventResponseMessageSchema: JSONSchema7 = {
    required: ['number', 'eventMessageId', 'response'],
  };
  

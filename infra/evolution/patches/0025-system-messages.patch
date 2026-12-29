@@ -1,9 +1,9 @@
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index 0d4ee78..916d820 100644
+index ee9a58dba3f05f3c3b1723b664765c44e044f4fb..ed3f1f95d5f4a24631e213013d1f85e2c4c7a466 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -1155,6 +1155,8 @@ export class BaileysStartupService extends ChannelStartupService {
-         }
+@@ -1522,6 +1522,8 @@ export class BaileysStartupService extends ChannelStartupService {
+         this.sendDataWebhook(Events.CHATS_SET, chatsRaw);
  
          const messagesRaw: any[] = [];
 +        // zerosoft (patches/0025): the system messages of the history (stubs), sent with the rest but not stored.
@@ -11,7 +11,7 @@ index 0d4ee78..916d820 100644
          const zsResponses: Array<[any, proto.IWebMessageInfo]> = [];
          const zsEdits: Array<[any, proto.IWebMessageInfo]> = [];
  
-@@ -1182,6 +1184,13 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1549,6 +1551,13 @@ export class BaileysStartupService extends ChannelStartupService {
          }
  
          for (const m of messages) {
@@ -25,8 +25,8 @@ index 0d4ee78..916d820 100644
            if (!m.message || !m.key || !m.messageTimestamp) {
              continue;
            }
-@@ -1239,7 +1248,7 @@ export class BaileysStartupService extends ChannelStartupService {
-           for (const [raw, m] of zsEdits) await this.zsEventEdit(raw, m, zsEvents);
+@@ -1612,7 +1621,7 @@ export class BaileysStartupService extends ChannelStartupService {
+           await this.prismaRepository.message.createMany({ data: messagesRaw, skipDuplicates: true });
          }
  
 -        this.sendDataWebhook(Events.MESSAGES_SET, [...messagesRaw], true, undefined, {
@@ -34,7 +34,7 @@ index 0d4ee78..916d820 100644
            isLatest,
            progress,
            ...(onDemand ? { syncType: 'ON_DEMAND' } : {}),
-@@ -1376,6 +1385,33 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -1757,6 +1766,33 @@ export class BaileysStartupService extends ChannelStartupService {
              ]);
            }
  
@@ -68,7 +68,7 @@ index 0d4ee78..916d820 100644
            if ((type !== 'notify' && type !== 'append') || editedMessage || !received?.message) {
              continue;
            }
-@@ -4302,6 +4338,95 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -5341,6 +5377,95 @@ export class BaileysStartupService extends ChannelStartupService {
    // with `zsUndecryptable: true`, so whoever listens knows a message is missing and can ask for the chat's history.
    private readonly zsResendRequested = new Set<string>();
  
