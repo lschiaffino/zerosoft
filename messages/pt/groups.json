@@ -2209,6 +2209,8 @@
     "albumMore": "Mais {n}, abrir o álbum",
     "openMedia": "Abrir {name}",
     "playVideo": "Reproduzir vídeo",
+    "playVideoNote": "Reproduzir mensagem de vídeo",
+    "pauseVideoNote": "Pausar mensagem de vídeo",
     "micDenied": "O navegador não liberou o microfone.",
     "muted": "Silenciado",
     "unmuted": "Avisos ativados",

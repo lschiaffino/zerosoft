@@ -2209,6 +2209,8 @@
     "albumMore": "{n} more, open the album",
     "openMedia": "Open {name}",
     "playVideo": "Play video",
+    "playVideoNote": "Play video message",
+    "pauseVideoNote": "Pause video message",
     "micDenied": "The browser did not allow the microphone.",
     "muted": "Muted",
     "unmuted": "Notifications on",

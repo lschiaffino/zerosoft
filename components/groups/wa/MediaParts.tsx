@@ -793,6 +793,72 @@ export function VideoView({ url, seconds, thumbnail, width, height, onOpen }: { 
   );
 }
 
+/**
+ * Mensaje de video (el video redondo que se graba manteniendo apretada la cámara en WhatsApp, ptvMessage): un círculo
+ * sin burbuja, como un sticker. Un clic lo reproduce ahí mismo, con sonido, y otro lo pausa, como en WhatsApp Web; el
+ * anillo de afuera avanza con el video y abajo queda lo que falta. Al terminar vuelve al principio.
+ */
+export function VideoNoteView({ url, seconds, thumbnail }: { url: string; seconds?: number; thumbnail?: string }) {
+  const t = useTranslations('groups');
+  const ref = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [at, setAt] = useState<{ done: number; left: number } | null>(null);
+  const toggle = () => {
+    const v = ref.current;
+    if (!v) return;
+    if (v.paused) void v.play().catch(() => setPlaying(false));
+    else v.pause();
+  };
+  const len = at ? at.left : seconds ?? 0;
+  // Sin miniatura, "#t=0.001" hace que el navegador dibuje el primer cuadro en vez de un círculo negro.
+  const src = thumbnail || url.includes('#') ? url : `${url}#t=0.001`;
+  return (
+    <button
+      type="button"
+      className={`wa-video-note${playing ? ' is-playing' : ''}`}
+      onClick={toggle}
+      aria-label={playing ? t('wa.pauseVideoNote') : t('wa.playVideoNote')}
+      aria-pressed={playing}
+      data-testid="wa-video-note"
+    >
+      <video
+        ref={ref}
+        src={src}
+        poster={thumbnail}
+        playsInline
+        preload="metadata"
+        tabIndex={-1}
+        aria-hidden="true"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={(e) => {
+          e.currentTarget.currentTime = 0;
+          setPlaying(false);
+          setAt(null);
+        }}
+        onTimeUpdate={(e) => {
+          const v = e.currentTarget;
+          const total = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : seconds ?? 0;
+          if (total > 0 && v.currentTime > 0) setAt({ done: Math.min(1, v.currentTime / total), left: Math.max(0, total - v.currentTime) });
+        }}
+      />
+      <svg className="wa-video-note-ring" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="48.5" pathLength="100" strokeDasharray={`${(at?.done ?? 0) * 100} 100`} />
+      </svg>
+      {playing ? null : (
+        <span className="wa-video-play" aria-hidden="true">
+          <Play size={30} />
+        </span>
+      )}
+      {len > 0 ? (
+        <span className="wa-video-note-len" aria-hidden="true">
+          {duration(Math.ceil(len))}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 /** Ubicación compartida: abre el mapa (sin mapa incrustado). */
 export function LocationCard({ lat, lng, name, address, url, live }: { lat: number; lng: number; name: string; address?: string; url?: string; live?: boolean }) {
   const tw = useTranslations('groups.wa');

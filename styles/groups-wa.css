@@ -641,7 +641,15 @@
 .wa-image:focus-visible, .wa-video-thumb:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 2px; }
 .wa-video-thumb { position: relative; display: block; width: var(--wa-media-w, 300px); max-width: 100%; aspect-ratio: 16 / 10; padding: 0; background: #0b141a; border: 0; border-radius: 6px; overflow: hidden; cursor: pointer; }
 .wa-video-thumb video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.wa-video-thumb.is-round { width: 220px; aspect-ratio: 1; border-radius: 50%; }
+/* Mensaje de video (ptvMessage), como WhatsApp: un círculo sin burbuja; el anillo avanza mientras se reproduce. */
+.wa-video-note { position: relative; display: block; width: 220px; max-width: 62vw; aspect-ratio: 1; padding: 0; background: #0b141a; border: 0; border-radius: 50%; overflow: hidden; cursor: pointer; }
+.wa-video-note video { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.wa-video-note:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 2px; }
+.wa-video-note-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.wa-video-note-ring circle { fill: none; stroke: var(--wa-primary); stroke-width: 3; stroke-linecap: round; opacity: 0; transition: stroke-dasharray 0.25s linear; }
+.wa-video-note.is-playing .wa-video-note-ring circle { opacity: 1; }
+.wa-video-note-len { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 1px 7px; font-size: 0.6875rem; font-variant-numeric: tabular-nums; color: #fff; background: rgba(11, 20, 26, 0.55); border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) { .wa-video-note-ring circle { transition: none; } }
 .wa-video-play { position: absolute; inset: 0; margin: auto; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; color: #fff; background: rgba(11, 20, 26, 0.45); border-radius: 50%; }
 .wa-video-len { position: absolute; left: 8px; bottom: 6px; font-size: 0.6875rem; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 .wa-video { display: block; max-width: var(--wa-media-w, 300px); width: 100%; border-radius: 6px; background: #000; }
