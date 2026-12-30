@@ -80,19 +80,36 @@ export function restoreCursorOnReturn(id: string): void {
 
 /**
  * Al volver (Esc o Atrás), la lista puede moverse después de que el cursor ya bajó hasta la fila: el
- * navegador o Next reponen el scroll, o la lista se vuelve a pintar con los datos frescos. Durante un
- * segundo, si la fila marcada quedó fuera de la vista, se la vuelve a traer (sin tocar nada si se ve).
+ * navegador repone el scroll, o la lista se vuelve a pintar con los datos frescos y la página cambia de
+ * alto. Mientras dura `settle`, cada render (y unos timers) vuelve a traer la fila si quedó fuera de la
+ * vista; cualquier gesto de la persona (rueda, toque, tecla, clic) lo corta.
  */
-function settleIntoView(id: string): void {
-  for (const ms of [0, 120, 300, 600, 1000]) {
-    window.setTimeout(() => {
-      if (activeId !== id) return;
-      const row = rowFor(id, visibleRows());
-      if (!row) return;
-      const r = row.getBoundingClientRect();
-      if (r.bottom <= 0 || r.top >= window.innerHeight) row.scrollIntoView({ block: 'nearest' });
-    }, ms);
-  }
+const SETTLE_MS = 3000;
+const SETTLE_STOP_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+let settle: { id: string; until: number } | null = null;
+let settleTimers: number[] = [];
+
+function stopSettle(): void {
+  settle = null;
+  for (const t of settleTimers) window.clearTimeout(t);
+  settleTimers = [];
+  for (const ev of SETTLE_STOP_EVENTS) window.removeEventListener(ev, stopSettle, true);
+}
+
+function keepInView(): void {
+  if (!settle) return;
+  if (Date.now() > settle.until || activeId !== settle.id) return stopSettle();
+  const row = rowFor(settle.id);
+  if (!row) return;
+  const r = row.getBoundingClientRect();
+  if (r.bottom <= 0 || r.top >= window.innerHeight) row.scrollIntoView({ block: 'nearest' });
+}
+
+function startSettle(id: string): void {
+  stopSettle();
+  settle = { id, until: Date.now() + SETTLE_MS };
+  for (const ev of SETTLE_STOP_EVENTS) window.addEventListener(ev, stopSettle, { capture: true, passive: true });
+  settleTimers = [120, 300, 600, 1000, 1600, 2400].map((ms) => window.setTimeout(keepInView, ms));
 }
 
 /** Re-aplica el cursor tras un render; si el issue ya no está, pasa al vecino. */
@@ -103,10 +120,11 @@ export function syncCursor(): void {
       const id = pendingId;
       pendingId = null;
       setActiveIssue(id, { scroll: true });
-      settleIntoView(id);
+      startSettle(id);
       return;
     }
   }
+  keepInView();
   if (!activeId) return;
   const rows = visibleRows();
   const ids = rows.map((r) => r.dataset.issueKey ?? '');
@@ -151,8 +169,13 @@ export function installCursor(): () => void {
   };
 }
 
-/** Al navegar a otra página, el cursor se suelta. */
+/**
+ * Al navegar a otra página, el cursor se suelta. Salvo el que se acaba de reponer al volver de un issue:
+ * el efecto del cambio de ruta puede correr después de que la fila apareció y lo marcó.
+ */
 export function resetCursor(): void {
+  if (settle && Date.now() <= settle.until && activeId === settle.id) return;
+  stopSettle();
   activeId = null;
   lastOrder = [];
   missingSince = 0;

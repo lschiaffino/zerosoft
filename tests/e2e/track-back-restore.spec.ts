@@ -27,7 +27,33 @@ async function teamWithIssues(request: APIRequestContext, n: number) {
   return p.id;
 }
 
+/** Dónde quedó la fila: si falla, el mensaje dice si estaba marcada, dónde y cuánto se había bajado. */
+async function rowState(page: Page, title: string) {
+  return page.evaluate((t) => {
+    const row = [...document.querySelectorAll<HTMLElement>('[data-issue-row]')].find((r) => r.textContent?.includes(t));
+    const r = row?.getBoundingClientRect();
+    return {
+      inView: !!r && r.bottom > 0 && r.top < window.innerHeight,
+      active: !!row?.classList.contains('is-kb-active'),
+      top: r ? Math.round(r.top) : null,
+      scrollY: Math.round(window.scrollY),
+      innerHeight: window.innerHeight,
+    };
+  }, title);
+}
+
 async function inViewport(page: Page, title: string) {
+  let last = {};
+  await expect
+    .poll(async () => {
+      const s = await rowState(page, title);
+      last = s;
+      return s.inView && s.active;
+    }, { message: `row "${title}" marked and in view`, timeout: 8_000 })
+    .toBe(true)
+    .catch((e: Error) => {
+      throw new Error(`${e.message}\nstate: ${JSON.stringify(last)}`);
+    });
   const row = page.locator('[data-issue-row]', { hasText: title }).first();
   await expect(row).toBeInViewport();
   await expect(row).toHaveClass(/is-kb-active/);
