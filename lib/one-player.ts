@@ -23,6 +23,16 @@ export function pauseOthers(started: HTMLMediaElement): void {
   for (const m of othersToPause(started, started.ownerDocument.querySelectorAll<HTMLMediaElement>(`[${ONE_PLAYER_ATTR}]`))) m.pause();
 }
 
+/**
+ * Para un medio que arranca solo (el video del visor): pausa los otros apenas se monta, sin esperar su "play". En CI
+ * el "play" del video del visor no alcanzaba para pausar la nota de voz; al montarlo, ya no suena nada más.
+ */
+export function startsOnItsOwnRef(el: HTMLMediaElement | null): (() => void) | undefined {
+  if (!el) return undefined;
+  pauseOthers(el);
+  return watchOnePlayer(el);
+}
+
 /** Escucha el arranque de `el` (nativo) y pausa los otros; devuelve con qué dejar de escuchar. */
 export function watchOnePlayer(el: HTMLMediaElement): () => void {
   const onStart = () => pauseOthers(el);
@@ -38,6 +48,12 @@ export function watchOnePlayer(el: HTMLMediaElement): () => void {
 export function onePlayerRef(el: HTMLMediaElement | null): (() => void) | undefined {
   return el ? watchOnePlayer(el) : undefined;
 }
+
+/** El video del visor (arranca solo): la marca y la ref que pausa lo otro al montarlo. */
+export const autoPlayerProps = {
+  [ONE_PLAYER_ATTR]: '',
+  ref: startsOnItsOwnRef,
+} as const;
 
 /** Para un <audio>/<video> de un chat sin ref propia: la marca y la ref que pausa los otros. Con ref propia, `watchOnePlayer` en un efecto. */
 export const onePlayerProps = {
