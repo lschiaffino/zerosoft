@@ -35,10 +35,23 @@ export function useSearchKindFocus(): { focused: boolean; bind: FocusBind } {
       // Después del click que sigue a soltar el botón.
       window.setTimeout(() => setFocused(false), 0);
     };
+    // Tab desde el buscador va al primer filtro: entre el campo y la fila hay otros botones (filtros, destacados) y,
+    // pasando por ellos, la fila se escondería antes de llegar.
+    const tab = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Tab' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+      const from = document.activeElement as HTMLElement | null;
+      if (!(from instanceof HTMLInputElement) || !from.closest('[data-kinds-scope]')) return;
+      const first = document.querySelector<HTMLElement>('.wa-kind-chips button');
+      if (!first) return;
+      e.preventDefault();
+      first.focus();
+    };
     document.addEventListener('pointerdown', down, true);
     document.addEventListener('pointerup', up, true);
     document.addEventListener('pointercancel', up, true);
+    document.addEventListener('keydown', tab);
     return () => {
+      document.removeEventListener('keydown', tab);
       document.removeEventListener('pointerdown', down, true);
       document.removeEventListener('pointerup', up, true);
       document.removeEventListener('pointercancel', up, true);

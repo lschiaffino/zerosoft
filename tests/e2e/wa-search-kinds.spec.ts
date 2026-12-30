@@ -73,6 +73,7 @@ test('Lines: los filtros aparecen al buscar, muestran cada tipo y abren el chat 
   // Pasar con Tab del campo a un filtro no los esconde.
   await linesSearch(page).press('Tab');
   await expect(chips).toBeVisible();
+  await expect(page.getByTestId('search-kind-photos')).toBeFocused();
   // Un clic afuera con el campo vacío los esconde.
   await page.locator('body').click({ position: { x: 1200, y: 800 } });
   await expect(chips).toHaveCount(0);
@@ -184,6 +185,9 @@ test.describe('Inbox', () => {
       await expect(page.getByTestId('search-kinds')).toHaveCount(0);
       await field.fill(tag);
       await expect(page.getByTestId('search-kinds')).toBeVisible();
+      // Tab desde el campo llega al primer filtro sin esconder la fila.
+      await field.press('Tab');
+      await expect(page.getByTestId('search-kind-photos')).toBeFocused();
       await page.getByTestId('search-kind-docs').click();
       const results = page.getByTestId('search-kind-results');
       await expect(results.getByTestId('search-kind-item')).toHaveCount(1, { timeout: OPEN_MS });
