@@ -14,14 +14,22 @@ updates:
     labels: [dependencies]
     # Excluded packages leave the group and come as their own PR, so one hard update doesn't
     # keep the rest of the group red. Minor: 0.x jumps that break (SAML's XML types; the
-    # SQLite/Postgres drivers, "database is locked" in e2e). Major: framework migrations.
+    # SQLite/Postgres drivers, "database is locked" in e2e). Major: framework migrations, and
+    # majors that need code changes: @xyflow/react 13 (changesets instead of arrays), marked 18
+    # (parser API), mermaid 13 (Board paste e2e), ua-parser-js 2 (named export, and AGPL-3.0
+    # instead of MIT: a license call for the owner, not a bump).
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
         exclude-patterns: ['@xmldom/xmldom', '@libsql/client', '@electric-sql/pglite*']
       npm-major:
         update-types: [major]
-        exclude-patterns: ['next', 'eslint', 'eslint-config-next', 'typescript']
+        exclude-patterns: ['next', 'eslint', 'eslint-config-next', 'typescript', '@xyflow/react', 'marked', 'mermaid', 'ua-parser-js']
+    # The types follow the oldest Node we support (engines: >=22), not the newest release:
+    # @types/node 26 describes APIs that Node 22 and 24 (CI, Vercel) don't have.
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
@@ -48,4 +56,7 @@ updates:
       cargo-major:
         update-types: [major]
         # screencapturekit 12 pulls apple-metal, which needs a newer macOS SDK than the runners have.
-        exclude-patterns: ['screencapturekit']
+        # The others don't compile without code changes (rand 0.10: thread_rng/RngCore; cpal 0.18:
+        # sample rate and stream config; objc2 0.6: private as_ptr; enigo 0.6 with it) and touch
+        # recording, typing and native tabs, so each comes as its own PR to port and test on a Mac.
+        exclude-patterns: ['screencapturekit', 'rand', 'cpal', 'objc2', 'objc2-*', 'enigo']
