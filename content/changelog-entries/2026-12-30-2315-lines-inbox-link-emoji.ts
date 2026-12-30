@@ -1,7 +1,7 @@
 import type { ChangelogEntry } from '../changelog';
 
 export default {
-  id: '2026-12-30-2350-lines-inbox-link-emoji',
+  id: '2026-12-30-2315-lines-inbox-link-emoji',
   date: '2026-12-30',
   title: {
     en: 'Lines and Inbox: an emoji right after a link stays out of it',
