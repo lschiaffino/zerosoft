@@ -226,6 +226,7 @@ export default async function TicketsPage(props: {
       tickets: s.tickets.map((r) => ({
         id: r.id,
         name: r.name,
+        position: Number(r.position ?? 0),
         priority: r.priority,
         who: who(r),
         owner: ownerName.get(r.owner_id ?? user.id) ?? '',

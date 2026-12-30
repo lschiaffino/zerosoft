@@ -16,10 +16,17 @@ async function ok<T>(res: Promise<import('@playwright/test').APIResponse>): Prom
   return (await r.json()) as T;
 }
 
+/**
+ * Lo que se ve: al cargar, React deja un rato (hasta ~300 ms) la copia del streaming en un <div hidden id="S:n">
+ * antes de pasarla a su lugar, y un locator estricto encontraba dos pestañas (CI 2026-12-30, #2036 y #2028).
+ */
+const seen = (page: Page, id: string) => page.getByTestId(id).filter({ visible: true });
+
 /** Dónde queda la cabeza del timeline respecto de la banda y de la ventana. */
 const headBox = (page: Page) =>
   page.evaluate(() => {
-    const head = document.querySelector('[data-testid="timeline-head"]')!.getBoundingClientRect();
+    const heads = [...document.querySelectorAll('[data-testid="timeline-head"]')];
+    const head = (heads.find((el) => el.getClientRects().length) ?? heads[0])!.getBoundingClientRect();
     const band = document.querySelector('.app-band')?.getBoundingClientRect();
     return { top: head.top, bottom: head.bottom, bandBottom: band?.bottom ?? 0, vh: window.innerHeight };
   });
@@ -47,7 +54,7 @@ test('las pestañas y la barra del timeline quedan a la vista al bajar', async (
     await setTheme(ctx, baseURL!, theme);
     const page = await ctx.newPage();
     await page.goto(url);
-    await expect(page.getByTestId('timeline-tab-task')).toBeVisible({ timeout: 60_000 });
+    await expect(seen(page, 'timeline-tab-task')).toBeVisible({ timeout: 60_000 });
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/1280-${theme}-top.png` });
 
     // Hasta el fondo de la página: la cabeza queda pegada bajo la banda, entera a la vista.
@@ -59,11 +66,11 @@ test('las pestañas y la barra del timeline quedan a la vista al bajar', async (
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/1280-${theme}-scrolled.png` });
 
     // Se usa desde ahí: la pestaña de tareas filtra sin volver arriba, y el menú de crear abre por encima de las tarjetas.
-    await page.getByTestId('timeline-tab-task').click();
-    await expect(page.getByTestId('timeline-tab-task')).toHaveAttribute('aria-selected', 'true');
+    await seen(page, 'timeline-tab-task').click();
+    await expect(seen(page, 'timeline-tab-task')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('crm-timeline-item').filter({ hasText: `Follow up ${tag}` })).toBeVisible();
     await expect(page.getByTestId('crm-timeline-item').filter({ hasText: `Note 0 ${tag}` })).toHaveCount(0);
-    await page.getByTestId('timeline-tab-all').click();
+    await seen(page, 'timeline-tab-all').click();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.getByTestId('timeline-create').click();
     const note = page.getByTestId('timeline-create-note');
@@ -85,7 +92,8 @@ test('las pestañas y la barra del timeline quedan a la vista al bajar', async (
     await expect
       .poll(() =>
         composer.evaluate((form) => {
-          const head = document.querySelector('[data-testid="timeline-head"]')!.getBoundingClientRect();
+          const heads = [...document.querySelectorAll('[data-testid="timeline-head"]')];
+          const head = (heads.find((el) => el.getClientRects().length) ?? heads[0])!.getBoundingClientRect();
           return form.getBoundingClientRect().top - head.bottom;
         }),
       )
@@ -103,12 +111,12 @@ test('las pestañas y la barra del timeline quedan a la vista al bajar', async (
     await ok(ctx.request.put('/api/profile/look', { data: { look } }));
     await page.goto(url);
     await expect(page.locator('html')).toHaveAttribute('data-look', look);
-    await expect(page.getByTestId('timeline-tab-task')).toBeVisible({ timeout: 60_000 });
+    await expect(seen(page, 'timeline-tab-task')).toBeVisible({ timeout: 60_000 });
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(600);
     const box = await headBox(page);
     expect(Math.abs(box.top - box.bandBottom), look).toBeLessThanOrEqual(1);
-    const bg = await page.getByTestId('timeline-head').evaluate((el) => getComputedStyle(el).backgroundColor);
+    const bg = await seen(page, 'timeline-head').evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(bg, look).not.toBe('rgba(0, 0, 0, 0)');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/1280-dark-${look}.png` });
   }
@@ -121,10 +129,10 @@ test('las pestañas y la barra del timeline quedan a la vista al bajar', async (
     await setTheme(phone, baseURL!, theme);
     const p = await phone.newPage();
     await p.goto(url);
-    await expect(p.getByTestId('timeline-head')).toBeAttached({ timeout: 60_000 });
-    expect(await p.getByTestId('timeline-head').evaluate((el) => getComputedStyle(el).position)).toBe('static');
+    await expect(seen(p, 'timeline-head')).toBeVisible({ timeout: 60_000 });
+    expect(await seen(p, 'timeline-head').evaluate((el) => getComputedStyle(el).position)).toBe('static');
     expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    await p.getByTestId('timeline-head').scrollIntoViewIfNeeded();
+    await seen(p, 'timeline-head').scrollIntoViewIfNeeded();
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/390-${theme}.png` });
     await phone.close();
   }

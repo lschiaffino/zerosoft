@@ -344,6 +344,8 @@ a.track-request-customer:hover { text-decoration: underline; text-underline-offs
 .track-triage-split .track-triage-list > .track-triage-item {
   display: flex;
   flex-direction: column;
+  /* Sin wrap: con el de .track-triage-item, cada línea medía lo que el título más largo y la hora quedaba afuera. */
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: 2px;
   padding: 8px 10px 8px 12px;

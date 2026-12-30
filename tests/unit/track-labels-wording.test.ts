@@ -30,6 +30,13 @@ describe('Track: etiquetas, no labels, en es y pt', () => {
         const english = strings(json).filter(([, v]) => /\bcycles?\b(?! time)/i.test(v.replace(/\{[^}]*\}/g, '')));
         expect(english).toEqual([]);
       });
+      // Y "equipo": el sidebar dice "Tus equipos" y los filtros, releases y ajustes decían "team". Quedan Microsoft
+      // Teams (el producto) y la sintaxis de búsqueda de Shortcut (team:mobile).
+      it(`${locale}/${file}.json: equipo, no team`, () => {
+        const json = JSON.parse(readFileSync(path.join(process.cwd(), 'messages', locale, `${file}.json`), 'utf8'));
+        const english = strings(json).filter(([, v]) => /\bteam(?!:mobile)s?\b|\bsub-teams?\b/i.test(v.replace(/\{[^}]*\}/g, '').replace(/Microsoft Teams|\bTeams\b/g, '')));
+        expect(english).toEqual([]);
+      });
     }
     it(`${locale}/common.json: los grupos de Track en el sidebar`, () => {
       const json = JSON.parse(readFileSync(path.join(process.cwd(), 'messages', locale, 'common.json'), 'utf8'));
