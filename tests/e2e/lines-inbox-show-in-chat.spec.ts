@@ -117,7 +117,9 @@ for (const app of ['lines', 'inbox'] as const) {
 
       const shared = await openLinks(page, app, id, tag);
       const target = page.locator('.gr-msg').filter({ hasText: `La receta ${tag}` });
-      // Al abrir, el chat está al final: el mensaje del link no se ve.
+      // El chat sembrado está sin leer y abre en el separador de no leídos (arriba de todo): se baja al último mensaje
+      // para que el del link quede fuera de la vista.
+      await page.locator('.gr-msg').filter({ hasText: 'Mensaje 40 del grupo' }).scrollIntoViewIfNeeded();
       await expect(target).not.toBeInViewport();
       const go = shared.getByRole('button', { name: new RegExp(`Show example\\.test/receta-${tag} in the chat`) });
       await expect(go).toHaveAttribute('title', 'Show in chat');
