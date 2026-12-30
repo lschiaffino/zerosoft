@@ -1,9 +1,15 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { ownWorkspace } from './helpers/own-workspace';
 
 /**
- * ⌘K en Track, sin tipear, muestra arriba los issues vistos hace poco en este navegador, el último primero (como el
+ * ⌘K en Track, sin tipear, muestra arriba los issues vistos hace poco (en cualquier dispositivo), el último primero (como el
  * menú de comandos de Linear). Enter abre el primero; al tipear dejan de mostrarse. 1280 claro y 390 oscuro.
+ * La lista vive en el servidor, por persona: workspace propio (otros specs abren issues con el usuario demo), en serie,
+ * y se vacía con DELETE al empezar.
  */
+
+ownWorkspace('track-cmdk-recent');
+test.describe.configure({ mode: 'serial' });
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
@@ -29,7 +35,10 @@ for (const vp of [
   { name: '1280-light', width: 1280, height: 800, scheme: 'light' as const },
   { name: '390-dark', width: 390, height: 844, scheme: 'dark' as const },
 ]) {
-  test(`⌘K en Track: los vistos hace poco van arriba (${vp.name})`, async ({ page, request }) => {
+  test(`⌘K en Track: los vistos hace poco van arriba (${vp.name})`, async ({ page }) => {
+    const request = page.request;
+    const cleared = await request.delete('/api/track/issues/recent');
+    expect(cleared.ok(), await cleared.text()).toBe(true);
     const tag = uid();
     const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Recientes ${tag}` } }));
     const mk = (title: string) => ok<Issue>(request.post(`/api/track/projects/${team.id}/issues`, { data: { title: `${title} ${tag}` } }));
@@ -39,9 +48,6 @@ for (const vp of [
     await page.emulateMedia({ colorScheme: vp.scheme });
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.goto(`/en/app/track/team/${team.id}`, { waitUntil: 'networkidle' });
-    await page.evaluate(() => {
-      for (const k of Object.keys(window.localStorage)) if (k.startsWith('zs.track.recent.')) window.localStorage.removeItem(k);
-    });
 
     // Sin vistos: la paleta de siempre, sin el grupo.
     await page.keyboard.press('ControlOrMeta+k');
