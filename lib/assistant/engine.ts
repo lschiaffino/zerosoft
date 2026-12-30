@@ -161,6 +161,7 @@ export const FEATURE_REQUEST_GUIDANCE = [
 export const PRODUCT_KNOWLEDGE_GUIDANCE = [
   "PRODUCT KNOWLEDGE: for questions about zerosoft itself (what it can do, where a setting or feature is, how to set something up, integrations, importing or migrating from another tool like Periskope, HubSpot or Notion) and for any product or tool name you do not recognise (it may be misspelled: 'persikope' is Periskope), call find_features first.",
   'Never say you do not know a feature, integration or tool before calling find_features. Answer with what it does, where it is (App › Settings › Section) and a Markdown link to its href. Chats and WhatsApp live in two apps, Lines (shared team lines) and Inbox (personal): say which one has it, or both.',
+  "Inbox's own accounts (its WhatsApp numbers, Gmail, Outlook) are not the workspace connections or webhooks: for anything about Inbox being connected or syncing, including archive sync with the phone, call inbox_accounts and answer from it (say which number by its last 4 digits, whether it works, and the fix when it does not). Before recording a feature request, check find_features and, for Inbox, inbox_accounts: never record a request for something that already exists, and if the person says the app should already do it, look again instead of insisting.",
 ].join(' ');
 
 /**
@@ -276,6 +277,14 @@ function attachmentsLine(atts: AttachmentPart[]): string {
     `Files the person attached in this chat: ${list}. "This image" or "this file" means the latest one.`,
     'To use one in an action, use propose_attach_file (to a Track issue or a Docs page) or propose_send_attachment (to a Lines chat). With catalog operations, reference it as { "$attachment": "<id>" } for a media object ({ url, mimetype, filename }), "attachment:<id>" for a URL, or files: [{ "field": "file", "attachment": "<id>" }] for a multipart upload.',
   ].join(' ');
+}
+
+/**
+ * El modelo pidió una herramienta en un paso con `toolChoice: 'none'` (el cierre al llegar al tope). Desde ai 7.1 el SDK
+ * lo corta con este error; no es una falla del proveedor: el modelo no cerró y el cierre lo arma el servidor.
+ */
+function isToolChoiceViolation(err: unknown): boolean {
+  return Boolean(err && typeof err === 'object' && (err as { name?: unknown }).name === 'AI_ToolChoiceViolationError');
 }
 
 function errorCode(err: unknown): string {
@@ -492,7 +501,7 @@ export async function* runAssistantTurn(opts: TurnOptions): AsyncGenerator<Assis
         const u = raw.totalUsage as { inputTokens?: number; outputTokens?: number } | undefined;
         usage = { inputTokens: usage.inputTokens + (u?.inputTokens ?? 0), outputTokens: usage.outputTokens + (u?.outputTokens ?? 0) };
       } else if (raw.type === 'error') {
-        failed = errorCode(raw.error);
+        if (!isToolChoiceViolation(raw.error)) failed = errorCode(raw.error);
       }
     }
   }
@@ -525,7 +534,7 @@ export async function* runAssistantTurn(opts: TurnOptions): AsyncGenerator<Assis
   try {
     yield* pump(result.stream as AsyncIterable<{ type: string } & Record<string, unknown>>);
   } catch (err) {
-    failed = errorCode(err);
+    if (!isToolChoiceViolation(err)) failed = errorCode(err);
   }
   const aborted = Boolean(opts.abortSignal?.aborted);
   // Terminó callado (sin texto después de la última herramienta): un paso más, sin herramientas, para cerrar.
@@ -552,7 +561,7 @@ export async function* runAssistantTurn(opts: TurnOptions): AsyncGenerator<Assis
       });
       yield* pump(wrap.stream as AsyncIterable<{ type: string } & Record<string, unknown>>);
     } catch (err) {
-      failed = errorCode(err);
+      if (!isToolChoiceViolation(err)) failed = errorCode(err);
     }
   }
   // Ni así (respuesta vacía, o falló el proveedor): el cierre lo arma el servidor. Nunca un turno sin texto.

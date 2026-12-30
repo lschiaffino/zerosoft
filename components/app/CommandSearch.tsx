@@ -28,7 +28,7 @@ import { RIVALS } from '@/components/site/catalog';
 import { IMPORT_SOURCES, importHubHref } from '@/lib/import-registry';
 import { focusReturnTarget, useLayer } from '@/lib/ui/layers';
 import { getCurrentTrackTeam, subscribeCurrentTrackTeam } from '@/lib/track-current-team';
-import { readRecent, recentCmdkItems } from '@/components/track/recentIssues';
+import { RECENT_URL, recentCmdkItems, syncRecent } from '@/components/track/recentIssues';
 
 interface ResultItem {
   group: string;
@@ -705,15 +705,16 @@ export default function CommandSearch({
   );
 
   // En Track, sin tipear, primero los issues vistos hace poco (como el menú de comandos de Linear). Se piden al
-  // abrir la paleta, no al cargar la página: así está el issue que se acaba de dejar.
+  // abrir la paleta, no al cargar la página: así está el issue que se acaba de dejar. Viven en el servidor: también
+  // los abiertos en otros dispositivos.
   useEffect(() => {
-    const ids = open && inTrack && userId ? readRecent(userId) : [];
-    if (!ids.length) {
+    if (!(open && inTrack && userId)) {
       setRecentItems([]);
       return;
     }
     let alive = true;
-    fetch(`/api/track/issues/recent?ids=${encodeURIComponent(ids.join(','))}`)
+    syncRecent(userId)
+      .then(() => fetch(RECENT_URL))
       .then((r) => (r.ok ? r.json() : { rows: [] }))
       .then((data: { rows?: Array<{ id: string; identifier: string; title: string }> }) => {
         if (alive) setRecentItems(recentCmdkItems(data.rows ?? []));

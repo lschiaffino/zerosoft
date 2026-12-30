@@ -12,6 +12,8 @@
     "search": "Buscar por título, pedido ou #PR",
     "repoFilter": "Filtrar por repositório",
     "allRepos": "Todos os repositórios",
+    "markSeen": "{n, plural, one {Marcar # tarefa nova como vista} other {Marcar # tarefas novas como vistas}}",
+    "newSince": "Nova desde a última vez que você olhou",
     "noMatch": "Nenhuma tarefa corresponde.",
     "loadError": "Não conseguimos atualizar a lista. Ela tenta de novo em alguns segundos.",
     "view": {

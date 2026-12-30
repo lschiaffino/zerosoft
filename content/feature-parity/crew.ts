@@ -24,7 +24,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-29',
+  lastReviewed: '2026-12-30',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -68,9 +68,9 @@ const parity: ProductParity = {
     row('live-status', 'tasks', ['Task list with live status', 'Lista de tareas con estado en vivo', 'Lista de tarefas com status ao vivo'], 'have', {
       weight: 2,
       detail: [
-        'Repos with their workspaces, each marked working, waiting for you or done from what its terminals print; bold when something happened while you looked elsewhere',
-        'Repos con sus workspaces, cada uno marcado trabajando, te espera o terminó según lo que imprimen sus terminales; en negrita si pasó algo mientras mirabas otro',
-        'Repos com seus workspaces, cada um marcado trabalhando, esperando você ou terminou pelo que os terminais imprimem; em negrito se algo aconteceu enquanto você olhava outro',
+        'Repos with their workspaces, each marked working, waiting for you or done from what its terminals print; bold when something happened while you looked elsewhere. In the task list, tasks that finished since you last opened them are marked new until you open them or mark them as seen',
+        'Repos con sus workspaces, cada uno marcado trabajando, te espera o terminó según lo que imprimen sus terminales; en negrita si pasó algo mientras mirabas otro. En la lista de tareas, las que terminaron desde la última vez que las abriste se marcan como nuevas hasta que las abrís o las marcás como vistas',
+        'Repos com seus workspaces, cada um marcado trabalhando, esperando você ou terminou pelo que os terminais imprimem; em negrito se algo aconteceu enquanto você olhava outro. Na lista de tarefas, as que terminaram desde a última vez que você as abriu ficam marcadas como novas até você abrir ou marcar como vistas',
       ],
     }),
     row('archive', 'tasks', ['Archive finished tasks and workspaces', 'Archivar tareas y workspaces terminados', 'Arquivar tarefas e workspaces terminados'], 'have', {
@@ -195,9 +195,9 @@ const parity: ProductParity = {
     }),
     row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', {
       detail: [
-        'Ctrl/Cmd+J jumps to a workspace, Cmd+K finds workspaces and tasks, Alt+Shift shortcuts for tabs, panes and workspaces. Task search looks at the title, request and follow-ups (any word order, accents ignored, #123 for a PR or issue), and the task list filters by repository',
-        'Ctrl/Cmd+J salta a un workspace, Cmd+K encuentra workspaces y tareas, atajos con Alt+Shift para pestañas, paneles y workspaces. La búsqueda de tareas mira el título, el pedido y los seguimientos (en cualquier orden, sin importar acentos, #123 para un PR o issue), y la lista filtra por repositorio',
-        'Ctrl/Cmd+J vai para um workspace, Cmd+K encontra workspaces e tarefas, atalhos com Alt+Shift para abas, painéis e workspaces. A busca de tarefas olha o título, o pedido e os acompanhamentos (em qualquer ordem, sem ligar para acentos, #123 para um PR ou issue), e a lista filtra por repositório',
+        'Ctrl/Cmd+J jumps to a workspace, Cmd+K finds workspaces and tasks, Alt+Shift shortcuts for tabs, panes and workspaces. Task search looks at the title, request and follow-ups (any word order, accents ignored, #123 for a PR or issue), and the task list filters by repository. From a task, J and K go to the next and previous one in the list',
+        'Ctrl/Cmd+J salta a un workspace, Cmd+K encuentra workspaces y tareas, atajos con Alt+Shift para pestañas, paneles y workspaces. La búsqueda de tareas mira el título, el pedido y los seguimientos (en cualquier orden, sin importar acentos, #123 para un PR o issue), y la lista filtra por repositorio. Desde una tarea, J y K van a la siguiente y a la anterior de la lista',
+        'Ctrl/Cmd+J vai para um workspace, Cmd+K encontra workspaces e tarefas, atalhos com Alt+Shift para abas, painéis e workspaces. A busca de tarefas olha o título, o pedido e os acompanhamentos (em qualquer ordem, sem ligar para acentos, #123 para um PR ou issue), e a lista filtra por repositório. De uma tarefa, J e K vão para a próxima e a anterior da lista',
       ],
     }),
     row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'have', {

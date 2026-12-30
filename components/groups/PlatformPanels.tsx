@@ -1,6 +1,7 @@
 'use client';
 
 import CueSoundToggle from './wa/CueSoundToggle';
+import PushPreviewsToggle from './wa/PushPreviewsToggle';
 import LocalText from '@/components/ui/LocalText';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -935,6 +936,7 @@ export function AppsPanel() {
             </div>
           </>
         )}
+        <PushPreviewsToggle variant="lines" label={t('apps.previewsLabel')} help={t('apps.previewsHelp')} hidden={t('apps.previewsHidden')} />
       </section>
       <section className="gr-detail-section" aria-labelledby="gr-apps-sound">
         <h2 className="gr-detail-title" id="gr-apps-sound">
