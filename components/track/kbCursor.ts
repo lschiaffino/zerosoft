@@ -78,6 +78,23 @@ export function restoreCursorOnReturn(id: string): void {
   pendingUntil = Date.now() + 8000;
 }
 
+/**
+ * Al volver (Esc o Atrás), la lista puede moverse después de que el cursor ya bajó hasta la fila: el
+ * navegador o Next reponen el scroll, o la lista se vuelve a pintar con los datos frescos. Durante un
+ * segundo, si la fila marcada quedó fuera de la vista, se la vuelve a traer (sin tocar nada si se ve).
+ */
+function settleIntoView(id: string): void {
+  for (const ms of [0, 120, 300, 600, 1000]) {
+    window.setTimeout(() => {
+      if (activeId !== id) return;
+      const row = rowFor(id, visibleRows());
+      if (!row) return;
+      const r = row.getBoundingClientRect();
+      if (r.bottom <= 0 || r.top >= window.innerHeight) row.scrollIntoView({ block: 'nearest' });
+    }, ms);
+  }
+}
+
 /** Re-aplica el cursor tras un render; si el issue ya no está, pasa al vecino. */
 export function syncCursor(): void {
   if (pendingId) {
@@ -86,6 +103,7 @@ export function syncCursor(): void {
       const id = pendingId;
       pendingId = null;
       setActiveIssue(id, { scroll: true });
+      settleIntoView(id);
       return;
     }
   }
