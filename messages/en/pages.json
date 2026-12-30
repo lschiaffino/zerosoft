@@ -4619,7 +4619,7 @@
     "inboxWebhooksCreateTitle": "Create a personal Inbox webhook",
     "inboxWebhooksCreateDesc": "Calls your URL the moment a message from someone else arrives in your own Inbox (WhatsApp, Gmail or Outlook), so your agent can answer right away instead of polling. Signed like the workspace webhooks (Zerosoft-Signature header, verify with the secret, shown only once here) and retried with backoff. It only carries your own inbox: never another member's, never chats locked with a PIN, never your own messages or old history. Only you see and manage it, with a key you created with an Inbox scope; workspace admins do not see it in Settings. Also available through the zerosoft MCP when it is connected with that key, not through OAuth connections. Up to 5 per person.",
     "inboxWebhooksListTitle": "List your Inbox webhooks",
-    "inboxWebhooksListDesc": "Your personal Inbox webhooks, with the last delivery of each. PATCH /api/v1/inbox/webhooks/:id with { \"active\": false } pauses one, and POST /api/v1/inbox/webhooks/:id/test sends a signed ping.",
+    "inboxWebhooksListDesc": "Your personal Inbox webhooks, with the last delivery of each. PATCH /api/v1/inbox/webhooks/:id with \"active\": false in the body pauses one, and POST /api/v1/inbox/webhooks/:id/test sends a signed ping.",
     "inboxWebhooksDeleteTitle": "Delete an Inbox webhook",
     "inboxWebhooksDeleteDesc": "Deletes one of your Inbox webhooks; nothing else is sent to its URL.",
     "paramInboxWebhookUrl": "Public https URL that receives the events.",
