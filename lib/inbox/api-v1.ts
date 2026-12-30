@@ -8,6 +8,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { apiError } from '@/lib/api-auth';
 import { delegatedIdentity } from '@/lib/mcp/identity';
+import { isChatLocked } from '@/lib/chat-lock';
 import { loadInternalSet } from '@/lib/internal-contacts';
 import { createScheduled, getThread, listMessages, listThreadsPage, saveDraft, type ThreadAction } from './core';
 import { SAME_CHAT_ACTIONS, withInboxSameChatIds } from './same-chat';
@@ -99,10 +100,19 @@ export async function listInboxThreadsV1(req: Request, a: InboxApiOwner): Promis
   return NextResponse.json({ data: page.threads.map(publicThread), next: page.next });
 }
 
+/**
+ * Un chat bloqueado ("Chats bloqueados", lib/chat-lock.ts) se abre solo con el PIN en el navegador: por la API no se lee,
+ * no se toca y no se le responde, aunque se sepa su id. Responde como si no existiera (404), para no confirmar que está.
+ */
+async function assertNotLocked(a: InboxApiOwner, id: string): Promise<void> {
+  if (await isChatLocked('inbox', a.owner, id)) throw new InboxError('not_found', 404);
+}
+
 /** GET /api/v1/inbox/threads/:id?before=&limit= : el chat con sus mensajes más nuevos (o los anteriores a `before`). */
 export async function getInboxThreadV1(req: Request, a: InboxApiOwner, id: string): Promise<NextResponse> {
   const p = new URL(req.url).searchParams;
   try {
+    await assertNotLocked(a, id);
     const thread = await getThread(a.owner, id, loadInternalSet(a.ws, { inboxOwner: a.owner }));
     const page = await listMessages(a.owner, id, { before: p.get('before') || undefined, limit: Math.min(100, Math.max(1, Number(p.get('limit')) || 50)) });
     return NextResponse.json({ data: { ...publicThread(thread), draft: thread.draft, messages: page.messages.map(publicMessage), more: page.more, cursor: page.cursor } });
@@ -126,6 +136,7 @@ export async function inboxThreadActionV1(req: Request, a: InboxApiOwner, id: st
   const action = parsed.data as ThreadAction;
   if (action.action === 'snooze' && Date.parse(action.until) <= Date.now()) return apiError(400, 'invalid_input', '"until" must be in the future.');
   try {
+    await assertNotLocked(a, id);
     await getThread(a.owner, id);
     // Como en la pantalla: el mismo chat en otras cuentas recibe leer, Hecho, archivar y posponer.
     const ids = (SAME_CHAT_ACTIONS as readonly string[]).includes(action.action) ? await withInboxSameChatIds(a.owner, [id]) : [id];
@@ -168,6 +179,7 @@ export async function inboxThreadSendV1(req: Request, a: InboxApiOwner, id: stri
   if (!parsed.success) return apiError(400, 'invalid_input', 'Send { "body": "<text>" }, plus "sendAt": "<ISO date>" to schedule it or "draft": true to leave it as the draft.');
   const b = parsed.data;
   try {
+    await assertNotLocked(a, id);
     if (b.draft) {
       await saveDraft(a.owner, id, b.body);
       const thread = await getThread(a.owner, id, loadInternalSet(a.ws, { inboxOwner: a.owner }));
