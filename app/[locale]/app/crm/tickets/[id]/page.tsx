@@ -15,6 +15,7 @@ import { listTimeline, parseCustom } from '@/lib/crm';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { ownerOptions } from '@/lib/crm-owners';
 import { listRecordFiles, toView, withActivityFiles } from '@/lib/crm-files';
+import { withRecordAppEvents } from '@/lib/crm-app-events';
 import FilesPanel from '@/components/crm/FilesPanel';
 import LocalDate from '@/components/ui/LocalDate';
 import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
@@ -192,7 +193,8 @@ export default async function TicketPage(props: {
     scope ?? undefined,
     user.actingUser?.id ?? user.id,
   );
-  const items = mergeTimelineWithThreads(await withActivityFiles(timeline), emailThreads);
+  // Con los eventos que las apps escribieron en el ticket por la API (lib/crm-app-events.ts).
+  const items = await withRecordAppEvents(user.id, 'ticket', ticket.id, mergeTimelineWithThreads(await withActivityFiles(timeline), emailThreads));
   const open = timeline
     .filter((a) => a.type === 'task' && !a.done)
     .sort((a, b) => (a.due_at ?? '9999').localeCompare(b.due_at ?? '9999'))[0];

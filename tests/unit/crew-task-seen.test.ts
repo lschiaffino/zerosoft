@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isNewTask, markSeen, MAX_SEEN, parseSeen, type SeenState } from '@/lib/crew/task-seen';
+import { isNewTask, markSeen, markUnread, MAX_SEEN, parseSeen, unreadKey, type SeenState } from '@/lib/crew/task-seen';
 
 const since = '2026-12-30T00:00:00.000Z';
 const base: SeenState = { since, seen: {} };
@@ -83,5 +83,56 @@ describe('crew task seen: markSeen', () => {
     expect(out.since).toBe(since);
     expect(Object.keys(out.seen).sort()).toEqual(['a', 'b']);
     expect(base.seen).toEqual({});
+  });
+});
+
+describe('crew task seen: markUnread', () => {
+  const old = task({ id: 'old', finishedAt: '2026-12-29T10:00:00.000Z' });
+
+  it('a task I opened, or one that finished before the baseline, is new again until I open it', () => {
+    const opened = markSeen(base, [task(), old]);
+    const back = markUnread(opened, [task(), old]);
+    expect(isNewTask(task(), back)).toBe(true);
+    expect(isNewTask(old, back)).toBe(true);
+    const reopened = markSeen(back, [old]);
+    expect(isNewTask(old, reopened)).toBe(false);
+    expect(isNewTask(task(), reopened)).toBe(true);
+    expect(reopened.unread).toEqual(['t1']);
+    expect(markSeen(reopened, [task()]).unread).toBeUndefined();
+  });
+
+  it('skips running tasks and tasks that are not mine, and returns the same state when nothing changes', () => {
+    expect(markUnread(base, [task({ status: 'running' }), task({ mine: false }), task({ finishedAt: null })])).toBe(base);
+    const back = markUnread(base, [task()]);
+    expect(markUnread(back, [task()])).toBe(back);
+    expect(isNewTask(task({ mine: false }), markUnread(base, [task({ mine: false })]))).toBe(false);
+  });
+
+  it('round-trips through storage, and old or broken unread lists parse', () => {
+    const back = markUnread(markSeen(base, [task()]), [task()]);
+    expect(parseSeen(JSON.stringify(back))).toEqual(back);
+    expect(parseSeen(JSON.stringify({ since, seen: {}, unread: 'x' }))).toEqual({ since, seen: {} });
+    expect(parseSeen(JSON.stringify({ since, seen: {}, unread: ['a', 'a', 3, '', 'x'.repeat(81), 'b'] }))).toEqual({ since, seen: {}, unread: ['a', 'b'] });
+  });
+
+  it('caps the unread list, keeping the latest marks', () => {
+    const many = Array.from({ length: MAX_SEEN + 5 }, (_, i) => task({ id: `u${i}` }));
+    const out = markUnread(base, many);
+    expect(out.unread).toHaveLength(MAX_SEEN);
+    expect(out.unread?.includes(`u${MAX_SEEN + 4}`)).toBe(true);
+    expect(out.unread?.includes('u0')).toBe(false);
+  });
+});
+
+describe('crew task seen: unreadKey', () => {
+  const ev = (over: Partial<Parameters<typeof unreadKey>[0]> = {}) => ({ key: 'U', shiftKey: true, metaKey: false, ctrlKey: false, altKey: false, defaultPrevented: false, isComposing: false, target: null, ...over });
+  it('Shift+U only, never while typing or with another modifier', () => {
+    expect(unreadKey(ev())).toBe(true);
+    expect(unreadKey(ev({ key: 'u', shiftKey: false }))).toBe(false);
+    expect(unreadKey(ev({ metaKey: true }))).toBe(false);
+    expect(unreadKey(ev({ ctrlKey: true }))).toBe(false);
+    expect(unreadKey(ev({ defaultPrevented: true }))).toBe(false);
+    expect(unreadKey(ev({ target: { tagName: 'TEXTAREA', isContentEditable: false } as unknown as EventTarget }))).toBe(false);
+    expect(unreadKey(ev({ target: { tagName: 'DIV', isContentEditable: true } as unknown as EventTarget }))).toBe(false);
   });
 });

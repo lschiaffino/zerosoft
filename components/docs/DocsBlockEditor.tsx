@@ -95,7 +95,7 @@ const OFFICE_LIST_RE = /mso-list\s*:\s*l\d+\s+level\d/i;
  * Bloques de un pegado, si el contenido tiene estructura; null si es un
  * pegado en línea (un solo párrafo de texto). Todo pasa por el saneado del editor.
  */
-function pastedBlocks(html: string, text: string, into: DocsBlockType): DocsBlock[] | null {
+export function pastedBlocks(html: string, text: string, into: DocsBlockType): DocsBlock[] | null {
   // Texto plano en un ítem de lista: cada línea sigue la lista (con tabs, anidada), como en Notion.
   const as = into === 'bulleted_list_item' || into === 'numbered_list_item' || into === 'todo' ? into : undefined;
   const textBlocks = (): DocsBlock[] | null => {

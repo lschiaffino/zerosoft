@@ -18,6 +18,7 @@ import ListToolbar from '@/components/crm/ListToolbar';
 import TicketCreate from '@/components/crm/TicketCreate';
 import PipelineMenu from '@/components/crm/PipelineMenu';
 import TicketsBoard, { type TicketBoardColumn } from '@/components/crm/TicketsBoard';
+import CrmLiveList from '@/components/crm/CrmLiveList';
 import { TicketsPreviewProvider } from '@/components/crm/TicketsPreview';
 import TicketsTable, { type TicketRef, type TicketTableRow } from '@/components/crm/TicketsTable';
 import ViewTabs from '@/components/crm/ViewTabs';
@@ -226,6 +227,7 @@ export default async function TicketsPage(props: {
       tickets: s.tickets.map((r) => ({
         id: r.id,
         name: r.name,
+        position: Number(r.position ?? 0),
         priority: r.priority,
         who: who(r),
         owner: ownerName.get(r.owner_id ?? user.id) ?? '',
@@ -363,6 +365,8 @@ export default async function TicketsPage(props: {
         <AdvancedFilters fields={filterFields} model={filterModel} baseQuery={query} />
       </div>
       <AdvancedFilterChips fields={filterFields} model={filterModel} baseQuery={query} />
+      {/* En vivo: el board sondea por su cuenta (espera mientras se arrastra); la tabla, acá, también vacía. */}
+      {view !== 'board' && <CrmLiveList list="tickets" ids={previewIds} />}
       <TicketsPreviewProvider owners={owners} locale={locale} ids={previewIds}>
         {body}
       </TicketsPreviewProvider>

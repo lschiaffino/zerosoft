@@ -3457,7 +3457,10 @@
     "ownerAsc": "Owner (A to Z)",
     "ownerDesc": "Owner (Z to A)",
     "fieldAsc": "{label} (ascending)",
-    "fieldDesc": "{label} (descending)"
+    "fieldDesc": "{label} (descending)",
+    "thenBy": "Then by",
+    "thenByNone": "Then by…",
+    "thenByOption": "Then by {label}"
   },
   "migrate": {
     "loading": "Loading imports…",
