@@ -162,8 +162,13 @@ export function linkify(text: string): Array<{ text: string; href?: string; phon
  * dígitos (un número local con característica), con espacios, guiones, puntos o paréntesis entre los grupos.
  * No toma una mención ("@5491155550000"), ni dígitos pegados a letras (un código de pedido "AB1234567890"),
  * ni una fecha, una hora o un importe con separador de miles. `phone` son solo los dígitos.
+ * Tampoco un número de pedido con "#" ni lo que tiene la forma de un documento (ID_SHAPES): en un chat de trabajo se
+ * escriben todo el tiempo, y WhatsApp no los marca porque no son un teléfono válido.
  */
-const PHONE_RE = /(?<![\p{L}\p{N}@+_/.-])(\+?\(?\d[\d\s().-]{6,22}\d)(?![\p{L}\p{N}@_])/gu;
+const PHONE_RE = /(?<![\p{L}\p{N}@+_/.#-])(\+?\(?\d[\d\s().-]{6,22}\d)(?![\p{L}\p{N}@_])/gu;
+
+/** CUIT/CUIL ("20-12345678-9"), CPF ("123.456.789-09") y número de factura ("0003-00012345", punto de venta y número). */
+const ID_SHAPES = [/^\d{2}-\d{8}-\d$/, /^\d{3}\.\d{3}\.\d{3}-\d{2}$/, /^\d{4,5}-\d{8}$/];
 
 export function phoneParts(text: string): Array<{ text: string; phone?: string }> {
   const out: Array<{ text: string; phone?: string }> = [];
@@ -177,7 +182,8 @@ export function phoneParts(text: string): Array<{ text: string; phone?: string }
     const clean = !/[\s().-]{2,}/.test(raw.replace(/\) /g, ')').replace(/ \(/g, '(')) && !/\n/.test(raw);
     // Un importe con separador de miles ("1.234.567.890") no es un teléfono.
     const amount = /^\d{1,3}([.,]\d{3})+$/.test(raw);
-    if (!clean || amount || digits.length > 15 || digits.length < (plus ? 8 : 10)) continue;
+    const id = ID_SHAPES.some((re) => re.test(raw));
+    if (!clean || amount || id || digits.length > 15 || digits.length < (plus ? 8 : 10)) continue;
     if (m.index > last) out.push({ text: text.slice(last, m.index) });
     out.push({ text: raw, phone: digits });
     last = m.index + raw.length;

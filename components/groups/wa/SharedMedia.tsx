@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ViewerItem } from './MediaViewer';
 import { MediaViewer } from './lazy-panels';
-import { DocIcon } from './icons';
+import { ChatIcon, DocIcon } from './icons';
 import { posterFrame } from './format';
 import type { SheetSharedItem } from './ContactSheet';
 import { parseDbUtc } from '@/lib/utils';
@@ -30,6 +30,7 @@ export default function SharedMedia({
 }) {
   const t = useTranslations('groups.wa.details');
   const ts = useTranslations('groups.wa.contactSheet');
+  const tc = useTranslations('waCommon');
   const locale = useLocale();
   const [tab, setTab] = useState<'media' | 'docs' | 'links'>('media');
   const [items, setItems] = useState<Partial<Record<Kind, SheetSharedItem[] | null>>>({});
@@ -90,6 +91,14 @@ export default function SharedMedia({
     </p>
   );
 
+  // "Mostrar en el chat" (como Missive y WhatsApp): va al mensaje donde llegó el documento o el link.
+  const showInChat = (id: string, name: string) =>
+    onJumpToMessage ? (
+      <button type="button" className="wa-icon-btn wa-shared-goto" data-testid="shared-show-in-chat" title={tc('showInChat')} aria-label={tc('showInChatItem', { name })} onClick={() => onJumpToMessage(id)}>
+        <ChatIcon size={18} />
+      </button>
+    ) : null;
+
   return (
     <div className="wa-shared" data-testid="details-shared">
       <section className="gr-detail-section">
@@ -128,7 +137,7 @@ export default function SharedMedia({
         ) : tab === 'docs' ? (
           <ul className="wa-sheet-list">
             {list.map((m) => (
-              <li key={m.id}>
+              <li key={m.id} className="wa-shared-item">
                 <a className="wa-sheet-row" href={m.url || undefined} download target="_blank" rel="noopener noreferrer">
                   <DocIcon size={20} />
                   <span className="wa-sheet-row-main">
@@ -136,6 +145,7 @@ export default function SharedMedia({
                     <span className="wa-sheet-muted">{when(m.sentAt)}</span>
                   </span>
                 </a>
+                {showInChat(m.id, m.name || ts('document'))}
               </li>
             ))}
           </ul>
@@ -143,13 +153,14 @@ export default function SharedMedia({
           <ul className="wa-sheet-list">
             {list.flatMap((m) =>
               (m.urls ?? []).map((u, i) => (
-                <li key={`${m.id}-${i}`}>
+                <li key={`${m.id}-${i}`} className="wa-shared-item">
                   <a className="wa-sheet-row" href={u} target="_blank" rel="noopener noreferrer nofollow">
                     <span className="wa-sheet-row-main">
                       <span className="wa-sheet-row-name wa-sheet-link">{u.replace(/^https?:\/\//, '')}</span>
                       <span className="wa-sheet-muted">{when(m.sentAt)}</span>
                     </span>
                   </a>
+                  {showInChat(m.id, u.replace(/^https?:\/\//, ''))}
                 </li>
               )),
             )}

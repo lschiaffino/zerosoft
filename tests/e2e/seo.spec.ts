@@ -116,12 +116,18 @@ test('sin scroll horizontal a 390 px (claro y oscuro)', async ({ browser }) => {
 });
 
 test('una herramienta con guía la muestra como pasos con su propio h3, en los tres idiomas', async ({ page }) => {
-  for (const locale of LOCALES) {
-    await page.goto(`/${locale}/tools/business-name-generator`, { waitUntil: 'domcontentloaded' });
-    const guide = page.getByTestId('tool-guide');
-    await expect(guide.getByRole('heading', { level: 2 })).toHaveCount(1);
-    await expect(guide.getByRole('listitem')).toHaveCount(5);
-    await expect(guide.getByRole('heading', { level: 3 })).toHaveCount(5);
+  const guides = [
+    { slug: 'business-name-generator', steps: 5 },
+    { slug: 'website-grader', steps: 6 },
+  ];
+  for (const { slug, steps } of guides) {
+    for (const locale of LOCALES) {
+      await page.goto(`/${locale}/tools/${slug}`, { waitUntil: 'domcontentloaded' });
+      const guide = page.getByTestId('tool-guide');
+      await expect(guide.getByRole('heading', { level: 2 })).toHaveCount(1);
+      await expect(guide.getByRole('listitem')).toHaveCount(steps);
+      await expect(guide.getByRole('heading', { level: 3 })).toHaveCount(steps);
+    }
   }
   // Una herramienta sin guía no muestra la sección vacía.
   await page.goto('/en/tools/qr-code-generator', { waitUntil: 'domcontentloaded' });

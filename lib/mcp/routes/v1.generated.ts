@@ -100,6 +100,9 @@ import * as r_v1_groups_tickets_45cca8 from "@/app/api/v1/groups/tickets/route";
 import * as r_v1_groups_tickets_id_8ab2e7 from "@/lib/routes/v1/groups/tickets/[id]/route";
 import * as r_v1_hiring_candidates_f1a49e from "@/app/api/v1/hiring/candidates/route";
 import * as r_v1_hiring_jobs_f69627 from "@/app/api/v1/hiring/jobs/route";
+import * as r_v1_inbox_webhooks_2378eb from "@/app/api/v1/inbox/webhooks/route";
+import * as r_v1_inbox_webhooks_id_10f3af from "@/lib/routes/v1/inbox/webhooks/[id]/route";
+import * as r_v1_inbox_webhooks_id_test_bbc328 from "@/lib/routes/v1/inbox/webhooks/[id]/test/route";
 import * as r_v1_links_30e21f from "@/app/api/v1/links/route";
 import * as r_v1_links_id_b879ba from "@/lib/routes/v1/links/[id]/route";
 import * as r_v1_links_id_stats_c00646 from "@/lib/routes/v1/links/[id]/stats/route";
@@ -247,6 +250,9 @@ export const routes: Record<string, unknown> = {
   "/api/v1/groups/tickets/[id]": r_v1_groups_tickets_id_8ab2e7,
   "/api/v1/hiring/candidates": r_v1_hiring_candidates_f1a49e,
   "/api/v1/hiring/jobs": r_v1_hiring_jobs_f69627,
+  "/api/v1/inbox/webhooks": r_v1_inbox_webhooks_2378eb,
+  "/api/v1/inbox/webhooks/[id]": r_v1_inbox_webhooks_id_10f3af,
+  "/api/v1/inbox/webhooks/[id]/test": r_v1_inbox_webhooks_id_test_bbc328,
   "/api/v1/links": r_v1_links_30e21f,
   "/api/v1/links/[id]": r_v1_links_id_b879ba,
   "/api/v1/links/[id]/stats": r_v1_links_id_stats_c00646,

@@ -50,23 +50,25 @@ import * as m44 from '@/lib/routes/v1/groups/tickets/[id]/route';
 import * as m45 from '@/lib/routes/v1/inbox/threads/[id]/route';
 import * as m46 from '@/lib/routes/v1/inbox/threads/[id]/actions/route';
 import * as m47 from '@/lib/routes/v1/inbox/threads/[id]/messages/route';
-import * as m48 from '@/lib/routes/v1/links/[id]/route';
-import * as m49 from '@/lib/routes/v1/links/[id]/stats/route';
-import * as m50 from '@/lib/routes/v1/notes/[id]/route';
-import * as m51 from '@/lib/routes/v1/robots/[id]/bulk/route';
-import * as m52 from '@/lib/routes/v1/robots/batches/[id]/route';
-import * as m53 from '@/lib/routes/v1/robots/runs/[id]/route';
-import * as m54 from '@/lib/routes/v1/track/agent-sessions/[id]/route';
-import * as m55 from '@/lib/routes/v1/track/agent-sessions/[id]/activities/route';
-import * as m56 from '@/lib/routes/v1/track/issues/[id]/route';
-import * as m57 from '@/lib/routes/v1/track/issues/[id]/comments/route';
-import * as m58 from '@/lib/routes/v1/track/projects/[id]/route';
-import * as m59 from '@/lib/routes/v1/track/projects/[id]/cycles/route';
-import * as m60 from '@/lib/routes/v1/track/projects/[id]/statuses/route';
-import * as m61 from '@/lib/routes/v1/track/teams/[id]/route';
-import * as m62 from '@/lib/routes/v1/track/teams/[id]/cycles/route';
-import * as m63 from '@/lib/routes/v1/track/teams/[id]/statuses/route';
-import * as m64 from '@/lib/routes/v1/voice/sessions/[id]/route';
+import * as m48 from '@/lib/routes/v1/inbox/webhooks/[id]/route';
+import * as m49 from '@/lib/routes/v1/inbox/webhooks/[id]/test/route';
+import * as m50 from '@/lib/routes/v1/links/[id]/route';
+import * as m51 from '@/lib/routes/v1/links/[id]/stats/route';
+import * as m52 from '@/lib/routes/v1/notes/[id]/route';
+import * as m53 from '@/lib/routes/v1/robots/[id]/bulk/route';
+import * as m54 from '@/lib/routes/v1/robots/batches/[id]/route';
+import * as m55 from '@/lib/routes/v1/robots/runs/[id]/route';
+import * as m56 from '@/lib/routes/v1/track/agent-sessions/[id]/route';
+import * as m57 from '@/lib/routes/v1/track/agent-sessions/[id]/activities/route';
+import * as m58 from '@/lib/routes/v1/track/issues/[id]/route';
+import * as m59 from '@/lib/routes/v1/track/issues/[id]/comments/route';
+import * as m60 from '@/lib/routes/v1/track/projects/[id]/route';
+import * as m61 from '@/lib/routes/v1/track/projects/[id]/cycles/route';
+import * as m62 from '@/lib/routes/v1/track/projects/[id]/statuses/route';
+import * as m63 from '@/lib/routes/v1/track/teams/[id]/route';
+import * as m64 from '@/lib/routes/v1/track/teams/[id]/cycles/route';
+import * as m65 from '@/lib/routes/v1/track/teams/[id]/statuses/route';
+import * as m66 from '@/lib/routes/v1/voice/sessions/[id]/route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -120,23 +122,25 @@ const d = createDispatcher('zsPath', [
   { pattern: 'inbox/threads/[id]', mod: m45 }, // lib/routes/v1/inbox/threads/[id]
   { pattern: 'inbox/threads/[id]/actions', mod: m46 }, // lib/routes/v1/inbox/threads/[id]/actions
   { pattern: 'inbox/threads/[id]/messages', mod: m47 }, // lib/routes/v1/inbox/threads/[id]/messages
-  { pattern: 'links/[id]', mod: m48 }, // lib/routes/v1/links/[id]
-  { pattern: 'links/[id]/stats', mod: m49 }, // lib/routes/v1/links/[id]/stats
-  { pattern: 'notes/[id]', mod: m50 }, // lib/routes/v1/notes/[id]
-  { pattern: 'robots/[id]/bulk', mod: m51 }, // lib/routes/v1/robots/[id]/bulk
-  { pattern: 'robots/batches/[id]', mod: m52 }, // lib/routes/v1/robots/batches/[id]
-  { pattern: 'robots/runs/[id]', mod: m53 }, // lib/routes/v1/robots/runs/[id]
-  { pattern: 'track/agent-sessions/[id]', mod: m54 }, // lib/routes/v1/track/agent-sessions/[id]
-  { pattern: 'track/agent-sessions/[id]/activities', mod: m55 }, // lib/routes/v1/track/agent-sessions/[id]/activities
-  { pattern: 'track/issues/[id]', mod: m56 }, // lib/routes/v1/track/issues/[id]
-  { pattern: 'track/issues/[id]/comments', mod: m57 }, // lib/routes/v1/track/issues/[id]/comments
-  { pattern: 'track/projects/[id]', mod: m58 }, // lib/routes/v1/track/projects/[id]
-  { pattern: 'track/projects/[id]/cycles', mod: m59 }, // lib/routes/v1/track/projects/[id]/cycles
-  { pattern: 'track/projects/[id]/statuses', mod: m60 }, // lib/routes/v1/track/projects/[id]/statuses
-  { pattern: 'track/teams/[id]', mod: m61 }, // lib/routes/v1/track/teams/[id]
-  { pattern: 'track/teams/[id]/cycles', mod: m62 }, // lib/routes/v1/track/teams/[id]/cycles
-  { pattern: 'track/teams/[id]/statuses', mod: m63 }, // lib/routes/v1/track/teams/[id]/statuses
-  { pattern: 'voice/sessions/[id]', mod: m64 }, // lib/routes/v1/voice/sessions/[id]
+  { pattern: 'inbox/webhooks/[id]', mod: m48 }, // lib/routes/v1/inbox/webhooks/[id]
+  { pattern: 'inbox/webhooks/[id]/test', mod: m49 }, // lib/routes/v1/inbox/webhooks/[id]/test
+  { pattern: 'links/[id]', mod: m50 }, // lib/routes/v1/links/[id]
+  { pattern: 'links/[id]/stats', mod: m51 }, // lib/routes/v1/links/[id]/stats
+  { pattern: 'notes/[id]', mod: m52 }, // lib/routes/v1/notes/[id]
+  { pattern: 'robots/[id]/bulk', mod: m53 }, // lib/routes/v1/robots/[id]/bulk
+  { pattern: 'robots/batches/[id]', mod: m54 }, // lib/routes/v1/robots/batches/[id]
+  { pattern: 'robots/runs/[id]', mod: m55 }, // lib/routes/v1/robots/runs/[id]
+  { pattern: 'track/agent-sessions/[id]', mod: m56 }, // lib/routes/v1/track/agent-sessions/[id]
+  { pattern: 'track/agent-sessions/[id]/activities', mod: m57 }, // lib/routes/v1/track/agent-sessions/[id]/activities
+  { pattern: 'track/issues/[id]', mod: m58 }, // lib/routes/v1/track/issues/[id]
+  { pattern: 'track/issues/[id]/comments', mod: m59 }, // lib/routes/v1/track/issues/[id]/comments
+  { pattern: 'track/projects/[id]', mod: m60 }, // lib/routes/v1/track/projects/[id]
+  { pattern: 'track/projects/[id]/cycles', mod: m61 }, // lib/routes/v1/track/projects/[id]/cycles
+  { pattern: 'track/projects/[id]/statuses', mod: m62 }, // lib/routes/v1/track/projects/[id]/statuses
+  { pattern: 'track/teams/[id]', mod: m63 }, // lib/routes/v1/track/teams/[id]
+  { pattern: 'track/teams/[id]/cycles', mod: m64 }, // lib/routes/v1/track/teams/[id]/cycles
+  { pattern: 'track/teams/[id]/statuses', mod: m65 }, // lib/routes/v1/track/teams/[id]/statuses
+  { pattern: 'voice/sessions/[id]', mod: m66 }, // lib/routes/v1/voice/sessions/[id]
 ]);
 
 export const GET = d.GET;

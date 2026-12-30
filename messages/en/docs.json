@@ -1019,7 +1019,8 @@
     "title": "Trash",
     "restore": "Restore",
     "deleteForever": "Delete forever",
-    "confirmDelete": "Delete this page forever? This cannot be undone.",
+    "deleteOneTitle": "Delete “{title}” forever?",
+    "deleteOneBody": "Its subpages, versions and comments are deleted too. This cannot be undone.",
     "help": "Pages in the trash keep their subpages. Restore them or delete them forever.",
     "empty": "The trash is empty.",
     "count": "{count, plural, one {# page} other {# pages}}",
@@ -1132,7 +1133,10 @@
       "removed": "Removed",
       "changed": "Changed"
     },
-    "blockType": "Block: {type}"
+    "blockType": "Block: {type}",
+    "restoreBlock": "Restore block",
+    "restoreBlockLabel": "Restore this block: {text}",
+    "blockRestored": "Block restored. Undo (⌘Z or Ctrl+Z) takes it back."
   },
   "export": {
     "markdown": "Export as Markdown",

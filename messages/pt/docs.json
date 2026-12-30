@@ -1019,7 +1019,8 @@
     "title": "Lixeira",
     "restore": "Restaurar",
     "deleteForever": "Excluir para sempre",
-    "confirmDelete": "Excluir esta página para sempre? Esta ação não pode ser desfeita.",
+    "deleteOneTitle": "Excluir “{title}” para sempre?",
+    "deleteOneBody": "Suas subpáginas, versões e comentários também são excluídos. Não é possível desfazer.",
     "help": "Páginas na lixeira mantêm suas subpáginas. Restaure-as ou exclua para sempre.",
     "empty": "A lixeira está vazia.",
     "count": "{count, plural, one {# página} other {# páginas}}",
@@ -1132,7 +1133,10 @@
       "removed": "Removido",
       "changed": "Alterado"
     },
-    "blockType": "Bloco: {type}"
+    "blockType": "Bloco: {type}",
+    "restoreBlock": "Restaurar bloco",
+    "restoreBlockLabel": "Restaurar este bloco: {text}",
+    "blockRestored": "Bloco restaurado. Desfazer (⌘Z ou Ctrl+Z) volta atrás."
   },
   "export": {
     "markdown": "Exportar como Markdown",

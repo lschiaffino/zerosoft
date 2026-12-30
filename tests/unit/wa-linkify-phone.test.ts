@@ -17,6 +17,22 @@ describe('phoneParts', () => {
       expect(phoneParts(s).every((p) => !p.phone), s).toBe(true);
   });
 
+  it('no toma un CUIT, un CPF, un número de factura ni un pedido con "#", y el teléfono de al lado sí', () => {
+    for (const s of ['CUIT 20-12345678-9', 'CUIL: 27-87654321-3.', 'CPF 123.456.789-09', 'Factura A 0003-00012345', 'FC 00012-00000456', 'pedido #1234567890'])
+      expect(phoneParts(s).every((p) => !p.phone), s).toBe(true);
+    expect(phoneParts('CUIT 20-12345678-9, cel 11 5555-0000').filter((p) => p.phone)).toEqual([{ text: '11 5555-0000', phone: '1155550000' }]);
+  });
+
+  it('un teléfono con guiones sigue siendo un teléfono', () => {
+    for (const [s, d] of [
+      ['11-5555-0000', '1155550000'],
+      ['011-4567-8901', '01145678901'],
+      ['+55 11 91234-5678', '5511912345678'],
+      ['(11) 91234-5678', '11912345678'],
+    ])
+      expect(phoneParts(s).find((p) => p.phone)?.phone, s).toBe(d);
+  });
+
   it('no junta dos números separados por un salto de línea ni pasa de 15 dígitos', () => {
     const parts = phoneParts('+5491155550000\n+5491155550001');
     expect(parts.filter((p) => p.phone).map((p) => p.phone)).toEqual(['5491155550000', '5491155550001']);
