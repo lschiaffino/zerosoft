@@ -801,60 +801,68 @@ export function VideoView({ url, seconds, thumbnail, width, height, onOpen }: { 
 export function VideoNoteView({ url, seconds, thumbnail }: { url: string; seconds?: number; thumbnail?: string }) {
   const t = useTranslations('groups');
   const ref = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [at, setAt] = useState<{ done: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const ringRef = useRef<SVGCircleElement>(null);
+  const lenRef = useRef<HTMLSpanElement>(null);
+  const playLabel = t('wa.playVideoNote');
+  const pauseLabel = t('wa.pauseVideoNote');
+  // Lo que cambia mientras suena (reproduciendo o no, el anillo, lo que falta) se escribe directo en el círculo desde
+  // los eventos del video: sigue al video aunque lo pause otra cosa y no vuelve a dibujar el chat en cada cuadro.
+  useEffect(() => {
+    const v = ref.current;
+    const b = btnRef.current;
+    if (!v || !b) return;
+    const setOn = (on: boolean) => {
+      b.classList.toggle('is-playing', on);
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', on ? pauseLabel : playLabel);
+    };
+    const show = (left: number, done: number) => {
+      if (lenRef.current) lenRef.current.textContent = left > 0 ? duration(Math.ceil(left)) : '';
+      ringRef.current?.setAttribute('stroke-dasharray', `${done * 100} 100`);
+    };
+    const onPlay = () => setOn(true);
+    const onPause = () => setOn(false);
+    const onEnded = () => {
+      v.currentTime = 0;
+      setOn(false);
+      show(seconds ?? 0, 0);
+    };
+    const onTime = () => {
+      const total = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : seconds ?? 0;
+      if (total > 0 && v.currentTime > 0 && !v.ended) show(total - v.currentTime, Math.min(1, v.currentTime / total));
+    };
+    v.addEventListener('play', onPlay);
+    v.addEventListener('pause', onPause);
+    v.addEventListener('ended', onEnded);
+    v.addEventListener('timeupdate', onTime);
+    return () => {
+      v.removeEventListener('play', onPlay);
+      v.removeEventListener('pause', onPause);
+      v.removeEventListener('ended', onEnded);
+      v.removeEventListener('timeupdate', onTime);
+    };
+  }, [seconds, playLabel, pauseLabel]);
   const toggle = () => {
     const v = ref.current;
     if (!v) return;
-    if (v.paused) void v.play().catch(() => setPlaying(false));
+    if (v.paused) void v.play().catch(() => undefined);
     else v.pause();
   };
-  const len = at ? at.left : seconds ?? 0;
   // Sin miniatura, "#t=0.001" hace que el navegador dibuje el primer cuadro en vez de un círculo negro.
   const src = thumbnail || url.includes('#') ? url : `${url}#t=0.001`;
   return (
-    <button
-      type="button"
-      className={`wa-video-note${playing ? ' is-playing' : ''}`}
-      onClick={toggle}
-      aria-label={playing ? t('wa.pauseVideoNote') : t('wa.playVideoNote')}
-      aria-pressed={playing}
-      data-testid="wa-video-note"
-    >
-      <video
-        ref={ref}
-        src={src}
-        poster={thumbnail}
-        playsInline
-        preload="metadata"
-        tabIndex={-1}
-        aria-hidden="true"
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={(e) => {
-          e.currentTarget.currentTime = 0;
-          setPlaying(false);
-          setAt(null);
-        }}
-        onTimeUpdate={(e) => {
-          const v = e.currentTarget;
-          const total = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : seconds ?? 0;
-          if (total > 0 && v.currentTime > 0) setAt({ done: Math.min(1, v.currentTime / total), left: Math.max(0, total - v.currentTime) });
-        }}
-      />
+    <button ref={btnRef} type="button" className="wa-video-note" onClick={toggle} aria-label={playLabel} aria-pressed="false" data-testid="wa-video-note">
+      <video ref={ref} src={src} poster={thumbnail} playsInline preload="metadata" tabIndex={-1} aria-hidden="true" />
       <svg className="wa-video-note-ring" viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r="48.5" pathLength="100" strokeDasharray={`${(at?.done ?? 0) * 100} 100`} />
+        <circle ref={ringRef} cx="50" cy="50" r="48.5" pathLength="100" strokeDasharray="0 100" />
       </svg>
-      {playing ? null : (
-        <span className="wa-video-play" aria-hidden="true">
-          <Play size={30} />
-        </span>
-      )}
-      {len > 0 ? (
-        <span className="wa-video-note-len" aria-hidden="true">
-          {duration(Math.ceil(len))}
-        </span>
-      ) : null}
+      <span className="wa-video-play" aria-hidden="true">
+        <Play size={30} />
+      </span>
+      <span ref={lenRef} className="wa-video-note-len" aria-hidden="true">
+        {seconds ? duration(seconds) : ''}
+      </span>
     </button>
   );
 }

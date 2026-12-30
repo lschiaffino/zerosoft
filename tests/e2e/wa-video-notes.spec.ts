@@ -57,7 +57,7 @@ async function checkNote(page: Page, thread: Locator): Promise<Locator> {
   await note.scrollIntoViewIfNeeded();
   await expect(note).toBeVisible();
   await expect(note).toHaveAttribute('aria-pressed', 'false');
-  await expect(thread.locator('.gr-msg').filter({ has: note })).toHaveClass(/is-bare/);
+  await expect(thread.locator('.gr-msg').filter({ has: page.getByTestId('wa-video-note') })).toHaveClass(/is-bare/);
   await expect(thread.locator('.wa-album')).toHaveCount(0);
   await expect(thread.locator('.wa-video-thumb')).toHaveCount(1);
   const box = (await note.boundingBox())!;
@@ -69,19 +69,27 @@ async function checkNote(page: Page, thread: Locator): Promise<Locator> {
   return note;
 }
 
-/** Un clic lo reproduce en el círculo (sin visor) y otro lo pausa. */
+/** Un clic lo reproduce en el círculo (sin visor), otro lo pausa; al terminar vuelve al principio. */
 async function checkPlays(page: Page, note: Locator) {
   const video = note.locator('video');
   await video.evaluate((v: HTMLVideoElement) => {
     v.muted = true;
   });
+  // El archivo cargó: el del falso es un WebM de 360x480 de un par de segundos.
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => `${v.readyState > 0} ${v.videoWidth}x${v.videoHeight}`), { timeout: 30_000 }).toBe('true 360x480');
   await note.click();
   await expect(note).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect(note).toHaveClass(/is-playing/);
   await expect(page.locator('.wa-viewer')).toHaveCount(0);
   await note.click();
   await expect(note).toHaveAttribute('aria-pressed', 'false');
   expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  // De nuevo, hasta el final: el anillo avanzó y, al terminar, vuelve a cero y queda para reproducir otra vez.
+  await note.click();
+  await expect(note).toHaveAttribute('aria-pressed', 'true');
+  await expect(note).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
+  expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBe(0);
+  await expect(note.locator('.wa-video-note-len')).toHaveText('0:06');
 }
 
 async function looks(page: Page, request: APIRequestContext, baseURL: string, thread: Locator, app: string, open: () => Promise<void>) {
