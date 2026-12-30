@@ -133,6 +133,9 @@ export function splitFileName(name: string, tail = 10): [string, string] {
   return [chars.slice(0, -tail).join(''), chars.slice(-tail).join('')];
 }
 
+/** Extensiones de archivo que no son un dominio de mail (imágenes retina "@2x", documentos, audio y video). */
+const FILE_END = /\.(png|jpe?g|gif|webp|svg|heic|heif|avif|bmp|tiff?|ico|pdf|docx?|xlsx?|pptx?|csv|txt|mp4|m4v|webm|mp3|m4a|wav|ogg|opus|zip|rar|7z)$/i;
+
 /** Texto con links: partes de texto, de URL y de teléfono (sin HTML). */
 export function linkify(text: string): Array<{ text: string; href?: string; phone?: string }> {
   const out: Array<{ text: string; href?: string; phone?: string }> = [];
@@ -148,6 +151,9 @@ export function linkify(text: string): Array<{ text: string; href?: string; phon
     const raw = isUrl ? trimUrlEnd(m[1], text.slice(0, m.index)) : m[1];
     // "https://." o "www.," solos no son un link.
     if (isUrl && !/^(https?:\/\/|www\.)./i.test(raw)) continue;
+    // Un archivo con "@" ("logo@2x.png") no es un mail: termina en una extensión de archivo, no en un dominio.
+    // (con lo que sigue pegado: el mail termina en letras y "clip@1080p.mp4" se cortaba en ".mp").
+    if (!isUrl && FILE_END.test(raw + (/^[a-z0-9]*/i.exec(text.slice(m.index + raw.length))?.[0] ?? ''))) continue;
     if (m.index > last) push(text.slice(last, m.index));
     const href = /^https?:\/\//i.test(raw) ? raw : /^www\./i.test(raw) ? `https://${raw}` : `mailto:${raw}`;
     out.push({ text: raw, href });
