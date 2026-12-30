@@ -2209,6 +2209,8 @@
     },
     "viewer": "Media viewer",
     "download": "Download",
+    "copyPhoto": "Copy photo",
+    "photoCopied": "Photo copied",
     "closeViewer": "Close",
     "previous": "Previous",
     "next": "Next",
