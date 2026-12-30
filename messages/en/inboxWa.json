@@ -672,6 +672,38 @@
       "generic": "Something went wrong. Try again."
     }
   },
+  "searchKinds": {
+    "label": "Search by type",
+    "kinds": {
+      "photos": "Photos",
+      "videos": "Videos",
+      "links": "Links",
+      "audio": "Audio",
+      "docs": "Documents"
+    },
+    "one": {
+      "photos": "Photo",
+      "videos": "Video",
+      "links": "Link",
+      "audio": "Audio",
+      "docs": "Document"
+    },
+    "results": "{kind} from all chats",
+    "back": "Back to chats",
+    "loading": "Loading",
+    "loadError": "Could not load them.",
+    "retry": "Retry",
+    "more": "Load more",
+    "you": "You",
+    "noMatch": "Nothing of this type matches the search.",
+    "empty": {
+      "photos": "No photos in your chats yet.",
+      "videos": "No videos in your chats yet.",
+      "links": "No links in your chats yet.",
+      "audio": "No audio or voice messages in your chats yet.",
+      "docs": "No documents in your chats yet."
+    }
+  },
   "profile": {
     "open": "WhatsApp profile",
     "title": "Profile",

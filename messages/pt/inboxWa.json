@@ -672,6 +672,38 @@
       "generic": "Algo deu errado. Tente de novo."
     }
   },
+  "searchKinds": {
+    "label": "Pesquisar por tipo",
+    "kinds": {
+      "photos": "Fotos",
+      "videos": "Vídeos",
+      "links": "Links",
+      "audio": "Áudio",
+      "docs": "Documentos"
+    },
+    "one": {
+      "photos": "Foto",
+      "videos": "Vídeo",
+      "links": "Link",
+      "audio": "Áudio",
+      "docs": "Documento"
+    },
+    "results": "{kind} de todas as conversas",
+    "back": "Voltar às conversas",
+    "loading": "Carregando",
+    "loadError": "Não foi possível carregar.",
+    "retry": "Tentar de novo",
+    "more": "Carregar mais",
+    "you": "Você",
+    "noMatch": "Nada deste tipo corresponde à pesquisa.",
+    "empty": {
+      "photos": "Ainda não há fotos nas suas conversas.",
+      "videos": "Ainda não há vídeos nas suas conversas.",
+      "links": "Ainda não há links nas suas conversas.",
+      "audio": "Ainda não há áudios nem mensagens de voz nas suas conversas.",
+      "docs": "Ainda não há documentos nas suas conversas."
+    }
+  },
   "profile": {
     "open": "Perfil do WhatsApp",
     "title": "Perfil",
