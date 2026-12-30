@@ -50,7 +50,7 @@ import { FORECAST_CATEGORIES } from '@/lib/crm-forecast';
 import type { BulkEditField } from '@/components/crm/BulkEditControls';
 import { customBulkFields } from '@/components/crm/bulkFields';
 import { customCells, customColumns, customFilterTypes, extraSortOptions } from '@/components/crm/customFieldViews';
-import { isExtraSort, type ExtraSort } from '@/lib/crm-list-sort';
+import { isExtraSort, sortColumn, type ExtraSort } from '@/lib/crm-list-sort';
 import { formatActivityDate } from '@/lib/crm-activity-dates';
 import { redactStagesFor } from '@/lib/crm-stage-move';
 import { createStageIdsFor } from '@/lib/crm-pipeline-rules';
@@ -278,6 +278,15 @@ export default async function DealsPage(props: DealsPageProps) {
     (DEAL_SORTS as readonly string[]).includes(sortParam ?? '') || isExtraSort(sortParam, customTypes)
       ? (sortParam as DealSort)
       : 'newest';
+  // "Después por": otro orden de los mismos, de otra columna; con Más nuevos/antiguos no hay empates.
+  const sort2Param = state.sort2 ?? '';
+  const sort2: DealSort | '' =
+    sortColumn(sort) !== 'created' &&
+    sortColumn(sort2Param || 'newest') !== 'created' &&
+    sortColumn(sort2Param) !== sortColumn(sort) &&
+    ((DEAL_SORTS as readonly string[]).includes(sort2Param) || isExtraSort(sort2Param, customTypes))
+      ? (sort2Param as DealSort)
+      : '';
   const page = Number(one(searchParams.page) ?? '1') || 1;
   const dealFilter = {
     q: q || undefined,
@@ -323,12 +332,13 @@ export default async function DealsPage(props: DealsPageProps) {
   });
   if (filtersParam) viewState.filters = filtersParam;
   if (sort !== 'newest') viewState.sort = sort;
+  if (sort2) viewState.sort2 = sort2;
   if (qf) viewState.qf = qf;
   Object.assign(query, viewState, views.keep);
   if (state.cols) viewState.cols = state.cols;
   if (state.freeze) viewState.freeze = state.freeze;
   if (state.widths) viewState.widths = state.widths;
-  const hasViewFilters = Object.keys(viewState).some((k) => k !== 'sort' && k !== 'cols' && k !== 'freeze' && k !== 'widths' && k !== 'qf');
+  const hasViewFilters = Object.keys(viewState).some((k) => k !== 'sort' && k !== 'sort2' && k !== 'cols' && k !== 'freeze' && k !== 'widths' && k !== 'qf');
 
   // Pasar de board a tabla, o de pipeline, mantiene la vista activa y lo que no está guardado (búsqueda, filtros, orden).
   const switchHref = (p: string, v: 'board' | 'table') => ({ pathname: '/app/crm/deals', query: dealsSwitchQuery(query, { pipeline: p, view: v }) });
@@ -414,6 +424,7 @@ export default async function DealsPage(props: DealsPageProps) {
         custom={custom}
         advanced={filtersParam || undefined}
         sort={sort}
+        sort2={sort2}
         stages={pipeline.stages.map((s) => ({ id: s.id, name: s.name }))}
         priorities={priorities}
         sources={sources}
@@ -436,7 +447,7 @@ export default async function DealsPage(props: DealsPageProps) {
   let tableContent: React.ReactNode = null;
   if (view === 'table') {
     const tableFilter = { ...dealFilter, ownerScope: scope, pipelineId: pipeline.id, stageId: stageId || undefined };
-    const { rows, total } = await listDeals(user.id, { ...tableFilter, sort, page, pageSize: PAGE_SIZE });
+    const { rows, total } = await listDeals(user.id, { ...tableFilter, sort, sort2: sort2 || undefined, page, pageSize: PAGE_SIZE });
     // Totales de todo lo filtrado, no solo de esta página (después de listDeals: deja las calculadas al día).
     const sums = await dealTotals(user.id, tableFilter);
 
