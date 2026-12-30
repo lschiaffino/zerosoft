@@ -93,7 +93,7 @@ export function RecordTopNav({ base, back }: { base: string; back: { href: strin
   const router = useRouter();
   const [gone, setGone] = useState(false);
   const search = useSearchParams();
-  const match = /^\/app\/crm\/(contacts|companies|deals)\/([^/?#]+)/.exec(base);
+  const match = /^\/app\/crm\/(contacts|companies|deals|leads)\/([^/?#]+)/.exec(base);
   const entity = (match?.[1] ?? null) as NavEntity | null;
   const id = match?.[2] ?? '';
   const [nav, setNav] = useState<ListNav | null>(null);
@@ -123,12 +123,9 @@ export function RecordTopNav({ base, back }: { base: string; back: { href: strin
   }, [entity, id]);
 
   // Cambios de un compañero en esta ficha: se vuelve a pedir la página (con el alcance de siempre).
-  // La ficha de un lead también (sin ‹ ›: su lista no guarda la navegación).
-  const leadId = /^\/app\/crm\/leads\/([^/?#]+)/.exec(base)?.[1] ?? '';
-  const kind = entity === 'contacts' ? 'contact' : entity === 'companies' ? 'company' : entity === 'deals' ? 'deal' : leadId ? 'lead' : null;
-  const liveId = kind === 'lead' ? leadId : id;
   // Si deja de estar (otra persona la borró o ya no la ve), se avisa en vez de recargar a un 404.
-  useCrmLive(kind && liveId ? { record: { kind, id: liveId } } : null, undefined, { onGone: () => setGone(true) });
+  const kind = entity === 'contacts' ? 'contact' : entity === 'companies' ? 'company' : entity === 'deals' ? 'deal' : entity === 'leads' ? 'lead' : null;
+  useCrmLive(kind && id ? { record: { kind, id } } : null, undefined, { onGone: () => setGone(true) });
 
   const n = nav ? neighbors(nav.ids, id) : null;
   // La pestaña de la ficha se mantiene al pasar al siguiente.
