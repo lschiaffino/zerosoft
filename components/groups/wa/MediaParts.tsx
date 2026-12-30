@@ -11,7 +11,7 @@ import { videoBox } from './video-poster';
 import { mediaBox, mediaBoxStyle, mediaFit, placeholderBox } from './media-box';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { nextVoiceInRun } from '@/lib/wa-voice-chain';
-import { onePlayerProps, pauseOthers } from '@/lib/one-player';
+import { onePlayerProps, watchOnePlayer } from '@/lib/one-player';
 
 const SPEEDS = [1, 1.5, 2];
 const POS_KEY = 'wa-voice-pos:';
@@ -152,6 +152,8 @@ export function VoicePlayer({
 }) {
   const tw = useTranslations('groups.wa');
   const ref = useRef<HTMLAudioElement>(null);
+  // Un solo sonido a la vez (lib/one-player.ts): al arrancar esta, se pausa lo otro que suena.
+  useEffect(() => (ref.current ? watchOnePlayer(ref.current) : undefined), []);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [total, setTotal] = useState(seconds ?? 0);
@@ -271,13 +273,10 @@ export function VoicePlayer({
       <audio
         ref={ref}
         className="wa-audio-el"
-        {...onePlayerProps}
+        data-one-player=""
         src={url || undefined}
         preload={voice ? 'none' : 'metadata'}
-        onPlay={(e) => {
-          setPlaying(true);
-          pauseOthers(e.currentTarget);
-        }}
+        onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={(e) => {
           setPlaying(false);
