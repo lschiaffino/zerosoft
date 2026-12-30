@@ -16,7 +16,7 @@ import PrFeedback from './PrFeedback';
 import PrDialog, { type PrSubmit } from './PrDialog';
 import TaskGroup from './TaskGroup';
 import { readTaskNav, taskNavKey, taskNeighbors } from '@/lib/crew/task-nav';
-import { markTaskSeen } from '@/lib/crew/task-seen';
+import { markTaskSeen, markTaskUnread, unreadKey } from '@/lib/crew/task-seen';
 
 type Tab = 'terminal' | 'changes';
 type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };
@@ -230,9 +230,28 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
   };
 
   // Abrirla (o verla terminar acá) la deja vista: en la lista ya no sale como nueva (lib/crew/task-seen).
+  // "Marcar como no leída" (botón o Shift+U, como Gmail): vuelve a la lista con la marca puesta. `leaving` evita que un
+  // refresco de la tarea mientras se va la vuelva a dar por vista.
+  const leaving = useRef(false);
   useEffect(() => {
-    if (task.mine && task.finishedAt && !isActive(task.status)) markTaskSeen(task);
+    if (!leaving.current && task.mine && task.finishedAt && !isActive(task.status)) markTaskSeen(task);
   }, [task]);
+  const canMarkUnread = task.mine && Boolean(task.finishedAt) && !isActive(task.status);
+  const markUnread = useCallback(() => {
+    leaving.current = true;
+    markTaskUnread(task);
+    router.push('/app/crew/tasks');
+  }, [task, router]);
+  useEffect(() => {
+    if (!canMarkUnread) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open], .modal-overlay') || !unreadKey(e)) return;
+      e.preventDefault();
+      markUnread();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canMarkUnread, markUnread]);
 
   // Anterior / siguiente: la lista de tareas guarda lo que mostraba (lib/crew/task-nav). Sin lista (link directo, ⌘K a
   // una tarea que no estaba en ella) no aparece nada. La página va con key={task.id}: al pasar de tarea arranca de cero.
@@ -329,6 +348,11 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
           data-testid="crew-archive"
         >
           {task.archivedAt ? t('task.unarchive') : t('task.archive')}
+        </button>
+      )}
+      {canMarkUnread && (
+        <button type="button" className="btn" onClick={markUnread} title={`${t('task.markUnread')} (Shift+U)`} aria-keyshortcuts="Shift+U" data-testid="crew-mark-unread">
+          {t('task.markUnread')}
         </button>
       )}
       <button type="button" className="btn" onClick={() => setRenaming(true)} data-testid="crew-rename">
