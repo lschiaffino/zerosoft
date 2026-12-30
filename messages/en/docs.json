@@ -1022,7 +1022,17 @@
     "confirmDelete": "Delete this page forever? This cannot be undone.",
     "help": "Pages in the trash keep their subpages. Restore them or delete them forever.",
     "empty": "The trash is empty.",
-    "count": "{count, plural, one {# page} other {# pages}}"
+    "count": "{count, plural, one {# page} other {# pages}}",
+    "search": "Search the trash",
+    "selectAll": "Select all",
+    "selectPage": "Select {title}",
+    "selectedCount": "{count, plural, one {# selected} other {# selected}}",
+    "clearSelection": "Clear selection",
+    "deleteSelectedTitle": "{count, plural, one {Delete # page forever?} other {Delete # pages forever?}}",
+    "deleteSelectedBody": "Their subpages, versions and comments are deleted too. This cannot be undone.",
+    "bulkFailed": "{count, plural, one {# page could not be changed. Try again.} other {# pages could not be changed. Try again.}}",
+    "noMatch": "No pages in the trash match your search.",
+    "cancel": "Cancel"
   },
   "comments": {
     "title": "Comments",

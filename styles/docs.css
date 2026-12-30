@@ -2280,6 +2280,22 @@ dialog.docs-share { width: min(560px, calc(100vw - 32px)); }
 .docs-media-tool:hover,
 .docs-media-tool.active { background: var(--ui-hover); color: var(--ink); }
 .docs-media-tool:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+/* Sin hover (teléfono), la barra y las asas invisibles no toman toques: antes, tocar la
+   esquina de una imagen la bajaba o abría Reemplazar sin que se viera nada. El primer
+   toque enfoca el bloque y las muestra; el segundo usa el botón. */
+@media (hover: none) {
+  .docs-file-block:not(:focus-within) .docs-media-toolbar,
+  .docs-file-block:not(:focus-within) .docs-media-handle { pointer-events: none; }
+}
+/* Para el dedo, botones de 40 px. La barra no pasa del ancho del bloque. En audio va
+   arriba, junto al nombre, y no tapa el reproductor. */
+@media (pointer: coarse) {
+  .docs-media-toolbar { max-width: calc(100% - 12px); flex-wrap: wrap; justify-content: flex-end; }
+  .docs-media-tool { width: 40px; height: 40px; }
+  .docs-file-block-file .docs-file-card { min-height: 52px; }
+  .docs-file-block-audio .docs-media-toolbar { top: 6px; transform: none; }
+  .docs-file-block-audio .docs-audio-name { display: flex; align-items: center; min-height: 40px; padding-right: 140px; }
+}
 .docs-media-caption { margin-top: 6px; font-size: 0.875rem; color: var(--brand-gray-2); min-height: 1.4em; }
 .docs-media-align-center .docs-media-caption { text-align: center; }
 .docs-media-align-right .docs-media-caption { text-align: right; }

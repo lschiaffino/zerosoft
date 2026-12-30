@@ -15,6 +15,7 @@ import { Modal, api, useErrorText, useToast } from './ui';
 import PairByPhone from './wa/PairByPhone';
 import WaProfileDialog from './wa/WaProfileDialog';
 import WaBlockedDialog from './wa/WaBlockedDialog';
+import WaPrivacyDialog from './wa/WaPrivacyDialog';
 import MenuSelect from '@/components/ui/MenuSelect';
 import { LINE_COLORS } from '@/lib/line-colors';
 import LineDot from './LineDot';
@@ -147,6 +148,8 @@ export default function NumbersSettings({
   const owners = people.filter((p) => numbers.some((n) => n.ownerId === p.id));
   const [blockedFor, setBlockedFor] = useState<NumberDto | null>(null);
   const tb = useTranslations('inboxWa.blockedList');
+  const [privacyFor, setPrivacyFor] = useState<NumberDto | null>(null);
+  const tpv = useTranslations('inboxWa.privacySettings');
 
   const syncStatus = useCallback((id: string, status: ConnectState['status']) => {
     setNumbers((list) => (list.some((x) => x.id === id && x.status !== status) ? list.map((x) => (x.id === id ? { ...x, status } : x)) : list));
@@ -721,6 +724,12 @@ export default function NumbersSettings({
                                       {tb('open')}
                                     </button>
                                   )}
+                                  {/* Ajustes › Privacidad de WhatsApp de la línea (Evolution, el QR administrado y el falso). */}
+                                  {n.status === 'connected' && (n.provider === 'evolution' || n.provider === 'managed' || n.provider === 'fake') && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPrivacyFor(n)} data-testid="line-privacy-btn">
+                                      {tpv('open')}
+                                    </button>
+                                  )}
                                   {n.fullControl && (n.provider === 'managed' || n.provider === 'evolution') && n.status === 'connected' && (
                                     <span className="gr-reimport" title={t('wa.reimportHelp')}>
                                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => void reimport(n)}>
@@ -852,6 +861,7 @@ export default function NumbersSettings({
         }}
       />
       <WaBlockedDialog open={!!blockedFor} api={`/api/groups/blocked?number=${encodeURIComponent(blockedFor?.id ?? '')}`} onClose={() => setBlockedFor(null)} />
+      <WaPrivacyDialog open={!!privacyFor} api={`/api/groups/privacy?number=${encodeURIComponent(privacyFor?.id ?? '')}`} onClose={() => setPrivacyFor(null)} />
       <ConfirmDialog
         open={!!removing}
         title={removing?.provider === 'sample' ? t('sample.clearTitle') : t('numbers.deleteTitle')}

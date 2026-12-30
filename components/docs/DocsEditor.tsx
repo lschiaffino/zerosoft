@@ -52,6 +52,7 @@ import {
   fileKindForRequest,
   isFileBlockType,
   docsFileHref,
+  pasteTakesFiles,
   type DocsFileKind,
   type DocsFileSource,
 } from '@/lib/docs-files';
@@ -115,6 +116,7 @@ import {
   moveRange,
   nextVisible,
   normalizeIndents,
+  replaceRange,
   setAllToggles,
   setIndent,
   subtreeEnd,
@@ -131,7 +133,7 @@ import {
   type DocsSnapshot,
 } from '@/lib/docs-history';
 import { DOCS_IMPORT_MAX_BYTES, docsImportKind } from '@/lib/docs-import';
-import DocsBlockEditor from './DocsBlockEditor';
+import DocsBlockEditor, { pastedBlocks } from './DocsBlockEditor';
 import { useDocsCollab, type DocsCoeditStructure, type DocsEditorApi, type DocsEditorMode } from './useDocsCollab';
 import MentionPopover from './MentionPopover';
 import UserMentionPopover, { type DateMentionOption } from './UserMentionPopover';
@@ -3737,6 +3739,34 @@ export default function DocsEditor({
   };
 
   /**
+   * Pegar con bloques seleccionados: lo pegado los reemplaza, como en cualquier editor de texto (en
+   * Notion no pasa nada). Se lee igual que un pegado en un párrafo; los archivos no reemplazan.
+   */
+  const handleSelectionPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (!blockSel || e.target !== e.currentTarget || mode !== 'edit') return;
+    const cd = e.clipboardData;
+    const html = cd.getData('text/html');
+    const plain = cd.getData('text/plain');
+    if (pasteTakesFiles(Array.from(cd.files ?? []), html, plain)) return;
+    // Un bloque sincronizado se pega en un bloque, no sobre una selección (no reemplaza con el código).
+    if (/^zerosoft-synced:/.test(plain.trim())) return;
+    let pasted = pastedBlocks(html, plain, 'paragraph');
+    if (!pasted) {
+      const content = html ? sanitizeRichHtml(html).replace(/\n+$/g, '') : escapeHtml(plain);
+      if (!htmlToFlatText(content).trim()) return;
+      pasted = [{ id: crypto.randomUUID(), type: 'paragraph', content }];
+    }
+    const res = replaceRange(blocks, selMin, selMax, pasted);
+    if (!res) return;
+    e.preventDefault();
+    commitBlocks(res.blocks);
+    const last = res.blocks[res.end];
+    // El cursor queda al final de lo pegado; si termina en una tabla o imagen, queda seleccionada.
+    if (last && isTextBlockType(last.type)) editBlock(res.end, res.blocks);
+    else setBlockSel({ anchor: res.end, focus: res.end });
+  };
+
+  /**
    * Pegado con estructura (varios párrafos, listas, headings, Markdown):
    * el texto antes del caret queda en el bloque, lo pegado entra como
    * bloques debajo (con el nivel del bloque) y lo que seguía al caret va a
@@ -5349,6 +5379,7 @@ export default function DocsEditor({
         tabIndex={-1}
         aria-label={blockSel ? t('editor.selection.label', { count: selMax - selMin + 1 }) : undefined}
         onKeyDown={handleSelectionKeyDown}
+        onPaste={handleSelectionPaste}
         onMouseDown={(e) => {
           // Un click (salvo Shift+click en el asa) deja la selección de bloques.
           if (blockSel && !(e.shiftKey && (e.target as HTMLElement).closest('.docs-block-grip'))) setBlockSel(null);
