@@ -31,7 +31,8 @@ export function restoreBoardItem<T extends { id: string }, C extends { id: strin
   itemId: string,
   stageId: string,
   index: number,
-  patch?: Partial<T>,
+  // Sin T: un `Partial<T>` (aun con NoInfer) fija T antes de leer `items`, y la tarjeta queda en { id }.
+  patch?: { position?: number },
 ): C[] {
   const from = cols.find((c) => items(c).some((x) => x.id === itemId));
   const found = from && items(from).find((x) => x.id === itemId);
