@@ -192,6 +192,8 @@ const INBOX_DEFS: SettingDef[] = [
     title: 'inbox:settings.whatsapp.archiveSyncTitle',
     desc: 'inbox:settings.whatsapp.archiveSyncDesc',
     more: ['inbox:settings.whatsapp.archiveSyncMore'],
+    // El estado del archivado vive en cada número de la sección Cuentas.
+    anchor: 'inbox-accounts',
     kw: { en: 'archive, archived, sync, phone, whatsapp archive, two-way', es: 'archivar, archivados, archivado, sincronizar, teléfono, sync, dos sentidos', pt: 'arquivar, arquivadas, sincronizar, celular, dois sentidos' },
   },
   { id: 'inbox-notifications', area: 'inbox', href: INBOX, title: 'inbox:settings.push.title', kw: { en: 'push, alerts, new message, phone, desktop', es: 'push, avisos, notificaciones, mensaje nuevo, teléfono', pt: 'push, alertas, avisos, mensagem nova, celular' } },
