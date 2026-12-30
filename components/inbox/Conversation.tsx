@@ -23,7 +23,7 @@ import MailFrame from './MailFrame';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { hasInvite } from './invite-match';
 import { PromiseCue } from '@/components/groups/wa/PromiseCue';
-import { onePlayerProps, useOnePlayer } from '@/lib/one-player';
+import { onePlayerProps } from '@/lib/one-player';
 
 export interface ThreadDetail {
   thread: ThreadDto;
@@ -72,7 +72,6 @@ function splitQuoted(body: string): [string, string] {
 function Media({ m }: { m: MessageDto }) {
   const t = useTranslations('inbox.message');
   const label = t(`media.${['image', 'video', 'audio', 'document', 'sticker'].includes(m.mediaType) ? m.mediaType : 'document'}`);
-  useOnePlayer();
   if (!m.hasMedia) return <span className="ib-media-tag">{m.mediaName || label}</span>;
   const src = `/api/inbox/media/${m.id}`;
   if (m.mediaType === 'image' || m.mediaType === 'sticker') {

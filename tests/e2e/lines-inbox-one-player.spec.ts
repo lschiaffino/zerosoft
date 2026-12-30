@@ -85,7 +85,8 @@ async function oneAtATime(page: Page, baseURL: string, open: () => Promise<void>
       await expect(video).toBeVisible({ timeout: 90_000 });
       // El visor arranca el video solo (el clic es del usuario).
       await expect.poll(() => playing(video), { timeout: 30_000 }).toBe(true);
-      await expect.poll(() => playing(audio)).toBe(false);
+      const state = (m: Locator) => m.evaluate((el: HTMLMediaElement) => `muted=${el.muted} marked=${el.hasAttribute('data-one-player')}`);
+      await expect.poll(() => playing(audio), { message: `voz ${await state(audio)}, video ${await state(video)}` }).toBe(false);
       await expect(voice.getByTestId('wa-voice-play')).toHaveAccessibleName(/play/i);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
       const shot = `${prefix}-${theme}-${width}.png`;
