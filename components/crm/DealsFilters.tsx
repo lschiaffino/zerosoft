@@ -9,7 +9,7 @@ import QuickFilterPicker from './QuickFilterPicker';
 import ExportViewButton from './ExportViewButton';
 import { quickFiltersFor } from '@/lib/crm-quick-filters';
 import { ACTIVITY_DATE_SORTS, type ActivityDateSort } from '@/lib/crm-activity-dates';
-import type { ExtraSort } from '@/lib/crm-list-sort';
+import { sortColumn, type ExtraSort } from '@/lib/crm-list-sort';
 
 interface CustomFieldOption {
   name: string;
@@ -49,6 +49,8 @@ interface DealsFiltersProps {
   /** Query param `filters` crudo (advanced filter builder); se preserva al navegar. */
   advanced?: string;
   sort: 'newest' | 'oldest' | 'amount' | 'amount_asc' | 'close_date' | 'close_date_desc' | ActivityDateSort | ExtraSort;
+  /** "Después por" (otro orden que desempata `sort`; '' = ninguno). */
+  sort2?: string;
   stages: Array<{ id: string; name: string }>;
   priorities: Array<{ value: string; label: string }>;
   sources: Array<{ value: string; label: string }>;
@@ -89,6 +91,7 @@ export default function DealsFilters({
   custom,
   advanced,
   sort,
+  sort2 = '',
   stages,
   priorities,
   sources,
@@ -126,6 +129,7 @@ export default function DealsFilters({
       filters: advanced || undefined,
       qf: qf || undefined,
       sort: sort !== 'newest' ? sort : undefined,
+      sort2: sort2 || undefined,
       ...keep,
       ...patch,
     };
@@ -318,6 +322,17 @@ export default function DealsFilters({
     stalled: t('deals.filterStalled'),
   };
 
+  const sortOptions: Array<{ value: string; label: string }> = [
+    { value: 'newest', label: t('deals.sortNewest') },
+    { value: 'oldest', label: t('deals.sortOldest') },
+    { value: 'amount', label: t('deals.sortAmount') },
+    { value: 'amount_asc', label: t('deals.sortAmountAsc') },
+    { value: 'close_date', label: t('deals.sortCloseDate') },
+    { value: 'close_date_desc', label: t('deals.sortCloseDesc') },
+    ...ACTIVITY_DATE_SORTS.map((v) => ({ value: v, label: t(`activityDates.sort.${v}`) })),
+    ...extraSorts,
+  ];
+
   return (
     <div className="filter-bar deals-filter-bar">
       <div className="filter-toolbar">
@@ -345,26 +360,38 @@ export default function DealsFilters({
               <select
                 className="filter-select filter-sort"
                 value={sort}
-                onChange={(e) => go({ sort: e.target.value === 'newest' ? undefined : e.target.value })}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  // El "después por" de la misma columna, o con un orden por fecha de creación, ya no desempata nada.
+                  const keep2 = sort2 && sortColumn(next) !== 'created' && sortColumn(next) !== sortColumn(sort2);
+                  go({ sort: next === 'newest' ? undefined : next, sort2: keep2 ? sort2 : undefined });
+                }}
                 aria-label={t('common.sortBy')}
               >
-                <option value="newest">{t('deals.sortNewest')}</option>
-                <option value="oldest">{t('deals.sortOldest')}</option>
-                <option value="amount">{t('deals.sortAmount')}</option>
-                <option value="amount_asc">{t('deals.sortAmountAsc')}</option>
-                <option value="close_date">{t('deals.sortCloseDate')}</option>
-                <option value="close_date_desc">{t('deals.sortCloseDesc')}</option>
-                {ACTIVITY_DATE_SORTS.map((v) => (
-                  <option key={v} value={v}>
-                    {t(`activityDates.sort.${v}`)}
-                  </option>
-                ))}
-                {extraSorts.map((o) => (
+                {sortOptions.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
                   </option>
                 ))}
               </select>
+              {sortColumn(sort) !== 'created' && (
+                <select
+                  className="filter-select filter-sort"
+                  value={sort2}
+                  onChange={(e) => go({ sort2: e.target.value || undefined })}
+                  aria-label={t('listSort.thenBy')}
+                  data-testid="deals-sort2"
+                >
+                  <option value="">{t('listSort.thenByNone')}</option>
+                  {sortOptions
+                    .filter((o) => sortColumn(o.value) !== 'created' && sortColumn(o.value) !== sortColumn(sort))
+                    .map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {t('listSort.thenByOption', { label: o.label })}
+                      </option>
+                    ))}
+                </select>
+              )}
               {canExport && <ExportViewButton entity="deals" />}
               <ColumnsSlot />
             </>
