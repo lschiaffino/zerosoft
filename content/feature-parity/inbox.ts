@@ -737,6 +737,13 @@ const parity: ProductParity = {
         'Como o WhatsApp Web com a aba em segundo plano: a contagem de não lidas no título da aba e sobre o ícone, e um tom curto quando chega uma mensagem em uma conversa que não está silenciada. O tom se desliga por navegador (Ajustes › Notificações). Cada conversa do WhatsApp pode ter o seu tom, como as notificações personalizadas do WhatsApp no celular: Tom de notificação nos dados do contato oferece cinco tons (cada um toca uma vez ao escolher) ou Nenhum, que não toca sem silenciar a conversa. Fica salvo neste navegador.',
       ],
     }),
+    row('wa-notification-previews', 'whatsapp', ['Notifications without previews', 'Avisos sin vista previa', 'Avisos sem prévia'], 'have', {
+      detail: [
+        'Like Settings › Notifications › Show previews in WhatsApp Web: turned off, the push notification of a new message says which chat it is from but not what it says. Per browser, in Settings (Apps in Lines, Notifications in Inbox). Notifications of the other apps keep their text.',
+        'Como Ajustes › Notificaciones › Mostrar vistas previas de WhatsApp Web: apagado, el aviso push de un mensaje nuevo dice de qué chat es pero no lo que dice. Por navegador, en Ajustes (Apps en Lines, Notificaciones en Inbox). Los avisos de las otras apps siguen con su texto.',
+        'Como Configurações › Notificações › Mostrar prévias do WhatsApp Web: desligado, o aviso push de uma mensagem nova diz de qual conversa é, mas não o que ela diz. Por navegador, em Ajustes (Apps no Lines, Notificações no Inbox). Os avisos dos outros apps continuam com o texto.',
+      ],
+    }),
     row('wa-mobile', 'whatsapp', ['Phone gestures', 'Gestos del teléfono', 'Gestos do celular'], 'partial', {
       detail: [
         'Swipe a message right to reply, swipe a chat right for read and pin or left for archive and more (also with the mouse), hold it to drop it on a folder. In the browser, not a native app',

@@ -167,3 +167,32 @@ test('Inbox: la cuenta en el título y en el ícono, y un sonido cuando llega un
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem('zs.wa.sound'))).toBe('off');
   expect(errors).toEqual([]);
 });
+
+// ---------------------------------------------------------------- Vistas previas de los avisos
+
+/**
+ * "Mostrar vistas previas" de los avisos, como en WhatsApp Web: un interruptor de este navegador en Ajustes de las
+ * dos apps (el service worker lo usa para no mostrar el texto; eso lo cubre tests/unit/sw-push-previews.test.ts).
+ */
+for (const app of [
+  { name: 'Lines', url: '/en/app/lines/settings?tab=apps' },
+  { name: 'Inbox', url: '/en/app/inbox/settings' },
+]) {
+  test(`${app.name}: Mostrar vistas previas queda guardado en este navegador`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto(app.url, { waitUntil: 'networkidle' });
+    const toggle = page.getByTestId('wa-push-previews');
+    await expect(toggle).toBeChecked({ timeout: OPEN_MS });
+    await toggle.uncheck();
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem('zs.wa.pushPreviews'))).toBe('off');
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByTestId('wa-push-previews')).not.toBeChecked({ timeout: OPEN_MS });
+    await page.getByTestId('wa-push-previews').check();
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem('zs.wa.pushPreviews'))).toBeNull();
+    // A 390 px el ajuste entra sin scroll lateral.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(page.getByTestId('wa-push-previews')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
