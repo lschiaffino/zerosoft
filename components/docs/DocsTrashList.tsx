@@ -18,7 +18,6 @@ interface DocsTrashListProps {
   labels: {
     restore: string;
     deleteForever: string;
-    confirmDelete: string;
   };
 }
 
@@ -35,6 +34,8 @@ export default function DocsTrashList({ pages, canDelete = true, labels }: DocsT
   const [bulk, setBulk] = useState<'restore' | 'delete' | null>(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [failedCount, setFailedCount] = useState(0);
+  /** Página que espera confirmar "Eliminar para siempre" desde su fila. */
+  const [confirmOne, setConfirmOne] = useState<DocsPageSummary | null>(null);
   const allRef = useRef<HTMLInputElement | null>(null);
 
   const visible = useMemo(() => filterTrash(pages, query, t('untitled')), [pages, query, t]);
@@ -81,12 +82,12 @@ export default function DocsTrashList({ pages, canDelete = true, labels }: DocsT
   };
 
   const deleteForever = async (pageId: string) => {
-    if (!confirm(labels.confirmDelete)) return;
     setPendingId(pageId);
     try {
       if (await deleteOne(pageId)) router.refresh();
     } finally {
       setPendingId(null);
+      setConfirmOne(null);
     }
   };
 
@@ -217,7 +218,8 @@ export default function DocsTrashList({ pages, canDelete = true, labels }: DocsT
                       type="button"
                       className="btn btn-ghost btn-danger btn-sm"
                       disabled={rowBusy}
-                      onClick={() => deleteForever(page.id)}
+                      onClick={() => setConfirmOne(page)}
+                      data-testid="docs-trash-delete-one"
                     >
                       {labels.deleteForever}
                     </button>
@@ -227,6 +229,20 @@ export default function DocsTrashList({ pages, canDelete = true, labels }: DocsT
             );
           })}
         </ul>
+      )}
+      {/* Montado solo mientras pregunta: un solo <dialog> en la página a la vez. */}
+      {confirmOne && (
+        <ConfirmDialog
+          open
+          title={t('trash.deleteOneTitle', { title: confirmOne.title || t('untitled') })}
+          body={t('trash.deleteOneBody')}
+          confirmLabel={labels.deleteForever}
+          cancelLabel={t('trash.cancel')}
+          danger
+          busy={pendingId === confirmOne.id}
+          onConfirm={() => void deleteForever(confirmOne.id)}
+          onCancel={() => setConfirmOne(null)}
+        />
       )}
       <ConfirmDialog
         open={confirmBulkDelete}

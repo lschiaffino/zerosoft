@@ -711,9 +711,39 @@
       "name": "Website grader",
       "short": "Score your site on speed, SEO, security, mobile and accessibility.",
       "metaTitle": "Free website grader: SEO, speed and security check",
-      "metaDescription": "Grade your website out of 100: HTTPS, speed, page size, meta tags, Open Graph, robots.txt, sitemap, mobile viewport and alt text, with fixes.",
+      "metaDescription": "Grade your website out of 100 on SEO, speed, security, mobile and accessibility, with a step-by-step guide to what to fix first.",
       "title": "Website grader",
       "sub": "Enter your URL and get a score out of 100 across security, performance, SEO, mobile and accessibility, with a concrete fix for every issue.",
+      "guide": {
+        "title": "How to grade your website and what to fix first",
+        "intro": "The check takes a few seconds. Deciding where to start takes longer. This is the order to work through the report.",
+        "steps": [
+          {
+            "h": "Grade the page that matters most",
+            "p": "Each URL is graded on its own. Besides the home page, try the page your ads point to, your pricing page or the article that brings the most visits. A clean home page says nothing about a landing page with a heavy script or no meta description."
+          },
+          {
+            "h": "Read the score by category",
+            "p": "The total comes from five weighted categories: SEO is worth 30 points, performance 25, security 20, accessibility 15 and mobile 10. A score of 80 or more is solid, 55 to 79 leaves clear room to improve, and below 55 start with what is marked in red. A pass earns the full weight of a check and a warning earns half."
+          },
+          {
+            "h": "First, make sure Google can index it",
+            "p": "A \"noindex\" in the robots meta tag or the X-Robots-Tag header removes the page from search results even if everything else is perfect, so check that before anything else. Then confirm there is a robots.txt at the root, a sitemap.xml (or a robots.txt line that says where it is) and a canonical URL on the page."
+          },
+          {
+            "h": "Then, what people see in search results",
+            "p": "The title (10 to 70 characters) and meta description (50 to 170) are what people read before they click. Write them for that specific page, with the words your customers search for. Add a single H1 that says what the page is about, plus og:title, og:description and og:image so the link looks right when shared on Slack or LinkedIn."
+          },
+          {
+            "h": "Most speed fixes live on the server",
+            "p": "The grader measures how long your server takes to return the HTML (aim for under 800 ms), whether it compresses it with Brotli or gzip, whether it sends cache headers and whether the HTML is under 150 KB. Most of this is set in your hosting or CDN, without touching the design. Scripts in the head without async or defer delay the first paint: move them or mark them."
+          },
+          {
+            "h": "Mobile and accessibility, then grade it again",
+            "p": "A viewport meta tag with width=device-width makes the site readable on a phone. The lang attribute, alt text on images, an aria-label on icon-only links and a label on every form field help people who use a screen reader. When you are done, grade the same URL again to confirm the change."
+          }
+        ]
+      },
       "ctaTitle": "Know what visitors click",
       "ctaBody": "Share short links with zerosoft Link and see clicks by source, country and device, without cookies.",
       "faq": [
@@ -724,6 +754,14 @@
         {
           "q": "Is it the same as Google PageSpeed?",
           "a": "No. We check the HTML and headers your server returns, which is fast and catches most basics. PageSpeed runs a full browser for detailed performance metrics."
+        },
+        {
+          "q": "What is a good score?",
+          "a": "A score of 80 or more is solid. Between 55 and 79 the site works, with clear improvements to make. Below 55, start with the checks marked as failed, since each one loses its full weight."
+        },
+        {
+          "q": "Why does the score change if I run it twice?",
+          "a": "Server response time varies between requests, especially if your hosting has to wake up or your cache was empty. The other checks depend on the HTML and headers, so they only change when you change something on the site."
         },
         {
           "q": "Can it check pages behind a login?",

@@ -134,6 +134,20 @@ const field = (dlg: Locator, name: string) =>
 const picked = (dlg: Locator) => dlg.locator('.ui-filter-count');
 
 /** La bandeja con la búsqueda puesta en la etiqueta del test: solo sus chats. */
+/** La caja de la lista cuando dos medidas seguidas (con medio segundo entre una y otra) dan lo mismo. */
+async function steadyBox(page: Page) {
+  let last = '';
+  let box: { x: number; y: number; width: number; height: number } | null = null;
+  await expect(async () => {
+    box = await page.locator('.gr-rows').boundingBox();
+    const now = JSON.stringify(box);
+    const same = now === last;
+    last = now;
+    expect(same).toBe(true);
+  }).toPass({ timeout: 10_000, intervals: [500] });
+  return box;
+}
+
 async function openInbox(page: Page, w: World) {
   await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
   await page.evaluate(() => window.sessionStorage.clear());
@@ -160,8 +174,9 @@ test('panel de filtros: elegir, aplicar, chips, sacar uno, restablecer y descart
     await expectRows(page, w, ['a', 'b', 'c', 'd', 'e']);
     await expect(chips(page)).toHaveCount(0);
 
-    // Abrir: la lista no se mueve, el panel flota sobre la lista y la conversación.
-    const listBox = await page.locator('.gr-rows').boundingBox();
+    // Abrir: la lista no se mueve, el panel flota sobre la lista y la conversación. Se mide cuando la lista ya quedó
+    // quieta (la búsqueda recién escrita todavía puede sumar o sacar algo arriba, como los filtros por tipo).
+    const listBox = await steadyBox(page);
     await filterButton(page).click();
     const dlg = panel(page);
     await expect(dlg).toBeVisible();

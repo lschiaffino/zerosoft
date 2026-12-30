@@ -45,7 +45,7 @@ export async function hasDocsListeners(ws: string, type: DocsEventType): Promise
       .get(ws, type);
     if (flow) return true;
     const hook = await getDb()
-      .prepare('SELECT 1 FROM webhooks WHERE user_id = ? AND active = 1 AND events LIKE ? LIMIT 1')
+      .prepare("SELECT 1 FROM webhooks WHERE user_id = ? AND active = 1 AND scope = '' AND events LIKE ? LIMIT 1")
       .get(ws, `%"${type}"%`);
     return Boolean(hook);
   } catch {

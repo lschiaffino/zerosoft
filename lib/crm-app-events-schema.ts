@@ -1,10 +1,11 @@
 /**
  * Cuerpo de POST /api/v1/crm/timeline-events (lib/crm-app-events.ts): un evento de una app en el
- * timeline de un contacto, una empresa o un deal. Sin dependencias de servidor.
+ * timeline de un contacto, una empresa, un deal, un lead, un ticket o un registro de objeto propio. Sin
+ * dependencias de servidor.
  */
 import { z } from 'zod';
 
-export const APP_EVENT_OBJECTS = ['contact', 'company', 'deal'] as const;
+export const APP_EVENT_OBJECTS = ['contact', 'company', 'deal', 'lead', 'ticket', 'object_record'] as const;
 
 export const APP_EVENT_LIMITS = {
   app: 80,
@@ -22,7 +23,7 @@ const L = APP_EVENT_LIMITS;
 
 export const timelineEventSchema = z
   .object({
-    /** contact, company o deal. */
+    /** contact, company, deal, lead, ticket u object_record (registro de un objeto propio). */
     objectType: z.enum(APP_EVENT_OBJECTS),
     /** Id del registro. En contactos se puede pasar `email` en su lugar. */
     recordId: z.string().trim().min(1).max(100).optional(),

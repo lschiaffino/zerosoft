@@ -123,9 +123,26 @@ export function RecordTopNav({ base, back }: { base: string; back: { href: strin
   }, [entity, id]);
 
   // Cambios de un compañero en esta ficha: se vuelve a pedir la página (con el alcance de siempre).
+  // Las fichas de un ticket y de un registro de un objeto propio también (sin ‹ ›: sus listas no guardan la navegación).
+  const ticketId = /^\/app\/crm\/tickets\/([^/?#]+)/.exec(base)?.[1] ?? '';
+  const objectRecordId = /^\/app\/crm\/objects\/[^/?#]+\/([^/?#]+)/.exec(base)?.[1] ?? '';
+  const kind =
+    entity === 'contacts'
+      ? 'contact'
+      : entity === 'companies'
+        ? 'company'
+        : entity === 'deals'
+          ? 'deal'
+          : entity === 'leads'
+            ? 'lead'
+            : ticketId
+              ? 'ticket'
+              : objectRecordId
+                ? 'object'
+                : null;
+  const liveId = kind === 'ticket' ? ticketId : kind === 'object' ? objectRecordId : id;
   // Si deja de estar (otra persona la borró o ya no la ve), se avisa en vez de recargar a un 404.
-  const kind = entity === 'contacts' ? 'contact' : entity === 'companies' ? 'company' : entity === 'deals' ? 'deal' : entity === 'leads' ? 'lead' : null;
-  useCrmLive(kind && id ? { record: { kind, id } } : null, undefined, { onGone: () => setGone(true) });
+  useCrmLive(kind && liveId ? { record: { kind, id: liveId } } : null, undefined, { onGone: () => setGone(true) });
 
   const n = nav ? neighbors(nav.ids, id) : null;
   // La pestaña de la ficha se mantiene al pasar al siguiente.

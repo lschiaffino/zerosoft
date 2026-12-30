@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_NAV_IDS, parseTaskNav, taskNavKey, taskNeighbors } from '@/lib/crew/task-nav';
+import { MAX_NAV_IDS, newTaskKey, newTasksAfter, parseTaskNav, parseTaskNavDone, taskNavKey, taskNeighbors } from '@/lib/crew/task-nav';
+import type { SeenState } from '@/lib/crew/task-seen';
 
 const key = (k: string, extra: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean; defaultPrevented: boolean; isComposing: boolean; target: EventTarget | null }> = {}) => ({
   key: k,
@@ -47,5 +48,54 @@ describe('Crew: tarea anterior / siguiente', () => {
     }
     expect(taskNavKey(key('j', { target: { tagName: 'DIV', isContentEditable: true } as unknown as EventTarget }))).toBeNull();
     expect(taskNavKey(key('j', { target: { tagName: 'PRE', isContentEditable: false } as unknown as EventTarget }))).toBe('next');
+  });
+});
+
+describe('Crew: siguiente nueva (N)', () => {
+  const since = '2026-12-30T10:00:00.000Z';
+  const after = (min: number) => new Date(Date.parse(since) + min * 60_000).toISOString();
+
+  it('lee las terminadas sin confiar en la forma; lo guardado antes de esto no trae ninguna', () => {
+    expect(parseTaskNavDone(null)).toEqual({});
+    expect(parseTaskNavDone('no es json')).toEqual({});
+    expect(parseTaskNavDone(JSON.stringify({ ids: ['a'] }))).toEqual({});
+    expect(parseTaskNavDone(JSON.stringify({ ids: ['a'], done: ['a'] }))).toEqual({});
+    // Solo ids de la lista y fechas válidas.
+    expect(parseTaskNavDone(JSON.stringify({ ids: ['a', 'b'], done: { a: after(1), b: 'ayer', z: after(2) } }))).toEqual({ a: after(1) });
+  });
+
+  it('las nuevas después de la actual, dando la vuelta, nunca la actual', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e'];
+    const done = { a: after(1), b: after(2), c: after(3), e: after(5) }; // d sigue corriendo
+    const seen: SeenState = { since, seen: { b: after(2) } }; // b ya la abriste
+    expect(newTasksAfter(ids, done, 'c', seen)).toEqual(['e', 'a']);
+    expect(newTasksAfter(ids, done, 'a', seen)).toEqual(['c', 'e']);
+    // Fuera de la lista (link directo): desde arriba.
+    expect(newTasksAfter(ids, done, 'x', seen)).toEqual(['a', 'c', 'e']);
+    expect(newTasksAfter(ids, done, null, seen)).toEqual(['a', 'c', 'e']);
+    // Sin base todavía: ninguna.
+    expect(newTasksAfter(ids, done, 'c', null)).toEqual([]);
+  });
+
+  it('terminadas antes de la base no cuentan, salvo las marcadas como no leídas; un seguimiento nuevo vuelve a contar', () => {
+    const ids = ['a', 'b', 'c'];
+    const done = { a: '2026-12-29T10:00:00.000Z', b: '2026-12-29T11:00:00.000Z', c: after(9) };
+    const seen: SeenState = { since, seen: { c: after(3) }, unread: ['b'] };
+    expect(newTasksAfter(ids, done, null, seen)).toEqual(['b', 'c']);
+  });
+
+  it('la tecla: n sin modificadores, nunca mientras se escribe', () => {
+    expect(newTaskKey(key('n'))).toBe(true);
+    expect(newTaskKey(key('N'))).toBe(true);
+    expect(newTaskKey(key('j'))).toBe(false);
+    expect(newTaskKey(key('n', { metaKey: true }))).toBe(false);
+    expect(newTaskKey(key('n', { ctrlKey: true }))).toBe(false);
+    expect(newTaskKey(key('n', { altKey: true }))).toBe(false);
+    expect(newTaskKey(key('n', { defaultPrevented: true }))).toBe(false);
+    expect(newTaskKey(key('n', { isComposing: true }))).toBe(false);
+    for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) {
+      expect(newTaskKey(key('n', { target: { tagName, isContentEditable: false } as unknown as EventTarget }))).toBe(false);
+    }
+    expect(newTaskKey(key('n', { target: { tagName: 'DIV', isContentEditable: true } as unknown as EventTarget }))).toBe(false);
   });
 });

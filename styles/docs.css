@@ -2760,6 +2760,15 @@ blockquote.docs-comment-quote { cursor: default; white-space: normal; }
 .docs-diff-run { margin: 4px 0 10px; font-size: 0.75rem; color: var(--ink-3); }
 .docs-diff-empty { color: var(--ink-3); }
 .docs-versions-first { margin-top: 8px; }
+/* Restaurar un solo bloque (vista "Comparar con la actual"). */
+.docs-diff-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
+.docs-diff-restore { flex: none; margin: -4px 0; }
+@media (pointer: coarse) {
+  .docs-diff-restore { --btn-h: 40px; min-height: 40px; margin: 0; }
+}
+.docs-versions-restored { margin: 0 0 8px; }
+.docs-versions-restored:empty { margin: 0; }
+.docs-versions-restored:focus { outline: none; }
 
 /* Teamspaces en el sidebar. */
 .docs-teamspaces { margin: 8px 0; }
