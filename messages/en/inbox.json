@@ -726,6 +726,9 @@
       "resyncBody": "WhatsApp only sends chat history when a device is linked. To bring it in, Inbox ends the current session and shows a new QR code: scan it from WhatsApp › Linked devices. Chats already here stay. History can take a few minutes to show up.",
       "resyncYes": "Show new QR",
       "addAnother": "Link another number",
+      "archiveSyncTitle": "Archive sync with WhatsApp",
+      "archiveSyncDesc": "Archiving goes both ways: a chat you archive on your phone shows archived in Inbox, and one you archive in Inbox archives on your phone. A new message brings it back, like on WhatsApp.",
+      "archiveSyncMore": "If archiving stops syncing, Inbox shows a notice above the list and on the number in Settings; Re-sync on that number fixes it. Some connection types do not sync archiving, and Settings says so on the number. An archive that arrives before its chat is applied as soon as the chat shows up.",
       "archiveBroken": "WhatsApp archiving is not syncing on this number: archiving here doesn't reach the phone, and archiving on the phone doesn't show up here. Use Sync again to link it again and fix it.",
       "archiveShort": "Archiving is not syncing on this number",
       "archiveWhy": "Why, and how to fix it"

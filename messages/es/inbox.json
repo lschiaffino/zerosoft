@@ -726,6 +726,9 @@
       "resyncBody": "WhatsApp manda el historial de chats solo cuando se vincula un dispositivo. Para traerlo, Inbox cierra la sesión actual y te muestra un QR nuevo: escanealo desde WhatsApp › Dispositivos vinculados. Los chats que ya están acá quedan. El historial puede tardar unos minutos en aparecer.",
       "resyncYes": "Mostrar QR nuevo",
       "addAnother": "Vincular otro número",
+      "archiveSyncTitle": "Archivado sincronizado con WhatsApp",
+      "archiveSyncDesc": "El archivado va en los dos sentidos: un chat que archivás en el teléfono aparece archivado en Inbox, y uno que archivás en Inbox se archiva en el teléfono. Un mensaje nuevo lo vuelve a traer, como en WhatsApp.",
+      "archiveSyncMore": "Si el archivado deja de sincronizarse, Inbox lo avisa arriba de la lista y en el número en Ajustes; Volver a sincronizar en ese número lo arregla. Algunos tipos de conexión no sincronizan el archivado, y Ajustes lo dice en el número. Un archivado que llega antes que su chat se aplica apenas aparece el chat.",
       "archiveBroken": "El archivado de WhatsApp no se está sincronizando en este número: lo que archivás acá no llega al teléfono y lo que archivás en el teléfono no aparece acá. Usá Volver a sincronizar para vincularlo de nuevo y arreglarlo.",
       "archiveShort": "El archivado no se sincroniza en este número",
       "archiveWhy": "Por qué y cómo arreglarlo"

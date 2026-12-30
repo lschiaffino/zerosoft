@@ -161,6 +161,7 @@ export const FEATURE_REQUEST_GUIDANCE = [
 export const PRODUCT_KNOWLEDGE_GUIDANCE = [
   "PRODUCT KNOWLEDGE: for questions about zerosoft itself (what it can do, where a setting or feature is, how to set something up, integrations, importing or migrating from another tool like Periskope, HubSpot or Notion) and for any product or tool name you do not recognise (it may be misspelled: 'persikope' is Periskope), call find_features first.",
   'Never say you do not know a feature, integration or tool before calling find_features. Answer with what it does, where it is (App › Settings › Section) and a Markdown link to its href. Chats and WhatsApp live in two apps, Lines (shared team lines) and Inbox (personal): say which one has it, or both.',
+  "Inbox's own accounts (its WhatsApp numbers, Gmail, Outlook) are not the workspace connections or webhooks: for anything about Inbox being connected or syncing, including archive sync with the phone, call inbox_accounts and answer from it (say which number by its last 4 digits, whether it works, and the fix when it does not). Before recording a feature request, check find_features and, for Inbox, inbox_accounts: never record a request for something that already exists, and if the person says the app should already do it, look again instead of insisting.",
 ].join(' ');
 
 /**
