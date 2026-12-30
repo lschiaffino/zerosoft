@@ -12,7 +12,8 @@ import ExportViewButton from './ExportViewButton';
 import { quickFiltersFor } from '@/lib/crm-quick-filters';
 import { OWNER_UNASSIGNED } from '@/lib/crm-filter-model';
 import { ACTIVITY_DATE_SORTS, type ActivityDateSort } from '@/lib/crm-activity-dates';
-import type { ExtraSort } from '@/lib/crm-list-sort';
+import { thenBySort, type ExtraSort } from '@/lib/crm-list-sort';
+import ThenBySelect from './ThenBySelect';
 
 export type ContactSort =
   | 'newest'
@@ -57,6 +58,8 @@ interface ContactsFiltersProps {
   /** Query param `filters` crudo (advanced filter builder); se preserva al navegar. */
   advanced?: string;
   sort: ContactSort;
+  /** "Después por" (otro orden que desempata `sort`; '' = ninguno). */
+  sort2?: string;
   owners: Array<{ value: string; label: string }>;
   customFields: CustomFieldOption[];
   /** Params que se conservan al filtrar (vista activa, columnas; lib/crm-views-shared.ts). */
@@ -90,6 +93,7 @@ export default function ContactsFilters({
   custom,
   advanced,
   sort,
+  sort2 = '',
   owners,
   customFields,
   keep = {},
@@ -120,6 +124,7 @@ export default function ContactsFilters({
       filters: advanced || undefined,
       qf: qf || undefined,
       sort: sort !== 'newest' ? sort : undefined,
+      sort2: sort2 || undefined,
       ...keep,
       ...patch,
     };
@@ -283,6 +288,19 @@ export default function ContactsFilters({
     tag: t('tags.filter'),
   };
 
+  const sortOptions: Array<{ value: string; label: string }> = [
+    { value: 'newest', label: t('contacts.sortNewest') },
+    { value: 'oldest', label: t('contacts.sortOldest') },
+    { value: 'name', label: t('contacts.sortName') },
+    { value: 'name_desc', label: t('contacts.sortNameDesc') },
+    { value: 'email', label: t('contacts.sortEmail') },
+    { value: 'email_desc', label: t('contacts.sortEmailDesc') },
+    { value: 'score', label: t('scoring.sortHigh') },
+    { value: 'score_asc', label: t('scoring.sortLow') },
+    ...ACTIVITY_DATE_SORTS.map((v) => ({ value: v, label: t(`activityDates.sort.${v}`) })),
+    ...extraSorts,
+  ];
+
   return (
     // La misma barra que deals (styles/crm.css .deals-filter-bar): las tres listas se ven igual.
     <div className="filter-bar deals-filter-bar">
@@ -309,28 +327,20 @@ export default function ContactsFilters({
           <select
             className="filter-select filter-sort"
             value={sort}
-            onChange={(e) => go({ sort: e.target.value === 'newest' ? undefined : e.target.value })}
+            onChange={(e) => {
+              const next = e.target.value;
+              // El "después por" de la misma columna, o con un orden por fecha de creación, ya no desempata nada.
+              go({ sort: next === 'newest' ? undefined : next, sort2: thenBySort(next, sort2, () => true) || undefined });
+            }}
             aria-label={t('common.sortBy')}
           >
-            <option value="newest">{t('contacts.sortNewest')}</option>
-            <option value="oldest">{t('contacts.sortOldest')}</option>
-            <option value="name">{t('contacts.sortName')}</option>
-            <option value="name_desc">{t('contacts.sortNameDesc')}</option>
-            <option value="email">{t('contacts.sortEmail')}</option>
-            <option value="email_desc">{t('contacts.sortEmailDesc')}</option>
-            <option value="score">{t('scoring.sortHigh')}</option>
-            <option value="score_asc">{t('scoring.sortLow')}</option>
-            {ACTIVITY_DATE_SORTS.map((v) => (
-              <option key={v} value={v}>
-                {t(`activityDates.sort.${v}`)}
-              </option>
-            ))}
-            {extraSorts.map((o) => (
+            {sortOptions.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </select>
+          <ThenBySelect sort={sort} value={sort2} options={sortOptions} onChange={(v) => go({ sort2: v })} testId="contacts-sort2" />
           {canExport && <ExportViewButton entity="contacts" />}
           <ColumnsSlot />
         </div>
