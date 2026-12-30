@@ -1,8 +1,8 @@
 import type { ChangelogEntry } from '../changelog';
 
 export default {
-  id: '2026-12-31-0005-lines-inbox-file-not-email',
-  date: '2026-12-31',
+  id: '2026-12-30-2316-lines-inbox-file-not-email',
+  date: '2026-12-30',
   title: {
     en: 'Lines and Inbox: file names with @ are no longer email links',
     es: 'Lines e Inbox: los nombres de archivo con @ ya no son links de mail',
