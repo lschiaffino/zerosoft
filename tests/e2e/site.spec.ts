@@ -115,6 +115,48 @@ test('la figura que se arrastra no bloquea el scroll en el teléfono', async ({ 
   }
 });
 
+test('en el teléfono, Empezá gratis del header mide lo mismo que el menú (40px)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/es');
+  const cta = page.locator('.hd-right .btn-sm:visible').first();
+  const burger = page.locator('.nav-burger');
+  await expect(burger).toBeVisible();
+  const [c, b] = [await cta.boundingBox(), await burger.boundingBox()];
+  expect(c!.height).toBeGreaterThanOrEqual(40);
+  expect(Math.round(c!.height)).toBe(Math.round(b!.height));
+});
+
+test('los ceros de las apps se leen sobre el pie en tinta, en claro y en oscuro', async ({ page }) => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/es');
+    // Contraste WCAG de cada cero contra el fondo del pie, leyendo los colores ya resueltos con un canvas.
+    const worst = await page.evaluate(() => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 1;
+      const cx = cv.getContext('2d', { willReadFrequently: true })!;
+      const rgb = (c: string) => {
+        cx.clearRect(0, 0, 1, 1);
+        cx.fillStyle = c;
+        cx.fillRect(0, 0, 1, 1);
+        return Array.from(cx.getImageData(0, 0, 1, 1).data.slice(0, 3));
+      };
+      const lum = ([r, g, b]: number[]) =>
+        [r, g, b].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const bg = lum(rgb(getComputedStyle(document.querySelector('.site-footer')!).backgroundColor));
+      const zeros = [...document.querySelectorAll('.site-footer .product-zero')];
+      return Math.min(
+        ...zeros.map((e) => {
+          const fg = lum(rgb(getComputedStyle(e).color));
+          return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+        }),
+      );
+    });
+    // 3:1 es el mínimo para un gráfico (WCAG 1.4.11); Books y Sign quedaban en 1,9.
+    expect(worst, colorScheme).toBeGreaterThanOrEqual(3);
+  }
+});
+
 test('el 404 lleva el cero en el medio y sigue pudiendo volver al inicio', async ({ page }) => {
   await page.goto('/es/esta-pagina-no-existe');
   await expect(page.locator('.nf-art pre')).toBeVisible();
