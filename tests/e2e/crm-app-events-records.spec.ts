@@ -92,7 +92,8 @@ for (const [name, phone, theme] of [
         await expect(panel(page).getByTestId('crm-timeline-item').filter({ hasText: `Plain note ${ws.tag}` })).toBeVisible();
         await noSideScroll(page);
         await settle(page);
-        await check(page, `app events ${kind} ${name}`);
+        // Tamaño de toque solo con puntero grueso: a 1280 la barra lateral tiene filas de 36px, como en el resto.
+        await check(page, `app events ${kind} ${name}`, { tap: phone });
         await page.screenshot({ path: info.outputPath(`${kind}-${phone ? '390' : '1280'}-${theme}.png`), fullPage: true });
 
         // La casilla del filtro lo esconde y deja la nota; Esc cierra el menú.
@@ -132,7 +133,7 @@ test('la ficha del lead con un evento de app en los cinco aspectos', async ({ br
       await expect(appItems(page).filter({ hasText: `Service ${ws.tag} done` })).toBeVisible();
       await noSideScroll(page);
       await settle(page);
-      await check(page, `app events lead ${look}`);
+      await check(page, `app events lead ${look}`, { tap: false });
       await page.screenshot({ path: info.outputPath(`lead-${look}.png`), fullPage: true });
     }
   } finally {
