@@ -279,6 +279,14 @@ function attachmentsLine(atts: AttachmentPart[]): string {
   ].join(' ');
 }
 
+/**
+ * El modelo pidió una herramienta en un paso con `toolChoice: 'none'` (el cierre al llegar al tope). Desde ai 7.1 el SDK
+ * lo corta con este error; no es una falla del proveedor: el modelo no cerró y el cierre lo arma el servidor.
+ */
+function isToolChoiceViolation(err: unknown): boolean {
+  return Boolean(err && typeof err === 'object' && (err as { name?: unknown }).name === 'AI_ToolChoiceViolationError');
+}
+
 function errorCode(err: unknown): string {
   if (err instanceof AiError) return err.code;
   const msg = err instanceof Error ? err.message : String(err);
@@ -493,7 +501,7 @@ export async function* runAssistantTurn(opts: TurnOptions): AsyncGenerator<Assis
         const u = raw.totalUsage as { inputTokens?: number; outputTokens?: number } | undefined;
         usage = { inputTokens: usage.inputTokens + (u?.inputTokens ?? 0), outputTokens: usage.outputTokens + (u?.outputTokens ?? 0) };
       } else if (raw.type === 'error') {
-        failed = errorCode(raw.error);
+        if (!isToolChoiceViolation(raw.error)) failed = errorCode(raw.error);
       }
     }
   }
@@ -526,7 +534,7 @@ export async function* runAssistantTurn(opts: TurnOptions): AsyncGenerator<Assis
   try {
     yield* pump(result.stream as AsyncIterable<{ type: string } & Record<string, unknown>>);
   } catch (err) {
-    failed = errorCode(err);
+    if (!isToolChoiceViolation(err)) failed = errorCode(err);
   }
   const aborted = Boolean(opts.abortSignal?.aborted);
   // Terminó callado (sin texto después de la última herramienta): un paso más, sin herramientas, para cerrar.
@@ -553,7 +561,7 @@ export async function* runAssistantTurn(opts: TurnOptions): AsyncGenerator<Assis
       });
       yield* pump(wrap.stream as AsyncIterable<{ type: string } & Record<string, unknown>>);
     } catch (err) {
-      failed = errorCode(err);
+      if (!isToolChoiceViolation(err)) failed = errorCode(err);
     }
   }
   // Ni así (respuesta vacía, o falló el proveedor): el cierre lo arma el servidor. Nunca un turno sin texto.
