@@ -4149,7 +4149,18 @@ export default function ChatThread(props: ThreadProps) {
           refresh();
         }}
       />
-      {viewerIndex >= 0 && <MediaViewer items={viewerItems} index={viewerIndex} onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)} onClose={() => setViewerAt(null)} />}
+      {viewerIndex >= 0 && (
+        <MediaViewer
+          items={viewerItems}
+          index={viewerIndex}
+          onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)}
+          onClose={() => setViewerAt(null)}
+          onShowInChat={(id) => {
+            const m = messages.find((x) => x.id === id);
+            if (m) window.setTimeout(() => jumpTo(m), 0);
+          }}
+        />
+      )}
       {photoOpen && chat.pictureUrl && (
         <MediaViewer
           items={[{ id: 'photo', url: chat.pictureUrl, type: 'image/jpeg', name: chat.name, caption: '', author: chat.name, createdAt: new Date().toISOString() }]}

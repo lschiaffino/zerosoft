@@ -2203,6 +2203,7 @@
     "viewer": "Media viewer",
     "download": "Download",
     "closeViewer": "Close",
+    "viewerShowInChat": "Show in chat",
     "previous": "Previous",
     "next": "Next",
     "album": "Album, {n} photos and videos",

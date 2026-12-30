@@ -182,7 +182,15 @@ export default function SharedMedia({
           </ul>
         )}
       </section>
-      {viewerIndex >= 0 && <MediaViewer items={viewerItems} index={viewerIndex} onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)} onClose={() => setViewerAt(null)} />}
+      {viewerIndex >= 0 && (
+        <MediaViewer
+          items={viewerItems}
+          index={viewerIndex}
+          onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)}
+          onClose={() => setViewerAt(null)}
+          onShowInChat={onJumpToMessage}
+        />
+      )}
     </div>
   );
 }

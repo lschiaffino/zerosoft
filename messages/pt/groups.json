@@ -2203,6 +2203,7 @@
     "viewer": "Visualizador de fotos e vídeos",
     "download": "Baixar",
     "closeViewer": "Fechar",
+    "viewerShowInChat": "Mostrar na conversa",
     "previous": "Anterior",
     "next": "Próximo",
     "album": "Álbum, {n} fotos e vídeos",
