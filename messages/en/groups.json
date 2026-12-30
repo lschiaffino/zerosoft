@@ -1450,16 +1450,16 @@
     "exampleSuffix": "Support"
   },
   "cover": {
-    "label": "How {name} organizes it",
+    "label": "{name}'s setup",
+    "leadLabel": "Setup",
     "enter": "View as {name} organizes it",
     "exit": "Back to my own setup",
-    "banner": "You are viewing this line the way {name} organizes it today: their lists and folders, read-only. To filter, move or edit your own way, make your copy: {name}'s setup stays as it is.",
+    "back": "Back",
+    "leadOn": "Read-only. To change it, save it to your lists.",
+    "banner": "{name}'s setup, read-only.",
     "views": "{name}'s lists",
     "folders": "{name}'s folders",
-    "readOnly": "{name}'s list, read-only.",
-    "copy": "Copy to my lists",
-    "copied": "Copied {name} to your lists.",
-    "copyAll": "Make my own copy to change it",
+    "copyAll": "Save to my lists",
     "copiedAll": "Your copy of {name}'s setup is ready: {lists, plural, =0 {no new lists} one {# list} other {# lists}} and {folders, plural, =0 {no folders} one {# folder} other {# folders}}. They are yours: change anything, {name}'s setup stays as it is."
   },
   "lists": {
@@ -1783,6 +1783,9 @@
     "soundTitle": "Sound",
     "soundLabel": "Play a sound when a message arrives",
     "soundHelp": "On this browser. A short tone when a message arrives in a chat that is not muted, and the unread count on the tab. With the chat open in front of you it stays quiet.",
+    "previewsLabel": "Show previews",
+    "previewsHelp": "On this browser, like WhatsApp Web. Turned off, a new message notification says which chat it is from but not what it says.",
+    "previewsHidden": "New message",
     "pushDisabled": "Push notifications are not configured on this server (VAPID keys).",
     "unsupported": "This browser does not support push notifications.",
     "onHere": "On in this browser",

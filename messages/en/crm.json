@@ -1962,7 +1962,8 @@
     "assoc_limit_company": "This record already has the most companies the limit allows. An admin can change it in CRM › Settings › Data.",
     "assoc_limit_deal": "This record already has the most deals the limit allows. An admin can change it in CRM › Settings › Data.",
     "assoc_limit_ticket": "This record already has the most tickets the limit allows. An admin can change it in CRM › Settings › Data.",
-    "assoc_limit_lead": "This record already has the most leads the limit allows. An admin can change it in CRM › Settings › Data."
+    "assoc_limit_lead": "This record already has the most leads the limit allows. An admin can change it in CRM › Settings › Data.",
+    "assoc_limit_record": "This record already has the most records of that object the limit allows. An admin can change it in CRM › Settings › Data."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -2136,7 +2137,8 @@
       "chip": "(all) {op}"
     },
     "groupTicket": "Ticket properties",
-    "groupLead": "Lead properties"
+    "groupLead": "Lead properties",
+    "groupObject": "{name} properties"
   },
   "meetings": {
     "book": "Book meeting",
@@ -7935,6 +7937,15 @@
       "deal": "Deals",
       "ticket": "Tickets",
       "lead": "Leads"
+    },
+    "customPer": "{objects} per {record}",
+    "groupCustom": "On each {object}",
+    "singular": {
+      "contact": "contact",
+      "company": "company",
+      "deal": "deal",
+      "lead": "lead",
+      "ticket": "ticket"
     }
   }
 }

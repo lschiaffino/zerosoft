@@ -555,26 +555,28 @@
    El tope va en el texto (no en la cita): limita cuánto empuja sin impedir que la cita llene una burbuja más ancha. */
 .gr-inbox .gr-bubble > .gr-quote { box-sizing: border-box; }
 .gr-inbox .gr-bubble > .gr-quote > span, .gr-inbox .gr-bubble > .gr-quote > strong { max-width: 400px; }
-.gr-inbox .gr-quote strong { font-size: var(--wa-fs-small); font-weight: 500; color: var(--wa-primary-ink); }
+/* El autor es el <strong> hijo directo: con `strong` a secas, una *negrita* del texto citado salía del color del autor
+   y con peso 500. En WhatsApp va en el color del texto, en negrita. */
+.gr-inbox .gr-quote > strong { font-size: var(--wa-fs-small); font-weight: 500; color: var(--wa-primary-ink); }
 /* Solo el hijo directo: RichText arma el texto con <span> por tramo (negrita, cursiva, menciones) y, con `span` a secas,
    cada tramo era un bloque propio: la cita medía lo que su tramo más ancho y partía el renglón en cada uno. */
 .gr-inbox .gr-quote > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .gr-inbox .gr-quote.wa-q-me { border-left-color: #06cf9c; }
-.gr-inbox .gr-quote.wa-q-me strong { color: #06a07f; }
+.gr-inbox .gr-quote.wa-q-me > strong { color: #06a07f; }
 .gr-inbox .gr-quote.wa-q-them { border-left-color: #53bdeb; }
-.gr-inbox .gr-quote.wa-q-them strong { color: var(--wa-n4); }
-.wa-q0 { border-left-color: var(--wa-n0) !important; } .wa-q0 strong { color: var(--wa-n0) !important; }
-.wa-q1 { border-left-color: var(--wa-n1) !important; } .wa-q1 strong { color: var(--wa-n1) !important; }
-.wa-q2 { border-left-color: var(--wa-n2) !important; } .wa-q2 strong { color: var(--wa-n2) !important; }
-.wa-q3 { border-left-color: var(--wa-n3) !important; } .wa-q3 strong { color: var(--wa-n3) !important; }
-.wa-q4 { border-left-color: var(--wa-n4) !important; } .wa-q4 strong { color: var(--wa-n4) !important; }
-.wa-q5 { border-left-color: var(--wa-n5) !important; } .wa-q5 strong { color: var(--wa-n5) !important; }
-.wa-q6 { border-left-color: var(--wa-n6) !important; } .wa-q6 strong { color: var(--wa-n6) !important; }
-.wa-q7 { border-left-color: var(--wa-n7) !important; } .wa-q7 strong { color: var(--wa-n7) !important; }
-.wa-q8 { border-left-color: var(--wa-n8) !important; } .wa-q8 strong { color: var(--wa-n8) !important; }
-.wa-q9 { border-left-color: var(--wa-n9) !important; } .wa-q9 strong { color: var(--wa-n9) !important; }
-.wa-q10 { border-left-color: var(--wa-n10) !important; } .wa-q10 strong { color: var(--wa-n10) !important; }
-.wa-q11 { border-left-color: var(--wa-n11) !important; } .wa-q11 strong { color: var(--wa-n11) !important; }
+.gr-inbox .gr-quote.wa-q-them > strong { color: var(--wa-n4); }
+.wa-q0 { border-left-color: var(--wa-n0) !important; } .wa-q0 > strong { color: var(--wa-n0) !important; }
+.wa-q1 { border-left-color: var(--wa-n1) !important; } .wa-q1 > strong { color: var(--wa-n1) !important; }
+.wa-q2 { border-left-color: var(--wa-n2) !important; } .wa-q2 > strong { color: var(--wa-n2) !important; }
+.wa-q3 { border-left-color: var(--wa-n3) !important; } .wa-q3 > strong { color: var(--wa-n3) !important; }
+.wa-q4 { border-left-color: var(--wa-n4) !important; } .wa-q4 > strong { color: var(--wa-n4) !important; }
+.wa-q5 { border-left-color: var(--wa-n5) !important; } .wa-q5 > strong { color: var(--wa-n5) !important; }
+.wa-q6 { border-left-color: var(--wa-n6) !important; } .wa-q6 > strong { color: var(--wa-n6) !important; }
+.wa-q7 { border-left-color: var(--wa-n7) !important; } .wa-q7 > strong { color: var(--wa-n7) !important; }
+.wa-q8 { border-left-color: var(--wa-n8) !important; } .wa-q8 > strong { color: var(--wa-n8) !important; }
+.wa-q9 { border-left-color: var(--wa-n9) !important; } .wa-q9 > strong { color: var(--wa-n9) !important; }
+.wa-q10 { border-left-color: var(--wa-n10) !important; } .wa-q10 > strong { color: var(--wa-n10) !important; }
+.wa-q11 { border-left-color: var(--wa-n11) !important; } .wa-q11 > strong { color: var(--wa-n11) !important; }
 .gr-inbox .gr-quote:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
 .gr-quote-plain { cursor: default; }
 /* Como WhatsApp Web: el ícono de lo que es el mensaje citado (foto, nota de voz, ubicación, encuesta...) antes de su

@@ -92,7 +92,9 @@ export interface FilterPanelProps {
   /** El editor de un campo `custom`. */
   renderCustom?: (field: FilterField, value: unknown, onChange: (next: unknown) => void) => ReactNode;
   /** Una acción más en el pie, sobre lo que hay en el panel ("Guardar como lista"). */
-  extraAction?: { label: string; onClick: (values: FilterValues) => void };
+  extraAction?: { label: string; onClick: (values: FilterValues) => void; testId?: string; disabled?: boolean };
+  /** Una franja arriba de los campos para cambiar de vista (en Lines: ver la línea como la organiza su dueña). */
+  lead?: ReactNode;
 }
 
 export default function FilterPanel(props: FilterPanelProps) {
@@ -101,7 +103,7 @@ export default function FilterPanel(props: FilterPanelProps) {
   return <OpenPanel {...props} />;
 }
 
-function OpenPanel({ title, anchorRef, returnFocusRef, categories, fields, values, initialField, onApply, onClose, renderCustom, extraAction }: FilterPanelProps) {
+function OpenPanel({ title, anchorRef, returnFocusRef, categories, fields, values, initialField, onApply, onClose, renderCustom, extraAction, lead }: FilterPanelProps) {
   const t = useTranslations('common.ui.filter');
   const [draft, setDraft] = useState<FilterValues>(() => ({ ...values }));
   const [fieldQuery, setFieldQuery] = useState('');
@@ -283,6 +285,11 @@ function OpenPanel({ title, anchorRef, returnFocusRef, categories, fields, value
         </h2>
         {active > 0 && <span className="ui-filter-total">{t('active', { n: active })}</span>}
       </header>
+      {lead && (!sheet || step === 'fields') && (
+        <div className="ui-filter-lead" data-testid="filter-panel-lead">
+          {lead}
+        </div>
+      )}
       <div className="ui-filter-body">
         <div className="ui-filter-fields">
           <input
@@ -413,7 +420,7 @@ function OpenPanel({ title, anchorRef, returnFocusRef, categories, fields, value
           {t('close')}
         </button>
         {extraAction && (
-          <button type="button" className="btn btn-ghost btn-sm ui-filter-extra" onClick={() => extraAction.onClick(cleanValues(fields, draft))}>
+          <button type="button" className="btn btn-ghost btn-sm ui-filter-extra" disabled={extraAction.disabled} data-testid={extraAction.testId} onClick={() => extraAction.onClick(cleanValues(fields, draft))}>
             {extraAction.label}
           </button>
         )}
