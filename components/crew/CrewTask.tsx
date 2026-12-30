@@ -15,8 +15,8 @@ import { viewedKey } from '@/lib/crew/diff-viewed';
 import PrFeedback from './PrFeedback';
 import PrDialog, { type PrSubmit } from './PrDialog';
 import TaskGroup from './TaskGroup';
-import { readTaskNav, taskNavKey, taskNeighbors } from '@/lib/crew/task-nav';
-import { markTaskSeen, markTaskUnread, unreadKey } from '@/lib/crew/task-seen';
+import { newTaskKey, newTasksAfter, readTaskNav, readTaskNavDone, taskNavKey, taskNeighbors } from '@/lib/crew/task-nav';
+import { markTaskSeen, markTaskUnread, readSeen, unreadKey } from '@/lib/crew/task-seen';
 
 type Tab = 'terminal' | 'changes';
 type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };
@@ -299,14 +299,42 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
       </button>
     );
   };
+  // Siguiente nueva (N): de lo que la lista guardó, las tuyas terminadas que siguen sin abrir, después de esta. Se lee
+  // después de marcar esta como vista (el efecto de arriba corre antes) y otra vez cuando la tarea cambia.
+  const [newIds, setNewIds] = useState<string[]>([]);
+  useEffect(() => {
+    setNewIds(newTasksAfter(readTaskNav(), readTaskNavDone(), initial.id, readSeen()));
+  }, [task, initial.id]);
+  const nextNewHref = taskHref(newIds[0] ?? null);
+  useEffect(() => {
+    if (!nextNewHref) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open], .modal-overlay') || !newTaskKey(e)) return;
+      e.preventDefault();
+      router.push(nextNewHref);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [nextNewHref, router]);
+  const nextNew = nextNewHref ? (
+    <Link href={nextNewHref} className="btn btn-ghost cw-next-new" title={`${t('task.nav.nextNew', { n: newIds.length })} (N)`} aria-keyshortcuts="N" data-testid="crew-next-new">
+      <span className="cw-new-dot" aria-hidden="true" />
+      {t('task.nav.nextNew', { n: newIds.length })}
+    </Link>
+  ) : null;
   const navGroup =
-    nav.index >= 0 && nav.total > 1 ? (
+    (nav.index >= 0 && nav.total > 1) || nextNew ? (
       <div className="cw-task-nav" role="group" aria-label={t('task.nav.label')} data-testid="crew-task-nav">
-        {navButton('prev', prevHref)}
-        <span className="cw-task-nav-pos" data-testid="crew-task-nav-pos">
-          {t('task.nav.position', { n: nav.index + 1, total: nav.total })}
-        </span>
-        {navButton('next', nextHref)}
+        {nav.index >= 0 && nav.total > 1 && (
+          <>
+            {navButton('prev', prevHref)}
+            <span className="cw-task-nav-pos" data-testid="crew-task-nav-pos">
+              {t('task.nav.position', { n: nav.index + 1, total: nav.total })}
+            </span>
+            {navButton('next', nextHref)}
+          </>
+        )}
+        {nextNew}
       </div>
     ) : null;
 
