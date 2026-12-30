@@ -326,6 +326,7 @@ export default function ContactsFilters({
         <div className="filter-right">
           <select
             className="filter-select filter-sort"
+            data-testid="contacts-sort"
             value={sort}
             onChange={(e) => {
               const next = e.target.value;
