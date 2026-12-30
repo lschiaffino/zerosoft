@@ -52,6 +52,7 @@ import {
   fileKindForRequest,
   isFileBlockType,
   docsFileHref,
+  pasteTakesFiles,
   type DocsFileKind,
   type DocsFileSource,
 } from '@/lib/docs-files';
@@ -100,6 +101,7 @@ import { DOCS_PAGE_DRAG_TYPE, isPageDrag, parsePageDrag } from '@/lib/docs-drag'
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
 import { tableBlockToDatabase } from '@/lib/docs-table-to-database';
 import {
+  allTogglesAction,
   blockIndent,
   collapsedAncestors,
   deleteRange,
@@ -114,6 +116,8 @@ import {
   moveRange,
   nextVisible,
   normalizeIndents,
+  replaceRange,
+  setAllToggles,
   setIndent,
   subtreeEnd,
 } from '@/lib/docs-blocks';
@@ -129,7 +133,7 @@ import {
   type DocsSnapshot,
 } from '@/lib/docs-history';
 import { DOCS_IMPORT_MAX_BYTES, docsImportKind } from '@/lib/docs-import';
-import DocsBlockEditor from './DocsBlockEditor';
+import DocsBlockEditor, { pastedBlocks } from './DocsBlockEditor';
 import { useDocsCollab, type DocsCoeditStructure, type DocsEditorApi, type DocsEditorMode } from './useDocsCollab';
 import MentionPopover from './MentionPopover';
 import UserMentionPopover, { type DateMentionOption } from './UserMentionPopover';
@@ -3735,6 +3739,34 @@ export default function DocsEditor({
   };
 
   /**
+   * Pegar con bloques seleccionados: lo pegado los reemplaza, como en cualquier editor de texto (en
+   * Notion no pasa nada). Se lee igual que un pegado en un párrafo; los archivos no reemplazan.
+   */
+  const handleSelectionPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (!blockSel || e.target !== e.currentTarget || mode !== 'edit') return;
+    const cd = e.clipboardData;
+    const html = cd.getData('text/html');
+    const plain = cd.getData('text/plain');
+    if (pasteTakesFiles(Array.from(cd.files ?? []), html, plain)) return;
+    // Un bloque sincronizado se pega en un bloque, no sobre una selección (no reemplaza con el código).
+    if (/^zerosoft-synced:/.test(plain.trim())) return;
+    let pasted = pastedBlocks(html, plain, 'paragraph');
+    if (!pasted) {
+      const content = html ? sanitizeRichHtml(html).replace(/\n+$/g, '') : escapeHtml(plain);
+      if (!htmlToFlatText(content).trim()) return;
+      pasted = [{ id: crypto.randomUUID(), type: 'paragraph', content }];
+    }
+    const res = replaceRange(blocks, selMin, selMax, pasted);
+    if (!res) return;
+    e.preventDefault();
+    commitBlocks(res.blocks);
+    const last = res.blocks[res.end];
+    // El cursor queda al final de lo pegado; si termina en una tabla o imagen, queda seleccionada.
+    if (last && isTextBlockType(last.type)) editBlock(res.end, res.blocks);
+    else setBlockSel({ anchor: res.end, focus: res.end });
+  };
+
+  /**
    * Pegado con estructura (varios párrafos, listas, headings, Markdown):
    * el texto antes del caret queda en el bloque, lo pegado entra como
    * bloques debajo (con el nivel del bloque) y lo que seguía al caret va a
@@ -4393,6 +4425,41 @@ export default function DocsEditor({
     },
     [blocks, mode, setBlocks, triggerSave],
   );
+
+  // Abrir o cerrar todos los toggles (⌘⌥T / Ctrl+Alt+T y el menú de la página), como Notion.
+  const togglesAction = useMemo(() => allTogglesAction(blocks), [blocks]);
+  const applyAllToggles = useCallback(() => {
+    const action = allTogglesAction(blocks);
+    if (!action) return;
+    const next = setAllToggles(blocks, action === 'collapse');
+    if (next === blocks) return;
+    // Si el cursor queda adentro de un toggle que se cierra, pasa al toggle de afuera de todo.
+    const at = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('[data-block-anchor]') : null;
+    const i = at ? next.findIndex((b) => b.id === at.dataset.blockAnchor) : -1;
+    const outer = i !== -1 && hiddenBlocks(next)[i] ? collapsedAncestors(next, i)[0] : undefined;
+    setBlocks(next);
+    if (mode === 'edit') triggerSave(next);
+    if (outer !== undefined) {
+      pendingCaret.current = { index: outer, offset: htmlToFlatText(next[outer].content ?? '').length };
+      setFocusIndex(outer);
+      setFocusTick((v) => v + 1);
+    }
+  }, [blocks, mode, setBlocks, triggerSave]);
+  const applyAllTogglesRef = useRef(applyAllToggles);
+  applyAllTogglesRef.current = applyAllToggles;
+  useEffect(() => {
+    if (embedded) return;
+    const onKey = (e: KeyboardEvent) => {
+      // e.code: con Option en Mac e.key es "†". AltGr (Ctrl+Alt en Windows) escribe letras: no es el atajo.
+      const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey && !e.getModifierState('AltGraph');
+      if (!mod || !e.altKey || e.shiftKey || e.code !== 'KeyT' || e.isComposing) return;
+      if (e.target instanceof Element && e.target.closest('dialog, [role="dialog"]')) return;
+      e.preventDefault();
+      applyAllTogglesRef.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [embedded]);
 
   const hashDone = useRef(false);
   useEffect(() => {
@@ -5053,6 +5120,23 @@ export default function DocsEditor({
                     {t('editor.duplicate')}
                   </button>
                 )}
+                {togglesAction && !embedded && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="docs-menu-item"
+                    data-testid="docs-all-toggles"
+                    // El atajo va en el tooltip: al lado del texto no entra en el menú de 240px en es/pt.
+                    title={IS_MAC ? '⌘⌥T' : 'Ctrl+Alt+T'}
+                    aria-keyshortcuts={IS_MAC ? 'Meta+Alt+T' : 'Control+Alt+T'}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      applyAllToggles();
+                    }}
+                  >
+                    {t(togglesAction === 'expand' ? 'editor.expandAllToggles' : 'editor.collapseAllToggles')}
+                  </button>
+                )}
                 {menuExtra && (
                   <>
                     <hr className="docs-menu-divider" />
@@ -5295,6 +5379,7 @@ export default function DocsEditor({
         tabIndex={-1}
         aria-label={blockSel ? t('editor.selection.label', { count: selMax - selMin + 1 }) : undefined}
         onKeyDown={handleSelectionKeyDown}
+        onPaste={handleSelectionPaste}
         onMouseDown={(e) => {
           // Un click (salvo Shift+click en el asa) deja la selección de bloques.
           if (blockSel && !(e.shiftKey && (e.target as HTMLElement).closest('.docs-block-grip'))) setBlockSel(null);

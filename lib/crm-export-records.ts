@@ -20,11 +20,9 @@ import type { CrmT, OptionHelpers } from './crm-property-options';
 import { listLeadsForExport, listLeadsView, type LeadFilter } from './crm-leads';
 import { listProductsForExport, listQuotesForExport, parseQuoteItems } from './crm-products';
 import { getObject, listRecordsForExport, listRecordsView, objectEntity, type RecordFilter } from './crm-objects';
-import { parseFilterRules } from './crm-filters';
-import { listFilterFor } from './crm-filter-http';
+import { listFilterFor, objectListFilterFor } from './crm-filter-http';
 import { listViewContext, viewViewerFor } from './crm-views';
 import { SAVED_VIEW_PARAM, resolveViewState } from './crm-views-shared';
-import { filterTypeFor } from './crm-custom-fields';
 import { customValue, localDateTime, type ReadableTable } from './crm-export-readable';
 import type { XlsxCell } from './xlsx-writer';
 
@@ -234,14 +232,17 @@ export async function recordExportTable(entity: RecordExportEntity, ctx: RecordE
   let rows: Awaited<ReturnType<typeof listRecordsForExport>>;
   if (view) {
     // El filtro avanzado solo sobre propiedades que la persona ve (las demás se descartan, como en la página).
-    const visible = (await fieldAccessFor(ctx.viewer, objectEntity(object.id))).visible;
-    const customTypes = Object.fromEntries(visible.map((d) => [d.name, filterTypeFor(d.type)]));
-    const filters = parseFilterRules(view.list.get('filters') ?? undefined).filter((r) => !r.f.startsWith('custom:') || r.f.slice(7) in customTypes);
+    const advanced = await objectListFilterFor(ctx.viewer, object.id, view.list.get('filters'), {
+      viewerId: ctx.viewer.personId,
+      timeZone: ctx.timeZone,
+      scope: ctx.scope,
+    });
     const f: Omit<RecordFilter, 'page' | 'pageSize'> = {
       q: view.list.get('q')?.trim() || undefined,
       owner: view.list.get('owner') || undefined,
-      filters,
-      customTypes,
+      filters: advanced.filters,
+      customTypes: advanced.customTypes,
+      filterEnv: advanced.filterEnv,
       ownerScope: ctx.scope,
       sort: pick(view.list.get('sort'), RECORD_SORTS) ?? 'newest',
     };

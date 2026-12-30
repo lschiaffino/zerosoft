@@ -6,12 +6,15 @@ import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
+import { newTaskKey, saveTaskNav } from '@/lib/crew/task-nav';
+import { isNewTask, markSeen, markUnread, readOrStartSeen, writeSeen, type SeenState } from '@/lib/crew/task-seen';
 import { isActive, LIMITS, PLAN, type CrewAgent, type CrewIssuePrefill, type CrewModel, type PlanPart, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
 import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
 import { ModelField, useModelName } from './ModelField';
 import SetupChecklist from './SetupChecklist';
 import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
 import { pickRange, runEach, selectable } from '@/lib/crew/bulk';
+import { taskMatch, taskQuery } from '@/lib/crew/task-search';
 
 type View = 'all' | 'active' | 'finished' | 'archived';
 const POLL_MS = 4000;
@@ -89,20 +92,29 @@ export default function CrewHome({
     return () => window.clearInterval(id);
   }, [anyActive, refresh]);
 
+  // Filtro por repositorio (como los filtros por proyecto de Conductor o Cursor): aparece con tareas en 2 o más repos.
+  // '' = todos. Si el repo elegido se queda sin tareas, vuelve a todos.
+  const [repo, setRepo] = useState('');
+  const repoNames = useMemo(() => Array.from(new Set(tasks.map((x) => x.repo))).sort((a, b) => a.localeCompare(b)), [tasks]);
+  const repoFilter = repo && repoNames.includes(repo) ? repo : '';
+  const inRepo = useMemo(() => (repoFilter ? tasks.filter((x) => x.repo === repoFilter) : tasks), [tasks, repoFilter]);
+
   // Las archivadas salen de Todas, Trabajando y Terminadas y quedan solo en Archivadas (la pestaña aparece si hay).
+  // Los números siguen al repositorio elegido.
   const counts = useMemo(() => {
-    const listed = tasks.filter((x) => !x.archivedAt);
-    return { all: listed.length, active: listed.filter((x) => isActive(x.status)).length, finished: listed.filter((x) => !isActive(x.status)).length, archived: tasks.length - listed.length };
-  }, [tasks]);
+    const listed = inRepo.filter((x) => !x.archivedAt);
+    return { all: listed.length, active: listed.filter((x) => isActive(x.status)).length, finished: listed.filter((x) => !isActive(x.status)).length, archived: inRepo.length - listed.length };
+  }, [inRepo]);
   const views: View[] = counts.archived > 0 || view === 'archived' ? ['all', 'active', 'finished', 'archived'] : ['all', 'active', 'finished'];
+  // La misma búsqueda que ⌘K (lib/crew/task-search): cada palabra en cualquier parte, sin acentos; #N es el PR o el issue.
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return tasks.filter(
+    const terms = taskQuery(query);
+    return inRepo.filter(
       (x) =>
         (view === 'archived' ? Boolean(x.archivedAt) : !x.archivedAt && (view === 'all' || (view === 'active') === isActive(x.status))) &&
-        (!q || `${x.title} ${x.repo} ${x.branch}`.toLowerCase().includes(q)),
+        taskMatch(x, terms) !== null,
     );
-  }, [tasks, view, query]);
+  }, [inRepo, view, query]);
 
   // Archivar o desarchivar (desde la fila o varias elegidas): la lista cambia al toque, vuelve atrás lo que el servidor
   // rechaza y queda un aviso con Deshacer unos segundos.
@@ -142,7 +154,7 @@ export default function CrewHome({
     setSelected(new Set());
     anchor.current = null;
   }, []);
-  useEffect(clearPick, [view, query, clearPick]);
+  useEffect(clearPick, [view, query, repoFilter, clearPick]);
   const anyPicked = picked.length > 0;
   useEffect(() => {
     if (!anyPicked || formOpen) return;
@@ -163,6 +175,46 @@ export default function CrewHome({
     clearPick();
     void applyArchived(ids, view !== 'archived');
   };
+
+  // Nuevas desde que las miraste (lib/crew/task-seen): se lee del navegador después de montar, así el HTML del servidor
+  // no cambia. Abrir la tarea la marca vista; "Marcar como vistas" limpia las que se ven ahora (sobre lo guardado, que
+  // otra pestaña pudo haber cambiado).
+  const [seen, setSeen] = useState<SeenState | null>(null);
+  useEffect(() => setSeen(readOrStartSeen()), []);
+  const newShown = seen ? shown.filter((x) => isNewTask(x, seen)) : [];
+  const markAllSeen = () => {
+    if (!seen) return;
+    const next = markSeen(readOrStartSeen(), newShown);
+    writeSeen(next);
+    setSeen(next);
+  };
+  // Las elegidas: "Marcar como no leídas" si alguna no está marcada, si no "Marcar como leídas" (como Gmail).
+  const pickedDone = seen ? shown.filter((x) => selected.has(x.id) && x.mine && x.finishedAt && !isActive(x.status)) : [];
+  const pickedUnread = pickedDone.length > 0 && pickedDone.every((x) => isNewTask(x, seen));
+  const markPicked = () => {
+    const cur = readOrStartSeen();
+    const next = pickedUnread ? markSeen(cur, pickedDone) : markUnread(cur, pickedDone);
+    writeSeen(next);
+    setSeen(next);
+  };
+
+  // La página de una tarea camina con J/K por lo que se ve acá, con su pestaña y su búsqueda (lib/crew/task-nav).
+  // Con las tuyas terminadas (id → finishedAt), para que N ("siguiente nueva") sepa cuáles siguen nuevas desde la tarea.
+  const shownIds = shown.map((x) => x.id).join(',');
+  const shownDone = JSON.stringify(Object.fromEntries(shown.filter((x) => x.mine && x.finishedAt && !isActive(x.status)).map((x) => [x.id, x.finishedAt])));
+  useEffect(() => saveTaskNav(shownIds ? shownIds.split(',') : [], JSON.parse(shownDone) as Record<string, string>), [shownIds, shownDone]);
+  // N abre la primera nueva de lo que se ve (en la tarea, N sigue con la próxima).
+  const firstNew = newShown[0]?.id ?? null;
+  useEffect(() => {
+    if (!firstNew || formOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open], .modal-overlay') || !newTaskKey(e)) return;
+      e.preventDefault();
+      router.push(`/app/crew/t/${firstNew}`);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [firstNew, formOpen, router]);
 
   const newButton = canCreate ? (
     <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)} data-testid="crew-new">
@@ -208,8 +260,23 @@ export default function CrewHome({
                 </button>
               ))}
             </div>
-            <div role="search" className="cw-search">
-              <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('home.search')} aria-label={t('home.search')} />
+            {newShown.length > 0 && (
+              <button type="button" className="btn btn-ghost cw-mark-seen" onClick={markAllSeen} data-testid="crew-mark-seen">
+                {t('home.markSeen', { n: newShown.length })}
+              </button>
+            )}
+            <div role="search" className={`cw-search${repoNames.length > 1 ? ' has-repo' : ''}`}>
+              {repoNames.length > 1 && (
+                <select className="input cw-repo-filter" value={repoFilter} onChange={(e) => setRepo(e.target.value)} aria-label={t('home.repoFilter')} data-testid="crew-repo-filter">
+                  <option value="">{t('home.allRepos')}</option>
+                  {repoNames.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('home.search')} aria-label={t('home.search')} data-testid="crew-search" />
             </div>
           </div>
           {anyPicked && (
@@ -220,6 +287,11 @@ export default function CrewHome({
               <button type="button" className="btn btn-primary" onClick={archivePicked} data-testid="crew-bulk-archive">
                 {view === 'archived' ? t('task.unarchive') : t('task.archive')}
               </button>
+              {pickedDone.length > 0 && (
+                <button type="button" className="btn" onClick={markPicked} data-testid="crew-bulk-unread" data-unread={pickedUnread ? 'true' : undefined}>
+                  {pickedUnread ? t('home.bulk.markRead') : t('home.bulk.markUnread')}
+                </button>
+              )}
               {picked.length < pickable.length && (
                 <button type="button" className="btn" onClick={() => setSelected(new Set(pickable))} data-testid="crew-bulk-all">
                   {t('home.bulk.all', { n: pickable.length })}
@@ -235,7 +307,14 @@ export default function CrewHome({
           ) : (
             <ul className={`cw-list${pickable.length ? ' has-pick' : ''}`} data-testid="crew-list" aria-live="polite">
               {shown.map((x) => (
-                <li key={x.id} className="cw-row" data-testid="crew-row" data-status={x.status} data-picked={selected.has(x.id) ? 'true' : undefined}>
+                <li
+                  key={x.id}
+                  className="cw-row"
+                  data-testid="crew-row"
+                  data-status={x.status}
+                  data-picked={selected.has(x.id) ? 'true' : undefined}
+                  data-new={seen && isNewTask(x, seen) ? 'true' : undefined}
+                >
                   {pickable.length > 0 &&
                     (selectable(x) ? (
                       <label className="cw-row-pick">
@@ -251,7 +330,14 @@ export default function CrewHome({
                       <span className="cw-row-pick" aria-hidden="true" />
                     ))}
                   <Link href={`/app/crew/t/${x.id}`} className="cw-row-main">
-                    <span className="cw-row-title">{x.title}</span>
+                    <span className="cw-row-title">
+                      {seen && isNewTask(x, seen) ? (
+                        <span className="cw-new-dot" data-testid="crew-row-new" title={t('home.newSince')}>
+                          <span className="sr-only">{t('home.newSince')}</span>
+                        </span>
+                      ) : null}
+                      {x.title}
+                    </span>
                     <span className="cw-row-meta">
                       <span className="cw-mono">{x.repo}</span>
                       <span aria-hidden="true"> · </span>

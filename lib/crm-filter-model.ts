@@ -86,6 +86,9 @@ export const ASSOC_KINDS_OF: Record<'contacts' | 'companies' | 'deals' | 'ticket
   leads: ['contact', 'company', 'deal'],
 };
 
+/** Objetos de fábrica asociados a un registro de objeto propio (su listado filtra por todos). */
+export const RECORD_ASSOC_KINDS: readonly AssocFilterKind[] = ['contact', 'company', 'deal', 'lead', 'ticket'];
+
 /** Propiedad de asociado que admite "todos los asociados" (no las etiquetas ni los recuentos). */
 export function assocAllowsAll(field: string): boolean {
   return /^assoc\.([a-z]+|obj:[A-Za-z0-9-]{1,64})\./.test(field) && !/\.(label|count)$/.test(field);

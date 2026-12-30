@@ -114,17 +114,19 @@ export interface ProviderCaps {
   archiveSync?: boolean;
   /** Vincular con un código de 8 caracteres en el teléfono en vez del QR (WhatsApp › Vincular con el número de teléfono). */
   pairing?: boolean;
+  /** El perfil propio de la cuenta (foto, nombre e info), como Ajustes › Perfil de WhatsApp. Evolution y WAHA. */
+  profile?: boolean;
 }
 
 export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   // Cloud API: los mensajes no se editan ni se borran; las llamadas llegan por el webhook "calls" (Calling API).
   cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, pollVote: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
-  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true, pairing: true },
+  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true, pairing: true, profile: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
-  evolution: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true },
-  managed: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true },
+  evolution: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
+  managed: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
   sample: { events: true, groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
-  fake: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true, pairing: true },
+  fake: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true, pairing: true, profile: true },
 };
 
 export type ConnectStatus = 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -540,11 +542,59 @@ export interface ArchiveRef {
   participant?: string;
 }
 
+/** Lo que informa el gateway del estado de app-state de la línea (sin claves: solo si están y qué versión leyó). */
+export interface ArchiveHealthProbe {
+  /** 'open' cuando el socket está conectado. */
+  connection: string;
+  /** La cuenta tiene id de su clave de app-state (lo manda el teléfono al vincular). */
+  hasKeyId: boolean;
+  /** Esa clave está guardada. Sin ella no se lee ni se firma ningún cambio de archivado. */
+  hasKey: boolean;
+  /** Claves que Baileys buscó y no estaban (cambios cifrados con claves viejas). */
+  missingKeys: number;
+  /** Versión leída de `regular_low` (la colección donde viven archivado y fijado); null si nunca se pudo leer. */
+  regularLow: number | null;
+}
+
 /** "Confirmaciones de lectura" de WhatsApp: 'all' prendidas, 'none' apagadas. */
 export type ReadReceiptsSetting = 'all' | 'none';
 
 export interface PrivacySettings {
   readReceipts: ReadReceiptsSetting;
+}
+
+/** Quién ve algo (WhatsApp › Privacidad): todos, mis contactos, mis contactos excepto…, nadie. */
+export type PrivacyAudience = 'all' | 'contacts' | 'contact_blacklist' | 'none';
+
+/**
+ * Ajustes › Privacidad de WhatsApp completos, con los nombres de Baileys/Evolution: `last` (última vez), `online`
+ * ('all' o 'match_last_seen': igual que la última vez), `profile` (foto), `status` (info), `groupadd` (quién te
+ * agrega a grupos: sin 'none') y `readreceipts`.
+ */
+export interface FullPrivacySettings {
+  last: PrivacyAudience;
+  online: 'all' | 'match_last_seen';
+  profile: PrivacyAudience;
+  status: PrivacyAudience;
+  groupadd: Exclude<PrivacyAudience, 'none'>;
+  readreceipts: ReadReceiptsSetting;
+}
+
+/**
+ * El perfil propio de la cuenta en WhatsApp (Ajustes › Perfil): el nombre que ven los contactos, la info ("about") y
+ * la URL de la foto en el servidor de WhatsApp ('' sin foto). Lo que el servidor no dice llega como ''.
+ */
+export interface OwnProfile {
+  name: string;
+  about: string;
+  pictureUrl: string;
+}
+
+/** Cambios al perfil propio. `picture`: la foto nueva en base64 (JPEG cuadrado), null la saca. */
+export interface OwnProfilePatch {
+  name?: string;
+  about?: string;
+  picture?: { data: string; mimetype: string } | null;
 }
 
 export interface GroupsProvider {
@@ -570,6 +620,12 @@ export interface GroupsProvider {
    * nuevo del chat (WhatsApp arma la acción con su clave y su hora).
    */
   archiveChat?(chatId: string, archive: boolean, last?: ArchiveRef, altId?: string): Promise<void>;
+  /**
+   * ¿La línea puede leer y mandar cambios de archivado? Lectura barata del estado de app-state del gateway, sin mandar
+   * nada a WhatsApp (Evolution con el parche 0010 de infra/evolution: POST /chat/appState). null si el gateway no lo
+   * informa (otra versión). Lo usa lib/wa-archive-health.ts.
+   */
+  archiveHealth?(): Promise<ArchiveHealthProbe | null>;
   /** Presencia propia en un chat (escribiendo, grabando) y suscribirse a la del otro (escribiendo, en línea). */
   sendPresence?(chatId: string, state: 'composing' | 'recording' | 'paused', ms: number): Promise<void>;
   readonly caps: ProviderCaps;
@@ -669,6 +725,17 @@ export interface GroupsProvider {
    * administrado) y el falso: WAHA no tiene un equivalente.
    */
   privacySettings?(): Promise<PrivacySettings | null>;
+  /** El perfil propio (caps.profile). `phone`: el número de la cuenta, en dígitos. null si el servidor no lo dijo. */
+  ownProfile?(phone: string): Promise<OwnProfile | null>;
+  /** Cambia el perfil propio en WhatsApp (caps.profile): nombre, info y foto, en ese orden. */
+  updateOwnProfile?(patch: OwnProfilePatch): Promise<void>;
+  /**
+   * Ajustes › Privacidad completos de la cuenta (lib/wa-privacy-settings.ts). null si el servidor no los dio todos.
+   * Evolution (y el QR administrado) y el falso.
+   */
+  fullPrivacy?(): Promise<FullPrivacySettings | null>;
+  /** Cambia la privacidad de la cuenta en WhatsApp. Evolution pide los seis a la vez. */
+  updatePrivacy?(settings: FullPrivacySettings): Promise<void>;
   /**
    * Las confirmaciones por persona ("Leído por", "Entregado a") de un mensaje
    * propio en un grupo. Solo Evolution con el parche 0014 de infra/evolution

@@ -22,6 +22,9 @@ import AutoRepliesPanel from '@/components/groups/AutoRepliesPanel';
 import ChatLinkPanel from '@/components/groups/ChatLinkPanel';
 import PairByPhone from '@/components/groups/wa/PairByPhone';
 import CatalogPanel from '@/components/groups/wa/CatalogPanel';
+import WaProfileDialog from '@/components/groups/wa/WaProfileDialog';
+import WaBlockedDialog from '@/components/groups/wa/WaBlockedDialog';
+import WaPrivacyDialog from '@/components/groups/wa/WaPrivacyDialog';
 import SavedMediaField, { SavedMediaTag, appendSavedMedia, type SavedMediaValue } from '@/components/ui/SavedMediaField';
 
 interface ConnectState {
@@ -173,9 +176,15 @@ function WhatsappCard({
 }) {
   const t = useTranslations('inbox.settings.whatsapp');
   const te = useTranslations('inbox.errors');
+  const tb = useTranslations('inboxWa.blockedList');
+  const [blockedOpen, setBlockedOpen] = useState(false);
+  const tpv = useTranslations('inboxWa.privacySettings');
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [linking, setLinking] = useState<false | 'link' | 'resync' | 'add'>(false);
   const [err, setErr] = useState('');
   const [confirm, setConfirm] = useState<'' | 'unlink' | 'remove' | 'resync'>('');
+  const [profileOpen, setProfileOpen] = useState(false);
+  const tp = useTranslations('inboxWa.profile');
 
   const unlink = async () => {
     setConfirm('');
@@ -226,9 +235,27 @@ function WhatsappCard({
               {t('connect')}
             </button>
           )}
+          {/* El perfil de WhatsApp del número (foto, nombre e info), como Ajustes › Perfil. */}
+          {connected && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setProfileOpen(true)} data-testid="inbox-wa-profile">
+              {tp('open')}
+            </button>
+          )}
           {connected && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirm('resync')} data-testid="inbox-wa-resync">
               {t('resync')}
+            </button>
+          )}
+          {/* Contactos bloqueados del número, como Ajustes › Privacidad de WhatsApp. */}
+          {connected && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setBlockedOpen(true)} data-testid="inbox-wa-blocked">
+              {tb('open')}
+            </button>
+          )}
+          {/* Ajustes › Privacidad de WhatsApp del número. */}
+          {connected && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPrivacyOpen(true)} data-testid="inbox-wa-privacy-btn">
+              {tpv('open')}
             </button>
           )}
           {connected && (
@@ -258,6 +285,9 @@ function WhatsappCard({
           {t('privacy')}
         </p>
       )}
+      {account && connected && (
+        <WaProfileDialog open={profileOpen} api={`/api/inbox/whatsapp/profile?account=${encodeURIComponent(account.id)}`} onClose={() => setProfileOpen(false)} />
+      )}
       <WhatsappQrDialog
         // Una sesión por cuenta: agregar un número no reusa el estado del QR de este.
         key={linking === 'add' ? 'add' : 'own'}
@@ -272,6 +302,12 @@ function WhatsappCard({
         }}
         onLinked={onChange}
       />
+      {account && connected && (
+        <WaBlockedDialog open={blockedOpen} api={`/api/inbox/whatsapp/blocked?account=${encodeURIComponent(account.id)}`} onClose={() => setBlockedOpen(false)} />
+      )}
+      {account && connected && (
+        <WaPrivacyDialog open={privacyOpen} api={`/api/inbox/whatsapp/privacy?account=${encodeURIComponent(account.id)}`} onClose={() => setPrivacyOpen(false)} />
+      )}
       <Modal open={!!confirm} title={confirm === 'remove' ? t('removeTitle') : confirm === 'resync' ? t('resyncTitle') : t('unlinkTitle')} onClose={() => setConfirm('')}>
         <div className="ui-modal-body">
           <p>{confirm === 'remove' ? t('removeBody') : confirm === 'resync' ? t('resyncBody') : t('unlinkBody')}</p>

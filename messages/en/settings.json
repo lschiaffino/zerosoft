@@ -93,7 +93,9 @@
     "error": "The key could not be created. Try again.",
     "revokeError": "The key could not be revoked.",
     "mcpAccess": "MCP access",
-    "mcpAccessHelp": "Lets this key use the MCP endpoint, within the permissions above. Without it, the key only works with the REST API."
+    "mcpAccessHelp": "Lets this key use the MCP endpoint, within the permissions above. Without it, the key only works with the REST API.",
+    "expires": "Expires {date}",
+    "expired": "Expired"
   },
   "webhooks": {
     "title": "Webhooks",

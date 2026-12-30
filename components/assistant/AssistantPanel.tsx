@@ -129,17 +129,19 @@ export default function AssistantPanel() {
   );
   const shownWidth = Math.min(width, maxWidth());
   const pinned = open && mode === 'pinned';
-  // Fijo al costado: la app se corre (no queda tapada). La variable la lee styles/assistant.css.
+  // Fijo al costado: la app se corre (no queda tapada). Abierto (fijo o flotante), el ancho va en la raíz: lo leen
+  // styles/assistant.css y la pestaña de ideas (.fl-root), que se pega al borde del panel aunque se lo haya agrandado.
+  const sideOpen = open && mode !== 'full';
   useEffect(() => {
     const root = document.documentElement;
-    if (!pinned) return;
-    root.dataset.assistantPinned = '';
+    if (!sideOpen) return;
+    if (pinned) root.dataset.assistantPinned = '';
     root.style.setProperty('--asst-w', `${shownWidth}px`);
     return () => {
       delete root.dataset.assistantPinned;
       root.style.removeProperty('--asst-w');
     };
-  }, [pinned, shownWidth]);
+  }, [sideOpen, pinned, shownWidth]);
   // Capa de panel (lib/ui/layers.ts): al abrirse cierra los menús abiertos. Esc y el cierre los maneja el panel.
   useLayer(open, () => {}, { root: panelRef, kind: 'dialog', outside: false, escape: false });
 

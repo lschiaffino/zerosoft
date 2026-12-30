@@ -671,5 +671,152 @@
       "pin_exists": "You already have a PIN. Change it from Locked chats.",
       "generic": "Something went wrong. Try again."
     }
+  },
+  "searchKinds": {
+    "label": "Search by type",
+    "kinds": {
+      "photos": "Photos",
+      "videos": "Videos",
+      "links": "Links",
+      "audio": "Audio",
+      "docs": "Documents"
+    },
+    "one": {
+      "photos": "Photo",
+      "videos": "Video",
+      "links": "Link",
+      "audio": "Audio",
+      "docs": "Document"
+    },
+    "results": "{kind} from all chats",
+    "back": "Back to chats",
+    "loading": "Loading",
+    "loadError": "Could not load them.",
+    "retry": "Retry",
+    "more": "Load more",
+    "you": "You",
+    "noMatch": "Nothing of this type matches the search.",
+    "empty": {
+      "photos": "No photos in your chats yet.",
+      "videos": "No videos in your chats yet.",
+      "links": "No links in your chats yet.",
+      "audio": "No audio or voice messages in your chats yet.",
+      "docs": "No documents in your chats yet."
+    }
+  },
+  "profile": {
+    "open": "WhatsApp profile",
+    "title": "Profile",
+    "photoAlt": "Profile photo",
+    "changePhoto": "Change profile photo",
+    "addPhoto": "Add profile photo",
+    "removePhoto": "Remove photo",
+    "name": "Your name",
+    "nameHelp": "This is not your username or PIN. This name will be visible to your WhatsApp contacts.",
+    "about": "About",
+    "aboutEmpty": "No about yet",
+    "phone": "Phone",
+    "edit": "Edit {field}",
+    "save": "Save {field}",
+    "cancel": "Cancel",
+    "left": "{count} characters left",
+    "loading": "Reading the profile from WhatsApp",
+    "loadError": "Could not read the profile from WhatsApp.",
+    "retry": "Try again",
+    "saved": "Saved on WhatsApp",
+    "photoSaved": "Profile photo changed",
+    "photoRemoved": "Profile photo removed",
+    "close": "Close",
+    "note": "Changes go straight to the WhatsApp of this number, as if you made them on the phone.",
+    "errors": {
+      "name_required": "The name can't be empty.",
+      "too_long": "That is longer than WhatsApp allows.",
+      "invalid_image": "Pick a JPEG, PNG or WebP photo.",
+      "not_connected": "This WhatsApp is not connected. Link it again and try.",
+      "unsupported": "This WhatsApp server can't change the profile.",
+      "send_failed": "WhatsApp did not take the change. Try again.",
+      "generic": "Something went wrong. Try again."
+    }
+  },
+  "blockedList": {
+    "open": "Blocked contacts",
+    "title": "Blocked contacts",
+    "loading": "Loading…",
+    "loadError": "Couldn't load the blocked contacts.",
+    "retry": "Try again",
+    "add": "Add blocked contact",
+    "listLabel": "Blocked contacts",
+    "candidatesLabel": "Chats you can block",
+    "empty": "No blocked contacts",
+    "help": "Blocked contacts can't call you or send you messages. The list shows who you blocked from zerosoft: WhatsApp doesn't share the phone's list with linked devices.",
+    "unsupported": "This number's WhatsApp connection can't block contacts.",
+    "block": "Block",
+    "unblock": "Unblock",
+    "blockName": "Block {name}",
+    "unblockName": "Unblock {name}",
+    "blockedStatus": "{name} is blocked",
+    "unblockedStatus": "{name} is unblocked",
+    "back": "Back to blocked contacts",
+    "searchLabel": "Search chats to block",
+    "searchPlaceholder": "Search name or number",
+    "noMatch": "No chats match.",
+    "noChats": "No chats to block.",
+    "unknown": "WhatsApp contact",
+    "close": "Close",
+    "errors": {
+      "not_connected": "The number is not connected. Reconnect it and try again.",
+      "unsupported": "This number's WhatsApp connection can't block contacts.",
+      "not_found": "That chat is no longer here.",
+      "forbidden": "You can't manage this number.",
+      "generic": "Something went wrong. Try again."
+    }
+  },
+  "privacySettings": {
+    "open": "Privacy",
+    "title": "Privacy",
+    "lead": "Who can see your personal info on this WhatsApp number. Changes go straight to WhatsApp, as if you made them on the phone.",
+    "loading": "Reading privacy from WhatsApp",
+    "loadError": "Could not read privacy from WhatsApp.",
+    "retry": "Try again",
+    "close": "Close",
+    "back": "Back to privacy",
+    "saved": "Saved on WhatsApp",
+    "rows": {
+      "last": "Last seen and online",
+      "profile": "Profile photo",
+      "status": "About",
+      "groupadd": "Groups",
+      "readreceipts": "Read receipts"
+    },
+    "legends": {
+      "last": "Who can see my last seen",
+      "online": "Who can see when I'm online",
+      "profile": "Who can see my profile photo",
+      "status": "Who can see my About",
+      "groupadd": "Who can add me to groups"
+    },
+    "values": {
+      "all": "Everyone",
+      "contacts": "My contacts",
+      "contact_blacklist": "My contacts except some",
+      "none": "Nobody",
+      "online_all": "Everyone",
+      "online_match_last_seen": "Same as last seen"
+    },
+    "lastAndOnline": "{last}, online visible to everyone",
+    "readHelp": "If turned off, you won't send or receive read receipts. They are always sent in groups.",
+    "onlineHelp": "If you don't share when you were last seen or online, you won't be able to see other people's.",
+    "groupaddHelp": "Admins who can't add you to a group can still invite you privately.",
+    "exceptHelp": "The list of exceptions is chosen on the phone. Pick another option to replace it.",
+    "errors": {
+      "not_connected": "This WhatsApp is not connected. Link it again and try.",
+      "unsupported": "This number's WhatsApp connection can't change privacy.",
+      "unknown_current": "WhatsApp did not say the current privacy. Try again in a moment.",
+      "send_failed": "WhatsApp did not take the change. Try again.",
+      "invalid_input": "That option is not available.",
+      "forbidden": "You can't manage this number.",
+      "not_found": "This number is no longer here.",
+      "generic": "Something went wrong. Try again."
+    }
   }
 }

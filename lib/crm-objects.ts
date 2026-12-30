@@ -10,6 +10,7 @@
  */
 import { getDb, type CrmContactRow, type CrmCustomFieldRow, type CrmObjectRecordRow, type CrmObjectRow, type Db } from './db';
 import { appendAdvancedFilters, parseCustom, recordAssocFilterFields, type AdvancedFieldDef, type FilterFieldType, type FilterRule } from './crm';
+import type { FilterEnv, FilterModel } from './crm-filters';
 import { assertRefs, CrmRefError } from './crm-refs';
 import { canSeeEntity, canSeeOwnedRow, filterByScope, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { deleteFieldPermissions } from './crm-field-perms';
@@ -17,6 +18,7 @@ import { coerceCustomFieldValue } from './crm-custom-fields';
 import { purgeObjectTrash, trashRecords } from './crm-trash';
 import { forgetObjectLinks } from './crm-object-link-cleanup';
 import { customLabelIds, customLabelValue, MAX_LABELS_PER_ASSOC, objectLabelPair, parseLinkLabels } from './crm-assoc-labels';
+import { assertAssocLimit, forgetObjectLimits } from './crm-assoc-limits';
 
 /** Con qué se asocia un registro: contactos, empresas, deals, leads, tickets y otros registros de objetos propios. */
 export const OBJECT_LINK_ENTITIES = ['contact', 'company', 'deal', 'lead', 'ticket', 'record'] as const;
@@ -26,7 +28,7 @@ export type ObjectLinkEntity = (typeof OBJECT_LINK_ENTITIES)[number];
 export const MAX_OBJECTS = 20;
 
 /** Entidad de custom fields de un objeto. */
-export function objectEntity(objectId: string): string {
+export function objectEntity(objectId: string): `obj:${string}` {
   return `obj:${objectId}`;
 }
 
@@ -152,6 +154,8 @@ export async function deleteObject(workspaceId: string, id: string, db: Db = get
   await purgeObjectTrash(workspaceId, id, db);
   // Su juego de etiquetas de asociación y los vínculos de otros registros con los suyos (el borrado es definitivo).
   await forgetObjectLinks(workspaceId, id, db);
+  // Y sus límites de asociaciones (Ajustes › Datos), en las dos puntas.
+  await forgetObjectLimits(workspaceId, id, db);
   // La ficha configurada para el objeto (Ajustes › Datos › Ficha de registro) se va con él.
   await db.prepare('DELETE FROM crm_record_layouts WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
   await db
@@ -169,8 +173,11 @@ export async function deleteObject(workspaceId: string, id: string, db: Db = get
 export interface RecordFilter {
   q?: string;
   owner?: string;
-  filters?: FilterRule[];
+  /** El modelo con grupos del panel de filtros (o la lista plana de antes: todas sus reglas con AND). */
+  filters?: FilterRule[] | FilterModel;
   customTypes?: Record<string, FilterFieldType>;
+  /** Quien mira ("Yo" en los owners), su zona y las propiedades propias que ve de cada asociado. */
+  filterEnv?: FilterEnv & { strictCustom?: boolean };
   ownerScope?: OwnerScope;
   sort?: 'newest' | 'oldest' | 'name' | 'name_desc';
   page?: number;
@@ -181,9 +188,15 @@ export type RecordListRow = CrmObjectRecordRow & { owner_name: string | null };
 
 const RECORD_FIELDS: Record<string, AdvancedFieldDef> = {
   name: { expr: 'r.name', type: 'text' },
-  owner: { expr: 'r.owner_id', type: 'select' },
-  created: { expr: 'r.created_at', type: 'date' },
+  owner: { expr: 'r.owner_id', type: 'select', owner: true },
+  created: { expr: 'r.created_at', type: 'date', date: 'utc' },
+  updated: { expr: 'r.updated_at', type: 'date', date: 'utc' },
 };
+
+/** Lo que admite el filtro avanzado del listado de un objeto (alias r): sus propiedades y las de sus asociados que ve quien mira. */
+export function recordFilterFields(scope: OwnerScope | undefined): Record<string, AdvancedFieldDef> {
+  return { ...RECORD_FIELDS, ...recordAssocFilterFields(scope) };
+}
 
 const RECORD_ORDER: Record<NonNullable<RecordFilter['sort']>, string> = {
   newest: 'r.created_at DESC, r.rowid DESC',
@@ -204,7 +217,7 @@ function recordWhere(workspaceId: string, objectId: string, f: RecordFilter): { 
     args.push(f.owner);
   }
   // Además de las propias, las de sus asociados (`assoc.<objeto>.*`, `assoc.obj:<id>.*`): solo cuentan los que quien mira ve.
-  appendAdvancedFilters(where, args, 'r', { ...RECORD_FIELDS, ...recordAssocFilterFields(f.ownerScope) }, f.filters, f.customTypes);
+  appendAdvancedFilters(where, args, 'r', recordFilterFields(f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
   const scope = ownerScopeSql('r', f.ownerScope);
   if (scope.sql) {
     where.push(scope.sql);
@@ -364,7 +377,8 @@ const LINK_TABLE: Record<ObjectLinkEntity, string> = {
  * Asocia el registro con un contacto, empresa, deal, lead, ticket u otro
  * registro de objeto propio. Un par de registros se guarda una sola vez (en la
  * dirección en que se asoció) y se lee desde las dos puntas; un registro no se
- * asocia consigo mismo.
+ * asocia consigo mismo. Una asociación nueva respeta los límites por par de
+ * Ajustes › Datos (CrmRefError `assoc_limit_*`); la que ya existe no se mueve.
  */
 export async function linkRecord(
   workspaceId: string,
@@ -373,18 +387,27 @@ export async function linkRecord(
   entityId: string,
   db: Db = getDb(),
 ): Promise<boolean> {
-  if (!(await getRecord(workspaceId, recordId, db))) return false;
+  const record = await getRecord(workspaceId, recordId, db);
+  if (!record) return false;
   if (entity === 'record' && entityId === recordId) throw new CrmRefError('invalid_record');
-  const ref = await db.prepare(`SELECT 1 FROM ${LINK_TABLE[entity]} WHERE id = ? AND user_id = ?`).get(entityId, workspaceId);
+  const ref = (await db.prepare(`SELECT * FROM ${LINK_TABLE[entity]} WHERE id = ? AND user_id = ?`).get(entityId, workspaceId)) as
+    | { object_id?: string }
+    | undefined;
   if (!ref) throw new CrmRefError(`invalid_${entity}`);
-  if (
-    entity === 'record' &&
-    (await db
-      .prepare("SELECT 1 FROM crm_object_links WHERE record_id = ? AND user_id = ? AND entity = 'record' AND entity_id = ?")
-      .get(entityId, workspaceId, recordId))
-  ) {
-    return true;
-  }
+  const linked = await db
+    .prepare(
+      `SELECT 1 FROM crm_object_links WHERE user_id = ? AND (
+         (record_id = ? AND entity = ? AND entity_id = ?)${entity === 'record' ? " OR (record_id = ? AND entity = 'record' AND entity_id = ?)" : ''}
+       ) LIMIT 1`,
+    )
+    .get(workspaceId, recordId, entity, entityId, ...(entity === 'record' ? [entityId, recordId] : []));
+  if (linked) return true;
+  await assertAssocLimit(
+    workspaceId,
+    { type: objectEntity(record.object_id), id: recordId },
+    { type: entity === 'record' ? objectEntity(String(ref.object_id)) : entity, id: entityId },
+    db,
+  );
   await db
     .prepare('INSERT OR IGNORE INTO crm_object_links (record_id, user_id, entity, entity_id) VALUES (?, ?, ?, ?)')
     .run(recordId, workspaceId, entity, entityId);

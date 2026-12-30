@@ -49,6 +49,8 @@ import { MarkAllReadBar } from './wa/MarkAllRead';
 import LinesZeroDialog from './wa/LinesZeroDialog';
 import { useMessageCue } from './wa/useMessageCue';
 import SearchHits from './wa/SearchHits';
+import { SearchKindChips, SearchKindResults, useSearchKindFocus, type KindLoader } from './wa/SearchKinds';
+import type { KindItem, SearchKind } from '@/lib/wa-search-kinds';
 import { highlightParts, LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRelativeTime, useSwitchingTo, useToast } from './ui';
@@ -260,6 +262,13 @@ const IMPORTS_CLOSED_KEY = 'zs-lines-imports-closed';
 /** Cubrir una línea: en este navegador se recuerda, por línea, que se la está viendo como la organiza su dueña. */
 const coverKey = (lineId: string) => `zs-lines-cover:${lineId}`;
 
+/** La flecha de los renglones de la franja de Filtros (como la de los campos). */
+const LEAD_GO = (
+  <svg className="ui-filter-lead-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+);
+
 export default function InboxShell({
   labels,
   people = [],
@@ -448,6 +457,15 @@ export default function InboxShell({
   // HubSpot conectado en el workspace: la bandeja ofrece el filtro de vinculados.
   const [hubspotOn, setHubspotOn] = useState(false);
   const [debounced, setDebounced] = useState('');
+  // Buscar por tipo (components/groups/wa/SearchKinds.tsx): Fotos, Videos, Links, Audio o Documentos de todos los chats.
+  const [searchKind, setSearchKind] = useState<SearchKind | null>(null);
+  const kindFocus = useSearchKindFocus();
+  const loadKind = useCallback<KindLoader>(async (kind, text, before) => {
+    const sp = new URLSearchParams({ kind });
+    if (text) sp.set('q', text);
+    if (before) sp.set('before', before);
+    return (await api<{ items: KindItem[]; more: boolean }>(`/api/groups/search-kind?${sp}`)).data ?? null;
+  }, []);
   // Mandar un mensaje desde un chat encontrado con la búsqueda vuelve a la bandeja (como WhatsApp).
   useOnChatSent(() => {
     setQ('');
@@ -1911,18 +1929,6 @@ export default function InboxShell({
     setCoverList(null);
     setCoverFolder(id);
   };
-  // "Copiar a mis listas": una lista propia y privada con los mismos filtros, fija en esta línea. La de la dueña no se toca.
-  async function copyCoverList() {
-    if (!coverActiveList) return;
-    const name = coverActiveList.name;
-    const r = await api<SavedListDto>('/api/groups/lists', { body: { name, shared: false, filters: { ...coverActiveList.filters, lines: [coverLineId] } } });
-    if (!r.data) return showToast(errText(r.error), true);
-    const created = r.data;
-    setLists((ls) => [...ls, created]);
-    notifyListsChanged();
-    showToast(t('cover.copied', { name }));
-  }
-
   // "Mi copia": la organización de la dueña pasa a listas y carpetas propias, para cambiarlas sin tocar las de ella
   // (lib/groups-cover.ts copyLineOrganization). Un clic, una escritura; después se vuelve a la organización propia.
   const [copyingCover, setCopyingCover] = useState(false);
@@ -1990,27 +1996,18 @@ export default function InboxShell({
                 </button>
               </div>
             )}
-            {coverOrg && !covering && !archivedView && !deletedView && (
-              <p className="gr-cover-offer">
-                <button type="button" className="btn btn-secondary btn-sm gr-cover-btn" aria-pressed={false} onClick={enterCover} data-testid="lines-cover-enter">
-                  {t('cover.enter', { name: coverOrg.owner.name })}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" disabled={copyingCover} onClick={() => void copyCoverAll()} data-testid="lines-cover-copy-all">
-                  {t('cover.copyAll')}
-                </button>
-              </p>
-            )}
+            {/* Mirando lo de la dueña: un renglón que avisa que es solo para leer y un "Volver" chico. Entrar, guardarlo
+                como propio y volver están en Filtros, para no sumar botones a la bandeja. */}
             {covering && coverOrg && (
               <section className="gr-cover" aria-label={t('cover.label', { name: coverOrg.owner.name })} data-testid="lines-cover">
-                <p className="gr-cover-note ui-help" data-testid="lines-cover-note">
-                  {t('cover.banner', { name: coverOrg.owner.name })}
+                <p className="gr-cover-head">
+                  <span className="gr-cover-note ui-help" data-testid="lines-cover-note">
+                    {t('cover.banner', { name: coverOrg.owner.name })}
+                  </span>
+                  <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" onClick={exitCover} aria-label={t('cover.exit')} data-testid="lines-cover-exit">
+                    {t('cover.back')}
+                  </button>
                 </p>
-                <button type="button" className="btn btn-secondary btn-sm gr-cover-btn" aria-pressed={true} onClick={exitCover} data-testid="lines-cover-exit">
-                  {t('cover.exit')}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" disabled={copyingCover} onClick={() => void copyCoverAll()} data-testid="lines-cover-copy-all">
-                  {t('cover.copyAll')}
-                </button>
                 <nav className="gr-list-views" aria-label={t('cover.views', { name: coverOrg.owner.name })} data-testid="lines-cover-views">
                   <button type="button" className={`gr-view${!coverActiveList && !coverActiveFolder ? ' is-on' : ''}`} aria-pressed={!coverActiveList && !coverActiveFolder} onClick={() => pickCoverList(null)} data-testid="lines-cover-all">
                     {t('lists.allChats')}
@@ -2031,14 +2028,6 @@ export default function InboxShell({
                       </button>
                     ))}
                   </nav>
-                )}
-                {coverActiveList && (
-                  <p className="gr-list-meta ui-help">
-                    {t('cover.readOnly', { name: coverOrg.owner.name })}
-                    <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" onClick={() => void copyCoverList()} data-testid="lines-cover-copy">
-                      {t('cover.copy')}
-                    </button>
-                  </p>
                 )}
               </section>
             )}
@@ -2118,8 +2107,12 @@ export default function InboxShell({
                 setDebounced(v.trim());
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
+                if (e.key !== 'Escape') return;
+                // Con un tipo elegido, Esc vuelve a los chats; si no, deja el buscador.
+                if (searchKind) setSearchKind(null);
+                else (e.target as HTMLInputElement).blur();
               }}
+              {...kindFocus.bind}
               placeholder={touch ? t('inbox.searchPlaceholderTouch') : t('inbox.searchPlaceholder')}
               aria-label={t('inbox.search')}
             />
@@ -2160,10 +2153,17 @@ export default function InboxShell({
               <CheckIcon size={20} />
             </button>
             </div>
+            {/* Mientras se busca, los filtros por tipo del buscador de WhatsApp (Fotos, Videos, Links, Audio, Documentos). */}
+            {(kindFocus.focused || debounced !== '' || searchKind) && !archivedView && !deletedView && (
+              <SearchKindChips value={searchKind} onChange={setSearchKind} bind={kindFocus.bind} />
+            )}
             <FilterChips chips={chips} onRemove={removeChip} onClear={() => applyFilters({})} onOpen={(id) => openPanel(id)}>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSaving('new')}>
-                {t('lists.save')}
-              </button>
+              {/* Mirando lo de la dueña, guardar va por Filtros › "Guardar en mis listas". */}
+              {!covering && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSaving('new')}>
+                  {t('lists.save')}
+                </button>
+              )}
             </FilterChips>
             {/* Cada pestaña es un atajo de un campo del panel: marcada cuando ese filtro está puesto, también si se puso desde el panel. */}
             <div ref={filtersEdges} className="gr-filters" role="tablist" aria-multiselectable="true" aria-label={t('inbox.filters')} data-tour="lines-filters">
@@ -2373,7 +2373,18 @@ export default function InboxShell({
               </button>
             </div>
           )}
-          {kanban ? (
+          {searchKind && !archivedView && !deletedView ? (
+            <SearchKindResults
+              kind={searchKind}
+              q={debounced}
+              load={loadKind}
+              onOpen={(it) => jumpToLoadedMessage(it.id) || pickSearchHit(it.chatId, it.id)}
+              onBack={() => {
+                setSearchKind(null);
+                searchRef.current?.focus();
+              }}
+            />
+          ) : kanban ? (
             <>
               {briefCard('div', true)}
               {agentsRowEl}
@@ -2451,14 +2462,71 @@ export default function InboxShell({
         renderCustom={(field, value, onChange) =>
           field.id === 'hsProps' ? <HubspotFilter immediate value={Array.isArray(value) ? (value as HubspotPropFilter[]) : NO_HS} onChange={(next) => onChange(next.length ? next : undefined)} /> : null
         }
-        extraAction={{
-          label: t('lists.save'),
-          onClick: (next) => {
-            setPanelOpen(false);
-            applyFilters(valuesToFilters(next));
-            setSaving('new');
-          },
-        }}
+        // Mirando lo de la dueña no hay "Guardar como lista" en el pie: guardar su organización va en la franja de arriba.
+        extraAction={
+          covering
+            ? undefined
+            : {
+                label: t('lists.save'),
+                onClick: (next) => {
+                  setPanelOpen(false);
+                  applyFilters(valuesToFilters(next));
+                  setSaving('new');
+                },
+              }
+        }
+        lead={
+          coverOrg && (covering || (!archivedView && !deletedView && !lockedView)) ? (
+            <>
+              <p className="ui-filter-lead-label">{covering ? t('cover.label', { name: coverOrg.owner.name }) : t('cover.leadLabel')}</p>
+              {covering ? (
+                <>
+                  <p className="ui-filter-lead-text">{t('cover.leadOn', { name: coverOrg.owner.name })}</p>
+                  <div className="ui-filter-lead-actions">
+                    <button
+                      type="button"
+                      className="ui-filter-item ui-filter-lead-item"
+                      disabled={copyingCover}
+                      data-testid="lines-cover-copy-all"
+                      onClick={() => {
+                        setPanelOpen(false);
+                        void copyCoverAll();
+                      }}
+                    >
+                      <span className="ui-filter-item-name">{t('cover.copyAll')}</span>
+                      {LEAD_GO}
+                    </button>
+                    <button
+                      type="button"
+                      className="ui-filter-item ui-filter-lead-item"
+                      data-testid="lines-cover-leave"
+                      onClick={() => {
+                        setPanelOpen(false);
+                        exitCover();
+                      }}
+                    >
+                      <span className="ui-filter-item-name">{t('cover.exit')}</span>
+                      {LEAD_GO}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="ui-filter-item ui-filter-lead-item"
+                  data-testid="lines-cover-enter"
+                  onClick={() => {
+                    setPanelOpen(false);
+                    enterCover();
+                  }}
+                >
+                  <span className="ui-filter-item-name">{t('cover.enter', { name: coverOrg.owner.name })}</span>
+                  {LEAD_GO}
+                </button>
+              )}
+            </>
+          ) : null
+        }
       />
       <SaveListModal
         mode={saving}

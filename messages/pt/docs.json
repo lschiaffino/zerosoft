@@ -50,6 +50,8 @@
     "copyLink": "Copiar link",
     "copyContents": "Copiar conteúdo da página",
     "duplicate": "Duplicar",
+    "expandAllToggles": "Abrir os recolhíveis",
+    "collapseAllToggles": "Fechar os recolhíveis",
     "archive": "Arquivar",
     "smallText": "Texto pequeno",
     "stats": "{words} palavras · {characters} caracteres · {minutes} min de leitura",
@@ -1017,10 +1019,21 @@
     "title": "Lixeira",
     "restore": "Restaurar",
     "deleteForever": "Excluir para sempre",
-    "confirmDelete": "Excluir esta página para sempre? Esta ação não pode ser desfeita.",
+    "deleteOneTitle": "Excluir “{title}” para sempre?",
+    "deleteOneBody": "Suas subpáginas, versões e comentários também são excluídos. Não é possível desfazer.",
     "help": "Páginas na lixeira mantêm suas subpáginas. Restaure-as ou exclua para sempre.",
     "empty": "A lixeira está vazia.",
-    "count": "{count, plural, one {# página} other {# páginas}}"
+    "count": "{count, plural, one {# página} other {# páginas}}",
+    "search": "Buscar na lixeira",
+    "selectAll": "Selecionar todas",
+    "selectPage": "Selecionar {title}",
+    "selectedCount": "{count, plural, one {# selecionada} other {# selecionadas}}",
+    "clearSelection": "Limpar a seleção",
+    "deleteSelectedTitle": "{count, plural, one {Excluir # página para sempre?} other {Excluir # páginas para sempre?}}",
+    "deleteSelectedBody": "Suas subpáginas, versões e comentários também são excluídos. Esta ação não pode ser desfeita.",
+    "bulkFailed": "{count, plural, one {Não foi possível alterar # página. Tente de novo.} other {Não foi possível alterar # páginas. Tente de novo.}}",
+    "noMatch": "Nenhuma página da lixeira corresponde à sua busca.",
+    "cancel": "Cancelar"
   },
   "comments": {
     "title": "Comentários",
@@ -1120,7 +1133,10 @@
       "removed": "Removido",
       "changed": "Alterado"
     },
-    "blockType": "Bloco: {type}"
+    "blockType": "Bloco: {type}",
+    "restoreBlock": "Restaurar bloco",
+    "restoreBlockLabel": "Restaurar este bloco: {text}",
+    "blockRestored": "Bloco restaurado. Desfazer (⌘Z ou Ctrl+Z) volta atrás."
   },
   "export": {
     "markdown": "Exportar como Markdown",

@@ -1,15 +1,16 @@
 diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
+index 150c0c85c34ec477d02f6b0ee403af81c8e0d0b8..2c1d241c94c1b11a969711a9959d8e743630a496 100644
 --- a/src/api/controllers/sendMessage.controller.ts
 +++ b/src/api/controllers/sendMessage.controller.ts
-@@ -7,6 +7,7 @@ import {
+@@ -9,6 +9,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
 +  SendPinDto,
    SendPollDto,
-   SendPtvDto,
-   SendReactionDto,
-@@ -110,6 +111,14 @@ export class SendMessageController {
+   SendPollVoteDto,
+   SendProductDto,
+@@ -139,6 +140,14 @@ export class SendMessageController {
      return await this.waMonitor.waInstances[instanceName].eventMessage(data);
    }
  
@@ -22,12 +23,13 @@ diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers
 +  }
 +
    public async sendStatus({ instanceName }: InstanceDto, data: SendStatusDto, file?: any) {
+     if (!file && data?.type !== 'text') await assertPublicMediaUrl(data?.content);
      return await this.waMonitor.waInstances[instanceName].statusMessage(data, file);
-   }
 diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
+index 9c233b48e4bd69bfab7209cf03adacbee128eca4..116e2cfe2adcdc27227714a0debd6eafe3846bc8 100644
 --- a/src/api/dto/sendMessage.dto.ts
 +++ b/src/api/dto/sendMessage.dto.ts
-@@ -90,6 +90,16 @@ export class SendEventDto extends Metadata {
+@@ -98,6 +98,16 @@ export class SendEventDto extends Metadata {
    extraGuestsAllowed?: boolean;
  }
  
@@ -45,17 +47,18 @@ diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
  
  export class SendMediaDto extends Metadata {
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index 7698c6cfe40d378ab05c9d846fe9ed7b955c5650..f2c08c8b477478f5fca482200c4bdac84e7e3330 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -46,6 +46,7 @@ import {
+@@ -52,6 +52,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
 +  SendPinDto,
    SendPollDto,
-   SendPtvDto,
-   SendReactionDto,
-@@ -2905,6 +2906,45 @@ export class BaileysStartupService extends ChannelStartupService {
+   SendPollVoteDto,
+   SendProductDto,
+@@ -3502,6 +3503,45 @@ export class BaileysStartupService extends ChannelStartupService {
      );
    }
  
@@ -102,25 +105,26 @@ diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b
      if (!status.type) {
        throw new BadRequestException('Type is required');
 diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
+index a52839e1e225928962ceb121e13c944ced7a0ea2..1a31b609732a2bfec607a3c5fe40b0ab762994e2 100644
 --- a/src/api/routes/sendMessage.router.ts
 +++ b/src/api/routes/sendMessage.router.ts
-@@ -7,6 +7,7 @@ import {
+@@ -9,6 +9,7 @@ import {
    SendLocationDto,
    SendMediaDto,
    SendEventDto,
 +  SendPinDto,
    SendPollDto,
-   SendPtvDto,
-   SendReactionDto,
-@@ -24,6 +25,7 @@ import {
+   SendPollVoteDto,
+   SendProductDto,
+@@ -30,6 +31,7 @@ import {
    locationMessageSchema,
    mediaMessageSchema,
    eventMessageSchema,
 +  pinMessageSchema,
    pollMessageSchema,
-   ptvMessageSchema,
-   reactionMessageSchema,
-@@ -175,6 +177,17 @@ export class MessageRouter extends RouterBroker {
+   pollVoteMessageSchema,
+   productMessageSchema,
+@@ -213,6 +215,17 @@ export class MessageRouter extends RouterBroker {
  
          return res.status(HttpStatus.CREATED).json(response);
        })
@@ -139,9 +143,10 @@ diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.r
          const response = await this.dataValidate<SendListDto>({
            request: req,
 diff --git a/src/validate/message.schema.ts b/src/validate/message.schema.ts
+index 6c5c21b72b3055f1bdf4a438d35d2af23d19aeea..0b0cac6e5026682c6b8d641f10ac3e1cfeed8e33 100644
 --- a/src/validate/message.schema.ts
 +++ b/src/validate/message.schema.ts
-@@ -376,6 +376,27 @@ export const eventMessageSchema: JSONSchema7 = {
+@@ -426,6 +426,27 @@ export const eventMessageSchema: JSONSchema7 = {
    required: ['number', 'name', 'startTime'],
  };
  

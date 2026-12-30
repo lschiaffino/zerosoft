@@ -5,6 +5,7 @@ import { createLead, listLeads } from '@/lib/crm-leads';
 import { leadCreateSchema } from '@/lib/crm-schema';
 import { catchRef, cleanRow, CrmRefError, pageParams, zodErrorCode } from '@/lib/crm-http';
 import { apiFieldViewer, guardCustomWrite, hiddenFieldsFor, redactRow } from '@/lib/crm-field-perms';
+import { requestFilter } from '@/lib/crm-filter-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,8 +29,14 @@ export async function GET(req: NextRequest) {
   const scope = await apiScope(auth);
   // Filtrar por un contacto o una empresa que la key no ve no lista nada (no dice qué leads tiene).
   if (!(await refsVisible(auth.user.id, sp, scope))) return NextResponse.json({ leads: [], total: 0, page, pageSize });
+  // Filtro avanzado (el mismo modelo que el listado de la app); `tz` fija la zona de las fechas relativas.
+  const filter = await requestFilter(sp, 'leads', { viewer: apiFieldViewer(auth), viewerId: auth.personId, timeZone: sp.get('tz') });
+  if ('error' in filter) return apiError(400, 'invalid_filter', 'The filters parameter is not valid: unknown property or operator, a missing value, or too many groups.');
   const { rows, total } = await listLeads(auth.user.id, {
     ownerScope: scope,
+    filters: filter.filters,
+    customTypes: filter.customTypes,
+    filterEnv: filter.filterEnv,
     q: sp.get('q') ?? undefined,
     stageId: sp.get('stageId') ?? undefined,
     contactId: sp.get('contactId') ?? undefined,

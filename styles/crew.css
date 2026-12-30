@@ -4,6 +4,12 @@
 .cw-mono { font-family: var(--font-data); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .cw-block { display: block; }
 .cw-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Tarea anterior / siguiente de la lista, antes de las acciones: ‹ 3 de 12 ›. */
+.cw-task-nav { display: inline-flex; align-items: center; gap: 2px; }
+.cw-task-nav-pos { padding: 0 4px; color: var(--muted); font-family: var(--font-data); font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Siguiente nueva (N): después de ‹ ›, con el mismo punto de la lista. */
+.cw-next-new { margin-left: 4px; white-space: nowrap; }
+.cw-next-new .cw-new-dot { margin-right: 6px; vertical-align: 0; }
 
 /* Estado: un cuadrado de color y el texto. */
 .cw-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; white-space: nowrap; }
@@ -22,12 +28,21 @@
 .cw-count { margin-left: 6px; color: var(--muted); font-size: 0.8125rem; }
 .cw-search { flex: 0 1 280px; min-width: 0; }
 .cw-search .input { width: 100%; }
+/* Con el filtro por repositorio: el select y la búsqueda en una fila; en el teléfono, uno debajo del otro. */
+.cw-search.has-repo { flex-basis: 500px; display: flex; flex-wrap: wrap; gap: 8px; }
+.cw-search.has-repo .cw-repo-filter { flex: 1 1 160px; width: auto; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+.cw-search.has-repo input { flex: 2 1 220px; width: auto; min-width: 0; }
 .cw-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .cw-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .cw-row-main { display: grid; gap: 2px; min-width: 0; min-height: 40px; padding: 4px 6px; margin: -4px -6px; color: inherit; text-decoration: none; border-radius: var(--radius-1, 3px); }
 .cw-row-main:hover .cw-row-title { text-decoration: underline; }
 .cw-row-main:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cw-row-title { font-weight: 600; overflow-wrap: anywhere; }
+/* Nueva desde que la miraste (terminó después de la última vez que abriste su página): un punto del color de Crew y el
+   título más fuerte, como el no leído de Codex o de los workspaces. Redondo para no confundirlo con el cuadrado del estado. */
+.cw-new-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; vertical-align: 0.1em; background: var(--accent); border-radius: 50%; }
+.cw-row[data-new='true'] .cw-row-title { font-weight: 700; }
+.cw-mark-seen { margin-left: auto; min-height: 40px; }
 .cw-row-meta { color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; min-width: 0; }
 .cw-row-side { display: grid; justify-items: end; gap: 4px; text-align: right; }
 .cw-row:has(> .cw-row-archive) { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 8px; }
@@ -247,7 +262,9 @@
   .cw-field-row { grid-template-columns: minmax(0, 1fr); }
   .cw-step { grid-template-columns: 24px minmax(0, 1fr); }
   .cw-step > .btn { grid-column: 2; justify-self: start; }
-  .cw-search { flex: 1 1 100%; }
+  .cw-search, .cw-search.has-repo { flex: 1 1 100%; }
+  /* En el teléfono, debajo de la búsqueda y a la izquierda, justo arriba de la lista. */
+  .cw-mark-seen { order: 1; margin-left: 0; }
 }
 
 /* Lo que dice el PR (checks en rojo y comentarios) dentro del seguimiento. */

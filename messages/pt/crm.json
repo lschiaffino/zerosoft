@@ -1962,7 +1962,8 @@
     "assoc_limit_company": "Este registro já chegou ao limite de empresas. Um admin muda isso em CRM › Configurações › Dados.",
     "assoc_limit_deal": "Este registro já chegou ao limite de negócios. Um admin muda isso em CRM › Configurações › Dados.",
     "assoc_limit_ticket": "Este registro já chegou ao limite de tickets. Um admin muda isso em CRM › Configurações › Dados.",
-    "assoc_limit_lead": "Este registro já chegou ao limite de leads. Um admin muda isso em CRM › Configurações › Dados."
+    "assoc_limit_lead": "Este registro já chegou ao limite de leads. Um admin muda isso em CRM › Configurações › Dados.",
+    "assoc_limit_record": "Este registro já tem o máximo de registros desse objeto que o limite permite. Um admin pode mudar isso em CRM › Configurações › Dados."
   },
   "filters": {
     "advanced": "Filtros avançados",
@@ -2136,7 +2137,8 @@
       "chip": "(todos) {op}"
     },
     "groupTicket": "Propriedades do ticket",
-    "groupLead": "Propriedades do lead"
+    "groupLead": "Propriedades do lead",
+    "groupObject": "Propriedades de {name}"
   },
   "meetings": {
     "book": "Agendar reunião",
@@ -3455,7 +3457,10 @@
     "ownerAsc": "Responsável (A a Z)",
     "ownerDesc": "Responsável (Z a A)",
     "fieldAsc": "{label} (crescente)",
-    "fieldDesc": "{label} (decrescente)"
+    "fieldDesc": "{label} (decrescente)",
+    "thenBy": "Depois por",
+    "thenByNone": "Depois por…",
+    "thenByOption": "Depois por {label}"
   },
   "migrate": {
     "loading": "Carregando imports…",
@@ -7935,6 +7940,15 @@
       "deal": "Negócios",
       "ticket": "Tickets",
       "lead": "Leads"
+    },
+    "customPer": "{objects} por {record}",
+    "groupCustom": "Em cada {object}",
+    "singular": {
+      "contact": "contato",
+      "company": "empresa",
+      "deal": "negócio",
+      "lead": "lead",
+      "ticket": "ticket"
     }
   }
 }

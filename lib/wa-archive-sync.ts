@@ -536,10 +536,12 @@ function isAppStateError(err: unknown): boolean {
   return err instanceof ProviderError && err.code === APP_STATE_UNAVAILABLE;
 }
 
-/** Al volver a vincular una línea, su aviso de archivado roto ya no vale. */
+/** Al volver a vincular una línea, su aviso de archivado roto (y lo que vio el chequeo de salud, lib/wa-archive-health.ts) ya no vale. */
 export async function clearArchiveSyncError(app: ArchiveApp, accountId: string): Promise<void> {
   const table = app === 'inbox' ? 'inbox_accounts' : 'groups_numbers';
-  await getDb().prepare(`UPDATE ${table} SET archive_sync_error = '' WHERE id = ? AND archive_sync_error <> ''`).run(accountId);
+  await getDb()
+    .prepare(`UPDATE ${table} SET archive_sync_error = '', archive_health = '' WHERE id = ? AND (archive_sync_error <> '' OR archive_health <> '')`)
+    .run(accountId);
 }
 
 /** Segundos de una fecha guardada (ISO, o "YYYY-MM-DD HH:MM:SS" de SQLite, que es UTC). */

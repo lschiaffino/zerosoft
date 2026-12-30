@@ -88,6 +88,10 @@ export interface AccountRow {
   privacy_at?: string | null;
   /** WhatsApp: no puede sincronizar el archivado ('app_state_unavailable'; lib/wa-archive-sync.ts). */
   archive_sync_error?: string;
+  /** WhatsApp: lo que vio el chequeo de salud del archivado ('' = bien; lib/wa-archive-health.ts). */
+  archive_health?: string;
+  /** WhatsApp: el último aviso de archivado del teléfono, con una hora de resolución (lib/wa-archive-health.ts). */
+  last_archive_event_at?: string | null;
   /** WhatsApp: cuándo se empezó a vincular por última vez (el QR). NULL en las cuentas vinculadas antes de guardarlo. */
   linked_at?: string | null;
   /** Gmail: la firma que se agrega al final de lo que se manda (lib/inbox/email-format.ts). */
@@ -157,7 +161,7 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     error: r.error,
     lastSyncAt: r.last_sync_at,
     backfilling,
-    archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
+    archiveSyncBroken: r.kind === 'whatsapp' && (!!r.archive_sync_error || !!r.archive_health),
     ...(r.kind === 'whatsapp' ? { deliveryDelay: delayNotice(r.wa_delay, Date.now(), restartableProvider(r.provider)) } : {}),
     ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0), autoDrafts: Number(r.auto_drafts ?? 0) === 1, away: awayDto(r), ...sendAsDto(r) } : {}),
   };
@@ -558,6 +562,15 @@ function noteNewest(thread: ThreadRow, m: NewMessage, sentAt: string): void {
 }
 
 /**
+ * Webhooks personales de Inbox (lib/inbox/webhooks.ts): un mensaje de otro que entra en vivo avisa a los de la dueña.
+ * Después de responder; nunca frena ni rompe la ingesta.
+ */
+function notifyInboxWebhooks(thread: ThreadRow, id: string, m: NewMessage, sentAt: string): void {
+  if (m.fromMe || m.history) return;
+  void import('./webhooks').then((w) => w.emitInboxMessageLater(thread, id, m, sentAt)).catch(() => null);
+}
+
+/**
  * Guarda un mensaje y lo que le cambia a su chat en la lista, en una sola ida
  * a la base (todo o nada). false si ya estaba (mismo id del proveedor en el
  * chat): el chat no se toca.
@@ -578,6 +591,7 @@ export async function addMessage(thread: ThreadRow, m: NewMessage): Promise<bool
     threadTouch(m, sentAt, 'id = ? AND EXISTS (SELECT 1 FROM inbox_messages WHERE id = ?)', [thread.id, id], true),
   ]);
   if (res[0].changes === 0) return false;
+  notifyInboxWebhooks(thread, id, m, sentAt);
   // "Mantener archivado": WhatsApp lo saca de Archivados en el teléfono con este mensaje; se vuelve a archivar
   // (una vez por chat cada 20 s, después de responder; lib/wa-archive-sync.ts). Nunca falla.
   if (!m.history && thread.channel === 'whatsapp' && thread.keep_archived === 1) await reArchiveKept('inbox', thread.id);
@@ -627,6 +641,7 @@ export async function addMessageToChat(
   const added = res[2].changes > 0;
   if (added && !m.history && thread.channel === 'whatsapp' && thread.keep_archived === 1) await reArchiveKept('inbox', thread.id);
   if (added) noteNewest(thread, m, sentAt);
+  if (added) notifyInboxWebhooks(thread, id, m, sentAt);
   return { thread, added, id };
 }
 

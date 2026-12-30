@@ -17,6 +17,7 @@ import type { z } from 'zod';
 import type { SessionUser } from '../session';
 import type { ProductKey } from '../products';
 import type { ChatApp } from './chat-access';
+import type { TurnTaint } from './token-card';
 import { roleAtLeast } from '../teams';
 import { hasAllApps, userCanUseApp } from '../workspace';
 
@@ -31,7 +32,11 @@ export interface ToolCtx {
   /** La charla del turno (las herramientas que leen lo que la persona pegó o adjuntó). */
   conversationId?: string;
   /** Zona horaria del navegador de la persona (IANA), para leer y mostrar horas en las tarjetas. */
-  timeZone?: string;
+  timeZone?: string;  /**
+   * Si el turno o la charla ya trajeron contenido escrito por otros (lo va marcando el motor). Lo mira
+   * propose_api_token: con contenido ajeno en el turno no propone, y con contenido ajeno en la charla avisa.
+   */
+  taint?: TurnTaint;
 }
 
 /** Una zona horaria IANA válida, o undefined. */

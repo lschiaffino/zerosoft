@@ -93,7 +93,11 @@ export async function createRecordFromWorkflow(
           ['company', links.companyId],
           ['deal', links.dealId],
         ] as const) {
-          if (id) await linkRecord(workspaceId, record.id, entity, id);
+          if (!id) continue;
+          // El registro ya está creado: una asociación que pasa el límite del par (Ajustes › Datos) se saltea.
+          await linkRecord(workspaceId, record.id, entity, id).catch((e: unknown) => {
+            if (!(e instanceof CrmRefError && e.code.startsWith('assoc_limit_'))) throw e;
+          });
         }
         return { ok: true, object, id: record.id };
       }

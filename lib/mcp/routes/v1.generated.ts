@@ -63,6 +63,9 @@ import * as r_v1_crm_tags_id_baa5fc from "@/lib/routes/v1/crm/tags/[id]/route";
 import * as r_v1_crm_tags_id_records_f68ab8 from "@/lib/routes/v1/crm/tags/[id]/records/route";
 import * as r_v1_crm_tasks_769d24 from "@/app/api/v1/crm/tasks/route";
 import * as r_v1_crm_tasks_id_8f4c61 from "@/lib/routes/v1/crm/tasks/[id]/route";
+import * as r_v1_crm_tickets_8edc89 from "@/app/api/v1/crm/tickets/route";
+import * as r_v1_crm_tickets_id_4d9966 from "@/lib/routes/v1/crm/tickets/[id]/route";
+import * as r_v1_crm_tickets_pipelines_330d97 from "@/app/api/v1/crm/tickets/pipelines/route";
 import * as r_v1_crm_timeline_events_e79611 from "@/app/api/v1/crm/timeline-events/route";
 import * as r_v1_crm_timeline_events_id_18ca27 from "@/lib/routes/v1/crm/timeline-events/[id]/route";
 import * as r_v1_design_5b0431 from "@/app/api/v1/design/route";
@@ -97,6 +100,9 @@ import * as r_v1_groups_tickets_45cca8 from "@/app/api/v1/groups/tickets/route";
 import * as r_v1_groups_tickets_id_8ab2e7 from "@/lib/routes/v1/groups/tickets/[id]/route";
 import * as r_v1_hiring_candidates_f1a49e from "@/app/api/v1/hiring/candidates/route";
 import * as r_v1_hiring_jobs_f69627 from "@/app/api/v1/hiring/jobs/route";
+import * as r_v1_inbox_webhooks_2378eb from "@/app/api/v1/inbox/webhooks/route";
+import * as r_v1_inbox_webhooks_id_10f3af from "@/lib/routes/v1/inbox/webhooks/[id]/route";
+import * as r_v1_inbox_webhooks_id_test_bbc328 from "@/lib/routes/v1/inbox/webhooks/[id]/test/route";
 import * as r_v1_links_30e21f from "@/app/api/v1/links/route";
 import * as r_v1_links_id_b879ba from "@/lib/routes/v1/links/[id]/route";
 import * as r_v1_links_id_stats_c00646 from "@/lib/routes/v1/links/[id]/stats/route";
@@ -207,6 +213,9 @@ export const routes: Record<string, unknown> = {
   "/api/v1/crm/tags/[id]/records": r_v1_crm_tags_id_records_f68ab8,
   "/api/v1/crm/tasks": r_v1_crm_tasks_769d24,
   "/api/v1/crm/tasks/[id]": r_v1_crm_tasks_id_8f4c61,
+  "/api/v1/crm/tickets": r_v1_crm_tickets_8edc89,
+  "/api/v1/crm/tickets/[id]": r_v1_crm_tickets_id_4d9966,
+  "/api/v1/crm/tickets/pipelines": r_v1_crm_tickets_pipelines_330d97,
   "/api/v1/crm/timeline-events": r_v1_crm_timeline_events_e79611,
   "/api/v1/crm/timeline-events/[id]": r_v1_crm_timeline_events_id_18ca27,
   "/api/v1/design": r_v1_design_5b0431,
@@ -241,6 +250,9 @@ export const routes: Record<string, unknown> = {
   "/api/v1/groups/tickets/[id]": r_v1_groups_tickets_id_8ab2e7,
   "/api/v1/hiring/candidates": r_v1_hiring_candidates_f1a49e,
   "/api/v1/hiring/jobs": r_v1_hiring_jobs_f69627,
+  "/api/v1/inbox/webhooks": r_v1_inbox_webhooks_2378eb,
+  "/api/v1/inbox/webhooks/[id]": r_v1_inbox_webhooks_id_10f3af,
+  "/api/v1/inbox/webhooks/[id]/test": r_v1_inbox_webhooks_id_test_bbc328,
   "/api/v1/links": r_v1_links_30e21f,
   "/api/v1/links/[id]": r_v1_links_id_b879ba,
   "/api/v1/links/[id]/stats": r_v1_links_id_stats_c00646,

@@ -21,6 +21,7 @@ import { workspaceModelKeys } from './keys';
 import { assertBudget, recordUsage, taskCost } from './spend';
 import { readPrFeedback } from './pr-feedback';
 import { notifyTaskSettled } from './notify';
+import { taskMatch, taskQuery } from './task-search';
 import { aiEnabled, aiGenerateObject, AiError } from '../ai';
 import { z } from 'zod';
 import {
@@ -382,12 +383,14 @@ export async function getDiff(actor: CrewActor, id: string): Promise<{ patch: st
   return { patch: res.patch, truncated: res.patch_truncated === 1, files };
 }
 
+/** ⌘K: las tareas que ve la persona y coinciden (lib/crew/task-search), las que coinciden en el título primero. */
 export async function searchTasks(actor: CrewActor, q: string): Promise<Array<{ id: string; label: string; meta: string; href: string }>> {
-  const needle = q.trim().toLowerCase();
-  if (!needle) return [];
+  const terms = taskQuery(q);
+  if (!terms.length) return [];
   const tasks = await listTasks(actor);
-  return tasks
-    .filter((t) => `${t.title} ${t.repo} ${t.branch}`.toLowerCase().includes(needle))
+  const hits = tasks.map((t) => ({ t, at: taskMatch(t, terms) })).filter((x) => x.at !== null);
+  return [...hits.filter((x) => x.at === 'title'), ...hits.filter((x) => x.at === 'other')]
+    .map((x) => x.t)
     .slice(0, 8)
     .map((t) => ({ id: t.id, label: t.title, meta: `${t.repo} · ${t.branch}`, href: `/app/crew/t/${t.id}` }));
 }

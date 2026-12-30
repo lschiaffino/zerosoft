@@ -671,5 +671,152 @@
       "pin_exists": "Você já tem um PIN. Mude em Conversas trancadas.",
       "generic": "Algo deu errado. Tente de novo."
     }
+  },
+  "searchKinds": {
+    "label": "Pesquisar por tipo",
+    "kinds": {
+      "photos": "Fotos",
+      "videos": "Vídeos",
+      "links": "Links",
+      "audio": "Áudio",
+      "docs": "Documentos"
+    },
+    "one": {
+      "photos": "Foto",
+      "videos": "Vídeo",
+      "links": "Link",
+      "audio": "Áudio",
+      "docs": "Documento"
+    },
+    "results": "{kind} de todas as conversas",
+    "back": "Voltar às conversas",
+    "loading": "Carregando",
+    "loadError": "Não foi possível carregar.",
+    "retry": "Tentar de novo",
+    "more": "Carregar mais",
+    "you": "Você",
+    "noMatch": "Nada deste tipo corresponde à pesquisa.",
+    "empty": {
+      "photos": "Ainda não há fotos nas suas conversas.",
+      "videos": "Ainda não há vídeos nas suas conversas.",
+      "links": "Ainda não há links nas suas conversas.",
+      "audio": "Ainda não há áudios nem mensagens de voz nas suas conversas.",
+      "docs": "Ainda não há documentos nas suas conversas."
+    }
+  },
+  "profile": {
+    "open": "Perfil do WhatsApp",
+    "title": "Perfil",
+    "photoAlt": "Foto do perfil",
+    "changePhoto": "Mudar a foto do perfil",
+    "addPhoto": "Adicionar foto do perfil",
+    "removePhoto": "Remover foto",
+    "name": "Seu nome",
+    "nameHelp": "Este não é seu nome de usuário nem um PIN. Este nome fica visível para seus contatos do WhatsApp.",
+    "about": "Recado",
+    "aboutEmpty": "Sem recado",
+    "phone": "Telefone",
+    "edit": "Editar {field}",
+    "save": "Salvar {field}",
+    "cancel": "Cancelar",
+    "left": "Restam {count} caracteres",
+    "loading": "Lendo o perfil do WhatsApp",
+    "loadError": "Não foi possível ler o perfil do WhatsApp.",
+    "retry": "Tentar de novo",
+    "saved": "Salvo no WhatsApp",
+    "photoSaved": "Foto do perfil alterada",
+    "photoRemoved": "Foto do perfil removida",
+    "close": "Fechar",
+    "note": "As mudanças vão direto para o WhatsApp deste número, como se você as fizesse no celular.",
+    "errors": {
+      "name_required": "O nome não pode ficar vazio.",
+      "too_long": "É mais longo do que o WhatsApp permite.",
+      "invalid_image": "Escolha uma foto JPEG, PNG ou WebP.",
+      "not_connected": "Este WhatsApp não está conectado. Conecte de novo e tente.",
+      "unsupported": "Este servidor de WhatsApp não consegue mudar o perfil.",
+      "send_failed": "O WhatsApp não aceitou a mudança. Tente de novo.",
+      "generic": "Algo deu errado. Tente de novo."
+    }
+  },
+  "blockedList": {
+    "open": "Contatos bloqueados",
+    "title": "Contatos bloqueados",
+    "loading": "Carregando…",
+    "loadError": "Não foi possível carregar os contatos bloqueados.",
+    "retry": "Tentar de novo",
+    "add": "Adicionar contato bloqueado",
+    "listLabel": "Contatos bloqueados",
+    "candidatesLabel": "Conversas que você pode bloquear",
+    "empty": "Nenhum contato bloqueado",
+    "help": "Contatos bloqueados não podem ligar nem mandar mensagens para você. A lista mostra quem você bloqueou pelo zerosoft: o WhatsApp não passa a lista do celular para os dispositivos conectados.",
+    "unsupported": "A conexão de WhatsApp deste número não pode bloquear contatos.",
+    "block": "Bloquear",
+    "unblock": "Desbloquear",
+    "blockName": "Bloquear {name}",
+    "unblockName": "Desbloquear {name}",
+    "blockedStatus": "{name} foi bloqueado",
+    "unblockedStatus": "{name} foi desbloqueado",
+    "back": "Voltar aos contatos bloqueados",
+    "searchLabel": "Pesquisar conversas para bloquear",
+    "searchPlaceholder": "Pesquisar nome ou número",
+    "noMatch": "Nenhuma conversa corresponde.",
+    "noChats": "Nenhuma conversa para bloquear.",
+    "unknown": "Contato do WhatsApp",
+    "close": "Fechar",
+    "errors": {
+      "not_connected": "O número não está conectado. Reconecte e tente de novo.",
+      "unsupported": "A conexão de WhatsApp deste número não pode bloquear contatos.",
+      "not_found": "Essa conversa não está mais aqui.",
+      "forbidden": "Você não pode administrar este número.",
+      "generic": "Algo deu errado. Tente de novo."
+    }
+  },
+  "privacySettings": {
+    "open": "Privacidade",
+    "title": "Privacidade",
+    "lead": "Quem pode ver suas informações pessoais neste número do WhatsApp. As mudanças vão direto para o WhatsApp, como se você as fizesse no celular.",
+    "loading": "Lendo a privacidade do WhatsApp",
+    "loadError": "Não foi possível ler a privacidade do WhatsApp.",
+    "retry": "Tentar de novo",
+    "close": "Fechar",
+    "back": "Voltar para privacidade",
+    "saved": "Salvo no WhatsApp",
+    "rows": {
+      "last": "Visto por último e online",
+      "profile": "Foto do perfil",
+      "status": "Recado",
+      "groupadd": "Grupos",
+      "readreceipts": "Confirmações de leitura"
+    },
+    "legends": {
+      "last": "Quem pode ver meu visto por último",
+      "online": "Quem pode ver quando estou online",
+      "profile": "Quem pode ver minha foto do perfil",
+      "status": "Quem pode ver meu recado",
+      "groupadd": "Quem pode me adicionar a grupos"
+    },
+    "values": {
+      "all": "Todos",
+      "contacts": "Meus contatos",
+      "contact_blacklist": "Meus contatos, exceto alguns",
+      "none": "Ninguém",
+      "online_all": "Todos",
+      "online_match_last_seen": "Igual ao visto por último"
+    },
+    "lastAndOnline": "{last}, online visível para todos",
+    "readHelp": "Se você desativar, não vai enviar nem receber confirmações de leitura. Em grupos elas são sempre enviadas.",
+    "onlineHelp": "Se você não compartilhar o visto por último ou quando está online, não vai poder ver o das outras pessoas.",
+    "groupaddHelp": "Os admins que não puderem adicionar você a um grupo ainda podem convidar você no privado.",
+    "exceptHelp": "A lista de exceções é escolhida no celular. Escolha outra opção para substituí-la.",
+    "errors": {
+      "not_connected": "Este WhatsApp não está conectado. Conecte de novo e tente.",
+      "unsupported": "A conexão do WhatsApp deste número não pode mudar a privacidade.",
+      "unknown_current": "O WhatsApp não informou a privacidade atual. Tente de novo em instantes.",
+      "send_failed": "O WhatsApp não aceitou a mudança. Tente de novo.",
+      "invalid_input": "Essa opção não está disponível.",
+      "forbidden": "Você não pode gerenciar este número.",
+      "not_found": "Este número não está mais aqui.",
+      "generic": "Algo deu errado. Tente de novo."
+    }
   }
 }

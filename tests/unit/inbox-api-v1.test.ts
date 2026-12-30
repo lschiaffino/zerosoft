@@ -214,4 +214,26 @@ describe('Inbox: responder por la API v1', () => {
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('not_connected');
     expect(fakeSent(`inbox-${s.account.id}`).filter((m) => m.chatId === s.jid)).toHaveLength(0);
   });
+
+  it('un chat bloqueado con PIN no se lee, no se toca ni se responde por la API, aunque se sepa su id', async () => {
+    const s = await setup('locked');
+    const { setChatsLocked } = await import('@/lib/chat-lock');
+    expect((await oneRoute.GET(req('GET', `/api/v1/inbox/threads/${s.thread.id}`, s.ro), ctx(s.thread.id))).status).toBe(200);
+    const ownerId = (await (await import('@/lib/db')).getDb().prepare('SELECT owner_id FROM inbox_threads WHERE id = ?').get(s.thread.id)) as { owner_id: string };
+    await setChatsLocked('inbox', ownerId.owner_id, ownerId.owner_id, [s.thread.id], true);
+
+    const one = await oneRoute.GET(req('GET', `/api/v1/inbox/threads/${s.thread.id}`, s.ro), ctx(s.thread.id));
+    expect(one.status).toBe(404);
+    expect(JSON.stringify(await one.json())).not.toContain('first');
+    const act = await actionRoute.POST(req('POST', `/api/v1/inbox/threads/${s.thread.id}/actions`, s.rw, { action: 'read' }), ctx(s.thread.id));
+    expect(act.status).toBe(404);
+    const send = await (await sendRoute()).POST(req('POST', `/api/v1/inbox/threads/${s.thread.id}/messages`, s.rw, { body: 'hola', draft: true }), ctx(s.thread.id));
+    expect(send.status).toBe(404);
+    const list = (await (await listRoute.GET(req('GET', '/api/v1/inbox/threads?view=inbox', s.ro))).json()) as { data: ThreadOut[] };
+    expect(list.data.map((t) => t.id)).not.toContain(s.thread.id);
+
+    // Desbloqueado vuelve a responder.
+    await setChatsLocked('inbox', ownerId.owner_id, ownerId.owner_id, [s.thread.id], false);
+    expect((await oneRoute.GET(req('GET', `/api/v1/inbox/threads/${s.thread.id}`, s.ro), ctx(s.thread.id))).status).toBe(200);
+  });
 });

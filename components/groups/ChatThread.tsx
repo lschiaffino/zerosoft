@@ -2,6 +2,7 @@
 
 import LocalText from '@/components/ui/LocalText';
 import { shouldFollowEnd } from '@/lib/scroll-anchor';
+import { chatSpot, readChatSpot, restoreChatSpot, saveChatSpot } from '@/lib/chat-spot';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { exportQuery } from '@/lib/chat-export-text';
@@ -649,11 +650,18 @@ export default function ChatThread(props: ThreadProps) {
       target.classList.add('is-target');
       return;
     }
+    // Sin un mensaje pedido ni nada sin leer: donde se estaba leyendo la última vez (lib/chat-spot.ts), si sigue cargado.
+    const spot = !hash.startsWith('m-') && !unreadMark ? chatSpot(`lines:${props.chat.id}`) : null;
+    if (spot && box && restoreChatSpot(box, spot)) {
+      stickRef.current = false;
+      setAtBottom(false);
+      return;
+    }
     scrollToEnd();
     // Un mensaje más viejo que lo cargado (un resultado de la búsqueda de la bandeja, un destacado): se cargan los
     // anteriores hasta llegar a él, como al elegir un resultado de la búsqueda del chat.
     if (hash.startsWith('m-')) void jumpToHitRef.current({ id: hash.slice(2), sentAt: '', fromMe: false, senderName: '', snippet: '' }, false);
-  }, [scrollToEnd, unreadMark]);
+  }, [scrollToEnd, unreadMark, props.chat.id]);
 
   // Lo nuevo al final: si estábamos abajo se sigue abajo; si no, el botón cuenta lo que llegó.
   // Lo viejo arriba (cargar más): se mantiene lo que se estaba mirando.
@@ -843,6 +851,8 @@ export default function ChatThread(props: ThreadProps) {
     const bottom = fromEnd < 80;
     stickRef.current = bottom;
     if (bottom !== atBottom) setAtBottom(bottom);
+    // Para volver acá al abrirlo de nuevo; abajo de todo no se anota (abre al final, como siempre).
+    saveChatSpot(`lines:${chat.id}`, bottom ? null : readChatSpot(box));
     if (bottom && bottomAt !== latestAt.current) setBottomAt(latestAt.current);
     if (box.scrollTop < 240) void loadOlder();
   }
@@ -3829,14 +3839,11 @@ export default function ChatThread(props: ThreadProps) {
           aiUnread={unreadMark?.n ?? 0}
           aiUnreadFrom={unreadMark?.id}
           onJumpToMessage={(id) => {
-            const m = messages.find((x) => x.id === id);
-            if (!m) {
-              showToast(t('thread.pinnedOld'));
-              return;
-            }
             // En el teléfono la info tapa el chat: se cierra para ver el mensaje.
             if (!side.wide) setDetailsOpen(false);
-            window.setTimeout(() => jumpTo(m), 0);
+            // Un destacado, una nota o un archivo más viejo que lo cargado: se cargan los anteriores hasta llegar, como
+            // con un resultado de la búsqueda (si no aparece, el aviso de siempre).
+            void jumpToHit({ id, sentAt: '', fromMe: false, senderName: '', snippet: '' }, false);
           }}
         />
       </aside>

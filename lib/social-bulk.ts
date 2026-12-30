@@ -106,10 +106,22 @@ export function parseDate(raw: string, dayFirst: boolean): [number, number, numb
   if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
   const check = new Date(Date.UTC(y, mo - 1, d));
   if (check.getUTCMonth() !== mo - 1) return null;
-  const clean = rest.replace(/(?:Z|[+-]\d{2}:?\d{2})$/, '').trim();
+  const clean = rest.replace(/\s*(?:Z|[+-]\d{2}:?\d{2})$/i, '').replace(/(:\d{2}:\d{2})\.\d+$/, '$1').trim();
   if (!clean) return [y, mo, d, null];
   const minutes = parseTime(clean);
   return minutes === null ? null : [y, mo, d, minutes];
+}
+
+/**
+ * Minutos respecto de UTC si la fecha con hora termina en Z o ±hh:mm
+ * (2026-11-20T09:30:00Z, …09:30-03:00, … 09:30 +0530); null si no trae zona.
+ */
+export function utcOffset(raw: string): number | null {
+  const m = /[T\s]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:(Z)|([+-])(\d{2}):?(\d{2}))$/i.exec(raw.trim());
+  if (!m) return null;
+  if (m[1]) return 0;
+  const v = Number(m[3]) * 60 + Number(m[4]);
+  return m[2] === '-' ? -v : v;
 }
 
 function delimiter(text: string): ',' | ';' {
@@ -161,7 +173,9 @@ export function parseBulkCsv(text: string, opts: { tz: string; dayFirst: boolean
     const minutes = date ? (date[3] ?? (timeRaw ? parseTime(timeRaw) : null)) : null;
     if (!date || minutes === null) errors.push('date_invalid');
     else {
-      const at = zonedTime(date[0], date[1], date[2], minutes, opts.tz);
+      // Con Z o ±hh:mm la hora ya dice su zona; sin eso se lee en `tz`.
+      const offset = date[3] !== null ? utcOffset(get('date')) : null;
+      const at = offset !== null ? new Date(Date.UTC(date[0], date[1] - 1, date[2], 0, minutes) - offset * 60_000) : zonedTime(date[0], date[1], date[2], minutes, opts.tz);
       scheduledAt = at.toISOString();
       if (at.getTime() < now) errors.push('date_in_past');
     }

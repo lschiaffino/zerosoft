@@ -21,6 +21,14 @@ describe('fechas de SQLite sin zona (parseDbUtc)', () => {
     expect(formatDateTime('2026-10-25 13:05:00', 'en')).toContain('2026');
   });
 
+  it('relDate dice "now" para lo recién guardado, no "this minute"', () => {
+    const justNow = new Date(Date.now() - 5_000).toISOString();
+    expect(relDate(justNow, 'en')).toBe('now');
+    expect(relDate(justNow, 'es')).toBe('ahora');
+    expect(relDate(justNow, 'pt')).toBe('agora');
+    expect(relDate(new Date(Date.now() - 50_000).toISOString(), 'en')).toBe('1 minute ago');
+  });
+
   it('utcToLocalInput da el valor de un datetime-local en la hora del navegador', () => {
     const raw = '2026-10-25 13:05:00';
     const local = utcToLocalInput(raw);
