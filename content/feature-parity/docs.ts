@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Notion',
   alsoCompared: ['Confluence'],
-  lastReviewed: '2026-12-29',
+  lastReviewed: '2026-12-30',
   areas: [
     { id: 'editing', label: { en: 'Editing', es: 'Edición', pt: 'Edição' } },
     { id: 'databases', label: { en: 'Databases', es: 'Bases de datos', pt: 'Bancos de dados' } },
@@ -521,7 +521,7 @@ const parity: ProductParity = {
       id: 'version-history',
       area: 'reliability',
       label: { en: 'Version history with restore', es: 'Historial de versiones con restaurar', pt: 'Histórico de versões com restaurar' },
-      detail: { en: 'Last 50 versions per page on every plan, no day limit; Notion keeps 7 to 90 days by plan', es: 'Últimas 50 versiones por página en todos los planes, sin límite de días; Notion guarda 7 a 90 días según plan', pt: 'Últimas 50 versões por página em todos os planos, sem limite de dias; Notion guarda 7 a 90 dias por plano' },
+      detail: { en: 'Last 50 versions per page on every plan, no day limit; Notion keeps 7 to 90 days by plan. Restores the whole page or a single removed or changed block (Notion only the whole page)', es: 'Últimas 50 versiones por página en todos los planes, sin límite de días; Notion guarda 7 a 90 días según plan. Restaura la página entera o un solo bloque quitado o cambiado (Notion solo la página entera)', pt: 'Últimas 50 versões por página em todos os planos, sem limite de dias; Notion guarda 7 a 90 dias por plano. Restaura a página inteira ou um único bloco removido ou alterado (o Notion só a página inteira)' },
       status: 'better',
       competitorHas: true,
       weight: 2,

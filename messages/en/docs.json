@@ -1132,7 +1132,10 @@
       "removed": "Removed",
       "changed": "Changed"
     },
-    "blockType": "Block: {type}"
+    "blockType": "Block: {type}",
+    "restoreBlock": "Restore block",
+    "restoreBlockLabel": "Restore this block: {text}",
+    "blockRestored": "Block restored. Undo (⌘Z or Ctrl+Z) takes it back."
   },
   "export": {
     "markdown": "Export as Markdown",

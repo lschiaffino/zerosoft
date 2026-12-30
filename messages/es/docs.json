@@ -1132,7 +1132,10 @@
       "removed": "Quitado",
       "changed": "Cambiado"
     },
-    "blockType": "Bloque: {type}"
+    "blockType": "Bloque: {type}",
+    "restoreBlock": "Restaurar bloque",
+    "restoreBlockLabel": "Restaurar este bloque: {text}",
+    "blockRestored": "Bloque restaurado. Deshacer (⌘Z o Ctrl+Z) lo vuelve atrás."
   },
   "export": {
     "markdown": "Exportar como Markdown",

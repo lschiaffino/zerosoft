@@ -1351,6 +1351,7 @@ export default function DocsEditorClient({
             canEdit={canWrite && !locked}
             onRestored={onVersionRestored}
             getCurrent={() => editorApi.current?.snapshot().blocks ?? null}
+            applyBlocks={(blocks) => editorApi.current?.replaceBlocks(blocks)}
           />
         )}
         <div hidden={side !== 'comments'}>
