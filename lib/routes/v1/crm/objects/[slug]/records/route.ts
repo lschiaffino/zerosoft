@@ -5,6 +5,7 @@ import { createRecord, getObjectBySlug, listRecords, objectEntity } from '@/lib/
 import { objectRecordCreateSchema } from '@/lib/crm-schema';
 import { catchRef, cleanRow, CrmRefError, pageParams, zodErrorCode } from '@/lib/crm-http';
 import { apiFieldViewer, guardCustomWrite, hiddenFieldsFor, redactRow } from '@/lib/crm-field-perms';
+import { requestObjectFilter } from '@/lib/crm-filter-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,8 +20,13 @@ export async function GET(req: NextRequest, props: { params: Promise<{ slug: str
   if (!object) return noObject();
   const sp = req.nextUrl.searchParams;
   const { page, pageSize } = pageParams(sp);
+  const scope = await apiScope(auth);
+  // Filtro avanzado (el mismo modelo que el listado de la app, con los asociados y "todos los asociados").
+  const filter = await requestObjectFilter(sp, object.id, { viewer: apiFieldViewer(auth), viewerId: auth.personId, timeZone: sp.get('tz'), scope });
+  if ('error' in filter) return apiError(400, 'invalid_filter', 'The filters parameter is not valid: unknown property or operator, a missing value, or too many groups.');
   const { rows, total } = await listRecords(auth.user.id, object.id, {
-    ownerScope: await apiScope(auth),
+    ownerScope: scope,
+    ...filter,
     q: sp.get('q') ?? undefined,
     page,
     pageSize,

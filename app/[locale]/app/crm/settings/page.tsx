@@ -492,7 +492,11 @@ export default async function CrmSettingsPage(props: {
           />
         </FormSection>
         <FormSection setting="crm-assoc-limits" title={t('assocLimits.title')} description={t('assocLimits.desc')}>
-          <AssociationLimitsPanel initial={assocLimits} canEdit={admin} />
+          <AssociationLimitsPanel
+            initial={assocLimits}
+            canEdit={admin}
+            objects={objects.map((o) => ({ id: o.id, plural: o.plural, singular: midSentence(o.singular, locale) }))}
+          />
         </FormSection>
         <FormSection setting="crm-tags" title={t('settings.tags')} description={t('settings.tagsDesc')}>
           <TagsManager

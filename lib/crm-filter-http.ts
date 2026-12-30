@@ -7,8 +7,9 @@ import { CRM_FILTER_FIELDS } from './crm';
 import { filterTypeFor } from './crm-custom-fields';
 import { FIELD_ENTITY, fieldAccessFor, scoreSqlRules, type FieldViewer, type VisibleScoreRules } from './crm-field-perms';
 import { compileRule, FilterError, parseStrictFilter, type FilterEnv, type FilterFieldType, type FilterModel } from './crm-filters';
-import { ASSOC_KINDS_OF, MAX_FILTER_GROUPS, MAX_GROUP_RULES, parseFilterModel, sanitizeFilterModel, type FilterFieldShape } from './crm-filter-model';
-import { listObjects, objectEntity } from './crm-objects';
+import { ASSOC_KINDS_OF, MAX_FILTER_GROUPS, MAX_GROUP_RULES, parseFilterModel, RECORD_ASSOC_KINDS, sanitizeFilterModel, type AssocFilterKind, type FilterFieldShape } from './crm-filter-model';
+import { listObjects, objectEntity, recordFilterFields } from './crm-objects';
+import type { OwnerScope } from './crm-visibility';
 import { isValidTimeZone } from './user-tz';
 
 export type FilterEntity = keyof typeof CRM_FILTER_FIELDS;
@@ -30,12 +31,13 @@ export interface RequestFilter {
  * Tipos de las propiedades propias que quien pide ve en cada objeto asociado
  * del listado (FilterEnv.assocCustomTypes).
  */
-export async function assocCustomTypesFor(viewer: FieldViewer, entity: FilterEntity): Promise<Record<string, Record<string, FilterFieldType>>> {
+export async function assocCustomTypesFor(viewer: FieldViewer, entity: FilterEntity | 'records'): Promise<Record<string, Record<string, FilterFieldType>>> {
   const out: Record<string, Record<string, FilterFieldType>> = {};
+  const kinds: readonly AssocFilterKind[] = entity === 'records' ? RECORD_ASSOC_KINDS : ASSOC_KINDS_OF[entity];
   // Los objetos propios del workspace van como `obj:<id>` (la entidad de sus propiedades).
   const objectKinds = (await listObjects(viewer.workspaceId)).map((o) => objectEntity(o.id));
   await Promise.all(
-    [...ASSOC_KINDS_OF[entity].map((kind) => [kind, FIELD_ENTITY[kind]] as const), ...objectKinds.map((k) => [k, k] as const)].map(
+    [...kinds.map((kind) => [kind, FIELD_ENTITY[kind]] as const), ...objectKinds.map((k) => [k, k] as const)].map(
       async ([kind, fieldEntity]) => {
         const access = await fieldAccessFor(viewer, fieldEntity);
         out[kind] = Object.fromEntries(access.visible.map((d) => [d.name, filterTypeFor(d.type)]));
@@ -48,7 +50,7 @@ export async function assocCustomTypesFor(viewer: FieldViewer, entity: FilterEnt
 /** Lo mismo, solo si el filtro (JSON) nombra alguna (`assoc.<objeto>.custom:`): si no, no hace falta leerlas. */
 export async function assocCustomTypesIfNamed(
   viewer: FieldViewer,
-  entity: FilterEntity,
+  entity: FilterEntity | 'records',
   raw: string | null | undefined,
 ): Promise<Record<string, Record<string, FilterFieldType>> | undefined> {
   return raw && /assoc\.([a-z]+|obj:[A-Za-z0-9-]{1,64})\.custom:/.test(raw) ? assocCustomTypesFor(viewer, entity) : undefined;
@@ -135,4 +137,59 @@ export async function listFilterFor(
   const filterEnv = { viewerId: who.viewerId, timeZone: who.timeZone, strictCustom: true as const, ...(assocCustomTypes ? { assocCustomTypes } : {}) };
   const model = listFilterModel(raw, entity, { customTypes, env: filterEnv });
   return { filters: model.groups.length ? model : undefined, customTypes, filterEnv };
+}
+
+/**
+ * El filtro avanzado del listado de un objeto propio (alias r, lib/crm-objects.ts
+ * recordFilterFields), leído como listFilterModel: lo usan la página, la ruta
+ * de sesión y "Exportar la vista", así los tres aplican las mismas reglas. Un
+ * link viejo con la lista plana de reglas sigue abriendo (cleanFilterModel la
+ * toma como un grupo). Sin reglas aplicables, `filters` queda vacío.
+ */
+export async function objectListFilterFor(
+  viewer: FieldViewer,
+  objectId: string,
+  raw: string | null | undefined,
+  who: { viewerId: string; timeZone: string; scope: OwnerScope | undefined; shapes?: Record<string, FilterFieldShape> },
+): Promise<{ filters?: FilterModel; model: FilterModel; customTypes: Record<string, FilterFieldType>; filterEnv: FilterEnv & { strictCustom: true } }> {
+  const access = await fieldAccessFor(viewer, objectEntity(objectId));
+  const customTypes: Record<string, FilterFieldType> = Object.fromEntries(access.visible.map((d) => [d.name, filterTypeFor(d.type)]));
+  const assocCustomTypes = await assocCustomTypesIfNamed(viewer, 'records', raw);
+  const filterEnv = { viewerId: who.viewerId, timeZone: who.timeZone, strictCustom: true as const, ...(assocCustomTypes ? { assocCustomTypes } : {}) };
+  const parsed = parseFilterModel(raw);
+  const clean = who.shapes ? sanitizeFilterModel(parsed, who.shapes) : parsed;
+  const ctx = { alias: 'r', fields: recordFilterFields(who.scope), customTypes, ...filterEnv };
+  const groups = clean.groups
+    .slice(0, MAX_FILTER_GROUPS)
+    .map((g) => ({ rules: g.rules.slice(0, MAX_GROUP_RULES).filter((rule) => compileRule(ctx, rule) !== null) }))
+    .filter((g) => g.rules.length > 0);
+  const model: FilterModel = { v: 1, groups };
+  return { filters: groups.length ? model : undefined, model, customTypes, filterEnv };
+}
+
+/**
+ * Lo mismo que requestFilter para el listado de un objeto propio en la API v1
+ * (`filters`, alias r): `{ error: true }` si el JSON está roto, pasa los
+ * límites o nombra una propiedad u operador que no existe o que quien pide no ve.
+ */
+export async function requestObjectFilter(
+  sp: URLSearchParams,
+  objectId: string,
+  who: { viewer: FieldViewer; viewerId: string; timeZone?: string | null; scope: OwnerScope | undefined },
+): Promise<Pick<RequestFilter, 'filters' | 'customTypes' | 'filterEnv'> | { error: true }> {
+  const raw = sp.get('filters');
+  if (!raw) return {};
+  if (raw.length > MAX_FILTER_PARAM) return { error: true };
+  const tz = who.timeZone && who.timeZone.length <= 64 && isValidTimeZone(who.timeZone) ? who.timeZone : 'UTC';
+  const access = await fieldAccessFor(who.viewer, objectEntity(objectId));
+  const customTypes: Record<string, FilterFieldType> = Object.fromEntries(access.visible.map((d) => [d.name, filterTypeFor(d.type)]));
+  const assocCustomTypes = await assocCustomTypesIfNamed(who.viewer, 'records', raw);
+  const filterEnv = { viewerId: who.viewerId, timeZone: tz, strictCustom: true as const, ...(assocCustomTypes ? { assocCustomTypes } : {}) };
+  try {
+    const filters = parseStrictFilter({ alias: 'r', fields: recordFilterFields(who.scope), customTypes, ...filterEnv }, raw);
+    return { filters, customTypes, filterEnv };
+  } catch (err) {
+    if (err instanceof FilterError) return { error: true };
+    throw err;
+  }
 }
