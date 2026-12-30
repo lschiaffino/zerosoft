@@ -215,6 +215,7 @@ export async function moveLineHere(
     // Las dos vivas: queda la de acá y la otra se cierra y se borra.
     if (same) await mergeLineInto(twin, row);
     await deleteNumber(twin.user_id, twin.id);
+    if (same) await mergeSamePeople(row.id);
     return { status: 'connected', phone: row.phone || undefined };
   }
 
@@ -239,10 +240,21 @@ export async function moveLineHere(
   }
   if (same) await mergeLineInto(twin, updated);
   await deleteNumber(twin.user_id, twin.id, { keepSession: true });
+  if (same) await mergeSamePeople(updated.id);
   // Los chats y mensajes que la otra recibió vuelven a entrar desde el gateway (lo que ya está no se duplica).
   const { queueImport, kickImport } = await import('./groups-import');
   if (await queueImport(updated, { restart: true }).catch(() => false)) await kickImport(updated.id).catch(() => null);
   return { status: 'connected', phone: updated.phone || undefined };
+}
+
+/**
+ * Después de unir: la misma persona puede haber quedado con dos chats si una línea la tenía por teléfono y la otra
+ * por su id anónimo de WhatsApp (lid). Con la libreta de las dos ya junta, se juntan esos chats (lib/wa-dedupe-run.ts,
+ * nunca tira).
+ */
+async function mergeSamePeople(lineId: string): Promise<void> {
+  const { mergeLidChats } = await import('./wa-dedupe-run');
+  await mergeLidChats('lines', lineId, { all: true });
 }
 
 /** Cierra la sesión vieja de una línea que va a tomar otra (si falla, se reintenta o queda sin uso). */
@@ -296,6 +308,22 @@ export async function mergeLineInto(from: Pick<NumberRow, 'id' | 'user_id'>, int
     { sql: 'UPDATE groups_chats SET number_id = ? WHERE number_id = ?', args: [i, f] },
     lineScoped('groups_number_access', 'number_id'),
     { sql: "UPDATE groups_numbers SET visibility = 'restricted' WHERE id = ? AND EXISTS (SELECT 1 FROM groups_numbers o WHERE o.id = ? AND o.visibility = 'restricted')", args: [i, f] },
+    // La libreta: si `into` conoce a alguien solo por teléfono (o solo por lid) y `from` tiene el par, `into` lo
+    // completa (el par es lo que deja juntar después sus dos chats). Lo que `into` no tiene pasa tal cual.
+    {
+      sql: `UPDATE wa_contacts SET lid = (SELECT f.lid FROM wa_contacts f WHERE f.app = 'lines' AND f.account_id = ? AND f.phone = wa_contacts.phone AND f.lid <> '')
+        WHERE app = 'lines' AND account_id = ? AND phone <> '' AND lid = ''
+          AND EXISTS (SELECT 1 FROM wa_contacts f WHERE f.app = 'lines' AND f.account_id = ? AND f.phone = wa_contacts.phone AND f.lid <> ''
+            AND NOT EXISTS (SELECT 1 FROM wa_contacts o WHERE o.app = 'lines' AND o.account_id = ? AND o.lid = f.lid))`,
+      args: [f, i, f, i],
+    },
+    {
+      sql: `UPDATE wa_contacts SET phone = (SELECT f.phone FROM wa_contacts f WHERE f.app = 'lines' AND f.account_id = ? AND f.lid = wa_contacts.lid AND f.phone <> '')
+        WHERE app = 'lines' AND account_id = ? AND lid <> '' AND phone = ''
+          AND EXISTS (SELECT 1 FROM wa_contacts f WHERE f.app = 'lines' AND f.account_id = ? AND f.lid = wa_contacts.lid AND f.phone <> ''
+            AND NOT EXISTS (SELECT 1 FROM wa_contacts o WHERE o.app = 'lines' AND o.account_id = ? AND o.phone = f.phone))`,
+      args: [f, i, f, i],
+    },
     lineScoped('wa_contacts', 'account_id', " AND app = 'lines'"),
     lineScoped('wa_stickers', 'line_id', " AND app = 'lines'"),
     lineScoped('wa_history_gaps', 'account_id', " AND app = 'lines'"),

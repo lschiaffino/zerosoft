@@ -14,6 +14,7 @@ import { createLabel, createNumber, getNumberRowById, ingestEvents, listChats, p
 import { FAKE_SELF_PHONE, fakeProvider, resetFakeProvider } from '@/lib/groups-provider-fake';
 import { lineElsewhere, liveTwin, mergeLineInto, moveLineHere, olderTwins, twinPhone } from '@/lib/groups-line-twins';
 import { seedChatPreview } from '@/lib/groups-import';
+import { rememberContacts } from '@/lib/wa-contacts';
 import type { SessionUser } from '@/lib/session';
 import { addMember, createTeam } from '@/lib/teams';
 import { ensureWorkspace } from '@/lib/workspace';
@@ -369,6 +370,25 @@ describe('el mismo número en dos líneas del mismo workspace', () => {
     expect(await res.json()).toEqual({ status: 'connected', phone });
     expect(await getNumberRowById(fresh.id)).toBeNull();
     expect((await getNumberRowById(old.id))?.status).toBe('connected');
+  });
+
+  it('la misma persona por teléfono en la de antes y por lid en la nueva queda en un solo chat', async () => {
+    const { boss, old, fresh } = await sameWorkspace();
+    const db = getDb();
+    const pn = `5491100${seq}555`;
+    const lid = `98765${seq}4321`;
+    const dm = (chatId: string, id: string, body: string, at: string) => ({ type: 'message' as const, chatId, isGroup: false, fromMe: false, senderPhone: pn, senderName: 'Cliente lid', providerMessageId: id, body, timestamp: at });
+    await ingestEvents(old, [dm(`${pn}@s.whatsapp.net`, `l1-${lid}`, 'por teléfono', '2026-11-21T10:00:00.000Z')]);
+    await ingestEvents(fresh, [dm(`${lid}@lid`, `l2-${lid}`, 'por lid', '2026-12-30T12:00:00.000Z')]);
+    // La nueva aprendió el par lid ↔ teléfono (su libreta pasa a la de antes con la unión).
+    await rememberContacts({ app: 'lines', accountId: fresh.id, userId: boss.id }, [{ lid, phone: pn }]);
+
+    await moveLineHere(boss.id, old.id, boss, { hereControl: true });
+
+    const chats = (await db.prepare('SELECT provider_chat_id AS jid FROM groups_chats WHERE number_id = ? AND provider_chat_id IN (?, ?)').all(old.id, `${pn}@s.whatsapp.net`, `${lid}@lid`)) as Array<{ jid: string }>;
+    expect(chats.map((c) => c.jid)).toEqual([`${pn}@s.whatsapp.net`]);
+    const bodies = ((await db.prepare("SELECT m.body FROM groups_messages m JOIN groups_chats c ON c.id = m.chat_id WHERE c.number_id = ? AND c.provider_chat_id = ? ORDER BY m.created_at").all(old.id, `${pn}@s.whatsapp.net`)) as Array<{ body: string }>).map((r) => r.body);
+    expect(bodies).toEqual(['por teléfono', 'por lid']);
   });
 
   it('con `twin` de una línea que no tiene ese número, no une nada', async () => {
