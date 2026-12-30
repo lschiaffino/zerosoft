@@ -376,7 +376,7 @@ export default function DealsFilters({
               </select>
               {sortColumn(sort) !== 'created' && (
                 <select
-                  className="filter-select filter-sort"
+                  className="filter-select filter-sort filter-sort2"
                   value={sort2}
                   onChange={(e) => go({ sort2: e.target.value || undefined })}
                   aria-label={t('listSort.thenBy')}

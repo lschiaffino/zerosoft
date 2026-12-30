@@ -70,14 +70,20 @@ test('deals: ordenar por monto y después por fecha de cierre', async ({ browser
     await expect(page).toHaveURL(/sort2=close_date/, { timeout: 60_000 });
     await expect.poll(() => names(page, tag), { timeout: 60_000 }).toEqual(['a', 'c', 'd', 'b', 'e']);
     await expect(page.getByTestId('deals-sort2')).toHaveValue('close_date');
-    // Con un select más, la barra entera sigue dentro de la pantalla (en escritorio va en una línea).
-    const overflow = await page.evaluate(() =>
-      [...document.querySelectorAll('.deals-filter-bar .filter-toolbar *')]
-        .map((el) => el.getBoundingClientRect())
-        .filter((b) => b.width > 0)
-        .some((b) => b.right > window.innerWidth + 1),
-    );
-    expect(overflow).toBe(false);
+    // Con un select más, la barra entera sigue dentro de la pantalla (en escritorio las acciones van en una línea si entran).
+    const overflows = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.deals-filter-bar .filter-toolbar *')]
+          .map((el) => el.getBoundingClientRect())
+          .filter((b) => b.width > 0)
+          .some((b) => b.right > window.innerWidth + 1),
+      );
+    expect(await overflows()).toBe(false);
+    if (!phone) {
+      await page.setViewportSize({ width: 1024, height: 860 });
+      expect(await overflows()).toBe(false);
+      await page.setViewportSize({ width: 1280, height: 860 });
+    }
     if (theme === 'light') await page.screenshot({ path: test.info().outputPath(`then-by-${phone ? 390 : 1280}-${theme}.png`) });
 
     await thenBy.selectOption('close_date_desc');
