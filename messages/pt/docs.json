@@ -1022,7 +1022,17 @@
     "confirmDelete": "Excluir esta página para sempre? Esta ação não pode ser desfeita.",
     "help": "Páginas na lixeira mantêm suas subpáginas. Restaure-as ou exclua para sempre.",
     "empty": "A lixeira está vazia.",
-    "count": "{count, plural, one {# página} other {# páginas}}"
+    "count": "{count, plural, one {# página} other {# páginas}}",
+    "search": "Buscar na lixeira",
+    "selectAll": "Selecionar todas",
+    "selectPage": "Selecionar {title}",
+    "selectedCount": "{count, plural, one {# selecionada} other {# selecionadas}}",
+    "clearSelection": "Limpar a seleção",
+    "deleteSelectedTitle": "{count, plural, one {Excluir # página para sempre?} other {Excluir # páginas para sempre?}}",
+    "deleteSelectedBody": "Suas subpáginas, versões e comentários também são excluídos. Esta ação não pode ser desfeita.",
+    "bulkFailed": "{count, plural, one {Não foi possível alterar # página. Tente de novo.} other {Não foi possível alterar # páginas. Tente de novo.}}",
+    "noMatch": "Nenhuma página da lixeira corresponde à sua busca.",
+    "cancel": "Cancelar"
   },
   "comments": {
     "title": "Comentários",

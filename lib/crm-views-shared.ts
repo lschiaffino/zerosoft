@@ -43,7 +43,7 @@ export const VIEW_STATE_KEYS: Record<ViewEntity, readonly string[]> = {
   // noActivity=1: "Sin actividad" en el filtro de última actividad. qf: los filtros rápidos que la vista muestra (lib/crm-quick-filters.ts).
   contacts: ['q', 'lifecycle', 'leadStatus', 'source', 'owner', 'tag', 'createdFrom', 'createdTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
   companies: ['q', 'industry', 'lifecycle', 'owner', 'tag', 'createdFrom', 'createdTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
-  deals: ['q', 'stageId', 'priority', 'source', 'owner', 'tag', 'stalled', 'createdFrom', 'createdTo', 'closeFrom', 'closeTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
+  deals: ['q', 'stageId', 'priority', 'source', 'owner', 'tag', 'stalled', 'createdFrom', 'createdTo', 'closeFrom', 'closeTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'sort2', 'cols', 'freeze', 'widths', 'qf'],
   // Tareas (A3): vencimiento, tipo, prioridad, estado, owner, cola, proyecto, texto y orden (lib/crm-tasks-shared.ts).
   tasks: ['bucket', 'type', 'priority', 'status', 'owner', 'queue', 'project', 'q', 'sort', 'cols', 'freeze'],
   // Reuniones: fechas, owner, resultado, texto, orden y columnas (lib/crm-meetings-shared.ts). La lista o el calendario no son de la vista.
@@ -342,9 +342,9 @@ export function redactViewQuery(query: ViewQuery, hidden: ReadonlySet<string>): 
       if (!hidden.has(custom[1])) out[key] = value;
       continue;
     }
-    if (key === 'sort') {
+    if (key === 'sort' || key === 'sort2') {
       const cs = parseCustomSort(value);
-      if (!cs || !hidden.has(cs.name)) out.sort = value;
+      if (!cs || !hidden.has(cs.name)) out[key] = value;
       continue;
     }
     if (key === 'cols') {

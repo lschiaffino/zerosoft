@@ -193,6 +193,7 @@ export default async function LeadsPage(props: {
       leads: s.leads.map((l) => ({
         id: l.id,
         name: l.name,
+        position: Number(l.position ?? 0),
         // El nombre del lead suele ser el del contacto: no se repite en la card.
         contact: l.contact_private
           ? t('common.privateRecord')

@@ -34,7 +34,9 @@
       "archived": "{n, plural, one {# tarefa arquivada} other {# tarefas arquivadas}}",
       "unarchived": "{n, plural, one {# tarefa desarquivada} other {# tarefas desarquivadas}}",
       "undo": "Desfazer",
-      "dismiss": "Fechar aviso"
+      "dismiss": "Fechar aviso",
+      "markUnread": "Marcar como não lidas",
+      "markRead": "Marcar como lidas"
     }
   },
   "status": {
@@ -161,7 +163,8 @@
     "ghIssue": "Issue do GitHub",
     "archive": "Arquivar",
     "unarchive": "Desarquivar",
-    "archived": "arquivada"
+    "archived": "arquivada",
+    "markUnread": "Marcar como não lida"
   },
   "diff": {
     "truncated": "O diff é longo demais para mostrar inteiro: este é o começo.",

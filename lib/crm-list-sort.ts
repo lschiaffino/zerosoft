@@ -41,6 +41,55 @@ export function isExtraSort(
 }
 
 /**
+ * Columna de un valor de `?sort=` (sin la dirección): `amount` y `amount_asc`
+ * son la misma, igual que `cf:x` y `cf:x:desc`, `owner` y `owner_desc`, o
+ * `newest` y `oldest` (la fecha de creación).
+ */
+export function sortColumn(sort: string): string {
+  if (sort === 'newest' || sort === 'oldest') return 'created';
+  if (sort.startsWith('cf:')) return sort.replace(/:desc$/, '');
+  return sort.replace(/_(asc|desc)$/, '');
+}
+
+/** Divide un ORDER BY en sus términos, sin cortar dentro de paréntesis ni de comillas. */
+function orderTerms(order: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote: string | null = null;
+  let cur = '';
+  for (const ch of order) {
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    else if (ch === ',' && depth === 0) {
+      out.push(cur.trim());
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+const UNIQUE_TIE = /^\w+\.(id|rowid)(\s+(ASC|DESC))?$/i;
+const CREATED_TIE = /^\w+\.created_at(\s+(ASC|DESC))?$/i;
+
+/**
+ * "Ordenar por X y después por Y" (HubSpot no lo tiene): el ORDER BY del
+ * primero sin sus desempates (`id`, `rowid` y la fecha de creación que va
+ * detrás de la clave) y después el del segundo completo, con los suyos.
+ */
+export function combineOrders(primary: string, secondary: string): string {
+  const terms = orderTerms(primary);
+  while (terms.length > 1 && UNIQUE_TIE.test(terms[terms.length - 1])) terms.pop();
+  while (terms.length > 1 && CREATED_TIE.test(terms[terms.length - 1])) terms.pop();
+  return `${terms.join(', ')}, ${secondary}`;
+}
+
+/**
  * ORDER BY para un orden extra sobre la tabla con alias `alias`; null si
  * `sort` no es uno (el llamador usa su orden de siempre).
  */
