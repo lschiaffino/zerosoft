@@ -280,7 +280,7 @@ export default function FormRunner(props: RunnerProps) {
   }, []);
 
   const validateOne = (q: Question): AnswerError | null => {
-    const r = checkAnswer(q, answers[q.id]);
+    const r = checkAnswer(q, answers[q.id], props.lang);
     return r.error ?? null;
   };
 
@@ -384,7 +384,7 @@ export default function FormRunner(props: RunnerProps) {
       effective = { ...answers, [q.id]: (q.choices ?? []).map((c) => c.id) };
       setAnswer(q.id, effective[q.id]);
     }
-    const err = checkAnswer(q, effective[q.id]).error ?? null;
+    const err = checkAnswer(q, effective[q.id], props.lang).error ?? null;
     if (err) {
       setErrors((e) => ({ ...e, [q.id]: err }));
       setAnnounce(t(`errors.${err}`));

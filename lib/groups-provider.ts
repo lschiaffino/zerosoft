@@ -563,6 +563,23 @@ export interface PrivacySettings {
   readReceipts: ReadReceiptsSetting;
 }
 
+/** Quién ve algo (WhatsApp › Privacidad): todos, mis contactos, mis contactos excepto…, nadie. */
+export type PrivacyAudience = 'all' | 'contacts' | 'contact_blacklist' | 'none';
+
+/**
+ * Ajustes › Privacidad de WhatsApp completos, con los nombres de Baileys/Evolution: `last` (última vez), `online`
+ * ('all' o 'match_last_seen': igual que la última vez), `profile` (foto), `status` (info), `groupadd` (quién te
+ * agrega a grupos: sin 'none') y `readreceipts`.
+ */
+export interface FullPrivacySettings {
+  last: PrivacyAudience;
+  online: 'all' | 'match_last_seen';
+  profile: PrivacyAudience;
+  status: PrivacyAudience;
+  groupadd: Exclude<PrivacyAudience, 'none'>;
+  readreceipts: ReadReceiptsSetting;
+}
+
 /**
  * El perfil propio de la cuenta en WhatsApp (Ajustes › Perfil): el nombre que ven los contactos, la info ("about") y
  * la URL de la foto en el servidor de WhatsApp ('' sin foto). Lo que el servidor no dice llega como ''.
@@ -712,6 +729,13 @@ export interface GroupsProvider {
   ownProfile?(phone: string): Promise<OwnProfile | null>;
   /** Cambia el perfil propio en WhatsApp (caps.profile): nombre, info y foto, en ese orden. */
   updateOwnProfile?(patch: OwnProfilePatch): Promise<void>;
+  /**
+   * Ajustes › Privacidad completos de la cuenta (lib/wa-privacy-settings.ts). null si el servidor no los dio todos.
+   * Evolution (y el QR administrado) y el falso.
+   */
+  fullPrivacy?(): Promise<FullPrivacySettings | null>;
+  /** Cambia la privacidad de la cuenta en WhatsApp. Evolution pide los seis a la vez. */
+  updatePrivacy?(settings: FullPrivacySettings): Promise<void>;
   /**
    * Las confirmaciones por persona ("Leído por", "Entregado a") de un mensaje
    * propio en un grupo. Solo Evolution con el parche 0014 de infra/evolution
