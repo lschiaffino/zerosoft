@@ -133,7 +133,7 @@ export async function submitResponse(slug: string, body: SubmitBody, meta: { ip?
   const timing = checkRenderToken(row.slug, body.renderToken);
   if (!timing.ok) return { ok: false, error: 'too_fast', waitMs: timing.waitMs, renderToken: timing.token };
   if (def.consent.enabled && def.consent.required && !body.consent) return { ok: false, error: 'consent' };
-  const checked = checkResponse(def, body.answers ?? {}, hidden);
+  const checked = checkResponse(def, body.answers ?? {}, hidden, pickLang(def, body.lang));
   if (Object.keys(checked.errors).length) return { ok: false, error: 'invalid', errors: checked.errors };
   const ipHash = hashIp(meta.ip ?? '');
   // Archivos: cada uno tiene que ser de este form y esta pregunta, sin usar.
@@ -220,7 +220,7 @@ export async function savePartial(slug: string, body: { token?: string; answers:
   if (!settings.partials || !body.consent) throw new FormsError('partials_off', 400);
   if (openState(row, settings)) throw new FormsError('closed', 409);
   const def = definitionOf(row);
-  const answers = cleanPartial(def, body.answers ?? {});
+  const answers = cleanPartial(def, body.answers ?? {}, pickLang(def, body.lang));
   const json = JSON.stringify(answers);
   if (json.length > MAX_PARTIAL_BYTES) throw new FormsError('too_large', 413);
   const hidden: Record<string, string> = {};

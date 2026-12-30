@@ -32,11 +32,22 @@ export function roundHalfAway(x: number): number {
   return x < 0 ? -r : r;
 }
 
+/**
+ * Saca el símbolo o el código de moneda pegado al importe, adelante (también
+ * detrás del signo) o atrás: "-R$1.500,00" → "-1.500,00", "(US$10.50)" →
+ * "(10.50)", "12,50€" → "12,50". Recibe el texto ya sin espacios.
+ */
+function stripCurrencyMark(s: string): string {
+  return s
+    .replace(/^([-(]?)(?:U\$S|[A-Z]{1,3}\$|S\/\.?|Bs\.?|[A-Z]{3}|[$€£])/i, '$1')
+    .replace(/(?:[A-Z]{3}|[$€£])(\)?)$/i, '$1');
+}
+
 /** "1.234,56" / "1234.56" / "1,234.56" → unidades mínimas de la moneda. null si no es un número. */
 export function parseAmount(input: string | number, currency: string): number | null {
   const dec = currencyDecimals(currency);
   if (typeof input === 'number') return Number.isFinite(input) ? roundHalfAway(input * 10 ** dec) : null;
-  let s = String(input).trim().replace(/\s/g, '').replace(/^\$|[A-Z]{3}$/i, '');
+  let s = stripCurrencyMark(String(input).trim().replace(/\s/g, ''));
   if (!s) return null;
   const neg = s.startsWith('-') || (s.startsWith('(') && s.endsWith(')'));
   s = s.replace(/^[-(]|\)$/g, '');
@@ -82,7 +93,7 @@ export type AmountFormat = 'auto' | 'comma' | 'dot';
 export const AMOUNT_FORMATS: readonly AmountFormat[] = ['auto', 'comma', 'dot'];
 
 export function parseAmountLocal(input: string, currency: string, format: AmountFormat = 'auto'): number | null {
-  let s = String(input).trim().replace(/\s/g, '').replace(/^\$|[A-Z]{3}$/i, '');
+  let s = stripCurrencyMark(String(input).trim().replace(/\s/g, ''));
   if (!s) return null;
   let decimal: ',' | '.';
   if (format === 'comma') decimal = ',';

@@ -1090,7 +1090,8 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .gr-composer-page fieldset.ui-field,
 .gr-detail-section fieldset.ui-field,
 .ui-modal .gr-poll-fields fieldset.ui-field,
-.ui-modal .gr-recurrence fieldset.ui-field { border: 0; padding: 0; margin: 0; min-width: 0; }
+.ui-modal .gr-recurrence fieldset.ui-field,
+.ui-modal .gr-event-fields fieldset.ui-field { border: 0; padding: 0; margin: 0; min-width: 0; }
 .gr-composer-page fieldset.ui-field > legend,
 .gr-detail-section fieldset.ui-field > legend,
 .ui-modal fieldset.ui-field > legend { padding: 0; margin-bottom: 6px; }

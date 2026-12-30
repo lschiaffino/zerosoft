@@ -26,14 +26,18 @@ export interface BulkColumns {
   incomplete: string[];
 }
 
-/** "Manager_Email" → "manager email": minúsculas, separadores como espacio. */
+/**
+ * "Manager_Email" → "manager email": minúsculas, separadores como espacio.
+ * "E-mail" (como exportan Google Contacts y Outlook) cuenta como "email".
+ */
 export function normalizeHeader(h: string): string {
   return h
     .replace(/^﻿/, '')
     .trim()
     .toLowerCase()
     .replace(/[\s_.\-]+/g, ' ')
-    .trim();
+    .trim()
+    .replace(/(^| )e mail$/, '$1email');
 }
 
 /** A qué rol va cada columna del encabezado. */
