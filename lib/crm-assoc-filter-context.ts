@@ -8,7 +8,7 @@
  */
 import { filterTypeFor } from './crm-custom-fields';
 import { FIELD_ENTITY, fieldAccessFor, type FieldViewer } from './crm-field-perms';
-import { ASSOC_KINDS_OF, type AssocFilterKind, type FilterFieldType } from './crm-filter-model';
+import { ASSOC_KINDS_OF, RECORD_ASSOC_KINDS, type AssocFilterKind, type FilterFieldType } from './crm-filter-model';
 import { listLeadStages } from './crm-leads';
 import { assocLabelOptions, listAssociationLabels, objectLabelPair } from './crm-assoc-labels';
 import { listObjects, objectEntity } from './crm-objects';
@@ -35,9 +35,10 @@ export interface AssocFilterContext {
 export async function assocFilterContext(
   viewer: FieldViewer,
   workspaceId: string,
-  entity: keyof typeof ASSOC_KINDS_OF,
+  /** `records`: el listado de un objeto propio, que filtra por los cinco objetos de fábrica. */
+  entity: keyof typeof ASSOC_KINDS_OF | 'records',
 ): Promise<AssocFilterContext> {
-  const kinds = ASSOC_KINDS_OF[entity];
+  const kinds = entity === 'records' ? RECORD_ASSOC_KINDS : ASSOC_KINDS_OF[entity];
   const [access, stages, ticketPipelines, objects, labelRows] = await Promise.all([
     Promise.all(kinds.map((kind) => fieldAccessFor(viewer, FIELD_ENTITY[kind]))),
     kinds.includes('lead') ? listLeadStages(workspaceId) : Promise.resolve([]),

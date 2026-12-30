@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Notion',
   alsoCompared: ['Confluence'],
-  lastReviewed: '2026-12-28',
+  lastReviewed: '2026-12-29',
   areas: [
     { id: 'editing', label: { en: 'Editing', es: 'Edición', pt: 'Edição' } },
     { id: 'databases', label: { en: 'Databases', es: 'Bases de datos', pt: 'Bancos de dados' } },
@@ -33,7 +33,11 @@ const parity: ProductParity = {
       id: 'toggles-callouts',
       area: 'editing',
       label: { en: 'Toggles, toggle headings, callouts and nesting', es: 'Toggles, títulos plegables, callouts y anidado', pt: 'Toggles, títulos recolhíveis, callouts e aninhamento' },
-      detail: { en: 'Nest with Tab up to 6 levels', es: 'Anidado con Tab hasta 6 niveles', pt: 'Aninhamento com Tab até 6 níveis' },
+      detail: {
+        en: 'Nest with Tab up to 6 levels. Open or close every toggle on the page at once from the page menu or with ⌘⌥T (Ctrl+Alt+T)',
+        es: 'Anidado con Tab hasta 6 niveles. Abrir o cerrar todos los toggles de la página de una vez desde el menú de la página o con ⌘⌥T (Ctrl+Alt+T)',
+        pt: 'Aninhamento com Tab até 6 níveis. Abrir ou fechar todos os toggles da página de uma vez pelo menu da página ou com ⌘⌥T (Ctrl+Alt+T)',
+      },
       status: 'have',
       competitorHas: true,
     },

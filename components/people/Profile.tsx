@@ -8,9 +8,10 @@ import type { CustomField, EmployeeDto } from '@/lib/people';
 import { HOLIDAY_COUNTRIES, type OutStatus } from '@/lib/people-time';
 import { api, Avatar, Dialog, Fact, Field, LocalTime, OutBadge, Tabs, useDay, useErrorText, useToast, useCountry } from './people-ui';
 import { timeZones } from '@/lib/people-local-time';
+import { TrainingSection } from './Training';
 import { CompensationSection, DocumentsSection, HistorySection, NotesSection, OnboardingSection, OneOnOneSection, PerformanceSection, TimeOffSection } from './ProfileSections';
 
-type TabKey = 'overview' | 'timeoff' | 'documents' | 'performance' | 'history' | 'compensation' | 'onboarding' | 'notes' | 'hrnotes';
+type TabKey = 'overview' | 'timeoff' | 'documents' | 'performance' | 'history' | 'compensation' | 'onboarding' | 'training' | 'notes' | 'hrnotes';
 
 export interface ProfileProps {
   employee: EmployeeDto;
@@ -51,6 +52,7 @@ export default function Profile({ employee: e, fields, people, hr, myEmployeeId,
     ...(e.can.seePerformance ? [{ key: 'performance' as const, label: t('profile.tabs.performance') }, { key: 'history' as const, label: t('profile.tabs.history') }] : []),
     ...(e.can.seeCompensation ? [{ key: 'compensation' as const, label: t('profile.tabs.compensation') }] : []),
     ...(hr || e.can.isSelf || e.can.isManager ? [{ key: 'onboarding' as const, label: t('profile.tabs.onboarding') }] : []),
+    ...(hr || e.can.isSelf || e.can.isManager ? [{ key: 'training' as const, label: t('profile.tabs.training') }] : []),
     ...(e.can.seeNotes ? [{ key: 'hrnotes' as const, label: t('profile.tabs.hrnotes') }] : []),
     ...(myEmployeeId && !e.can.isSelf ? [{ key: 'notes' as const, label: t('profile.tabs.notes') }] : []),
   ];
@@ -353,6 +355,7 @@ export default function Profile({ employee: e, fields, people, hr, myEmployeeId,
         {tab === 'history' && <HistorySection employeeId={e.id} hr={hr} people={people} />}
         {tab === 'compensation' && <CompensationSection employeeId={e.id} hr={e.can.editCompensation} />}
         {tab === 'onboarding' && <OnboardingSection employeeId={e.id} hr={hr} templates={templates} />}
+        {tab === 'training' && <TrainingSection employeeId={e.id} hr={hr} />}
         {tab === 'hrnotes' && <NotesSection employeeId={e.id} name={e.name} />}
         {tab === 'notes' && <OneOnOneSection employeeId={e.id} name={e.name} />}
       </div>

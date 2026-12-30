@@ -6,7 +6,7 @@ import { Link } from '@/i18n/navigation';
 import { DESIGN_ICON_NAMES, iconPath } from '@/lib/design-icons';
 import { DESIGN_FONTS } from '@/lib/design-fonts';
 import { makeFrame, makeGrid, makeIcon, makeLine, makeShape, makeText, type GridLayout, type TextKind } from '@/lib/design-factories';
-import { resizeDoc, shapePath, SHAPES, type DesignDoc, type DesignElement, type Mask } from '@/lib/design-model';
+import { docColors, resizeDoc, shapePath, SHAPES, type DesignDoc, type DesignElement, type Mask } from '@/lib/design-model';
 import type { BrandKit, DesignFileDto } from '@/lib/design';
 import PageSvg, { fileHref } from './PageSvg';
 import { G, Glyph } from './ui';
@@ -177,6 +177,14 @@ export default function SidePanel({
                     ) : (
                       <p className="muted dz-side-note">{t('brandNoColors')}</p>
                     )}
+                  </section>
+                  <section>
+                    <h3 className="dz-side-h">{t('docColors')}</h3>
+                    <div className="dz-swatches" data-testid="design-doc-colors">
+                      {docColors(ed.doc).map((c) => (
+                        <button key={c} type="button" className="dz-swatch" style={{ background: c }} aria-label={t('applyColor', { color: c })} title={c} onClick={() => onApplyColor(c)} />
+                      ))}
+                    </div>
                   </section>
                   <section>
                     <h3 className="dz-side-h">{t('brandFonts')}</h3>

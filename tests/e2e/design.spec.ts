@@ -252,6 +252,21 @@ test('brand kit: an admin adds a color and the editor applies it', async ({ page
   await expect(page.getByTestId('design-page').locator('g[data-el] path[fill="#ff5b3a"]')).toHaveCount(1);
 });
 
+test('colors in this design: one click reuses a color from another element', async ({ page, request }) => {
+  const { design } = (await (await request.post('/api/design/designs', { data: { width: 500, height: 500, name: 'Doc colors' } })).json()) as { design: { id: string } };
+  await page.goto(`/en/app/design/${design.id}`, { waitUntil: 'networkidle' });
+  await page.getByTestId('design-add-shape-rect').click();
+  const fill = page.getByTestId('design-fill').locator('input.dz-color-hex');
+  await fill.fill('#7a3cff');
+  await fill.press('Enter');
+  await page.getByTestId('design-add-shape-ellipse').click();
+  await page.getByTestId('design-tab-brand').click();
+  const used = page.getByTestId('design-doc-colors');
+  await expect(used.getByRole('button')).toHaveCount(3); // fondo, violeta y el celeste de la elipse
+  await used.getByRole('button', { name: 'Apply #7a3cff' }).click();
+  await expect(page.getByTestId('design-page').locator('g[data-el] path[fill="#7a3cff"]')).toHaveCount(2);
+});
+
 test('public links: a made-up token is a 404; Cmd+K finds text inside designs', async ({ page, request }) => {
   // Un token inventado no abre nada.
   const res = await page.goto('/en/d/zzzzzzzzzzzzzzzzzzzzzzzz');

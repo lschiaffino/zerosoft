@@ -386,7 +386,7 @@
         "es": "Parámetros de campaña personalizados",
         "pt": "Parâmetros de campanha personalizados"
       },
-      "status": "missing",
+      "status": "have",
       "competitorHas": true
     },
     {
@@ -397,8 +397,13 @@
         "es": "IDs de clic de anuncios en sesiones",
         "pt": "IDs de clique de anúncios em sessões"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "partial",
+      "competitorHas": true,
+      "detail": {
+        "en": "The snippet saves gclid, fbclid, msclkid and other ad click IDs on every event; they are not yet stored on the session",
+        "es": "El snippet guarda gclid, fbclid, msclkid y otros IDs de clic de anuncios en cada evento; todavía no se guardan en la sesión",
+        "pt": "O snippet salva gclid, fbclid, msclkid e outros IDs de clique de anúncios em cada evento; ainda não são salvos na sessão"
+      }
     },
     {
       "id": "geoip-enrichment",
