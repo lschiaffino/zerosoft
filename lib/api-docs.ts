@@ -3786,6 +3786,43 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     response: { data: { id: 'ibm_2', fromMe: true, senderName: '', senderHandle: '', subject: 'Re: Call', body: 'Friday works. I will send the invite.', emailTo: 'ana@example.com', emailCc: '', mediaType: '', hasMedia: false, status: 'sent', edited: false, revoked: false, sentAt: '2026-11-01T18:05:00.000Z' } },
     responseStatus: 201,
   },
+  {
+    id: 'inbox-webhooks-create',
+    sectionId: 'inbox',
+    method: 'POST',
+    path: '/api/v1/inbox/webhooks',
+    titleKey: 'inboxWebhooksCreateTitle',
+    descKey: 'inboxWebhooksCreateDesc',
+    scope: 'inbox:read',
+    params: [
+      { name: 'url', type: 'string', required: true, descriptionKey: 'paramInboxWebhookUrl' },
+      { name: 'events', type: 'string[]', descriptionKey: 'paramInboxWebhookEvents' },
+    ],
+    request: { url: 'https://agent.example.com/zerosoft', events: ['inbox.message.received'] },
+    response: { data: { id: 'wh_1', url: 'https://agent.example.com/zerosoft', events: ['inbox.message.received'], secret: 'whsec_…' } },
+    responseStatus: 201,
+  },
+  {
+    id: 'inbox-webhooks-list',
+    sectionId: 'inbox',
+    method: 'GET',
+    path: '/api/v1/inbox/webhooks',
+    titleKey: 'inboxWebhooksListTitle',
+    descKey: 'inboxWebhooksListDesc',
+    scope: 'inbox:read',
+    response: { data: [{ id: 'wh_1', url: 'https://agent.example.com/zerosoft', events: ['inbox.message.received'], active: true, createdAt: '2026-12-30T03:00:00.000Z', lastDelivery: { status: 'delivered', responseCode: 200, at: '2026-12-30T03:05:00.000Z' } }], events: ['inbox.message.received'] },
+    responseStatus: 200,
+  },
+  {
+    id: 'inbox-webhooks-delete',
+    sectionId: 'inbox',
+    method: 'DELETE',
+    path: '/api/v1/inbox/webhooks/:id',
+    titleKey: 'inboxWebhooksDeleteTitle',
+    descKey: 'inboxWebhooksDeleteDesc',
+    scope: 'inbox:read',
+    responseStatus: 204,
+  },
 
   // Shop (tienda)
   {
