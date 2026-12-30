@@ -78,7 +78,7 @@ function rowPrint(row: Record<string, unknown>): string {
   return JSON.stringify(keys.map((k) => [k, row[k]]));
 }
 
-async function hiddenFor(viewer: FieldViewer, entity: LiveEntity, db: Db): Promise<ReadonlySet<string>> {
+async function hiddenFor(viewer: FieldViewer, entity: LiveEntity | string, db: Db): Promise<ReadonlySet<string>> {
   return isUnrestricted(viewer) ? new Set<string>() : hiddenFieldsFor(viewer, entity, db);
 }
 
