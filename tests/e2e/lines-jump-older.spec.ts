@@ -29,7 +29,12 @@ async function seed(request: APIRequestContext, tag: string): Promise<{ chatId: 
   const { webhookUrl } = (await (await request.get(`/api/groups/numbers/${numberId}`)).json()) as { webhookUrl: string };
   const gid = `1203630${Math.floor(1e9 + Math.random() * 8e9)}@g.us`;
   const t0 = Date.now() - 6 * 3_600_000;
-  const ev = (i: number, body: string) => ({ type: 'message', chatId: gid, isGroup: true, fromMe: false, senderPhone: phone(), senderName: `Beto ${tag}`, providerMessageId: `jo-${tag}-${i}`, timestamp: new Date(t0 + i * 60_000).toISOString(), body, ...(i === 0 ? { chatName: `Grupo ${tag}` } : {}) });
+  // El último sale de acá: deja el chat leído. Con 221 sin leer, el chat abría arriba de lo sin leer y, al estar arriba
+  // de todo, cargaba los anteriores solo (el viejo ya quedaba cargado antes de tocar el destacado).
+  const ev = (i: number, body: string) => {
+    const mine = i === 220;
+    return { type: 'message', chatId: gid, isGroup: true, fromMe: mine, senderPhone: mine ? '' : phone(), senderName: mine ? '' : `Beto ${tag}`, providerMessageId: `jo-${tag}-${i}`, timestamp: new Date(t0 + i * 60_000).toISOString(), body, ...(i === 0 ? { chatName: `Grupo ${tag}` } : {}) };
+  };
   const events = [ev(0, `La dirección vieja ${tag}`), ...Array.from({ length: 220 }, (_, i) => ev(i + 1, `Mensaje ${i + 1} del grupo`))];
   // En tandas de 60, como wa-chat-jump-date.
   for (let i = 0; i < events.length; i += 60) {
