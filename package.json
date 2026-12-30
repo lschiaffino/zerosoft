@@ -70,7 +70,7 @@
     "@types/ua-parser-js": "^0.7.39",
     "esbuild": "^0.28.2",
     "eslint": "^8.57.1",
-    "eslint-config-next": "^15.5.27",
+    "eslint-config-next": "^16.5.3",
     "happy-dom": "^21.0.4",
     "tsx": "^4.23.16",
     "typescript": "^5.7.2",
