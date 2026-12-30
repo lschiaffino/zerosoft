@@ -12,6 +12,8 @@
     "search": "Search title, request or #PR",
     "repoFilter": "Filter by repository",
     "allRepos": "All repositories",
+    "markSeen": "{n, plural, one {Mark # new task as seen} other {Mark # new tasks as seen}}",
+    "newSince": "New since you last looked",
     "noMatch": "No task matches.",
     "loadError": "We couldn't refresh the list. It will try again in a few seconds.",
     "view": {

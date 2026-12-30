@@ -7,6 +7,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
 import { saveTaskNav } from '@/lib/crew/task-nav';
+import { isNewTask, markSeen, readOrStartSeen, writeSeen, type SeenState } from '@/lib/crew/task-seen';
 import { isActive, LIMITS, PLAN, type CrewAgent, type CrewIssuePrefill, type CrewModel, type PlanPart, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
 import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
 import { ModelField, useModelName } from './ModelField';
@@ -175,6 +176,19 @@ export default function CrewHome({
     void applyArchived(ids, view !== 'archived');
   };
 
+  // Nuevas desde que las miraste (lib/crew/task-seen): se lee del navegador después de montar, así el HTML del servidor
+  // no cambia. Abrir la tarea la marca vista; "Marcar como vistas" limpia las que se ven ahora (sobre lo guardado, que
+  // otra pestaña pudo haber cambiado).
+  const [seen, setSeen] = useState<SeenState | null>(null);
+  useEffect(() => setSeen(readOrStartSeen()), []);
+  const newShown = seen ? shown.filter((x) => isNewTask(x, seen)) : [];
+  const markAllSeen = () => {
+    if (!seen) return;
+    const next = markSeen(readOrStartSeen(), newShown);
+    writeSeen(next);
+    setSeen(next);
+  };
+
   // La página de una tarea camina con J/K por lo que se ve acá, con su pestaña y su búsqueda (lib/crew/task-nav).
   const shownIds = shown.map((x) => x.id).join(',');
   useEffect(() => saveTaskNav(shownIds ? shownIds.split(',') : []), [shownIds]);
@@ -223,6 +237,11 @@ export default function CrewHome({
                 </button>
               ))}
             </div>
+            {newShown.length > 0 && (
+              <button type="button" className="btn btn-ghost cw-mark-seen" onClick={markAllSeen} data-testid="crew-mark-seen">
+                {t('home.markSeen', { n: newShown.length })}
+              </button>
+            )}
             <div role="search" className={`cw-search${repoNames.length > 1 ? ' has-repo' : ''}`}>
               {repoNames.length > 1 && (
                 <select className="input cw-repo-filter" value={repoFilter} onChange={(e) => setRepo(e.target.value)} aria-label={t('home.repoFilter')} data-testid="crew-repo-filter">
@@ -260,7 +279,14 @@ export default function CrewHome({
           ) : (
             <ul className={`cw-list${pickable.length ? ' has-pick' : ''}`} data-testid="crew-list" aria-live="polite">
               {shown.map((x) => (
-                <li key={x.id} className="cw-row" data-testid="crew-row" data-status={x.status} data-picked={selected.has(x.id) ? 'true' : undefined}>
+                <li
+                  key={x.id}
+                  className="cw-row"
+                  data-testid="crew-row"
+                  data-status={x.status}
+                  data-picked={selected.has(x.id) ? 'true' : undefined}
+                  data-new={seen && isNewTask(x, seen) ? 'true' : undefined}
+                >
                   {pickable.length > 0 &&
                     (selectable(x) ? (
                       <label className="cw-row-pick">
@@ -276,7 +302,14 @@ export default function CrewHome({
                       <span className="cw-row-pick" aria-hidden="true" />
                     ))}
                   <Link href={`/app/crew/t/${x.id}`} className="cw-row-main">
-                    <span className="cw-row-title">{x.title}</span>
+                    <span className="cw-row-title">
+                      {seen && isNewTask(x, seen) ? (
+                        <span className="cw-new-dot" data-testid="crew-row-new" title={t('home.newSince')}>
+                          <span className="sr-only">{t('home.newSince')}</span>
+                        </span>
+                      ) : null}
+                      {x.title}
+                    </span>
                     <span className="cw-row-meta">
                       <span className="cw-mono">{x.repo}</span>
                       <span aria-hidden="true"> · </span>

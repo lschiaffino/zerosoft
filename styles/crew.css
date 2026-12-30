@@ -35,6 +35,11 @@
 .cw-row-main:hover .cw-row-title { text-decoration: underline; }
 .cw-row-main:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cw-row-title { font-weight: 600; overflow-wrap: anywhere; }
+/* Nueva desde que la miraste (terminó después de la última vez que abriste su página): un cuadrado del color de Crew y
+   el título más fuerte, como el no leído de Codex o de los workspaces. */
+.cw-new-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; vertical-align: 0.1em; background: var(--accent); border-radius: 1px; }
+.cw-row[data-new='true'] .cw-row-title { font-weight: 700; }
+.cw-mark-seen { margin-left: auto; min-height: 40px; }
 .cw-row-meta { color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; min-width: 0; }
 .cw-row-side { display: grid; justify-items: end; gap: 4px; text-align: right; }
 .cw-row:has(> .cw-row-archive) { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 8px; }
