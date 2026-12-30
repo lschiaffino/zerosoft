@@ -16,6 +16,7 @@ test.describe.configure({ timeout: 240_000 });
 const email = ownWorkspace('wa-copy-photo');
 const uid = () => Math.random().toString(36).slice(2, 8);
 const phone = () => `1555${Math.floor(1_000_000 + Math.random() * 8_999_999)}`;
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
 type App = 'lines' | 'inbox';
 type Copied = { types: string[]; type: string; size: number };
 
@@ -136,7 +137,7 @@ for (const app of ['lines', 'inbox'] as const) {
         expect(keys.indexOf('copyImage'), keys.join(',')).toBe(keys.indexOf('copy') + 1);
         const box = (await menu.boundingBox())!;
         expect(box.x >= 0 && box.x + box.width <= width, `${box.x} ${box.width}`).toBe(true);
-        if (process.env.E2E_SHOTS_DIR) await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR}/wa-copy-photo-${app}-${width}-${theme}.png` });
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/wa-copy-photo-${app}-${width}-${theme}.png` });
         await menu.locator('[data-key="copyImage"]').click();
         await expect(menu).toHaveCount(0);
         await expect.poll(async () => (await copied(page)).length, { timeout: 15_000 }).toBe(before + 1);
