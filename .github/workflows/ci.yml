@@ -21,8 +21,11 @@ permissions:
 # En un PR, un push nuevo corta la corrida anterior. En main no: la corrida en curso termina y la más
 # nueva espera su turno (antes cada merge cortaba la anterior y main no llegaba a probarse entero).
 # La nocturna va en su propio grupo para que un merge no la desplace.
+# Un reintento (`gh run rerun`, intento 2 o más) va en un grupo propio: si no, el reintento de una corrida
+# vieja del PR entraba al grupo como "la más nueva" y cancelaba la corrida en curso del último commit
+# (pasó en #1911 y #1887). Un push posterior ya no corta ese reintento: termina solo.
 concurrency:
-  group: ci-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
+  group: ci-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}${{ github.run_attempt != '1' && format('-rerun-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

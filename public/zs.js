@@ -35,7 +35,7 @@
   var sandboxedFrame = w.self !== w.top && w.origin === 'null';
   var queue = Array.isArray(w.zs) ? w.zs : [];
 
-  var cfg = { key: null, host: '', autocapture: true, pageviews: true, debug: false };
+  var cfg = { key: null, host: '', autocapture: true, pageviews: true, debug: false, campaignParams: [] };
   var state = { distinctId: null, identified: false, props: {}, groups: {}, flags: null, flagCbs: [], buffer: [], timer: null, optedOut: false, ready: false };
   var SESSION_MS = 30 * 60 * 1000;
 
@@ -109,6 +109,9 @@
     }
   }
 
+  // UTM y los IDs de clic de las redes de anuncios (Google, Meta, Microsoft, X, LinkedIn, TikTok...).
+  var CAMPAIGN_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'gad_source', 'gclsrc', 'dclid', 'gbraid', 'wbraid', 'fbclid', 'msclkid', 'twclid', 'li_fat_id', 'mc_cid', 'igshid', 'ttclid', 'rdt_cid', 'epik', 'qclid', 'sccid', 'irclid', '_kx'];
+
   function pageProps() {
     var loc = w.location;
     var p = {
@@ -123,7 +126,7 @@
     };
     try {
       var q = new URLSearchParams(loc.search);
-      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach(function (k) {
+      CAMPAIGN_PARAMS.concat(cfg.campaignParams).forEach(function (k) {
         if (q.get(k)) p[k] = q.get(k);
       });
     } catch (e) {
@@ -1282,6 +1285,13 @@
     cfg.host = String(opts.api_host || opts.host || guess || 'https://zerosoft.ai').replace(/\/$/, '');
     if (opts.autocapture === false) cfg.autocapture = false;
     if (opts.capture_pageview === false) cfg.pageviews = false;
+    // Parámetros propios de campaña que también se guardan en cada evento (?ref=, ?promo=...).
+    // Los que parecen secretos (token, code, email...) no: el servidor los saca de las URLs.
+    cfg.campaignParams = (Array.isArray(opts.custom_campaign_params) ? opts.custom_campaign_params : [])
+      .filter(function (k) {
+        return typeof k === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(k) && !REPLAY_SECRET.test(k);
+      })
+      .slice(0, 20);
     setRage(opts.rageclick);
     cfg.debug = !!opts.debug;
     cfg.noReplay = opts.disable_session_recording === true;

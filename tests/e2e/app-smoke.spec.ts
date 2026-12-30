@@ -1092,12 +1092,16 @@ async function fleetToken(request: APIRequestContext): Promise<string> {
   return fleetIngestToken;
 }
 
-/** Errores de JS, de consola y respuestas 5xx mientras corre el test. */
+/**
+ * Errores de JS, de consola y respuestas 5xx mientras corre el test. Fuera: el aviso de Chromium (desde el de
+ * Playwright 1.66) cuando una librería registra `unload`, que ya no corre (Excalidraw en Board lo hace): no es un error
+ * nuestro ni cambia nada en la página.
+ */
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
   page.on('console', (msg) => {
-    if (msg.type() === 'error' && !/favicon|Failed to load resource/i.test(msg.text())) errors.push(`console: ${msg.text()}`);
+    if (msg.type() === 'error' && !/favicon|Failed to load resource|Permissions policy violation: unload is not allowed/i.test(msg.text())) errors.push(`console: ${msg.text()}`);
   });
   page.on('response', (res) => {
     if (res.status() >= 500) errors.push(`${res.status()} ${res.url()}`);

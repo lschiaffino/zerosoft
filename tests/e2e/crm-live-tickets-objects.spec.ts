@@ -1,4 +1,4 @@
-import { expect, test, type Browser } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 /**
  * CRM en vivo también en tickets y objetos propios: con la pestaña abierta,
@@ -35,6 +35,9 @@ async function setup(browser: Browser, baseURL: string, width: number) {
   return { ctx, page, errors };
 }
 
+/** El título de la ficha: el nombre, con el botón "Rename" adentro desde que se renombra en el lugar. */
+const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( Rename)?$`) });
+
 for (const width of [1280, 390]) {
   test(`tickets en vivo: tabla, board y ficha (${width})`, async ({ browser, baseURL }) => {
     const { ctx, page, errors } = await setup(browser, baseURL!, width);
@@ -62,9 +65,9 @@ for (const width of [1280, 390]) {
 
     // Ficha: el nombre cambia solo.
     await page.goto(`/en/app/crm/tickets/${tk.id}`, { waitUntil: 'networkidle' });
-    await expect(page.getByRole('heading', { name: `Tk ${tag} renamed`, exact: true })).toBeVisible();
+    await expect(title(page, `Tk ${tag} renamed`)).toBeVisible();
     await ok(ctx.request.patch(`/api/crm/tickets/${tk.id}`, { data: { name: `Tk ${tag} again` } }));
-    await expect(page.getByRole('heading', { name: `Tk ${tag} again`, exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(title(page, `Tk ${tag} again`)).toBeVisible({ timeout: 20_000 });
 
     const { scroll, inner } = await page.evaluate(() => ({ scroll: document.scrollingElement!.scrollWidth, inner: window.innerWidth }));
     expect(scroll).toBeLessThanOrEqual(inner + 1);
@@ -89,9 +92,9 @@ for (const width of [1280, 390]) {
 
     // Ficha: el nombre cambia solo.
     await page.goto(`/en/app/crm/objects/${obj.slug}/${truck.id}`, { waitUntil: 'networkidle' });
-    await expect(page.getByRole('heading', { name: `Truck ${tag} renamed`, exact: true })).toBeVisible();
+    await expect(title(page, `Truck ${tag} renamed`)).toBeVisible();
     await ok(ctx.request.patch(`/api/crm/records/${truck.id}`, { data: { name: `Truck ${tag} again` } }));
-    await expect(page.getByRole('heading', { name: `Truck ${tag} again`, exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(title(page, `Truck ${tag} again`)).toBeVisible({ timeout: 20_000 });
 
     // Borrado por otro: la ficha avisa y ofrece volver en vez de un 404.
     expect((await ctx.request.delete(`/api/crm/records/${truck.id}`)).status()).toBe(204);
