@@ -198,5 +198,5 @@ async function droppedWithElsewhere(s: GroupsSession, rows: ReturnType<typeof im
   const { withElsewhere } = await import('@/lib/groups-line-twins');
   const { canManageNumber, fullNumberControl } = await import('@/lib/groups-number-perms');
   const actor = s.user.actingUser ?? s.user;
-  return withElsewhere(await rows, actor, (r) => canManageNumber(s.manager, r) && fullNumberControl(s.manager, r));
+  return withElsewhere(await rows, actor, (r) => canManageNumber(s.manager, r) && fullNumberControl(s.manager, r), s.ws);
 }

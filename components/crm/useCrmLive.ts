@@ -10,8 +10,11 @@ export const CRM_LIVE_INTERVAL_MS = 5000;
 export const CRM_SETTINGS_INTERVAL_MS = 15000;
 
 export type CrmLiveTarget =
-  | { list: 'contacts' | 'companies' | 'deals' | 'leads'; ids?: string[]; pipelineId?: string }
-  | { record: { kind: 'contact' | 'company' | 'deal' | 'lead'; id: string } }
+  | { list: 'contacts' | 'companies' | 'deals' | 'leads' | 'tickets'; ids?: string[]; pipelineId?: string }
+  /** Ficha o vista previa; `object` es un registro de un objeto propio. */
+  | { record: { kind: 'contact' | 'company' | 'deal' | 'lead' | 'ticket' | 'object'; id: string } }
+  /** Listado de un objeto propio (su id): las filas en pantalla. */
+  | { object: string; ids?: string[] }
   /** Índice de Tareas: las filas en pantalla. */
   | { tasks: true; ids?: string[] }
   /** Página de una lista (estática o dinámica). */
@@ -60,7 +63,7 @@ export function useCrmLive(
   const onGoneRef = useRef(opts.onGone);
   onGoneRef.current = opts.onGone;
   // Más de 500 filas (un board grande): se firman las primeras y el resto cuenta por cantidad (lib/crm-live.ts).
-  const key = target ? JSON.stringify('list' in target && target.ids ? { ...target, ids: target.ids.slice(0, 500) } : target) : '';
+  const key = target ? JSON.stringify(('list' in target || 'object' in target) && target.ids ? { ...target, ids: target.ids.slice(0, 500) } : target) : '';
 
   // Una tabla o ficha en la página, sondeando o pausada (board en medio de un arrastre): el sondeo de
   // solo ajustes espera; cuando vuelve, su primera respuesta trae los nombres.

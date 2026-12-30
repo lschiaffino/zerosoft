@@ -56,6 +56,7 @@ import * as r_groups_people_9dc092 from "@/app/api/groups/people/route";
 import * as r_groups_people_person_acb116 from "@/app/api/groups/people/person/route";
 import * as r_groups_phone_check_588093 from "@/app/api/groups/phone-check/route";
 import * as r_groups_prefs_5ff743 from "@/app/api/groups/prefs/route";
+import * as r_groups_privacy_508b09 from "@/app/api/groups/privacy/route";
 import * as r_groups_profile_07a5d9 from "@/app/api/groups/profile/route";
 import * as r_groups_properties_402189 from "@/app/api/groups/properties/route";
 import * as r_groups_push_d7ad63 from "@/app/api/groups/push/route";
@@ -67,6 +68,7 @@ import * as r_groups_recurring_id_5a1559 from "@/lib/routes/groups/recurring/[id
 import * as r_groups_rules_cc6d79 from "@/app/api/groups/rules/route";
 import * as r_groups_rules_id_59a856 from "@/lib/routes/groups/rules/[id]/route";
 import * as r_groups_sample_3d5284 from "@/app/api/groups/sample/route";
+import * as r_groups_search_kind_efe132 from "@/app/api/groups/search-kind/route";
 import * as r_groups_sent_383fb0 from "@/app/api/groups/sent/route";
 import * as r_groups_settings_767928 from "@/app/api/groups/settings/route";
 import * as r_groups_starred_17231e from "@/app/api/groups/starred/route";
@@ -142,6 +144,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/people/person": r_groups_people_person_acb116,
   "/api/groups/phone-check": r_groups_phone_check_588093,
   "/api/groups/prefs": r_groups_prefs_5ff743,
+  "/api/groups/privacy": r_groups_privacy_508b09,
   "/api/groups/profile": r_groups_profile_07a5d9,
   "/api/groups/properties": r_groups_properties_402189,
   "/api/groups/push": r_groups_push_d7ad63,
@@ -153,6 +156,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/rules": r_groups_rules_cc6d79,
   "/api/groups/rules/[id]": r_groups_rules_id_59a856,
   "/api/groups/sample": r_groups_sample_3d5284,
+  "/api/groups/search-kind": r_groups_search_kind_efe132,
   "/api/groups/sent": r_groups_sent_383fb0,
   "/api/groups/settings": r_groups_settings_767928,
   "/api/groups/starred": r_groups_starred_17231e,

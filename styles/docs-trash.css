@@ -1,0 +1,44 @@
+/* Docs › Papelera: buscar y elegir varias páginas para restaurarlas o borrarlas juntas.
+   Completa las reglas de .docs-trash-* de styles/docs.css (mismo borde, sin pills).
+   Dos clases (.docs-trash-row.docs-trash-selectable) para ganarle a docs.css
+   sin depender del orden en que se cargan. */
+
+.docs-trash-search { display: block; width: 100%; max-width: 360px; margin: 0 0 8px; }
+.docs-trash-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
+  min-height: 44px;
+}
+.docs-trash-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 40px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.docs-trash-check input { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--ink); }
+.docs-trash-check input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.docs-trash-check-all { justify-content: flex-start; gap: 10px; padding-left: 12px; font-size: 0.8125rem; color: var(--brand-gray-1); }
+.docs-trash-bulk { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; min-height: 40px; }
+.docs-trash-bulk-count { font-size: 0.875rem; font-weight: 500; margin-right: 4px; }
+.docs-trash-error { margin: 4px 0 8px; }
+.docs-trash-nomatch { margin: 12px 0; font-size: 0.875rem; color: var(--brand-gray-2); }
+
+.docs-trash-row.docs-trash-selectable { grid-template-columns: 40px minmax(0, 1fr) auto auto; gap: 12px; }
+.docs-trash-row.docs-trash-selectable .docs-trash-check { padding-left: 12px; justify-content: flex-start; }
+.docs-trash-row.docs-trash-selectable.is-selected { background: var(--ui-hover); }
+
+@media (max-width: 720px) {
+  .docs-trash-search { max-width: none; }
+  .docs-trash-row.docs-trash-selectable { grid-template-columns: 40px minmax(0, 1fr); gap: 4px 8px; }
+  .docs-trash-row.docs-trash-selectable .docs-trash-actions { grid-column: 2; flex-wrap: wrap; }
+}
+@media (pointer: coarse) {
+  .docs-trash-check input { width: 20px; height: 20px; }
+  .docs-trash-tools .btn,
+  .docs-trash-row.docs-trash-selectable .docs-trash-actions .btn { min-height: 40px; }
+}

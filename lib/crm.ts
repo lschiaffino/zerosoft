@@ -59,7 +59,7 @@ import { changedFields } from './crm-workflow-rules';
 import { nextRepeatDue, type TaskRepeat } from './crm-task-repeat';
 import { cleanPriority, storeTaskStatus, taskStatusOf, type TaskPriority, type TaskStatus } from './tasks-shared';
 import { activityDateOrder, ACTIVITY_DATE_SORTS, type ActivityDateSort } from './crm-activity-dates';
-import { extraSortOrder, type ExtraSort } from './crm-list-sort';
+import { combineOrders, extraSortOrder, sortColumn, type ExtraSort } from './crm-list-sort';
 import { missingRequiredFields, normalizeRequiredFields, parseRequiredFields } from './crm-stage-rules';
 import { deleteConditionsForField } from './crm-property-conditions';
 import { ensureCalcFresh, syncCalcState } from './crm-calc';
@@ -2049,6 +2049,8 @@ export interface DealFilter {
   customTypes?: Record<string, FilterFieldType>;
   ownerScope?: OwnerScope;
   sort?: 'newest' | 'oldest' | 'amount' | 'amount_asc' | 'close_date' | 'close_date_desc' | ActivityDateSort | ExtraSort;
+  /** "Después por": desempata `sort` (otro valor de los mismos; el de la misma columna no cuenta). */
+  sort2?: string;
   page?: number;
   pageSize?: number;
 }
@@ -2475,6 +2477,20 @@ const DEAL_ORDER: Record<Exclude<NonNullable<DealFilter['sort']>, ExtraSort>, st
   ...activityDateOrders('d'),
 };
 
+function dealSortOrder(sort: string | undefined, customTypes: DealFilter['customTypes']): string | null {
+  const key = sort ?? 'newest';
+  return extraSortOrder('d', key, customTypes) ?? (Object.hasOwn(DEAL_ORDER, key) ? DEAL_ORDER[key as keyof typeof DEAL_ORDER] : null);
+}
+
+/** ORDER BY de la tabla de deals: `sort` y, si hay, `sort2` para los empates. */
+function dealOrder(f: Pick<DealFilter, 'sort' | 'sort2' | 'customTypes'>): string {
+  const primary = dealSortOrder(f.sort, f.customTypes) ?? DEAL_ORDER.newest;
+  const sort = f.sort ?? 'newest';
+  if (!f.sort2 || sortColumn(f.sort2) === sortColumn(sort) || sortColumn(sort) === 'created') return primary;
+  const secondary = sortColumn(f.sort2) === 'created' ? null : dealSortOrder(f.sort2, f.customTypes);
+  return secondary ? combineOrders(primary, secondary) : primary;
+}
+
 /** Condiciones de los filtros de deals (tabla y board) sobre el alias `d`. */
 function appendDealFilters(where: string[], args: Array<string | number>, f: Omit<DealFilter, 'pipelineId'>): void {
   if (f.q) {
@@ -2538,7 +2554,7 @@ export async function listDealIds(userId: string, f: DealFilter, cap: number): P
   appendDealFilters(where, args, f);
   const whereSql = where.join(' AND ');
   const total = ((await db.prepare(`SELECT COUNT(*) AS c FROM crm_deals d WHERE ${whereSql}`).get(...args)) as { c: number }).c;
-  const order = extraSortOrder('d', f.sort, f.customTypes) ?? DEAL_ORDER[(f.sort ?? 'newest') as keyof typeof DEAL_ORDER] ?? DEAL_ORDER.newest;
+  const order = dealOrder(f);
   const rows = (await db
     .prepare(`SELECT d.id FROM crm_deals d WHERE ${whereSql} ORDER BY ${order} LIMIT ?`)
     .all(...args, Math.max(0, Math.floor(cap)))) as Array<{ id: string }>;
@@ -2573,7 +2589,7 @@ export async function listDeals(
        FROM crm_deals d
        LEFT JOIN crm_stages s ON s.id = d.stage_id
        WHERE ${whereSql}
-       ORDER BY ${extraSortOrder('d', f.sort, f.customTypes) ?? DEAL_ORDER[(f.sort ?? 'newest') as keyof typeof DEAL_ORDER] ?? DEAL_ORDER.newest}
+       ORDER BY ${dealOrder(f)}
        LIMIT ? OFFSET ?`,
     )
     .all(...args, pageSize, (page - 1) * pageSize)) as DealListRow[];

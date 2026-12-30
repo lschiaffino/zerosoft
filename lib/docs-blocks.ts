@@ -180,6 +180,19 @@ export function duplicateRange(blocks: DocsBlock[], start: number, end: number, 
 }
 
 /**
+ * Pegar sobre una selección de bloques: [start, end] (con hijos) se reemplaza por `pasted`, al nivel
+ * del primero seleccionado, como en cualquier editor de texto. Sin nada pegado, no cambia nada (null).
+ */
+export function replaceRange(blocks: DocsBlock[], start: number, end: number, pasted: DocsBlock[]): RangeResult | null {
+  if (!pasted.length || !blocks.length) return null;
+  const [s, e] = expandRange(blocks, start, end);
+  const base = blockIndent(blocks[s]);
+  const placed = pasted.map((b) => setIndent(b, blockIndent(b) + base));
+  const out = normalizeIndents([...blocks.slice(0, s), ...placed, ...blocks.slice(e + 1)]);
+  return { blocks: out, start: s, end: s + placed.length - 1 };
+}
+
+/**
  * Mueve [start, end] (con hijos) un lugar arriba o abajo, como Alt+Shift+↑/↓
  * en Notion: si hay un hermano del mismo nivel, salta su subárbol entero; si
  * no (primer o último hijo), sale del padre por arriba o entra como primer

@@ -34,7 +34,9 @@
       "archived": "{n, plural, one {Archived # task} other {Archived # tasks}}",
       "unarchived": "{n, plural, one {Unarchived # task} other {Unarchived # tasks}}",
       "undo": "Undo",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "markUnread": "Mark as unread",
+      "markRead": "Mark as read"
     }
   },
   "status": {
@@ -130,7 +132,8 @@
       "label": "Tasks in the list",
       "prev": "Previous task",
       "next": "Next task",
-      "position": "{n} of {total}"
+      "position": "{n} of {total}",
+      "nextNew": "Next new ({n})"
     },
     "rename": "Rename",
     "delete": "Delete",
@@ -161,7 +164,8 @@
     "ghIssue": "GitHub issue",
     "archive": "Archive",
     "unarchive": "Unarchive",
-    "archived": "archived"
+    "archived": "archived",
+    "markUnread": "Mark as unread"
   },
   "diff": {
     "truncated": "The diff is too long to show whole: this is the start.",

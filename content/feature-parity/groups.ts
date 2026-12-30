@@ -319,6 +319,13 @@ const parity: ProductParity = {
         'Com @ se escolhe alguém do grupo, a menção aparece em verde no campo e sai como menção real do WhatsApp. Uma menção recebida abre os dados do contato. As mensagens agendadas e as recorrentes para um só grupo mantêm as menções, e também a legenda de fotos, vídeos e documentos. Na lista de conversas, um grupo com uma mensagem não lida que menciona a linha ou responde a uma mensagem dela mostra @ ao lado das não lidas, como no WhatsApp. Quem não tem o número visível (o WhatsApp mostra só com um id privado) aparece com o nome dos contatos da linha, nunca com um número, nem para quem não vê telefones, e a menção sai com esse id como no WhatsApp. Quem não tem nenhum nome conhecido (nunca escreveu e o WhatsApp não mandou o nome) também aparece, depois dos demais, como Membro 1, Membro 2 e assim por diante, com a foto se tiver; uma menção a essa pessoa se lê igual na conversa. As linhas conectadas pelo WAHA também os listam, a partir dos participantes do grupo. Testado contra um gateway simulado; falta testar com WhatsApp real',
       ],
     }),
+    row('wa-search-kinds', 'inbox', ['Search by type: photos, videos, links, audio, documents', 'Buscar por tipo: fotos, videos, links, audio, documentos', 'Pesquisar por tipo: fotos, vídeos, links, áudio, documentos'], 'have', {
+      detail: [
+        'Like the WhatsApp search filters: while you search the chat list, Photos, Videos, Links, Audio and Documents show below the field. One shows that type from every chat, newest first (photos and videos as a grid), narrowed by what you type (text, file name or chat), and a click opens the chat at that message. Esc or the arrow goes back to the chats. No GIF or poll filter yet. Tested with the fake provider',
+        'Como los filtros del buscador de WhatsApp: al buscar en la lista de chats, debajo del campo aparecen Fotos, Videos, Links, Audio y Documentos. Uno muestra eso de todos los chats, lo más nuevo primero (fotos y videos en cuadrícula), filtrado por lo que escribís (texto, nombre del archivo o chat), y un clic abre el chat en ese mensaje. Esc o la flecha vuelven a los chats. Todavía sin filtro de GIF ni de encuestas. Probado con el proveedor de prueba',
+        'Como os filtros da pesquisa do WhatsApp: ao pesquisar na lista de conversas, abaixo do campo aparecem Fotos, Vídeos, Links, Áudio e Documentos. Um mostra esse tipo de todas as conversas, do mais novo ao mais antigo (fotos e vídeos em grade), filtrado pelo que você digita (texto, nome do arquivo ou conversa), e um clique abre a conversa nessa mensagem. Esc ou a seta voltam às conversas. Ainda sem filtro de GIF nem de enquetes. Testado com o provedor falso',
+      ],
+    }),
     row('wa-mention-all', 'inbox', ['@all in groups: mention everyone', '@all en grupos: mencionar a todos', '@all em grupos: mencionar todos'], 'partial', {
       detail: [
         'Type @ in a group and Everyone comes first: it writes @all (@todos in Spanish and Portuguese, both words work) and every member of the group gets notified. Also in photo, video and document captions, scheduled and recurring messages to one group, and in sends to many chats (broadcasts and recurring), where it notifies everyone in each group and is left out of one-on-one chats. Lines connected with the Cloud API have no groups, so the option is not there. Internal notes keep mentioning teammates. Tested with the fake provider; not yet tried with real WhatsApp',
@@ -553,7 +560,13 @@ const parity: ProductParity = {
         'Os admins marcam as pessoas da equipe e os números da empresa como internos em Ajustes ou pelos dados de um contato, e os números conectados no Lines contam como internos a menos que essa regra seja desligada; também dá para marcar alguém como não interno. O que um contato interno escreve conta como resposta da equipe (a conversa deixa de esperar e um ticket aberto recebe a primeira resposta; adicionar alguém também deixa atendidos os grupos onde já tinha respondido), não abre tickets por palavra-chave e fica fora dos Relatórios. Interno aparece ao lado do nome nas mensagens de um grupo e na lista de membros, e um filtro separa as conversas 1:1 com eles. A mesma lista vale no Inbox. Um número conta com ou sem o 9 (Argentina) ou o 1 (México), e os ids privados do WhatsApp (lid) contam quando os contatos da linha os ligam a esse número.',
       ],
     }),
-    row('labels', 'organize', ['Colored labels on chats', 'Etiquetas con color en chats', 'Etiquetas coloridas nos chats'], 'have'),
+    row('labels', 'organize', ['Colored labels on chats', 'Etiquetas con color en chats', 'Etiquetas coloridas nos chats'], 'have', {
+      detail: [
+        'Each label has a name and a color, and shows in the chat list under the last message. In the Retro look, the labels of the open chat stay readable on the blue selection',
+        'Cada etiqueta tiene nombre y color, y se ve en la lista de chats debajo del último mensaje. En el aspecto Retro, las etiquetas del chat abierto se siguen leyendo sobre la selección azul',
+        'Cada etiqueta tem nome e cor, e aparece na lista de conversas embaixo da última mensagem. No visual Retrô, as etiquetas da conversa aberta continuam legíveis sobre a seleção azul',
+      ],
+    }),
     row('custom-properties', 'organize', ['Custom properties on chats and groups', 'Propiedades propias en chats y grupos', 'Propriedades próprias em chats e grupos'], 'have', {
       detail: [
         'Text, number, option, multi-select, date, checkbox, link, file and dependent dropdowns up to 3 levels; filters, list columns and CSV',
@@ -972,6 +985,13 @@ const parity: ProductParity = {
         'Like Settings › Privacy › Blocked contacts in WhatsApp, from Settings › Numbers › a line: who you blocked on that line, Unblock on each one, and Add blocked contact, which searches the line\'s 1:1 chats by name or number. WhatsApp doesn\'t share the phone\'s list with linked devices, so it shows who was blocked from zerosoft. Tested against a simulated gateway; not yet tried with real WhatsApp',
         'Como Ajustes › Privacidad › Contactos bloqueados de WhatsApp, desde Ajustes › Números › una línea: a quiénes bloqueaste en esa línea, Desbloquear en cada uno y Agregar contacto bloqueado, que busca entre los chats 1:1 de la línea por nombre o número. WhatsApp no le pasa la lista del teléfono a los dispositivos vinculados, así que muestra a quienes se bloqueó desde zerosoft. Probado contra un gateway simulado; falta probarlo con WhatsApp real',
         'Como Configurações › Privacidade › Contatos bloqueados do WhatsApp, em Ajustes › Números › uma linha: quem você bloqueou nessa linha, Desbloquear em cada um e Adicionar contato bloqueado, que pesquisa as conversas 1:1 da linha por nome ou número. O WhatsApp não passa a lista do celular para os dispositivos conectados, então mostra quem foi bloqueado pelo zerosoft. Testado contra um gateway simulado; falta testar com WhatsApp real',
+      ],
+    }),
+    row('wa-privacy', 'inbox', ['Privacy: last seen, online, profile photo, about, groups and read receipts', 'Privacidad: última vez, en línea, foto, info, grupos y confirmaciones de lectura', 'Privacidade: visto por último, online, foto, recado, grupos e confirmações de leitura'], 'partial', {
+      detail: [
+        'Like Settings › Privacy in WhatsApp Web, from Settings › Numbers › a line: each setting with what is set now, its options one tap away, and read receipts as a switch. Each change goes to WhatsApp at once. "My contacts except" stays if it was set on the phone, but its list is picked there. Tested against a simulated gateway; not yet tried with real WhatsApp',
+        'Como Ajustes › Privacidad de WhatsApp Web, desde Ajustes › Números › una línea: cada ajuste con lo que está puesto, sus opciones a un toque y las confirmaciones de lectura como interruptor. Cada cambio va a WhatsApp en el acto. "Mis contactos, excepto" queda si se puso en el teléfono, pero su lista se elige ahí. Probado contra un gateway simulado; falta probarlo con WhatsApp real',
+        'Como Configurações › Privacidade do WhatsApp Web, em Ajustes › Números › uma linha: cada ajuste com o que está definido, suas opções a um toque e as confirmações de leitura como chave. Cada mudança vai para o WhatsApp na hora. "Meus contatos, exceto" fica se foi definido no celular, mas a lista é escolhida lá. Testado contra um gateway simulado; falta testar com WhatsApp real',
       ],
     }),
   ],

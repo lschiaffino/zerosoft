@@ -1019,10 +1019,21 @@
     "title": "Papelera",
     "restore": "Restaurar",
     "deleteForever": "Eliminar para siempre",
-    "confirmDelete": "¿Eliminar esta página para siempre? No se puede deshacer.",
+    "deleteOneTitle": "¿Eliminar “{title}” para siempre?",
+    "deleteOneBody": "También se borran sus subpáginas, versiones y comentarios. No se puede deshacer.",
     "help": "Las páginas en la papelera conservan sus subpáginas. Restauralas o borralas para siempre.",
     "empty": "La papelera está vacía.",
-    "count": "{count, plural, one {# página} other {# páginas}}"
+    "count": "{count, plural, one {# página} other {# páginas}}",
+    "search": "Buscar en la papelera",
+    "selectAll": "Elegir todas",
+    "selectPage": "Elegir {title}",
+    "selectedCount": "{count, plural, one {# elegida} other {# elegidas}}",
+    "clearSelection": "Quitar la selección",
+    "deleteSelectedTitle": "{count, plural, one {¿Eliminar # página para siempre?} other {¿Eliminar # páginas para siempre?}}",
+    "deleteSelectedBody": "También se borran sus subpáginas, versiones y comentarios. No se puede deshacer.",
+    "bulkFailed": "{count, plural, one {No se pudo cambiar # página. Probá de nuevo.} other {No se pudieron cambiar # páginas. Probá de nuevo.}}",
+    "noMatch": "Ninguna página de la papelera coincide con tu búsqueda.",
+    "cancel": "Cancelar"
   },
   "comments": {
     "title": "Comentarios",
@@ -1122,7 +1133,10 @@
       "removed": "Quitado",
       "changed": "Cambiado"
     },
-    "blockType": "Bloque: {type}"
+    "blockType": "Bloque: {type}",
+    "restoreBlock": "Restaurar bloque",
+    "restoreBlockLabel": "Restaurar este bloque: {text}",
+    "blockRestored": "Bloque restaurado. Deshacer (⌘Z o Ctrl+Z) lo vuelve atrás."
   },
   "export": {
     "markdown": "Exportar como Markdown",

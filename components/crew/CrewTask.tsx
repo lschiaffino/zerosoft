@@ -15,8 +15,8 @@ import { viewedKey } from '@/lib/crew/diff-viewed';
 import PrFeedback from './PrFeedback';
 import PrDialog, { type PrSubmit } from './PrDialog';
 import TaskGroup from './TaskGroup';
-import { readTaskNav, taskNavKey, taskNeighbors } from '@/lib/crew/task-nav';
-import { markTaskSeen } from '@/lib/crew/task-seen';
+import { newTaskKey, newTasksAfter, readTaskNav, readTaskNavDone, taskNavKey, taskNeighbors } from '@/lib/crew/task-nav';
+import { markTaskSeen, markTaskUnread, readSeen, unreadKey } from '@/lib/crew/task-seen';
 
 type Tab = 'terminal' | 'changes';
 type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };
@@ -230,9 +230,28 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
   };
 
   // Abrirla (o verla terminar acá) la deja vista: en la lista ya no sale como nueva (lib/crew/task-seen).
+  // "Marcar como no leída" (botón o Shift+U, como Gmail): vuelve a la lista con la marca puesta. `leaving` evita que un
+  // refresco de la tarea mientras se va la vuelva a dar por vista.
+  const leaving = useRef(false);
   useEffect(() => {
-    if (task.mine && task.finishedAt && !isActive(task.status)) markTaskSeen(task);
+    if (!leaving.current && task.mine && task.finishedAt && !isActive(task.status)) markTaskSeen(task);
   }, [task]);
+  const canMarkUnread = task.mine && Boolean(task.finishedAt) && !isActive(task.status);
+  const markUnread = useCallback(() => {
+    leaving.current = true;
+    markTaskUnread(task);
+    router.push('/app/crew/tasks');
+  }, [task, router]);
+  useEffect(() => {
+    if (!canMarkUnread) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open], .modal-overlay') || !unreadKey(e)) return;
+      e.preventDefault();
+      markUnread();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canMarkUnread, markUnread]);
 
   // Anterior / siguiente: la lista de tareas guarda lo que mostraba (lib/crew/task-nav). Sin lista (link directo, ⌘K a
   // una tarea que no estaba en ella) no aparece nada. La página va con key={task.id}: al pasar de tarea arranca de cero.
@@ -280,14 +299,42 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
       </button>
     );
   };
+  // Siguiente nueva (N): de lo que la lista guardó, las tuyas terminadas que siguen sin abrir, después de esta. Se lee
+  // después de marcar esta como vista (el efecto de arriba corre antes) y otra vez cuando la tarea cambia.
+  const [newIds, setNewIds] = useState<string[]>([]);
+  useEffect(() => {
+    setNewIds(newTasksAfter(readTaskNav(), readTaskNavDone(), initial.id, readSeen()));
+  }, [task, initial.id]);
+  const nextNewHref = taskHref(newIds[0] ?? null);
+  useEffect(() => {
+    if (!nextNewHref) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open], .modal-overlay') || !newTaskKey(e)) return;
+      e.preventDefault();
+      router.push(nextNewHref);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [nextNewHref, router]);
+  const nextNew = nextNewHref ? (
+    <Link href={nextNewHref} className="btn btn-ghost cw-next-new" title={`${t('task.nav.nextNew', { n: newIds.length })} (N)`} aria-keyshortcuts="N" data-testid="crew-next-new">
+      <span className="cw-new-dot" aria-hidden="true" />
+      {t('task.nav.nextNew', { n: newIds.length })}
+    </Link>
+  ) : null;
   const navGroup =
-    nav.index >= 0 && nav.total > 1 ? (
+    (nav.index >= 0 && nav.total > 1) || nextNew ? (
       <div className="cw-task-nav" role="group" aria-label={t('task.nav.label')} data-testid="crew-task-nav">
-        {navButton('prev', prevHref)}
-        <span className="cw-task-nav-pos" data-testid="crew-task-nav-pos">
-          {t('task.nav.position', { n: nav.index + 1, total: nav.total })}
-        </span>
-        {navButton('next', nextHref)}
+        {nav.index >= 0 && nav.total > 1 && (
+          <>
+            {navButton('prev', prevHref)}
+            <span className="cw-task-nav-pos" data-testid="crew-task-nav-pos">
+              {t('task.nav.position', { n: nav.index + 1, total: nav.total })}
+            </span>
+            {navButton('next', nextHref)}
+          </>
+        )}
+        {nextNew}
       </div>
     ) : null;
 
@@ -329,6 +376,11 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
           data-testid="crew-archive"
         >
           {task.archivedAt ? t('task.unarchive') : t('task.archive')}
+        </button>
+      )}
+      {canMarkUnread && (
+        <button type="button" className="btn" onClick={markUnread} title={`${t('task.markUnread')} (Shift+U)`} aria-keyshortcuts="Shift+U" data-testid="crew-mark-unread">
+          {t('task.markUnread')}
         </button>
       )}
       <button type="button" className="btn" onClick={() => setRenaming(true)} data-testid="crew-rename">

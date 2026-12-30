@@ -6,20 +6,42 @@
 /** Los links http(s) de un mensaje, como vinieron (antes de recortarlos). */
 const URL_RE = /\bhttps?:\/\/[^\s<>"']+/gi;
 
+const QUOTE_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  ['“', '”'],
+  ['‘', '’'],
+  ['«', '»'],
+  ['‹', '›'],
+  ['「', '」'],
+  ['『', '』'],
+];
+
+/** Una comilla del final que sobra: el link tiene más de esa que de su par (sirve para las que abren y las que cierran). */
+function strayQuote(u: string, ch: string): boolean {
+  const pair = QUOTE_PAIRS.find(([open, close]) => ch === open || ch === close);
+  if (!pair) return false;
+  const other = ch === pair[0] ? pair[1] : pair[0];
+  return u.split(ch).length > u.split(other).length;
+}
+
 /**
  * El final de un link sin lo que es de la oración de alrededor:
  * - el punto, la coma, el "?"... del final;
  * - un ")" o "]" que no cierra uno que abrió adentro del link ("(ver https://x.com/a)" lo deja afuera,
  *   "https://es.wikipedia.org/wiki/Mercurio_(planeta)" lo conserva);
  * - una marca de formato de WhatsApp (*, _, ~) que cierra una que abrió antes del link ("*https://x.com/promo*"
- *   o "_más en https://x.com/a_"). Un link que termina en "_" sin un "_" antes lo conserva.
+ *   o "_más en https://x.com/a_"). Un link que termina en "_" sin un "_" antes lo conserva;
+ * - los tres puntos "…" que pone el teléfono solo;
+ * - una comilla tipográfica (“ ” ‘ ’ « » ‹ › 「 」) que no tiene su par adentro del link: el iPhone cambia las comillas
+ *   rectas por estas, y "Mirá “https://x.com/promo”" abría "https://x.com/promo”", una página que no existe.
+ *
  * `before`: el texto del mensaje antes del link.
  */
 export function trimUrlEnd(url: string, before = ''): string {
   let u = url;
   for (;;) {
     const ch = u.slice(-1);
-    if (/[.,;:!?]/.test(ch)) u = u.slice(0, -1);
+    if (/[.,;:!?…]/.test(ch)) u = u.slice(0, -1);
+    else if (strayQuote(u, ch)) u = u.slice(0, -1);
     else if (ch === ')' && u.split(')').length > u.split('(').length) u = u.slice(0, -1);
     else if (ch === ']' && u.split(']').length > u.split('[').length) u = u.slice(0, -1);
     else if ((ch === '*' || ch === '_' || ch === '~') && before.includes(ch)) u = u.slice(0, -1);

@@ -343,9 +343,8 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
   // El lead no tiene firma de ficha: se firma como una lista de uno (lib/crm-live.ts).
   const [gone, setGone] = useState(false);
   useEffect(() => setGone(false), [type, id]);
-  // Los registros de objetos propios todavía no tienen firma en vivo (tampoco su ficha).
   useCrmLive(
-    type === 'object' ? null : type === 'lead' ? { list: 'leads', ids: [id] } : { record: { kind: type, id } },
+    type === 'lead' ? { list: 'leads', ids: [id] } : { record: { kind: type, id } },
     () => {
       void reload();
       if (showRecent) void loadRecent();
