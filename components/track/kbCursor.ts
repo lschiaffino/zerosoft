@@ -79,6 +79,21 @@ export function restoreCursorOnReturn(id: string): void {
 }
 
 /**
+ * El issue abierto a página completa. Al salir de su página hacia una que no es un issue (Atrás, Esc, un
+ * link), TrackShortcuts lo pasa a `restoreCursorOnReturn` desde el cambio de ruta: no depende del orden en
+ * que corren los listeners de popstate (el de Next pinta la lista y desmonta el issue en el mismo evento).
+ */
+let returnId: string | null = null;
+export function noteOpenIssue(id: string): void {
+  returnId = id;
+}
+export function takeReturnIssue(): string | null {
+  const id = returnId;
+  returnId = null;
+  return id;
+}
+
+/**
  * Al volver (Esc o Atrás), la lista puede moverse después de que el cursor ya bajó hasta la fila: el
  * navegador repone el scroll, o la lista se vuelve a pintar con los datos frescos y la página cambia de
  * alto. Mientras dura `settle`, cada render (y unos timers) vuelve a traer la fila si quedó fuera de la

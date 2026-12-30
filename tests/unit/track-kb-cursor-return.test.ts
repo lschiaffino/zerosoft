@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveIssueId, resetCursor, restoreCursorOnReturn, syncCursor } from '@/components/track/kbCursor';
+import { getActiveIssueId, noteOpenIssue, resetCursor, restoreCursorOnReturn, syncCursor, takeReturnIssue } from '@/components/track/kbCursor';
 
 /**
  * Al volver de un issue (Esc o Atrás) la fila queda marcada y a la vista. El efecto del cambio de ruta
@@ -124,5 +124,24 @@ describe('cursor al volver de un issue', () => {
     vi.advanceTimersByTime(3500);
     resetCursor();
     expect(getActiveIssueId()).toBeNull();
+  });
+
+  it('el issue abierto se entrega una sola vez al salir de su página', () => {
+    expect(takeReturnIssue()).toBeNull();
+    noteOpenIssue('a');
+    noteOpenIssue('b');
+    expect(takeReturnIssue()).toBe('b');
+    expect(takeReturnIssue()).toBeNull();
+  });
+
+  it('con la lista ya pintada antes del cambio de ruta, syncCursor la marca sin esperar otra mutación', () => {
+    list(['a', 'b', 'c']);
+    noteOpenIssue('c');
+    const back = takeReturnIssue();
+    resetCursor();
+    restoreCursorOnReturn(back!);
+    syncCursor();
+    expect(getActiveIssueId()).toBe('c');
+    expect(document.querySelector('[data-issue-key="c"]')?.classList.contains('is-kb-active')).toBe(true);
   });
 });
