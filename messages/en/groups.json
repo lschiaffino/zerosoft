@@ -1450,16 +1450,16 @@
     "exampleSuffix": "Support"
   },
   "cover": {
-    "label": "How {name} organizes it",
+    "label": "{name}'s setup",
+    "leadLabel": "Setup",
     "enter": "View as {name} organizes it",
     "exit": "Back to my own setup",
-    "banner": "You are viewing this line the way {name} organizes it today: their lists and folders, read-only. To filter, move or edit your own way, make your copy: {name}'s setup stays as it is.",
+    "back": "Back",
+    "leadOn": "Read-only. To change it, save it to your lists.",
+    "banner": "{name}'s setup, read-only.",
     "views": "{name}'s lists",
     "folders": "{name}'s folders",
-    "readOnly": "{name}'s list, read-only.",
-    "copy": "Copy to my lists",
-    "copied": "Copied {name} to your lists.",
-    "copyAll": "Make my own copy to change it",
+    "copyAll": "Save to my lists",
     "copiedAll": "Your copy of {name}'s setup is ready: {lists, plural, =0 {no new lists} one {# list} other {# lists}} and {folders, plural, =0 {no folders} one {# folder} other {# folders}}. They are yours: change anything, {name}'s setup stays as it is."
   },
   "lists": {

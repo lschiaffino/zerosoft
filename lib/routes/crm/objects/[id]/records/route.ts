@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { createRecord, getObject, listRecords, objectEntity } from '@/lib/crm-objects';
-import { parseFilterRules } from '@/lib/crm';
+import { objectListFilterFor } from '@/lib/crm-filter-http';
+import { getUserTimeZone } from '@/lib/user-tz';
 import { objectRecordCreateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, pageParams, unauthorized } from '@/lib/crm-http';
 import { fieldAccessFor, guardCustomWrite, hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
-import { filterTypeFor } from '@/lib/crm-custom-fields';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,15 +24,16 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   const viewer = sessionFieldViewer(user);
   const access = await fieldAccessFor(viewer, objectEntity(id));
   const sort = sp.get('sort');
+  const scope = await sessionScope(user);
+  // El mismo filtro que la página (grupos, asociados, "todos los asociados"), sin propiedades que la persona no ve.
+  const advanced = await objectListFilterFor(viewer, id, sp.get('filters'), { viewerId: realUserId(user), timeZone: await getUserTimeZone(), scope });
   const { rows, total } = await listRecords(user.id, id, {
-    ownerScope: await sessionScope(user),
+    ownerScope: scope,
     q: sp.get('q') ?? undefined,
     owner: sp.get('owner') ?? undefined,
-    // Sin filtrar por campos que la persona no ve.
-    filters: parseFilterRules(sp.get('filters') ?? undefined).filter(
-      (r) => !r.f.startsWith('custom:') || !access.hidden.has(r.f.slice(7)),
-    ),
-    customTypes: Object.fromEntries(access.visible.map((d) => [d.name, filterTypeFor(d.type)])),
+    filters: advanced.filters,
+    customTypes: advanced.customTypes,
+    filterEnv: advanced.filterEnv,
     sort: (SORTS as readonly string[]).includes(sort ?? '') ? (sort as (typeof SORTS)[number]) : undefined,
     page,
     pageSize,

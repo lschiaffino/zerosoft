@@ -119,15 +119,17 @@ for (const [name, viewport] of [
       );
       expect(api.rows.map((r) => r.id)).toEqual([s.beto.id]);
 
-      // Vehículos: desde el constructor, su contacto asociado lleva "Owner".
+      // Vehículos: desde el panel de filtros, su contacto asociado lleva "Owner".
       await page.goto(`/en/app/crm/objects/${s.vehicles.slug}`);
-      await page.getByTestId('filter-builder-toggle').click();
-      await page.getByTestId('filter-builder-add').click();
-      await page.getByTestId('filter-builder-prop').selectOption('assoc.contact.label');
-      await page.getByTestId('filter-builder-op').selectOption('is');
-      await page.getByRole('combobox', { name: 'Value', exact: true }).selectOption(s.owner);
+      await page.getByTestId('adv-filters-open').click();
+      const objPanel = page.getByTestId('adv-filters-panel');
+      await expect(objPanel).toBeVisible();
+      const objRule = objPanel.getByTestId('adv-filters-rule').nth(0);
+      await pickProperty(objRule, 'Associated contact', 'assoc.contact.label');
+      await objRule.getByTestId('adv-filters-options').getByRole('checkbox', { name: `Owner ${tag}` }).check();
       await noHorizontalScroll(page);
-      await page.getByTestId('filter-builder-apply').click();
+      await objPanel.getByTestId('adv-filters-apply').click();
+      await expect(objPanel).toBeHidden();
       await expect(page).toHaveURL(/filters=/, NAV);
       await expect.poll(() => rowNames(page), NAV).toEqual([`Van ${tag}`]);
 
@@ -158,7 +160,8 @@ test('el filtro por etiqueta se lee en los cinco aspectos, claro y oscuro, a 128
           await page.setViewportSize({ width: vw, height: vw === 390 ? 844 : 800 });
           await page.goto(objectUrl);
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
-          await expect(page.getByTestId('filter-builder-prop')).toHaveValue('assoc.contact.label', NAV);
+          // Con filtros aplicados se ven como chips arriba de la tabla.
+          await expect(page.getByTestId('adv-filters-chip')).toHaveCount(1, NAV);
           expect(await rowNames(page)).toEqual([`Truck ${tag}`]);
           await noHorizontalScroll(page);
           await page.screenshot({ path: test.info().outputPath(`object-label-filter-${look}-${theme}-${vw}.png`) });
