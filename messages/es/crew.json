@@ -132,7 +132,8 @@
       "label": "Tareas de la lista",
       "prev": "Tarea anterior",
       "next": "Tarea siguiente",
-      "position": "{n} de {total}"
+      "position": "{n} de {total}",
+      "nextNew": "Siguiente nueva ({n})"
     },
     "rename": "Renombrar",
     "delete": "Borrar",

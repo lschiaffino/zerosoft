@@ -19,8 +19,13 @@ import { INBOX_VIEWS, InboxError, LIMITS, isInboxView, type MessageDto, type Sch
  * La bandeja es de la persona que creó la key (auth.personId) y lo interno, del workspace (auth.user.id). Las rutas
  * llaman a requireApiUser (scripts/api-route-guards.mjs) y antes a esto: una conexión delegada no entra.
  */
-export function inboxDelegatedBlock(): NextResponse | null {
-  return delegatedIdentity() ? apiError(403, 'api_key_required', 'Inbox is personal: use an API key created by the inbox owner.') : null;
+export function inboxDelegatedBlock(opts: { personalKeyOk?: boolean } = {}): NextResponse | null {
+  const d = delegatedIdentity();
+  if (!d) return null;
+  // Los webhooks personales (lib/inbox/webhooks.ts) también por el MCP, pero solo con una API key de la persona con
+  // un scope del Inbox tildado a propósito: nunca una conexión OAuth (una app de terceros no se lleva tus mensajes).
+  if (opts.personalKeyOk && d.credentialIssuedAt === undefined && d.apiScopes?.some((s) => s.startsWith('inbox:'))) return null;
+  return apiError(403, 'api_key_required', 'Inbox is personal: use an API key created by the inbox owner, with an Inbox scope.');
 }
 
 export interface InboxApiOwner {

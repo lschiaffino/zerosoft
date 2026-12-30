@@ -3839,14 +3839,11 @@ export default function ChatThread(props: ThreadProps) {
           aiUnread={unreadMark?.n ?? 0}
           aiUnreadFrom={unreadMark?.id}
           onJumpToMessage={(id) => {
-            const m = messages.find((x) => x.id === id);
-            if (!m) {
-              showToast(t('thread.pinnedOld'));
-              return;
-            }
             // En el teléfono la info tapa el chat: se cierra para ver el mensaje.
             if (!side.wide) setDetailsOpen(false);
-            window.setTimeout(() => jumpTo(m), 0);
+            // Un destacado, una nota o un archivo más viejo que lo cargado: se cargan los anteriores hasta llegar, como
+            // con un resultado de la búsqueda (si no aparece, el aviso de siempre).
+            void jumpToHit({ id, sentAt: '', fromMe: false, senderName: '', snippet: '' }, false);
           }}
         />
       </aside>

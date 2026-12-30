@@ -562,6 +562,15 @@ function noteNewest(thread: ThreadRow, m: NewMessage, sentAt: string): void {
 }
 
 /**
+ * Webhooks personales de Inbox (lib/inbox/webhooks.ts): un mensaje de otro que entra en vivo avisa a los de la dueña.
+ * Después de responder; nunca frena ni rompe la ingesta.
+ */
+function notifyInboxWebhooks(thread: ThreadRow, id: string, m: NewMessage, sentAt: string): void {
+  if (m.fromMe || m.history) return;
+  void import('./webhooks').then((w) => w.emitInboxMessageLater(thread, id, m, sentAt)).catch(() => null);
+}
+
+/**
  * Guarda un mensaje y lo que le cambia a su chat en la lista, en una sola ida
  * a la base (todo o nada). false si ya estaba (mismo id del proveedor en el
  * chat): el chat no se toca.
@@ -582,6 +591,7 @@ export async function addMessage(thread: ThreadRow, m: NewMessage): Promise<bool
     threadTouch(m, sentAt, 'id = ? AND EXISTS (SELECT 1 FROM inbox_messages WHERE id = ?)', [thread.id, id], true),
   ]);
   if (res[0].changes === 0) return false;
+  notifyInboxWebhooks(thread, id, m, sentAt);
   // "Mantener archivado": WhatsApp lo saca de Archivados en el teléfono con este mensaje; se vuelve a archivar
   // (una vez por chat cada 20 s, después de responder; lib/wa-archive-sync.ts). Nunca falla.
   if (!m.history && thread.channel === 'whatsapp' && thread.keep_archived === 1) await reArchiveKept('inbox', thread.id);
@@ -631,6 +641,7 @@ export async function addMessageToChat(
   const added = res[2].changes > 0;
   if (added && !m.history && thread.channel === 'whatsapp' && thread.keep_archived === 1) await reArchiveKept('inbox', thread.id);
   if (added) noteNewest(thread, m, sentAt);
+  if (added) notifyInboxWebhooks(thread, id, m, sentAt);
   return { thread, added, id };
 }
 

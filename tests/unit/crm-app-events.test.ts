@@ -5,7 +5,10 @@ import { createCompany, createContact, createDeal, createPipeline, createStage }
 import { addMember, createTeam } from '@/lib/teams';
 import { setMemberVisibility } from '@/lib/crm-visibility';
 import { createApiKey } from '@/lib/api-auth';
-import { cleanEventUrl, listAppEventItems } from '@/lib/crm-app-events';
+import { cleanEventUrl, listAppEventItems, withRecordAppEvents } from '@/lib/crm-app-events';
+import { createLead } from '@/lib/crm-leads';
+import { createTicket } from '@/lib/crm-tickets';
+import { createObject, createRecord } from '@/lib/crm-objects';
 import { buildRecordTimeline } from '@/lib/crm-timeline';
 import { restoreTrash, trashRecords } from '@/lib/crm-trash';
 import { applyFilters } from '@/components/crm/timelineModel';
@@ -141,6 +144,65 @@ describe('eventos de apps en el timeline', () => {
     const entry = (await getDb().prepare('SELECT id FROM crm_trash WHERE user_id = ? ORDER BY rowid DESC LIMIT 1').get(ws)) as { id: string };
     expect((await restoreTrash(ws, entry.id)).ok).toBe(true);
     expect((await listAppEventItems(ws, 'contact', w.c1.id)).map((i) => i.subject)).toEqual(['kept']);
+  });
+
+  it('leads, tickets y registros de objetos propios: escribir, leer, ordenar en la ficha, visibilidad y papelera', async () => {
+    const w = await workspace();
+    const ws = w.owner.id;
+    const lead = await createLead(ws, { name: 'Inbound', ownerId: w.m2.id });
+    const ticket = await createTicket(ws, { name: 'Printer', ownerId: w.m2.id });
+    const made = await createObject(ws, { singular: 'Vehicle', plural: 'Vehicles' });
+    if (!made.ok) throw new Error('object');
+    const truck = await createRecord(ws, made.object.id, { name: 'Truck', ownerId: w.m2.id });
+    const targets = [
+      ['lead', lead.id],
+      ['ticket', ticket.id],
+      ['object_record', truck.id],
+    ] as const;
+    for (const [objectType, recordId] of targets) {
+      const r = await post({ objectType, recordId, app: 'Fleet', title: `On ${objectType}`, occurredAt: '2026-12-02T10:00:00Z' }, w.ownerKey);
+      expect(r.status).toBe(201);
+      expect(r.json).toMatchObject({ object_type: objectType, record_id: recordId });
+      const list = (await (await v1Events.GET(get(`http://x/api/v1/crm/timeline-events?objectType=${objectType}&recordId=${recordId}`, w.ownerKey))).json()) as {
+        events: Array<{ title: string }>;
+      };
+      expect(list.events.map((e) => e.title)).toEqual([`On ${objectType}`]);
+      expect((await v1Event.GET(get('http://x', w.ownerKey), ctx(r.json.id as string))).status).toBe(200);
+    }
+    // Un id de otro tipo no cuela: el lead no es un ticket.
+    expect((await post({ objectType: 'ticket', recordId: lead.id, app: 'X', title: 'y' }, w.ownerKey)).status).toBe(404);
+
+    // La ficha los mezcla con sus actividades: fijadas primero y después lo más nuevo.
+    const acts = [
+      { id: 'pin', pinned: 1 as const, due_at: null, created_at: '2026-11-01 09:00:00' },
+      { id: 'new', pinned: 0 as const, due_at: null, created_at: '2026-12-05 09:00:00' },
+      { id: 'old', pinned: 0 as const, due_at: null, created_at: '2026-11-20 09:00:00' },
+    ];
+    const merged = await withRecordAppEvents(ws, 'lead', lead.id, acts);
+    expect(merged.map((i) => ('type' in i && i.type === 'app' ? 'app' : i.id))).toEqual(['pin', 'new', 'app', 'old']);
+    expect(await withRecordAppEvents(ws, 'ticket', 'nope', acts)).toEqual(acts);
+
+    // Con visibilidad "lo mío", m1 no ve los registros de m2: ni escribe ni lee sus eventos.
+    await setMemberVisibility(ws, 'mine');
+    for (const [objectType, recordId] of targets) {
+      expect((await post({ objectType, recordId, app: 'X', title: 'y' }, w.m1Key)).status).toBe(404);
+      expect((await v1Events.GET(get(`http://x/api/v1/crm/timeline-events?objectType=${objectType}&recordId=${recordId}`, w.m1Key))).status).toBe(404);
+      expect((await post({ objectType, recordId, app: 'X', title: 'mine' }, w.m2Key)).status).toBe(201);
+    }
+    await setMemberVisibility(ws, 'all');
+
+    // La papelera se los lleva con el registro y los devuelve al restaurar.
+    for (const [entity, recordId, col] of [
+      ['lead', lead.id, 'lead_id'],
+      ['ticket', ticket.id, 'ticket_id'],
+      ['object_record', truck.id, 'object_record_id'],
+    ] as const) {
+      expect(await trashRecords(ws, entity, [recordId])).toBe(1);
+      expect(await getDb().prepare(`SELECT 1 FROM crm_app_events WHERE ${col} = ?`).get(recordId)).toBeUndefined();
+      const entry = (await getDb().prepare('SELECT id FROM crm_trash WHERE user_id = ? ORDER BY rowid DESC LIMIT 1').get(ws)) as { id: string };
+      expect((await restoreTrash(ws, entry.id)).ok).toBe(true);
+      expect((await listAppEventItems(ws, entity, recordId)).map((i) => i.subject).sort()).toEqual([`On ${entity}`, 'mine']);
+    }
   });
 
   it('filtro del timeline: casilla propia en Toda la actividad, fuera de las otras pestañas', () => {

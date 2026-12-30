@@ -72,9 +72,15 @@ describe('cobertura del catálogo', () => {
     for (const o of OPERATIONS) expect(excludeReason(o.path, o.method), o.path).toBeNull();
   });
 
-  it('todas las apps tienen operaciones (salvo Inbox, privada de la persona, y las nativas sin API, como el navegador)', () => {
+  it('todas las apps tienen operaciones (salvo las nativas sin API, como el navegador)', () => {
     const apps = new Set(OPERATIONS.map((o) => o.app));
-    for (const k of PRODUCT_KEYS) expect(apps.has(k), k).toBe(k !== 'inbox' && !isNativeApp(k));
+    for (const k of PRODUCT_KEYS) expect(apps.has(k), k).toBe(!isNativeApp(k));
+  });
+
+  it('de Inbox (privada de la persona) solo están sus webhooks personales, nunca los mensajes', () => {
+    const inbox = OPERATIONS.filter((o) => o.app === 'inbox').map((o) => o.path);
+    expect(inbox.length).toBeGreaterThan(0);
+    for (const p of inbox) expect(p, p).toMatch(/^\/api\/v1\/inbox\/webhooks(\/|$)/);
   });
 
   it('los ids son únicos y cada operación tiene su handler en la tabla', () => {

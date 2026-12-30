@@ -132,7 +132,8 @@
       "label": "Tarefas da lista",
       "prev": "Tarefa anterior",
       "next": "Próxima tarefa",
-      "position": "{n} de {total}"
+      "position": "{n} de {total}",
+      "nextNew": "Próxima nova ({n})"
     },
     "rename": "Renomear",
     "delete": "Excluir",

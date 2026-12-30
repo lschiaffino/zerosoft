@@ -8,6 +8,7 @@ import PreviewActions, { RecentActivity, type RecentItem } from './PreviewAction
 import PropertiesPanel from './PropertiesPanel';
 import { PreviewNav } from './RecordNav';
 import { opensPreview } from './LeadsPreview';
+import { useCrmLive } from './useCrmLive';
 import { customPropFields } from './customPropFields';
 import { ticketPropFields, type TicketForProps } from './ticketFields';
 import type { CrmCustomFieldRow } from '@/lib/schema/types';
@@ -168,6 +169,12 @@ function TicketPreview({
     setRecent(items.slice(0, 3));
     setRecentLoading(false);
   }, [id]);
+
+  // En vivo: si un compañero cambia este ticket (algo que esta persona ve), se vuelve a leer, con su actividad.
+  useCrmLive({ record: { kind: 'ticket', id } }, () => {
+    void reload();
+    if (recent !== null) void loadRecent();
+  });
 
   useEffect(() => {
     let cancelled = false;

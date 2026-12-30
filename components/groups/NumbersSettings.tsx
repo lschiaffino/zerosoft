@@ -10,7 +10,7 @@ import PersonPicker from './PersonPicker';
 import LineGroups from './LineGroups';
 import type { LineGroupDto } from '@/lib/groups-line-groups';
 import type { ConnectState, ProviderKind } from '@/lib/groups-provider';
-import type { LineElsewhere } from '@/lib/groups-line-twins';
+import type { LineElsewhere, OlderLine } from '@/lib/groups-line-twins';
 import { Modal, api, useErrorText, useToast } from './ui';
 import PairByPhone from './wa/PairByPhone';
 import WaProfileDialog from './wa/WaProfileDialog';
@@ -27,7 +27,7 @@ import { useMounted } from '@/components/ui/useMounted';
 import { lineWarmup } from '@/lib/groups-warmup';
 
 /** Estado de la conexión y, si el número está conectado en otra línea, dónde (lib/groups-line-twins.ts). */
-type ConnectView = ConnectState & { elsewhere?: LineElsewhere };
+type ConnectView = ConnectState & { elsewhere?: LineElsewhere; older?: OlderLine[] };
 
 const FIELDS: Record<ProviderKind, Array<{ key: string; secret?: boolean; placeholder?: string; optional?: boolean }>> = {
   cloud: [
@@ -1091,6 +1091,8 @@ function ConnectModal({
   const [twinBusy, setTwinBusy] = useState(false);
   // Mover acá y borrar esta copia borran una línea con sus chats: piden confirmación en el mismo diálogo.
   const [twinAsk, setTwinAsk] = useState<'move' | 'remove' | null>(null);
+  // Recién vinculada y el número ya tenía una línea caída en este workspace: unirla pide confirmación.
+  const [olderAsk, setOlderAsk] = useState(false);
   // Vincular igual aunque el número esté conectado en otra línea (la persona lo eligió).
   const [force, setForce] = useState(false);
   const [error, setError] = useState('');
@@ -1117,6 +1119,7 @@ function ConnectModal({
     setCopied(false);
     setForce(false);
     setTwinAsk(null);
+    setOlderAsk(false);
     syncStarted.current = false;
     setSynced({ busy: false, n: null, error: '' });
     // El webhook del servidor administrado lo registramos nosotros: no hace falta mostrarlo.
@@ -1155,6 +1158,17 @@ function ConnectModal({
     setTwinAsk(null);
     if (r.data) setState(r.data);
     else setError(errText(r.error));
+  }
+  // Unir con la línea anterior: la de antes (con su nombre, acceso y configuración) toma la conexión y los chats de
+  // esta pasan a ella; esta se borra. La lista se vuelve a pedir al cerrar.
+  async function mergeIntoOlder(older: OlderLine) {
+    if (!number) return;
+    setTwinBusy(true);
+    const r = await api<ConnectView>(`/api/groups/numbers/${older.id}/connect`, { body: { action: 'move_here', twin: number.id } });
+    setTwinBusy(false);
+    setOlderAsk(false);
+    if (!r.data) return setError(errText(r.error));
+    close(true);
   }
   async function removeHere() {
     if (!number) return;
@@ -1202,6 +1216,9 @@ function ConnectModal({
   const twin = state?.elsewhere;
   const twinWs = twin ? (twin.personal ? t('wa.personalWorkspace') : (twin.workspace ?? '')) : '';
   const twinNamed = !!twin && (twin.personal || twin.workspace !== null);
+  // La otra línea es de este workspace: se unen (sin "otro workspace" en el texto).
+  const twinSame = !!twin?.sameWorkspace && !!twin.line;
+  const older = state?.status === 'connected' && !twin ? state.older?.[0] : undefined;
 
   return (
     <Modal
@@ -1246,7 +1263,11 @@ function ConnectModal({
         ) : twin ? (
           <div className="ui-fields" data-testid="line-twin">
             <p className="gr-banner is-warn" role="status">
-              {state.status === 'connected'
+              {twinSame
+                ? state.status === 'connected'
+                  ? t('numbers.twinSameConnected', { line: twin.line ?? '' })
+                  : t('numbers.twinSameDropped', { line: twin.line ?? '' })
+                : state.status === 'connected'
                 ? twinNamed
                   ? t('numbers.twinConnected', { workspace: twinWs })
                   : t('numbers.twinConnectedHidden')
@@ -1259,11 +1280,17 @@ function ConnectModal({
             {twinAsk ? (
               <div className="ui-fields" data-testid="line-twin-confirm">
                 <p className="ui-help">
-                  {twinAsk === 'move' ? t('wa.moveBody', { workspace: twinWs }) : number?.provider === 'managed' ? t('numbers.deleteBodyManaged') : t('numbers.deleteBody')}
+                  {twinAsk === 'move'
+                    ? twinSame
+                      ? t('numbers.twinMergeBody', { line: twin.line ?? '', name: number?.name ?? '' })
+                      : t('wa.moveBody', { workspace: twinWs })
+                    : number?.provider === 'managed'
+                      ? t('numbers.deleteBodyManaged')
+                      : t('numbers.deleteBody')}
                 </p>
                 <div className="gr-twin-actions">
                   <button type="button" className="btn btn-primary btn-sm" disabled={twinBusy} onClick={() => void (twinAsk === 'move' ? moveHere() : removeHere())}>
-                    {twinAsk === 'move' ? t('numbers.twinMoveHere') : t('numbers.twinRemoveHere')}
+                    {twinAsk === 'move' ? (twinSame ? t('numbers.twinMerge') : t('numbers.twinMoveHere')) : t('numbers.twinRemoveHere')}
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" disabled={twinBusy} onClick={() => setTwinAsk(null)}>
                     {t('common.cancel')}
@@ -1273,13 +1300,13 @@ function ConnectModal({
             ) : (
             <div className="gr-twin-actions">
               {twin.canMove && (
-                <button type="button" className="btn btn-primary btn-sm" disabled={twinBusy} onClick={() => setTwinAsk('move')}>
-                  {t('numbers.twinMoveHere')}
+                <button type="button" className="btn btn-primary btn-sm" disabled={twinBusy} onClick={() => setTwinAsk('move')} data-testid="line-twin-move">
+                  {twinSame ? t('numbers.twinMerge') : t('numbers.twinMoveHere')}
                 </button>
               )}
               {twin.canMove && state.status === 'connected' ? (
                 <button type="button" className="btn btn-secondary btn-sm" disabled={twinBusy} onClick={() => setTwinAsk('remove')}>
-                  {t('numbers.twinKeepThere', { workspace: twinWs })}
+                  {twinSame ? t('numbers.twinRemoveHere') : t('numbers.twinKeepThere', { workspace: twinWs })}
                 </button>
               ) : (
                 <button type="button" className="btn btn-secondary btn-sm" disabled={twinBusy} onClick={() => setTwinAsk('remove')}>
@@ -1303,6 +1330,30 @@ function ConnectModal({
               <p className="ui-help" role="status">
                 {synced.busy ? t('numbers.syncing') : synced.error ? synced.error : synced.n !== null ? t('numbers.syncedAuto', { n: synced.n }) : ''}
               </p>
+            )}
+            {older && (
+              <div className="ui-fields" data-testid="line-older">
+                <p className="gr-banner is-warn" role="status">
+                  {t('numbers.olderFound', { line: older.name })}
+                </p>
+                {olderAsk && <p className="ui-help">{t('numbers.olderMergeBody', { line: older.name })}</p>}
+                <div className="gr-twin-actions">
+                  {olderAsk ? (
+                    <>
+                      <button type="button" className="btn btn-primary btn-sm" disabled={twinBusy} onClick={() => void mergeIntoOlder(older)} data-testid="line-older-confirm">
+                        {t('numbers.twinMerge')}
+                      </button>
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={twinBusy} onClick={() => setOlderAsk(false)}>
+                        {t('common.cancel')}
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-primary btn-sm" disabled={twinBusy} onClick={() => setOlderAsk(true)} data-testid="line-older-merge">
+                      {t('numbers.olderMerge', { line: older.name })}
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         ) : state.qr ? (
