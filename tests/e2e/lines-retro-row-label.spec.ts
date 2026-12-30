@@ -88,7 +88,8 @@ test('Retro: la etiqueta de la fila abierta se lee en Lines e Inbox, en claro y 
   const label = (await (await request.post('/api/groups/labels', { data: { name: `Lbl ${uid()}`, color: 'purple' } })).json()) as { id: string };
   expect((await request.patch(`/api/groups/chats/${chatId}`, { data: { labelIds: [label.id] } })).ok()).toBe(true);
 
-  // Inbox: el WhatsApp vinculado con un chat en una carpeta.
+  // Inbox: el WhatsApp vinculado con un chat en una carpeta. La fila de un chat de WhatsApp solo muestra las carpetas
+  // con IA (RowLabels, onlyAi): la carpeta lleva una regla de IA para que su etiqueta salga en la fila.
   const linked = await request.post('/api/inbox/whatsapp', waLinkIp());
   expect(linked.ok(), await linked.text()).toBe(true);
   const [acc] = await sql("SELECT a.id, a.webhook_secret FROM inbox_accounts a JOIN users u ON u.id = a.owner_id WHERE a.kind = 'whatsapp' AND u.email = ?", [email]);
@@ -100,7 +101,9 @@ test('Retro: la etiqueta de la fila abierta se lee en Lines e Inbox, en claro y 
       return threadId;
     })
     .not.toBe('');
-  const folder = ((await (await request.post('/api/inbox/folders', { data: { name: `Fld ${uid()}` } })).json()) as { folder: { id: string } }).folder;
+  const made = await request.post('/api/inbox/folders', { data: { name: `Fld ${uid()}`, ai: { prompt: 'presupuestos de prueba', skipInbox: false, markRead: false } } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const { folder } = (await made.json()) as { folder: { id: string } };
   const added = await request.post('/api/inbox/threads', { data: { ids: [threadId], action: 'addFolder', folderId: folder.id } });
   expect(added.ok(), await added.text()).toBe(true);
 
