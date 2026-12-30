@@ -16,6 +16,7 @@ import PrFeedback from './PrFeedback';
 import PrDialog, { type PrSubmit } from './PrDialog';
 import TaskGroup from './TaskGroup';
 import { readTaskNav, taskNavKey, taskNeighbors } from '@/lib/crew/task-nav';
+import { markTaskSeen } from '@/lib/crew/task-seen';
 
 type Tab = 'terminal' | 'changes';
 type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };
@@ -227,6 +228,11 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
     if (r.data.task) setTask((cur) => ({ ...cur, ...r.data.task }));
     setPrOpen(false);
   };
+
+  // Abrirla (o verla terminar acá) la deja vista: en la lista ya no sale como nueva (lib/crew/task-seen).
+  useEffect(() => {
+    if (task.mine && task.finishedAt && !isActive(task.status)) markTaskSeen(task);
+  }, [task]);
 
   // Anterior / siguiente: la lista de tareas guarda lo que mostraba (lib/crew/task-nav). Sin lista (link directo, ⌘K a
   // una tarea que no estaba en ella) no aparece nada. La página va con key={task.id}: al pasar de tarea arranca de cero.
