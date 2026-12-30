@@ -87,6 +87,12 @@ async function openPrivacy(page: Page, s: Setup): Promise<Locator> {
 
 const server = async (request: APIRequestContext, s: Setup) => (await (await request.get(s.api)).json()) as Record<string, string>;
 
+/**
+ * Mientras guarda, el diálogo ignora Esc y otro cambio (aria-busy). El servidor ya puede tener el valor nuevo antes de
+ * que la respuesta llegue al diálogo: se espera a que termine, como espera la persona.
+ */
+const idle = (dialog: Locator) => expect(dialog.getByTestId('wa-privacy')).not.toHaveAttribute('aria-busy', 'true');
+
 async function walk(page: Page, request: APIRequestContext, s: Setup) {
   // Arranca con lo de fábrica de WhatsApp: todos ven todo y las confirmaciones prendidas.
   expect(await server(request, s)).toMatchObject({ last: 'all', online: 'all', profile: 'all', status: 'all', groupadd: 'all', readreceipts: 'all' });
@@ -103,9 +109,11 @@ async function walk(page: Page, request: APIRequestContext, s: Setup) {
   expect((await saved).ok()).toBe(true);
   await expect(dialog.getByTestId('wa-privacy-last-none')).toBeChecked();
   await expect.poll(async () => (await server(request, s)).last).toBe('none');
+  await idle(dialog);
   // "En línea" igual que la última vez.
   await dialog.getByTestId('wa-privacy-online-match_last_seen').check();
   await expect.poll(async () => (await server(request, s)).online).toBe('match_last_seen');
+  await idle(dialog);
 
   // Esc vuelve a la lista con el diálogo abierto y el foco en la fila; el resumen cambió.
   await page.keyboard.press('Escape');
@@ -118,6 +126,7 @@ async function walk(page: Page, request: APIRequestContext, s: Setup) {
   await dialog.getByTestId('wa-privacy-row-profile').click();
   await dialog.getByTestId('wa-privacy-profile-contacts').check();
   await expect.poll(async () => (await server(request, s)).profile).toBe('contacts');
+  await idle(dialog);
   await dialog.getByTestId('wa-privacy-back').click();
   await expect(dialog.getByTestId('wa-privacy-row-profile')).toBeFocused();
 
@@ -131,6 +140,7 @@ async function walk(page: Page, request: APIRequestContext, s: Setup) {
   await expect(receipts).toBeChecked();
   await receipts.uncheck();
   await expect.poll(async () => (await server(request, s)).readreceipts).toBe('none');
+  await idle(dialog);
 
   // Esc cierra; al abrir de nuevo, todo viene del servidor.
   await page.keyboard.press('Escape');
