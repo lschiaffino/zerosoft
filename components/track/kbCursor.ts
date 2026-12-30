@@ -127,6 +127,12 @@ export function syncCursor(): void {
   keepInView();
   if (!activeId) return;
   const rows = visibleRows();
+  // Sin ninguna fila la lista se está volviendo a montar (esqueleto de carga, al volver con Atrás): no es
+  // un borrado. El cursor se queda, y el reacomodo espera a que vuelvan las filas para traer la suya.
+  if (rows.length === 0) {
+    if (settle && settle.id === activeId) settle.until = Math.max(settle.until, Date.now() + 1000);
+    return;
+  }
   const ids = rows.map((r) => r.dataset.issueKey ?? '');
   if (ids.includes(activeId)) {
     missingSince = 0;

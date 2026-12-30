@@ -87,6 +87,36 @@ describe('cursor al volver de un issue', () => {
     expect(scrolled).toEqual([]);
   });
 
+  it('si la lista se queda un momento sin filas (cargando) y vuelven, la fila sigue marcada y a la vista', () => {
+    restoreCursorOnReturn('b');
+    tops = { b: 2000 };
+    list(['a', 'b']);
+    syncCursor();
+    // La lista se vuelve a montar: primero el esqueleto (ninguna fila), después los datos.
+    document.body.innerHTML = '<div aria-busy="true"></div>';
+    syncCursor();
+    vi.advanceTimersByTime(1200);
+    syncCursor();
+    scrolled = [];
+    tops = { b: 1520 };
+    list(['a', 'b']);
+    syncCursor();
+    expect(getActiveIssueId()).toBe('b');
+    expect(document.querySelector('[data-issue-key="b"]')!.classList.contains('is-kb-active')).toBe(true);
+    expect(scrolled).toEqual(['b']);
+  });
+
+  it('borrar un issue con otros en pantalla sigue pasando al vecino', () => {
+    list(['a', 'b', 'c']);
+    restoreCursorOnReturn('b');
+    syncCursor();
+    list(['a', 'c']);
+    syncCursor();
+    vi.advanceTimersByTime(400);
+    syncCursor();
+    expect(getActiveIssueId()).toBe('c');
+  });
+
   it('pasado el margen, cambiar de página suelta el cursor como siempre', () => {
     restoreCursorOnReturn('b');
     list(['a', 'b']);

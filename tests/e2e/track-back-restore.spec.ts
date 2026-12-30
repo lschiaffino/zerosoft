@@ -27,6 +27,27 @@ async function teamWithIssues(request: APIRequestContext, n: number) {
   return p.id;
 }
 
+/**
+ * Registro de lo que pasa al volver (solo para el mensaje si falla): cuántos popstate hubo, si alguna fila
+ * llegó a marcarse, y si la lista volvió a mostrar el esqueleto de carga después de tener filas.
+ */
+const RECORD = `(() => {
+  const log = (window.__backLog = { pops: 0, marked: 0, unmarked: 0, skeletonAfterRows: 0 });
+  window.addEventListener('popstate', () => { log.pops++; }, true);
+  let hadRows = false;
+  new MutationObserver((muts) => {
+    if (document.querySelector('[data-issue-row]')) hadRows = true;
+    else if (hadRows && document.querySelector('.track-list-loading')) { log.skeletonAfterRows++; hadRows = false; }
+    for (const m of muts) {
+      if (m.type !== 'attributes' || !(m.target instanceof HTMLElement) || !m.target.hasAttribute('data-issue-row')) continue;
+      const was = (m.oldValue || '').split(' ').includes('is-kb-active');
+      const is = m.target.classList.contains('is-kb-active');
+      if (is && !was) log.marked++;
+      if (was && !is) log.unmarked++;
+    }
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+})()`;
+
 /** Dónde quedó la fila: si falla, el mensaje dice si estaba marcada, dónde y cuánto se había bajado. */
 async function rowState(page: Page, title: string) {
   return page.evaluate((t) => {
@@ -38,6 +59,7 @@ async function rowState(page: Page, title: string) {
       top: r ? Math.round(r.top) : null,
       scrollY: Math.round(window.scrollY),
       innerHeight: window.innerHeight,
+      log: (window as unknown as { __backLog?: unknown }).__backLog ?? null,
     };
   }, title);
 }
@@ -65,6 +87,7 @@ for (const vp of [
 ]) {
   test(`Atrás desde un issue vuelve a la fila que se abrió (${vp.name})`, async ({ page, request }) => {
     const teamId = await teamWithIssues(request, 36);
+    await page.addInitScript(RECORD);
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.emulateMedia({ colorScheme: vp.scheme });
     await page.goto(`/en/app/track/team/${teamId}`);
