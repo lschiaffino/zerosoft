@@ -9,7 +9,9 @@
     "desc": "Agentes de código trabajando en paralelo, cada uno en su propia VM y su propia rama.",
     "emptyTitle": "Todavía no hay tareas",
     "emptyBody": "Escribí qué tiene que hacer el agente, elegí un repositorio y empieza a trabajar en su propia rama. Podés correr varias a la vez.",
-    "search": "Buscar por título, repositorio o rama",
+    "search": "Buscá por título, pedido o #PR",
+    "repoFilter": "Filtrar por repositorio",
+    "allRepos": "Todos los repositorios",
     "noMatch": "Ninguna tarea coincide.",
     "loadError": "No pudimos actualizar la lista. Lo intenta de nuevo en unos segundos.",
     "view": {

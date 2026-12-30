@@ -9,7 +9,9 @@
     "desc": "Coding agents working in parallel, each in its own VM and its own branch.",
     "emptyTitle": "No tasks yet",
     "emptyBody": "Write what the agent should do, pick a repository and it starts working in its own branch. You can run several at once.",
-    "search": "Search by title, repository or branch",
+    "search": "Search title, request or #PR",
+    "repoFilter": "Filter by repository",
+    "allRepos": "All repositories",
     "noMatch": "No task matches.",
     "loadError": "We couldn't refresh the list. It will try again in a few seconds.",
     "view": {
