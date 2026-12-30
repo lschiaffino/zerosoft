@@ -240,7 +240,7 @@ export async function searchRelay(actor: RelayActor, q: string): Promise<RelaySe
       .prepare(`SELECT id, name, prefix FROM api_keys WHERE user_id = ? AND revoked = 0 AND name LIKE ? ESCAPE '\\' ORDER BY created_at DESC LIMIT 5`)
       .all(actor.ws, like(term)) as Promise<Array<{ id: string; name: string; prefix: string }>>,
     db
-      .prepare(`SELECT id, url FROM webhooks WHERE user_id = ? AND events LIKE '%"groups.%' AND url LIKE ? ESCAPE '\\' ORDER BY created_at DESC LIMIT 5`)
+      .prepare(`SELECT id, url FROM webhooks WHERE user_id = ? AND scope = '' AND events LIKE '%"groups.%' AND url LIKE ? ESCAPE '\\' ORDER BY created_at DESC LIMIT 5`)
       .all(actor.ws, like(term)) as Promise<Array<{ id: string; url: string }>>,
   ]);
   return [

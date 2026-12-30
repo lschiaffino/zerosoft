@@ -3,14 +3,31 @@
 import { Fragment, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import type { DocsBlock } from '@/lib/docs-types';
-import { diffBlocks, diffStats, type BlockDiff } from '@/lib/docs-diff';
+import { blockDiffText, diffBlocks, diffStats, type BlockDiff } from '@/lib/docs-diff';
+
+/** Inicio del texto del bloque para el nombre accesible del botón Restaurar. */
+function blockLabel(b: DocsBlock): string {
+  const text = blockDiffText(b).replace(/\s+/g, ' ').trim();
+  return text.length > 40 ? `${text.slice(0, 40)}…` : text || b.type;
+}
 
 /**
  * Qué cambió entre dos versiones, bloque por bloque: agregado (verde),
  * quitado (tachado) y cambiado (palabras agregadas y quitadas marcadas).
  * Los tramos sin cambios se pliegan en una línea.
  */
-export default function DocsDiffView({ before, after }: { before: DocsBlock[]; after: DocsBlock[] }) {
+export default function DocsDiffView({
+  before,
+  after,
+  canRestore,
+  onRestore,
+}: {
+  before: DocsBlock[];
+  after: DocsBlock[];
+  /** Bloques quitados o cambiados que se pueden traer de `before` (vista "Comparar con la actual"). */
+  canRestore?: (blockId: string) => boolean;
+  onRestore?: (blockId: string) => void;
+}) {
   const t = useTranslations('docs.versions');
   const diff = useMemo(() => diffBlocks(before, after), [before, after]);
   const stats = diffStats(diff);
@@ -53,7 +70,20 @@ export default function DocsDiffView({ before, after }: { before: DocsBlock[]; a
             </li>
           ) : (
             <li key={g.key} className={`docs-diff-block is-${g.d.kind}`} data-kind={g.d.kind}>
-              <span className="docs-diff-tag">{t(`kind.${g.d.kind}`)}</span>
+              <div className="docs-diff-head">
+                <span className="docs-diff-tag">{t(`kind.${g.d.kind}`)}</span>
+                {onRestore && g.d.kind !== 'added' && canRestore?.(g.d.block.id) && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm docs-diff-restore"
+                    data-testid="docs-diff-restore"
+                    onClick={() => onRestore(g.d.block.id)}
+                    aria-label={t('restoreBlockLabel', { text: blockLabel(g.d.block) })}
+                  >
+                    {t('restoreBlock')}
+                  </button>
+                )}
+              </div>
               <p className="docs-diff-text">
                 {g.d.segments.map((s, i) => (
                   <Fragment key={i}>

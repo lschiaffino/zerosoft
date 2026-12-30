@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireApiUser, apiError } from '@/lib/api-auth';
 import { zodErrorCode } from '@/lib/crm-http';
-import { apiScope, canSeeRecord } from '@/lib/crm-visibility';
-import { APP_EVENT_OBJECTS, AppEventError, listAppEvents, upsertAppEvent } from '@/lib/crm-app-events';
+import { apiScope } from '@/lib/crm-visibility';
+import { APP_EVENT_OBJECTS, AppEventError, canSeeEventRecord, listAppEvents, upsertAppEvent } from '@/lib/crm-app-events';
 import { timelineEventSchema } from '@/lib/crm-app-events-schema';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const TABLE = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' } as const;
 
 /** Eventos de apps de un registro: ?objectType=contact&recordId=…, opcional &app=… y &limit= (1-200). */
 export async function GET(req: NextRequest) {
@@ -18,10 +16,10 @@ export async function GET(req: NextRequest) {
   const objectType = sp.get('objectType') ?? '';
   const recordId = sp.get('recordId') ?? '';
   if (!(APP_EVENT_OBJECTS as readonly string[]).includes(objectType) || !recordId) {
-    return apiError(400, 'missing_record', 'Pass objectType (contact, company or deal) and recordId.');
+    return apiError(400, 'missing_record', 'Pass objectType (contact, company, deal, lead, ticket or object_record) and recordId.');
   }
   const type = objectType as (typeof APP_EVENT_OBJECTS)[number];
-  if (!(await canSeeRecord(auth.user.id, TABLE[type], recordId, await apiScope(auth)))) {
+  if (!(await canSeeEventRecord(auth.user.id, type, recordId, await apiScope(auth)))) {
     return apiError(404, 'record_not_found', 'The record does not exist.');
   }
   const limit = Math.min(Math.max(Number(sp.get('limit') ?? '50') || 50, 1), 200);
