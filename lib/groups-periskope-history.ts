@@ -544,7 +544,7 @@ export async function runHistoryChunk(ws: string, opts: { budgetMs?: number; now
   }
   try {
     const clients = opts.clients ?? (await historyClients(ws, key));
-    const lines = (await db.prepare('SELECT id, phone FROM groups_numbers WHERE user_id = ?').all(ws)) as LineRow[];
+    const lines = (await db.prepare("SELECT id, phone FROM groups_numbers WHERE user_id = ? ORDER BY (status = 'connected') DESC, updated_at DESC").all(ws)) as LineRow[];
     const people = await listPeople(ws);
     const byEmail = new Map(people.filter((p) => p.email).map((p) => [p.email.toLowerCase(), p.id]));
     const alive = async () => ((await db.prepare('SELECT started_at, status FROM groups_periskope_history WHERE ws = ?').get(ws)) as { started_at: string; status: string } | undefined);

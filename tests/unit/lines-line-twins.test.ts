@@ -10,9 +10,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
-import { createNumber, getNumberRowById, ingestEvents, listChats, providerFor, type NumberRow } from '@/lib/groups';
+import { createLabel, createNumber, getNumberRowById, ingestEvents, listChats, providerFor, setChatLabels, type NumberRow } from '@/lib/groups';
 import { FAKE_SELF_PHONE, fakeProvider, resetFakeProvider } from '@/lib/groups-provider-fake';
-import { lineElsewhere, liveTwin, moveLineHere, twinPhone } from '@/lib/groups-line-twins';
+import { lineElsewhere, liveTwin, mergeLineInto, moveLineHere, olderTwins, twinPhone } from '@/lib/groups-line-twins';
 import { seedChatPreview } from '@/lib/groups-import';
 import type { SessionUser } from '@/lib/session';
 import { addMember, createTeam } from '@/lib/teams';
@@ -276,5 +276,116 @@ describe('vista previa de chats importados sin mensajes', () => {
       .prepare("INSERT INTO groups_chats (id, user_id, number_id, provider_chat_id, kind, name, phone, created_at, updated_at) VALUES (?, ?, ?, '5491100003333@s.whatsapp.net', 'dm', 'Beto', '5491100003333', datetime('now'), datetime('now'))")
       .run(other, boss.id, n.id);
     expect(await seedChatPreview(other, { lastAt: 0 })).toBe(false);
+  });
+});
+
+describe('el mismo número en dos líneas del mismo workspace', () => {
+  /** La línea de antes (caída, con el historial) y la nueva (recién vinculada con el QR), con un chat en común. */
+  async function sameWorkspace() {
+    const { manu, boss, colleague } = await world();
+    const phone = newPhone();
+    const old = await line(boss.id, phone, 'disconnected', 'antes');
+    const fresh = await line(boss.id, phone, 'connected', 'nueva');
+    const shared = `5491100${seq}777@s.whatsapp.net`;
+    const msg = (id: string, body: string, at: string) => ({ type: 'message' as const, chatId: shared, isGroup: false, fromMe: false, senderPhone: '549110007777', senderName: 'Cliente común', providerMessageId: id, body, timestamp: at });
+    // El chat en común: noviembre en la de antes; diciembre (y un mensaje que llegó a las dos) en la nueva.
+    await ingestEvents(old, [msg(`c1-${phone}`, 'en noviembre', '2026-11-20T10:00:00.000Z'), msg(`c2-${phone}`, 'a las dos', '2026-11-28T10:00:00.000Z')]);
+    await ingestEvents(fresh, [msg(`c2-${phone}`, 'a las dos', '2026-11-28T10:00:00.000Z'), msg(`c3-${phone}`, 'en diciembre', '2026-12-30T10:00:00.000Z')]);
+    // Un chat que solo tiene la nueva (alguien escribió por primera vez en diciembre).
+    await ingestEvents(fresh, [{ ...msg(`c4-${phone}`, 'primera vez', '2026-12-30T11:00:00.000Z'), chatId: `5491100${seq}888@s.whatsapp.net`, senderPhone: '549110008888', senderName: 'Cliente nuevo' }]);
+    const chatOf = async (numberId: string) =>
+      ((await getDb().prepare('SELECT id FROM groups_chats WHERE number_id = ? AND provider_chat_id = ?').get(numberId, shared)) as { id: string }).id;
+    return { manu, boss, colleague, phone, old, fresh, shared, oldChat: await chatOf(old.id), freshChat: await chatOf(fresh.id) };
+  }
+  const count = async (sql: string, ...args: string[]) => Number(((await getDb().prepare(sql).get(...args)) as { n: number }).n);
+
+  it('la de antes sabe que el número está conectado en la nueva de este workspace, con su nombre', async () => {
+    const { boss, old, fresh } = await sameWorkspace();
+    await getDb().prepare("UPDATE groups_numbers SET name = 'Ventas nueva' WHERE id = ?").run(fresh.id);
+    expect(await lineElsewhere(old, boss, true)).toMatchObject({ canMove: true, sameWorkspace: true, line: 'Ventas nueva' });
+    // Sin control para unirlas, ni el nombre.
+    const seen = await lineElsewhere(old, boss, false);
+    expect(seen?.sameWorkspace).toBe(true);
+    expect(seen).not.toHaveProperty('line');
+    // Desde la nueva, ya conectada: la de antes.
+    expect(await olderTwins(fresh, () => true)).toEqual([{ id: old.id, name: old.name }]);
+    expect(await olderTwins(fresh, () => false)).toEqual([]);
+    expect(await olderTwins(old, () => true)).toEqual([]);
+  });
+
+  it('"Unir" en la de antes: toma la conexión y los chats de la nueva pasan a ella, sin repetidos y con lo suyo', async () => {
+    const { boss, phone, old, fresh, oldChat, freshChat } = await sameWorkspace();
+    const db = getDb();
+    // Lo interno de la nueva: una etiqueta y un ticket en el chat en común, y su libreta.
+    const label = await createLabel(boss.id, { name: `Cliente ${phone.slice(-4)}` });
+    await setChatLabels(boss.id, freshChat, [label.id]);
+    await db.prepare("UPDATE groups_chats SET assigned_to = ? WHERE id = ?").run(boss.id, freshChat);
+    // La de antes era restringida: sigue siéndolo.
+    await db.prepare("UPDATE groups_numbers SET visibility = 'restricted', name = 'Ops antes' WHERE id = ?").run(old.id);
+    // Cada chat distinto de las dos (por id de WhatsApp) queda una vez.
+    const distinct = await count('SELECT COUNT(DISTINCT provider_chat_id) AS n FROM groups_chats WHERE number_id IN (?, ?)', old.id, fresh.id);
+
+    expect(await moveLineHere(boss.id, old.id, boss, { hereControl: true })).toEqual({ status: 'connected', phone });
+
+    const after = (await getNumberRowById(old.id))!;
+    expect(after).toMatchObject({ status: 'connected', phone, name: 'Ops antes', visibility: 'restricted' });
+    expect(await getNumberRowById(fresh.id)).toBeNull();
+    // La sesión viva es la que tenía la nueva: no se cerró.
+    expect(await providerFor(after).state()).toEqual({ status: 'connected', phone });
+    // El chat en común es uno, con los tres mensajes (el que llegó a las dos, una vez).
+    expect(await count('SELECT COUNT(*) AS n FROM groups_chats WHERE id = ?', freshChat)).toBe(0);
+    const bodies = ((await db.prepare('SELECT body FROM groups_messages WHERE chat_id = ? ORDER BY created_at').all(oldChat)) as Array<{ body: string }>).map((r) => r.body);
+    expect(bodies).toEqual(['en noviembre', 'a las dos', 'en diciembre']);
+    expect(await count('SELECT COUNT(*) AS n FROM groups_messages WHERE number_id = ?', fresh.id)).toBe(0);
+    // Lo interno de la nueva quedó en el chat que queda.
+    expect(await count('SELECT COUNT(*) AS n FROM groups_chat_labels WHERE chat_id = ? AND label_id = ?', oldChat, label.id)).toBe(1);
+    expect(((await db.prepare('SELECT assigned_to FROM groups_chats WHERE id = ?').get(oldChat)) as { assigned_to: string }).assigned_to).toBe(boss.id);
+    expect(((await db.prepare('SELECT last_message_preview FROM groups_chats WHERE id = ?').get(oldChat)) as { last_message_preview: string }).last_message_preview).toBe('en diciembre');
+    // Los chats que tenía una sola de las dos están todos en la que queda.
+    expect(await count('SELECT COUNT(*) AS n FROM groups_chats WHERE number_id = ?', old.id)).toBe(distinct);
+    const solo = (await db.prepare("SELECT c.id, m.number_id FROM groups_chats c JOIN groups_messages m ON m.chat_id = c.id WHERE m.body = 'primera vez' AND m.provider_message_id = ?").get(`c4-${phone}`)) as { id: string; number_id: string };
+    expect(solo.number_id).toBe(old.id);
+    // Y no queda nada de la otra.
+    expect(await lineElsewhere(after, boss, true)).toBeNull();
+  });
+
+  it('desde la nueva, ya conectada: el diálogo ofrece unirla a la de antes, y la ruta lo hace', async () => {
+    const { boss, colleague, phone, old, fresh } = await sameWorkspace();
+    session.user = asOwner(boss);
+    const got = (await (await connectRoute.GET(new Request('http://localhost/api/x'), ctx(fresh.id))).json()) as { status: string; older?: Array<{ id: string; name: string }> };
+    expect(got.status).toBe('connected');
+    expect(got.older).toEqual([{ id: old.id, name: old.name }]);
+
+    // Un member sin control de las líneas no ve la oferta ni puede unirlas.
+    session.user = asMember(boss, colleague, 'member');
+    const theirs = (await (await connectRoute.GET(new Request('http://localhost/api/x'), ctx(fresh.id))).json()) as Record<string, unknown>;
+    expect(theirs).not.toHaveProperty('older');
+    expect((await connectRoute.POST(post({ action: 'move_here', twin: fresh.id }), ctx(old.id))).status).toBeGreaterThanOrEqual(403);
+    expect((await getNumberRowById(fresh.id))?.status).toBe('connected');
+
+    session.user = asOwner(boss);
+    const res = await connectRoute.POST(post({ action: 'move_here', twin: fresh.id }), ctx(old.id));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: 'connected', phone });
+    expect(await getNumberRowById(fresh.id)).toBeNull();
+    expect((await getNumberRowById(old.id))?.status).toBe('connected');
+  });
+
+  it('con `twin` de una línea que no tiene ese número, no une nada', async () => {
+    const { boss, old, fresh } = await sameWorkspace();
+    const other = await line(boss.id, newPhone(), 'connected', 'otra');
+    session.user = asOwner(boss);
+    expect((await connectRoute.POST(post({ action: 'move_here', twin: other.id }), ctx(old.id))).status).toBe(409);
+    expect((await getNumberRowById(other.id))?.status).toBe('connected');
+    expect((await getNumberRowById(fresh.id))?.status).toBe('connected');
+  });
+
+  it('mergeLineInto no cruza workspaces', async () => {
+    const { manu, boss } = await world();
+    const phone = newPhone();
+    const a = await line(manu.id, phone, 'connected', 'a');
+    const b = await line(boss.id, phone, 'disconnected', 'b');
+    await expect(mergeLineInto(a, b)).rejects.toMatchObject({ code: 'forbidden' });
+    expect(await count('SELECT COUNT(*) AS n FROM groups_chats WHERE number_id = ?', a.id)).toBeGreaterThan(0);
   });
 });

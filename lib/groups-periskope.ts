@@ -269,7 +269,7 @@ export async function importPeriskopeRows(
 
   // ---------- Chats y contactos: sobre los chats que ya están en Lines ----------
   const db = getDb();
-  const numbers = (await db.prepare('SELECT id, phone FROM groups_numbers WHERE user_id = ?').all(ws)) as Array<{ id: string; phone: string }>;
+  const numbers = (await db.prepare("SELECT id, phone FROM groups_numbers WHERE user_id = ? ORDER BY (status = 'connected') DESC, updated_at DESC").all(ws)) as Array<{ id: string; phone: string }>;
   const people = await listPeople(ws);
   const byEmail = new Map(people.map((p) => [p.email.toLowerCase(), p.id]));
   const byName = new Map(people.filter((p) => p.name).map((p) => [p.name.toLowerCase(), p.id]));
