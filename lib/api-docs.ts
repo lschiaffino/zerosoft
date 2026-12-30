@@ -941,7 +941,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     titleKey: 'timelineEventsListTitle',
     descKey: 'timelineEventsListDesc',
     params: [
-      { name: 'objectType', type: 'contact | company | deal', required: true, descriptionKey: 'paramEventObjectType' },
+      { name: 'objectType', type: 'contact | company | deal | lead | ticket | object_record', required: true, descriptionKey: 'paramEventObjectType' },
       { name: 'recordId', type: 'string', required: true, descriptionKey: 'paramId' },
       { name: 'app', type: 'string', descriptionKey: 'paramEventApp' },
       { name: 'limit', type: 'integer', descriptionKey: 'paramPageSize' },
@@ -957,7 +957,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     titleKey: 'timelineEventsCreateTitle',
     descKey: 'timelineEventsCreateDesc',
     params: [
-      { name: 'objectType', type: 'contact | company | deal', required: true, descriptionKey: 'paramEventObjectType' },
+      { name: 'objectType', type: 'contact | company | deal | lead | ticket | object_record', required: true, descriptionKey: 'paramEventObjectType' },
       { name: 'recordId', type: 'string', descriptionKey: 'paramEventRecordId' },
       { name: 'email', type: 'string', descriptionKey: 'paramEventEmail' },
       { name: 'app', type: 'string', required: true, descriptionKey: 'paramEventApp' },
