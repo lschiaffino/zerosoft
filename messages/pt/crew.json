@@ -9,7 +9,9 @@
     "desc": "Agentes de código trabalhando em paralelo, cada um na sua própria VM e no seu próprio branch.",
     "emptyTitle": "Ainda não há tarefas",
     "emptyBody": "Escreva o que o agente deve fazer, escolha um repositório e ele começa a trabalhar no seu próprio branch. Dá para rodar várias ao mesmo tempo.",
-    "search": "Buscar por título, repositório ou branch",
+    "search": "Buscar por título, pedido ou #PR",
+    "repoFilter": "Filtrar por repositório",
+    "allRepos": "Todos os repositórios",
     "noMatch": "Nenhuma tarefa corresponde.",
     "loadError": "Não conseguimos atualizar a lista. Ela tenta de novo em alguns segundos.",
     "view": {
@@ -122,6 +124,12 @@
     "cancel": "Cancelar tarefa",
     "rerun": "Rodar de novo",
     "rerunning": "Iniciando…",
+    "nav": {
+      "label": "Tarefas da lista",
+      "prev": "Tarefa anterior",
+      "next": "Próxima tarefa",
+      "position": "{n} de {total}"
+    },
     "rename": "Renomear",
     "delete": "Excluir",
     "deleteTitle": "Excluir esta tarefa?",
