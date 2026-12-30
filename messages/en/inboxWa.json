@@ -738,5 +738,53 @@
       "forbidden": "You can't manage this number.",
       "generic": "Something went wrong. Try again."
     }
+  },
+  "privacySettings": {
+    "open": "Privacy",
+    "title": "Privacy",
+    "lead": "Who can see your personal info on this WhatsApp number. Changes go straight to WhatsApp, as if you made them on the phone.",
+    "loading": "Reading privacy from WhatsApp",
+    "loadError": "Could not read privacy from WhatsApp.",
+    "retry": "Try again",
+    "close": "Close",
+    "back": "Back to privacy",
+    "saved": "Saved on WhatsApp",
+    "rows": {
+      "last": "Last seen and online",
+      "profile": "Profile photo",
+      "status": "About",
+      "groupadd": "Groups",
+      "readreceipts": "Read receipts"
+    },
+    "legends": {
+      "last": "Who can see my last seen",
+      "online": "Who can see when I'm online",
+      "profile": "Who can see my profile photo",
+      "status": "Who can see my About",
+      "groupadd": "Who can add me to groups"
+    },
+    "values": {
+      "all": "Everyone",
+      "contacts": "My contacts",
+      "contact_blacklist": "My contacts except some",
+      "none": "Nobody",
+      "online_all": "Everyone",
+      "online_match_last_seen": "Same as last seen"
+    },
+    "lastAndOnline": "{last}, online visible to everyone",
+    "readHelp": "If turned off, you won't send or receive read receipts. They are always sent in groups.",
+    "onlineHelp": "If you don't share when you were last seen or online, you won't be able to see other people's.",
+    "groupaddHelp": "Admins who can't add you to a group can still invite you privately.",
+    "exceptHelp": "The list of exceptions is chosen on the phone. Pick another option to replace it.",
+    "errors": {
+      "not_connected": "This WhatsApp is not connected. Link it again and try.",
+      "unsupported": "This number's WhatsApp connection can't change privacy.",
+      "unknown_current": "WhatsApp did not say the current privacy. Try again in a moment.",
+      "send_failed": "WhatsApp did not take the change. Try again.",
+      "invalid_input": "That option is not available.",
+      "forbidden": "You can't manage this number.",
+      "not_found": "This number is no longer here.",
+      "generic": "Something went wrong. Try again."
+    }
   }
 }

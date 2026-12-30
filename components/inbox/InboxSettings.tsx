@@ -24,6 +24,7 @@ import PairByPhone from '@/components/groups/wa/PairByPhone';
 import CatalogPanel from '@/components/groups/wa/CatalogPanel';
 import WaProfileDialog from '@/components/groups/wa/WaProfileDialog';
 import WaBlockedDialog from '@/components/groups/wa/WaBlockedDialog';
+import WaPrivacyDialog from '@/components/groups/wa/WaPrivacyDialog';
 import SavedMediaField, { SavedMediaTag, appendSavedMedia, type SavedMediaValue } from '@/components/ui/SavedMediaField';
 
 interface ConnectState {
@@ -177,6 +178,8 @@ function WhatsappCard({
   const te = useTranslations('inbox.errors');
   const tb = useTranslations('inboxWa.blockedList');
   const [blockedOpen, setBlockedOpen] = useState(false);
+  const tpv = useTranslations('inboxWa.privacySettings');
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [linking, setLinking] = useState<false | 'link' | 'resync' | 'add'>(false);
   const [err, setErr] = useState('');
   const [confirm, setConfirm] = useState<'' | 'unlink' | 'remove' | 'resync'>('');
@@ -249,6 +252,12 @@ function WhatsappCard({
               {tb('open')}
             </button>
           )}
+          {/* Ajustes › Privacidad de WhatsApp del número. */}
+          {connected && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPrivacyOpen(true)} data-testid="inbox-wa-privacy-btn">
+              {tpv('open')}
+            </button>
+          )}
           {connected && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirm('unlink')} data-testid="inbox-wa-unlink">
               {t('unlink')}
@@ -295,6 +304,9 @@ function WhatsappCard({
       />
       {account && connected && (
         <WaBlockedDialog open={blockedOpen} api={`/api/inbox/whatsapp/blocked?account=${encodeURIComponent(account.id)}`} onClose={() => setBlockedOpen(false)} />
+      )}
+      {account && connected && (
+        <WaPrivacyDialog open={privacyOpen} api={`/api/inbox/whatsapp/privacy?account=${encodeURIComponent(account.id)}`} onClose={() => setPrivacyOpen(false)} />
       )}
       <Modal open={!!confirm} title={confirm === 'remove' ? t('removeTitle') : confirm === 'resync' ? t('resyncTitle') : t('unlinkTitle')} onClose={() => setConfirm('')}>
         <div className="ui-modal-body">
