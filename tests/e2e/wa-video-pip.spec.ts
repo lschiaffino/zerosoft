@@ -49,8 +49,10 @@ function events(app: App, who: string, name: string) {
   });
   const at = (s: number) => new Date(t0 + s * 1000).toISOString();
   return [
+    // Un texto en el medio: dos medias seguidas se juntan en un álbum.
     { ...base, providerMessageId: `pic-${tag}`, body: '', media: media(`pic-${tag}`, 'image/jpeg', 'image'), timestamp: at(10) },
-    { ...base, providerMessageId: `mov-${tag}`, body: '', media: media(`mov-${tag}`, 'video/webm', 'video'), timestamp: at(20) },
+    { ...base, providerMessageId: `txt-${tag}`, body: 'Hello', timestamp: at(600) },
+    { ...base, providerMessageId: `mov-${tag}`, body: '', media: media(`mov-${tag}`, 'video/webm', 'video'), timestamp: at(1200) },
   ];
 }
 
@@ -186,6 +188,8 @@ test('Inbox: imagen en imagen desde el visor sigue sonando al cerrar el visor y 
   const open = async () => {
     await page.goto(`/en/app/inbox?t=${String(th!.id)}`, { waitUntil: 'domcontentloaded' }).catch(() => page.goto(`/en/app/inbox?t=${String(th!.id)}`, { waitUntil: 'domcontentloaded' }));
     await expect(thread.locator('.wa-video-thumb')).toBeVisible({ timeout: 30_000 });
+    // El primer cuadro lo dibuja el cliente: con eso la burbuja ya responde al clic (antes de hidratar no abre el visor).
+    await expect(thread.locator('.wa-video-thumb .wa-poster')).toHaveAttribute('data-poster', 'frame', { timeout: 60_000 });
     return thread;
   };
   await flow(page, open, page.locator(`[data-testid="inbox-row"][data-thread-id="${String(ot!.id)}"]`).filter({ visible: true }).locator('.ib-row-btn'));
@@ -223,6 +227,8 @@ test('Lines: imagen en imagen desde el visor sigue sonando al cerrar el visor y 
   const open = async () => {
     await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'domcontentloaded' });
     await expect(thread.locator('.wa-video-thumb')).toBeVisible({ timeout: 30_000 });
+    // El primer cuadro lo dibuja el cliente: con eso la burbuja ya responde al clic (antes de hidratar no abre el visor).
+    await expect(thread.locator('.wa-video-thumb .wa-poster')).toHaveAttribute('data-poster', 'frame', { timeout: 60_000 });
     return thread;
   };
   await flow(page, open, page.locator(`[data-testid="chat-row"][data-chat-id="${otherId}"]`).filter({ visible: true }).locator('.gr-row'));
