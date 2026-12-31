@@ -135,6 +135,7 @@ export default async function LinesAnalyticsPage(props: { params: Promise<{ loca
         // Exportar: solo admins (el servidor también lo frena).
         roleAtLeast(viewer.role, 'admin') && (
         <>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- descarga de una ruta de API, no una página */}
           {t('analytics.exportMore')} <a href={`/api/groups/export?type=chats`}>{t('analytics.exportChats')}</a> · <a href={`/api/groups/export?type=tickets`}>{t('analytics.exportTickets')}</a>
         </>
         )
