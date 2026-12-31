@@ -12,6 +12,7 @@ import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-
 import { ownerOptions } from '@/lib/crm-owners';
 import LocalDate from '@/components/ui/LocalDate';
 import { withActivityFiles } from '@/lib/crm-files';
+import { withRecordAppEvents } from '@/lib/crm-app-events';
 import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
 import RecordTitle from '@/components/crm/RecordTitle';
 import DangerDelete from '@/components/crm/DangerDelete';
@@ -160,7 +161,8 @@ export default async function ObjectRecordPage(props: {
   // ---------- Medio: Resumen y Actividad ----------
   // Sin la cola ni el recordatorio de las tareas (la cola puede ser privada de otra persona).
   const timeline = rawTimeline.map((a) => ({ ...a, queue_id: null, reminder_at: null, reminder_sent_at: null }));
-  const items = await withActivityFiles(timeline);
+  // Con los eventos que las apps escribieron en el registro por la API (lib/crm-app-events.ts).
+  const items = await withRecordAppEvents(user.id, 'object_record', record.id, await withActivityFiles(timeline));
   // Próxima tarea abierta del registro (la de vencimiento más cercano).
   const open = timeline
     .filter((a) => a.type === 'task' && !a.done)

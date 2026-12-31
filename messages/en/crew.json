@@ -132,7 +132,8 @@
       "label": "Tasks in the list",
       "prev": "Previous task",
       "next": "Next task",
-      "position": "{n} of {total}"
+      "position": "{n} of {total}",
+      "nextNew": "Next new ({n})"
     },
     "rename": "Rename",
     "delete": "Delete",
