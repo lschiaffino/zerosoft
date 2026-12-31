@@ -2175,6 +2175,8 @@ export interface BoardRow {
   thumbnail: string | null; // SVG chico (opcional)
   version: number;
   share_token: string | null;
+  /** Vence el link público (ISO); null o ausente = no vence. */
+  share_expires_at?: string | null;
   /** 'workspace' = todo el team la edita; 'restricted' = solo quien la creó, admins y board_members. */
   access?: string;
   /** Link de invitado con edición (/b/e/<token>), sin login. */

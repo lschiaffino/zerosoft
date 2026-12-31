@@ -4666,5 +4666,41 @@
     "description": "Fin escalates to a person when it detects frustration, and those escalations are not billed as resolutions (https://www.intercom.com/help/en/articles/8205718-fin-ai-agent-outcomes). Agents scores sentiment per conversation after the fact when aiScoring is on (lib/agents-quality.ts), but it never acts on it while the conversation is live, and the handoff rules only cover requests, uncertainty and keywords. An angry visitor keeps talking to the bot until they type a keyword. First scope: a handoff.onFrustration toggle that checks the last message with a cheap model call and hands off with the reason recorded as frustration in the reports.",
     "product": "agents",
     "kind": "idea"
+  },
+  {
+    "title": "Board: Password-protect the public read-only link",
+    "description": "Miro lets owners protect a shared board link with a password (https://help.miro.com/hc/en-us/articles/360017730533). Board has a public read-only link at /b/<token> and a guest edit link, both anyone-with-the-link (lib/boards.ts, lib/board-access.ts). A small team sharing a roadmap or client workshop often wants a second factor without creating accounts. First scope: an optional password on the read-only link, stored hashed, asked once per browser and checked by the image proxy in lib/board-files.ts too.",
+    "product": "board",
+    "kind": "idea"
+  },
+  {
+    "title": "Board: Add a frame navigator panel to jump between frames",
+    "description": "Miro has a frames panel that lists every frame in order and zooms to the one you click (https://help.miro.com/hc/en-us/articles/360017730533). Board orders frames only for presentation and PDF export (lib/board-present.ts), and the editor has no list to jump around a large board. For a team with a roadmap or retro spread over many frames, a side list saves a lot of panning. First scope: a panel in the editor toolbar listing frames by name, click to zoom, drag to reorder the presentation order.",
+    "product": "board",
+    "kind": "idea"
+  },
+  {
+    "title": "Board: Add expiry to the guest edit link",
+    "description": "Miro guest links can be time-limited, and Excalidraw+ ties access to invited members (https://plus.excalidraw.com/changelog). Board's guest edit link (/b/e/<token>, setBoardGuestLink in lib/board-access.ts) lives until someone turns it off, so a link pasted in a client chat stays editable for months. A workshop link that dies after a day or a week is safer for a small team. First scope: the same 1, 7 or 30 day choice the read-only link now has, enforced when the guest board is loaded and saved.",
+    "product": "board",
+    "kind": "idea"
+  },
+  {
+    "title": "Board: Show who viewed a shared link and when",
+    "description": "Miro shows who has opened a board and when it was last viewed in the share dialog (https://help.miro.com/hc/en-us/articles/360017730533). Board records audit events for sharing in lib/board-audit.ts but nothing about visits to /b/<token> (app/[locale]/b/[token]/page.tsx). A team sending a proposal board to a client wants to know it was opened. First scope: a counter and last opened time on the share popover, no personal data from anonymous visitors.",
+    "product": "board",
+    "kind": "idea"
+  },
+  {
+    "title": "Board: Add cursor chat to type a short message at the pointer",
+    "description": "Excalidraw+ and Miro let you press a key during a live session and type a short message that floats next to your cursor for others to see (https://plus.excalidraw.com/changelog). Board has live cursors and emoji reactions (components/board/BoardOverlays.tsx, lib/board-live.ts) but no way to say something in context without opening comments. In a call over the canvas it replaces pinned comments for quick asides. First scope: press / to open a one-line input, broadcast through the existing live channel, fade out after 8 seconds.",
+    "product": "board",
+    "kind": "idea"
+  },
+  {
+    "title": "Board: Copy and paste sticky notes as plain text outline",
+    "description": "Miro can copy a selection of sticky notes as plain text and paste a list back as stickies (https://help.miro.com/hc/en-us/articles/360017730533). Board imports pasted lists and exports stickies as CSV (lib/board-stickies.ts), but copying selected stickies to the clipboard as an indented text list for a doc or chat is not there. After a workshop the team wants the output in the meeting notes in one step. First scope: a Copy as text action in the sticky tool that keeps tags and the reading order the CSV export already uses.",
+    "product": "board",
+    "kind": "idea"
   }
 ]
