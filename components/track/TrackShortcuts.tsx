@@ -6,7 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import dynamic from 'next/dynamic';
 import { isTypingTarget as isTextTarget, markGoPending } from './trackCommands';
-import { activeRowElement, installCursor, moveActive, resetCursor } from './kbCursor';
+import { activeRowElement, installCursor, moveActive, resetCursor, restoreCursorOnReturn, syncCursor, takeReturnIssue } from './kbCursor';
+import { isIssuePage } from './trackNav';
 import { TrackToast, useToday } from './InlineEditors';
 import { buildTrackUiLabels } from './ui-labels';
 import { TRACK_NEW_ISSUE_EVENT, type IssueDraft, type ProjectContext } from './useIssueStore';
@@ -183,8 +184,18 @@ export default function TrackShortcuts() {
 
   // El cursor sigue al issue en cada render (S, P, A, ⌘Z, borrados); se suelta al navegar.
   useEffect(() => installCursor(), []);
+  // Al salir de la página de un issue a una que no es un issue (Atrás, Esc, un link), su fila queda marcada
+  // y a la vista apenas aparece. syncCursor ya: la lista guardada puede estar pintada antes de este efecto.
+  const prevPath = useRef(pathname);
   useEffect(() => {
+    const from = prevPath.current;
+    prevPath.current = pathname;
+    const back = from !== pathname && isIssuePage(from) && !isIssuePage(pathname) ? takeReturnIssue() : null;
     resetCursor();
+    if (back) {
+      restoreCursorOnReturn(back);
+      syncCursor();
+    }
   }, [pathname]);
 
   // ?newIssue=1 (desde ⌘K fuera de Track) → abre el modal y limpia el parámetro.

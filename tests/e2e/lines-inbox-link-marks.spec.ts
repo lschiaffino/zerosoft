@@ -6,7 +6,8 @@ import { waLinkIp } from './helpers/wa-link';
 /**
  * El formato de WhatsApp (_cursiva_, *negrita*, ~tachado~) no corta un link en Lines ni en Inbox
  * (components/groups/wa/rich.ts): los ids de archivos llevan "-" y "_", y "-_ab3_-" se veía en cursiva y partía el
- * link en dos. El formato fuera del link sigue andando. WhatsApp falso; nombres inventados.
+ * link en dos. El formato fuera del link sigue andando. Un nombre de archivo con "@" ("logo@2x.png") no es un link de
+ * mail, y un mail de verdad en el mismo mensaje sí. WhatsApp falso; nombres inventados.
  */
 
 test.describe.configure({ timeout: 300_000 });
@@ -16,7 +17,8 @@ const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots'
 const uid = () => Math.random().toString(36).slice(2, 8);
 const phone = () => `54911${Math.floor(1_000_000 + Math.random() * 8_999_999)}`;
 const DRIVE = 'https://drive.google.com/file/d/1Qx-_ab3_-Zt9/view';
-const BODY = `the file ${DRIVE} is *ready*`;
+const MAIL = 'design@example.com';
+const BODY = `the file ${DRIVE} is *ready* as logo@2x.png, ask ${MAIL}`;
 
 async function sql(statement: string, args: string[] = []): Promise<Array<Record<string, unknown>>> {
   const db = e2eDb();
@@ -56,6 +58,9 @@ async function checkLinks(page: Page, baseURL: string, url: string, tag: string)
     await expect(page.locator('em', { hasText: 'ab3' })).toHaveCount(0);
     await expect(page.locator('strong', { hasText: /^ready$/ }).last()).toBeVisible();
     await expect(text).toBeVisible();
+    await expect(page.getByText('logo@2x.png', { exact: false }).last()).toBeVisible();
+    await expect(page.locator('a[href^="mailto:logo"]')).toHaveCount(0);
+    await expect(page.locator(`a[href="mailto:${MAIL}"]`).last()).toHaveText(MAIL);
     const side = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(side, `${tag} ${width}: scroll de costado`).toBeLessThanOrEqual(0);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/link-marks-${tag}-${theme}-${width}.png`, animations: 'disabled' });

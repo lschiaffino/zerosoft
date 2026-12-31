@@ -11,7 +11,6 @@
 //! Con email (código por correo) se entra directamente en la ventana: la cookie queda igual.
 
 use base64::Engine;
-use rand::RngCore;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::time::{Duration, Instant};
@@ -28,8 +27,8 @@ fn b64url(bytes: &[u8]) -> String {
 }
 
 fn random(n: usize) -> String {
-    let mut buf = vec![0u8; n];
-    rand::thread_rng().fill_bytes(&mut buf);
+    // rand::random usa el generador por hilo (ChaCha, criptográfico), igual que thread_rng antes de 0.10.
+    let buf: Vec<u8> = (0..n).map(|_| rand::random::<u8>()).collect();
     b64url(&buf)
 }
 

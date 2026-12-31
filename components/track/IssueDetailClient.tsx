@@ -35,7 +35,7 @@ import { applyIssuePatch, findDoneStatus, findOpenStatus, formatDay, inversePatc
 import { useIssueStore, type ProjectContext } from './useIssueStore';
 import { issueHref, isTypingTarget as isTextTarget, rowTargetId, useTrackCommands } from './trackCommands';
 import { readListNav } from './trackNav';
-import { restoreCursorOnReturn } from './kbCursor';
+import { noteOpenIssue, restoreCursorOnReturn } from './kbCursor';
 import { TRACK_ISSUE_SERVER_CHANGED, TRACK_VIEWS_CHANGED } from './trackEvents';
 import { dropUndo, pushNotice, pushUndo, scheduleDelete } from './trackUndo';
 import { issueCopyDefaults } from './issueCopy';
@@ -1302,6 +1302,12 @@ export default function IssueDetailClient({
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [goSibling, navIndex, listNav, router, panel]);
+  // Atrás del navegador (botón, gesto, Alt+←) hacia una lista: igual que Esc, la fila de este issue queda
+  // marcada y a la vista (como Linear). Lo hace TrackShortcuts al cambiar la ruta (kbCursor.noteOpenIssue);
+  // si Atrás lleva a otro issue, no se toca nada. En el panel de la bandeja no aplica.
+  useEffect(() => {
+    if (!panel) noteOpenIssue(issue.id);
+  }, [issue.id, panel]);
 
   const outgoing = relations.filter((r) => r.direction === 'outgoing');
   const incoming = relations.filter((r) => r.direction === 'incoming');

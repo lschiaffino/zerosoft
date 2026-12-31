@@ -26,7 +26,7 @@ import ContactsTable, { type ContactRow } from '@/components/crm/ContactsTable';
 import type { BulkEditField } from '@/components/crm/BulkEditControls';
 import { customBulkFields } from '@/components/crm/bulkFields';
 import { customCells, customColumns, customFilterTypes, extraSortOptions } from '@/components/crm/customFieldViews';
-import { isExtraSort, type ExtraSort } from '@/lib/crm-list-sort';
+import { isExtraSort, thenBySort, type ExtraSort } from '@/lib/crm-list-sort';
 import { formatActivityDate } from '@/lib/crm-activity-dates';
 import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
 import { associatedFilterSets, contactFilterFields, filterFieldShapes, objectAssocFilterFields, objectAssocSources } from '@/components/crm/advancedFilterFields';
@@ -135,6 +135,8 @@ export default async function ContactsPage(props: ContactsPageProps) {
     SORTS.includes(sortParam as ContactSort) || isExtraSort(sortParam, customTypes)
       ? (sortParam as ContactSort)
       : 'newest';
+  // "Después por": otro orden de otra columna que desempata el primero (con Más nuevos/antiguos no hay empates).
+  const sort2 = thenBySort(sort, state.sort2, (v) => SORTS.includes(v as ContactSort) || isExtraSort(v, customTypes));
 
   // Las propiedades del panel de filtros avanzados se arman antes de consultar: el filtro de la URL
   // se valida contra ellas (una regla que el panel no ofrece ni se aplica ni aparece como chip).
@@ -221,6 +223,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
     // Con campos ocultos: orden y filtros por el score que la persona ve.
     scoreRules: scoreSqlRules(fieldAccess.hidden),
     sort: sort as ContactFilter['sort'],
+    sort2: sort2 || undefined,
     page,
     pageSize,
   });
@@ -316,6 +319,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
   });
   if (filtersParam) query.filters = filtersParam;
   if (sort !== 'newest') query.sort = sort;
+  if (sort2) query.sort2 = sort2;
   // Estado de la vista (para guardarla) y params que conservan los links del listado.
   const viewState = { ...query };
   if (qf) {
@@ -399,6 +403,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
         custom={custom}
         advanced={filtersParam || undefined}
         sort={sort}
+        sort2={sort2}
         owners={owners}
         customFields={customFields}
         keep={keep}

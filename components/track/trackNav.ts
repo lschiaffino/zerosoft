@@ -16,7 +16,7 @@ export interface ListNav {
   at: number;
 }
 
-function isIssuePage(pathname: string): boolean {
+export function isIssuePage(pathname: string): boolean {
   return /\/app\/track\/(issues\/[^/]+|issue\/)/.test(pathname);
 }
 

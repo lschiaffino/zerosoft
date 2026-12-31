@@ -78,6 +78,55 @@ export function restoreCursorOnReturn(id: string): void {
   pendingUntil = Date.now() + 8000;
 }
 
+/**
+ * El issue abierto a página completa. Al salir de su página hacia una que no es un issue (Atrás, Esc, un
+ * link), TrackShortcuts lo pasa a `restoreCursorOnReturn` desde el cambio de ruta: no depende del orden en
+ * que corren los listeners de popstate (el de Next pinta la lista y desmonta el issue en el mismo evento).
+ */
+let returnId: string | null = null;
+export function noteOpenIssue(id: string): void {
+  returnId = id;
+}
+export function takeReturnIssue(): string | null {
+  const id = returnId;
+  returnId = null;
+  return id;
+}
+
+/**
+ * Al volver (Esc o Atrás), la lista puede moverse después de que el cursor ya bajó hasta la fila: el
+ * navegador repone el scroll, o la lista se vuelve a pintar con los datos frescos y la página cambia de
+ * alto. Mientras dura `settle`, cada render (y unos timers) vuelve a traer la fila si quedó fuera de la
+ * vista; cualquier gesto de la persona (rueda, toque, tecla, clic) lo corta.
+ */
+const SETTLE_MS = 3000;
+const SETTLE_STOP_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+let settle: { id: string; until: number } | null = null;
+let settleTimers: number[] = [];
+
+function stopSettle(): void {
+  settle = null;
+  for (const t of settleTimers) window.clearTimeout(t);
+  settleTimers = [];
+  for (const ev of SETTLE_STOP_EVENTS) window.removeEventListener(ev, stopSettle, true);
+}
+
+function keepInView(): void {
+  if (!settle) return;
+  if (Date.now() > settle.until || activeId !== settle.id) return stopSettle();
+  const row = rowFor(settle.id);
+  if (!row) return;
+  const r = row.getBoundingClientRect();
+  if (r.bottom <= 0 || r.top >= window.innerHeight) row.scrollIntoView({ block: 'nearest' });
+}
+
+function startSettle(id: string): void {
+  stopSettle();
+  settle = { id, until: Date.now() + SETTLE_MS };
+  for (const ev of SETTLE_STOP_EVENTS) window.addEventListener(ev, stopSettle, { capture: true, passive: true });
+  settleTimers = [120, 300, 600, 1000, 1600, 2400].map((ms) => window.setTimeout(keepInView, ms));
+}
+
 /** Re-aplica el cursor tras un render; si el issue ya no está, pasa al vecino. */
 export function syncCursor(): void {
   if (pendingId) {
@@ -86,11 +135,19 @@ export function syncCursor(): void {
       const id = pendingId;
       pendingId = null;
       setActiveIssue(id, { scroll: true });
+      startSettle(id);
       return;
     }
   }
+  keepInView();
   if (!activeId) return;
   const rows = visibleRows();
+  // Sin ninguna fila la lista se está volviendo a montar (esqueleto de carga, al volver con Atrás): no es
+  // un borrado. El cursor se queda, y el reacomodo espera a que vuelvan las filas para traer la suya.
+  if (rows.length === 0) {
+    if (settle && settle.id === activeId) settle.until = Math.max(settle.until, Date.now() + 1000);
+    return;
+  }
   const ids = rows.map((r) => r.dataset.issueKey ?? '');
   if (ids.includes(activeId)) {
     missingSince = 0;
@@ -133,8 +190,13 @@ export function installCursor(): () => void {
   };
 }
 
-/** Al navegar a otra página, el cursor se suelta. */
+/**
+ * Al navegar a otra página, el cursor se suelta. Salvo el que se acaba de reponer al volver de un issue:
+ * el efecto del cambio de ruta puede correr después de que la fila apareció y lo marcó.
+ */
 export function resetCursor(): void {
+  if (settle && Date.now() <= settle.until && activeId === settle.id) return;
+  stopSettle();
   activeId = null;
   lastOrder = [];
   missingSince = 0;

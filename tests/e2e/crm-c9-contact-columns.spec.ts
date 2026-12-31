@@ -61,8 +61,8 @@ test('CRM C9: columnas de las propiedades de contacto, editar, ordenar y en los 
   await page.goto(`${url}&sort=state`, { waitUntil: 'networkidle' });
   await expect(page.locator('tbody tr').first()).toContainText(`Amy ${tag}`);
   // El menú "Ordenar por" muestra el mismo orden (en el teléfono es el único camino).
-  await expect(page.locator('select.filter-sort')).toHaveValue('state');
-  await page.locator('select.filter-sort').selectOption('state_desc');
+  await expect(page.getByTestId('contacts-sort')).toHaveValue('state');
+  await page.getByTestId('contacts-sort').selectOption('state_desc');
   await expect(page).toHaveURL(/sort=state_desc/);
   await expect(page.locator('tbody tr').first()).toContainText(`Zed ${tag}`);
   await setup.close();
