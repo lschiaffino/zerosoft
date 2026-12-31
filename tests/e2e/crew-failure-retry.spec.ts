@@ -70,7 +70,7 @@ test('una tarea que falló lleva a donde se arregla y se vuelve a intentar en la
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.getByTestId('crew-failure')).toHaveCount(0);
   const history = page.getByTestId('crew-history');
-  await history.locator('summary').click();
+  await history.locator(':scope > summary').click();
   await expect(history.getByTestId('crew-turn')).toHaveCount(1);
   await expect(history.getByTestId('crew-turn').first()).toHaveAttribute('data-status', 'failed');
   await expect(history.getByTestId('crew-turn-current')).toContainText('Add a getting started section to the README.');
