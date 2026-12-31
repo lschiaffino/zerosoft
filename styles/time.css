@@ -133,7 +133,19 @@
 .tm-grid-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 0 0; }
 .tm-actions-center { justify-content: center; }
 
+/* Atajos de teclado (?): la lista va en un diálogo. */
+.tm-keys-group + .tm-keys-group { margin-top: 16px; }
+.tm-keys-label { margin: 0 0 4px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); }
+.tm-keys-list { margin: 0; display: grid; }
+.tm-keys-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 0.875rem; }
+.tm-keys-row:last-child { border-bottom: 0; }
+.tm-keys-row dt { color: var(--ink); }
+.tm-keys-row dd { margin: 0; display: flex; flex-shrink: 0; gap: 4px; }
+.tm-keys-row kbd { min-width: 22px; padding: 1px 6px; text-align: center; font: inherit; font-size: 0.75rem; color: var(--ink); background: var(--surface-2, var(--bg)); border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); }
+
 @media (max-width: 640px) {
+  /* Sin teclado físico no hay atajos que mostrar. */
+  .tm-keys-btn { display: none; }
   .tm-hide-sm { display: none; }
   .tm-show-sm { display: block; }
   .tm-day { padding: 8px 2px; }

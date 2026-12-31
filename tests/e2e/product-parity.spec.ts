@@ -58,6 +58,10 @@ test('Pulse no publica porcentaje en /products, /compare ni en su comparación',
   await page.goto('/en/products');
   const tag = page.locator('.suite-vs', { hasText: 'PostHog' }).locator('.suite-parity');
   await expect(tag).toHaveText(/included, \d+ partial of \d+$/);
+  // La cuenta de capacidades lleva el separador de miles del idioma ("1,327", no "1327").
+  const lead = await page.locator('#paridad .parity-overview-lead').textContent();
+  expect(lead).toMatch(/We compare \d{1,3}(,\d{3})* capabilities/);
+  expect(lead).not.toMatch(/\d{4}/);
   const row = page.locator('#paridad .parity-overview-table tbody tr', { hasText: 'Pulse' });
   await expect(row).toContainText('Not comparable');
   expect(await row.textContent()).not.toMatch(/\d%/);

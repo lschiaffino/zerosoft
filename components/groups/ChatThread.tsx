@@ -3109,7 +3109,19 @@ export default function ChatThread(props: ThreadProps) {
       const author = m.direction === 'in' ? (chat.kind === 'group' ? inName(m) : chat.name) : t('wa.you');
       // En un 1 a 1 lo recibido lleva la foto del chat; en un grupo, la de quien lo mandó (o sus iniciales).
       const avatar = m.direction === 'in' && chat.kind === 'dm' ? { src: chat.pictureUrl, seed: chat.id, kind: 'dm' as const } : { src: memberPics.get(m.senderPhone) ?? '', seed: m.senderPhone || author, kind: 'dm' as const };
-      return { id: m.id, url: m.media!.url, type: m.media!.type, name: m.media!.name, caption: m.body, author, createdAt: m.createdAt, avatar };
+      return {
+        id: m.id,
+        url: m.media!.url,
+        type: m.media!.type,
+        name: m.media!.name,
+        caption: m.body,
+        author,
+        createdAt: m.createdAt,
+        avatar,
+        viewOnce: Boolean(m.media!.viewOnce),
+        starred: (m.meta as Record<string, unknown>).starred === true,
+        forwardable: !m.deletedAt && messageActions(m, props.caps, viewer).forward,
+      };
     });
   const viewerIndex = viewerAt ? viewerItems.findIndex((v) => v.id === viewerAt) : -1;
 
@@ -4173,6 +4185,11 @@ export default function ChatThread(props: ThreadProps) {
             const m = messages.find((x) => x.id === id);
             if (m) window.setTimeout(() => jumpTo(m), 0);
           }}
+          onStar={(id) => {
+            const m = messages.find((x) => x.id === id);
+            if (m) void toggleStar(m);
+          }}
+          onForward={(id) => window.setTimeout(() => selection.startForward(id), 0)}
         />
       )}
       {photoOpen && chat.pictureUrl && (

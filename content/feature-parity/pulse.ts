@@ -35,7 +35,7 @@ const BASE_AREAS = new Set(['ingest', 'privacy', 'insights', 'people', 'flags', 
 
 const parity: ProductParity = {
   competitor: 'PostHog',
-  lastReviewed: '2026-12-27',
+  lastReviewed: '2026-12-31',
   percentHidden: {
     note: loc([
       'This comparison goes through the full PostHog docs, feature by feature, so it has many more rows than the other apps and its numbers are not comparable with their percentages. That is why there is no overall percentage here.',
@@ -230,9 +230,9 @@ const parity: ProductParity = {
     }),
     row('cohorts', 'people', ['Cohorts', 'Cohortes', 'Coortes'], 'partial', {
       detail: [
-        'Rule groups joined with OR, did and did not do, static lists by CSV and from a list of people. No sequence rules or cohorts of cohorts',
-        'Grupos de reglas con O, hizo y no hizo, listas estáticas por CSV y desde una lista de personas. Sin reglas de secuencia ni cohortes de cohortes',
-        'Grupos de regras com OU, fez e não fez, listas estáticas por CSV e a partir de uma lista de pessoas. Sem regras de sequência nem coortes de coortes',
+        'Rule groups joined with OR, did and did not do, in or not in other cohorts, static lists by CSV and from a list of people. No sequence rules',
+        'Grupos de reglas con O, hizo y no hizo, está o no está en otras cohortes, listas estáticas por CSV y desde una lista de personas. Sin reglas de secuencia',
+        'Grupos de regras com OU, fez e não fez, está ou não está em outras coortes, listas estáticas por CSV e a partir de uma lista de pessoas. Sem regras de sequência',
       ],
     }),
 

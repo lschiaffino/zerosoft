@@ -26,7 +26,8 @@ import {
   resolveRange,
   type FunnelRow,
 } from './compute';
-import { actionSql, cohortSql, filtersSql, groupKeySql, needsPerson, numericProp, personJoins, PERSON_KEY, propText, type Arg, type Frag } from './sql-build';
+import { actionSql, filtersSql, groupKeySql, needsPerson, numericProp, personJoins, PERSON_KEY, propText, type Arg, type Frag } from './sql-build';
+import { cohortSqlFor } from './cohort-refs';
 import { applyFormula, collapsePath, computeLifecycle, correlate, formulaValue, parseFormula, pathCleaner, percentile, PERCENTILE_OF, round2, stickinessHistogram } from './compute-more';
 import { parseTestFilters } from './projects';
 import { fromLocal, offsetMsAt, projectTz, tzShiftSql } from './tz';
@@ -96,7 +97,7 @@ export async function cohortFrag(project: ProjectRow, cohortId: string | null | 
   if (!cohortId) return null;
   const c = await getCohort(project.id, cohortId);
   if (!c) throw new QueryError('cohort_not_found');
-  const sub = cohortSql(project.id, c.definition, now, c.id);
+  const sub = await cohortSqlFor(project.id, c.definition, now, c.id);
   if (negate) return { sql: `NOT COALESCE(${PERSON_KEY} IN (${sub.sql}), 0)`, args: sub.args };
   return { sql: `${PERSON_KEY} IN (${sub.sql})`, args: sub.args };
 }
