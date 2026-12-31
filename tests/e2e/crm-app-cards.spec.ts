@@ -137,7 +137,9 @@ test('tarjeta de app: se arma en Ajustes, la ficha muestra lo que sirve la app; 
     // La ficha del deal: lo que sirve la app para este registro.
     hits.length = 0;
     await page.goto(`/en/app/crm/deals/${deal.id}`, { waitUntil: 'domcontentloaded' });
-    const shown = page.getByTestId(`record-custom-card-${card.id}`);
+    // Solo la que se ve: a veces queda en el body un segmento del streaming de React sin
+    // revelar (`<div hidden id="S:0">`) con otra copia de la ficha, que nadie ve.
+    const shown = page.getByTestId(`record-custom-card-${card.id}`).filter({ visible: true });
     await expect(shown.getByTestId('record-app-card-body')).toBeVisible({ timeout: 90_000 });
     await expect(shown.getByTestId('record-app-card-item')).toHaveCount(2);
     await expect(shown.getByTestId('record-app-card-item-link').first()).toHaveAttribute('href', 'https://billing.example.com/s/1');
@@ -172,7 +174,8 @@ test('tarjeta de app: se arma en Ajustes, la ficha muestra lo que sirve la app; 
           // En una sola columna las tarjetas de la derecha están en la pestaña Relacionados.
           await p.goto(`/en/app/crm/deals/${deal.id}${phone ? '?tab=related' : ''}`, { waitUntil: 'domcontentloaded' });
           await expect(p.locator('html')).toHaveAttribute('data-look', look);
-          const cardEl = p.getByTestId(`record-custom-card-${card.id}`);
+          // La visible: puede quedar una copia en un segmento oculto del streaming (ver arriba).
+          const cardEl = p.getByTestId(`record-custom-card-${card.id}`).filter({ visible: true });
           await expect(cardEl.getByTestId('record-app-card-body')).toBeVisible({ timeout: 90_000 });
           // Al centro, no al borde: pegada arriba, la tarjeta anterior queda debajo de la banda fija
           // y el chequeo de toque la ve encimada con el botón de menú (no se puede tocar ahí).
@@ -184,7 +187,7 @@ test('tarjeta de app: se arma en Ajustes, la ficha muestra lo que sirve la app; 
           if (SHOTS) await cardEl.screenshot({ path: `${SHOTS}/${label.replace(/ /g, '-')}.png` });
 
           await p.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
-          const pn = p.getByTestId('record-layout-panel');
+          const pn = p.getByTestId('record-layout-panel').filter({ visible: true });
           await expect(async () => {
             await pn.locator('#record-layout-entity').selectOption('companies');
             await pn.locator('#record-layout-entity').selectOption('deals');
