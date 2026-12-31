@@ -7,7 +7,8 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
-import { findInText } from '@/lib/docs-find';
+import { findInText, foldQuery } from '@/lib/docs-find';
+import type { DocsReplaceField } from '@/lib/docs-replace';
 
 const ALL = 'docs-find';
 const CURRENT = 'docs-find-current';
@@ -31,6 +32,22 @@ interface Match {
   range: Range;
   /** Bloque que la contiene (null: el título). */
   blockId: string | null;
+  /** Campo del modelo (título, texto, leyenda o celda), para reemplazar. */
+  field: DocsReplaceField | null;
+  /** Número de esta coincidencia dentro de su campo y cuántas tiene el campo. */
+  nth: number;
+  ofField: number;
+}
+
+function fieldOf(el: HTMLElement, blockId: string | null): DocsReplaceField | null {
+  if (el.classList.contains('docs-title')) return { kind: 'title' };
+  if (!blockId) return null;
+  if (el.classList.contains('docs-table-cell')) {
+    const [row, col] = (el.dataset.cell ?? '').split(':').map(Number);
+    return Number.isInteger(row) && Number.isInteger(col) ? { kind: 'cell', blockId, row, col } : null;
+  }
+  if (el.classList.contains('docs-media-caption')) return { kind: 'caption', blockId };
+  return { kind: 'content', blockId };
 }
 
 /** Coincidencias en el título, el texto de cada bloque y las celdas de las tablas, en orden de la página. */
@@ -56,6 +73,8 @@ function collect(root: HTMLElement, query: string): Match[] {
       return [nodes[k], pos - starts[k]];
     };
     const blockId = field.closest<HTMLElement>('[data-block-anchor]')?.dataset.blockAnchor ?? null;
+    const where = fieldOf(field, blockId);
+    const first = out.length;
     for (const [s, e] of findInText(text, query)) {
       if (out.length >= MAX) break;
       const range = document.createRange();
@@ -63,8 +82,9 @@ function collect(root: HTMLElement, query: string): Match[] {
       const [en, eo] = at(e, true);
       range.setStart(sn, so);
       range.setEnd(en, eo);
-      out.push({ range, blockId });
+      out.push({ range, blockId, field: where, nth: out.length - first, ofField: 0 });
     }
+    for (let k = first; k < out.length; k++) out[k].ofField = out.length - first;
   }
   return out;
 }
@@ -81,11 +101,31 @@ export interface DocsFindBarProps {
   /** Abre los toggles que esconden el bloque; true si hubo que abrir alguno. */
   reveal: (blockId: string) => boolean;
   onClose: () => void;
+  /**
+   * Reemplazar (solo con permiso de edición; sin esto la barra solo busca). `one` cambia una
+   * coincidencia y dice si pudo; `all` cambia todas y dice cuántas.
+   */
+  replace?: {
+    one: (field: DocsReplaceField, nth: number, ofField: number, query: string, text: string) => boolean;
+    all: (query: string, text: string) => number;
+  };
 }
 
-export default function DocsFindBar({ rootRef, version, initialQuery, focusSignal, step, reveal, onClose }: DocsFindBarProps) {
+export default function DocsFindBar({ rootRef, version, initialQuery, focusSignal, step, reveal, onClose, replace }: DocsFindBarProps) {
   const t = useTranslations('docs.editor.find');
   const [query, setQuery] = useState(initialQuery);
+  const [replaceOpen, setReplaceOpen] = useState(false);
+  const [replacement, setReplacement] = useState('');
+  /** Cuántas cambió el último "Reemplazar todo" (se muestra hasta tocar algo más). */
+  const [replaced, setReplaced] = useState<number | null>(null);
+  const replaceRef = useRef<HTMLInputElement | null>(null);
+  /**
+   * Después de reemplazar se vuelve a buscar un cuadro más tarde: el texto nuevo llega al DOM en
+   * efectos del editor (el título, los bloques) que corren después de los de esta barra.
+   */
+  const [recount, setRecount] = useState(0);
+  /** Tras reemplazar la última, la actual vuelve a la primera (no a la anterior). */
+  const wrapNext = useRef(false);
   const [matches, setMatches] = useState<Match[]>([]);
   const [current, setCurrent] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -102,8 +142,9 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
     const root = rootRef.current;
     const found = root && query ? collect(root, query) : [];
     setMatches(found);
-    setCurrent((c) => (found.length ? Math.min(c, found.length - 1) : 0));
-  }, [query, version, rootRef]);
+    const wrap = wrapNext.current;
+    setCurrent((c) => (!found.length ? 0 : c < found.length ? c : wrap ? 0 : found.length - 1));
+  }, [query, version, rootRef, recount]);
 
   useEffect(() => clearHighlights, []);
 
@@ -138,6 +179,36 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
     [matches.length],
   );
 
+  const afterReplace = () => {
+    wrapNext.current = true;
+    requestAnimationFrame(() => {
+      setRecount((n) => n + 1);
+      requestAnimationFrame(() => {
+        wrapNext.current = false;
+      });
+    });
+  };
+  const replaceCurrent = () => {
+    const cur = matches[current];
+    if (!replace || !cur?.field) return;
+    setReplaced(null);
+    if (!replace.one(cur.field, cur.nth, cur.ofField, query, replacement)) {
+      go(1);
+      return;
+    }
+    afterReplace();
+    scrollPending.current = true;
+    // Si el texto nuevo vuelve a coincidir ("gato" → "gatos"), se salta: si no, se quedaría ahí.
+    const q = foldQuery(query);
+    if (q && foldQuery(replacement).includes(q)) setCurrent((c) => c + 1);
+  };
+  const replaceEvery = () => {
+    if (!replace || !matches.length) return;
+    const n = replace.all(query, replacement);
+    setReplaced(n);
+    if (n) afterReplace();
+  };
+
   const lastStep = useRef(step?.n ?? 0);
   useEffect(() => {
     if (!step || step.n === lastStep.current) return;
@@ -146,9 +217,10 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
   }, [step, go]);
 
   const total = matches.length;
+  const canReplace = !!replace && replaceOpen;
   return (
     <div className="docs-find-wrap">
-      <div className="docs-find" role="search" aria-label={t('label')} data-testid="docs-find">
+      <div className={`docs-find${canReplace ? ' is-replacing' : ''}`} role="search" aria-label={t('label')} data-testid="docs-find">
         <input
           ref={inputRef}
           className="docs-find-input"
@@ -161,6 +233,7 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
           onChange={(e) => {
             scrollPending.current = true;
             setCurrent(0);
+            setReplaced(null);
             setQuery(e.target.value);
           }}
           onKeyDown={(e) => {
@@ -175,7 +248,7 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
           }}
         />
         <span className="docs-find-count" aria-live="polite" data-testid="docs-find-count">
-          {query.trim() ? (total ? t('count', { current: current + 1, total }) : t('none')) : ''}
+          {replaced !== null ? t('replaced', { count: replaced }) : query.trim() ? (total ? t('count', { current: current + 1, total }) : t('none')) : ''}
         </span>
         <button
           type="button"
@@ -197,9 +270,63 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
         >
           <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
         </button>
+        {replace && (
+          <button
+            type="button"
+            className="docs-find-btn"
+            aria-label={t('toggleReplace')}
+            title={t('toggleReplace')}
+            aria-expanded={replaceOpen}
+            data-testid="docs-find-replace-toggle"
+            onClick={() => {
+              const open = !replaceOpen;
+              setReplaceOpen(open);
+              setReplaced(null);
+              if (open) requestAnimationFrame(() => replaceRef.current?.focus());
+              else inputRef.current?.focus();
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6h9l-2.5-2.5M13 10H4l2.5 2.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+          </button>
+        )}
         <button type="button" className="docs-find-btn" aria-label={t('close')} title={t('close')} onClick={onClose}>
           <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
         </button>
+        {canReplace && (
+          <div className="docs-find-replace" data-testid="docs-find-replace">
+            <input
+              ref={replaceRef}
+              className="docs-find-input"
+              type="text"
+              value={replacement}
+              placeholder={t('replacePlaceholder')}
+              aria-label={t('replacePlaceholder')}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(e) => {
+                setReplaced(null);
+                setReplacement(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (e.metaKey || e.ctrlKey) replaceEvery();
+                  else replaceCurrent();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onClose();
+                }
+              }}
+            />
+            <button type="button" className="docs-find-text-btn" disabled={!total} onClick={replaceCurrent}>
+              {t('replace')}
+            </button>
+            <button type="button" className="docs-find-text-btn" disabled={!total} onClick={replaceEvery}>
+              {t('replaceAll')}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -433,7 +433,12 @@
       "none": "No results",
       "previous": "Previous match",
       "next": "Next match",
-      "close": "Close"
+      "close": "Close",
+      "toggleReplace": "Find and replace",
+      "replacePlaceholder": "Replace with",
+      "replace": "Replace",
+      "replaceAll": "Replace all",
+      "replaced": "{count, plural, =0 {Nothing replaced} one {Replaced 1} other {Replaced #}}"
     }
   },
   "database": {
