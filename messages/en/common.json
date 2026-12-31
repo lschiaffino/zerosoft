@@ -1198,6 +1198,7 @@
     "download": "Download for Mac",
     "releases": "All versions",
     "version": "v{version}",
+    "unavailable": "We couldn't find the latest build right now. The releases page has every version.",
     "note": "Apple hasn't notarized it yet. The first time, right-click the app and choose Open, or run <code>xattr -dr com.apple.quarantine ZeroBrowser.app</code>."
   },
   "desktop": {
