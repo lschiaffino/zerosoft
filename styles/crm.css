@@ -816,6 +816,17 @@ tr:hover .cell-quick { opacity: 0.8; }
 /* --- Stat cards: grilla de 6 (2 filas × 3) --- */
 
 .stat-cards-6 { grid-template-columns: repeat(3, 1fr); }
+/* Cada número ocupa la caja del número grande (conteo) y se apoya abajo: un monto (stat-num-small, más chico) queda
+   en la misma línea de base que un conteo y las etiquetas de una fila empiezan a la misma altura, aunque alguna
+   ocupe dos líneas en el teléfono. Reemplaza el relleno que imitaba el alto del número grande. min-height: un monto
+   largo que baja de línea en el teléfono agranda su caja en vez de taparse. */
+.stat-cards-6 .stat-card .stat-num {
+  display: flex;
+  align-items: flex-end;
+  min-height: calc(clamp(2.2rem, 3.6vw, 3.4rem) * 1.15);
+  line-height: 1.1;
+}
+.stat-cards-6 .stat-card .stat-num-small { padding: 0; }
 
 /* --- Overview: funnel con count + amount --- */
 
