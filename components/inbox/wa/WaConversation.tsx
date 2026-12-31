@@ -9,7 +9,7 @@ import { exportQuery } from '@/lib/chat-export-text';
 import ReplyFromSelect from '@/components/groups/ReplyFromSelect';
 import { defaultReplyLine } from '@/lib/same-chat';
 import { useRouter } from '@/i18n/navigation';
-import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
+import type { FolderDto, MessageDto, MessageQuote, ScheduledDto, SnippetDto, ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
 import { useScrollAnchor } from '@/components/ui/useScrollAnchor';
 import { atBottom as isAtBottom } from '@/lib/scroll-anchor';
 import { chatSpot, readChatSpot, restoreChatSpot, saveChatSpot } from '@/lib/chat-spot';
@@ -247,6 +247,11 @@ const WaConversation = forwardRef<
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   // Respondiendo en privado: el mensaje citado es de un grupo (su nombre va en la cita).
   const [replyChat, setReplyChat] = useState<{ msgId: string; id: string; title: string } | null>(null);
+  // Los mensajes que se respondieron (por id): si la respuesta no sale, la cita vuelve aunque el mensaje ya no esté cargado.
+  const repliedTo = useRef(new Map<string, MessageDto>());
+  useEffect(() => {
+    if (replyTo) repliedTo.current.set(replyTo.id, replyTo);
+  }, [replyTo]);
   const [editing, setEditing] = useState<MessageDto | null>(null);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [fullPickerFor, setFullPickerFor] = useState<string | null>(null);
@@ -957,6 +962,21 @@ const WaConversation = forwardRef<
     const k = kindOfQuote(q);
     return q.body || (k ? w(`kind.${k}`) : q.mediaType ? w('kind.document') : '');
   };
+  // La cita de la burbuja que aparece ya al mandar una respuesta (WaComposer), igual a la que trae el servidor.
+  const replyQuote: MessageQuote | null = replyTo
+    ? {
+        id: replyTo.id,
+        fromMe: replyTo.fromMe,
+        senderName: replyTo.senderName,
+        senderHandle: replyTo.senderHandle,
+        body: replyTo.body,
+        mediaType: replyTo.mediaType,
+        kind: kindOfQuote(replyTo),
+        hasMedia: replyTo.hasMedia,
+        ...(replyTo.mentionNames ? { mentionNames: replyTo.mentionNames } : {}),
+        ...(replyChat?.msgId === replyTo.id ? { chat: { id: replyChat.id, title: replyChat.title } } : {}),
+      }
+    : null;
   const quoteThumb = (q: Quotable) => {
     const k = kindOfQuote(q);
     if (!q.hasMedia || !quoteHasThumb(k) || q.meta?.viewOnce) return '';
@@ -1827,6 +1847,11 @@ const WaConversation = forwardRef<
           }
           editing={editing}
           replyToId={replyTo?.id ?? null}
+          replyQuote={replyQuote}
+          onReplyBack={(id) => {
+            const m = messages.find((x) => x.id === id) ?? repliedTo.current.get(id);
+            if (m) setReplyTo(m);
+          }}
           attach={(extra, tools) => (
             <AttachButton
               ref={attachRef}

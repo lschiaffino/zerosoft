@@ -113,6 +113,77 @@ for (const vp of [
   });
 }
 
+/** Saved views › Export view as CSV: el menú se cierra, el foco vuelve al botón y baja la vista abierta. */
+async function exportFromMenu(page: Page) {
+  const trigger = page.getByTestId('track-saved-views');
+  await trigger.click();
+  const item = page.getByTestId('track-view-export');
+  await expect(item).toBeVisible();
+  const download = page.waitForEvent('download');
+  await item.click();
+  const file = await download;
+  await expect(item).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  return readFile((await file.path())!, 'utf8');
+}
+
+test('Saved views › Export view as CSV baja la vista abierta, con vistas guardadas o sin ninguna', async ({ page, request }) => {
+  const s = await seed(request);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/en/app/track/team/${s.team}?group=priority`, { waitUntil: 'networkidle' });
+  await expect.poll(() => order(page)).toEqual(['urgent', 'high', 'low']);
+
+  // Sin vistas guardadas todavía: el menú dice que no hay y la opción igual está.
+  await page.getByTestId('track-saved-views').click();
+  await expect(page.locator('.track-saved-views-empty')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const all = await exportFromMenu(page);
+  expect(idsOf(all)).toEqual([s.urgent.identifier, s.high.identifier, s.low.identifier]);
+  expect(all).not.toContain(s.foreign.identifier);
+  await expect(page.getByText('Exported 3 issues to CSV').last()).toBeVisible();
+
+  // Con un filtro, solo lo filtrado (lo que se ve, aunque no esté guardado).
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('f');
+  await page.getByTestId('track-filter-quick').fill('low');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-issue-row]')).toHaveCount(1);
+  expect(idsOf(await exportFromMenu(page))).toEqual([s.low.identifier]);
+});
+
+test('la opción del menú de vistas entra en los cinco aspectos a 390, claro y oscuro', async ({ page, request }) => {
+  const s = await seed(request);
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    for (const look of LOOKS) {
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await switchLook(page, look);
+        await page.goto(`/en/app/track/team/${s.team}`, { waitUntil: 'networkidle' });
+        await expect(page.locator('[data-issue-row]').first()).toBeVisible();
+        await page.getByTestId('track-saved-views').click();
+        const item = page.getByTestId('track-view-export');
+        await expect(item).toBeVisible();
+        const m = await item.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const menu = el.closest('.track-saved-views-menu')!;
+          return { left: r.left, right: r.right, bottom: r.bottom, h: r.height, vw: innerWidth, vh: innerHeight, menu: menu.scrollWidth - menu.clientWidth, page: document.documentElement.scrollWidth - innerWidth };
+        });
+        expect(m.left, JSON.stringify(m)).toBeGreaterThanOrEqual(0);
+        expect(m.right, JSON.stringify(m)).toBeLessThanOrEqual(m.vw);
+        expect(m.bottom, JSON.stringify(m)).toBeLessThanOrEqual(m.vh);
+        expect(m.menu, JSON.stringify(m)).toBeLessThanOrEqual(0);
+        expect(m.page, JSON.stringify(m)).toBeLessThanOrEqual(0);
+        await shot(page, `track-view-export-menu-390-${look}-${scheme}`);
+        await page.keyboard.press('Escape');
+        await expect(item).toHaveCount(0);
+      }
+    }
+  } finally {
+    await switchLook(page, 'current');
+  }
+});
+
 test('la paleta con la opción de exportar entra en los cinco aspectos a 390', async ({ page, request }) => {
   const s = await seed(request);
   await page.setViewportSize({ width: 390, height: 844 });
