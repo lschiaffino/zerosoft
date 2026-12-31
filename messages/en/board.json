@@ -34,7 +34,13 @@
     "copied": "Copied",
     "disable": "Stop sharing",
     "enable": "Create link",
-    "on": "Shared"
+    "on": "Shared",
+    "expiry": "Link expires",
+    "expired": "Link expired",
+    "never": "Never",
+    "days": "{count, plural, one {In # day} other {In # days}}",
+    "expiresOn": "Stops working on {date}.",
+    "expiredHint": "This link no longer opens the board. Pick a new period to turn it back on."
   },
   "editor": {
     "back": "Boards",

@@ -34,7 +34,13 @@
     "copied": "Copiado",
     "disable": "Dejar de compartir",
     "enable": "Crear link",
-    "on": "Compartida"
+    "on": "Compartida",
+    "expiry": "El link vence",
+    "expired": "Link vencido",
+    "never": "Nunca",
+    "days": "{count, plural, one {En # día} other {En # días}}",
+    "expiresOn": "Deja de funcionar el {date}.",
+    "expiredHint": "Este link ya no abre la pizarra. Elegí otro plazo para volver a activarlo."
   },
   "editor": {
     "back": "Pizarras",
