@@ -17,6 +17,7 @@ const GLYPHS: Record<string, () => ReactNode> = {
   pin: () => <PinIcon size={18} />,
   forward: () => <Forwarded size={18} />,
   copy: () => <CopyIcon size={18} />,
+  copyImage: () => <CopyIcon size={18} />,
   edit: () => <PencilIcon size={18} />,
   stickerFav: () => <StarIcon size={18} />,
   replyPrivately: () => <ReplyIcon size={18} />,

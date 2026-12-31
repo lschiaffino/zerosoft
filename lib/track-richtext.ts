@@ -116,7 +116,7 @@ const editorMd = new Marked({
       return `<pre${lang ? ` data-lang="${escapeHtml(lang)}"` : ''}><code>${escapeHtml(token.text)}\n</code></pre>\n`;
     },
     listitem(item: Tokens.ListItem) {
-      const body = this.parser.parse(item.tokens, Boolean(item.loose));
+      const body = this.parser.parse(item.tokens);
       if (!item.task) return `<li>${body}</li>\n`;
       return `<li data-task="1" data-checked="${item.checked ? 'true' : 'false'}">${body}</li>\n`;
     },

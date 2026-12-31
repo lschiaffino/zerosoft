@@ -48,6 +48,8 @@
   "info": "Dados da mensagem",
   "deleteForMe": "Apagar para mim",
   "copied": "Copiado",
+  "copyPhoto": "Copiar foto",
+  "photoCopied": "Foto copiada",
   "forwarded": "Encaminhada",
   "forwardedMany": "Encaminhada com frequência",
   "youDeleted": "Você apagou esta mensagem",

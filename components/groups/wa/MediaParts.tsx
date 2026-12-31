@@ -11,6 +11,7 @@ import { videoBox } from './video-poster';
 import { mediaBox, mediaBoxStyle, mediaFit, placeholderBox } from './media-box';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { nextVoiceInRun } from '@/lib/wa-voice-chain';
+import { onePlayerProps, watchOnePlayer } from '@/lib/one-player';
 
 const SPEEDS = [1, 1.5, 2];
 const POS_KEY = 'wa-voice-pos:';
@@ -151,6 +152,8 @@ export function VoicePlayer({
 }) {
   const tw = useTranslations('groups.wa');
   const ref = useRef<HTMLAudioElement>(null);
+  // Un solo sonido a la vez (lib/one-player.ts): al arrancar esta, se pausa lo otro que suena.
+  useEffect(() => (ref.current ? watchOnePlayer(ref.current) : undefined), []);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [total, setTotal] = useState(seconds ?? 0);
@@ -270,6 +273,7 @@ export function VoicePlayer({
       <audio
         ref={ref}
         className="wa-audio-el"
+        data-one-player=""
         src={url || undefined}
         preload={voice ? 'none' : 'metadata'}
         onPlay={() => setPlaying(true)}
@@ -778,7 +782,7 @@ export function VideoView({ url, seconds, thumbnail, width, height, onOpen }: { 
   // Medidas leídas del archivo cuando el mensaje no las trae.
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const style = boxStyle(videoBox(width, height, natural));
-  if (!onOpen) return <video className="wa-video" src={url} controls preload="metadata" playsInline />;
+  if (!onOpen) return <video className="wa-video" {...onePlayerProps} src={url} controls preload="metadata" playsInline />;
   return (
     <button type="button" className="wa-video-thumb" style={style} onClick={onOpen} aria-label={t('wa.playVideo')}>
       <VideoPoster url={url} thumbnail={thumbnail} onSize={(w, h) => setNatural((n) => (n && n.w === w && n.h === h ? n : { w, h }))} />

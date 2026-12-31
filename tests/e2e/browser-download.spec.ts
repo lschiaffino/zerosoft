@@ -42,6 +42,9 @@ test('staff (demo): /app/browser ofrece la descarga para Mac y la nota de la pri
   const button = page.getByTestId('browser-download');
   await expect(button).toBeVisible();
   expect(await button.getAttribute('href')).toMatch(ZIP);
+  // Con el release encontrado no sale el aviso de "no se encontró", y Todas las versiones va a la lista.
+  await expect(page.getByTestId('browser-download-unavailable')).toHaveCount(0);
+  expect(await page.getByTestId('browser-releases').getAttribute('href')).toBe('https://github.com/lschiaffino/zerosoft-browser/releases');
   await expect(page.getByTestId('browser-download-note').locator('code')).toContainText('xattr -dr com.apple.quarantine');
   // Una subruta (la sección de Ajustes › Apps) lleva a la misma página.
   await page.goto('/en/app/browser/settings', { waitUntil: 'networkidle' });

@@ -282,7 +282,7 @@
   },
   "products": {
     "track": {
-      "desc": "Issues, ciclos e Gantt para times de produto."
+      "desc": "Issues, ciclos e Gantt para equipes de produto."
     },
     "crm": {
       "desc": "Contatos, negócios e pipelines para o seu time de vendas."
@@ -555,7 +555,7 @@
     "hero": {
       "title1": "Vinte e dois apps para o seu time.",
       "title2": "Zero licenças.",
-      "sub": "Alternativas open source ao HubSpot, Calendly, Linear, Notion, Bitly e mais 14 produtos que o seu time paga todo mês. Rode no seu servidor por $0 ou use na zerosoft Cloud.",
+      "sub": "Alternativas open source ao HubSpot, Calendly, Linear, Notion, Bitly e mais {more} produtos que o seu time paga todo mês. Rode no seu servidor por $0 ou use na zerosoft Cloud.",
       "ctaStart": "Comece grátis",
       "ctaSelfHost": "Hospede você",
       "note1": "Sem cartão",
@@ -1198,6 +1198,7 @@
     "download": "Baixar para Mac",
     "releases": "Todas as versões",
     "version": "v{version}",
+    "unavailable": "Não conseguimos encontrar a última versão agora. A página de versões tem todas.",
     "note": "A Apple ainda não notarizou o app. Na primeira vez, clique com o botão direito no app e escolha Abrir, ou rode <code>xattr -dr com.apple.quarantine ZeroBrowser.app</code>."
   },
   "desktop": {

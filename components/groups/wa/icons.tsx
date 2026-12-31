@@ -209,6 +209,13 @@ export const Download = (p: P) => (
     <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
   </Svg>
 );
+/** Imagen en imagen: una pantalla con una ventanita en la esquina de abajo a la derecha. */
+export const Pip = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="1.5" />
+    <rect x="12" y="12" width="6.5" height="4.5" rx="0.8" fill="currentColor" stroke="none" />
+  </Svg>
+);
 export const Lock = (p: P) => (
   <Svg strokeWidth={2.1} {...p}>
     <rect x="5" y="11" width="14" height="10" rx="1.5" />

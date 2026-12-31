@@ -24,7 +24,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-30',
+  lastReviewed: '2026-12-31',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -99,9 +99,9 @@ const parity: ProductParity = {
     row('follow-up', 'tasks', ['Follow-up prompts on the same workspace', 'Pedidos de seguimiento en el mismo espacio', 'Pedidos de acompanhamento no mesmo espaço'], 'have', {
       weight: 2,
       detail: [
-        'Same branch and changes, in a new VM with the earlier requests. New changes go to the open PR as another commit',
-        'Misma rama y mismos cambios, en una VM nueva con los pedidos anteriores. Lo nuevo sube al PR abierto como otro commit',
-        'Mesmo branch e mesmas mudanças, numa VM nova com os pedidos anteriores. O novo sobe ao PR aberto como outro commit',
+        'Same branch and changes, in a new VM with the earlier requests. New changes go to the open PR as another commit. A follow-up you start writing stays in your browser until you send it',
+        'Misma rama y mismos cambios, en una VM nueva con los pedidos anteriores. Lo nuevo sube al PR abierto como otro commit. Un seguimiento a medio escribir queda en tu navegador hasta que lo mandás',
+        'Mesmo branch e mesmas mudanças, numa VM nova com os pedidos anteriores. O novo sobe ao PR aberto como outro commit. Um acompanhamento escrito pela metade fica no seu navegador até você enviar',
       ],
     }),
     row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'partial', {

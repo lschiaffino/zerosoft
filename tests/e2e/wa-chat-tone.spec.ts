@@ -166,6 +166,13 @@ for (const width of [1280, 390]) {
       let select = await openInboxInfo(page, threadId, name);
       await expect(select).toHaveValue('default');
       await expect(page.getByTestId('chat-tone')).toBeVisible();
+      // El select va debajo de la ayuda, que usa el ancho de la fila (antes, a su lado, quedaba en renglones angostos).
+      const row = (await page.getByTestId('chat-tone').boundingBox())!;
+      const help = (await page.getByTestId('chat-tone').locator('.ib-wa-muted').boundingBox())!;
+      const sel = (await select.boundingBox())!;
+      expect(sel.y, 'select debajo de la ayuda').toBeGreaterThanOrEqual(help.y + help.height - 1);
+      expect(help.width, 'ayuda a lo ancho').toBeGreaterThan(row.width * 0.6);
+      expect(sel.x + sel.width).toBeLessThanOrEqual(row.x + row.width + 1);
       const before = await notes(page);
       await select.selectOption('bell');
       await expect.poll(async () => (await notes(page)) - before).toBe(2);
