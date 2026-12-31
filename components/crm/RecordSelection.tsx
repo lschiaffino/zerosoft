@@ -5,8 +5,9 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import { keepShown, nextSelection } from './recordSelectionModel';
+import SelectAllMatching, { useListQuery, type MatchingSelection } from './SelectAllMatching';
 
-/** Objetos con selección liviana en su tabla: por ahora, solo para Agregar a lista. */
+/** Objetos con selección liviana en su tabla: por ahora, solo para Agregar a lista (la página o toda la vista). */
 export type SelectionEntity = 'tickets' | 'leads';
 
 interface Selection {
@@ -27,20 +28,30 @@ export function RecordSelectionProvider({
   entity,
   rowIds,
   lists,
+  total,
   children,
 }: {
   entity: SelectionEntity;
   rowIds: string[];
   /** Listas estáticas del mismo objeto que la persona ve. */
   lists: Array<{ id: string; name: string }>;
+  /** Cuántos muestra la tabla en total (todas las páginas): con más que la página, "Elegir los N de esta vista". */
+  total?: number;
   children: ReactNode;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
+  // "Elegir los N de esta vista": la acción va sobre la query del listado (el server la vuelve a evaluar).
+  const [matching, setMatching] = useState<MatchingSelection | null>(null);
+  const listQuery = useListQuery();
   const key = rowIds.join(',');
   useEffect(() => {
     setSelected((prev) => keepShown(prev, key ? key.split(',') : []));
   }, [key]);
+  // Otro filtro, orden o vista: la selección de la vista anterior ya no vale.
+  useEffect(() => setMatching(null), [listQuery]);
+  const liveMatching = matching && matching.query === listQuery ? matching : null;
+  const allShown = rowIds.length > 0 && rowIds.every((id) => selected.has(id));
 
   const value = useMemo<Selection | null>(
     () =>
@@ -50,10 +61,12 @@ export function RecordSelectionProvider({
             rowIds,
             toggle: (id) => {
               setNotice(null);
+              setMatching(null);
               setSelected((prev) => nextSelection(prev, rowIds, id));
             },
             toggleAll: () => {
               setNotice(null);
+              setMatching(null);
               setSelected((prev) => nextSelection(prev, rowIds, 'all'));
             },
           }
@@ -66,14 +79,32 @@ export function RecordSelectionProvider({
   return (
     <Ctx.Provider value={value}>
       {value && rowIds.length > 0 && <SelectAllMobile />}
+      {value && allShown && total !== undefined && (
+        <SelectAllMatching
+          entity={entity}
+          pageCount={rowIds.length}
+          total={total}
+          matching={liveMatching}
+          onMatching={setMatching}
+          onClear={() => {
+            setMatching(null);
+            setSelected(new Set());
+          }}
+        />
+      )}
       {children}
       {value && selected.size > 0 && (
         <AddToListBar
           entity={entity}
           ids={[...selected]}
+          matching={liveMatching}
           lists={lists}
-          onClear={() => setSelected(new Set())}
+          onClear={() => {
+            setMatching(null);
+            setSelected(new Set());
+          }}
           onDone={(text) => {
+            setMatching(null);
             setSelected(new Set());
             setNotice(text);
           }}
@@ -140,12 +171,15 @@ export function SelectableRow({ id, label, testId, children }: { id: string; lab
 function AddToListBar({
   entity,
   ids,
+  matching,
   lists,
   onClear,
   onDone,
 }: {
   entity: SelectionEntity;
   ids: string[];
+  /** "Elegir los N de esta vista": se manda la query en vez de los ids. */
+  matching: MatchingSelection | null;
   lists: Array<{ id: string; name: string }>;
   onClear: () => void;
   onDone: (notice: string) => void;
@@ -176,7 +210,7 @@ function AddToListBar({
     const res = await fetch(`/api/crm/lists/${listId}/members`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ recordIds: ids }),
+      body: JSON.stringify(matching ? { matching: { query: matching.query } } : { recordIds: ids }),
     }).catch(() => null);
     const data = (await res?.json().catch(() => null)) as { count?: number; error?: string } | null;
     setBusy(false);
@@ -194,7 +228,7 @@ function AddToListBar({
   return (
     <div className="bulk-bar hs-bulk" role="toolbar" aria-label={t('bulkBar.label')} ref={bar} data-testid="crm-bulk-bar">
       <span className="bulk-count" data-testid="bulk-count">
-        {t('contacts.bulk.selected', { count: ids.length })}
+        {t('contacts.bulk.selected', { count: matching ? matching.count : ids.length })}
       </span>
       <span className="bk-action">
         <button

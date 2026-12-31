@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { matchingCount } from './recordSelectionModel';
 
 export interface MatchingSelection {
   /** La query del listado que el server vuelve a evaluar. */
@@ -36,7 +37,7 @@ export default function SelectAllMatching({
   onMatching,
   onClear,
 }: {
-  entity: 'contacts' | 'companies' | 'deals';
+  entity: 'contacts' | 'companies' | 'deals' | 'tickets' | 'leads';
   /** Filas elegidas en la página. */
   pageCount: number;
   /** Cuántos muestra el listado en total. */
@@ -51,6 +52,12 @@ export default function SelectAllMatching({
   const [error, setError] = useState(false);
 
   async function selectAll() {
+    // Tickets y leads no tienen ruta bulk: el total ya es el de la tabla (con el alcance de quien mira)
+    // y la acción vuelve a evaluar la query en el server.
+    if (entity === 'tickets' || entity === 'leads') {
+      onMatching({ query, ...matchingCount(total) });
+      return;
+    }
     setBusy(true);
     setError(false);
     const res = await fetch(`/api/crm/${entity}/bulk`, {

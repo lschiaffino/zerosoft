@@ -155,9 +155,10 @@ describe('rutas y acceso', () => {
 
     const add = await membersRoute.POST(req(`http://x/api/crm/lists/${list.id}/members`, 'POST', { recordIds: [tk.id] }), params(list.id));
     expect(((await add.json()) as { count: number }).count).toBe(1);
-    // "Todos los que coinciden" sale de las tablas de contactos, empresas y deals.
+    // "Todos los que coinciden" también en tickets: el único ticket ya está en la lista.
     const matching = await membersRoute.POST(req(`http://x/api/crm/lists/${list.id}/members`, 'POST', { matching: { query: '' } }), params(list.id));
-    expect(matching.status).toBe(400);
+    expect(matching.status).toBe(200);
+    expect(((await matching.json()) as { count: number }).count).toBe(0);
     const got = (await (await listRoute.GET(req(`http://x/api/crm/lists/${list.id}`, 'GET'), params(list.id))).json()) as {
       tickets: Array<{ id: string }>;
       members: unknown[];

@@ -634,12 +634,14 @@ export default function CommandSearch({
         .sort((x, y) => (q.trim() ? x.r - y.r || x.i - y.i : x.i - y.i))
         .map(({ a }) => ({ group: 'context', label: a.label, meta: a.meta ?? '', href: '', action: a }))
     : [];
+  // Un contexto con solo acciones que aparecen al tipear (exportar la vista de Track) no cambia la paleta vacía.
+  const hasContext = Boolean(context?.actions.some((a) => !a.searchOnly));
   // En Track, con un issue o una selección en contexto y sin tipear, la paleta
   // es la del issue (como Linear): sin las acciones de otras apps.
-  const shownItems = context && inTrack && !q.trim() ? items.filter((i) => i.group === 'track') : items;
+  const shownItems = hasContext && inTrack && !q.trim() ? items.filter((i) => i.group === 'track') : items;
   const visible: ResultItem[] = pageItems
     ? pageItems.map((a) => ({ group: 'context', label: a.label, meta: a.meta ?? '', href: '', action: a }))
-    : [...contextItems, ...(!q.trim() && !context ? recentItems : []), ...shownItems];
+    : [...contextItems, ...(!q.trim() && !hasContext ? recentItems : []), ...shownItems];
 
   const search = useCallback(
     async (query: string) => {

@@ -12,7 +12,7 @@ export type BranchOp = (typeof BRANCH_OPS)[number];
 /**
  * Entidades de una condición. 'ticket' solo vale en workflows de tickets (el
  * ticket inscripto): sin ticket en el evento, la condición no se cumple. Los
- * tickets no tienen listas ni el disparador por criterios.
+ * tickets no tienen el disparador por criterios, pero sí la pertenencia a sus listas.
  */
 export const CONDITION_ENTITIES = ['contact', 'company', 'deal', 'ticket'] as const;
 export type ConditionEntity = (typeof CONDITION_ENTITIES)[number];
@@ -94,9 +94,8 @@ export function isListCondition(c: Pick<EnrollCondition, 'field'>): boolean {
 }
 
 /** Objeto de las listas que puede mirar una condición sobre esa entidad. */
-export function listEntityFor(entity: ConditionEntity): 'contacts' | 'companies' | 'deals' {
-  // Un ticket no tiene listas (parseCondition descarta esa condición): nunca llega acá.
-  return entity === 'company' ? 'companies' : entity === 'deal' ? 'deals' : 'contacts';
+export function listEntityFor(entity: ConditionEntity): 'contacts' | 'companies' | 'deals' | 'tickets' {
+  return entity === 'company' ? 'companies' : entity === 'deal' ? 'deals' : entity === 'ticket' ? 'tickets' : 'contacts';
 }
 
 // ---------- Actividad reciente ----------
@@ -154,9 +153,9 @@ export function parseCondition(v: unknown): EnrollCondition | null {
     return out;
   }
   if (field === LIST_FIELD) {
-    // Solo "es miembro" o "no es miembro", y siempre con una lista (los tickets no tienen listas).
+    // Solo "es miembro" o "no es miembro", y siempre con una lista (de tickets también, en un workflow de tickets).
     const listId = str(v.value).trim().slice(0, 100);
-    if (!listId || entity === 'ticket') return null;
+    if (!listId) return null;
     const out: EnrollCondition = { entity, field, op: str(v.op) === 'not_equals' ? 'not_equals' : 'equals', value: listId };
     const g = Number(v.group);
     if (Number.isInteger(g) && g > 0 && g < MAX_FILTER_GROUPS) out.group = g;
