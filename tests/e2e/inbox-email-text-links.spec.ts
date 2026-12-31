@@ -24,6 +24,9 @@ const BODY = [
   'Mirá “https://example.test/promo” 🔥 https://example.test/oferta🔥',
   'Te paso logo@2x.png y escribime a <ventas@example.test>',
   `Seguimiento: ${LONG}`,
+  '',
+  'El 29 dic 2026, Ana escribió:',
+  '> El formulario está en <https://example.test/formulario>.',
 ].join('\n');
 
 async function query<T>(sql: string, args: string[]): Promise<T[]> {
@@ -84,6 +87,11 @@ test('links in a plain-text email open the page they name, in every look', async
     await expect(a).toHaveAttribute('target', '_blank');
     await expect(a).toHaveAttribute('rel', /noopener/);
   }
+  // La parte citada, al abrirla, también tiene sus links.
+  await page.getByRole('button', { name: 'Show quoted text' }).click();
+  const quoted = page.locator('.ib-quoted');
+  await expect(quoted).toContainText('El formulario está en');
+  await expect(quoted.locator('a')).toHaveAttribute('href', 'https://example.test/formulario');
 
   for (const [i, look] of LOOKS.entries()) {
     const theme = i % 2 === 0 ? 'light' : 'dark';

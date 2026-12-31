@@ -288,7 +288,7 @@ function Bubble({
             {showQuote ? t('hideQuote') : t('showQuote')}
           </button>
         )}
-        {quoted && showQuote && <div className="ib-mail-body ib-quoted">{quoted}</div>}
+        {quoted && showQuote && <div className="ib-mail-body ib-quoted">{linkify(quoted)}</div>}
         {!!m.meta?.attachments?.length && (
           <ul className="ib-mail-atts" aria-label={t('attachments')} data-testid="mail-attachments">
             {m.meta.attachments.map((a, i) => {
