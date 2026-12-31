@@ -4,6 +4,7 @@ import { getCurrentUser, realUserId } from '@/lib/session';
 import { undoImport } from '@/lib/crm-import-history';
 import { sessionImportViewer } from '@/lib/crm-import-history-viewer';
 import { crmError, forbidden, limitAction, notFound, unauthorized } from '@/lib/crm-http';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,5 +27,6 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return crmError(400, 'invalid_input');
   const res = await undoImport(await sessionImportViewer(user), parsed.data.id);
   if (!res.ok) return res.code === 'forbidden' ? forbidden() : notFound();
+  await logCrmAudit(user, 'import.undone', { count: res.deleted, headers: req.headers });
   return NextResponse.json({ deleted: res.deleted });
 }

@@ -16,6 +16,8 @@ import type { StatusTime } from '@/lib/track-status-time';
 import { MarkdownView } from '../MarkdownView';
 import SlaChip from './SlaChip';
 import { aiErrorKey, call, useIssueInsights } from './api';
+import { reloadIssueCrew, useIssueCrewTasks } from '../IssueCrew';
+import { isActive as crewActive } from '@/lib/crew/types';
 
 // ---------- Resumen con IA ----------
 
@@ -630,10 +632,43 @@ function StatusTimeProp({ data }: { data: StatusTime }) {
   );
 }
 
-export function IssueSideExtras({ issueId, watch }: { issueId: string; watch?: string }) {
+/** Repos de Crew de quien mira (sus cuentas de GitHub en Fleet), si este servidor puede correr agentes. */
+function useCrewRepos(enabled: boolean): string[] {
+  const [repos, setRepos] = useState<string[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    void (async () => {
+      const res = await fetch('/api/crew/repos', { cache: 'no-store' }).catch(() => null);
+      const body = (await res?.json().catch(() => null)) as { repos?: Array<{ repo: string }>; runner?: { ready?: boolean } } | null;
+      if (alive && res?.ok && body?.runner?.ready) setRepos((body.repos ?? []).map((r) => r.repo).slice(0, 20));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
+  return repos;
+}
+
+export function IssueSideExtras({
+  issueId,
+  watch,
+  crew = false,
+  onIssueChange,
+}: {
+  issueId: string;
+  watch?: string;
+  /** Quien mira puede usar Crew: el issue se le puede delegar a Crew en uno de sus repos. */
+  crew?: boolean;
+  /** Delegar a Crew asigna el issue y lo pasa a "en curso": la página lo vuelve a leer. */
+  onIssueChange?: () => void;
+}) {
   const t = useTranslations('trackTriage');
+  const tc = useTranslations('track.crew');
   const { data, reload } = useIssueInsights(issueId);
   const [error, setError] = useState<string | null>(null);
+  const crewRepos = useCrewRepos(crew);
+  const crewTasks = useIssueCrewTasks(issueId, crew);
   // Cambió la prioridad o el estado: el SLA se recalcula en el servidor.
   const seen = useRef(watch);
   useEffect(() => {
@@ -644,6 +679,18 @@ export function IssueSideExtras({ issueId, watch }: { issueId: string; watch?: s
   if (!data) return null;
   // El delegate sigue siendo el agente de la última sesión hasta que se lo quita (como en Linear).
   const current = data.sessions.find((s) => s.state !== 'stopped') ?? null;
+  // Sin sesión abierta, una tarea de Crew en curso del issue hace de delegate (Crew trabaja en ese repo).
+  const crewNow = current ? null : (crewTasks.find((x) => crewActive(x.status)) ?? null);
+  const crewName = (repo: string) => tc('delegateTo', { repo });
+
+  const delegateCrew = async (repo: string) => {
+    setError(null);
+    const res = await call('/api/crew/tasks', { method: 'POST', json: { repo, trackIssueId: issueId } });
+    if (res.ok) {
+      void reloadIssueCrew(issueId);
+      onIssueChange?.();
+    } else setError(t('agents.error'));
+  };
 
   const delegate = async (kind: string, agentId: string) => {
     setError(null);
@@ -682,14 +729,14 @@ export function IssueSideExtras({ issueId, watch }: { issueId: string; watch?: s
             ariaLabel={t('agents.delegate')}
             width={240}
             trigger={
-              <span data-testid="track-agent-trigger" className={current ? undefined : 'track-x-muted'}>
-                {current ? current.agentName : t('agents.none')}
+              <span data-testid="track-agent-trigger" data-crew={crewNow ? crewNow.repo : undefined} className={current || crewNow ? undefined : 'track-x-muted'}>
+                {current ? current.agentName : crewNow ? crewName(crewNow.repo) : t('agents.none')}
               </span>
             }
           >
             {(close) => (
               <>
-                {data.agents.length === 0 && <p className="ui-help track-x-menu-note">{t('agents.noAgents')}</p>}
+                {data.agents.length === 0 && crewRepos.length === 0 && <p className="ui-help track-x-menu-note">{t('agents.noAgents')}</p>}
                 {data.agents.map((a) => (
                   <button
                     key={`${a.kind}:${a.id}`}
@@ -707,6 +754,34 @@ export function IssueSideExtras({ issueId, watch }: { issueId: string; watch?: s
                     {a.kind === 'external' && <span className="track-menu-meta">{t('agents.external')}</span>}
                   </button>
                 ))}
+                {crewRepos.length > 0 && (
+                  <>
+                    {data.agents.length > 0 && <div className="track-menu-sep" role="separator" />}
+                    <p className="track-menu-heading" id={`track-crew-agents-${issueId}`}>
+                      {tc('title')}
+                    </p>
+                    <div role="group" aria-labelledby={`track-crew-agents-${issueId}`}>
+                      {crewRepos.map((repo) => (
+                        <button
+                          key={repo}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={crewNow?.repo === repo}
+                          className="track-menu-item"
+                          title={crewName(repo)}
+                          onClick={() => {
+                            close();
+                            void delegateCrew(repo);
+                          }}
+                          data-testid="track-agent-crew-option"
+                          data-repo={repo}
+                        >
+                          <span className="track-menu-label data">{repo}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
                 {current && (
                   <button
                     type="button"

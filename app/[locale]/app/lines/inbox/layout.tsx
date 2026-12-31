@@ -22,6 +22,7 @@ import GetStarted from '@/components/groups/GetStarted';
 import { mirrorSummary } from '@/lib/fleet/link';
 import SampleBanner from '@/components/groups/SampleBanner';
 import { roleAtLeast } from '@/lib/teams';
+import { briefCardOn } from '@/lib/daily-brief';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +36,7 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
   // Admins, o members con permiso para conectar números: ven el camino para conectar uno.
   const canConnect = numberManager(user).canAdd;
   // Todo junto, también la línea elegida y la vista de tablero (antes se esperaban una detrás de otra al final).
-  const [numbers, lineGroups, labels, people, teams, properties, lists, agents, tf, selectedLine, kanban, hdrs] = await Promise.all([
+  const [numbers, lineGroups, labels, people, teams, properties, lists, agents, tf, selectedLine, kanban, hdrs, briefCard] = await Promise.all([
     listNumbers(user.id, viewer),
     // Solo los grupos donde ve alguna línea (lib/groups-line-groups.ts).
     listLineGroups(user.id, viewer),
@@ -49,6 +50,8 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
     getSelectedLine(viewer),
     getKanbanPrefs(viewer).catch(() => null),
     headers(),
+    // La tarjeta "Hoy" arranca apagada (lib/daily-brief.ts).
+    briefCardOn(me),
   ]);
 
   if (numbers.length === 0) {
@@ -96,10 +99,11 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
         me={me}
         canExport={roleAtLeast(viewer.role, 'admin')}
         initialLists={lists}
-        numbers={numbers.map((n) => ({ id: n.id, name: n.name || (n.phone ? `+${n.phone}` : ''), phone: n.phone, ownerId: n.ownerId, ownerName: n.ownerName, color: n.color, groupId: n.groupId }))}
+        numbers={numbers.map((n) => ({ id: n.id, name: n.name, phone: n.phone, status: n.status, ownerId: n.ownerId, ownerName: n.ownerName, color: n.color, groupId: n.groupId }))}
         lineGroups={lineGroups.map((g) => ({ id: g.id, name: g.name }))}
         initialLine={selectedLine}
         initialKanban={kanban?.on ?? false}
+        briefEnabled={briefCard}
         agentsRow={agents ? { href: '/app/lines/agents', label: tf('mirror.row'), unread: agents.unread, waiting: agents.waiting, waitingLabel: tf('mirror.waiting', { n: agents.waiting }) } : null}
       >
         {props.children}

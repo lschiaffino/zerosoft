@@ -325,7 +325,11 @@ final class MainWindowUITests: XCTestCase {
             XCTAssertTrue(text(app, "zs-fixture-ok").waitForExistence(timeout: 20))
             try openLink(app, raw)
             waitForLabel(app, "zs-test-deeplink", equals: want == "refused" ? "link 1 refused \(raw)" : "link 1 \(want)")
-            XCTAssertTrue(text(app, "zs-fixture-ok").exists, "a refused link changed the page: \(raw)")
+            // Not `.exists` (a snapshot): after the auth callback the app comes to the front and the web
+            // view's accessibility tree is rebuilt for a moment, so the marker was briefly missing on
+            // a page that had not changed (CI macos-15, 2026-12-25). A page that navigated away would
+            // not bring it back.
+            XCTAssertTrue(text(app, "zs-fixture-ok").waitForExistence(timeout: 5), "a refused link changed the page: \(raw)")
             XCTAssertFalse(element(app, "zs-error-view").exists, raw)
             app.terminate()
         }

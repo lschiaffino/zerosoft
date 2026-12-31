@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useToastLift } from '@/lib/toast-lift';
 
 /** Aviso corto abajo a la derecha (se va solo). */
 export interface ToastAction {
@@ -16,8 +17,10 @@ export function useToast(): [ReactNode, (msg: string, bad?: boolean, action?: To
     const id = setTimeout(() => setToast(null), toast.action ? 8000 : 3500);
     return () => clearTimeout(id);
   }, [toast]);
+  // En el teléfono, arriba de la caja de escribir del chat abierto (no la tapa).
+  const lift = useToastLift<HTMLDivElement>(toast, Boolean(toast));
   const node = (
-    <div className="ui-toasts" role="status" aria-live="polite">
+    <div ref={lift} className="ui-toasts" role="status" aria-live="polite">
       {toast && (
         <div className="ui-toast" data-tone={toast.bad ? 'error' : undefined}>
           {toast.msg}
@@ -25,6 +28,7 @@ export function useToast(): [ReactNode, (msg: string, bad?: boolean, action?: To
             <button
               type="button"
               className="ui-toast-action"
+              data-testid="toast-action"
               onClick={() => {
                 const act = toast.action;
                 setToast(null);

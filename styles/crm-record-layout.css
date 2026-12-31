@@ -77,6 +77,23 @@
 .rec-report .rb-scroll { max-width: 100%; overflow-x: auto; }
 .rec-report-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: 0.8125rem; }
 .rec-report-note { margin: 0; }
+/* Tarjeta de app: lo que sirve la app del workspace, de solo lectura. */
+.rec-app { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rec-app-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rec-app-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rec-app-item + .rec-app-item { padding-top: 10px; border-top: 1px solid var(--line); }
+.rec-app-title { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+a.rec-app-title { text-decoration: none; }
+a.rec-app-title:hover { text-decoration: underline; }
+.rec-app-props a { overflow-wrap: anywhere; }
+.rec-app-status { display: inline-flex; align-items: baseline; gap: 6px; }
+.rec-app-status::before { content: ''; flex: none; width: 7px; height: 7px; background: var(--brand-gray-2); transform: translateY(-1px); }
+.rec-app-status[data-tone='success']::before { background: var(--ok); }
+.rec-app-status[data-tone='warning']::before { background: var(--warn); }
+.rec-app-status[data-tone='danger']::before { background: var(--bad); }
+.rec-app-status[data-tone='info']::before { background: var(--accent); }
+.rec-app-foot { align-items: center; }
+.rec-app-error { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .rec3-identity { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
 @media (min-width: 1500px) {
@@ -367,6 +384,22 @@
   .rec3-about .prop-row .prop-edit,
   .rec3-about .prop-row .prop-lock { grid-column: 2; grid-row: 1 / span 2; }
   .rec-topbar-actions { justify-content: flex-start; margin-left: 0; }
+  /* En el teléfono el nombre va primero: la barra de arriba y la pila de la ficha se vuelven una
+     sola pila, con volver y ‹ › en la primera línea, el nombre y sus acciones rápidas, y después
+     los botones de la barra (seguir, llamar, playbooks...), como la ficha de HubSpot en el
+     teléfono. Una fila que se parte (no una columna) para que volver y ‹ › compartan la línea. */
+  .rec3-page { flex-flow: row wrap; gap: 16px 8px; }
+  .rec-topbar,
+  .rec3 { display: contents; }
+  .rec3-page > *,
+  .rec-topbar > *,
+  .rec3 > *,
+  .rec3-left > *,
+  .rec3-mid > *,
+  .rec3 .rec3-tabs { flex: 1 1 100%; min-width: 0; }
+  .rec-topbar > :is(.ui-page-back, .rec-nav) { flex: 0 1 auto; }
+  .rec3-identity { order: 0; }
+  .rec-topbar-actions { order: 1; }
   .rec-recent li { grid-template-columns: minmax(0, 1fr) auto; }
   .rec-recent-type { grid-column: 1 / -1; }
 }

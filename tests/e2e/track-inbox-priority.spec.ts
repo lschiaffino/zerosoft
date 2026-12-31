@@ -212,6 +212,11 @@ test('390: sin scroll lateral, menú "…" de 40px que cierra con Esc y clic afu
   await more.click();
   await expect(page.getByRole('menu')).toBeVisible();
   await expect(page.getByRole('menuitem')).toHaveCount(6);
+  // Las opciones de posponer se leen enteras ("Snooze" va una vez arriba, no en cada opción).
+  for (const p of ['hour', 'tomorrow', 'nextWeek']) {
+    const label = page.getByTestId(`track-inbox-snooze-${p}`).locator('.track-menu-label');
+    expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `opción ${p}`).toBe(true);
+  }
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
   await more.click();

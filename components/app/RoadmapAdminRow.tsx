@@ -217,7 +217,7 @@ export function RoadmapAdminRow({
                 className="input data"
                 value={draft.shippedChangelogId}
                 maxLength={120}
-                pattern="[A-Za-z0-9_-]*"
+                pattern="[A-Za-z0-9_\-]*"
                 onChange={(e) => set('shippedChangelogId', e.target.value)}
               />
               <span className="ui-help">{t('admin.changelogHint')}</span>

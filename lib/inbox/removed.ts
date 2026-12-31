@@ -119,5 +119,6 @@ export async function listRemoved(owner: string, now = new Date()): Promise<Thre
     draft: '',
     removedAt: r.removed_at,
     purgeAt: purgeAtOf(r.removed_at),
+    ...(r.email_bin === 'trash' || r.email_bin === 'spam' ? { bin: r.email_bin } : {}),
   }));
 }

@@ -16,7 +16,7 @@ import {
 } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
-import { escapeHtml, TRACK_MARKDOWN_MAX } from '@/lib/track-markdown';
+import { escapeHtml, hexTextColor, TEXT_COLORS, TEXT_FONT_LABELS, TEXT_FONTS, textStyleAttrs, TRACK_MARKDOWN_MAX } from '@/lib/track-markdown';
 import {
   blockRuleFor,
   inlineRuleFor,
@@ -27,6 +27,7 @@ import {
   type RtNode,
 } from '@/lib/track-richtext';
 import { safeHexColor } from '@/lib/track-color';
+import { listCopyPayload } from '@/lib/track-list-copy';
 import { mentionLabel, refCache, rememberMembers, resolveRefs, statusGlyph, type RefInfo } from './issueRefs';
 import TrackIcon, { type TrackIconName } from './TrackIcon';
 import { onDiagramThemeChange, syncEditorMermaid } from '../mermaid';
@@ -63,6 +64,8 @@ interface RichEditorProps {
   /** ⌘↵ fuera de una tarea (en una tarea, ⌘↵ la tilda, como en Linear). */
   onSubmit?: () => void;
   onEscape?: () => void;
+  /** Backspace con el editor vacío (un solo párrafo sin texto): la descripción del issue vuelve al título, como Linear. */
+  onBackspaceEmpty?: () => void;
   onFocus?: () => void;
   /** El foco salió del editor entero (no a su menú o barra). */
   onBlur?: () => void;
@@ -83,6 +86,8 @@ interface RichEditorProps {
   issueRefs?: boolean;
   /** Barra de formato fija (negrita, cursiva, listas, link, mención), como el editor de notas de HubSpot. */
   toolbar?: boolean;
+  /** Con la barra fija: suma color y tamaño de texto (emails, firma y notas del CRM). Por defecto no. */
+  textStyle?: boolean;
   /**
    * Links `[[` a páginas de Docs: busca por título y ofrece crear una nueva.
    * Por defecto, igual que `issueRefs` (en Track sí, fuera de Track no).
@@ -149,6 +154,9 @@ function exec(cmd: string, arg?: string): boolean {
   return document.execCommand(cmd, false, arg);
 }
 
+/** La clave del nombre de cada botón de estilo de la barra fija (y su `data-format`). */
+const STYLE_LABEL = { color: 'textColor', size: 'textSize', font: 'textFont' } as const;
+
 function caretRange(): Range | null {
   const sel = window.getSelection();
   return sel && sel.rangeCount ? sel.getRangeAt(0) : null;
@@ -173,6 +181,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     onUpload,
     onSubmit,
     onEscape,
+    onBackspaceEmpty,
     onFocus,
     onBlur,
     autoFocus,
@@ -181,6 +190,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     onComment,
     issueRefs = true,
     toolbar: fixedToolbar = false,
+    textStyle = false,
     docLinks = issueRefs,
     onCreateDoc,
   },
@@ -214,6 +224,37 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
   const [toolbar, setToolbar] = useState<{ top: number; left: number } | null>(null);
   const [linkInput, setLinkInput] = useState<{ range: Range; value: string } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [styleMenu, setStyleMenu] = useState<'color' | 'size' | 'font' | null>(null);
+  const styleRef = useRef<HTMLSpanElement>(null);
+  /** Lo elegido en el texto al abrir el menú: el color libre se escribe en un campo, que se lleva el foco y la selección. */
+  const styleRange = useRef<Range | null>(null);
+  /** El color libre que se está eligiendo (`#rrggbb`). */
+  const [customColor, setCustomColor] = useState('#1a73e8');
+  // El menú de color, de tamaño o de tipografía se cierra al tocar afuera.
+  useEffect(() => {
+    if (!styleMenu) return;
+    const onDown = (e: PointerEvent) => {
+      if (!styleRef.current?.contains(e.target as Node)) setStyleMenu(null);
+    };
+    // Esc cierra el menú y nada más, esté donde esté el foco (el botón de la
+    // barra no se lo lleva): se atiende antes que nadie, así no cierra también
+    // el formulario o el panel que contiene al editor.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const inMenu = styleRef.current?.contains(document.activeElement) ?? false;
+      setStyleMenu(null);
+      // El foco estaba en un campo del menú, que deja de existir: vuelve al texto.
+      if (inMenu) rootRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, [styleMenu]);
   const [tooLong, setTooLong] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const menuId = `rte-${useId().replace(/:/g, '')}`;
@@ -861,6 +902,99 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     emit();
   }
 
+  /**
+   * Color, tamaño o tipografía del texto elegido (dentro de un mismo párrafo). `null` vuelve al de siempre: si la
+   * selección está dentro de un tramo con ese estilo, se lo saca al tramo entero.
+   */
+  function applyTextStyle(kind: 'color' | 'size' | 'font', value: string | null) {
+    setStyleMenu(null);
+    const root = rootRef.current;
+    // La selección de cuando se abrió el menú, si el foco se fue a un campo del menú (el color libre).
+    const saved = styleRange.current;
+    styleRange.current = null;
+    let r = caretRange();
+    if (root && saved && (!r || r.collapsed || !root.contains(r.commonAncestorContainer)) && root.contains(saved.commonAncestorContainer)) {
+      root.focus();
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(saved);
+      r = saved;
+    }
+    if (!root || !r || r.collapsed || !root.contains(r.commonAncestorContainer)) return;
+    const name = kind === 'color' ? 'data-color' : kind === 'size' ? 'data-size' : 'data-font';
+    const STYLED = 'span[data-color], span[data-size], span[data-font]';
+    const styleOf = (el: Element) => ({ 'data-color': el.getAttribute('data-color'), 'data-size': el.getAttribute('data-size'), 'data-font': el.getAttribute('data-font') });
+    const attrsOf = (st: Record<string, string | null | undefined>) => textStyleAttrs({ color: st['data-color'], size: st['data-size'], font: st['data-font'] });
+    const restyle = (el: Element) => {
+      el.removeAttribute(name);
+      const a = attrsOf(styleOf(el));
+      if (!a.cls) {
+        el.replaceWith(...Array.from(el.childNodes));
+        return;
+      }
+      el.className = a.cls;
+      if (a.style) el.setAttribute('style', a.style);
+      else el.removeAttribute('style');
+    };
+    const frag = r.cloneContents();
+    if (frag.querySelector('p, div, li, h1, h2, h3, h4, h5, h6, pre, blockquote, ul, ol, table, hr')) return;
+    root.focus();
+    const start = r.startContainer.nodeType === 1 ? (r.startContainer as Element) : r.startContainer.parentElement;
+    const around = start?.closest(`span[${name}]`);
+    if (!value && around && root.contains(around)) {
+      restyle(around);
+      emit();
+      return;
+    }
+    const holder = document.createElement('div');
+    holder.appendChild(frag);
+    holder.querySelectorAll(`span[${name}]`).forEach(restyle);
+    // Dos tramos seguidos que quedaron con el mismo estilo se unen en uno.
+    holder.querySelectorAll(STYLED).forEach((el) => {
+      const prev = el.previousSibling;
+      if (!(prev instanceof HTMLElement) || prev.tagName !== 'SPAN') return;
+      if ((['data-color', 'data-size', 'data-font'] as const).some((k) => prev.getAttribute(k) !== el.getAttribute(k))) return;
+      el.prepend(...Array.from(prev.childNodes));
+      prev.remove();
+    });
+    const html = holder.innerHTML;
+    if (!html) return;
+    const span = (inner: string, st: Record<string, string | null | undefined>) => {
+      const a = attrsOf(st);
+      if (!inner || !a.cls) return inner;
+      return `<span${a.data} class="${a.cls}"${a.style ? ` style="${a.style}"` : ''}>${inner}</span>`;
+    };
+    // La selección está dentro de un tramo que ya tiene estilo: el navegador no
+    // anida un tramo adentro de otro (lo descarta), así que se reemplaza el
+    // tramo entero por sus partes: lo de antes y lo de después como estaban, y
+    // lo elegido con el estilo nuevo más el otro que ya tenía.
+    const found = start?.closest(STYLED);
+    const host = found && root.contains(found) && found.contains(r.commonAncestorContainer) ? found : null;
+    if (!host) {
+      exec('insertHTML', span(html, { [name]: value }));
+      emit();
+      return;
+    }
+    const own = styleOf(host);
+    const side = (before: boolean) => {
+      const part = document.createRange();
+      part.selectNodeContents(host);
+      if (before) part.setEnd(r.startContainer, r.startOffset);
+      else part.setStart(r.endContainer, r.endOffset);
+      const box = document.createElement('div');
+      box.appendChild(part.cloneContents());
+      return box.innerHTML;
+    };
+    const out = span(side(true), own) + span(html, { ...own, [name]: value }) + span(side(false), own);
+    const whole = document.createRange();
+    whole.selectNode(host);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(whole);
+    exec('insertHTML', out);
+    emit();
+  }
+
   function applyLink() {
     if (!linkInput) return;
     const url = linkInput.value.trim();
@@ -1024,6 +1158,13 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     }
     const mod = e.metaKey || e.ctrlKey;
     const block = currentBlock();
+    if (e.key === 'Escape' && styleMenu) {
+      // Con el menú de color, tamaño o tipografía abierto, Esc cierra el menú y nada más.
+      e.preventDefault();
+      e.stopPropagation();
+      setStyleMenu(null);
+      return;
+    }
     if (e.key === 'Escape') {
       e.stopPropagation();
       if (onEscape) {
@@ -1031,6 +1172,16 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
         onEscape();
       } else rootRef.current?.blur();
       return;
+    }
+    if (e.key === 'Backspace' && onBackspaceEmpty && !mod && !e.altKey && !e.shiftKey) {
+      const root = rootRef.current;
+      // Vacío de verdad: nada o un solo párrafo sin texto (una lista, cita o título vacíos se deshacen como siempre).
+      const kids = root ? Array.from(root.children) : [];
+      if (root && emptyBlock(root) && (kids.length === 0 || (kids.length === 1 && kids[0].tagName === 'P'))) {
+        e.preventDefault();
+        onBackspaceEmpty();
+        return;
+      }
     }
     if (e.key === 'Enter' && mod) {
       e.preventDefault();
@@ -1272,6 +1423,23 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     emit();
   }
 
+  // Copiar o cortar una lista: el texto plano lleva "1." y "-" (Chrome los saca); el resto, lo del navegador.
+  function onCopyOrCut(e: ClipboardEvent<HTMLDivElement>, cut: boolean) {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !rootRef.current) return;
+    const range = sel.getRangeAt(0);
+    if (!rootRef.current.contains(range.commonAncestorContainer)) return;
+    const out = listCopyPayload(range);
+    if (!out) return;
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', out.text);
+    e.clipboardData.setData('text/html', out.html);
+    if (cut) {
+      exec('delete');
+      emit();
+    }
+  }
+
   function onDrop(e: DragEvent<HTMLDivElement>) {
     setDragOver(false);
     const files = Array.from(e.dataTransfer?.files ?? []);
@@ -1335,6 +1503,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
         const next = e.relatedTarget as Node | null;
         if (next && wrapRef.current?.contains(next)) return;
         setTrigger(null);
+        setStyleMenu(null);
         if (!linkInput) setToolbar(null);
         onBlur?.();
       }}
@@ -1366,7 +1535,113 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
               <TrackIcon name={icon} size={14} />
             </button>
           ))}
-          {linkInput && !toolbar && (
+          {textStyle && (
+            <span
+              className="track-rte-style"
+              ref={styleRef}
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape' || !styleMenu) return;
+                e.preventDefault();
+                e.stopPropagation();
+                setStyleMenu(null);
+                rootRef.current?.focus();
+              }}
+            >
+              {(['color', 'size', 'font'] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className="btn btn-ghost btn-sm btn-icon"
+                  aria-label={te(STYLE_LABEL[kind])}
+                  title={te(STYLE_LABEL[kind])}
+                  aria-haspopup="menu"
+                  aria-expanded={styleMenu === kind}
+                  data-format={STYLE_LABEL[kind]}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    // Se guarda lo elegido en el texto: un campo del menú (el color libre) se lleva la selección.
+                    const r = caretRange();
+                    styleRange.current = r && !r.collapsed && rootRef.current?.contains(r.commonAncestorContainer) ? r.cloneRange() : null;
+                    setStyleMenu(styleMenu === kind ? null : kind);
+                  }}
+                >
+                  <span aria-hidden="true" className={`track-rte-glyph track-rte-glyph-${kind}`}>
+                    {kind === 'color' ? 'A' : kind === 'size' ? 'Aa' : 'F'}
+                  </span>
+                </button>
+              ))}
+              {styleMenu && (
+                <div className={`track-rte-stylemenu track-rte-stylemenu-${styleMenu}`} role="menu" aria-label={te(STYLE_LABEL[styleMenu])} data-testid="rte-style-menu">
+                  {(styleMenu === 'color' ? [null, ...TEXT_COLORS] : styleMenu === 'size' ? (['small', null, 'large'] as const) : [null, ...TEXT_FONTS]).map((value) => (
+                    <button
+                      key={value ?? 'default'}
+                      type="button"
+                      role="menuitem"
+                      className="track-rte-styleitem"
+                      data-value={value ?? 'default'}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyTextStyle(styleMenu, value)}
+                    >
+                      {styleMenu === 'color' && <span aria-hidden="true" className={`track-rte-swatch${value ? ` md-color-${value}` : ''}`} />}
+                      <span className={styleMenu === 'size' && value ? `md-size-${value}` : styleMenu === 'font' && value ? `md-font-${value}` : undefined}>
+                        {styleMenu === 'color'
+                          ? te(`colors.${value ?? 'default'}`)
+                          : styleMenu === 'size'
+                            ? te(`sizes.${value ?? 'normal'}`)
+                            : value
+                              ? TEXT_FONT_LABELS[value as keyof typeof TEXT_FONT_LABELS]
+                              : te('fontDefault')}
+                      </span>
+                    </button>
+                  ))}
+                  {styleMenu === 'color' && (
+                    // Un color libre: el selector del sistema o su código, y Aplicar.
+                    <div className="track-rte-customcolor" data-testid="rte-custom-color">
+                      <input
+                        type="color"
+                        className="track-rte-colorpick"
+                        value={hexTextColor(customColor) ?? '#000000'}
+                        onChange={(e) => setCustomColor(e.target.value)}
+                        aria-label={te('customColor')}
+                        title={te('customColor')}
+                        data-testid="rte-color-picker"
+                      />
+                      <input
+                        type="text"
+                        className="input track-rte-colorhex"
+                        value={customColor}
+                        onChange={(e) => setCustomColor(e.target.value.trim())}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'Enter') return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (hexTextColor(customColor)) applyTextStyle('color', hexTextColor(customColor));
+                        }}
+                        maxLength={7}
+                        spellCheck={false}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        placeholder="#1a73e8"
+                        aria-label={te('colorHex')}
+                        aria-invalid={!hexTextColor(customColor)}
+                        data-testid="rte-color-hex"
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={!hexTextColor(customColor)}
+                        onClick={() => applyTextStyle('color', hexTextColor(customColor))}
+                        data-testid="rte-color-apply"
+                      >
+                        {te('applyColor')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </span>
+          )}
+          {linkInput && (
             <input
               className="input track-rte-link"
               autoFocus
@@ -1417,6 +1692,8 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
         onClick={onClick}
         onFocus={() => onFocus?.()}
         onPaste={onPaste}
+        onCopy={(e) => onCopyOrCut(e, false)}
+        onCut={(e) => onCopyOrCut(e, true)}
         onDragOver={(e) => {
           if (onUpload && e.dataTransfer?.types.includes('Files')) {
             e.preventDefault();
@@ -1462,7 +1739,8 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
           ))}
         </div>
       )}
-      {(toolbar || (linkInput && !fixedToolbar)) && (
+      {/* Con la barra fija no hay barra flotante: saldría arriba de lo elegido, o sea encima de la fija, y taparía sus botones. */}
+      {!fixedToolbar && (toolbar || linkInput) && (
         <div
           className="track-rte-toolbar"
           role="toolbar"

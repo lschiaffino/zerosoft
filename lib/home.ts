@@ -366,7 +366,7 @@ export async function homeRecents(user: HomeUser, limit = 8): Promise<{ items: R
       .then((rows) => rows.map((d) => ({ id: d.id, label: d.name, updated_at: d.updated_at })))
       .catch(fail),
     all(
-      `SELECT i.id, i.identifier || ' ' || i.title AS label, i.updated_at FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+      `SELECT i.id, i.identifier || ' ' || i.title AS label, i.updated_at FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        WHERE ${projectWhere} ORDER BY i.updated_at DESC LIMIT ?`,
       teamId ?? user.id,
       ...visible.args,

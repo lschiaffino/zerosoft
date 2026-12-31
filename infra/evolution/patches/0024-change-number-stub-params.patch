@@ -1,0 +1,25 @@
+diff --git a/Dockerfile b/Dockerfile
+index efd409fb9915cd9765f63887fbf427124a149962..fd3bf992a8e6693a0e78fb798050f31ea70efe7b 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -38,6 +38,20 @@ RUN f=node_modules/baileys/lib/Socket/messages-recv.js && \
+     sed -i "s/const updateKey = status === proto.WebMessageInfo.Status.DELIVERY_ACK ? 'receiptTimestamp' : 'readTimestamp';/const updateKey = status === proto.WebMessageInfo.Status.DELIVERY_ACK ? 'receiptTimestamp' : status === proto.WebMessageInfo.Status.PLAYED ? 'playedTimestamp' : 'readTimestamp';/" "$f" && \
+     grep -q "Status.PLAYED ? 'playedTimestamp' : 'readTimestamp'" "$f"
+ 
++# zerosoft (0024): "cambió de número" en un grupo (notificación "modify") llega con los JID crudos en
++# messageStubParameters, y Baileys 7.2.0 los lee con JSON.parse ("Unexpected non-whitespace character after JSON at
++# position 15"): el nodo falla y el cambio no se procesa. Desde 7.2.0 la cola offline ya no se traba por eso (cada
++# nodo tiene su catch), pero el error sigue. Acá los parámetros que no son JSON se leen como el JID que son.
++# Falla el build si cambian las líneas de referencia.
++RUN node -e ' \
++  const fs = require("fs"); const f = "node_modules/baileys/lib/Utils/process-message.js"; \
++  const a = "message.messageStubParameters.map((a) => JSON.parse(a))"; \
++  const b = "message.messageStubParameters.map((a) => { try { return JSON.parse(a); } catch { return { id: a, phoneNumber: String(a).endsWith(\"@s.whatsapp.net\") ? a : undefined }; } })"; \
++  const s = fs.readFileSync(f, "utf8"); const k = s.split(a).length - 1; \
++  if (k !== 5) { console.error("0024: ancla " + k + "/5 en " + f); process.exit(1); } \
++  fs.writeFileSync(f, s.split(a).join(b)); \
++' && grep -c "return { id: a, phoneNumber" node_modules/baileys/lib/Utils/process-message.js | grep -q 5
++
+ COPY ./src ./src
+ COPY ./public ./public
+ COPY ./prisma ./prisma

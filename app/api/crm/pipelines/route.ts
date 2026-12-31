@@ -7,6 +7,7 @@ import { hiddenFieldsFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { redactStagesFor } from '@/lib/crm-stage-move';
 import { createStageIdsFor } from '@/lib/crm-pipeline-rules';
 import { sessionScope } from '@/lib/crm-visibility';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,5 +38,6 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return invalidBody(parsed.error);
 
   const pipeline = await createPipeline(user.id, parsed.data.name);
+  await logCrmAudit(user, 'settings.pipeline_created', { entity: 'deals', target: parsed.data.name, headers: req.headers });
   return NextResponse.json(pipeline, { status: 201 });
 }

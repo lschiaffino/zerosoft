@@ -6,7 +6,6 @@ import type { TrackIssueTemplateRow } from '@/lib/db';
 import type { TrackIssueWithStatus } from '@/lib/track-data';
 import { openCommandMenu, setCommandContext, type CommandAction } from '@/lib/cmdk-context';
 import {
-  activeCycle,
   defaultIssueStatus,
   formatDay,
   parseQuickTitle,
@@ -20,9 +19,11 @@ import RichEditor from './RichEditor';
 import TrackIcon from './TrackIcon';
 import { pickDefaultTemplate } from '@/lib/track-template-default';
 import { isFormTemplate } from '@/lib/track-forms';
+import { parseTemplateSubIssues } from '@/lib/track-template-sub-issues';
 import { useRouter } from '@/i18n/navigation';
 import { buildIssueActions } from './trackCommands';
 import { pushNotice } from './trackUndo';
+import { loadTrackPrefs } from './trackPrefs';
 import { TRACK_DRAFTS_CHANGED } from './trackEvents';
 import type { TrackUiLabels } from './ui-labels';
 
@@ -45,6 +46,16 @@ export interface QuickIssueDefaults {
   planName?: string;
   /** Milestone del project (alta desde un grupo de milestone). */
   planMilestoneId?: string | null;
+  /** Cycle ya elegido: alta desde la vista de un cycle. */
+  cycleId?: string | null;
+  /** Labels ya puestos: alta desde la página de un label. */
+  labels?: Array<{ id: string; name: string; color: string }>;
+  /** Estimación ya puesta: copia de un issue (issueCopy.ts). */
+  estimate?: number | null;
+  /** El contenido viene dado (copia de un issue): no lo pisa el borrador que haya quedado en la pestaña. */
+  prefilled?: boolean;
+  /** Copia de un issue con sub-issues: ofrece copiarlos también (casilla; sin marcar no se copian). */
+  copySubIssues?: { from: string; count: number };
   /** Borrador guardado en el servidor que se abre (lista de borradores, lib/track-drafts). */
   draft?: { id: string; data: Record<string, unknown> };
 }
@@ -160,6 +171,16 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const tq = useTranslations('track.quick');
   const tc = useTranslations('track.ux.cmd');
   const fixedParent = defaults?.parentId ?? null;
+  // Preferencia "Asignarme los issues nuevos" (Ajustes › Preferencias, como Linear): el id de la persona, o null.
+  const prefMe = useRef<string | null>(null);
+  const defaultAssignee = useCallback(
+    (p: ProjectContext | undefined): string => {
+      if (defaults?.assigneeId !== undefined) return defaults.assigneeId ?? '';
+      const me = prefMe.current;
+      return me && p?.members.some((m) => m.id === me) ? me : '';
+    },
+    [defaults],
+  );
 
   const fresh = useCallback(
     (p: ProjectContext | undefined): DraftState => ({
@@ -173,19 +194,20 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
         '',
       // Como Linear: sin prioridad salvo que se cree desde un grupo de prioridad.
       priority: defaults?.priority ?? 'none',
-      assigneeId: defaults?.assigneeId ?? '',
+      assigneeId: defaultAssignee(p),
       dueDate: defaults?.dueDate ?? '',
       startDate: '',
-      // El ciclo arranca en el activo del proyecto (si hay), como en Linear.
-      cycleId: fixedParent ? '' : p?.cycles ? (activeCycle(p.cycles, today)?.id ?? '') : '',
+      // Como Linear: sin cycle, salvo que se cree desde la vista de un cycle (entonces, ese). Antes todo issue nuevo
+      // entraba solo al cycle en curso y le inflaba el alcance.
+      cycleId: !fixedParent && defaults?.cycleId && p?.cycles?.some((c) => c.id === defaults.cycleId) ? defaults.cycleId : '',
       milestoneId: '',
-      estimate: null,
-      labels: [],
+      estimate: defaults?.estimate ?? null,
+      labels: defaults?.labels ?? [],
       planId: defaults?.planId ?? '',
       planName: defaults?.planName ?? '',
       parentLabel: defaults?.parentLabel ?? '',
     }),
-    [defaults, fixedParent, today],
+    [defaults, fixedParent, defaultAssignee],
   );
 
   const initialProject = projects.find((p) => p.id === defaults?.projectId) ?? projects[0];
@@ -197,6 +219,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const [templateId, setTemplateId] = useState('');
   const router = useRouter();
   const [createMore, setCreateMore] = useState(false);
+  const [copySubs, setCopySubs] = useState(false);
   // Adjuntos del composer (clip, como Linear): se suben al crear.
   const [attachments, setAttachments] = useState<File[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -211,13 +234,31 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   // Un borrador del servidor que se abre desde la lista manda sobre el de la pestaña.
   useEffect(() => {
     const server = defaults?.draft;
-    const saved: DraftState | null = server ? { ...fresh(initialProject), ...(server.data as Partial<DraftState>), draftId: server.id } : readDraft();
+    const saved: DraftState | null = server ? { ...fresh(initialProject), ...(server.data as Partial<DraftState>), draftId: server.id } : defaults?.prefilled ? null : readDraft();
     if (!saved || (!server && (saved.parentId ?? null) !== fixedParent)) return;
     if (!projects.some((p) => p.id === saved.projectId)) return;
     if (!saved.title.trim() && !saved.description.trim()) return;
     setD(saved);
     setRestored(true);
     setDescKey((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Las preferencias llegan después de abrir: si la persona pidió asignarse los issues nuevos y el
+  // borrador sigue sin nadie (no es uno guardado ni lo eligió ella), queda asignado a ella.
+  const restoredRef = useRef(false);
+  restoredRef.current = restored;
+  useEffect(() => {
+    let alive = true;
+    void loadTrackPrefs().then((st) => {
+      if (!alive || !st?.prefs.assignNewToMe) return;
+      prefMe.current = st.meId;
+      if (restoredRef.current || defaults?.assigneeId !== undefined) return;
+      setD((cur) => (cur.assigneeId ? cur : { ...cur, assigneeId: defaultAssignee(projects.find((p) => p.id === cur.projectId)) }));
+    });
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -279,11 +320,11 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
         dueDate: cur.dueDate,
         startDate: cur.startDate,
         estimate: cur.estimate,
-        assigneeId: cur.assigneeId && p?.members.some((m) => m.id === cur.assigneeId) ? cur.assigneeId : '',
+        assigneeId: cur.assigneeId && p?.members.some((m) => m.id === cur.assigneeId) ? cur.assigneeId : defaultAssignee(p),
       }));
       setTemplateId('');
     },
-    [projects, fresh],
+    [projects, fresh, defaultAssignee],
   );
 
   // Aplicar una plantilla: precarga lo que tenga definido (el título y la
@@ -509,6 +550,11 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const close = () => {
     // Esc o clic afuera: el borrador queda guardado en la pestaña y en la lista de borradores del servidor (como Linear).
     const cur = dRef.current;
+    // Una copia que se cierra sin tocar no es un borrador: no pisa el que hubiera ni deja uno nuevo.
+    if (defaults?.prefilled && cur.title === (defaults.title ?? '') && cur.description === (defaults.description ?? '')) {
+      onClose();
+      return;
+    }
     const hasContent = Boolean(cur.title.trim() || cur.description.trim());
     writeDraft(hasContent ? cur : null);
     if (hasContent) {
@@ -559,6 +605,8 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       planMilestoneId: d.planId && d.planId === defaults?.planId ? (defaults?.planMilestoneId ?? null) : null,
       labels: d.labels.map((l) => ({ id: l.id })),
       triage: d.triage || undefined,
+      templateId: templateId || undefined,
+      copySubIssuesOf: copySubs && defaults?.copySubIssues ? defaults.copySubIssues.from : undefined,
     });
     // Adjuntos elegidos con el clip: se suben al issue cuando existe.
     if (files.length && created && typeof (created as Promise<unknown>).then === 'function') {
@@ -640,6 +688,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const milestone = project?.milestones?.find((m) => m.id === d.milestoneId);
   const prioLabel = d.priority === 'none' ? labels.modal.priority : (labels.priorities.find((p) => p.value === d.priority)?.label ?? d.priority);
   const template = templates.find((x) => x.id === templateId);
+  const templateSubs = parseTemplateSubIssues(template?.sub_issues);
 
   return (
     <div className="track-dialog-overlay track-qc-overlay" onMouseDown={close}>
@@ -694,7 +743,9 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
                 <TrackIcon name="chevronDown" size={12} />
               </button>
             ) : (
-              <span className="track-qc-crumb">{project?.name}</span>
+              <span className="track-qc-crumb" data-testid="track-qc-crumb-team">
+                {project?.name}
+              </span>
             )}
             <span className="track-qc-sep" aria-hidden>
               ›
@@ -707,7 +758,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
                 </span>
               </>
             )}
-            <span id="track-qc-title" className="track-qc-crumb">
+            <span id="track-qc-title" className="track-qc-crumb is-title" data-testid="track-qc-crumb-title">
               {d.parentId ? labels.modal.subTitle : labels.modal.title}
             </span>
             {restored && (
@@ -745,6 +796,27 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
             onSubmit={() => submit()}
             onEscape={close}
           />
+
+          {templateSubs.length > 0 && (
+            <div className="track-qc-template-subs" data-testid="track-qc-template-subs">
+              <p className="track-qc-template-subs-head">{t('templates.subIssuesPreview', { count: templateSubs.length })}</p>
+              <ul>
+                {templateSubs.map((s, i) => (
+                  <li key={i} data-testid="track-qc-template-sub">
+                    <StatusDot color={null} category="todo" />
+                    <span className="track-qc-template-sub-title">{s.title}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {defaults?.copySubIssues && (
+            <label className="ui-check track-qc-copy-subs" data-testid="track-qc-copy-subs">
+              <input type="checkbox" checked={copySubs} onChange={(e) => setCopySubs(e.target.checked)} />
+              {t('issues.copySubIssues', { count: defaults.copySubIssues.count })}
+            </label>
+          )}
 
           <div className="track-qc-chips" role="group" aria-label={tq('properties')} data-testid="track-qc-chips">
             {d.triage

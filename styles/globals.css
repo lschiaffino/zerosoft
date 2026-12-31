@@ -77,6 +77,8 @@
   --c-fleet: #2f9e44;
   --c-time: #c05621;
   --c-crew: #087f5b;
+  --c-relay: #c2255c;
+  --c-browser: #8a50c8;
   --c-forms: #6e730d;
 
   /* Forma: la del tema (--radius-1). */
@@ -173,6 +175,8 @@ body {
 .card-fleet { --accent: var(--c-fleet); --on-accent: #ffffff; }
 .card-time { --accent: var(--c-time); --on-accent: #ffffff; }
 .card-crew { --accent: var(--c-crew); --on-accent: #ffffff; }
+.card-relay { --accent: var(--c-relay); --on-accent: #ffffff; }
+.card-browser { --accent: var(--c-browser); --on-accent: #ffffff; }
 .card-forms { --accent: var(--c-forms); --on-accent: #ffffff; }
 /* El color del producto, oscurecido para usarlo como texto sobre blanco. */
 [class*='card-'] { --accent-ink: color-mix(in srgb, var(--accent) 74%, var(--ink)); }
@@ -450,7 +454,7 @@ body:has(.cal-hide-powered) .powered-by {
 }
 /* Dibujado: en la vista se ve el diagrama; el código queda para el lector de pantalla y para copiar (y a la vista si no se pudo dibujar). */
 .track-mermaid[data-mermaid='ok'] > pre,
-.dbv-mermaid-block:has(> .zs-mermaid) > pre {
+.dbv-mermaid-block:has(> .zs-mermaid) > .dbv-mermaid-code {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -482,4 +486,10 @@ body:has(.cal-hide-powered) .powered-by {
   background: var(--surface-1);
   overflow-x: auto;
   text-align: center;
+}
+
+/* Reportar abuso (app/[locale]/report-abuse): el formulario dentro de .auth-card, alineado a la izquierda. */
+.report-abuse-form { display: flex; flex-direction: column; gap: 14px; text-align: left; }
+@media (max-width: 480px) {
+  .auth-card.report-abuse { padding: 32px 20px; }
 }

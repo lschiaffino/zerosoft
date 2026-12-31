@@ -5,7 +5,7 @@ import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { requestLocale } from '@/lib/request-locale';
 import { crmError, forbidden, unauthorized } from '@/lib/crm-http';
-import { EXPORT_VIEW_CAP } from '@/lib/crm-list-matching';
+import { viewExportCap } from '@/lib/crm-export-cap';
 import { listViewContext, sessionViewViewer } from '@/lib/crm-views';
 import { isDefaultViewKey, resolveViewState, SAVED_VIEW_PARAM } from '@/lib/crm-views-shared';
 import { listMeetingsForExport } from '@/lib/crm-meetings-index';
@@ -13,6 +13,7 @@ import { parseMeetingFilter } from '@/lib/crm-meetings-shared';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { workspaceTeamId } from '@/lib/workspace';
 import { listMembers } from '@/lib/teams';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -48,6 +49,8 @@ export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!canExportCrm(user)) return forbidden();
+  // 10.000 en la descarga directa; más alto solo en el export por mail (lib/crm-export-jobs.ts).
+  const cap = viewExportCap();
 
   const sp = req.nextUrl.searchParams;
   const idsParam = sp.get('ids');
@@ -68,7 +71,7 @@ export async function GET(req: NextRequest) {
   const ctx = { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone };
   const teamId = workspaceTeamId(user);
   const [{ rows, total }, members] = await Promise.all([
-    listMeetingsForExport(filter, ctx, EXPORT_VIEW_CAP, ids),
+    listMeetingsForExport(filter, ctx, cap, ids),
     teamId ? listMembers(teamId) : Promise.resolve([{ user_id: user.id, email: user.email }]),
   ]);
   const emails = new Map(members.map((m) => [m.user_id, m.email]));
@@ -92,13 +95,14 @@ export async function GET(req: NextRequest) {
     lines.push(COLUMNS.map((c) => csvCell(cells[c])).join(','));
   }
   const date = new Date().toISOString().slice(0, 10);
+  await logCrmAudit(user, 'export.file', { entity: 'meetings', count: rows.length, meta: { format: 'csv', kind: ids ? 'selection' : 'view' }, headers: req.headers });
   return new NextResponse(`${lines.join('\r\n')}\r\n`, {
     headers: {
       'content-type': 'text/csv; charset=utf-8',
       'content-disposition': `attachment; filename="crm-meetings-${date}.csv"`,
       'x-export-total': String(total),
       'x-export-count': String(rows.length),
-      'x-export-cap': String(EXPORT_VIEW_CAP),
+      'x-export-cap': String(cap),
     },
   });
 }

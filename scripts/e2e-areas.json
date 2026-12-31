@@ -7,8 +7,13 @@
     "scripts/api-public-routes.json", "scripts/api-route-guards.mjs",
     "scripts/deploy-*.mjs", ".github/workflows/deploy-production.yml",
     "Dockerfile", ".dockerignore", "docker-compose.yml", "docker/**",
-    "tests/e2e-real/**", "playwright.real.config.ts", "tests/e2e/quarantine.json"
+    "tests/e2e-real/**", "playwright.real.config.ts", "tests/e2e/quarantine.json",
+    ".github/workflows/cla.yml", ".github/workflows/codeql.yml", ".github/workflows/dependency-audit.yml", ".github/workflows/desktop.yml",
+    ".github/workflows/evolution-image.yml", ".github/workflows/labels.yml", ".github/workflows/security.yml",
+    ".github/ISSUE_TEMPLATE/**", ".github/CODEOWNERS", ".github/dependabot.yml", ".github/labels.yml"
   ],
+
+  "//full": "De .github solo pesan en los e2e ci.yml y las acciones que usa; los demás workflows van en 'skip' (uno nuevo, sin anotar, pide la suite completa).",
 
   "//core-only": "Una migración nueva corre con cada app sobre una base vacía en app-smoke (core); el resto lo deciden los demás archivos del PR.",
   "core-only": ["lib/schema/migration-files/**"],
@@ -19,7 +24,7 @@
     "middleware.ts", "styles/globals.css", "styles/ui.css", "styles/app*.css", "styles/themes/**",
     "messages/*/common.json", "i18n/**",
     "package.json", "package-lock.json", "playwright.config.ts", "next.config.*", "tsconfig.json",
-    "scripts/e2e-*", ".github/**",
+    "scripts/e2e-*", ".github/workflows/ci.yml", ".github/actions/**",
     "tests/e2e/helpers/**", "tests/e2e/fixtures/**", "tests/e2e/quarantine.ts", "tests/e2e/responsive-audit.ts", "tests/e2e/dev-heap.ts"
   ],
 
@@ -34,14 +39,14 @@
   ],
 
   "quarantine": ["tests/e2e/quarantine.json", "tests/e2e/quarantine.ts", "playwright.config.ts", ".github/workflows/ci.yml"],
-  "//mac": "La app de Mac en Swift (.github/workflows/desktop-mac.yml, en macOS): solo en un PR que toca lo suyo o el contrato del puente. En main corre por su propio workflow.",
-  "mac": ["desktop-mac/**", ".github/workflows/desktop-mac.yml", ".github/workflows/ci.yml", "lib/desktop-bridge.ts", "desktop/privacy-facts.json"],
+  "//mac": "La app de Mac en Swift (.github/workflows/desktop-mac.yml, en macOS): solo en un PR que toca lo suyo o el contrato del puente (no ci.yml: su job desktop-mac solo la llama). En main corre por su propio workflow.",
+  "mac": ["desktop-mac/**", ".github/workflows/desktop-mac.yml", "lib/desktop-bridge.ts", "desktop/privacy-facts.json"],
 
   "areas": {
     "inbox": { "names": ["inbox", "inboxWa"], "specs": ["inbox", "inbox-*", "assistant-folders"], "with": ["chat-ui"] },
     "lines": {
       "names": ["groups", "lines"],
-      "specs": ["groups", "groups-*", "lines-*", "offline-lines-inbox", "member-capabilities", "tasks-unified"],
+      "specs": ["groups", "groups-*", "lines-*", "offline-lines-inbox", "member-capabilities", "tasks-unified", "personal-space-*"],
       "with": ["chat-ui", "inbox"]
     },
     "tours": {
@@ -50,7 +55,7 @@
     },
     "chat-ui": {
       "names": ["wa", "chat-style", "chat-gestures", "ai-compose"],
-      "paths": ["components/groups/wa/**", "styles/groups-wa.css", "components/ai/**", "lib/kbd-nav.ts", "components/app/CalmFocus.tsx", "styles/calm-focus.css"],
+      "paths": ["components/groups/wa/**", "styles/groups-wa.css", "lib/wa-catalog*.ts", "styles/wa-catalog.css", "components/ai/**", "lib/kbd-nav.ts", "components/app/CalmFocus.tsx", "styles/calm-focus.css"],
       "specs": ["wa-*", "ai-compose", "chat-gestures", "chat-row-menu", "display-settings", "emoji-suggest", "instant-media-send", "mobile-keyboard", "mobile-keyboard-touch", "mobile-clutter", "calm-focus", "chat-keep-archived", "incoming-unarchives", "offline-lines-inbox", "mobile-gestures", "mobile-no-side-scroll", "snooze-archives"],
       "with": ["inbox", "lines"]
     },
@@ -64,12 +69,12 @@
     "rec": { "names": ["rec"], "paths": ["app/[locale]/v/**"], "specs": ["rec", "rec-*", "docs-meeting-rec"] },
     "send": { "names": ["send"], "specs": ["send", "send-*"] },
     "forms": { "names": ["forms"], "paths": ["app/[locale]/f/**"], "specs": ["forms", "forms-*"] },
-    "sign": { "names": ["sign", "esign"], "specs": ["sign", "sign-images", "sign-bulk-roles"] },
+    "sign": { "names": ["sign", "esign"], "specs": ["sign", "sign-images", "sign-bulk-roles", "sign-outbound", "sign-gate", "sign-abuse-report"] },
     "time": { "names": ["time"], "specs": ["time", "time-week", "time-assign", "time-approvals"] },
-    "chat": { "names": ["chat"], "specs": ["chat", "chat-gauntlet", "chat-parity", "chat-parity-*", "chat-restricted-inbox"] },
+    "chat": { "names": ["chat"], "specs": ["chat", "chat-gauntlet", "chat-parity", "chat-parity-*", "chat-restricted-inbox", "chat-canned-spacing"] },
     "talk": { "names": ["talk"], "specs": ["talk", "talk-*"] },
     "link": { "names": ["link", "links"], "paths": ["app/[locale]/bio/**", "app/[locale]/gate/**"], "specs": ["link-*"] },
-    "flow": { "names": ["flow"], "specs": ["flow-*"] },
+    "flow": { "names": ["flow"], "specs": ["flow-*", "crew-flow"] },
     "agents": { "names": ["agents"], "paths": ["app/[locale]/a/**"], "specs": ["agents", "agents-*"] },
     "robots": { "names": ["robots"], "specs": ["robots", "robots-*"] },
     "assistant": { "names": ["assistant"], "specs": ["assistant", "assistant-*"] },
@@ -85,7 +90,9 @@
     "calls": { "names": ["calls"], "paths": ["app/[locale]/call/**"], "specs": ["calls", "calls-followup", "calls-trackers"] },
     "hr": { "names": ["hiring", "people"], "paths": ["lib/hr-*", "styles/careers.css", "app/careers/**"], "specs": ["hiring", "hiring-*", "hr-*", "people", "people-*"] },
     "fleet": { "names": ["fleet"], "specs": ["fleet"] },
-    "crew": { "names": ["crew"], "specs": ["crew", "track-crew"] },
+    "crew": { "names": ["crew"], "specs": ["crew", "crew-*", "track-crew"] },
+    "relay": { "names": ["relay"], "specs": ["relay"] },
+    "browser-app": { "names": ["browser"], "specs": ["browser-download"] },
     "mcp": { "names": ["mcp"], "paths": ["scripts/mcp-catalog.mjs"], "specs": ["mcp"] },
     "status": { "names": ["status"], "specs": ["status-page"] },
     "settings": { "names": ["settings"], "specs": ["settings", "settings-*", "platform-settings", "privacy", "lifecycle-emails", "display-settings", "looks"] },
@@ -93,7 +100,7 @@
     "site": {
       "names": ["site", "blog", "products", "pages", "compare", "changelog", "tools", "videos", "legal"],
       "paths": ["app/[locale]/page.tsx", "app/[locale]/products/**", "app/[locale]/compare/**", "app/[locale]/blog/**", "app/[locale]/changelog/**", "app/[locale]/tools/**", "app/[locale]/videos/**", "app/[locale]/software/**", "lib/software-directory.ts", "content/software-directory.ts", "styles/directory.css", "components/Header*.tsx", "components/Footer.tsx", "lib/og/**", "lib/seo*"],
-      "specs": ["site", "site-static", "seo", "og-cards", "product-parity", "software-directory"]
+      "specs": ["site", "site-static", "seo", "og-cards", "product-parity", "software-directory", "browser-product"]
     }
   },
 

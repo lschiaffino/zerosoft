@@ -1,0 +1,4 @@
+{
+  "timeInStage": "Time in stage",
+  "days": "{n, plural, =0 {Today} one {# day} other {# days}}"
+}

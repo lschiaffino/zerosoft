@@ -216,12 +216,15 @@
 }
 .vc-transforms-item:hover:not(:disabled), .vc-transforms-item:focus-visible { background: var(--ui-hover); outline: none; }
 
-/* Aviso antes de una reunión (MeetingReminders) */
+/* Aviso antes de una reunión (MeetingReminders). Arriba a la derecha, bajo la banda, como un aviso del sistema:
+   abajo tapaba el botón Enviar de Inbox, Chat, Lines y Talk. Por debajo de menús, cajones y diálogos (antes
+   quedaba encima de los diálogos) y por encima del sidebar. */
 .vc-reminder {
   position: fixed;
+  top: calc(var(--band-h, 48px) + 8px);
   right: 16px;
-  bottom: 16px;
-  z-index: 108;
+  /* Un escalón bajo la banda: los menús que abren desde ella (campana, cuenta) quedan encima. */
+  z-index: calc(var(--z-band) - 1);
   width: min(340px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;

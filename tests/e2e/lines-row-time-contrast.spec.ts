@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * La hora a la derecha de cada fila de la lista de chats, en Lines y en Inbox, se lee: 4,5:1 como mínimo contra el
@@ -134,7 +135,7 @@ test('Lines e Inbox: la hora de la fila se lee en cada aspecto, claro y oscuro, 
   await page.setViewportSize({ width: 1280, height: 800 });
   try {
     for (const { look, style } of cases) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       expect((await request.put('/api/chat-style', { data: { style } })).ok()).toBe(true);
       for (const theme of ['light', 'dark'] as const) {
         await context.addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
@@ -145,7 +146,7 @@ test('Lines e Inbox: la hora de la fila se lee en cada aspecto, claro y oscuro, 
           await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
           await expect(page.locator('.gr-inbox')).toHaveAttribute('data-chat-style', style);
-          const row = (id: string) => page.locator(`[data-testid="chat-row"][data-chat-id="${id}"]`);
+          const row = (id: string) => page.locator(`[data-testid="chat-row"][data-chat-id="${id}"]`).filter({ visible: true });
           const time = {
             unread: row(unreadId).locator('.gr-row-time.is-unread'),
             read: row(readId).locator('.gr-row-time:not(.is-unread):not(.is-waiting):not(.is-overdue)'),
@@ -172,7 +173,9 @@ test('Lines e Inbox: la hora de la fila se lee en cada aspecto, claro y oscuro, 
         await test.step(`Inbox ${tag}`, async () => {
           await page.goto('/en/app/inbox');
           await expect(page.locator('.ib-app.gr-inbox')).toHaveAttribute('data-chat-style', style);
-          const row = (id: string) => page.locator(`[data-testid="inbox-row"][data-thread-id="${id}"]`);
+          // Solo la fila que se ve: mientras la página termina de llegar (streaming), React puede tener por un instante otra
+          // copia escondida de la lista, y el modo estricto la contaba como una segunda hora (falló así en el CI).
+          const row = (id: string) => page.locator(`[data-testid="inbox-row"][data-thread-id="${id}"]`).filter({ visible: true });
           const unread = row(iUnreadId).locator('.wa-row-time.is-unread');
           const read = row(iReadId).locator('.wa-row-time:not(.is-unread)');
           await away(page);

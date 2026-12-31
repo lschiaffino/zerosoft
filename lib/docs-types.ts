@@ -38,11 +38,22 @@ export type DocsBlockType =
   | 'toc'
   | 'button'
   | 'breadcrumb'
+  // Subpágina: una fila que abre una página hija. `content` es el link canónico a esa página
+  // (lib/docs-page-links.ts), así el título, los permisos y los exports salen por el mismo camino que un link.
+  | 'subpage'
   // Notas de reunión con IA (tanda D4): la transcripción y el resumen viven
   // en docs_meetings; el bloque guarda el id y el resumen como texto.
   | 'meeting';
 
 /** Colores de bloque de Notion: el texto, o el fondo (`_bg`). */
+/** Tipografías de una página, como en Notion: la de siempre, con serifa o monoespaciada. */
+export const DOCS_PAGE_FONTS = ['default', 'serif', 'mono'] as const;
+export type DocsPageFont = (typeof DOCS_PAGE_FONTS)[number];
+/** Lo guardado (NULL, 'serif', 'mono' o cualquier otra cosa) como tipografía válida. */
+export function docsPageFont(value: unknown): DocsPageFont {
+  return value === 'serif' || value === 'mono' ? value : 'default';
+}
+
 export const DOCS_COLOR_NAMES = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'] as const;
 export type DocsColorName = (typeof DOCS_COLOR_NAMES)[number];
 export type DocsBlockColor = DocsColorName | `${DocsColorName}_bg`;
@@ -449,6 +460,14 @@ export interface DocsBlock {
   header_row?: boolean;
   /** Tabla simple: la primera columna es encabezado. */
   header_col?: boolean;
+  /** Tabla simple: las celdas son HTML-lite (negrita, links). Sin esto son texto plano (lib/docs-table-cells.ts). */
+  cells?: 'html';
+  /** Tablas: color de fondo de cada celda, del tamaño de `rows` ('' = sin fondo). Ver lib/docs-table-colors.ts. */
+  cell_bg?: string[][];
+  /** Tabla simple: celdas combinadas, `[fila, columna, filas, columnas]` desde su celda de arriba a la izquierda. Ver lib/docs-table-merge.ts. */
+  cell_merges?: number[][];
+  /** Tabla simple: ancho de cada columna en px (0 = sin ancho propio). Sin esto, la tabla reparte el espacio. */
+  col_widths?: number[];
   /** Color del bloque (como Notion): del texto, o de fondo con `_bg`. */
   color?: DocsBlockColor;
 }
@@ -487,6 +506,8 @@ export interface DocsPage {
   archived: boolean;
   /** Ajustes de página persistidos (menú "…" del editor). */
   small_text?: boolean;
+  /** Tipografía de la página (ausente o 'default': la de siempre). */
+  font?: DocsPageFont;
   full_width?: boolean;
   /** Orden manual entre hermanos (null = sin orden manual). */
   position?: number | null;

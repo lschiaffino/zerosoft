@@ -166,6 +166,15 @@ export function normalizeFilter(raw: unknown): FilterState {
   };
 }
 
+/**
+ * Valores de una regla después de elegir uno en el menú: un clic lo suma o lo saca; con Alt/Option (`only`) queda
+ * ese valor solo, como en Linear.
+ */
+export function pickFilterValue(values: readonly string[], value: string, only: boolean): string[] {
+  if (only) return [value];
+  return values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
+}
+
 export function activeRuleCount(f: Pick<IssueFilter, 'rules'>): number {
   return f.rules.length;
 }
@@ -276,19 +285,20 @@ function ruleSql(rule: FilterRule, today: string, opts: FilterSqlOptions = {}): 
       : { sql, args: nums };
   }
   if (kind === 'relation') {
+    // La otra punta tiene que seguir viva: una relación con un issue borrado (papelera) no cuenta.
     const parts: string[] = [];
     for (const v of rule.values) {
       if (v === 'blocked')
-        parts.push("EXISTS (SELECT 1 FROM track_issue_relations r WHERE r.related_issue_id = i.id AND r.type = 'blocks')");
+        parts.push("EXISTS (SELECT 1 FROM track_issue_relations r WHERE r.related_issue_id = i.id AND r.type = 'blocks' AND EXISTS (SELECT 1 FROM track_issues_live o WHERE o.id = r.issue_id))");
       else if (v === 'blocking')
-        parts.push("EXISTS (SELECT 1 FROM track_issue_relations r WHERE r.issue_id = i.id AND r.type = 'blocks')");
+        parts.push("EXISTS (SELECT 1 FROM track_issue_relations r WHERE r.issue_id = i.id AND r.type = 'blocks' AND EXISTS (SELECT 1 FROM track_issues_live o WHERE o.id = r.related_issue_id))");
       else if (v === 'related')
         parts.push(
-          "EXISTS (SELECT 1 FROM track_issue_relations r WHERE (r.issue_id = i.id OR r.related_issue_id = i.id) AND r.type = 'related')",
+          "EXISTS (SELECT 1 FROM track_issue_relations r WHERE (r.issue_id = i.id OR r.related_issue_id = i.id) AND r.type = 'related' AND EXISTS (SELECT 1 FROM track_issues_live o WHERE o.id = CASE WHEN r.issue_id = i.id THEN r.related_issue_id ELSE r.issue_id END))",
         );
       else if (v === 'duplicate')
         parts.push(
-          "EXISTS (SELECT 1 FROM track_issue_relations r WHERE (r.issue_id = i.id OR r.related_issue_id = i.id) AND r.type = 'duplicates')",
+          "EXISTS (SELECT 1 FROM track_issue_relations r WHERE (r.issue_id = i.id OR r.related_issue_id = i.id) AND r.type = 'duplicates' AND EXISTS (SELECT 1 FROM track_issues_live o WHERE o.id = CASE WHEN r.issue_id = i.id THEN r.related_issue_id ELSE r.issue_id END))",
         );
     }
     if (parts.length === 0) return null;
@@ -300,7 +310,7 @@ function ruleSql(rule: FilterRule, today: string, opts: FilterSqlOptions = {}): 
     for (const v of rule.values) {
       if (v === 'top') parts.push('i.parent_id IS NULL');
       else if (v === 'sub') parts.push('i.parent_id IS NOT NULL');
-      else if (v === 'parent') parts.push('EXISTS (SELECT 1 FROM track_issues ch WHERE ch.parent_id = i.id)');
+      else if (v === 'parent') parts.push('EXISTS (SELECT 1 FROM track_issues_live ch WHERE ch.parent_id = i.id)');
     }
     if (parts.length === 0) return null;
     const any = `(${parts.join(' OR ')})`;
@@ -311,9 +321,13 @@ function ruleSql(rule: FilterRule, today: string, opts: FilterSqlOptions = {}): 
     const empty = "(i.labels IS NULL OR i.labels = '[]' OR i.labels = '')";
     if (rule.op === 'empty') return { sql: empty, args: [] };
     if (rule.op === 'not_empty') return { sql: `NOT ${empty}`, args: [] };
-    const likes = rule.values.map(() => "i.labels LIKE ? ESCAPE '\\'");
-    const args = rule.values.map((id) => `%${escapeLike(`"id":"${id}"`)}%`);
-    const any = `(${likes.join(' OR ')})`;
+    // "No labels" (NONE_VALUE) dentro de "es": sin labels, como en Linear; también llega de vistas importadas.
+    const ids = rule.values.filter((v) => v !== NONE_VALUE);
+    const parts = ids.map(() => "i.labels LIKE ? ESCAPE '\\'");
+    const args = ids.map((id) => `%${escapeLike(`"id":"${id}"`)}%`);
+    if (rule.values.includes(NONE_VALUE)) parts.push(empty);
+    if (parts.length === 0) return null;
+    const any = `(${parts.join(' OR ')})`;
     return { sql: rule.op === 'is_not' ? `NOT ${any}` : any, args };
   }
   const col = rule.field === 'milestone' && opts.milestoneColumn ? opts.milestoneColumn : SET_COLUMNS[rule.field];

@@ -5,6 +5,7 @@
  * Server-only.
  */
 import { getDb, type Db } from './db';
+import { serializeEditRule, type StageEditRuleInput } from './crm-pipeline-rules';
 
 /** Referencia inválida (no existe o es de otro workspace). Las rutas responden 400. */
 export class CrmRefError extends Error {
@@ -27,6 +28,43 @@ export async function isWorkspacePerson(userId: string, personId: string, db: Db
        WHERE t.owner_id = ? AND m.user_id = ? AND m.role != 'guest' LIMIT 1`,
     )
     .get(userId, personId));
+}
+
+/** De `ids`, los equipos de venta (crm_sales_teams) del workspace, sin repetir y en el mismo orden. */
+export async function workspaceSalesTeamIds(userId: string, ids: readonly string[], db: Db = getDb()): Promise<string[]> {
+  const uniq = [...new Set(ids)].slice(0, 200);
+  if (!uniq.length) return [];
+  const own = new Set(
+    ((await db
+      .prepare(`SELECT id FROM crm_sales_teams WHERE user_id = ? AND id IN (${uniq.map(() => '?').join(',')})`)
+      .all(userId, ...uniq)) as Array<{ id: string }>).map((r) => r.id),
+  );
+  return uniq.filter((t) => own.has(t));
+}
+
+/**
+ * "Quién edita en estas etapas" lista para guardar: etapas de `ownStages`,
+ * personas y equipos de venta del workspace (lo ajeno se descarta), en la
+ * lista común y en las de cada etapa.
+ */
+export async function workspaceEditRule(
+  userId: string,
+  rule: StageEditRuleInput,
+  ownStages: ReadonlySet<string>,
+  db: Db = getDb(),
+): Promise<string> {
+  const editors = async (e: { people: string[]; teams?: string[] }) => {
+    const people: string[] = [];
+    for (const pid of e.people.slice(0, 200)) if (await isWorkspacePerson(userId, pid, db)) people.push(pid);
+    return { people, teams: await workspaceSalesTeamIds(userId, e.teams ?? [], db) };
+  };
+  const stageIds = rule.stageIds.filter((sid) => ownStages.has(sid));
+  const byStage: Record<string, { people: string[]; teams: string[] }> = {};
+  for (const sid of stageIds) {
+    const own = rule.byStage?.[sid];
+    if (own) byStage[sid] = await editors(own);
+  }
+  return serializeEditRule({ stageIds, ...(await editors(rule)), byStage });
 }
 
 /** Valida las referencias presentes (undefined/null no se validan). Lanza CrmRefError. */

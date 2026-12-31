@@ -8,9 +8,10 @@ import type { CustomField, EmployeeDto } from '@/lib/people';
 import { HOLIDAY_COUNTRIES, type OutStatus } from '@/lib/people-time';
 import { api, Avatar, Dialog, Fact, Field, LocalTime, OutBadge, Tabs, useDay, useErrorText, useToast, useCountry } from './people-ui';
 import { timeZones } from '@/lib/people-local-time';
+import { TrainingSection } from './Training';
 import { CompensationSection, DocumentsSection, HistorySection, NotesSection, OnboardingSection, OneOnOneSection, PerformanceSection, TimeOffSection } from './ProfileSections';
 
-type TabKey = 'overview' | 'timeoff' | 'documents' | 'performance' | 'history' | 'compensation' | 'onboarding' | 'notes' | 'hrnotes';
+type TabKey = 'overview' | 'timeoff' | 'documents' | 'performance' | 'history' | 'compensation' | 'onboarding' | 'training' | 'notes' | 'hrnotes';
 
 export interface ProfileProps {
   employee: EmployeeDto;
@@ -51,6 +52,7 @@ export default function Profile({ employee: e, fields, people, hr, myEmployeeId,
     ...(e.can.seePerformance ? [{ key: 'performance' as const, label: t('profile.tabs.performance') }, { key: 'history' as const, label: t('profile.tabs.history') }] : []),
     ...(e.can.seeCompensation ? [{ key: 'compensation' as const, label: t('profile.tabs.compensation') }] : []),
     ...(hr || e.can.isSelf || e.can.isManager ? [{ key: 'onboarding' as const, label: t('profile.tabs.onboarding') }] : []),
+    ...(hr || e.can.isSelf || e.can.isManager ? [{ key: 'training' as const, label: t('profile.tabs.training') }] : []),
     ...(e.can.seeNotes ? [{ key: 'hrnotes' as const, label: t('profile.tabs.hrnotes') }] : []),
     ...(myEmployeeId && !e.can.isSelf ? [{ key: 'notes' as const, label: t('profile.tabs.notes') }] : []),
   ];
@@ -276,7 +278,7 @@ export default function Profile({ employee: e, fields, people, hr, myEmployeeId,
                 <Fact label={t('fields.localTime')} value={e.timezone ? <LocalTime tz={e.timezone} className="ppl-localtime" /> : null} hidden={e.timezone === null} />
                 <Fact label={t('fields.startDate')} value={e.startDate ? day(e.startDate) : null} hidden={e.startDate === undefined} />
                 <Fact label={t('fields.employmentType')} value={e.employmentType ? t(`types.${e.employmentType}`) : null} hidden={e.employmentType === null} />
-                {e.birthday && <Fact label={t('fields.birthday')} value={day(`2000-${e.birthday}`, { month: 'long', day: 'numeric' })} />}
+                {e.birthday && <Fact testId="people-birthday" label={t('fields.birthday')} value={day(`2000-${e.birthday}`, { month: 'long', day: 'numeric' })} />}
                 {e.pronouns && <Fact label={t('fields.pronouns')} value={e.pronouns} />}
                 {fields
                   .filter((f) => e.custom[f.id] != null)
@@ -329,6 +331,15 @@ export default function Profile({ employee: e, fields, people, hr, myEmployeeId,
                     }
                   />
                 </dl>
+                {e.can.isSelf && e.shareBirthday !== null ? (
+                  <ShareBirthday initial={e.shareBirthday} />
+                ) : (
+                  e.shareBirthday === false && (
+                    <p className="ppl-hint ppl-birthday-hidden" data-testid="people-birthday-hidden">
+                      {t('profile.birthdayHidden')}
+                    </p>
+                  )
+                )}
                 {(hr || e.can.isSelf) && (
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing('personal')}>
                     {t('profile.editPersonal')}
@@ -344,6 +355,7 @@ export default function Profile({ employee: e, fields, people, hr, myEmployeeId,
         {tab === 'history' && <HistorySection employeeId={e.id} hr={hr} people={people} />}
         {tab === 'compensation' && <CompensationSection employeeId={e.id} hr={e.can.editCompensation} />}
         {tab === 'onboarding' && <OnboardingSection employeeId={e.id} hr={hr} templates={templates} />}
+        {tab === 'training' && <TrainingSection employeeId={e.id} hr={hr} />}
         {tab === 'hrnotes' && <NotesSection employeeId={e.id} name={e.name} />}
         {tab === 'notes' && <OneOnOneSection employeeId={e.id} name={e.name} />}
       </div>
@@ -596,5 +608,39 @@ function TimeZoneField({ value }: { value: string }) {
         </button>
       )}
     </Field>
+  );
+}
+
+/** La persona decide si su cumpleaños se ve en el panel Lo que viene y en su ficha (como en BambooHR). Se guarda al tocarlo. */
+function ShareBirthday({ initial }: { initial: boolean }) {
+  const t = useTranslations('people');
+  const router = useRouter();
+  const errText = useErrorText();
+  const [toast, push] = useToast();
+  const [on, setOn] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const toggle = async (next: boolean) => {
+    setOn(next);
+    setBusy(true);
+    const res = await api('/api/people/me', { method: 'PATCH', json: { shareBirthday: next } });
+    setBusy(false);
+    if (!res.ok) {
+      setOn(!next);
+      return push(errText(res.data.error), 'bad');
+    }
+    push(t('common.saved'));
+    router.refresh();
+  };
+  return (
+    <div className="ppl-share-birthday">
+      <label className="ppl-check">
+        <input type="checkbox" data-testid="people-share-birthday" checked={on} disabled={busy} aria-describedby="ppl-share-birthday-hint" onChange={(ev) => void toggle(ev.target.checked)} />
+        <span>{t('profile.shareBirthday')}</span>
+      </label>
+      <p id="ppl-share-birthday-hint" className="ppl-hint">
+        {on ? t('profile.shareBirthdayOn') : t('profile.shareBirthdayOff')}
+      </p>
+      {toast}
+    </div>
   );
 }

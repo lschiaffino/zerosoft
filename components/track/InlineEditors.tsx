@@ -68,6 +68,9 @@ interface PopoverProps {
   className?: string;
   children: (close: () => void) => ReactNode;
   width?: number;
+  /** Menú de acciones: crece hasta el espacio libre de la pantalla en vez de cortarse a 300px con scroll. */
+  fit?: boolean;
+  testId?: string;
 }
 
 /**
@@ -75,7 +78,7 @@ interface PopoverProps {
  * recortado por contenedores con overflow). Cierra con Esc, click afuera,
  * scroll o resize, y devuelve el foco al trigger.
  */
-export function Popover({ trigger, ariaLabel, disabled, className, children, width = 220 }: PopoverProps) {
+export function Popover({ trigger, ariaLabel, disabled, className, children, width = 220, fit = false, testId }: PopoverProps) {
   const [open, setOpen] = useState(false);
   // Fuera del flujo desde el primer render: si no, el menú empuja al trigger
   // (en una fila flex) antes de medirlo y queda corrido.
@@ -95,12 +98,16 @@ export function Popover({ trigger, ariaLabel, disabled, className, children, wid
     const r = triggerRef.current.getBoundingClientRect();
     const spaceBelow = window.innerHeight - r.bottom;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+    const up = spaceBelow < 300 && r.top > spaceBelow;
+    // Con `fit`, todo el espacio hasta el borde (menos un margen): las últimas acciones (Archivar, Borrar) no quedan
+    // escondidas detrás de un scroll que no se nota.
+    const maxHeight = fit ? Math.max(160, (up ? r.top : spaceBelow) - 16) : undefined;
     setStyle(
-      spaceBelow < 300 && r.top > spaceBelow
-        ? { position: 'fixed', left, bottom: window.innerHeight - r.top + 4, width }
-        : { position: 'fixed', left, top: r.bottom + 4, width },
+      up
+        ? { position: 'fixed', left, bottom: window.innerHeight - r.top + 4, width, maxHeight }
+        : { position: 'fixed', left, top: r.bottom + 4, width, maxHeight },
     );
-  }, [open, width]);
+  }, [open, width, fit]);
 
   useEffect(() => {
     if (!open) return;
@@ -169,6 +176,7 @@ export function Popover({ trigger, ariaLabel, disabled, className, children, wid
         aria-label={ariaLabel}
         title={ariaLabel}
         disabled={disabled}
+        data-testid={testId}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();

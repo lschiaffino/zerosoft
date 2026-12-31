@@ -102,7 +102,7 @@ export async function saveBioSettings(
 /** Datos públicos de /@handle (null si no existe o no está publicada). */
 export async function getPublicBio(handle: string): Promise<PublicBio | null> {
   const db = getDb();
-  const user = (await db.prepare('SELECT id, handle, name FROM users WHERE handle = ?').get(handle.toLowerCase())) as
+  const user = (await db.prepare('SELECT id, handle, name FROM users WHERE handle = ? AND suspended_at IS NULL').get(handle.toLowerCase())) as
     | { id: string; handle: string; name: string | null }
     | undefined;
   if (!user) return null;

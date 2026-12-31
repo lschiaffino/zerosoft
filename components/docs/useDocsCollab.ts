@@ -49,6 +49,8 @@ export interface DocsEditorApi {
   unwrapComment(id: string): void;
   /** Acepta o rechaza una sugerencia (o todas con id null). */
   resolveSuggestion(id: string | null, accept: boolean): void;
+  /** Pone estos bloques en la página como un paso propio (deshacer lo saca): restaurar un bloque del historial. */
+  replaceBlocks(blocks: DocsBlock[]): void;
   /** Selección actual dentro de un bloque de texto (para comentar con ⌘⇧M). */
   selection(): { blockId: string; start: number; end: number; quote: string } | null;
   /** Texto (HTML-lite) de un bloque tal como está en el editor; null si no está. */
@@ -473,6 +475,12 @@ export function useDocsCollab(d: Deps) {
             return out;
           }),
       );
+      setBlocksRaw(next);
+      triggerSave(next);
+    },
+    replaceBlocks: (blocks) => {
+      const { setBlocksRaw, triggerSave, normalize } = depsRef.current;
+      const next = normalize(blocks);
       setBlocksRaw(next);
       triggerSave(next);
     },

@@ -19,6 +19,10 @@ export interface ReplyVariableContext {
 export const REPLY_VARIABLES = ['name', 'first_name', 'email', 'agent_name', 'agent_first_name', 'widget'] as const;
 
 const PATTERN = /\{\{\s*([a-zA-Z0-9_.-]{1,64})\s*(?:\|([^}]{0,80}))?\}\}/g;
+/** Marca de una variable que quedó vacía, para limpiar solo a su alrededor. */
+const EMPTY = '\0';
+/** Uno o más huecos vacíos seguidos, con sus espacios y la puntuación que venga después. */
+const EMPTY_SLOT = /[ \t]*\0(?:[ \t]*\0)*[ \t]*([,.!?;:])?/g;
 
 function firstName(full: string | null | undefined): string {
   return (full ?? '').trim().split(/\s+/)[0] ?? '';
@@ -52,16 +56,22 @@ export function fillReplyVariables(text: string, ctx: ReplyVariableContext): { t
   const out = text.replace(PATTERN, (whole, key: string, fallback: string | undefined) => {
     const value = lookup(key, ctx);
     if (value !== undefined) return value;
-    if (fallback !== undefined) return fallback.trim();
+    if (fallback !== undefined && fallback.trim()) return fallback.trim();
+    if (fallback !== undefined) return EMPTY;
     const known = (REPLY_VARIABLES as readonly string[]).includes(key.toLowerCase()) || key.toLowerCase() === 'company' || (ctx.attributes && key in ctx.attributes);
     if (known) {
       missing.push(key);
-      return '';
+      return EMPTY;
     }
     unknown.push(key);
     return whole;
   });
-  // Un hueco vacío deja "Hola ," o dobles espacios: se limpian.
-  const cleaned = out.replace(/[ \t]+([,.!?;:])/g, '$1').replace(/[ \t]{2,}/g, ' ');
+  // Un hueco vacío dejaría "Hola ," o dos espacios seguidos. Se limpia solo
+  // alrededor de los huecos: el resto (sangrías, código, "Hola  :)") queda igual.
+  // Sin puntuación después, queda el espacio de antes (o, si no hay, el de después).
+  const cleaned = out.replace(EMPTY_SLOT, (slot, next: string | undefined) => {
+    if (next) return next;
+    return /^[ \t]*/.exec(slot)![0] || /[ \t]*$/.exec(slot)![0];
+  });
   return { text: cleaned, missing, unknown };
 }

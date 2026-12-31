@@ -38,6 +38,9 @@
     "saving": "Saving…",
     "saveTooLong": "Not saved: a block is over 20,000 characters. Split it into smaller blocks.",
     "saveFailed": "Couldn't save your changes.",
+    "subpageBlock": "Subpage: {title}",
+    "subpageFailed": "Couldn't create the subpage. Try again.",
+    "subpageMoveFailed": "Couldn't move the subpage. Try again.",
     "retrySave": "Retry",
     "saveConflict": "Not saved: someone else made newer changes.",
     "conflict": "Your changes could not be merged with someone else’s after several tries.",
@@ -47,6 +50,8 @@
     "copyLink": "Copy link",
     "copyContents": "Copy page contents",
     "duplicate": "Duplicate",
+    "expandAllToggles": "Expand all toggles",
+    "collapseAllToggles": "Collapse all toggles",
     "archive": "Archive",
     "smallText": "Small text",
     "stats": "{words} words · {characters} characters · {minutes} min read",
@@ -65,7 +70,6 @@
     "headingPlaceholder": "Heading",
     "quotePlaceholder": "Empty quote",
     "languagePlaceholder": "Plain text",
-    "addRow": "+ row",
     "addColumn": "+ column",
     "format": {
       "bold": "Bold",
@@ -79,7 +83,11 @@
       "removeLink": "Remove link",
       "color": "Text color"
     },
+    "emojiPick": {
+      "title": "Emoji"
+    },
     "blockMenu": {
+      "replace": "Replace",
       "turnInto": "Turn into",
       "duplicate": "Duplicate",
       "delete": "Delete",
@@ -99,6 +107,8 @@
     },
     "commands": {
       "p": "Text",
+      "subpage": "Page",
+      "linkToPage": "Link to page",
       "h1": "Heading 1",
       "h2": "Heading 2",
       "h3": "Heading 3",
@@ -212,6 +222,7 @@
       "inline": "Inline"
     },
     "media": {
+      "replace": "Replace file",
       "videoLabel": "Video: {name}",
       "audioLabel": "Audio: {name}",
       "pdfLabel": "PDF: {name}",
@@ -374,6 +385,7 @@
     "table": {
       "cell": "Row {row}, column {col}",
       "addColumn": "Add column",
+      "addRow": "Add row",
       "headerRow": "Header row",
       "headerColumn": "Header column",
       "actions": "Table actions",
@@ -382,7 +394,51 @@
       "colLeft": "Column left",
       "colRight": "Column right",
       "deleteRow": "Delete row",
-      "deleteColumn": "Delete column"
+      "deleteColumn": "Delete column",
+      "moveRowUp": "Move row up",
+      "moveRowDown": "Move row down",
+      "moveColLeft": "Move column left",
+      "moveColRight": "Move column right",
+      "sortAsc": "Sort column A → Z",
+      "sortDesc": "Sort column Z → A",
+      "duplicateRow": "Duplicate row",
+      "duplicateColumn": "Duplicate column",
+      "resizeColumn": "Resize column {col}",
+      "resizeHint": "Drag to resize. Double-click to fit the page again.",
+      "dragHint": "Drag to move",
+      "bg": {
+        "cell": "Cell",
+        "row": "Row",
+        "col": "Column",
+        "none": "No background"
+      },
+      "format": "Text format",
+      "cellRange": "{from} to {to}",
+      "mergeCells": "Merge cells",
+      "mergeRight": "Merge with the cell to the right",
+      "mergeDown": "Merge with the cell below",
+      "unmergeCells": "Unmerge cells",
+      "mergeHint": "Shift+click another cell to select a range"
+    },
+    "font": {
+      "title": "Font",
+      "default": "Default",
+      "serif": "Serif",
+      "mono": "Mono"
+    },
+    "find": {
+      "label": "Find in page",
+      "placeholder": "Find in page",
+      "count": "{current}/{total}",
+      "none": "No results",
+      "previous": "Previous match",
+      "next": "Next match",
+      "close": "Close",
+      "toggleReplace": "Find and replace",
+      "replacePlaceholder": "Replace with",
+      "replace": "Replace",
+      "replaceAll": "Replace all",
+      "replaced": "{count, plural, =0 {Nothing replaced} one {Replaced 1} other {Replaced #}}"
     }
   },
   "database": {
@@ -540,6 +596,7 @@
     "removeValue": "Remove {name}",
     "defaults": {
       "name": "Name",
+      "column": "Column {n}",
       "status": "Status",
       "due": "Due",
       "notStarted": "Not started",
@@ -815,6 +872,7 @@
   },
   "mentions": {
     "noPages": "No pages",
+    "createPage": "New subpage “{title}”",
     "noMembers": "No members",
     "linkedFrom": "Linked from",
     "dates": "Dates",
@@ -836,9 +894,23 @@
       "symbols": "Symbols",
       "nature": "Nature",
       "food": "Food",
+      "people": "People",
+      "travel": "Travel and places",
+      "activities": "Activities",
+      "flags": "Flags",
       "results": "Results"
     },
-    "upload": "Upload image"
+    "groups": "Emoji groups",
+    "upload": "Upload image",
+    "skinTone": "Skin tone",
+    "tones": {
+      "0": "Default",
+      "1": "Light",
+      "2": "Medium-light",
+      "3": "Medium",
+      "4": "Medium-dark",
+      "5": "Dark"
+    }
   },
   "share": {
     "title": "Share",
@@ -952,10 +1024,21 @@
     "title": "Trash",
     "restore": "Restore",
     "deleteForever": "Delete forever",
-    "confirmDelete": "Delete this page forever? This cannot be undone.",
+    "deleteOneTitle": "Delete “{title}” forever?",
+    "deleteOneBody": "Its subpages, versions and comments are deleted too. This cannot be undone.",
     "help": "Pages in the trash keep their subpages. Restore them or delete them forever.",
     "empty": "The trash is empty.",
-    "count": "{count, plural, one {# page} other {# pages}}"
+    "count": "{count, plural, one {# page} other {# pages}}",
+    "search": "Search the trash",
+    "selectAll": "Select all",
+    "selectPage": "Select {title}",
+    "selectedCount": "{count, plural, one {# selected} other {# selected}}",
+    "clearSelection": "Clear selection",
+    "deleteSelectedTitle": "{count, plural, one {Delete # page forever?} other {Delete # pages forever?}}",
+    "deleteSelectedBody": "Their subpages, versions and comments are deleted too. This cannot be undone.",
+    "bulkFailed": "{count, plural, one {# page could not be changed. Try again.} other {# pages could not be changed. Try again.}}",
+    "noMatch": "No pages in the trash match your search.",
+    "cancel": "Cancel"
   },
   "comments": {
     "title": "Comments",
@@ -1055,7 +1138,10 @@
       "removed": "Removed",
       "changed": "Changed"
     },
-    "blockType": "Block: {type}"
+    "blockType": "Block: {type}",
+    "restoreBlock": "Restore block",
+    "restoreBlockLabel": "Restore this block: {text}",
+    "blockRestored": "Block restored. Undo (⌘Z or Ctrl+Z) takes it back."
   },
   "export": {
     "markdown": "Export as Markdown",
@@ -1109,7 +1195,33 @@
     "noPages": "No pages yet.",
     "hint": "Enter to open, Esc to close",
     "open": "Search",
-    "shortcut": "⌘P"
+    "shortcut": "⌘P",
+    "emptyFiltered": "No pages match your search with these filters.",
+    "filters": {
+      "title": "Search filters",
+      "sort": "Sort",
+      "sorts": {
+        "best": "Best match",
+        "edited": "Last edited, newest first",
+        "edited_asc": "Last edited, oldest first",
+        "created": "Created, newest first"
+      },
+      "edited": "Edited",
+      "days": {
+        "0": "Any time",
+        "1": "Last 24 hours",
+        "7": "Last 7 days",
+        "30": "Last 30 days",
+        "365": "Last year"
+      },
+      "in": "In",
+      "by": "By",
+      "anyone": "Anyone",
+      "anywhere": "Everywhere",
+      "noTeamspace": "Outside teamspaces",
+      "titles": "Titles only",
+      "clear": "Clear filters"
+    }
   },
   "notionImport": {
     "link": "Import",

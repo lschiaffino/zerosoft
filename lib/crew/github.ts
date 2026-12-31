@@ -9,7 +9,7 @@
  * FLEET_FAKE=1 y un token "fake…": respuestas de mentira, sin red (e2e y modo offline).
  */
 import { fleetFake } from '../fleet/http';
-import { CrewError, isRepoName, type ChangedFile } from './types';
+import { CrewError, GH_ISSUE_LIMITS, ghIssueQuery, isRepoName, parseGhIssue, parseGhIssues, type ChangedFile, type GhIssue, type GhIssueOption } from './types';
 
 const API = 'https://api.github.com';
 
@@ -79,6 +79,95 @@ export async function branchExists(token: string, repo: string, branch: string):
     if (err instanceof CrewError && err.code === 'repo_not_found') return false;
     throw err;
   }
+}
+
+/**
+ * Las rutas de los archivos del repo en una rama (solo rutas, sin contenido), para que el coordinador sepa dónde está
+ * cada cosa al repartir. Sin carpetas que no son código (dependencias, builds) y hasta `max` rutas.
+ */
+export async function repoFiles(token: string, repo: string, branch: string, max = 2000): Promise<string[]> {
+  if (!isRepoName(repo)) throw new CrewError('repo_not_found', 400);
+  if (isFake(token)) return ['README.md', 'package.json', 'src/app.ts', 'src/login.ts', 'tests/login.test.ts'];
+  const r = await gh<{ tree?: Array<{ path?: unknown; type?: unknown }> }>(token, `/repos/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
+  const skip = /(^|\/)(node_modules|vendor|dist|build|\.next|\.git)\//;
+  const out: string[] = [];
+  for (const e of r.tree ?? []) {
+    if (out.length >= max) break;
+    if (e.type === 'blob' && typeof e.path === 'string' && !skip.test(e.path)) out.push(e.path);
+  }
+  return out;
+}
+
+/** Issues de mentira para FLEET_FAKE (e2e y modo offline). Incluye un PR, que la lista tiene que saltear. */
+function fakeIssues(repo: string): unknown[] {
+  const at = '2026-12-01T12:00:00Z';
+  const mk = (n: number, title: string, body: string, labels: string[] = [], extra: Record<string, unknown> = {}) => ({
+    number: n,
+    title,
+    body,
+    html_url: `https://github.com/${repo}/${extra.pull_request ? 'pull' : 'issues'}/${n}`,
+    user: { login: 'octo' },
+    labels: labels.map((name) => ({ name })),
+    comments: 2,
+    updated_at: at,
+    ...extra,
+  });
+  return [
+    mk(12, 'Login button does nothing on Safari', 'Steps: open /login in Safari 17 and press the button. Nothing happens.', ['bug']),
+    mk(11, 'Bump the README badges', '', [], { pull_request: { url: 'x' } }),
+    mk(7, 'Add a dark mode toggle to settings', 'The settings page should let people pick light or dark.', ['enhancement', 'ui']),
+  ];
+}
+
+/**
+ * Los issues abiertos del repo (los más recientes primero), o los que coinciden con `q`: un número trae ese issue
+ * (abierto o no), palabras buscan en los abiertos. Sin descripciones. Solo lectura.
+ */
+export async function listIssues(token: string, repo: string, q = ''): Promise<GhIssueOption[]> {
+  if (!isRepoName(repo)) throw new CrewError('repo_not_found', 400);
+  const query = ghIssueQuery(q);
+  if (isFake(token)) {
+    const all = parseGhIssues(fakeIssues(repo), repo);
+    if (!query) return all;
+    if ('number' in query) return all.filter((i) => i.number === query.number);
+    const words = query.words.toLowerCase().split(' ');
+    return all.filter((i) => words.every((w) => i.title.toLowerCase().includes(w)));
+  }
+  if (query && 'number' in query) {
+    try {
+      const one = parseGhIssue(await gh(token, `/repos/${repo}/issues/${query.number}`), repo);
+      if (!one) return [];
+      const { body: _body, ...option } = one;
+      return [option];
+    } catch (err) {
+      if (err instanceof CrewError && err.code === 'repo_not_found') return [];
+      throw err;
+    }
+  }
+  if (query) {
+    const sq = encodeURIComponent(`repo:${repo} is:issue is:open ${query.words}`);
+    return parseGhIssues(await gh(token, `/search/issues?q=${sq}&per_page=${GH_ISSUE_LIMITS.list}`), repo);
+  }
+  // per_page de más: los PRs abiertos también vienen en esta lista y se saltean.
+  return parseGhIssues(await gh(token, `/repos/${repo}/issues?state=open&sort=updated&direction=desc&per_page=50`), repo);
+}
+
+/** Un issue con su descripción. `issue_not_found` si no existe, es un PR o el token no lo ve. */
+export async function readIssue(token: string, repo: string, n: number): Promise<GhIssue> {
+  if (!isRepoName(repo) || !Number.isInteger(n) || n < 1) throw new CrewError('gh_issue_not_found', 404);
+  let raw: unknown;
+  if (isFake(token)) raw = fakeIssues(repo).find((i) => (i as { number: number }).number === n);
+  else {
+    try {
+      raw = await gh(token, `/repos/${repo}/issues/${n}`);
+    } catch (err) {
+      if (err instanceof CrewError && err.code === 'repo_not_found') throw new CrewError('gh_issue_not_found', 404);
+      throw err;
+    }
+  }
+  const issue = parseGhIssue(raw, repo);
+  if (!issue) throw new CrewError('gh_issue_not_found', 404);
+  return issue;
 }
 
 export interface PullInput {

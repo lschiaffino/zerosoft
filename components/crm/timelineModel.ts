@@ -97,6 +97,69 @@ export function tabCounts(items: ModelItem[], associated: boolean): Record<Timel
   return out;
 }
 
+/** Totales del historial completo que manda el server con la primera página (lib/crm-timeline.ts). */
+export interface TimelineTotals {
+  /** Actividades propias por tipo (sin las que registran un email: esas van dentro de su thread). */
+  own: Record<string, number>;
+  /** Actividades de registros asociados por tipo. */
+  assoc: Record<string, number>;
+  /** Threads de email (cuentan como propios). */
+  threads: number;
+}
+
+/** Tipos cuyos totales manda el server; WhatsApp (chats de Lines) llega entero en la primera página. */
+const TOTAL_TYPES = ['note', 'email', 'call', 'task', 'meeting'] as const;
+
+/**
+ * Contadores de las pestañas con todo el historial, no solo lo cargado: por tipo, el mayor entre lo cargado y
+ * el total del server (lo recién creado puede no estar en el total hasta refrescar), y "Actividad" suma la
+ * diferencia.
+ */
+export function tabCountsWithTotals(
+  items: ModelItem[],
+  associated: boolean,
+  totals: TimelineTotals | null | undefined,
+): Record<TimelineTab, number> {
+  const out = tabCounts(items, associated);
+  if (!totals) return out;
+  for (const t of TOTAL_TYPES) {
+    const total = (totals.own[t] ?? 0) + (associated ? (totals.assoc[t] ?? 0) : 0) + (t === 'email' ? totals.threads : 0);
+    if (total > out[t]) {
+      out.all += total - out[t];
+      out[t] = total;
+    }
+  }
+  return out;
+}
+
+/** Un registro al que se asocia sola la actividad que se registra en un contacto (tildado por defecto en el composer). */
+export interface AutoAssociation {
+  kind: 'company' | 'deal';
+  id: string;
+  name: string;
+}
+
+/** Deals abiertos que se asocian solos a lo que se registra en un contacto (como en HubSpot). */
+export const AUTO_ASSOC_DEALS = 5;
+
+/**
+ * Como HubSpot: lo que se registra en un contacto también queda en su empresa principal y en sus cinco deals
+ * abiertos más recientes. Los deals vienen del más nuevo al más viejo; uno en una etapa ganada o perdida, o de
+ * una etapa que la persona no ve, no cuenta.
+ */
+export function pickAutoAssociations(
+  company: { id: string; name: string } | null,
+  deals: ReadonlyArray<{ id: string; name: string; stage_id: string }>,
+  openStageIds: ReadonlySet<string>,
+): AutoAssociation[] {
+  const out: AutoAssociation[] = [];
+  if (company) out.push({ kind: 'company', id: company.id, name: company.name });
+  for (const d of deals.filter((x) => openStageIds.has(x.stage_id)).slice(0, AUTO_ASSOC_DEALS)) {
+    out.push({ kind: 'deal', id: d.id, name: d.name });
+  }
+  return out;
+}
+
 /** Personas que registraron algo en el timeline, por nombre. */
 export function timelineAuthors(items: ModelItem[]): Array<{ id: string; name: string }> {
   const seen = new Map<string, string>();
@@ -188,4 +251,49 @@ export function relativeTime(d: Date, now: Date, locale: string): string {
   if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), 'day');
   if (abs < 86400 * 365) return rtf.format(Math.round(diff / (86400 * 30)), 'month');
   return rtf.format(Math.round(diff / (86400 * 365)), 'year');
+}
+
+// ---------- Asociaciones de una actividad (timeline › Asociaciones) ----------
+
+export const ASSOC_KINDS = ['contact', 'company', 'deal'] as const;
+export type AssocKind = (typeof ASSOC_KINDS)[number];
+
+/** Registros extra por tipo además del principal (lib/crm-activity-links.ts MAX_ACTIVITY_LINKS). */
+export const ASSOC_MAX = 20;
+
+export const ASSOC_PATH: Record<AssocKind, 'contacts' | 'companies' | 'deals'> = {
+  contact: 'contacts',
+  company: 'companies',
+  deal: 'deals',
+};
+
+/** Lo que se edita: por tipo, la lista de registros; el primero es el principal. */
+export type AssocDraft = Record<AssocKind, Array<{ id: string; name: string }>>;
+
+export const EMPTY_ASSOC: AssocDraft = { contact: [], company: [], deal: [] };
+
+/** Los registros de una actividad por tipo, el principal primero y después los extra (sin repetir). */
+export function assocDraftOf(item: {
+  contact_id?: string | null;
+  contact_name?: string | null;
+  company_id?: string | null;
+  company_name?: string | null;
+  deal_id?: string | null;
+  deal_name?: string | null;
+  links?: ReadonlyArray<{ kind: AssocKind; id: string; name: string }>;
+}): AssocDraft {
+  const out: AssocDraft = { contact: [], company: [], deal: [] };
+  const primary: Record<AssocKind, [string | null | undefined, string | null | undefined]> = {
+    contact: [item.contact_id, item.contact_name],
+    company: [item.company_id, item.company_name],
+    deal: [item.deal_id, item.deal_name],
+  };
+  for (const kind of ASSOC_KINDS) {
+    const [id, name] = primary[kind];
+    if (id) out[kind].push({ id, name: name || id });
+  }
+  for (const l of item.links ?? []) {
+    if (!out[l.kind].some((r) => r.id === l.id)) out[l.kind].push({ id: l.id, name: l.name || l.id });
+  }
+  return out;
 }

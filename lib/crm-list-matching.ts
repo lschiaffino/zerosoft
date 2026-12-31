@@ -12,11 +12,11 @@
 import { CONTACT_PROP_SORTS } from './crm-contact-props';
 import { fieldAccessFor, scoreSqlRules, sessionFieldViewer } from './crm-field-perms';
 import { filterTypeFor } from './crm-custom-fields';
-import { listFilterModel } from './crm-filter-http';
+import { assocCustomTypesIfNamed, listFilterModel } from './crm-filter-http';
 import { sessionScope } from './crm-visibility';
 import { listViewContext, sessionViewViewer } from './crm-views';
 import { SAVED_VIEW_PARAM, resolveViewState, type ViewQuery } from './crm-views-shared';
-import { isExtraSort } from './crm-list-sort';
+import { isExtraSort, thenBySort } from './crm-list-sort';
 import { getUserTimeZone } from './user-tz';
 import { OPTION_VALUE_RE } from './crm-property-options-shared';
 import {
@@ -95,7 +95,8 @@ export async function resolveMatching(user: MatchingUser, entity: MatchingEntity
 
   // El mismo filtro que aplica la página (lib/crm-filter-http.ts listFilterModel): lo que la página
   // descarta (una propiedad borrada o un campo oculto para quien pide) acá tampoco filtra ni da error.
-  const filterEnv = { viewerId: user.actingUser?.id ?? user.id, timeZone, strictCustom: true as const };
+  const assocCustomTypes = await assocCustomTypesIfNamed(viewer, entity, state.filters);
+  const filterEnv = { viewerId: user.actingUser?.id ?? user.id, timeZone, strictCustom: true as const, ...(assocCustomTypes ? { assocCustomTypes } : {}) };
   const advModel = listFilterModel(state.filters, entity, { customTypes, env: filterEnv });
   const common = {
     q: str(state.q?.trim()),
@@ -116,6 +117,9 @@ export async function resolveMatching(user: MatchingUser, entity: MatchingEntity
     const s = state.sort ?? 'newest';
     return known.includes(s) || isExtraSort(s, customTypes) ? s : 'newest';
   };
+  // "Después por" (como la página): la exportación y "todos los que coinciden" salen en el mismo orden que la tabla.
+  const sort2Of = (known: readonly string[]) =>
+    thenBySort(sortOf(known), state.sort2, (s) => known.includes(s) || isExtraSort(s, customTypes)) || undefined;
 
   if (entity === 'contacts') {
     const f: ContactFilter = {
@@ -124,6 +128,7 @@ export async function resolveMatching(user: MatchingUser, entity: MatchingEntity
       leadStatus: str(state.leadStatus),
       source: str(state.source),
       sort: sortOf(CONTACT_SORTS) as ContactFilter['sort'],
+      sort2: sort2Of(CONTACT_SORTS),
       // Orden y filtros por score con el total que la persona ve (sin reglas sobre sus campos ocultos).
       scoreRules: scoreSqlRules(hidden),
     };
@@ -135,6 +140,7 @@ export async function resolveMatching(user: MatchingUser, entity: MatchingEntity
       industry: str(state.industry),
       lifecycle: str(state.lifecycle),
       sort: sortOf(COMPANY_SORTS) as CompanyFilter['sort'],
+      sort2: sort2Of(COMPANY_SORTS),
     };
     return listCompanyIds(user.id, f, cap);
   }
@@ -154,6 +160,7 @@ export async function resolveMatching(user: MatchingUser, entity: MatchingEntity
     closeTo: day(state.closeTo),
     stalled: state.stalled === '1' || undefined,
     sort: sortOf(DEAL_SORTS) as DealFilter['sort'],
+    sort2: sort2Of(DEAL_SORTS),
   };
   return listDealIds(user.id, f, cap);
 }

@@ -7,7 +7,7 @@
 import { encodeFilter, normalizeFilter, type FilterRule, type FilterState } from './track-filter';
 import { DISPLAY_PROPS, ISSUE_SORTS, TEAM_SCOPES, parseGroupOrder, type DisplayProp, type GroupOrder, type IssueGroupBy, type IssueSort, type TeamScope } from './track-views';
 
-export type MyIssuesTabKey = 'assigned' | 'created' | 'subscribed' | 'activity';
+export type MyIssuesTabKey = 'assigned' | 'created' | 'subscribed' | 'activity' | 'reviews';
 
 export interface ListScope {
   /** Issues de un project (track_plans). */
@@ -18,9 +18,24 @@ export interface ListScope {
   projectId?: string;
   /** Con projectId: también los issues de sus sub-teams. */
   subTeams?: boolean;
+  /** Solo los issues de este cycle (la vista de trabajo de un cycle, como en Linear). */
+  cycleId?: string;
+  /** Solo los issues con alguno de estos labels (la página de un label, como en Linear: el label y, si es grupo, sus hijos). */
+  labelIds?: string[];
 }
 
 export type CompletedWindowValue = 'all' | 'week' | 'none';
+
+/** Qué muestra el número de cada grupo y columna (Display › Group totals), como Linear: issues o suma de estimaciones. */
+export type GroupTotal = 'count' | 'estimate';
+export const GROUP_TOTALS: readonly GroupTotal[] = ['count', 'estimate'];
+
+/** Suma de las estimaciones de unos issues (los que no tienen cuentan 0; talles de remera, en sus puntos). */
+export function estimateSum(issues: ReadonlyArray<{ estimate?: number | null }>): number {
+  let sum = 0;
+  for (const i of issues) if (typeof i.estimate === 'number' && Number.isFinite(i.estimate)) sum += i.estimate;
+  return sum;
+}
 
 export type ListLayout = 'list' | 'board' | 'calendar' | 'gantt';
 export const LIST_LAYOUTS: readonly ListLayout[] = ['list', 'board', 'calendar', 'gantt'];
@@ -40,6 +55,8 @@ export interface ListPrefs {
   groupOrder?: GroupOrder;
   /** Vista de un team padre: sumar los issues de sus sub-teams (Linear los muestra por defecto). */
   subTeams?: boolean;
+  /** El número de los grupos y columnas: issues (por defecto) o suma de estimaciones. */
+  groupTotal?: GroupTotal;
 }
 
 const PROP_KEYS = DISPLAY_PROPS;
@@ -62,6 +79,8 @@ export function listQuery(scope: ListScope, filters: FilterState, sort: IssueSor
   if (scope.mine) sp.set('mine', scope.mine);
   if (scope.projectId) sp.set('projectId', scope.projectId);
   if (scope.projectId && scope.subTeams) sp.set('subTeams', '1');
+  if (scope.cycleId) sp.set('cycleId', scope.cycleId);
+  if (scope.labelIds?.length) sp.set('labelId', scope.labelIds.join(','));
   const encoded = encodeFilter(filters);
   if (encoded) sp.set('filter', encoded);
   if (filters.q) sp.set('q', filters.q);
@@ -98,6 +117,7 @@ export function parseListPrefs(raw: unknown, fallback: ListPrefs, groups: readon
     props: Array.isArray(r.props) ? r.props.filter((p): p is ListPrefs['props'][number] => (PROP_KEYS as readonly string[]).includes(p as string)) : fallback.props,
     groupOrder: r.groupOrder !== undefined ? parseGroupOrder(r.groupOrder) : (fallback.groupOrder ?? {}),
     subTeams: typeof r.subTeams === 'boolean' ? r.subTeams : fallback.subTeams,
+    groupTotal: r.groupTotal === 'estimate' || r.groupTotal === 'count' ? r.groupTotal : fallback.groupTotal,
   };
 }
 

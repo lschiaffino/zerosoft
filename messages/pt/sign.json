@@ -124,7 +124,10 @@
     "document_changed": "O documento guardado não corresponde ao que foi enviado. Nada foi assinado; fale com o suporte.",
     "bulk_daily_cap": "O envio em massa é limitado a 1.000 envelopes por dia por workspace.",
     "csv_role_incomplete": "Um papel do CSV tem coluna de nome sem a de email, ou o contrário.",
-    "image_too_large": "A imagem é grande demais. Use uma de até 10.000 pixels por lado (um PNG de até 16 megapixels) ou exporte como PDF."
+    "image_too_large": "A imagem é grande demais. Use uma de até 10.000 pixels por lado (um PNG de até 16 megapixels) ou exporte como PDF.",
+    "outbound_cap": "Este workspace chegou ao limite de hoje de e-mails para pessoas de fora, então nada foi enviado. Workspaces novos têm um limite menor nos primeiros dias. Tente de novo amanhã.",
+    "outbound_paused": "Os e-mails deste workspace para pessoas de fora estão pausados para revisão. Fale com o suporte.",
+    "bulk_new_workspace": "O envio em massa não está disponível nos primeiros dias de um workspace novo. Até lá, envie os envelopes um por um."
   },
   "new": {
     "title": "Novo envelope",

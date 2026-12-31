@@ -183,7 +183,7 @@ export default async function DocsLandingPage(props: {
                   header: t('landing.colPage'),
                   cell: (p) => (
                     <span className="docs-cell-page" data-tour="docs-item">
-                      <DocsPageIcon icon={p.icon} pageId={p.id} size={16} />
+                      <DocsPageIcon icon={p.icon} pageId={p.id} size={16} fallback />
                       {p.title || t('untitled')}
                     </span>
                   ),
@@ -191,7 +191,7 @@ export default async function DocsLandingPage(props: {
                 {
                   key: 'edited',
                   header: t('landing.colEdited'),
-                  cell: (p) => <LocalDate value={p.updated_at} locale={locale} />,
+                  cell: (p) => <LocalDate value={p.updated_at} locale={locale} kind="relative" />,
                   numeric: true,
                   width: '200px',
                 },
@@ -216,7 +216,7 @@ export default async function DocsLandingPage(props: {
                   header: t('landing.colPage'),
                   cell: (p) => (
                     <span className="docs-cell-page">
-                      <DocsPageIcon icon={p.icon} pageId={p.id} size={16} />
+                      <DocsPageIcon icon={p.icon} pageId={p.id} size={16} fallback />
                       {p.title || t('untitled')}
                     </span>
                   ),
@@ -293,7 +293,6 @@ export default async function DocsLandingPage(props: {
                   labels={{
                     restore: t('trash.restore'),
                     deleteForever: t('trash.deleteForever'),
-                    confirmDelete: t('trash.confirmDelete'),
                   }}
                 />
               </>

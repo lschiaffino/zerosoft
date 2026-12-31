@@ -164,7 +164,7 @@
     "actions": "Acciones"
   },
   "questions": {
-    "help": "Preguntas que responde quien se postula. Una pregunta knock-out marca la postulación cuando la respuesta no es la esperada. Igual decide una persona: nada se rechaza solo.",
+    "help": "Preguntas que responde quien se postula. Una pregunta knock-out marca la postulación cuando la respuesta no es la esperada. Igual decide una persona: nada se rechaza solo. Quien se postula las ve en este orden, después de sus datos de contacto y el CV.",
     "label": "Pregunta",
     "type": "Tipo",
     "types": {
@@ -181,7 +181,10 @@
     "acceptedOptions": "Opciones aceptadas",
     "min": "Mínimo",
     "add": "Agregar pregunta",
-    "autoReject": "Rechazar solo cuando la respuesta no califica (al candidato no se le avisa; se puede reactivar)"
+    "autoReject": "Rechazar solo cuando la respuesta no califica (al candidato no se le avisa; se puede reactivar)",
+    "up": "Subir {name}",
+    "down": "Bajar {name}",
+    "untitled": "pregunta {n}"
   },
   "team": {
     "help": "Recruiters y hiring managers ven todos los candidatos del puesto. Los entrevistadores solo ven a quienes les piden evaluar. Los admins ven todo.",
@@ -312,6 +315,7 @@
     },
     "note": "Nota interna",
     "notePlaceholder": "Dejale una nota al equipo",
+    "mentionLabel": "Mencionar a alguien del equipo en la nota",
     "addNote": "Agregar nota",
     "sendEmail": "Escribirle al candidato",
     "repliesOff": "Las respuestas por email no vuelven a la línea de tiempo hasta configurar un dominio de recepción (CHAT_INBOUND_DOMAIN).",
@@ -577,7 +581,13 @@
     "newReason": "Motivo nuevo",
     "addReason": "Agregar motivo",
     "resetReasons": "Volver a los motivos de fábrica",
-    "requireReason": "Pedir un motivo para rechazar a un candidato"
+    "requireReason": "Pedir un motivo para rechazar a un candidato",
+    "embedTitle": "Lista de puestos para tu sitio",
+    "embedHelp": "Pegá este código donde quieras que aparezca la lista en tu sitio. Muestra los puestos publicados, agrupados por área, con links para postularse acá. Usa las fuentes y los colores de tu sitio.",
+    "embedCopy": "Copiar código",
+    "embedCopied": "Copiado",
+    "embedCopyError": "No se pudo copiar. Seleccioná el código y copialo a mano.",
+    "embedOptions": "Para agrupar por ubicación, agregá data-group=\"location\" a la etiqueta script, o data-group=\"none\" para una sola lista."
   },
   "errors": {
     "generic": "Algo salió mal. Probá de nuevo.",

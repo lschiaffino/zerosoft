@@ -31,12 +31,17 @@ export interface AttendeeGroup {
   people: VoiceAttendee[];
 }
 
+/** Segundo nivel de los sufijos de país de dos partes (co.uk, com.ar, ne.jp, gob.mx...). */
+const SECOND_LEVEL = new Set(['co', 'com', 'net', 'org', 'gov', 'gob', 'edu', 'ac', 'ne', 'or', 'go', 'mil', 'nom', 'ltd', 'plc', 'sch']);
+
 /** "acme-corp.co.uk" → "Acme-corp". */
 export function companyFromDomain(domain: string): string {
   const parts = domain.toLowerCase().split('.').filter(Boolean);
   if (!parts.length) return domain;
   // El nombre es la parte antes del sufijo (también los de dos partes como .co.uk o .com.ar).
-  const twoPart = parts.length >= 3 && parts[parts.length - 2].length <= 3;
+  // Solo cuenta como sufijo de dos partes un país de dos letras con su segundo nivel
+  // conocido: en eng.ibm.com, "ibm" es la empresa y no parte del sufijo.
+  const twoPart = parts.length >= 3 && parts[parts.length - 1].length === 2 && SECOND_LEVEL.has(parts[parts.length - 2]);
   const name = parts[parts.length - (twoPart ? 3 : 2)] ?? parts[0];
   return name.charAt(0).toUpperCase() + name.slice(1);
 }

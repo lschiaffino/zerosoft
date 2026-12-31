@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { branchFor, issueTaskPrompt, issueTaskTitle, LIMITS, prBodyFor } from '@/lib/crew/types';
+import { branchFor, crewShouldStart, issueTaskPrompt, issueTaskTitle, LIMITS, prBodyFor } from '@/lib/crew/types';
 import { parseClosingIdentifiers, parseIssueIdentifiers } from '@/lib/track-github';
 
 describe('Crew desde un issue de Track', () => {
@@ -30,5 +30,21 @@ describe('Crew desde un issue de Track', () => {
     expect(plain).not.toContain('Fixes');
     expect(plain).toContain('Codex');
     expect(prBodyFor({ prompt: 'p', agent: 'codex', branch: 'b', baseBranch: 'main', closes: 'ZER-1\nFixes OTHER-2' })).not.toContain('Fixes');
+  });
+});
+
+describe('Crew toma el issue', () => {
+  it('pasa a en curso desde backlog, por hacer o triage', () => {
+    expect(crewShouldStart('backlog', false)).toBe(true);
+    expect(crewShouldStart('todo', false)).toBe(true);
+    expect(crewShouldStart('', true)).toBe(true);
+    expect(crewShouldStart('todo', true)).toBe(true);
+  });
+
+  it('no mueve un issue en curso, hecho o cancelado', () => {
+    expect(crewShouldStart('in_progress', false)).toBe(false);
+    expect(crewShouldStart('done', false)).toBe(false);
+    expect(crewShouldStart('cancelled', false)).toBe(false);
+    expect(crewShouldStart('done', true)).toBe(false);
   });
 });

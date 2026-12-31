@@ -53,13 +53,13 @@ export async function exportIssuesCsv(teamId: string | null, ownerId: string, pr
       `SELECT i.identifier, i.title, i.description, s.name AS status_name, i.priority, u.email AS assignee_email, i.labels,
               i.estimate, c.name AS cycle_name, m.name AS milestone_name, parent.identifier AS parent_identifier,
               i.due_date, i.created_at, i.updated_at, p.name AS project_name
-       FROM track_issues i
+       FROM track_issues_live i
        JOIN track_projects p ON p.id = i.project_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        LEFT JOIN users u ON u.id = i.assignee_id
        LEFT JOIN track_cycles c ON c.id = i.cycle_id
        LEFT JOIN track_milestones m ON m.id = i.milestone_id
-       LEFT JOIN track_issues parent ON parent.id = i.parent_id
+       LEFT JOIN track_issues_live parent ON parent.id = i.parent_id
        WHERE ${scope} ${projectId ? 'AND p.id = ?' : ''} AND i.triage = 0
        ORDER BY p.name, i.created_at`,
     )

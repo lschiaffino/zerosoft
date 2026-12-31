@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/session';
 import { searchDocPages, searchDocPagesContent, searchDocRows, searchSharedDocPages } from '@/lib/docs';
 import { unauthorized } from '@/lib/docs-http';
 import { docsHidden } from '@/lib/docs-guard';
+import { parseSearchFilters, rankHits } from '@/lib/docs-search';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,9 +18,15 @@ export async function GET(req: NextRequest) {
   // devuelve el fragmento. Sin el flag (links `[[`): solo por título.
   if (req.nextUrl.searchParams.get('content') === '1') {
     // Más lo compartido desde otros workspaces (un invitado no tiene páginas propias).
-    const [own, shared] = q.trim().length > 0 ? await Promise.all([searchDocPagesContent(user.id, q, 20, hide), searchSharedDocPages(user, q, 10)]) : [[], []];
+    // Filtros del buscador (orden, fecha de edición, solo títulos, teamspace): acotan, nunca amplían.
+    const filters = parseSearchFilters(req.nextUrl.searchParams);
+    const [own, shared] =
+      q.trim().length > 0
+        ? await Promise.all([searchDocPagesContent(user.id, q, 20, hide, filters), searchSharedDocPages(user, q, 10, filters)])
+        : [[], []];
     const seen = new Set(own.map((h) => h.id));
-    const rows = [...own, ...shared.filter((h) => !seen.has(h.id))];
+    const merged = [...own, ...shared.filter((h) => !seen.has(h.id))];
+    const rows = filters.sort === 'best' ? merged : rankHits(merged, 30, filters.sort);
     return NextResponse.json({ rows, q });
   }
   // recent=1 (`[[` sin texto): las últimas páginas editadas.

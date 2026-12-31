@@ -72,7 +72,7 @@ export default function LinksTable({
   async function bulk(
     body:
       | { action: 'archive' | 'unarchive' | 'delete' }
-      | { action: 'tag'; tag: string }
+      | { action: 'tag' | 'untag'; tag: string }
       | { action: 'move'; folderId: string | null },
   ) {
     if (visibleSelected.length === 0) return;
@@ -97,6 +97,7 @@ export default function LinksTable({
       if (body.action === 'tag' && affected < total) {
         setNotice({ kind: 'info', text: t('bulkActions.tagPartial', { affected, total }) });
       }
+      if (body.action === 'untag') setNotice({ kind: 'info', text: t('bulkActions.untagged', { count: affected }) });
       if (body.action === 'move') setNotice({ kind: 'info', text: t('bulkActions.moved', { count: affected }) });
       if (body.action === 'delete' || body.action === 'archive' || body.action === 'unarchive') setSelected(new Set());
     }
@@ -259,6 +260,15 @@ export default function LinksTable({
               />
               <button type="submit" className="btn btn-sm btn-primary" disabled={!tag.trim() || bulkBusy}>
                 {t('bulkActions.applyTag')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                data-testid="links-bulk-untag"
+                disabled={!tag.trim() || bulkBusy}
+                onClick={() => void bulk({ action: 'untag', tag: tag.trim() })}
+              >
+                {t('bulkActions.removeTag')}
               </button>
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setTagOpen(false)}>
                 {t('common.cancel')}

@@ -285,6 +285,8 @@ textarea.ib-wa-edit-input { resize: vertical; min-height: 88px; }
 @media (max-width: 1023px) {
   .ib-app.gr-inbox, .ib-app.gr-inbox.has-details { grid-template-columns: minmax(0, 1fr); }
   .ib-app.gr-inbox > .gr-splitter { display: none; }
+  /* Un panel por vez: sin el borde de la lista, que quedaba como una raya en el borde derecho de la pantalla. */
+  .ib-app.gr-inbox .ib-list-pane { border-right: 0; }
   .ib-app.gr-inbox .ib-wa-thread .gr-msg { max-width: 85%; }
   /* El panel de info cubre la conversación (como WhatsApp en el teléfono). */
   .ib-wa-details { position: fixed; inset: var(--band-h, 0px) 0 0 0; z-index: 70; width: auto; border-left: 0; box-shadow: none; }
@@ -314,6 +316,11 @@ textarea.ib-wa-edit-input { resize: vertical; min-height: 88px; }
 .ib-wa-group-settings .ib-wa-keep.is-off { cursor: default; }
 .ib-wa-group-settings .ib-wa-keep.is-off .ib-wa-row-main { opacity: 0.7; }
 .ib-wa-ephemeral { flex: none; max-width: 46%; margin-left: auto; }
+/* El tono del chat: el select va debajo de la ayuda, alineado con el texto. Al lado, con el 46% del ancho, la ayuda
+   quedaba en cuatro renglones angostos. */
+.ib-wa-tone { flex-wrap: wrap; row-gap: 8px; }
+.ib-wa-tone .ib-wa-row-main { flex-basis: calc(100% - 32px); }
+.ib-wa-tone > .ib-wa-ephemeral { max-width: calc(100% - 32px); margin-left: 32px; }
 .ib-wa-settings-note { padding: 2px 0 4px; }
 
 .ib-wa-members .wa-gm-actions, .ib-wa-members .wa-gm-list { margin: 0 -16px; }

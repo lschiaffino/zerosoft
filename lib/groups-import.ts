@@ -51,13 +51,15 @@ import {
   type MessageRow,
   type NumberRow,
 } from './groups';
-import { isBotJid, isGroupJid, isLidJid, phoneDigits, type GroupsProvider, type InboundEvent } from './groups-provider';
+import { isBotJid, isGroupJid, isLidJid, phoneDigits, type GroupsProvider, type HistoryChat, type InboundEvent } from './groups-provider';
 import { parsePoll, pollPreview, pollVoterKey, voteOptions } from './groups-polls';
 import { defaultBridgeFetch } from './groups-provider-bridge';
 import { fillLinesNames, learnLinesContacts, learnLinesEvents } from './groups-wa-names';
 import { phoneForLid, resolveLidChats } from './wa-contacts';
 import { IMPORT_IDLE_MS } from './wa-import-notice';
 import { routeSelfChat } from './wa-self-chat';
+import { ackApplies } from './wa-ack';
+import { appendEditHistorySql } from './wa-edit-history';
 
 export type ImportPhase = 'groups' | 'chats' | 'contacts' | 'messages' | 'pictures' | 'older' | 'done';
 export type ImportState = 'queued' | 'running' | 'done' | 'error';
@@ -261,6 +263,9 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
   const byProvider = new Map<string, string>();
   const latest = new Map<string, { at: string; preview: string }>();
   const groupsTouched = new Set<string>();
+  // Chats con una posible respuesta del equipo en lo que llegó (desde el teléfono, o alguien en un grupo que puede ser
+  // del equipo): su espera se recalcula al final (lib/groups-waiting.ts). Lo importado nunca hace esperar a un chat.
+  const maybeAnswered = new Set<string>();
   let lidName: string | null = null;
 
   async function chatFor(ev: Extract<InboundEvent, { type: 'message' }>): Promise<ChatRow> {
@@ -290,6 +295,7 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
 
   const responses: Array<Extract<InboundEvent, { type: 'event_response' }>> = [];
   const edits: Array<Extract<InboundEvent, { type: 'event_edit' }>> = [];
+  const notices: Array<Extract<InboundEvent, { type: 'notice' }>> = [];
   for (const ev of events.slice(0, 2000)) {
     try {
       if (ev.type === 'message') {
@@ -323,6 +329,7 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
           continue;
         }
         res.messages++;
+        if (ev.fromMe || (chat.kind === 'group' && ev.senderPhone)) maybeAnswered.add(chat.id);
         // El archivo de un mensaje del historial se baja por la cola (solo lo reciente; lo más viejo, al abrirlo).
         if (row.media_url.startsWith('evo:') && eagerWorthy(at)) await queueMediaJob('lines', number.id, row.id).catch(() => null);
         byProvider.set(ev.providerMessageId, row.id);
@@ -356,7 +363,10 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
           res.ignored++;
           continue;
         }
-        if (ev.type === 'edit') await db.prepare('UPDATE groups_messages SET body = ?, edited_at = COALESCE(edited_at, ?) WHERE id = ?').run(ev.body.slice(0, 8000), nowIso(), target.id);
+        if (ev.type === 'edit')
+          await db
+            .prepare(`UPDATE groups_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, created_at)')}, body = ?, edited_at = COALESCE(edited_at, ?) WHERE id = ? AND body IS NOT ?`)
+            .run(ev.body.slice(0, 8000), nowIso(), target.id, ev.body.slice(0, 8000));
         else await db.prepare('UPDATE groups_messages SET deleted_at = COALESCE(deleted_at, ?), pinned_at = NULL WHERE id = ?').run(nowIso(), target.id);
         await refreshChatPreview(target.id);
       } else if (ev.type === 'status') {
@@ -364,7 +374,7 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
         const row = (await db.prepare('SELECT id, status FROM groups_messages WHERE number_id = ? AND provider_message_id = ?').get(number.id, ev.providerMessageId)) as
           | { id: string; status: string }
           | undefined;
-        if (row && (rank[ev.status] ?? 0) > (rank[row.status] ?? 0)) await db.prepare('UPDATE groups_messages SET status = ? WHERE id = ?').run(ev.status, row.id);
+        if (row && ackApplies(row.status, ev.status, rank)) await db.prepare('UPDATE groups_messages SET status = ? WHERE id = ?').run(ev.status, row.id);
       } else if (ev.type === 'poll_vote') {
         const target = await messageId(ev.pollProviderMessageId);
         const msg = target ? ((await db.prepare('SELECT * FROM groups_messages WHERE id = ?').get(target.id)) as MessageRow | undefined) : undefined;
@@ -389,6 +399,9 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
         edits.push(ev);
       } else if (ev.type === 'contact') {
         await applyContact(number, ev);
+      } else if (ev.type === 'notice') {
+        // Al final: el chat puede llegar con un mensaje más adelante en la misma tanda.
+        notices.push(ev);
       } else res.ignored++;
     } catch (err) {
       // Historial: se cuenta y se loguea, nunca pide un reintento (no se reenvía la tanda entera por un mensaje).
@@ -431,6 +444,24 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
       .prepare('UPDATE groups_chats SET last_message_at = ?, last_message_preview = ? WHERE id = ? AND (last_message_at IS NULL OR last_message_at <= ?)')
       .run(l.at, l.preview, chatId, l.at);
   }
+  // Los mensajes de sistema del historial ("Tu código de seguridad cambió", llamadas perdidas, avisos del grupo):
+  // después de los mensajes, así el chat ya está y la vista previa compara contra lo último (lib/wa-group-system.ts).
+  if (notices.length) {
+    const { linesNotice } = await import('./wa-group-system');
+    for (const ev of notices) {
+      try {
+        if (await linesNotice(number, { ...ev, history: true })) res.messages++;
+        else res.ignored++;
+      } catch (err) {
+        res.ignored++;
+        // eslint-disable-next-line no-console
+        console.error('[groups] history event failed', ev.type, (err as Error)?.name ?? 'error');
+      }
+    }
+  }
+  // Una respuesta que llegó por acá (el teléfono respondió y el mensaje entró tarde, como historial): el chat deja de
+  // esperar si respondía a lo que lo hacía esperar.
+  if (maybeAnswered.size) await import('./groups-waiting').then((w) => w.recomputeWaiting(ws, [...maybeAnswered])).catch(() => 0);
   for (const id of groupsTouched) await refreshMemberCount(id);
   // La misma persona con dos chats (lid y teléfono): se juntan (lib/wa-dedupe.ts).
   await dedupeLinesBatch(number, events, dups).catch(() => null);
@@ -509,6 +540,20 @@ async function setPicture(ws: string, chatId: string, url: string): Promise<void
 }
 
 /** Una fase: devuelve false si no quedó tiempo o hubo que cortar. */
+/** La hora y la vista previa de un chat sin mensajes, desde la lista de chats del servidor (nunca pisa lo que hay). */
+export async function seedChatPreview(chatId: string, c: Pick<HistoryChat, 'lastAt' | 'last'>): Promise<boolean> {
+  const sec = Number(c.last?.timestamp ? Date.parse(c.last.timestamp) / 1000 : c.lastAt);
+  if (!Number.isFinite(sec) || sec <= 0) return false;
+  const at = new Date(sec * 1000).toISOString();
+  const ev = c.last;
+  const poll = ev?.poll && ev.poll.options.length >= 2 ? ev.poll : null;
+  const preview = ev ? (poll ? pollPreview(poll) : previewOf(ev.body ?? '', ev.media?.type ?? '', ev.media?.name ?? '')) : '';
+  const r = await getDb()
+    .prepare('UPDATE groups_chats SET last_message_at = ?, last_message_preview = ? WHERE id = ? AND last_message_at IS NULL')
+    .run(at, preview.slice(0, 500), chatId);
+  return r.changes > 0;
+}
+
 async function step(job: ImportRow, number: NumberRow, provider: GroupsProvider, deadline: number): Promise<void> {
   const db = getDb();
   const history = provider.history!;
@@ -546,6 +591,10 @@ async function step(job: ImportRow, number: NumberRow, provider: GroupsProvider,
           .prepare('INSERT OR IGNORE INTO groups_import_chats (number_id, remote_jid, chat_id, last_at, done) VALUES (?, ?, ?, ?, 0)')
           .run(number.id, c.remoteJid, chat.id, Math.floor(c.lastAt));
         if (c.pictureUrl && !chat.picture_url && Date.now() < deadline) await setPicture(number.user_id, chat.id, c.pictureUrl);
+        // Sin mensajes todavía: la hora y la vista previa del último, de la lista del servidor. Si los mensajes no
+        // llegan a entrar (el servidor no los guardó, o la línea se cayó a mitad de la importación), el chat igual
+        // muestra lo último y no la fecha en que se importó.
+        if (!chat.last_message_at) await seedChatPreview(chat.id, c);
       }
       const total = ((await db.prepare('SELECT COUNT(DISTINCT chat_id) AS n FROM groups_import_chats WHERE number_id = ?').get(number.id)) as { n: number }).n;
       // La última página (o un tope de seguridad) pasa a los contactos.

@@ -5,6 +5,7 @@ import * as r_people_changes_bfd202 from "@/app/api/people/changes/route";
 import * as r_people_changes_id_55051b from "@/lib/routes/people/changes/[id]/route";
 import * as r_people_checklists_1640d6 from "@/app/api/people/checklists/route";
 import * as r_people_checklists_id_6f9e2b from "@/lib/routes/people/checklists/[id]/route";
+import * as r_people_checklists_id_remind_b18680 from "@/lib/routes/people/checklists/[id]/remind/route";
 import * as r_people_custom_reports_0c4f56 from "@/app/api/people/custom-reports/route";
 import * as r_people_custom_reports_id_2c6b0e from "@/lib/routes/people/custom-reports/[id]/route";
 import * as r_people_cycles_0fc031 from "@/app/api/people/cycles/route";
@@ -28,6 +29,7 @@ import * as r_people_employees_id_offboard_04ae7b from "@/lib/routes/people/empl
 import * as r_people_employees_id_one_on_ones_bb6125 from "@/lib/routes/people/employees/[id]/one-on-ones/route";
 import * as r_people_employees_id_photo_c28631 from "@/lib/routes/people/employees/[id]/photo/route";
 import * as r_people_employees_id_scheduled_862cfd from "@/lib/routes/people/employees/[id]/scheduled/route";
+import * as r_people_employees_id_trainings_987200 from "@/lib/routes/people/employees/[id]/trainings/route";
 import * as r_people_export_300a5f from "@/app/api/people/export/route";
 import * as r_people_fields_9f033f from "@/app/api/people/fields/route";
 import * as r_people_fields_id_aac852 from "@/lib/routes/people/fields/[id]/route";
@@ -54,6 +56,9 @@ import * as r_people_templates_58377e from "@/app/api/people/templates/route";
 import * as r_people_templates_id_76fca8 from "@/lib/routes/people/templates/[id]/route";
 import * as r_people_time_off_c7c1a1 from "@/app/api/people/time-off/route";
 import * as r_people_time_off_id_18b1c6 from "@/lib/routes/people/time-off/[id]/route";
+import * as r_people_training_records_id_c439f5 from "@/lib/routes/people/training-records/[id]/route";
+import * as r_people_trainings_689f55 from "@/app/api/people/trainings/route";
+import * as r_people_trainings_id_6c189e from "@/lib/routes/people/trainings/[id]/route";
 
 export const routes: Record<string, unknown> = {
   "/api/people/audit": r_people_audit_93dd81,
@@ -62,6 +67,7 @@ export const routes: Record<string, unknown> = {
   "/api/people/changes/[id]": r_people_changes_id_55051b,
   "/api/people/checklists": r_people_checklists_1640d6,
   "/api/people/checklists/[id]": r_people_checklists_id_6f9e2b,
+  "/api/people/checklists/[id]/remind": r_people_checklists_id_remind_b18680,
   "/api/people/custom-reports": r_people_custom_reports_0c4f56,
   "/api/people/custom-reports/[id]": r_people_custom_reports_id_2c6b0e,
   "/api/people/cycles": r_people_cycles_0fc031,
@@ -85,6 +91,7 @@ export const routes: Record<string, unknown> = {
   "/api/people/employees/[id]/one-on-ones": r_people_employees_id_one_on_ones_bb6125,
   "/api/people/employees/[id]/photo": r_people_employees_id_photo_c28631,
   "/api/people/employees/[id]/scheduled": r_people_employees_id_scheduled_862cfd,
+  "/api/people/employees/[id]/trainings": r_people_employees_id_trainings_987200,
   "/api/people/export": r_people_export_300a5f,
   "/api/people/fields": r_people_fields_9f033f,
   "/api/people/fields/[id]": r_people_fields_id_aac852,
@@ -111,4 +118,7 @@ export const routes: Record<string, unknown> = {
   "/api/people/templates/[id]": r_people_templates_id_76fca8,
   "/api/people/time-off": r_people_time_off_c7c1a1,
   "/api/people/time-off/[id]": r_people_time_off_id_18b1c6,
+  "/api/people/training-records/[id]": r_people_training_records_id_c439f5,
+  "/api/people/trainings": r_people_trainings_689f55,
+  "/api/people/trainings/[id]": r_people_trainings_id_6c189e,
 };

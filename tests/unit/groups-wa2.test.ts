@@ -130,6 +130,48 @@ describe('Presencia (escribiendo, grabando, en línea)', () => {
     await ingestEvents(row, [inbound('120363000000000002@g.us', 'P-2', 'listo', { senderName: 'Juana', senderPhone: '5491100000077' })]);
     expect((await listChats(user.id, user.id)).rows[0].presence ?? null).toBeNull();
   });
+
+  it('"últ. vez": un 1:1 que se fue guarda la hora; un grupo no', async () => {
+    const { user, row } = await setup('wa2-last-seen');
+    const dm = '5491100000123@s.whatsapp.net';
+    const group = '120363000000000123@g.us';
+    await ingestEvents(row, [inbound(dm, 'LS-1', 'hola'), inbound(group, 'LS-2', 'hola', { senderPhone: '5491100000124' })]);
+    const before = new Date().toISOString();
+    await ingestEvents(row, [{ type: 'presence', chatId: dm, who: '', state: 'available' }]);
+    const byChat = async () => new Map((await listChats(user.id, user.id)).rows.map((c) => [c.kind, c]));
+    expect((await byChat()).get('dm')?.presence?.state).toBe('available');
+    expect((await byChat()).get('dm')?.lastSeenAt ?? null).toBeNull();
+
+    await ingestEvents(row, [
+      { type: 'presence', chatId: dm, who: '', state: 'unavailable' },
+      { type: 'presence', chatId: group, who: '5491100000124', state: 'unavailable' },
+    ]);
+    const chats = await byChat();
+    const dmChat = chats.get('dm')!;
+    expect(dmChat.presence ?? null).toBeNull();
+    expect(dmChat.lastSeenAt! >= before).toBe(true);
+    expect(chats.get('group')?.lastSeenAt).toBeUndefined();
+    // getChat (la cabecera del hilo) también.
+    expect((await getChat(user.id, dmChat.id))?.lastSeenAt).toBe(dmChat.lastSeenAt);
+
+    // El mismo aviso repetido dentro del minuto no reescribe la hora.
+    const stored = dmChat.lastSeenAt;
+    await ingestEvents(row, [{ type: 'presence', chatId: dm, who: '', state: 'unavailable' }]);
+    expect((await byChat()).get('dm')?.lastSeenAt).toBe(stored);
+  });
+});
+
+describe('"últ. vez" en la cabecera', () => {
+  it('hoy, ayer o la fecha, con la hora', async () => {
+    const { lastSeenText } = await import('@/components/groups/wa/format');
+    const now = new Date(2026, 11, 19, 15, 0);
+    const say = (key: string, v: { time: string; date: string }) => `${key}|${v.date}`;
+    expect(lastSeenText(new Date(2026, 11, 19, 9, 5).toISOString(), 'en', say, now)).toBe('today|');
+    expect(lastSeenText(new Date(2026, 11, 18, 23, 59).toISOString(), 'en', say, now)).toBe('yesterday|');
+    expect(lastSeenText(new Date(2026, 11, 3, 8, 0).toISOString(), 'en', say, now)).toBe('on|Dec 3');
+    expect(lastSeenText(new Date(2025, 11, 3, 8, 0).toISOString(), 'en', say, now)).toBe('on|Dec 3, 2025');
+    expect(lastSeenText('nope', 'en', say, now)).toBe('');
+  });
 });
 
 describe('Tarjetas de contacto', () => {

@@ -95,6 +95,16 @@ export async function flagInbound(ws: string, chatId: string, msg: { id: string;
   const db = getDb();
   await db.prepare('UPDATE groups_messages SET needs_reply = ? WHERE id = ?').run(known, msg.id);
   if (!needs) return false;
+  // Mientras la AI leía, respondió alguien del equipo desde su teléfono en el grupo (lib/internal-contacts.ts): ese
+  // mensaje entra como recibido, así que el NOT EXISTS de abajo no lo ve. Ya está respondido: no vuelve a esperar.
+  const later = (await db
+    .prepare("SELECT sender_phone FROM groups_messages WHERE chat_id = ? AND direction = 'in' AND sender_phone <> '' AND created_at >= ? AND id <> ? LIMIT 200")
+    .all(chatId, msg.created_at, msg.id)) as Array<{ sender_phone: string }>;
+  if (later.length) {
+    const { isInternalHandle, loadInternalSet } = await import('./internal-contacts');
+    const set = await loadInternalSet(ws);
+    if (later.some((m) => isInternalHandle(set, m.sender_phone))) return true;
+  }
   await db
     .prepare(
       `UPDATE groups_chats SET awaiting_since = COALESCE(awaiting_since, ?) WHERE id = ? AND status = 'open'

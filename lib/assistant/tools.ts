@@ -68,9 +68,11 @@ import { catalogTools } from './tools-catalog';
 import { attachmentTools } from './tools-attachments';
 import { folderTools } from './tools-folders';
 import { chatTools } from './tools-chats';
+import { inboxAccountTools } from './tools-inbox-accounts';
 import { chatActionTools } from './tools-chat-actions';
 import { knowledgeTools } from './tools-knowledge';
 import { requestTools } from './tools-requests';
+import { tokenTools } from './tools-token';
 
 // ---------- Utilidades ----------
 
@@ -1226,11 +1228,27 @@ const social: AssistantTool[] = [
   }),
 ];
 
-export const ALL_TOOLS: AssistantTool[] = [...knowledgeTools, ...platform, ...crm, ...track, ...content, ...automate, ...comms, ...shopTools, ...analytics, ...social, ...hiringTools, ...peopleTools, ...booksTools, ...signTools, ...formsTools, ...sendTools, ...catalogTools, ...attachmentTools, ...folderTools, ...chatTools, ...chatActionTools, ...requestTools];
+export const ALL_TOOLS: AssistantTool[] = [...knowledgeTools, ...platform, ...crm, ...track, ...content, ...automate, ...comms, ...shopTools, ...analytics, ...social, ...hiringTools, ...peopleTools, ...booksTools, ...signTools, ...formsTools, ...sendTools, ...catalogTools, ...attachmentTools, ...folderTools, ...chatTools, ...inboxAccountTools, ...chatActionTools, ...requestTools, ...tokenTools];
 
 /** Herramientas que la sesión puede usar (rol y apps del workspace activo). */
 export function toolsFor(user: Pick<SessionUser, 'role' | 'apps'>): AssistantTool[] {
   return ALL_TOOLS.filter((t) => canUseTool(user, t));
+}
+
+/**
+ * Lo de toolsFor más lo que depende del workspace: sin las herramientas de Lines (leer, buscar y proponer acciones
+ * sobre sus chats) si un admin le apagó la IA de Lines a quien pide (Lines › Ajustes › Acceso).
+ */
+export async function toolsForSession(user: SessionUser): Promise<AssistantTool[]> {
+  const tools = toolsFor(user);
+  if (!tools.some((t) => t.app === 'groups')) return tools;
+  return (await linesAiBlocked(user)) ? tools.filter((t) => t.app !== 'groups') : tools;
+}
+
+/** ¿Un admin le apagó la IA de Lines a esta sesión? */
+export async function linesAiBlocked(user: SessionUser): Promise<boolean> {
+  const viewer = await groupsViewer(user.id, user.actingUser?.id ?? user.id, user.role);
+  return viewer.noAi === true;
 }
 
 /** Para la UI y los tests: nombre, app y tipo. */

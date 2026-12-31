@@ -18,6 +18,7 @@
 import { createHmac } from 'crypto';
 import { aiGenerateText, AiError } from './ai';
 import { getDb } from './db';
+import { trimUrlEnd } from './wa-url-end';
 import { deflateSync } from 'zlib';
 import { unfurlLinkDetailed } from './docs-unfurl';
 import { imageSize } from './image-size';
@@ -333,8 +334,10 @@ export async function prunePreviewCache(now = Date.now(), batch = 2000, maxBatch
 
 /** Claves de la caché de los links http(s) de un texto (todos, no solo el primero). */
 export function previewKeysIn(text: string, out: Set<string> = new Set()): Set<string> {
-  for (const m of String(text ?? '').matchAll(/\bhttps?:\/\/[^\s<>"']+/gi)) {
-    for (const raw of new Set([m[0], m[0].replace(/[).,;:!?]+$/, '')])) {
+  const s = String(text ?? '');
+  for (const m of s.matchAll(/\bhttps?:\/\/[^\s<>"']+/gi)) {
+    // Como vino, sin el signo del final y donde el chat termina el link (lib/wa-url-end.ts).
+    for (const raw of new Set([m[0], m[0].replace(/[).,;:!?]+$/, ''), trimUrlEnd(m[0], s.slice(0, m.index))])) {
       const url = cleanPreviewUrl(raw);
       if (url) out.add(previewKey(url));
     }

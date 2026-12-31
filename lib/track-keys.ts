@@ -30,3 +30,20 @@ export function issueKeyHint(action: IssueKeyAction, mac: boolean): string {
   if (action === 'delete') return mac ? '⌘⌫' : 'Ctrl+Backspace';
   return mac ? '⌘⇧,' : 'Ctrl+Shift+,';
 }
+
+const KEY_NAMES: Record<string, string> = { '⌘': 'Ctrl', '⇧': 'Shift', '⌥': 'Alt', '⌫': 'Backspace', '↵': 'Enter' };
+
+/**
+ * Un atajo escrito como en Mac (⌘⇧M, ⇧P, ⌘⌫) en la forma de cada sistema: igual en Mac y, en el resto,
+ * "Ctrl+Shift+M", "Shift+P", "Ctrl+Backspace" (como ya muestran el menú ⋯ del issue y la ayuda de atajos).
+ * Una tecla sola (S, P) queda igual.
+ */
+export function platformKeyHint(hint: string, mac: boolean): string {
+  if (mac || !/[⌘⇧⌥⌫↵]/.test(hint)) return hint;
+  return [...hint].map((c) => KEY_NAMES[c] ?? c).join('+');
+}
+
+/** Mac o iPhone/iPad: los atajos se muestran con ⌘ y ⇧. */
+export function isMacPlatform(nav: { platform?: string; userAgent?: string }): boolean {
+  return /Mac|iPhone|iPad/.test(nav.platform || nav.userAgent || '');
+}

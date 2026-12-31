@@ -61,6 +61,8 @@ export interface BriefPayload {
   dismissed: boolean;
   email: boolean;
   brief: DailyBrief | null;
+  /** La persona no prendió la tarjeta (arranca apagada): no se arma nada. */
+  off?: boolean;
 }
 
 export const BRIEF_TOP = 3;
@@ -284,6 +286,7 @@ export async function restoreBrief(userId: string, key: string): Promise<void> {
  * workspace activo (lib/internal-contacts.ts), que no está por responder.
  */
 export async function inboxBriefPayload(owner: string, day: string, now = new Date(), internal?: InternalSet, dayStart?: Date): Promise<BriefPayload> {
+  if (!(await briefCardOn(owner))) return briefOff(day);
   if (await briefDismissed(owner, briefKey('inbox'), day)) return { day, dismissed: true, email: false, brief: null };
   const [brief, email] = await Promise.all([inboxBrief(owner, now, internal, dayStart), briefEmailOn(owner)]);
   return { day, dismissed: false, email, brief };
@@ -315,6 +318,30 @@ export async function serverLocalDay(userId: string, now = new Date()): Promise<
 export async function briefEmailOn(userId: string): Promise<boolean> {
   const row = (await getDb().prepare('SELECT email FROM daily_brief_prefs WHERE user_id = ?').get(userId)) as { email: number } | undefined;
   return row?.email === 1;
+}
+
+/**
+ * La tarjeta "Hoy" arriba de Lines e Inbox: apagada salvo que la persona la prenda (Ajustes › Avisos › Resumen del
+ * día › Avanzado). Es de la persona real, en todos sus workspaces. Apagada, las rutas no arman nada ni piden IA.
+ */
+export async function briefCardOn(userId: string): Promise<boolean> {
+  const row = (await getDb().prepare('SELECT card FROM daily_brief_prefs WHERE user_id = ?').get(userId)) as { card: number } | undefined;
+  return row?.card === 1;
+}
+
+/** Lo que responde la tarjeta apagada: nada que mostrar. */
+export function briefOff(day: string): BriefPayload {
+  return { day, dismissed: false, email: false, brief: null, off: true };
+}
+
+/** Prende o apaga la tarjeta "Hoy" (sin tocar el email). */
+export async function setBriefCard(userId: string, on: boolean, now = new Date()): Promise<void> {
+  await getDb()
+    .prepare(
+      `INSERT INTO daily_brief_prefs (user_id, email, card, email_day, time_zone, updated_at) VALUES (?, 0, ?, NULL, '', ?)
+       ON CONFLICT(user_id) DO UPDATE SET card = excluded.card, updated_at = excluded.updated_at`,
+    )
+    .run(userId, on ? 1 : 0, now.toISOString());
 }
 
 /** Una zona horaria que Intl conoce, o ''. */

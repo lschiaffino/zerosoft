@@ -81,6 +81,11 @@ export default function FleetPrs({ initial, realtimeMode, initialChecks = '' }: 
                           <span>#{p.number}</span>
                           {p.author && <span>{p.author}</span>}
                           {p.branch && <span className="flt-mono">{p.branch}</span>}
+                          {p.changedFiles > 0 && (
+                            <span className="flt-mono" data-testid="fleet-pr-size" title={t('prs.size', { files: p.changedFiles })}>
+                              <span className="flt-add">+{p.additions}</span> <span className="flt-bad">-{p.deletions}</span>
+                            </span>
+                          )}
                           {p.draft && <span>{t('prs.draft')}</span>}
                           {p.autoMerge && <span data-testid="fleet-pr-automerge">{t('prs.autoMerge')}</span>}
                           {p.mergeable === 'CONFLICTING' && <span className="flt-bad">{t('prs.conflicts')}</span>}

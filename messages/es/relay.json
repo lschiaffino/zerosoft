@@ -1,0 +1,165 @@
+{
+  "nav": {
+    "overview": "Inicio",
+    "keys": "API keys",
+    "playground": "Playground",
+    "webhooks": "Webhooks",
+    "logs": "Registro de mensajes",
+    "settings": "Ajustes",
+    "newKey": "API key nueva"
+  },
+  "overview": {
+    "desc": "Mandá mensajes de WhatsApp desde tu código. Relay usa los números que conectaste en Lines, la API pública y los webhooks del workspace.",
+    "openPlayground": "Abrir el playground"
+  },
+  "numbers": {
+    "title": "Tus números",
+    "help": "El id de un número es lo que va en \"from\". Los números se conectan y se administran en Lines.",
+    "emptyTitle": "Todavía no hay números",
+    "emptyBody": "Conectá un número de WhatsApp en Lines y aparece acá, listo para mandar desde la API.",
+    "noLines": "No tenés acceso a Lines en este workspace, así que no hay números desde donde mandar. Pedile acceso a un admin.",
+    "connect": "Conectar un número en Lines",
+    "noPhone": "Todavía sin teléfono vinculado",
+    "copyId": "Copiar id"
+  },
+  "quick": {
+    "title": "Mandá tu primer mensaje",
+    "step1": "Creá una API key con acceso a Lines.",
+    "step1Link": "Ir a API keys",
+    "step1Member": "Pedile a un dueño o admin del workspace una API key con acceso a Lines.",
+    "step2": "Copiá el ejemplo y cambiá {placeholder} por tu key y el teléfono por el de quien lo recibe.",
+    "step3": "Corrélo. La respuesta trae el mensaje con su estado, y queda en el registro de mensajes.",
+    "docs": "Archivos, encuestas, grupos y el resto de los endpoints están en la referencia de la API.",
+    "docsLink": "Abrir la referencia de la API"
+  },
+  "next": {
+    "title": "Qué sigue",
+    "playground": "Mandá un mensaje desde el navegador y mirá el pedido y la respuesta exactos.",
+    "webhooks": "Recibí en tu servidor los mensajes que entran y otros eventos.",
+    "logs": "Revisá qué salió y qué entró, con su estado de entrega."
+  },
+  "snippet": {
+    "language": "Lenguaje",
+    "request": "Pedido",
+    "sampleBody": "Hola desde Relay"
+  },
+  "fields": {
+    "from": "Desde el número",
+    "to": "Para",
+    "toHelp": "Teléfono con código de país, de 8 a 15 dígitos.",
+    "body": "Mensaje"
+  },
+  "keys": {
+    "desc": "Una key actúa como la persona que la creó: manda solo desde los números que esa persona ve en Lines. Para mandar mensajes necesita el permiso {scope}.",
+    "adminOnlyTitle": "Las API keys las manejan dueños y admins",
+    "adminOnlyBody": "Pedile una key a un dueño o admin del workspace. Con ella podés mandar desde los números que ves en Lines."
+  },
+  "playground": {
+    "desc": "Mandá un WhatsApp desde el navegador por el mismo camino que la API, y mirá el pedido, la respuesta y el curl equivalente.",
+    "formLabel": "Mensaje a mandar",
+    "realMessage": "Esto manda un WhatsApp de verdad desde el número que elijas.",
+    "send": "Mandar mensaje",
+    "response": "Respuesta",
+    "noResponse": "La respuesta aparece acá cuando mandes.",
+    "curl": "curl equivalente",
+    "notConnected": "Ninguno de tus números está conectado a WhatsApp ahora.",
+    "failed": "No se pudo mandar el mensaje. Probá de nuevo.",
+    "rateLimited": "Demasiados envíos en un minuto. Esperá un momento y probá de nuevo."
+  },
+  "webhooks": {
+    "desc": "zerosoft llama a tu URL cuando pasa algo en WhatsApp. Cada entrega va firmada con tu secreto y se reintenta cinco veces si tu servidor falla.",
+    "adminOnlyTitle": "Los webhooks los manejan dueños y admins",
+    "adminOnlyBody": "Un webhook recibe los eventos de todos los números del workspace, por eso solo dueños y admins pueden crearlos o verlos.",
+    "url": "URL del endpoint",
+    "events": "Eventos",
+    "add": "Agregar webhook",
+    "secretTitle": "Secreto de firma. Se muestra una sola vez.",
+    "secretHelp": "Verificá el header Zerosoft-Signature de cada entrega con este secreto (HMAC-SHA256).",
+    "dismiss": "Ocultar",
+    "emptyTitle": "Todavía no hay webhooks",
+    "emptyBody": "Agregá la URL de tu servidor y elegí los eventos que querés recibir.",
+    "loading": "Cargando…",
+    "loadError": "No se pudieron cargar los webhooks. Recargá la página.",
+    "eventsCount": "{count, plural, one {# evento} other {# eventos}}",
+    "last": "última respuesta: {code}",
+    "active": "Activo",
+    "paused": "En pausa",
+    "test": "Mandar evento de prueba",
+    "testSent": "Evento de prueba enviado. El resultado está en las entregas.",
+    "deliveries": "Entregas",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "delete": "Borrar",
+    "cancel": "Cancelar",
+    "deleteTitle": "¿Borrar este webhook?",
+    "noDeliveries": "Todavía no hay entregas. Mandá un evento de prueba para probarlo.",
+    "attempts": "{count, plural, one {# intento} other {# intentos}}",
+    "code": "HTTP {code}",
+    "noCode": "sin respuesta",
+    "payload": "Cuerpo enviado",
+    "retry": "Reintentar",
+    "retried": "Entrega enviada de nuevo.",
+    "errors": {
+      "generic": "Eso no funcionó. Probá de nuevo.",
+      "invalid_url": "Esa URL no es válida. Usá una dirección https pública.",
+      "no_events": "Elegí al menos un evento.",
+      "not_owner": "Solo quien creó este webhook puede reenviar esta entrega.",
+      "forbidden": "Solo dueños y admins pueden hacer esto.",
+      "rate_limited": "Demasiados cambios en un minuto. Esperá un momento.",
+      "network_error": "Sin conexión. Revisá tu red y probá de nuevo."
+    }
+  },
+  "logs": {
+    "desc": "Los últimos mensajes que salieron y entraron por tus números en los últimos {days} días.",
+    "refresh": "Actualizar",
+    "direction": "Dirección",
+    "dir": {
+      "all": "Todos",
+      "out": "Enviados",
+      "in": "Recibidos"
+    },
+    "number": "Número",
+    "allNumbers": "Todos los números",
+    "emptyTitle": "No hay mensajes",
+    "emptyBody": "No salió ni entró nada en los últimos {days} días con estos filtros.",
+    "loadError": "No se pudo cargar el registro. Probá de nuevo.",
+    "inbound": "Recibido",
+    "noText": "Sin texto",
+    "source": {
+      "api": "API",
+      "person": "App",
+      "agent": "Agente",
+      "flow": "Flow",
+      "broadcast": "Envío masivo",
+      "scheduled": "Programado"
+    },
+    "media": {
+      "image": "Imagen",
+      "audio": "Audio",
+      "video": "Video",
+      "file": "Archivo"
+    }
+  },
+  "status": {
+    "number": {
+      "connected": "Conectado",
+      "pending": "Pendiente",
+      "disconnected": "Desconectado",
+      "qr": "Esperando el QR",
+      "error": "Con error"
+    },
+    "message": {
+      "pending": "Enviando",
+      "sent": "Enviado",
+      "delivered": "Entregado",
+      "read": "Leído",
+      "failed": "Falló",
+      "received": "Recibido"
+    },
+    "delivery": {
+      "pending": "Pendiente",
+      "delivered": "Entregada",
+      "failed": "Falló"
+    }
+  }
+}

@@ -17,9 +17,11 @@ import { coerceCustomFieldValue, customDateTime } from './crm-custom-fields';
 import { CrmRefError } from './crm-refs';
 import { isAllowedOption, isBuiltinValue, listOptionSets, matchOption, type OptionSets } from './crm-property-options';
 import { catchEmailTaken, ContactEmailTakenError, hasEmailSql } from './crm-contact-email';
-import { assertUniqueCustom, CrmUniqueValueError } from './crm-unique';
+import { assertUniqueCustom, CrmUniqueValueError, findByUniqueValue, type UniqueEntity } from './crm-unique';
+import { UNIQUE_FIELD_TYPES } from './crm-custom-fields';
 import { setParentCompany } from './crm-assoc';
 import { getCrmSettings } from './crm-currency';
+import { COMMA_DECIMAL_CURRENCIES } from './books-money';
 import { DEAL_TYPES, type DealType } from './crm-constants';
 import {
   createCompany,
@@ -131,10 +133,10 @@ function rowTimeZone(raw: string | undefined, rowNo: number, errors: string[]): 
 }
 
 /** Facturación anual de una fila: un número no negativo; otra cosa queda afuera con un aviso. */
-function rowAnnualRevenue(raw: string | number | null | undefined, rowNo: number, errors: string[]): number | undefined {
+function rowAnnualRevenue(raw: string | number | null | undefined, rowNo: number, errors: string[], currency?: string): number | undefined {
   if (raw === null || raw === undefined || String(raw).trim() === '') return undefined;
   // "1.234.567,50", "$1,200,000", "USD 2 000 000": el mismo lector que los montos de deals.
-  const n = cleanAnnualRevenue(parseAmount(typeof raw === 'number' ? raw : String(raw)));
+  const n = cleanAnnualRevenue(parseAmount(typeof raw === 'number' ? raw : String(raw), currency));
   if (n !== null) return n;
   errors.push(`Row ${rowNo}: annual revenue "${String(raw).slice(0, 60)}" is not a number, left out`);
   return undefined;
@@ -259,7 +261,7 @@ export interface MappedTicketRow {
 }
 
 export type ImportMode = 'skip' | 'update';
-export type ImportEntityName = 'contacts' | 'companies' | 'deals' | 'tickets';
+export type ImportEntityName = 'contacts' | 'companies' | 'deals' | 'tickets' | 'activities';
 
 export interface ImportResult {
   total: number;
@@ -272,7 +274,7 @@ export interface ImportResult {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMAIL_FIND_RE = /[^\s@<>()"';,]+@[^\s@<>()"';,]+\.[^\s@<>()"';,]+/g;
 
-function emptyResult(total: number): ImportResult {
+export function emptyResult(total: number): ImportResult {
   return { total, created: 0, updated: 0, skipped: 0, errors: [] };
 }
 
@@ -289,6 +291,26 @@ export interface ImportSource {
 
 export interface ImportOpts extends ContactWriteOpts {
   source?: ImportSource;
+  /**
+   * Propiedad de valor único (custom field con is_unique) que encuentra el
+   * registro a actualizar, como elegir un "unique identifier" en el import de
+   * HubSpot. El Record ID gana; una fila sin ese valor, o con uno que ningún
+   * registro tiene, sigue con la clave de siempre (email, dominio o nombre del
+   * deal). La ruta valida que sea única y que la persona la edite.
+   */
+  matchField?: string;
+  /**
+   * Número de fila en el archivo de cada fila que se pasa (para los errores y
+   * el archivo de errores), cuando el importador recibe solo algunas filas del
+   * archivo: el import de varios objetos (lib/crm-import-multi.ts).
+   */
+  rowNumbers?: number[];
+  /**
+   * Empresas: una fila sin dominio encuentra la empresa por su nombre (como el
+   * vínculo de un contacto a su empresa), en vez de crear otra. Lo usa el import
+   * de varios objetos, donde la empresa de cada fila puede venir solo con nombre.
+   */
+  matchCompanyByName?: boolean;
 }
 
 /** Fila con errores o avisos, con sus celdas originales (para el archivo de errores). */
@@ -300,10 +322,10 @@ export interface ImportErrorRow {
   messages: string[];
 }
 
-export type ImportRecordEntity = 'contact' | 'company' | 'deal' | 'ticket';
+export type ImportRecordEntity = 'contact' | 'company' | 'deal' | 'ticket' | 'activity';
 
 /** Lo que el import anota mientras corre: filas que entraron y registros que creó. */
-class ImportLog {
+export class ImportLog {
   readonly done = new Set<number>();
   readonly created: Array<{ entity: ImportRecordEntity; id: string }> = [];
   add(entity: ImportRecordEntity, id: string): void {
@@ -338,7 +360,7 @@ export function importErrorRows(errors: string[], done: ReadonlySet<number>, sou
     }));
 }
 
-async function recordImport(
+export async function recordImport(
   userId: string,
   entity: string,
   mode: ImportMode,
@@ -425,7 +447,7 @@ const HUBSPOT_SOURCE: Record<string, string> = {
   other: 'other',
 };
 
-const norm = (v: string) =>
+export const norm = (v: string) =>
   v
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -444,12 +466,20 @@ export function normalizeImportValue(field: string, value: string): string {
   return value;
 }
 
-/** "1,234.50", "1.234,50", "$1,234", "USD 1 234" → número (null si no es un monto). */
-export function parseAmount(raw: string | number | undefined): number | null {
+/**
+ * "1,234.50", "1.234,50", "$1,234", "USD 1 234" → número (null si no es un monto).
+ * Con `currency` de las que se escriben con punto de miles (ARS, BRL, EUR…),
+ * "1.500" es mil quinientos, como lo escribe la gente en esos países; con otra
+ * moneda, o sin moneda, sigue siendo 1,5.
+ */
+export function parseAmount(raw: string | number | undefined, currency?: string): number | null {
   if (raw === undefined || raw === null || raw === '') return null;
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
   let s = raw.replace(/[^\d.,-]/g, '');
   if (!/\d/.test(s)) return null;
+  if (currency && COMMA_DECIMAL_CURRENCIES.has(currency.toUpperCase()) && /^-?[1-9]\d{0,2}\.\d{3}$/.test(s)) {
+    s = s.replace('.', '');
+  }
   const lastComma = s.lastIndexOf(',');
   const lastDot = s.lastIndexOf('.');
   if (lastComma >= 0 && lastDot >= 0) {
@@ -473,24 +503,89 @@ function validYmd(y: number, m: number, d: number): string | null {
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+/** Orden de una fecha con barras o puntos: mes primero (MM/DD) o día primero (DD/MM). */
+export type DateOrder = 'mdy' | 'dmy';
+
+const SLASH_DATE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/;
+
 /**
  * Fecha → 'YYYY-MM-DD'. Acepta ISO (con hora), MM/DD/YYYY y DD/MM/YYYY cuando
- * no es ambiguo (un día > 12). Ambiguo → MM/DD (formato de los exports de HubSpot).
+ * no es ambiguo (un día > 12). Ambiguo → `order` (por defecto MM/DD, el formato
+ * de los exports de HubSpot; el import pasa el de la columna, detectDateOrder).
  */
-export function parseImportDate(raw: string | undefined): string | null {
+export function parseImportDate(raw: string | undefined, order: DateOrder = 'mdy'): string | null {
   const v = (raw ?? '').trim();
   if (!v) return null;
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v);
   if (m) return validYmd(Number(m[1]), Number(m[2]), Number(m[3]));
-  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/.exec(v);
+  m = SLASH_DATE.exec(v);
   if (m) {
     const a = Number(m[1]);
     const b = Number(m[2]);
     const y = Number(m[3]);
     if (a > 12) return validYmd(y, b, a);
-    return validYmd(y, a, b);
+    if (b > 12) return validYmd(y, a, b);
+    return order === 'dmy' ? validYmd(y, b, a) : validYmd(y, a, b);
   }
   return null;
+}
+
+/**
+ * Orden día/mes de una columna mirando todo el archivo: si alguna fecha solo
+ * puede ser día primero (25/03/2026) y ninguna solo mes primero, la columna es
+ * DD/MM y "05/03/2026" es 5 de marzo. Sin pistas, o con pistas para los dos
+ * lados, MM/DD como siempre.
+ */
+export function detectDateOrder(values: Iterable<string | undefined>): DateOrder {
+  let dayFirst = false;
+  let monthFirst = false;
+  for (const raw of values) {
+    const m = SLASH_DATE.exec((raw ?? '').trim());
+    if (!m) continue;
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    if (a > 12 && b <= 12) dayFirst = true;
+    else if (b > 12 && a <= 12) monthFirst = true;
+  }
+  return dayFirst && !monthFirst ? 'dmy' : 'mdy';
+}
+
+/**
+ * Filas con las fechas de las columnas día primero ya en 'YYYY-MM-DD', así el
+ * resto del import (parseImportDate, coerceCustom, match por campo único) las
+ * lee bien. `fields`: columnas propias de fecha (closeDate); `customDates`:
+ * campos personalizados de tipo fecha o fecha y hora. Lo que no se puede leer
+ * queda igual, para que el aviso de la fila muestre lo que vino. No muta `rows`.
+ */
+export function normalizeImportDates<T extends { custom?: Record<string, string> }>(
+  rows: T[],
+  fields: ReadonlyArray<keyof T & string>,
+  customDates: readonly string[],
+): T[] {
+  const fix = (v: string | undefined): string | undefined => {
+    const t = (v ?? '').trim();
+    // Solo fechas sin hora: una fecha y hora en otro formato sigue con su aviso.
+    if (!/^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/.test(t)) return v;
+    return parseImportDate(t, 'dmy') ?? v;
+  };
+  const dmyFields = fields.filter((f) => detectDateOrder(rows.map((r) => r[f] as string | undefined)) === 'dmy');
+  const dmyCustom = customDates.filter((n) => detectDateOrder(rows.map((r) => r.custom?.[n])) === 'dmy');
+  if (!dmyFields.length && !dmyCustom.length) return rows;
+  return rows.map((r) => {
+    const out = { ...r };
+    for (const f of dmyFields) if (typeof out[f] === 'string') (out as Record<string, unknown>)[f] = fix(out[f] as string);
+    if (out.custom && dmyCustom.some((n) => n in out.custom!)) {
+      const custom = { ...out.custom };
+      for (const n of dmyCustom) if (typeof custom[n] === 'string') custom[n] = fix(custom[n])!;
+      out.custom = custom;
+    }
+    return out;
+  });
+}
+
+/** Campos personalizados de fecha (o fecha y hora) de un objeto, para normalizeImportDates. */
+function customDateNames(defs: ReadonlyArray<Pick<CrmCustomFieldRow, 'name' | 'type'>>): string[] {
+  return defs.filter((d) => d.type === 'date' || d.type === 'datetime').map((d) => d.name);
 }
 
 /** Emails dentro de un texto ("Jane Doe (jane@x.com); bob@y.com"). */
@@ -521,6 +616,15 @@ export function cleanDomain(raw: string | undefined): string {
     .replace(/[/?#].*$/, '');
 }
 
+/**
+ * Valores de lower(domain) que cuentan como la misma empresa que `domain` (ya
+ * limpio): el dominio y con `www.` adelante, que es como queda una empresa
+ * cargada a mano con el dominio copiado del navegador.
+ */
+export function domainMatches(domain: string): [string, string] {
+  return [domain, `www.${domain}`];
+}
+
 // ---------- Contexto por import ----------
 
 export interface Person {
@@ -540,7 +644,7 @@ export async function workspacePeople(userId: string, db: Db = getDb()): Promise
     .all(userId, userId)) as Person[];
 }
 
-function resolveOwner(
+export function resolveOwner(
   people: Person[],
   value: string | undefined,
   rowNo: number,
@@ -574,6 +678,8 @@ export function coerceCustom(
   raw: Record<string, string> | undefined,
   rowNo: number,
   warnings: string[],
+  /** Moneda base del workspace: decide cómo se leen "1.500" en los campos de moneda. */
+  currency?: string,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (!raw) return out;
@@ -610,7 +716,7 @@ export function coerceCustom(
         break;
       }
       case 'currency': {
-        const n = parseAmount(v);
+        const n = parseAmount(v, currency);
         if (n === null) bad();
         else out[name] = n;
         break;
@@ -657,7 +763,7 @@ export function coerceCustom(
 }
 
 /** ' AND <cond>' de alcance sobre crm_companies/crm_contacts/crm_deals sin alias ('' sin alcance). */
-function inScope(table: 'crm_companies' | 'crm_contacts' | 'crm_deals', scope: OwnerScope | undefined): { sql: string; args: string[] } {
+export function inScope(table: 'crm_companies' | 'crm_contacts' | 'crm_deals', scope: OwnerScope | undefined): { sql: string; args: string[] } {
   const c = ownerScopeSql(table, scope);
   return c.sql ? { sql: ` AND ${c.sql}`, args: c.args } : { sql: '', args: [] };
 }
@@ -674,7 +780,7 @@ function inScope(table: 'crm_companies' | 'crm_contacts' | 'crm_deals', scope: O
  * importa ve. Un id que no existe y uno que la persona no ve dan lo mismo:
  * la fila sale con "not found".
  */
-async function findByRecordId<T extends { id: string }>(
+export async function findByRecordId<T extends { id: string }>(
   db: Db,
   table: 'crm_companies' | 'crm_contacts' | 'crm_deals',
   userId: string,
@@ -686,11 +792,38 @@ async function findByRecordId<T extends { id: string }>(
   return (await db.prepare(`SELECT ${cols} FROM ${table} WHERE user_id = ? AND id = ?${c.sql}`).get(userId, recordId, ...c.args)) as T | undefined;
 }
 
-function recordIdNotFound(rowNo: number, recordId: string): string {
+/** El campo de `matchField` si es una propiedad única de la entidad (texto, número, url o teléfono). */
+function matchDefOf(defs: CrmCustomFieldRow[], matchField: string | undefined): { name: string; type: string } | null {
+  if (!matchField) return null;
+  const def = defs.find((d) => d.name === matchField && !!d.is_unique && UNIQUE_FIELD_TYPES.has(d.type));
+  return def ? { name: def.name, type: def.type } : null;
+}
+
+/**
+ * Registro por el valor de la propiedad única elegida como clave (solo uno
+ * que quien importa ve). Sin clave o sin valor en la fila: undefined.
+ */
+async function findByMatchValue<T extends { id: string }>(
+  db: Db,
+  entity: UniqueEntity,
+  userId: string,
+  def: { name: string; type: string } | null,
+  rawCustom: Record<string, string> | undefined,
+  scope: OwnerScope | undefined,
+  cols = 'id',
+): Promise<T | undefined> {
+  if (!def) return undefined;
+  const value = rawCustom?.[def.name];
+  if (value === undefined) return undefined;
+  const table = entity === 'contacts' ? 'crm_contacts' : entity === 'companies' ? 'crm_companies' : 'crm_deals';
+  return (await findByUniqueValue<T>(userId, entity, def, value, { scope: ownerScopeSql(table, scope), cols }, db)) ?? undefined;
+}
+
+export function recordIdNotFound(rowNo: number, recordId: string): string {
   return `Row ${rowNo}: record ID "${recordId}" not found, skipped`;
 }
 
-async function findCompany(
+export async function findCompany(
   userId: string,
   q: { name?: string; domain?: string },
   db: Db,
@@ -702,8 +835,8 @@ async function findCompany(
   const byDomain = (s?: OwnerScope) => {
     const c = inScope('crm_companies', s);
     return db
-      .prepare(`SELECT id FROM crm_companies WHERE user_id = ? AND domain != '' AND lower(domain) = ?${c.sql} ORDER BY created_at, id LIMIT 1`)
-      .get(userId, domain, ...c.args) as Promise<{ id: string } | undefined>;
+      .prepare(`SELECT id FROM crm_companies WHERE user_id = ? AND domain != '' AND lower(domain) IN (?, ?)${c.sql} ORDER BY created_at, id LIMIT 1`)
+      .get(userId, ...domainMatches(domain), ...c.args) as Promise<{ id: string } | undefined>;
   };
   const byName = (s?: OwnerScope) => {
     const c = inScope('crm_companies', s);
@@ -756,7 +889,10 @@ export async function importContacts(
   const writeOpts: ContactWriteOpts = { linkScope: opts.linkScope, onCompanyCreated: (id) => log.add('company', id) };
   const people = await workspacePeople(userId, getDb());
   const defs = await listCustomFields(userId, 'contacts');
+  rows = normalizeImportDates(rows, [], customDateNames(defs));
+  const matchDef = matchDefOf(defs, opts.matchField);
   const optionSets = await listOptionSets(userId);
+  const { baseCurrency } = await getCrmSettings(userId);
   const unowned: string[] = [];
   await ensureMigrated();
   const tx = await getClient().transaction();
@@ -770,7 +906,7 @@ export async function importContacts(
        ORDER BY (lower(trim(email)) = lower(trim(?))) DESC, created_at ASC, id ASC LIMIT 1`,
     );
     for (const [i, raw] of rows.entries()) {
-      const rowNo = i + 1;
+      const rowNo = opts.rowNumbers?.[i] ?? i + 1;
       const { ownerEmail, companyName, companyDomain, custom: rawCustom, recordId: rawRecordId, ...row } = raw;
       const recordId = (rawRecordId ?? '').trim();
       const email = (row.email ?? '').trim();
@@ -778,10 +914,14 @@ export async function importContacts(
         result.errors.push(`Row ${rowNo}: invalid email "${email}"`);
         continue;
       }
-      // Con Record ID la fila va a ese contacto (aunque traiga otro email); sin él, por email.
+      // Con Record ID la fila va a ese contacto (aunque traiga otro email); sin él, por la propiedad única
+      // elegida como clave y, si no, por email.
+      const byMatch = recordId ? undefined : await findByMatchValue<{ id: string }>(tdb, 'contacts', userId, matchDef, rawCustom, opts.linkScope);
       const existing = recordId
         ? await findByRecordId<{ id: string }>(tdb, 'crm_contacts', userId, recordId, opts.linkScope)
-        : email
+        : byMatch
+          ? byMatch
+          : email
           ? ((await findByEmail.get(userId, email, email, ...contactScope.args, email)) as { id: string } | undefined)
           : undefined;
       if (recordId && !existing) {
@@ -794,7 +934,7 @@ export async function importContacts(
         continue;
       }
       const ownerId = resolveOwner(people, ownerEmail, rowNo, result.errors);
-      const customVals = coerceCustom(defs, rawCustom, rowNo, result.errors);
+      const customVals = coerceCustom(defs, rawCustom, rowNo, result.errors, baseCurrency);
       row.lifecycleStage = rowOption(optionSets, 'lifecycle', row.lifecycleStage, rowNo, result.errors);
       row.leadStatus = rowOption(optionSets, 'leadStatus', row.leadStatus, rowNo, result.errors);
       row.source = rowSource(optionSets, row.source, rowNo, result.errors);
@@ -818,7 +958,7 @@ export async function importContacts(
         ...rowFields,
         // Una fila por Record ID sin email no borra el del contacto. Encontrado por email no se
         // reescribe: puede ser uno adicional y pasaría a principal.
-        ...(!existing || (recordId && email) ? { email } : {}),
+        ...(!existing || ((recordId || byMatch) && email) ? { email } : {}),
         ...(ownerId ? { ownerId } : {}),
         ...(company ? { companyId: company.id } : {}),
       };
@@ -883,7 +1023,10 @@ export async function importCompanies(
   const log = new ImportLog();
   const people = await workspacePeople(userId, getDb());
   const defs = await listCustomFields(userId, 'companies');
+  rows = normalizeImportDates(rows, [], customDateNames(defs));
+  const matchDef = matchDefOf(defs, opts.matchField);
   const optionSets = await listOptionSets(userId);
+  const { baseCurrency } = await getCrmSettings(userId);
   const parents: Array<{ id: string; rowNo: number; name?: string; domain?: string }> = [];
   await ensureMigrated();
   const tx = await getClient().transaction();
@@ -892,10 +1035,10 @@ export async function importCompanies(
     // Con alcance (quien importa es un miembro): solo empresas que ve; una que no ve no se actualiza.
     const companyScope = inScope('crm_companies', opts.linkScope);
     const findByDomain = tdb.prepare(
-      `SELECT id FROM crm_companies WHERE user_id = ? AND domain != '' AND lower(domain) = lower(?)${companyScope.sql} LIMIT 1`,
+      `SELECT id FROM crm_companies WHERE user_id = ? AND domain != '' AND lower(domain) IN (?, ?)${companyScope.sql} ORDER BY created_at, id LIMIT 1`,
     );
     for (const [i, raw] of rows.entries()) {
-      const rowNo = i + 1;
+      const rowNo = opts.rowNumbers?.[i] ?? i + 1;
       const { ownerEmail, parentCompanyName, parentCompanyDomain, custom: rawCustom, recordId: rawRecordId, ...row } = raw;
       const recordId = (rawRecordId ?? '').trim();
       if (!recordId && !(row.name ?? '').trim() && !(row.domain ?? '').trim()) {
@@ -903,12 +1046,19 @@ export async function importCompanies(
         continue;
       }
       const domain = cleanDomain(row.domain);
-      // Con Record ID la fila va a esa empresa; sin él, por dominio.
+      // Con Record ID la fila va a esa empresa; sin él, por la propiedad única elegida como clave y, si no, por dominio.
+      const byMatch = recordId ? undefined : await findByMatchValue<{ id: string }>(tdb, 'companies', userId, matchDef, rawCustom, opts.linkScope);
       const existing = recordId
         ? await findByRecordId<{ id: string }>(tdb, 'crm_companies', userId, recordId, opts.linkScope)
-        : domain
-          ? ((await findByDomain.get(userId, domain, ...companyScope.args)) as { id: string } | undefined)
-          : undefined;
+        : byMatch
+          ? byMatch
+          : domain
+          ? ((await findByDomain.get(userId, ...domainMatches(domain), ...companyScope.args)) as { id: string } | undefined)
+          : opts.matchCompanyByName && (row.name ?? '').trim()
+            ? ((await tdb
+                .prepare(`SELECT id FROM crm_companies WHERE user_id = ? AND lower(name) = lower(?)${companyScope.sql} ORDER BY created_at, id LIMIT 1`)
+                .get(userId, (row.name ?? '').trim(), ...companyScope.args)) as { id: string } | undefined)
+            : undefined;
       if (recordId && !existing) {
         result.errors.push(recordIdNotFound(rowNo, recordId));
         continue;
@@ -919,11 +1069,11 @@ export async function importCompanies(
         continue;
       }
       const ownerId = resolveOwner(people, ownerEmail, rowNo, result.errors);
-      const customVals = coerceCustom(defs, rawCustom, rowNo, result.errors);
+      const customVals = coerceCustom(defs, rawCustom, rowNo, result.errors, baseCurrency);
       row.lifecycleStage = rowOption(optionSets, 'lifecycle', row.lifecycleStage, rowNo, result.errors);
       const { annualRevenue: rawRevenue, companyType: rawType, timeZone: rawTz, ...rest } = row;
       const extras: CompanyInput = {
-        annualRevenue: rowAnnualRevenue(rawRevenue, rowNo, result.errors),
+        annualRevenue: rowAnnualRevenue(rawRevenue, rowNo, result.errors, baseCurrency),
         companyType: rowCompanyType(rawType, rowNo, result.errors),
         timeZone: rowTimeZone(rawTz, rowNo, result.errors),
       };
@@ -992,21 +1142,24 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
   const db = getDb();
   const people = await workspacePeople(userId, db);
   const defs = await listCustomFields(userId, 'deals');
+  rows = normalizeImportDates(rows, ['closeDate'], customDateNames(defs));
+  const matchDef = matchDefOf(defs, opts.matchField);
   const pipelines = await listPipelinesWithStages(userId);
   const { baseCurrency } = await getCrmSettings(userId, db);
   const optionSets = await listOptionSets(userId, db);
 
   for (const [i, raw] of rows.entries()) {
-    const rowNo = i + 1;
+    const rowNo = opts.rowNumbers?.[i] ?? i + 1;
     try {
       if (!pipelines.length) {
         result.errors.push(`Row ${rowNo}: no pipeline in this workspace`);
         continue;
       }
       const recordId = (raw.recordId ?? '').trim();
+      // Por Record ID o, sin él, por la propiedad única elegida como clave: la fila va a ese deal.
       const byId = recordId
         ? await findByRecordId<{ id: string; stage_id: string; pipeline_id: string }>(db, 'crm_deals', userId, recordId, opts.linkScope, 'id, stage_id, pipeline_id')
-        : undefined;
+        : await findByMatchValue<{ id: string; stage_id: string; pipeline_id: string }>(db, 'deals', userId, matchDef, raw.custom, opts.linkScope, 'id, stage_id, pipeline_id');
       if (recordId && !byId) {
         result.errors.push(recordIdNotFound(rowNo, recordId));
         continue;
@@ -1041,20 +1194,20 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
         else result.errors.push(`Row ${rowNo}: stage "${raw.stage}" not found, used "${stage.name}"`);
       }
 
-      const amount = parseAmount(raw.amount);
-      if (raw.amount !== undefined && raw.amount !== '' && amount === null) {
-        result.errors.push(`Row ${rowNo}: invalid amount "${raw.amount}", skipped`);
-      }
       const currency = /^[A-Za-z]{3}$/.test((raw.currency ?? '').trim())
         ? raw.currency!.trim().toUpperCase()
         : undefined;
+      const amount = parseAmount(raw.amount, currency ?? baseCurrency);
+      if (raw.amount !== undefined && raw.amount !== '' && amount === null) {
+        result.errors.push(`Row ${rowNo}: invalid amount "${raw.amount}", skipped`);
+      }
       const closeDate = parseImportDate(raw.closeDate);
       if (raw.closeDate && !closeDate) result.errors.push(`Row ${rowNo}: invalid close date "${raw.closeDate}", skipped`);
       const priority = rowPriority(optionSets, raw.priority, rowNo, result.errors);
       const source = rowSource(optionSets, raw.source, rowNo, result.errors);
       const dealType = rowDealType(optionSets, raw.dealType, rowNo, result.errors);
       const ownerId = resolveOwner(people, raw.ownerEmail, rowNo, result.errors);
-      const customVals = coerceCustom(defs, raw.custom, rowNo, result.errors);
+      const customVals = coerceCustom(defs, raw.custom, rowNo, result.errors, baseCurrency);
 
       const dealScope = inScope('crm_deals', opts.linkScope);
       const existing = byId
@@ -1141,7 +1294,8 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
           ...(contactIds.length ? { addContactIds: contactIds } : {}),
         });
         if (raw.stage?.trim() && existing.stage_id !== stage.id) {
-          await moveDeal(userId, existing.id, stage.id, null, undefined, '', { enforceRequired: false });
+          // Un import trae datos que ya pasaron: la fecha de cierre es la del archivo (o la que tenía), no la de hoy.
+          await moveDeal(userId, existing.id, stage.id, null, undefined, '', { enforceRequired: false, keepCloseDate: true });
         }
         result.updated++;
         log.done.add(rowNo);
@@ -1220,12 +1374,14 @@ export async function importTickets(userId: string, rows: MappedTicketRow[], mod
   const db = getDb();
   const people = await workspacePeople(userId, db);
   const defs = await listCustomFields(userId, 'tickets');
+  const { baseCurrency } = await getCrmSettings(userId, db);
   const pipelines = await ensureTicketPipelines(userId, {}, db);
   const ticketScope = ownerScopeSql('crm_tickets', opts.linkScope);
   const inTickets = ticketScope.sql ? { sql: ` AND ${ticketScope.sql}`, args: ticketScope.args } : { sql: '', args: [] as string[] };
+  rows = normalizeImportDates(rows, [], customDateNames(defs));
 
   for (const [i, raw] of rows.entries()) {
-    const rowNo = i + 1;
+    const rowNo = opts.rowNumbers?.[i] ?? i + 1;
     try {
       const recordId = (raw.recordId ?? '').trim();
       const byId = recordId
@@ -1273,7 +1429,7 @@ export async function importTickets(userId: string, rows: MappedTicketRow[], mod
         if (!source) result.errors.push(`Row ${rowNo}: source "${raw.source}" not found, skipped`);
       }
       const ownerId = resolveOwner(people, raw.ownerEmail, rowNo, result.errors);
-      const customVals = coerceCustom(defs, raw.custom, rowNo, result.errors);
+      const customVals = coerceCustom(defs, raw.custom, rowNo, result.errors, baseCurrency);
 
       // Empresa (se crea si falta) y contacto por email (se crea si falta), solo entre los que la persona ve.
       const company =
@@ -1349,7 +1505,7 @@ export async function importTickets(userId: string, rows: MappedTicketRow[], mod
 
 // ---------- Presets de mapeo ----------
 
-export const IMPORT_ENTITIES: readonly ImportEntityName[] = ['contacts', 'companies', 'deals', 'tickets'];
+export const IMPORT_ENTITIES: readonly ImportEntityName[] = ['contacts', 'companies', 'deals', 'tickets', 'activities'];
 
 export interface ImportPreset {
   id: string;

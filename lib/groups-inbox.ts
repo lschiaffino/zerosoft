@@ -41,6 +41,8 @@ import {
 } from './groups';
 import { PROVIDER_CAPS, ProviderError, phoneDigits, type InboundEvent } from './groups-provider';
 import { nextForwardScore, type ForwardFlag } from './wa-forward';
+import { DEFAULT_PIN_SECONDS, pinActive, pinActiveSql, pinDuration, pinUntil } from './wa-pins';
+import { appendEditHistorySql } from './wa-edit-history';
 import type { MediaInfo, MediaKind } from './groups-media';
 import {
   MAX_FORWARD_TARGETS,
@@ -233,7 +235,10 @@ export async function editMessage(ws: string, viewer: { me: string; isAdmin: boo
       throw new GroupsError(code === 'not_found' || code === 'provider_error' ? 'edit_failed_whatsapp' : code, 502);
     }
   }
-  await getDb().prepare('UPDATE groups_messages SET body = ?, edited_at = ? WHERE id = ?').run(body, nowIso(), msg.id);
+  // El texto de antes queda en las ediciones anteriores (lib/wa-edit-history.ts), en el mismo UPDATE.
+  await getDb()
+    .prepare(`UPDATE groups_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, created_at)')}, body = ?, edited_at = ? WHERE id = ? AND body IS NOT ?`)
+    .run(body, nowIso(), msg.id, body);
   await refreshChatPreview(msg.id);
   if (msg.direction === 'note') {
     const updated = (await getMessageRow(ws, msg.id)) as MessageRow;
@@ -296,6 +301,14 @@ export async function hideMessageForMember(ws: string, member: string, messageId
     .run(member, msg.id, ws, nowIso());
 }
 
+/** "Deshacer" del aviso de "Borrar para mí", como WhatsApp: el mensaje vuelve al hilo de `member` y se devuelve. */
+export async function unhideMessageForMember(ws: string, member: string, messageId: string): Promise<MessageDto> {
+  const msg = await getMessageRow(ws, messageId);
+  if (!msg || (msg.direction !== 'in' && msg.direction !== 'out')) throw new GroupsError('not_found', 404);
+  await getDb().prepare('DELETE FROM groups_message_hidden WHERE member_id = ? AND message_id = ? AND user_id = ?').run(member, msg.id, ws);
+  return freshDto(ws, msg.id);
+}
+
 /**
  * "Reportar" de WhatsApp: el mensaje recibido queda marcado (meta.reported, con
  * quién y cuándo) y en el log del chat. Ningún proveedor de la línea (Evolution,
@@ -348,12 +361,15 @@ export async function pinMessage(
   actor: string,
   messageId: string,
   pin: boolean,
+  durationSec: number = DEFAULT_PIN_SECONDS,
 ): Promise<{ message: MessageDto; inWhatsApp: boolean }> {
   const { msg, chat, number, caps } = await messageContext(ws, messageId);
   if (pin && !actionsFor(msg, caps, { me: actor, isAdmin: true }).pin) throw new GroupsError('not_pinnable');
   const db = getDb();
-  if (pin && !msg.pinned_at) {
-    const count = (await db.prepare('SELECT COUNT(*) AS c FROM groups_messages WHERE chat_id = ? AND pinned_at IS NOT NULL').get(chat.id)) as { c: number };
+  const duration = pinDuration(durationSec);
+  // Un pin vencido cuenta como no fijado (como en WhatsApp, se va solo).
+  if (pin && !pinActive(msg.pinned_at, msg.pinned_until)) {
+    const count = (await db.prepare(`SELECT COUNT(*) AS c FROM groups_messages WHERE chat_id = ? AND ${pinActiveSql()}`).get(chat.id, nowIso())) as { c: number };
     if (Number(count.c) >= MAX_PINNED) throw new GroupsError('too_many_pins');
   }
   let inWhatsApp = caps.pin && msg.direction !== 'note' && msg.direction !== 'system' && Boolean(msg.provider_message_id);
@@ -362,6 +378,7 @@ export async function pinMessage(
       await providerFor(number).pinMessage(chat.provider_chat_id, msg.provider_message_id as string, pin, {
         fromMe: msg.direction === 'out',
         ...(msg.direction === 'in' && msg.sender_phone ? { sender: msg.sender_phone } : {}),
+        ...(pin ? { durationSec: duration } : {}),
       });
     } catch (err) {
       // Un gateway que todavía no sabe fijar (Evolution sin el parche 0016): queda fijado solo en Lines, como antes.
@@ -369,9 +386,10 @@ export async function pinMessage(
       inWhatsApp = false;
     }
   }
+  // Fijar de nuevo (otra duración, o uno vencido) es un pin nuevo, como en WhatsApp: va primero en la franja.
   await db
-    .prepare('UPDATE groups_messages SET pinned_at = ?, pinned_by = ? WHERE id = ?')
-    .run(pin ? msg.pinned_at || nowIso() : null, pin ? actor : null, msg.id);
+    .prepare('UPDATE groups_messages SET pinned_at = ?, pinned_until = ?, pinned_by = ? WHERE id = ?')
+    .run(pin ? nowIso() : null, pin ? pinUntil(duration) : null, pin ? actor : null, msg.id);
   return { message: await freshDto(ws, msg.id), inWhatsApp };
 }
 
@@ -382,29 +400,32 @@ export async function pinMessage(
 export async function ingestPin(number: NumberRow, ev: Extract<InboundEvent, { type: 'pin' }>): Promise<boolean> {
   const db = getDb();
   const msg = (await db
-    .prepare("SELECT id, chat_id, pinned_at, deleted_at FROM groups_messages WHERE number_id = ? AND provider_message_id = ? AND direction IN ('in', 'out')")
-    .get(number.id, ev.providerMessageId)) as { id: string; chat_id: string; pinned_at: string | null; deleted_at: string | null } | undefined;
-  if (!msg || Boolean(msg.pinned_at) === ev.pinned || (ev.pinned && msg.deleted_at)) return false;
+    .prepare("SELECT id, chat_id, pinned_at, pinned_until, deleted_at FROM groups_messages WHERE number_id = ? AND provider_message_id = ? AND direction IN ('in', 'out')")
+    .get(number.id, ev.providerMessageId)) as { id: string; chat_id: string; pinned_at: string | null; pinned_until: string | null; deleted_at: string | null } | undefined;
+  if (!msg || pinActive(msg.pinned_at, msg.pinned_until) === ev.pinned || (ev.pinned && msg.deleted_at)) return false;
   if (!ev.pinned) {
-    await db.prepare('UPDATE groups_messages SET pinned_at = NULL, pinned_by = NULL WHERE id = ?').run(msg.id);
+    await db.prepare('UPDATE groups_messages SET pinned_at = NULL, pinned_until = NULL, pinned_by = NULL WHERE id = ?').run(msg.id);
     return true;
   }
-  const at = ev.at && Number.isFinite(Date.parse(ev.at)) ? new Date(ev.at).toISOString() : nowIso();
+  const atMs = ev.at && Number.isFinite(Date.parse(ev.at)) ? Date.parse(ev.at) : Date.now();
+  const at = new Date(atMs).toISOString();
+  // Con la duración que eligió el teléfono, vence igual que allá; sin ella, no vence.
+  const until = ev.durationSec ? pinUntil(ev.durationSec, atMs) : null;
   const pinned = (await db
-    .prepare('SELECT id FROM groups_messages WHERE chat_id = ? AND pinned_at IS NOT NULL ORDER BY pinned_at ASC')
-    .all(msg.chat_id)) as Array<{ id: string }>;
+    .prepare(`SELECT id FROM groups_messages WHERE chat_id = ? AND ${pinActiveSql()} ORDER BY pinned_at ASC`)
+    .all(msg.chat_id, nowIso())) as Array<{ id: string }>;
   for (const old of pinned.slice(0, Math.max(0, pinned.length - MAX_PINNED + 1))) {
-    await db.prepare('UPDATE groups_messages SET pinned_at = NULL, pinned_by = NULL WHERE id = ?').run(old.id);
+    await db.prepare('UPDATE groups_messages SET pinned_at = NULL, pinned_until = NULL, pinned_by = NULL WHERE id = ?').run(old.id);
   }
-  await db.prepare('UPDATE groups_messages SET pinned_at = ?, pinned_by = NULL WHERE id = ?').run(at, msg.id);
+  await db.prepare('UPDATE groups_messages SET pinned_at = ?, pinned_until = ?, pinned_by = NULL WHERE id = ?').run(at, until, msg.id);
   return true;
 }
 
 /** Mensajes fijados del chat (los más nuevos primero). */
 export async function listPinned(ws: string, chatId: string): Promise<MessageDto[]> {
   const rows = (await getDb()
-    .prepare('SELECT * FROM groups_messages WHERE chat_id = ? AND user_id = ? AND pinned_at IS NOT NULL ORDER BY pinned_at DESC LIMIT ?')
-    .all(chatId, ws, MAX_PINNED)) as MessageRow[];
+    .prepare(`SELECT * FROM groups_messages WHERE chat_id = ? AND user_id = ? AND ${pinActiveSql()} ORDER BY pinned_at DESC LIMIT ?`)
+    .all(chatId, ws, nowIso(), MAX_PINNED)) as MessageRow[];
   const out = rows.map(toMessageDto);
   // Como en la conversación: "@<dígitos>" → "@Nombre".
   if (rows.length) {
@@ -519,7 +540,7 @@ export function forwardMedia(url: string, msg: Pick<MessageRow, 'media_type' | '
 // Acciones en masa sobre chats
 // ======================================================================
 
-export const BULK_ACTIONS = ['close', 'reopen', 'read', 'unread', 'pin', 'unpin', 'assign', 'label_add', 'label_remove'] as const;
+export const BULK_ACTIONS = ['close', 'reopen', 'read', 'unread', 'pin', 'unpin', 'archive', 'unarchive', 'assign', 'label_add', 'label_remove'] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
 
 export async function bulkChats(
@@ -549,7 +570,11 @@ export async function bulkChats(
               ? { pinned: true }
               : action === 'unpin'
                 ? { pinned: false }
-                : { assignedTo: value || null };
+                : action === 'archive'
+                  ? { archived: true }
+                  : action === 'unarchive'
+                    ? { archived: false }
+                    : { assignedTo: value || null };
   const MAX_LABELS = 20;
   let updated = 0;
   let failed = 0;

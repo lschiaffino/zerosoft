@@ -352,9 +352,11 @@ export default function SavedViewsMenu({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((v) => !v)}
+        title={active?.name}
         data-testid="track-saved-views"
       >
-        {active ? active.name : labels.title}
+        {/* Un nombre largo (hasta 100 caracteres) se corta con "…": antes empujaba la barra fuera de la pantalla. */}
+        <span className="track-saved-views-label">{active ? active.name : labels.title}</span>
         {active && dirty && <span className="track-view-dirty" title={t('unsaved')} aria-label={t('unsaved')} />}
         <TrackIcon name="chevronDown" size={12} />
       </button>

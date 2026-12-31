@@ -14,7 +14,7 @@ import { GroupsError, chatDisplayName, getChatRow, type MessageRow } from './gro
 import { TRANSLATE_LANGS, cleanLang } from './groups-inbox-rules';
 import { maskPhoneText } from './groups-mask';
 import { linesRowTexts } from './groups-wa-names';
-import { CHANGE_RULE, CHANNEL_RULE, DATA_RULE, LANGUAGE_RULE, fence, isComposeChange, type ComposeChange } from './ai-compose';
+import { CHANGE_RULE, CHANNEL_RULE, DATA_RULE, LANGUAGE_RULE, fence, isComposeChange, parseQuickReplies, type ComposeChange } from './ai-compose';
 
 const LOCALE_NAME: Record<string, string> = { en: 'English', es: 'Spanish', pt: 'Portuguese' };
 
@@ -357,21 +357,11 @@ export async function draftReply(ws: string, chatId: string, req: DraftRequest, 
   if (req.mode === 'rewrite' && req.change === 'custom' && !req.instruction?.trim()) throw new GroupsError('empty_message');
   const ask = req.mode === 'draft' ? (req.instruction ?? '').trim() : '';
   const db = getDb();
-  const rows = (await db
-    .prepare(
-      `SELECT * FROM (SELECT * FROM groups_messages WHERE chat_id = ? AND direction IN ('in', 'out') AND deleted_at IS NULL
-       ORDER BY created_at DESC LIMIT ?) ORDER BY created_at ASC`,
-    )
-    .all(chat.id, req.mode === 'draft' ? 30 : 12)) as MessageRow[];
+  const rows = await lastChatRows(chat.id, req.mode === 'draft' ? 30 : 12);
   // Sin mensajes y sin instrucción no hay de dónde escribir; con instrucción, es el primer mensaje del chat.
   if (rows.length === 0 && req.mode === 'draft' && !ask) throw new GroupsError('no_messages');
   const hide = opts.maskPhones === true;
-  const bodies = await linesRowTexts(ws, rows, { mask: hide });
-  const lines = rows.map((m, i) => {
-    const who = m.direction === 'out' ? 'Team' : m.sender_name || (m.sender_phone && !hide ? `+${m.sender_phone}` : 'Customer');
-    const body = (bodies[i] || (m.media_type ? `[${m.media_type}]` : '')).replace(/\s+/g, ' ').slice(0, 600);
-    return `${hide ? maskPhoneText(who) : who}: ${hide ? maskPhoneText(body) : body}`;
-  });
+  const lines = await conversationLines(ws, rows, hide);
 
   // Respuestas rápidas y conocimiento solo para escribir algo nuevo: un cambio de tono no los necesita.
   let quickHits: Array<{ title: string; text: string }> = [];
@@ -404,6 +394,71 @@ export async function draftReply(ws: string, chatId: string, req: DraftRequest, 
     fake: () => ({ text: fakeDraft(req, quickHits[0]?.text) }),
   });
   return { text: res.text.trim().slice(0, 4096), sources };
+}
+
+/** Los últimos mensajes de texto del chat (entrantes y salientes, sin borrados), del más viejo al más nuevo. */
+async function lastChatRows(chatId: string, limit: number): Promise<MessageRow[]> {
+  return (await getDb()
+    .prepare(
+      `SELECT * FROM (SELECT * FROM groups_messages WHERE chat_id = ? AND direction IN ('in', 'out') AND deleted_at IS NULL
+       ORDER BY created_at DESC LIMIT ?) ORDER BY created_at ASC`,
+    )
+    .all(chatId, limit)) as MessageRow[];
+}
+
+/** "Quién: texto" por mensaje para el modelo; con `hide` sin teléfonos. */
+async function conversationLines(ws: string, rows: MessageRow[], hide: boolean): Promise<string[]> {
+  const bodies = await linesRowTexts(ws, rows, { mask: hide });
+  return rows.map((m, i) => {
+    const who = m.direction === 'out' ? 'Team' : m.sender_name || (m.sender_phone && !hide ? `+${m.sender_phone}` : 'Customer');
+    const body = (bodies[i] || (m.media_type ? `[${m.media_type}]` : '')).replace(/\s+/g, ' ').slice(0, 600);
+    return `${hide ? maskPhoneText(who) : who}: ${hide ? maskPhoneText(body) : body}`;
+  });
+}
+
+/**
+ * Respuestas rápidas (Instant Reply, como en Inbox): tres respuestas cortas al último mensaje del cliente, en su
+ * idioma, para elegir una con un clic y revisarla en el campo. En un grupo, al último mensaje de otra persona.
+ */
+export function quickRepliesPrompt(ctx: Pick<DraftContext, 'chatName' | 'group' | 'lines'>): { instructions: string; prompt: string } {
+  const instructions = [
+    'You help a support team answer customers on WhatsApp. A teammate picks one of your suggestions and reviews it before anything is sent.',
+    `Suggest three short replies the team could send to the last message ${ctx.group ? 'someone else wrote in this WhatsApp group' : 'the customer wrote in this chat'}, as Instant Reply does in an email client.`,
+    'Make them different: the first one agrees or says yes, the second asks a question or proposes a next step, the third declines or puts it off politely. If one of those does not make sense for this message, write another useful reply instead.',
+    'Each reply is a short WhatsApp message, under 20 words, plain text, without greeting or sign-off unless the chat already uses them.',
+    LANGUAGE_RULE,
+    'Never invent facts, dates, amounts or commitments that are not in the conversation. If one is missing, leave a short placeholder in square brackets.',
+    'Do not use long dashes.',
+    DATA_RULE,
+    'Return the three replies in "options", one per item, with no numbers, bullets, quotes or labels.',
+  ].join('\n');
+  const header = `Chat: ${ctx.chatName} (${ctx.group ? 'WhatsApp group' : '1:1 chat'}). Oldest first. "Team" is us.`;
+  return { instructions, prompt: fence('conversation', [header, ...ctx.lines].join('\n')) };
+}
+
+/**
+ * Tres respuestas cortas para el último mensaje del chat. Si el último es del equipo (o no hay), no hay nada que
+ * responder: lista vacía sin llamar al modelo. Nunca manda nada. Quien llama ya verificó que la persona ve el chat.
+ */
+export async function quickReplies(ws: string, chatId: string, opts: { maskPhones?: boolean } = {}): Promise<string[]> {
+  const chat = await getChatRow(ws, chatId);
+  if (!chat) throw new GroupsError('not_found', 404);
+  const rows = await lastChatRows(chat.id, 20);
+  if (rows[rows.length - 1]?.direction !== 'in') return [];
+  const hide = opts.maskPhones === true;
+  const name = chatDisplayName(chat);
+  const { instructions, prompt } = quickRepliesPrompt({ chatName: hide ? maskPhoneText(name) : name, group: chat.kind === 'group', lines: await conversationLines(ws, rows, hide) });
+  const res = await groupsObject({
+    ws,
+    feature: 'groups_quick_reply',
+    instructions,
+    prompt,
+    schema: z.object({ options: z.array(z.string()) }),
+    plain: (text) => ({ options: text.split(/\r?\n/) }),
+    fake: () => ({ options: ['Sounds good, thanks!', 'Could we talk about it tomorrow?', 'Not this time, but thanks for asking.'] }),
+    maxOutputTokens: 300,
+  });
+  return parseQuickReplies(res.options.join('\n'));
 }
 
 /** Piezas de conocimiento: las del agente del chat, o las páginas públicas de Docs del workspace. */

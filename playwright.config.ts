@@ -40,6 +40,8 @@ export default defineConfig({
   // qué test estaba corriendo.
   reporter: process.env.CI ? [['list'], ['json', { outputFile: `e2e-results/results-${process.env.E2E_SHARD ?? '0'}.json` }]] : 'list',
   workers: 1,
+  // Antes de los tests, con el servidor ya arriba: apaga lo que tapa clics entre specs (tests/e2e/global-setup.ts).
+  globalSetup: './tests/e2e/global-setup.ts',
   // Inestables en cuarentena (tests/e2e/quarantine.json): en CI corren en un job aparte que no bloquea.
   ...quarantineFilter(),
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
@@ -76,6 +78,9 @@ export default defineConfig({
       // Las cuentas de prueba abren las apps "Próximamente" (chat, agents, robots, design, shop, social, hiring, books) para que sus
       // suites sigan probándolas; apps-coming-soon.spec usa cuentas @soon-e2e.io, que no (lib/workspace-apps.ts, solo CI y tests).
       E2E_COMING_SOON_OPEN: '1',
+      // Límites de email a personas de afuera (lib/outbound-guard.ts): en el e2e solo para las cuentas de este dominio, así
+      // las demás suites mandan sin tope desde workspaces recién creados (sign-outbound.spec.ts los prueba).
+      E2E_OUTBOUND_GUARD_DOMAIN: '@outbound-e2e.io',
       // Sin AI real: .env.local puede traer un VERCEL_OIDC_TOKEN y el resultado
       // dependería de la máquina (y de los créditos del Gateway).
       // Import de CRM contra el proveedor falso (lib/crm-import-fake.ts, token "fake").
@@ -177,6 +182,8 @@ export default defineConfig({
       FLEET_REALTIME: 'poll',
       // Crew: corredor de agentes falso (lib/crew/runner.ts): sin VM ni modelo, deja un cambio en README.md.
       CREW_RUNNER_FAKE: '1',
+      // Crew: la vista previa privada sale por otro host (lib/crew/preview-host.ts); *.localhost es loopback en Chromium.
+      CREW_PREVIEW_HOST: `crew-preview.localhost:${PORT}`,
       CALLS_AI_FAKE: '1',
       // Voice → Notion sin salir a internet (lib/voice-send.ts).
       VOICE_NOTION_FAKE: '1',
@@ -224,6 +231,8 @@ export default defineConfig({
       BOARD_AI_FAKE: '1',
       // /download y el feed de actualizaciones con un release fijo de la app de escritorio (lib/desktop-release.ts).
       DESKTOP_RELEASES_FAKE: '1',
+      // /app/browser (staff) con un release fijo del navegador de Mac (lib/browser-release.ts), sin preguntarle a GitHub.
+      BROWSER_RELEASES_FAKE: '1',
       // Asistente de la plataforma (⌘J) contra el modelo falso de lib/assistant/fake.ts: sin OpenRouter.
       ASSISTANT_FAKE: '1',
       // Shop: Stripe y Mercado Pago sin salir a internet; el pago lo marca un webhook firmado (lib/shop-payments.ts).

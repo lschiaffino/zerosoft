@@ -1,5 +1,7 @@
 'use client';
 
+import CueSoundToggle from '@/components/groups/wa/CueSoundToggle';
+import PushPreviewsToggle from '@/components/groups/wa/PushPreviewsToggle';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { registerAppServiceWorker } from '@/lib/sw-client';
@@ -80,6 +82,8 @@ export default function InboxPushSection() {
           <span>{t('label')}</span>
         </label>
         <p className="ib-help">{state.publicKey ? t('help') : t('serverOff')}</p>
+        <CueSoundToggle variant="inbox" label={t('soundLabel')} help={t('soundHelp')} />
+        <PushPreviewsToggle variant="inbox" label={t('previewsLabel')} help={t('previewsHelp')} hidden={t('previewsHidden')} />
         {note && (
           <p className={note.bad ? 'ui-error' : 'ib-help'} role={note.bad ? 'alert' : 'status'} data-testid="inbox-push-note">
             {note.text}

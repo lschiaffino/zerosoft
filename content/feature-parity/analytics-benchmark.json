@@ -283,8 +283,13 @@
         "es": "Eventos de rage click",
         "pt": "Eventos de rage click"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "With autocapture on, $rageclick after 3 clicks within 1 second, each under 30 px from the one before, once per burst. init takes rageclick: false or threshold_px, timeout_ms, click_count and css_selector_ignorelist (by default .zs-no-rageclick and .ph-no-rageclick)",
+        "es": "Con autocapture prendido, $rageclick después de 3 clics en menos de 1 segundo, cada uno a menos de 30 px del anterior, uno por ráfaga. init acepta rageclick: false o threshold_px, timeout_ms, click_count y css_selector_ignorelist (por defecto .zs-no-rageclick y .ph-no-rageclick)",
+        "pt": "Com o autocapture ligado, $rageclick depois de 3 cliques em menos de 1 segundo, cada um a menos de 30 px do anterior, um por sequência. O init aceita rageclick: false ou threshold_px, timeout_ms, click_count e css_selector_ignorelist (por padrão .zs-no-rageclick e .ph-no-rageclick)"
+      }
     },
     {
       "id": "dead-clicks",
@@ -381,7 +386,7 @@
         "es": "Parámetros de campaña personalizados",
         "pt": "Parâmetros de campanha personalizados"
       },
-      "status": "missing",
+      "status": "have",
       "competitorHas": true
     },
     {
@@ -392,8 +397,13 @@
         "es": "IDs de clic de anuncios en sesiones",
         "pt": "IDs de clique de anúncios em sessões"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "partial",
+      "competitorHas": true,
+      "detail": {
+        "en": "The snippet saves gclid, fbclid, msclkid and other ad click IDs on every event; they are not yet stored on the session",
+        "es": "El snippet guarda gclid, fbclid, msclkid y otros IDs de clic de anuncios en cada evento; todavía no se guardan en la sesión",
+        "pt": "O snippet salva gclid, fbclid, msclkid e outros IDs de clique de anúncios em cada evento; ainda não são salvos na sessão"
+      }
     },
     {
       "id": "geoip-enrichment",
@@ -710,9 +720,9 @@
       "status": "partial",
       "competitorHas": true,
       "detail": {
-        "en": "Saved insights are listed with open, rename and delete; there is no filtering by type, creator or tags",
-        "es": "Los insights guardados se listan con abrir, renombrar y borrar; sin filtros por tipo, autor ni etiquetas",
-        "pt": "Os insights salvos são listados com abrir, renomear e apagar; sem filtros por tipo, autor nem tags"
+        "en": "Saved insights are listed with search by name, filters by type and creator, who created each one and when it was last modified, plus open, rename and delete; no tags or favorites",
+        "es": "Los insights guardados se listan con búsqueda por nombre, filtros por tipo y autor, quién creó cada uno y cuándo se editó, más abrir, renombrar y borrar; sin etiquetas ni favoritos",
+        "pt": "Os insights salvos são listados com busca pelo nome, filtros por tipo e autor, quem criou cada um e quando foi editado, além de abrir, renomear e apagar; sem tags nem favoritos"
       }
     },
     {
@@ -772,12 +782,12 @@
         "es": "Un insight en varios tableros",
         "pt": "Um insight em vários painéis"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "An insight can be placed on several dashboards; there is no Manage dashboards view from the insight",
-        "es": "Un insight puede estar en varios tableros; no hay vista de gestión de tableros desde el insight",
-        "pt": "Um insight pode estar em vários painéis; não há visão de gestão de painéis a partir do insight"
+        "en": "From the insight, a Dashboards dialog lists every dashboard of the project with a checkbox to add or remove it, a search and a field to create a new dashboard with the insight; the insight page links to the dashboards it is on",
+        "es": "Desde el insight, un diálogo de tableros lista todos los del proyecto con una casilla para sumarlo o sacarlo, búsqueda y un campo para crear un tablero nuevo con el insight; la página del insight enlaza a los tableros donde está",
+        "pt": "A partir do insight, um diálogo de painéis lista todos os do projeto com uma caixa para adicioná-lo ou tirá-lo, busca e um campo para criar um painel novo com o insight; a página do insight leva aos painéis onde ele está"
       }
     },
     {
@@ -933,12 +943,12 @@
         "es": "Operadores de presencia",
         "pt": "Operadores de presença"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "Is set and is not set exist as property operators",
-        "es": "Existen es y no es definido como operadores de propiedad",
-        "pt": "Existem definido e não definido como operadores de propriedade"
+        "en": "Is set and is not set work in insights, cohorts, flags and surveys",
+        "es": "Está definido y no está definido andan en insights, cohortes, flags y encuestas",
+        "pt": "Definido e não definido funcionam em insights, coortes, flags e pesquisas"
       }
     },
     {
@@ -974,9 +984,9 @@
       "status": "partial",
       "competitorHas": true,
       "detail": {
-        "en": "Insights can filter to people in one cohort; there is no not-in operator or multiple cohorts",
-        "es": "Los insights filtran a la gente de una cohorte; no hay operador de no pertenece ni varias cohortes",
-        "pt": "Os insights filtram as pessoas de uma coorte; não há operador de não pertence nem várias coortes"
+        "en": "Insights filter to people in one cohort or to everyone outside it (in and not in); only one cohort per insight",
+        "es": "Los insights filtran a la gente de una cohorte o a todos los que están fuera de ella (en y fuera de); una sola cohorte por insight",
+        "pt": "Os insights filtram as pessoas de uma coorte ou todos que estão fora dela (em e fora de); uma só coorte por insight"
       }
     },
     {
@@ -2412,7 +2422,12 @@
         "es": "Usuarios por paso",
         "pt": "Usuários por etapa"
       },
-      "status": "missing",
+      "detail": {
+        "en": "The count of each step-to-step link and each most common path opens the people behind it, with save as cohort and CSV. Not from a node of the diagram, no list of who dropped off at a node, and no recordings from the list",
+        "es": "La cantidad de cada enlace entre pasos y de cada camino más común abre las personas detrás, con guardar como cohorte y CSV. No desde un nodo del diagrama, sin lista de quién abandonó en un nodo y sin grabaciones desde la lista",
+        "pt": "A quantidade de cada ligação entre etapas e de cada caminho mais comum abre as pessoas por trás, com salvar como coorte e CSV. Não a partir de um nó do diagrama, sem lista de quem desistiu em um nó e sem gravações a partir da lista"
+      },
+      "status": "partial",
       "competitorHas": true
     },
     {
@@ -4088,12 +4103,12 @@
         "es": "Pestaña de eventos de la persona",
         "pt": "Aba de eventos da pessoa"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "The person page has an event timeline; there is no search or filter inside it",
-        "es": "La página de la persona tiene una línea de tiempo de eventos; sin búsqueda ni filtros adentro",
-        "pt": "A página da pessoa tem uma linha do tempo de eventos; sem busca nem filtros dentro"
+        "en": "The person page's events can be filtered by event name, searched by event, path or URL, and narrowed with event property filters; loading older events keeps the filters",
+        "es": "Los eventos de la página de la persona se filtran por nombre, se buscan por evento, ruta o URL y se acotan con filtros de propiedades del evento; cargar eventos anteriores mantiene los filtros",
+        "pt": "Os eventos da página da pessoa são filtrados por nome, buscados por evento, caminho ou URL e restringidos com filtros de propriedades do evento; carregar eventos anteriores mantém os filtros"
       }
     },
     {
@@ -9629,8 +9644,13 @@
         "es": "Clics salientes",
         "pt": "Cliques de saída"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "A tab next to entry and end pages lists the links to other sites that visitors clicked, with visitors and clicks, and follows the page filters",
+        "es": "Una pestaña junto a las páginas de entrada y de salida lista los links a otros sitios que se clickearon, con visitantes y clics, y sigue los filtros de la página",
+        "pt": "Uma aba ao lado das páginas de entrada e de saída lista os links para outros sites que foram clicados, com visitantes e cliques, e segue os filtros da página"
+      }
     },
     {
       "id": "web-time-on-page",
@@ -9640,8 +9660,13 @@
         "es": "Tiempo promedio en la página",
         "pt": "Tempo médio na página"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "Top pages show the average time from each page to the next one in the same visit, capped at 30 minutes; the last page of a visit has no time",
+        "es": "Las páginas principales muestran el tiempo promedio de cada página a la siguiente en la misma visita, con tope de 30 minutos; la última página de una visita no tiene tiempo",
+        "pt": "As páginas principais mostram o tempo médio de cada página até a seguinte na mesma visita, com limite de 30 minutos; a última página de uma visita não tem tempo"
+      }
     },
     {
       "id": "web-referrers",
@@ -10104,9 +10129,9 @@
       "status": "partial",
       "competitorHas": true,
       "detail": {
-        "en": "Clicks are painted over the real page in a sandboxed frame with a table of elements; rage clicks and dead clicks are not separated",
-        "es": "Los clics se pintan sobre la página real en un frame aislado con una tabla de elementos; no se separan rage clicks ni dead clicks",
-        "pt": "Os cliques são pintados sobre a página real em um frame isolado com uma tabela de elementos; rage clicks e dead clicks não são separados"
+        "en": "Clicks are painted over the real page in a sandboxed frame with a table of elements, and the map can show only rage clicks; dead clicks are not captured",
+        "es": "Los clics se pintan sobre la página real en un frame aislado con una tabla de elementos, y el mapa puede mostrar solo los rage clicks; los dead clicks no se capturan",
+        "pt": "Os cliques são pintados sobre a página real em um frame isolado com uma tabela de elementos, e o mapa pode mostrar só os rage clicks; os dead clicks não são capturados"
       }
     },
     {

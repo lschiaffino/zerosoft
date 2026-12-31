@@ -899,7 +899,16 @@
     "aiScoring": "Score conversations with AI",
     "aiScoringHint": "Off by default. When on, each conversation is scored half an hour after it goes quiet, up to 300 per day, and it uses the workspace AI quota.",
     "redactNames": "Also redact names and addresses (AI)",
-    "redactNamesHint": "With redaction on, AI finds names of people and street addresses in what visitors wrote and covers them too. Uses AI tokens."
+    "redactNamesHint": "With redaction on, AI finds names of people and street addresses in what visitors wrote and covers them too. Uses AI tokens.",
+    "toneTitle": "Tone of voice",
+    "toneHint": "How the agent sounds in every reply. Your instructions still win if they ask for something else.",
+    "tone": "Tone",
+    "tones": {
+      "default": "As the instructions say",
+      "professional": "Professional",
+      "friendly": "Friendly",
+      "direct": "Direct"
+    }
   },
   "rules": {
     "check": "Check rules",

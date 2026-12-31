@@ -1,9 +1,12 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { setTheme } from './responsive-audit';
 
 /**
  * CRM: reportes de atribución (Reports › Attribution, como HubSpot). Workspace
  * propio con un form y envíos con utm: por fuente y por campaña, cambio de
- * modelo y de tipo, y a 390 (oscuro, otro aspecto) sin scroll lateral.
+ * modelo y de tipo, y a 390 (oscuro, otro aspecto) sin scroll lateral. Los
+ * modelos en W (deals y revenue) y de recorrido completo (revenue) con un deal
+ * de un contacto que llegó por el form, en los cinco aspectos, claro y oscuro.
  */
 const uid = () => Math.random().toString(36).slice(2, 8);
 const NAV = { timeout: 30_000 };
@@ -30,19 +33,40 @@ async function workspace(browser: Browser, opts: { width: number; scheme: 'light
   expect(created.ok(), await created.text()).toBe(true);
   const form = (await created.json()) as { token: string };
   const campaign = `spring-${uid()}`;
+  const emails: string[] = [];
   for (const utm of [
     { utm_source: 'google', utm_medium: 'cpc', utm_campaign: campaign },
     { utm_source: 'newsletter', utm_medium: 'email' },
   ]) {
+    const email = `lead-${uid()}@example.test`;
+    emails.push(email);
     const sent = await ctx.request.post(`/api/crm/forms/submit/${form.token}`, {
-      data: { values: { email: `lead-${uid()}@example.test` }, elapsedMs: 9000, utm },
+      data: { values: { email }, elapsedMs: 9000, utm },
     });
     expect(sent.ok(), await sent.text()).toBe(true);
   }
   const contact = await ctx.request.post('/api/crm/contacts', { data: { firstName: 'Manual', source: 'event' } });
   expect(contact.ok(), await contact.text()).toBe(true);
-  return { ctx, page: await ctx.newPage(), campaign };
+  return { ctx, page: await ctx.newPage(), campaign, emails };
 }
+
+async function ok<T>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
+  const r = await res;
+  expect(r.ok(), await r.text()).toBe(true);
+  return (await r.json()) as T;
+}
+
+/** Un deal abierto del contacto que llegó por el anuncio: la conversión de "Deals creados". */
+async function dealFromAd(ctx: BrowserContext, email: string) {
+  const found = await ok<{ rows: Array<{ id: string; email?: string }> }>(ctx.request.get(`/api/crm/contacts?q=${encodeURIComponent(email)}`));
+  const contact = found.rows.find((r) => r.email === email)!;
+  expect(contact).toBeTruthy();
+  const pipeline = await ok<{ id: string }>(ctx.request.post('/api/crm/pipelines', { data: { name: `Attr ${uid()}` } }));
+  const stage = await ok<{ id: string }>(ctx.request.post(`/api/crm/pipelines/${pipeline.id}/stages`, { data: { name: 'Open' } }));
+  await ok(ctx.request.post('/api/crm/deals', { data: { name: `Deal ${uid()}`, pipelineId: pipeline.id, stageId: stage.id, amount: 1200, contactIds: [contact.id] } }));
+}
+
+const options = (page: Page) => page.getByTestId('attribution-model').locator('option');
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -99,5 +123,79 @@ test('atribución a 390 en oscuro y otro aspecto: sin scroll lateral', async ({ 
   await expect(rows(page)).toHaveCount(3, NAV);
   const { scroll, inner } = await page.evaluate(() => ({ scroll: document.scrollingElement!.scrollWidth, inner: window.innerWidth }));
   expect(scroll, `scrollWidth ${scroll} > ${inner}`).toBeLessThanOrEqual(inner + 1);
+  await ctx.close();
+});
+
+test('en W y recorrido completo: solo en los reportes que los tienen, en la URL y en la tabla comparativa', async ({ browser }) => {
+  const { ctx, page, emails } = await workspace(browser, { width: 1280, scheme: 'light' });
+  const errors = watchErrors(page);
+  await dealFromAd(ctx, emails[0]);
+  const report = page.getByTestId('attribution-report');
+
+  // Contactos: sin los modelos con hitos de deal; uno pedido por URL vuelve al lineal.
+  await page.goto('/en/app/crm/reports/attribution?type=contact&model=w_shaped', { waitUntil: 'networkidle' });
+  await expect(report).toHaveAttribute('data-model', 'linear', NAV);
+  await expect(options(page).and(page.locator('[value="w_shaped"]'))).toHaveCount(0);
+
+  // Deals creados: en W sí, recorrido completo no.
+  await page.getByTestId('attribution-type-deal').click();
+  await expect(report).toHaveAttribute('data-type', 'deal', NAV);
+  await expect(options(page).and(page.locator('[value="w_shaped"]'))).toHaveCount(1);
+  await expect(options(page).and(page.locator('[value="full_path"]'))).toHaveCount(0);
+  await page.getByTestId('attribution-model').selectOption('w_shaped');
+  await page.waitForURL(/model=w_shaped/, NAV);
+  await expect(report).toHaveAttribute('data-model', 'w_shaped', NAV);
+  // El único toque del deal es el anuncio: se lleva todo el crédito.
+  await expect(rows(page)).toHaveCount(1, NAV);
+  await expect(rows(page).first()).toHaveAttribute('data-key', 'ads');
+  const head = page.getByTestId('attribution-compare').locator('thead th');
+  // Fuente, seis modelos y la parte.
+  await expect(head).toHaveCount(8);
+  await expect(page.getByTestId('attribution-compare').locator('thead th.is-current')).toHaveCount(1);
+  await page.screenshot({ path: test.info().outputPath('attribution-deal-w-1280-light.png'), fullPage: true });
+
+  // Revenue: los siete modelos.
+  await page.getByTestId('attribution-type-revenue').click();
+  await expect(report).toHaveAttribute('data-type', 'revenue', NAV);
+  await expect(options(page).and(page.locator('[value="full_path"]'))).toHaveCount(1);
+  await expect(report).toHaveAttribute('data-model', 'w_shaped');
+
+  expect(errors, errors.join('\n')).toEqual([]);
+  await ctx.close();
+});
+
+test('el reporte de deals con los modelos nuevos se lee en los cinco aspectos, claro y oscuro, y a 390', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { ctx, page, emails } = await workspace(browser, { width: 1280, scheme: 'light' });
+  await dealFromAd(ctx, emails[0]);
+  const baseURL = test.info().project.use.baseURL as string;
+  for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      expect((await ctx.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await setTheme(ctx, baseURL, theme);
+      await page.goto('/en/app/crm/reports/attribution?type=deal&model=w_shaped', { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-look', look);
+      const current = page.getByTestId('attribution-compare').locator('thead th.is-current');
+      await expect(current).toHaveCount(1, NAV);
+      const colors = await current.evaluate((el) => {
+        let node: Element | null = el;
+        let bg = 'rgba(0, 0, 0, 0)';
+        while (node && (bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent')) {
+          bg = getComputedStyle(node).backgroundColor;
+          node = node.parentElement;
+        }
+        return { ink: getComputedStyle(el).color, bg };
+      });
+      expect(colors.ink, `${look} ${theme}`).not.toBe(colors.bg);
+      await page.getByTestId('attribution-report').screenshot({ path: test.info().outputPath(`attribution-${look}-${theme}.png`) });
+    }
+  }
+  // A 390 en oscuro: la tabla comparativa con siete columnas no abre scroll lateral en la página.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/en/app/crm/reports/attribution?type=revenue&model=full_path', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('attribution-report')).toHaveAttribute('data-model', 'full_path', NAV);
+  const { scroll, inner } = await page.evaluate(() => ({ scroll: document.scrollingElement!.scrollWidth, inner: window.innerWidth }));
+  expect(scroll, `scrollWidth ${scroll} > ${inner}`).toBeLessThanOrEqual(inner + 1);
+  await page.screenshot({ path: test.info().outputPath('attribution-390-dark.png'), fullPage: true });
   await ctx.close();
 });

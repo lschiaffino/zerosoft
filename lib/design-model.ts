@@ -93,6 +93,7 @@ export interface TextEl extends BaseEl {
   weight: number;
   italic?: boolean;
   underline?: boolean;
+  strike?: boolean;
   uppercase?: boolean;
   color: string;
   align: Align;
@@ -207,6 +208,7 @@ const textSchema = z.object({
   weight: num(100, 900),
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
+  strike: z.boolean().optional(),
   uppercase: z.boolean().optional(),
   color,
   align: z.enum(['left', 'center', 'right']),
@@ -336,6 +338,34 @@ export function docFileIds(doc: DesignDoc): string[] {
   return [...out];
 }
 
+/**
+ * Colores que ya usa el diseño (fondos, texto, íconos, rellenos y bordes de
+ * todas las páginas), de más a menos usado; a igual uso, el primero que
+ * aparece. Sin transparente, sin sombras y sin bordes de grosor 0.
+ */
+export function docColors(doc: DesignDoc, limit = 12): string[] {
+  const count = new Map<string, number>();
+  const add = (c: string) => {
+    let v = c.trim().toLowerCase();
+    if (!COLOR_RE.test(v) || v === 'transparent') return;
+    if (v.length === 4) v = `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`;
+    if (v.length === 9 && v.endsWith('00')) return;
+    count.set(v, (count.get(v) ?? 0) + 1);
+  };
+  for (const p of doc.pages) {
+    add(p.background.color);
+    for (const el of p.elements) {
+      if (el.type === 'text' || el.type === 'icon') add(el.color);
+      else if (el.type === 'shape') {
+        add(el.fill);
+        if (el.strokeWidth > 0) add(el.stroke);
+      } else if (el.type === 'line') add(el.stroke);
+    }
+  }
+  // Map conserva el orden de inserción y sort es estable: a igual uso gana el primero.
+  return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([c]) => c);
+}
+
 // ---------- Geometría ----------
 
 export interface Box {
@@ -377,6 +407,32 @@ export function bounds(el: Box & { rotation?: number }): Box {
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+export type BoxField = 'x' | 'y' | 'w' | 'h' | 'rotation';
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * Cambio numérico de la posición, el tamaño o el giro de un elemento (los
+ * campos del panel Posición). Con `lockAspect` el otro lado sigue la
+ * proporción. El texto solo cambia de ancho (el alto sale del contenido) y
+ * la línea no tiene alto. Devuelve null si el valor no es un número.
+ */
+export function boxPatch(el: DesignElement, field: BoxField, value: number, lockAspect: boolean): Partial<Pick<DesignElement, 'x' | 'y' | 'w' | 'h' | 'rotation'>> | null {
+  if (!Number.isFinite(value)) return null;
+  if (field === 'x' || field === 'y') return { [field]: round1(Math.min(100_000, Math.max(-100_000, value))) };
+  if (field === 'rotation') return { rotation: round1(((value % 360) + 360) % 360) };
+  if (el.type === 'line' && field === 'h') return null;
+  const next = round1(Math.min(100_000, Math.max(1, value)));
+  const ratioable = el.type !== 'text' && el.type !== 'line';
+  if (field === 'w') {
+    if (lockAspect && ratioable) return { w: next, h: Math.max(1, round1((el.h * next) / el.w)) };
+    return { w: next };
+  }
+  if (el.type === 'text') return null;
+  if (lockAspect && ratioable) return { h: next, w: Math.max(1, round1((el.w * next) / el.h)) };
+  return { h: next };
 }
 
 export function unionBounds(boxes: Box[]): Box | null {

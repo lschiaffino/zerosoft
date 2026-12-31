@@ -319,7 +319,8 @@ describe('Kanban: rutas', () => {
     const list = params('app/api/groups/chats/route.ts');
     const kanban = params('lib/groups-chat-query.ts');
     // Lo que es solo de la lista: el paginado y lo que acompaña a la lista.
-    for (const own of ['cursor', 'limit', 'offset', 'meta']) list.delete(own);
+    // locked: la carpeta "Chats bloqueados" pide el PIN en la lista; el kanban nunca muestra chats bloqueados.
+    for (const own of ['cursor', 'limit', 'offset', 'meta', 'locked']) list.delete(own);
     expect([...list].filter((k) => !kanban.has(k))).toEqual([]);
   });
 });

@@ -112,9 +112,13 @@ export async function setFeedbackStatus(id: string, status: FeedbackStatus): Pro
   return res.changes > 0;
 }
 
-/** Emails con acceso al listado (ADMIN_EMAILS, separados por coma). Vacío = nadie. */
+/**
+ * Emails del staff: ADMIN_EMAILS más ADMIN_EMAILS_EXTRA (las dos separadas por coma). La segunda permite sumar
+ * cuentas sin reescribir la primera. Vacío = nadie.
+ */
 export function adminEmails(): string[] {
-  return (process.env.ADMIN_EMAILS ?? '')
+  return [process.env.ADMIN_EMAILS ?? '', process.env.ADMIN_EMAILS_EXTRA ?? '']
+    .join(',')
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);

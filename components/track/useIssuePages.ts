@@ -13,17 +13,24 @@ interface PageResponse {
   statusCounts?: Record<string, number>;
   groupCounts?: Record<string, number>;
   subGroupCounts?: Record<string, number>;
+  groupEstimates?: Record<string, number>;
+  subGroupEstimates?: Record<string, number>;
 }
 
 export interface IssuePages {
   state: 'loading' | 'ok' | 'error';
   /** Total en el servidor con los filtros de la vista. */
   total: number;
-  /** Totales por grupo y sub-grupo (para los encabezados), con las claves crudas del server. */
-  counts: Pick<PageResponse, 'statusCounts' | 'groupCounts' | 'subGroupCounts'>;
+  /** Totales y sumas de estimaciones por grupo y sub-grupo (para los encabezados), con las claves crudas del server. */
+  counts: Pick<PageResponse, 'statusCounts' | 'groupCounts' | 'subGroupCounts' | 'groupEstimates' | 'subGroupEstimates'>;
   /** Hay más en el servidor que lo cargado. */
   hasMore: boolean;
   loadingMore: boolean;
+  /**
+   * Lo que se ve todavía no es de la consulta actual (cambió el orden, el filtro o la búsqueda y la respuesta no
+   * llegó): la lista lo marca con aria-busy y las pruebas esperan a que se vaya en vez de esperar un tiempo.
+   */
+  pending: boolean;
   /** Primera página (cambió el filtro, el orden o el alcance). */
   load: () => Promise<void>;
   /** Vuelve a pedir las páginas ya cargadas sin perder el lugar (cambios en vivo, ⌘Z, arrastres). */
@@ -50,6 +57,8 @@ export function useIssuePages(
   const [counts, setCounts] = useState<IssuePages['counts']>({});
   const [pages, setPages] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  // La consulta cuyas filas se están mostrando ('' hasta la primera respuesta).
+  const [shown, setShown] = useState('');
   const seq = useRef(0);
   const pagesRef = useRef(0);
   pagesRef.current = pages;
@@ -82,7 +91,13 @@ export function useIssuePages(
       const last = data[data.length - 1];
       setIssues((prev) => (append ? [...prev.filter((i) => !hidden.has(i.id)), ...rows] : rows));
       setTotal(Math.max(0, last.total - gone));
-      setCounts({ statusCounts: last.statusCounts, groupCounts: last.groupCounts, subGroupCounts: last.subGroupCounts });
+      setCounts({
+        statusCounts: last.statusCounts,
+        groupCounts: last.groupCounts,
+        subGroupCounts: last.subGroupCounts,
+        groupEstimates: last.groupEstimates,
+        subGroupEstimates: last.subGroupEstimates,
+      });
     },
     [setIssues],
   );
@@ -95,11 +110,15 @@ export function useIssuePages(
       if (mine !== seq.current) return;
       apply([first], null);
       setPages(1);
+      setShown(query);
       setState('ok');
     } catch {
-      if (mine === seq.current) setState('error');
+      if (mine === seq.current) {
+        setShown(query);
+        setState('error');
+      }
     }
-  }, [fetchPage, apply]);
+  }, [fetchPage, apply, query]);
 
   const reload = useCallback(async () => {
     const mine = ++seq.current;
@@ -108,11 +127,12 @@ export function useIssuePages(
       const data = await Promise.all(Array.from({ length: n }, (_, i) => fetchPage(i + 1)));
       if (mine !== seq.current) return;
       apply(data, null);
+      setShown(query);
       setState('ok');
     } catch {
       // Un error en una recarga silenciosa deja lo que se ve.
     }
-  }, [fetchPage, apply]);
+  }, [fetchPage, apply, query]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore) return;
@@ -128,7 +148,13 @@ export function useIssuePages(
         return [...prev, ...data.rows.filter((r) => !seen.has(r.id) && !hidden.has(r.id))];
       });
       setTotal(data.total);
-      setCounts({ statusCounts: data.statusCounts, groupCounts: data.groupCounts, subGroupCounts: data.subGroupCounts });
+      setCounts({
+        statusCounts: data.statusCounts,
+        groupCounts: data.groupCounts,
+        subGroupCounts: data.subGroupCounts,
+        groupEstimates: data.groupEstimates,
+        subGroupEstimates: data.subGroupEstimates,
+      });
       setPages(next);
     } catch {
       // Se puede reintentar con el botón.
@@ -153,6 +179,7 @@ export function useIssuePages(
     counts,
     hasMore: state === 'ok' && total > loadedRef.current(),
     loadingMore,
+    pending: opts.enabled && shown !== query,
     load,
     reload,
     loadMore,

@@ -38,6 +38,9 @@
     "saving": "Guardando…",
     "saveTooLong": "Sin guardar: un bloque supera los 20.000 caracteres. Dividilo en bloques más chicos.",
     "saveFailed": "No se pudieron guardar los cambios.",
+    "subpageBlock": "Subpágina: {title}",
+    "subpageFailed": "No se pudo crear la subpágina. Probá de nuevo.",
+    "subpageMoveFailed": "No se pudo mudar la subpágina. Probá de nuevo.",
     "retrySave": "Reintentar",
     "saveConflict": "Sin guardar: hay cambios nuevos de otra persona.",
     "conflict": "No se pudieron combinar tus cambios con los de otra persona después de varios intentos.",
@@ -47,6 +50,8 @@
     "copyLink": "Copiar enlace",
     "copyContents": "Copiar contenido de la página",
     "duplicate": "Duplicar",
+    "expandAllToggles": "Abrir los desplegables",
+    "collapseAllToggles": "Cerrar los desplegables",
     "archive": "Archivar",
     "smallText": "Texto pequeño",
     "stats": "{words} palabras · {characters} caracteres · {minutes} min de lectura",
@@ -65,7 +70,6 @@
     "headingPlaceholder": "Encabezado",
     "quotePlaceholder": "Cita vacía",
     "languagePlaceholder": "Texto plano",
-    "addRow": "+ fila",
     "addColumn": "+ columna",
     "format": {
       "bold": "Negrita",
@@ -79,7 +83,11 @@
       "removeLink": "Quitar enlace",
       "color": "Color del texto"
     },
+    "emojiPick": {
+      "title": "Emoji"
+    },
     "blockMenu": {
+      "replace": "Reemplazar",
       "turnInto": "Convertir en",
       "duplicate": "Duplicar",
       "delete": "Eliminar",
@@ -99,6 +107,8 @@
     },
     "commands": {
       "p": "Texto",
+      "subpage": "Página",
+      "linkToPage": "Link a página",
       "h1": "Encabezado 1",
       "h2": "Encabezado 2",
       "h3": "Encabezado 3",
@@ -212,6 +222,7 @@
       "inline": "En línea"
     },
     "media": {
+      "replace": "Reemplazar archivo",
       "videoLabel": "Video: {name}",
       "audioLabel": "Audio: {name}",
       "pdfLabel": "PDF: {name}",
@@ -374,6 +385,7 @@
     "table": {
       "cell": "Fila {row}, columna {col}",
       "addColumn": "Agregar columna",
+      "addRow": "Agregar fila",
       "headerRow": "Fila de encabezado",
       "headerColumn": "Columna de encabezado",
       "actions": "Acciones de la tabla",
@@ -382,7 +394,51 @@
       "colLeft": "Columna a la izquierda",
       "colRight": "Columna a la derecha",
       "deleteRow": "Borrar fila",
-      "deleteColumn": "Borrar columna"
+      "deleteColumn": "Borrar columna",
+      "moveRowUp": "Mover fila arriba",
+      "moveRowDown": "Mover fila abajo",
+      "moveColLeft": "Mover columna a la izquierda",
+      "moveColRight": "Mover columna a la derecha",
+      "sortAsc": "Ordenar la columna de A a Z",
+      "sortDesc": "Ordenar la columna de Z a A",
+      "duplicateRow": "Duplicar fila",
+      "duplicateColumn": "Duplicar columna",
+      "resizeColumn": "Cambiar el ancho de la columna {col}",
+      "resizeHint": "Arrastrá para cambiar el ancho. Doble clic para volver a ajustar a la página.",
+      "dragHint": "Arrastrá para mover",
+      "bg": {
+        "cell": "Celda",
+        "row": "Fila",
+        "col": "Columna",
+        "none": "Sin fondo"
+      },
+      "format": "Formato del texto",
+      "cellRange": "{from} a {to}",
+      "mergeCells": "Combinar celdas",
+      "mergeRight": "Combinar con la celda de la derecha",
+      "mergeDown": "Combinar con la celda de abajo",
+      "unmergeCells": "Separar celdas",
+      "mergeHint": "Shift+clic en otra celda para elegir un rango"
+    },
+    "font": {
+      "title": "Tipografía",
+      "default": "Predeterminada",
+      "serif": "Serif",
+      "mono": "Mono"
+    },
+    "find": {
+      "label": "Buscar en la página",
+      "placeholder": "Buscar en la página",
+      "count": "{current}/{total}",
+      "none": "Sin resultados",
+      "previous": "Resultado anterior",
+      "next": "Resultado siguiente",
+      "close": "Cerrar",
+      "toggleReplace": "Buscar y reemplazar",
+      "replacePlaceholder": "Reemplazar con",
+      "replace": "Reemplazar",
+      "replaceAll": "Reemplazar todo",
+      "replaced": "{count, plural, =0 {Nada reemplazado} one {1 reemplazo} other {# reemplazos}}"
     }
   },
   "database": {
@@ -540,6 +596,7 @@
     "removeValue": "Quitar {name}",
     "defaults": {
       "name": "Nombre",
+      "column": "Columna {n}",
       "status": "Estado",
       "due": "Vence",
       "notStarted": "Sin empezar",
@@ -815,6 +872,7 @@
   },
   "mentions": {
     "noPages": "Sin páginas",
+    "createPage": "Nueva subpágina “{title}”",
     "noMembers": "Sin miembros",
     "linkedFrom": "Enlazada desde",
     "dates": "Fechas",
@@ -836,9 +894,23 @@
       "symbols": "Símbolos",
       "nature": "Naturaleza",
       "food": "Comida",
+      "people": "Personas",
+      "travel": "Viajes y lugares",
+      "activities": "Actividades",
+      "flags": "Banderas",
       "results": "Resultados"
     },
-    "upload": "Subir imagen"
+    "groups": "Grupos de emojis",
+    "upload": "Subir imagen",
+    "skinTone": "Tono de piel",
+    "tones": {
+      "0": "Predeterminado",
+      "1": "Claro",
+      "2": "Claro medio",
+      "3": "Medio",
+      "4": "Oscuro medio",
+      "5": "Oscuro"
+    }
   },
   "share": {
     "title": "Compartir",
@@ -952,10 +1024,21 @@
     "title": "Papelera",
     "restore": "Restaurar",
     "deleteForever": "Eliminar para siempre",
-    "confirmDelete": "¿Eliminar esta página para siempre? No se puede deshacer.",
+    "deleteOneTitle": "¿Eliminar “{title}” para siempre?",
+    "deleteOneBody": "También se borran sus subpáginas, versiones y comentarios. No se puede deshacer.",
     "help": "Las páginas en la papelera conservan sus subpáginas. Restauralas o borralas para siempre.",
     "empty": "La papelera está vacía.",
-    "count": "{count, plural, one {# página} other {# páginas}}"
+    "count": "{count, plural, one {# página} other {# páginas}}",
+    "search": "Buscar en la papelera",
+    "selectAll": "Elegir todas",
+    "selectPage": "Elegir {title}",
+    "selectedCount": "{count, plural, one {# elegida} other {# elegidas}}",
+    "clearSelection": "Quitar la selección",
+    "deleteSelectedTitle": "{count, plural, one {¿Eliminar # página para siempre?} other {¿Eliminar # páginas para siempre?}}",
+    "deleteSelectedBody": "También se borran sus subpáginas, versiones y comentarios. No se puede deshacer.",
+    "bulkFailed": "{count, plural, one {No se pudo cambiar # página. Probá de nuevo.} other {No se pudieron cambiar # páginas. Probá de nuevo.}}",
+    "noMatch": "Ninguna página de la papelera coincide con tu búsqueda.",
+    "cancel": "Cancelar"
   },
   "comments": {
     "title": "Comentarios",
@@ -1055,7 +1138,10 @@
       "removed": "Quitado",
       "changed": "Cambiado"
     },
-    "blockType": "Bloque: {type}"
+    "blockType": "Bloque: {type}",
+    "restoreBlock": "Restaurar bloque",
+    "restoreBlockLabel": "Restaurar este bloque: {text}",
+    "blockRestored": "Bloque restaurado. Deshacer (⌘Z o Ctrl+Z) lo vuelve atrás."
   },
   "export": {
     "markdown": "Exportar como Markdown",
@@ -1109,7 +1195,33 @@
     "noPages": "Todavía no hay páginas.",
     "hint": "Enter para abrir, Esc para cerrar",
     "open": "Buscar",
-    "shortcut": "⌘P"
+    "shortcut": "⌘P",
+    "emptyFiltered": "Ninguna página coincide con tu búsqueda y estos filtros.",
+    "filters": {
+      "title": "Filtros de búsqueda",
+      "sort": "Orden",
+      "sorts": {
+        "best": "Mejor coincidencia",
+        "edited": "Última edición, lo más nuevo primero",
+        "edited_asc": "Última edición, lo más viejo primero",
+        "created": "Creación, lo más nuevo primero"
+      },
+      "edited": "Editada",
+      "days": {
+        "0": "En cualquier momento",
+        "1": "Últimas 24 horas",
+        "7": "Últimos 7 días",
+        "30": "Últimos 30 días",
+        "365": "Último año"
+      },
+      "in": "En",
+      "by": "De",
+      "anyone": "Cualquiera",
+      "anywhere": "Todos lados",
+      "noTeamspace": "Fuera de los teamspaces",
+      "titles": "Solo títulos",
+      "clear": "Quitar filtros"
+    }
   },
   "notionImport": {
     "link": "Importar",

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createFolder, deleteFolder, listFolders, updateFolder } from '@/lib/groups-lines';
 import { groupsError, groupsSession, handleGroupsError, readJson, sessionViewer, str, type GroupsSession } from '@/lib/groups-http';
 import { conditionalJson } from '@/lib/etag';
+import { speedTimer } from '@/lib/speed/collector';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,9 +17,13 @@ async function foldersFor(s: GroupsSession) {
  * (solo chats que ve). Con If-None-Match y sin cambios responde 304.
  */
 export async function GET(req: Request) {
-  const s = await groupsSession();
-  if (s instanceof NextResponse) return s;
-  return conditionalJson(req, await foldersFor(s));
+  // Lo que tarda, en la sección Velocidad de status.zerosoft.ai (lib/speed/).
+  const speed = speedTimer('lines.folders');
+  return (async () => {
+    const s = await groupsSession();
+    if (s instanceof NextResponse) return s;
+    return conditionalJson(req, await foldersFor(s));
+  })().finally(speed);
 }
 
 /** { name, parentId?, team? } crea una carpeta de quien pide o, con team: true, del equipo (solo admins; si no, 403). Hasta 3 niveles de subcarpetas. */

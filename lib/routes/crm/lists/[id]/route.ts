@@ -3,7 +3,7 @@ import { getCurrentUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { redactRowsFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { deleteList, updateList } from '@/lib/crm';
-import { canSeeList, hiddenContactFields, listForViewer, withoutHiddenRules } from '@/lib/crm-list-access';
+import { canSeeList, hiddenListFields, listForViewer, visibleListEntity, withoutHiddenRules } from '@/lib/crm-list-access';
 import { folderExists } from '@/lib/crm-list-folders';
 import { listUpdateSchema } from '@/lib/crm-schema';
 import { crmError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
@@ -23,7 +23,14 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
   const viewer = sessionFieldViewer(user);
   const detail = await listForViewer(viewer, params.id, await sessionScope(user));
   if (!detail) return notFound();
-  return NextResponse.json({ ...detail, members: await redactRowsFor(viewer, 'contacts', detail.members) });
+  return NextResponse.json({
+    ...detail,
+    members: await redactRowsFor(viewer, 'contacts', detail.members),
+    companies: await redactRowsFor(viewer, 'companies', detail.companies),
+    deals: await redactRowsFor(viewer, 'deals', detail.deals),
+    tickets: await redactRowsFor(viewer, 'tickets', detail.tickets),
+    leads: await redactRowsFor(viewer, 'leads', detail.leads),
+  });
 }
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
@@ -36,9 +43,10 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   if (!parsed.success) return invalidBody(parsed.error);
 
   const viewer = sessionFieldViewer(user);
-  if (!(await canSeeList(viewer, params.id))) return notFound();
+  const entity = await visibleListEntity(viewer, params.id);
+  if (!entity) return notFound();
   // Sin reglas sobre campos que la persona tiene ocultos (no se adivinan valores con una lista).
-  const filter = withoutHiddenRules(parsed.data.filter, await hiddenContactFields(viewer));
+  const filter = withoutHiddenRules(parsed.data.filter, await hiddenListFields(viewer, entity));
   if (parsed.data.folderId && !(await folderExists(user.id, parsed.data.folderId))) return crmError(400, 'folder_not_found');
   const list = await updateList(user.id, params.id, { ...parsed.data, filter });
   if (!list) return notFound();

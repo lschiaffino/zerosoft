@@ -16,8 +16,19 @@ import SharedPinnedBar from './wa/PinnedBar';
 import { parseEvent } from '@/lib/wa-group-events';
 
 /** Línea de sistema del hilo: llamada o evento del historial (asignación, equipo, cierre). */
-export function SystemLine({ m, nameOf }: { m: MessageDto; nameOf: (id: string | null | undefined) => string }) {
+export function SystemLine({
+  m,
+  nameOf,
+  onChangeTimer,
+}: {
+  m: MessageDto;
+  nameOf: (id: string | null | undefined) => string;
+  /** "Cambiar duración" en el aviso de mensajes temporales de un grupo (abre el ajuste del panel), si se puede. */
+  onChangeTimer?: () => void;
+}) {
   const t = useTranslations('groups.history');
+  const tev = useTranslations('groups.wa.events');
+  const ta = useTranslations('inboxWa.autoReplies');
   const locale = useLocale();
   const time = parseDbUtc(m.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   const meta = m.meta as Record<string, string | number | boolean | undefined>;
@@ -26,7 +37,8 @@ export function SystemLine({ m, nameOf }: { m: MessageDto; nameOf: (id: string |
   // Aviso del grupo de WhatsApp ("Ana te agregó", "Beto salió"): lib/wa-group-events.ts.
   if (m.authorKind === 'wa') {
     const e = parseEvent((m.meta as Record<string, unknown>).sys);
-    return e ? <GroupEventLine e={e} id={m.id} /> : null;
+    if (!e) return null;
+    return <GroupEventLine e={e} id={m.id} action={e.t === 'ephemeral' && onChangeTimer ? { label: tev('changeTimer'), onSelect: onChangeTimer } : undefined} />;
   }
   if (m.authorKind === 'call') {
     const dir = meta.direction === 'out' ? 'out' : 'in';
@@ -71,6 +83,10 @@ export function SystemLine({ m, nameOf }: { m: MessageDto; nameOf: (id: string |
         break;
       case 'reopened':
         text = t('reopened', { by });
+        break;
+      // El mensaje que sigue lo mandó la línea sola (lib/groups-auto-replies.ts).
+      case 'auto_reply':
+        text = ta(meta.kind === 'away' ? 'historyAway' : 'historyGreeting');
         break;
       default:
         return null;

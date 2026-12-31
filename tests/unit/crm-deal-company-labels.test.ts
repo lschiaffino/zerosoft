@@ -9,7 +9,15 @@ import { NextRequest } from 'next/server';
 import { createCompany, createDeal, createPipeline, createStage, getCompany, getDeal } from '@/lib/crm';
 import { setMemberVisibility } from '@/lib/crm-visibility';
 import { associate, listAssociations } from '@/lib/crm-assoc';
-import { assocLabelOptions, createAssociationLabel, customLabelValue, deleteAssociationLabel } from '@/lib/crm-assoc-labels';
+import {
+  MAX_LABELS_PER_ASSOC,
+  assocLabelOptions,
+  assocLabelsOf,
+  createAssociationLabel,
+  customLabelValue,
+  deleteAssociationLabel,
+  encodeAssocLabels,
+} from '@/lib/crm-assoc-labels';
 import { createApiKey } from '@/lib/api-auth';
 import { getDb } from '@/lib/db';
 import type { SessionUser } from '@/lib/session';
@@ -118,6 +126,46 @@ describe('labels deal ↔ empresa', () => {
     expect((await listAssociations(ws, 'deal', d.id))?.companies).toHaveLength(1);
   });
 
+  it('una asociación lleva varias etiquetas; borrar una deja las otras', async () => {
+    const ws = (await makeUser('dcl-multi')).id;
+    const reseller = customLabelValue((await createAssociationLabel(ws, 'deal_company', 'Revendedor')).id);
+    const payer = customLabelValue((await createAssociationLabel(ws, 'deal_company', 'Pagador')).id);
+    const payerId = payer.slice('custom:'.length);
+    const co = await createCompany(ws, { name: 'Acme' });
+    const d = await deal(ws, 'Uno');
+    await associate(ws, { fromType: 'deal', fromId: d.id, toType: 'company', toId: co.id, labels: [reseller, payer, reseller] });
+    expect((await labelRow(d.id, co.id))?.label).toBe(reseller);
+    expect((await listAssociations(ws, 'deal', d.id))?.companies?.[0]).toMatchObject({ label: reseller, labels: [reseller, payer] });
+    expect((await listAssociations(ws, 'company', co.id))?.deals?.[0]).toMatchObject({ labels: [reseller, payer] });
+    // Cambiar solo `label` (la API de antes) deja una sola etiqueta.
+    await associate(ws, { fromType: 'deal', fromId: d.id, toType: 'company', toId: co.id, label: payer });
+    expect((await listAssociations(ws, 'deal', d.id))?.companies?.[0]).toMatchObject({ labels: [payer] });
+    // Una etiqueta inválida en la lista rechaza todo y no cambia nada.
+    expect(
+      await rejection(associate(ws, { fromType: 'deal', fromId: d.id, toType: 'company', toId: co.id, labels: [reseller, 'custom:nope'] })),
+    ).toMatchObject({ code: 'invalid_label' });
+    const tooMany = Array.from({ length: MAX_LABELS_PER_ASSOC + 1 }, (_, i) => `custom:x${i}`);
+    expect(
+      await rejection(associate(ws, { fromType: 'deal', fromId: d.id, toType: 'company', toId: co.id, labels: tooMany })),
+    ).toMatchObject({ code: 'too_many_labels' });
+    await associate(ws, { fromType: 'deal', fromId: d.id, toType: 'company', toId: co.id, labels: [reseller, payer] });
+    expect(await deleteAssociationLabel(ws, payerId)).toBe(true);
+    expect((await listAssociations(ws, 'deal', d.id))?.companies?.[0]).toMatchObject({ label: reseller, labels: [reseller] });
+    await associate(ws, { fromType: 'deal', fromId: d.id, toType: 'company', toId: co.id, labels: [] });
+    expect(await labelRow(d.id, co.id)).toEqual({ label: '' });
+  });
+
+  it('assocLabelsOf lee las dos columnas y tolera filas de antes', () => {
+    expect(assocLabelsOf('', '')).toEqual([]);
+    expect(assocLabelsOf('billing', '')).toEqual(['billing']);
+    expect(assocLabelsOf('billing', JSON.stringify(['billing', 'custom:a']))).toEqual(['billing', 'custom:a']);
+    // Si `label` cambió sin la lista, manda `label`.
+    expect(assocLabelsOf('custom:b', JSON.stringify(['billing', 'custom:a']))).toEqual(['custom:b']);
+    expect(assocLabelsOf('billing', '{roto')).toEqual(['billing']);
+    expect(encodeAssocLabels(['a', 'b'])).toEqual({ label: 'a', labels: '["a","b"]' });
+    expect(encodeAssocLabels([])).toEqual({ label: '', labels: '' });
+  });
+
   it('crear el label es de owner y admin; el par nuevo se acepta en la ruta', async () => {
     const w = await workspaceWithMember('dcl-route');
     session.user = asMember(w.owner, w.member);
@@ -140,10 +188,10 @@ describe('labels deal ↔ empresa', () => {
     await associate(w.owner.id, { fromType: 'deal', fromId: myDeal.id, toType: 'company', toId: theirs.id });
 
     session.user = asMember(w.owner, w.member);
-    expect(await rejection(actions.setDealCompanyLabel(hiddenDeal.id, mine.id, value))).toBeInstanceOf(Error);
-    expect(await rejection(actions.setCompanyDealLabel(theirs.id, myDeal.id, value))).toBeInstanceOf(Error);
+    expect(await rejection(actions.setDealCompanyLabel(hiddenDeal.id, mine.id, [value]))).toBeInstanceOf(Error);
+    expect(await rejection(actions.setCompanyDealLabel(theirs.id, myDeal.id, [value]))).toBeInstanceOf(Error);
     const other = await createCompany(w.owner.id, { name: 'Otra mía', ownerId: w.member.id });
-    expect(await rejection(actions.setDealCompanyLabel(myDeal.id, other.id, value))).toBeInstanceOf(Error);
+    expect(await rejection(actions.setDealCompanyLabel(myDeal.id, other.id, [value]))).toBeInstanceOf(Error);
     expect(await labelRow(myDeal.id, other.id)).toBeUndefined();
     const viaRoute = await assocRoute.POST(
       json('http://x/api/crm/associations', 'POST', { fromType: 'deal', fromId: hiddenDeal.id, toType: 'company', toId: mine.id, label: value }),
@@ -156,7 +204,7 @@ describe('labels deal ↔ empresa', () => {
     expect(viaV1.status).toBe(404);
     expect((await labelRow(hiddenDeal.id, mine.id))?.label).toBe('');
 
-    await actions.setCompanyDealLabel(mine.id, myDeal.id, value);
+    await actions.setCompanyDealLabel(mine.id, myDeal.id, [value]);
     expect((await labelRow(myDeal.id, mine.id))?.label).toBe(value);
     const ok = await v1Assoc.POST(
       json('http://x/api/v1/crm/associations', 'POST', { fromType: 'deal', fromId: myDeal.id, toType: 'company', toId: mine.id, label: '' }, key),

@@ -1,5 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { findDeletedIssue } from '@/lib/track-trash-lookup';
+import DeletedIssueNotice from './DeletedIssueNotice';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import {
   getAccessibleIssue,
@@ -20,6 +22,7 @@ import { getIssueReminder } from '@/lib/track-notify';
 import { listIssueReactions } from '@/lib/track-ux';
 import { canUseCrew } from '@/lib/crew-track';
 import IssueDetailClient from './IssueDetailClient';
+import RecentIssueMark from './RecentIssueMark';
 import { buildTrackUiLabels } from './ui-labels';
 
 /**
@@ -33,7 +36,12 @@ export default async function IssueDetailView({ locale, idParam, panel = false }
   // cualquiera con el UUID vería el issue, sus adjuntos y los miembros.
   // Acepta el UUID o el identificador (WEB-12, también el ID viejo de un issue movido).
   const found = await getAccessibleIssue(decodeURIComponent(idParam), user.team?.id ?? null, user.id);
-  if (!found) notFound();
+  if (!found) {
+    // Borrado hace menos de 30 días: en lugar de un 404, el aviso con el camino para restaurarlo.
+    const gone = await findDeletedIssue(decodeURIComponent(idParam), user.team?.id ?? null, user.id);
+    if (gone) return <DeletedIssueNotice locale={locale} issue={gone} />;
+    notFound();
+  }
   const { issue, project } = found;
   const id = issue.id;
 
@@ -58,6 +66,8 @@ export default async function IssueDetailView({ locale, idParam, panel = false }
   const t = await getTranslations({ locale, namespace: 'track' });
 
   return (
+    <>
+    <RecentIssueMark userId={realUserId(user)} issueId={id} />
     <IssueDetailClient
       locale={locale}
       userId={realUserId(user)}
@@ -200,5 +210,6 @@ export default async function IssueDetailView({ locale, idParam, panel = false }
         },
       }}
     />
+    </>
   );
 }

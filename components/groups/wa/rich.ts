@@ -2,9 +2,9 @@
  * Formato de WhatsApp (*negrita*, _cursiva_, ~tachado~, ```mono``` y `código`)
  * a nodos puros (para RichText y los tests). Nunca HTML.
  *
- * Reglas como en WhatsApp: el marcador abre al principio o después de un
- * espacio o signo, y cierra antes de un espacio, signo o el final; el texto de
- * adentro no puede empezar ni terminar con espacio.
+ * Reglas como en WhatsApp: el marcador abre al principio o después de algo que
+ * no es letra ni número (espacio, signo, emoji), y cierra antes de algo así o
+ * del final; el texto de adentro no puede empezar ni terminar con espacio.
  */
 export type Kind = 'b' | 'i' | 's' | 'code';
 const MARKS: Array<{ ch: string; kind: Kind }> = [
@@ -20,6 +20,19 @@ function escapeRe(s: string): string {
 
 /** Partes del texto (puro, para tests): texto suelto o un tramo con formato. */
 export type WaNode = string | { kind: Kind | 'pre'; children: WaNode[] };
+
+/**
+ * Dónde hay links en el texto ([inicio, fin)), sin el marcador o el signo pegado al final: adentro de un link no hay
+ * formato. Los ids de archivos y videos llevan "-" y "_" ("1Qx-_ab3_-Zt9"), y eso parecía cursiva y partía el link.
+ */
+function urlSpans(text: string): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (const m of text.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"']+/gi)) {
+    const url = m[0].replace(/[*_~`.,;:!?)\]]+$/, '');
+    out.push([m.index, m.index + url.length]);
+  }
+  return out;
+}
 
 export function parseWa(text: string, depth = 0): WaNode[] {
   if (!text) return [];
@@ -38,13 +51,22 @@ export function parseWa(text: string, depth = 0): WaNode[] {
   }
   if (depth > 4) return [text];
   let best: { start: number; end: number; inner: string; kind: Kind } | null = null;
+  const urls = urlSpans(text);
+  const inUrl = (i: number) => urls.some(([s, e]) => i > s && i < e);
   for (const { ch, kind } of MARKS) {
     const c = escapeRe(ch);
-    const re = new RegExp(`(^|[\\s([{"'¿¡.,;:!?\\-])${c}([^\\s${c}](?:[^${c}\\n]*?[^\\s${c}])?)${c}(?=$|[\\s)\\]}"'.,;:!?\\-])`, 'g');
-    const m = re.exec(text);
-    if (m) {
+    // Pegado a algo que no es letra ni número: un espacio, un signo, un emoji o lo que pone el teléfono solo (“ ” … —).
+    const re = new RegExp(`(^|[^\\p{L}\\p{N}${c}])${c}([^\\s${c}](?:[^${c}\\n]*?[^\\s${c}])?)${c}(?=$|[^\\p{L}\\p{N}${c}])`, 'gu');
+    for (let m = re.exec(text); m; m = re.exec(text)) {
       const start = m.index + m[1].length;
-      if (!best || start < best.start) best = { start, end: start + m[2].length + 2, inner: m[2], kind };
+      const close = start + m[2].length + 1;
+      // Un marcador adentro de un link no cuenta: se sigue buscando desde el carácter siguiente.
+      if (inUrl(start) || inUrl(close)) {
+        re.lastIndex = m.index + 1;
+        continue;
+      }
+      if (!best || start < best.start) best = { start, end: close + 1, inner: m[2], kind };
+      break;
     }
   }
   if (!best) return [text];
@@ -61,3 +83,13 @@ export function plainWa(text: string): string {
   return walk(parseWa(text));
 }
 
+/**
+ * Un fragmento de la búsqueda (lo encontrado entre \u0002 y \u0003) partido en tramos, sin los marcadores de formato:
+ * "*Factura* de marzo" se veía con los asteriscos en los resultados, y la fila de la lista ya los saca.
+ */
+export function snippetParts(snippet: string): Array<{ text: string; hit: boolean }> {
+  return plainWa(snippet)
+    .split(/(\u0002[^\u0003]*\u0003)/)
+    .filter(Boolean)
+    .map((p) => (p.startsWith('\u0002') ? { text: p.slice(1, -1), hit: true } : { text: p, hit: false }));
+}

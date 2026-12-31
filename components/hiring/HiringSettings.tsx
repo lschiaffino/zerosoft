@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { embedSnippet } from '@/lib/hiring/embed-snippet';
 import { useTranslations } from 'next-intl';
 import PageHeader from '@/components/ui/PageHeader';
 import type { SettingsDto } from '@/lib/hiring/core';
@@ -166,6 +167,40 @@ function ApproverChain({ label, people, value, onChange, addLabel, removeLabel }
   );
 }
 
+/** El snippet de la lista de puestos para el sitio de la empresa, con Copiar. Solo con la página publicada y guardada. */
+function EmbedCode({ careersUrl }: { careersUrl: string }) {
+  const t = useTranslations('hiring');
+  const [state, setState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const snippet = embedSnippet(careersUrl);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(snippet);
+      setState('copied');
+    } catch {
+      setState('error');
+    }
+    setTimeout(() => setState('idle'), 2000);
+  };
+  return (
+    <div className="ui-field hr-embed" data-testid="hiring-embed">
+      <span className="label" id="hiring-embed-label">
+        {t('settings.embedTitle')}
+      </span>
+      <p className="ui-help">{t('settings.embedHelp')}</p>
+      <div className="hr-embed-row">
+        <textarea className="textarea hr-embed-code" data-testid="hiring-embed-code" aria-labelledby="hiring-embed-label" readOnly rows={3} value={snippet} onFocus={(e) => e.currentTarget.select()} />
+        <button type="button" className="btn btn-secondary" data-testid="hiring-embed-copy" onClick={copy}>
+          {state === 'copied' ? t('settings.embedCopied') : t('settings.embedCopy')}
+        </button>
+      </div>
+      <p className="ui-help">{t('settings.embedOptions')}</p>
+      <p className={state === 'error' ? 'ui-help hr-error' : 'sr-only'} role="status">
+        {state === 'copied' ? t('settings.embedCopied') : state === 'error' ? t('settings.embedCopyError') : null}
+      </p>
+    </div>
+  );
+}
+
 export default function HiringSettings({ initial, defaultRejectReasons, canAdmin, careersUrl, repliesEnabled, people = [] }: { initial: SettingsDto; defaultRejectReasons: string[]; canAdmin: boolean; careersUrl: string; repliesEnabled: boolean; people?: Array<{ id: string; name: string }> }) {
   const t = useTranslations('hiring');
   const errText = useErrorText();
@@ -173,6 +208,8 @@ export default function HiringSettings({ initial, defaultRejectReasons, canAdmin
   const [s, setS] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState(careersUrl);
+  // Lo guardado (no lo que se está editando): el snippet solo sirve con la página publicada.
+  const [savedPublished, setSavedPublished] = useState(initial.published);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -181,6 +218,7 @@ export default function HiringSettings({ initial, defaultRejectReasons, canAdmin
     setBusy(false);
     if (!res.ok) return push(errText(res.data.error), 'bad');
     setS(res.data.settings);
+    setSavedPublished(res.data.settings.published);
     setUrl(careersUrl.replace(/\/careers\/[^/]+$/, `/careers/${res.data.settings.handle}`));
     push(t('common.saved'));
   };
@@ -207,10 +245,11 @@ export default function HiringSettings({ initial, defaultRejectReasons, canAdmin
                 {url}
               </a>
             </p>
+            {savedPublished && <EmbedCode careersUrl={url} />}
             <div className="ui-fields-2">
               <label className="ui-field">
                 <span className="label">{t('settings.handle')}</span>
-                <input className="input" required pattern="[a-z0-9][a-z0-9-]{1,39}" maxLength={40} value={s.handle} onChange={(e) => setS({ ...s, handle: e.target.value.toLowerCase() })} />
+                <input className="input" data-testid="hiring-handle" required pattern="[a-z0-9][a-z0-9\-]{1,39}" maxLength={40} value={s.handle} onChange={(e) => setS({ ...s, handle: e.target.value.toLowerCase() })} />
               </label>
               <label className="ui-field">
                 <span className="label">{t('settings.company')}</span>

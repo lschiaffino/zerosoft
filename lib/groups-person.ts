@@ -7,9 +7,11 @@
  * el número. Server-only.
  */
 import { getDb } from './db';
+import { urlsIn } from './wa-url-end';
 import { phoneDigits } from './groups-provider';
 import { GroupsError, getMessageRow, type ChatRow, type NumberRow, type Reaction } from './groups';
 import { canSeeChat, maskPhone, maskPhoneText, type GroupsViewer } from './groups-access';
+import { lineLabel, lineLabelText } from './line-label';
 import { blockProvider } from './groups-block';
 import { displayName, lookupContacts, type ContactRow } from './wa-contacts';
 import type { PersonRole, WaPersonCard } from './wa-person';
@@ -97,7 +99,7 @@ export async function personCard(viewer: GroupsViewer, groupId: string, phone: s
   const visible = [];
   for (const g of common) if (await canSeeChat(viewer, g.id)) visible.push({ id: g.id, name: g.name, picture: g.picture_url ?? '' });
   const me = !!number.phone && number.phone === phone;
-  const name = me ? number.name : member?.name || (dm?.name && dm.name !== phone ? dm.name : '') || displayName(contact) || sent?.sender_name || '';
+  const name = me ? lineLabel(number, { mask: viewer.mask }).name || number.name : member?.name || (dm?.name && dm.name !== phone ? dm.name : '') || displayName(contact) || sent?.sender_name || '';
   return {
     phone: viewer.mask ? maskPhone(phone) : phone,
     ...(viewer.mask ? { masked: true } : {}),
@@ -132,8 +134,6 @@ export interface SharedItem {
   /** Notas internas de un chat que está en varias líneas: el nombre de la línea donde se escribió. */
   line?: string;
 }
-
-const URL_RE = /\bhttps?:\/\/[^\s<>"']+/gi;
 
 /** Lo compartido en un chat (fotos y videos, documentos, links o destacados), lo más nuevo primero. */
 export async function sharedContent(viewer: GroupsViewer, chatId: string, kind: SharedKind): Promise<SharedItem[]> {
@@ -171,7 +171,7 @@ export async function sharedContent(viewer: GroupsViewer, chatId: string, kind: 
       senderName: '',
       authorId: r.author_id,
       // El número de la línea se muestra como en el selector "Responder desde" (oculto para quien no ve teléfonos).
-      ...(many ? { line: r.line_name || (r.line_phone ? (viewer.mask ? maskPhone(r.line_phone) : `+${r.line_phone}`) : '') } : {}),
+      ...(many ? { line: lineLabelText({ name: r.line_name, phone: r.line_phone, status: 'connected' }, undefined, { mask: viewer.mask }) } : {}),
     }));
   }
   const where =
@@ -198,7 +198,7 @@ export async function sharedContent(viewer: GroupsViewer, chatId: string, kind: 
     sentAt: r.created_at,
     fromMe: r.direction === 'out',
     senderName: r.sender_name,
-    ...(kind === 'links' ? { urls: [...new Set(r.body.match(URL_RE) ?? [])].map((u) => u.replace(/[).,;:!?]+$/, '')).slice(0, 5) } : {}),
+    ...(kind === 'links' ? { urls: urlsIn(r.body).slice(0, 5) } : {}),
   }));
 }
 

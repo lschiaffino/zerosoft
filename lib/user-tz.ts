@@ -3,7 +3,16 @@
  * (components/app/TimezoneCookie.tsx); fuera de una request (cron, tests) o sin
  * cookie se usa UTC. Server-only.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 export const TZ_COOKIE = 'tz';
+
+/** Zona fijada para un trabajo fuera de la request (el export por mail usa la de quien lo pidió). */
+const tzOverride = new AsyncLocalStorage<string>();
+
+export function runWithTimeZone<T>(tz: string, fn: () => Promise<T>): Promise<T> {
+  return tzOverride.run(isValidTimeZone(tz) ? tz : 'UTC', fn);
+}
 
 export function isValidTimeZone(tz: string): boolean {
   try {
@@ -15,6 +24,8 @@ export function isValidTimeZone(tz: string): boolean {
 }
 
 export async function getUserTimeZone(): Promise<string> {
+  const fixed = tzOverride.getStore();
+  if (fixed) return fixed;
   try {
     const { cookies } = await import('next/headers');
     const value = (await cookies()).get(TZ_COOKIE)?.value;

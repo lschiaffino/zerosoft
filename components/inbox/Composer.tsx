@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { initialDraft, useDraftAutosave } from '@/components/ui/useDraft';
 import { fillSnippet, type MessageDto, type SnippetDto, type ThreadDto } from '@/lib/inbox/types';
 import { api } from './api';
+import { useDismiss } from '@/components/groups/wa/useDismiss';
 import AiComposeBar, { AiComposeButton } from '@/components/ai/AiComposeBar';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
 import { INBOX_TRANSLATE_LANGS, inboxCompose } from './ai-compose';
@@ -19,24 +20,29 @@ import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
 import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
 import { InlineImageStrip, useInlineImages } from './InlineImages';
-import AvailabilityDialog from '@/components/groups/wa/AvailabilityDialog';
+import { AvailabilityDialog } from '@/components/groups/wa/lazy-dialogs';
 import { CalendarCheck } from '@/components/groups/wa/icons';
 import { insertBlock } from '@/lib/availability';
 import ReceiptToggle from './ReceiptToggle';
 import { moveToBcc, replyAllAddsPeople, replyRecipients, swapIntroLine, type ReplySource } from '@/lib/inbox/reply-recipients';
 import MenuSelect from '@/components/ui/MenuSelect';
+import { replyFromDefault, type SendAsAddress } from '@/lib/inbox/send-as';
 import InstantReplies from './InstantReplies';
+import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
+import { SavedMediaTag } from '@/components/ui/SavedMediaField';
 
 /** Correo: lo que hace falta para mostrar a quién va la respuesta (lo arma la conversación). */
 export interface ReplyContext {
-  /** El último correo del hilo. */
-  last: ReplySource | null;
+  /** El último correo del hilo (`from`: si es mío y salió desde un alias, cuál). */
+  last: (ReplySource & { from?: string }) | null;
   /** El id del último correo: las respuestas rápidas se piden una vez por correo. */
   lastId?: string;
   /** La dirección de la cuenta (no se responde a una misma). */
   own: string;
   /** Nombres conocidos por dirección (en minúsculas), para mostrar "Ana" en vez de la dirección. */
   names: Record<string, string>;
+  /** Gmail con alias "Enviar como" (dos o más direcciones, la de la cuenta primero): se elige desde cuál sale la respuesta. */
+  sendAs?: SendAsAddress[];
 }
 
 export interface ComposerHandle {
@@ -63,9 +69,9 @@ const Composer = forwardRef<
     /** Se está abriendo otro chat: lo que se escriba ahora no va a este (el campo queda quieto hasta que abre). */
     paused?: boolean;
     /** `info.autoReminder`: el correo pedía respuesta y dejó un recordatorio a esa hora (lib/inbox/auto-remind.ts). */
-    onSent: (messages: MessageDto[], info?: { autoReminder?: string }) => void;
+    onSent: (messages: MessageDto[], info?: { autoReminder?: string; done?: boolean }) => void;
     /** `opts.replyAll: false`: la respuesta programada sale solo a quien escribió; `opts.bcc`: quienes van en Cco (lo elegido en el campo). */
-    onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[] }) => void;
+    onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[]; from?: string }) => void;
     onError: (code: string) => void;
     /** Comandos "/" del chat (los arma la conversación con las acciones de su cabecera). */
     commands?: SlashCommand[];
@@ -122,9 +128,19 @@ const Composer = forwardRef<
   }, [bccKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const bccAddr = bccCandidates.length > 1 && bccCandidates.includes(bccPick) ? bccPick : '';
   const rcpt = allRcpt ? (moveToBcc(allRcpt, bccAddr ? [bccAddr] : []) ?? { ...allRcpt, bcc: [] }) : null;
+  // Correo con alias "Enviar como": desde qué dirección sale. Por defecto, la mía a la que llegó el último correo
+  // (lib/inbox/send-as.ts); lo elegido vale para este hilo mientras esté abierto. La de la cuenta no se manda (sale así).
+  const sendAs = email && reply?.sendAs && reply.sendAs.length > 1 ? reply.sendAs : null;
+  const fromDefault = sendAs ? replyFromDefault(reply?.last, sendAs) : '';
+  const [fromPick, setFromPick] = useState('');
+  const fromAddr = sendAs ? (sendAs.some((a) => a.email === fromPick) ? fromPick : fromDefault) : '';
+  const fromSend = sendAs && fromAddr && fromAddr !== sendAs[0].email ? fromAddr : '';
   // Programar la respuesta recuerda la elección: solo a quien escribió sale así a la hora elegida.
-  // Programar la respuesta también recuerda a quién se pasó a Cco.
-  const laterOpts = email && ((canChooseAll && !replyAll) || bccAddr) ? { ...(canChooseAll && !replyAll ? { replyAll: false } : {}), ...(bccAddr ? { bcc: [bccAddr] } : {}) } : undefined;
+  // Programar la respuesta también recuerda a quién se pasó a Cco y desde qué dirección sale.
+  const laterOpts =
+    email && ((canChooseAll && !replyAll) || bccAddr || fromSend)
+      ? { ...(canChooseAll && !replyAll ? { replyAll: false } : {}), ...(bccAddr ? { bcc: [bccAddr] } : {}), ...(fromSend ? { from: fromSend } : {}) }
+      : undefined;
   const pickBcc = (a: string) => {
     setText((v) => swapIntroLine(v, introLine(bccAddr), introLine(a)));
     setBccPick(a);
@@ -168,8 +184,11 @@ const Composer = forwardRef<
     const q = snipQ.toLowerCase();
     return snippets.filter((s) => !q || s.shortcut.startsWith(q) || s.title.toLowerCase().includes(q)).slice(0, 8);
   }, [snipQ, snippets]);
+  // La lista de snippets (";") cierra como los otros menús: un clic o toque afuera, o Esc.
+  const snipList = useRef<HTMLUListElement>(null);
+  useDismiss(matches.length > 0, () => setSnipQ(null), [snipList, area]);
 
-  const send = useCallback(async () => {
+  const send = useCallback(async (markDone = false) => {
     const body = text.trim();
     const attachments = email ? att.payload : [];
     if ((!body && !attachments.length) || att.uploading || att.failed || pics.uploading || busy || disabled || paused) return;
@@ -187,7 +206,7 @@ const Composer = forwardRef<
       area.current?.focus();
       return;
     }
-    const r = await api<{ messages: MessageDto[]; autoReminder?: string }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}), ...(email && receipts !== null ? { receipts } : {}), ...(email && canChooseAll && !replyAll ? { replyAll: false } : {}), ...(email && bccAddr ? { bcc: [bccAddr] } : {}) } });
+    const r = await api<{ messages: MessageDto[]; autoReminder?: string }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}), ...(email && receipts !== null ? { receipts } : {}), ...(email && canChooseAll && !replyAll ? { replyAll: false } : {}), ...(email && bccAddr ? { bcc: [bccAddr] } : {}), ...(fromSend ? { from: fromSend } : {}) } });
     setBusy('');
     att.sendingEnd();
     if (!r.ok) {
@@ -202,8 +221,8 @@ const Composer = forwardRef<
     setBccPick('');
     saved.current = '';
     ai.clearUndo();
-    onSent(r.data.messages, r.data.autoReminder ? { autoReminder: r.data.autoReminder } : undefined);
-  }, [text, att.payload, att.uploading, att.failed, pics.uploading, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll, bccAddr]); // eslint-disable-line react-hooks/exhaustive-deps
+    onSent(r.data.messages, r.data.autoReminder || (markDone && email) ? { ...(r.data.autoReminder ? { autoReminder: r.data.autoReminder } : {}), ...(markDone && email ? { done: true } : {}) } : undefined);
+  }, [text, att.payload, att.uploading, att.failed, pics.uploading, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll, bccAddr, fromSend]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
     ref,
@@ -224,12 +243,15 @@ const Composer = forwardRef<
     const before = text.slice(0, caret).replace(/;[\w-]*$/, '');
     const filled = fillSnippet(s.body, thread.title);
     const next = before + filled + text.slice(caret);
+    // Un campo para completar ("{fecha}") queda marcado para escribir encima; Tab pasa al siguiente.
+    const field = slash.fieldsAfterInsert(next, before.length, before.length + filled.length);
     setText(next);
     setSnipQ(null);
+    attachSnippetMedia(s.id);
     requestAnimationFrame(() => {
       el?.focus();
       const pos = before.length + filled.length;
-      el?.setSelectionRange(pos, pos);
+      el?.setSelectionRange(field?.start ?? pos, field?.end ?? pos);
     });
   };
 
@@ -253,9 +275,20 @@ const Composer = forwardRef<
       setCaret(at);
     },
     commands: [...(commands ?? []), ...fieldCommands, ...aiCommands],
-    inserts: snippets.map((sn) => ({ id: sn.id, shortcut: sn.shortcut, title: sn.title, body: fillSnippet(sn.body, thread.title) })),
+    inserts: snippets.map((sn) => ({ id: sn.id, shortcut: sn.shortcut, title: sn.title, body: fillSnippet(sn.body, thread.title), ...(email && sn.media ? { media: sn.media } : {}) })),
     insertsLabel: t('snippets'),
+    onInsert: (ins) => attachSnippetMedia(ins.id),
   });
+
+  /** Un snippet con un archivo: en un correo, el archivo se suma a los adjuntos (como en Superhuman). */
+  function attachSnippetMedia(id: string) {
+    const sn = snippets.find((x) => x.id === id);
+    if (!email || !sn?.media) return;
+    void fetchSavedMedia(`/api/inbox/snippets/${encodeURIComponent(id)}/media`, sn.media).then(
+      (file) => att.add([file]),
+      () => onError('snippet_media'),
+    );
+  }
 
   const onChange = (v: string, caret: number) => {
     setText(v);
@@ -271,20 +304,21 @@ const Composer = forwardRef<
       <AiComposeBar ai={ai} tone="app" />
       {slash.menu}
       {!slash.open && snipQ !== null && matches.length > 0 && (
-        <ul className="ib-snippets" role="listbox" aria-label={t('snippets')}>
+        <ul ref={snipList} className="ib-snippets" role="listbox" aria-label={t('snippets')} data-testid="snippet-list">
           {matches.map((s, i) => (
-            <li key={s.id} role="option" aria-selected={i === snipIdx}>
+            <li key={s.id} role="option" aria-selected={i === snipIdx} data-testid="snippet-option">
               <button type="button" className={`ib-snippet${i === snipIdx ? ' is-active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => insertSnippet(s)}>
                 <span className="ib-snippet-title">{s.title}</span>
-                {s.shortcut && <span className="ib-snippet-key">;{s.shortcut}</span>}
+                {s.shortcut && <span className="ib-snippet-key" data-testid="snippet-key">;{s.shortcut}</span>}
                 <span className="ib-snippet-body">{s.body}</span>
+                {email && s.media && <SavedMediaTag name={s.media.name} />}
               </button>
             </li>
           ))}
         </ul>
       )}
       {rcpt && rcpt.to.length > 0 && (
-        <div className="ib-reply-to" data-testid="ib-reply-recipients">
+        <div className={`ib-reply-to${sendAs ? ' has-from' : ''}`} data-testid="ib-reply-recipients">
           <p className="ib-reply-to-list ib-dim">
             <span data-testid="ib-reply-to" title={rcpt.to.join(', ')}>
               {tr('to')} {rcpt.to.map((a) => reply?.names[a] || a).join(', ')}
@@ -296,6 +330,20 @@ const Composer = forwardRef<
             )}
           </p>
           <span className="ib-reply-actions">
+            {sendAs && (
+              <MenuSelect
+                value={fromAddr}
+                label={tr('fromMenu')}
+                testId="ib-reply-from"
+                className="ib-reply-from"
+                listClassName="ib-reply-from-list"
+                options={sendAs.map((a) => ({ value: a.email, label: tr('fromAddress', { address: a.email }), ...(a.name ? { hint: a.name } : {}) }))}
+                onChange={(v) => {
+                  setFromPick(v);
+                  requestAnimationFrame(() => area.current?.focus());
+                }}
+              />
+            )}
             {bccCandidates.length > 1 && (
               <MenuSelect
                 value={bccAddr}
@@ -384,7 +432,13 @@ const Composer = forwardRef<
             if (!disabled && busy === '' && text.trim()) onSendLater(text.trim(), laterOpts);
             return;
           }
-          if (e.key === 'Enter' && !e.nativeEvent.isComposing && ((mod && !e.shiftKey) || (!email && !mod && !e.shiftKey && !e.altKey))) {
+          // ⌘⌥Enter (Ctrl+Alt+Enter): enviar y marcar el hilo como hecho (solo correo).
+          if (email && e.key === 'Enter' && mod && e.altKey && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            void send(true);
+            return;
+          }
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing && ((mod && !e.shiftKey && !e.altKey) || (!email && !mod && !e.shiftKey && !e.altKey))) {
             e.preventDefault();
             void send();
             return;

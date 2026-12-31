@@ -5,6 +5,7 @@ import { deleteIssue, getIssue, getProject, updateIssue, canAccessTrackProject }
 import { issueUpdateSchema } from '@/lib/track-schema';
 import { invalidBody, notFound, trackError, unauthorized } from '@/lib/track-http';
 import { CONFLICT_HEADER, editedElsewhere } from '@/lib/offline-idempotency';
+import { startAssigneeFor } from '@/lib/track-user-prefs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,6 +46,10 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const invalid = await validateIssueRefs(project, parsed.data, { ownerId: user.id, issueId: issue.id });
   if (invalid) return trackError(400, invalid);
 
+  // Preferencia de la persona (como Linear): pasar a en curso un issue sin nadie se lo asigna.
+  const me = await startAssigneeFor(issue, parsed.data, realUserId(user), user.id);
+  const payload = me ? { ...parsed.data, assigneeId: me } : parsed.data;
+
   // Asignar o mover un issue en triage lo acepta: si no, quedaría oculto de las
   // listas y de My tasks aunque alguien ya esté trabajando en él.
   if (issue.triage && (parsed.data.statusId !== undefined || parsed.data.assigneeId !== undefined)) {
@@ -55,7 +60,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   // la persona editó (sin conexión), la respuesta lo dice y la página avisa.
   const conflict = editedElsewhere(req, issue.updated_at);
   // updateIssue emite issue.updated / issue.status_changed (after).
-  const updated = await updateIssue(params.id, parsed.data, realUserId(user));
+  const updated = await updateIssue(params.id, payload, realUserId(user));
   return NextResponse.json(updated, conflict ? { headers: { [CONFLICT_HEADER]: '1' } } : undefined);
 }
 

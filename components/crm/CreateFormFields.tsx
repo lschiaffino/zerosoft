@@ -13,6 +13,7 @@ import {
 import { CUSTOM_PREFIX } from './formPayload';
 import { conditionState } from '@/lib/crm-property-conditions-shared';
 import { useCrmOptions } from './CrmViewer';
+import { defaultCloseDate, localToday, type StageKind } from '@/lib/crm-deal-close';
 
 export interface CreateFormOption {
   value: string;
@@ -31,6 +32,11 @@ export interface CreateFormContext {
   fixedCompanyId?: string;
   /** Empresa preseleccionada que se puede cambiar (?companyId=). */
   defaultCompanyId?: string;
+  /**
+   * Deals: tipo de la etapa elegida. Con él, la fecha de cierre arranca con
+   * el último día del mes (abierta) o con hoy (ganada o perdida), como HubSpot.
+   */
+  dealStageKind?: StageKind;
 }
 
 /** Lo que devuelve GET /api/crm/create-form. */
@@ -168,6 +174,12 @@ export default function CreateFormFields({ entity, fields, variant, idPrefix, ct
   const anchor = useRef<HTMLSpanElement>(null);
   const controllerValues = useControllerValues(anchor, controllers);
   const condState = useMemo(() => (conditions.length ? conditionState(conditions, controllerValues) : null), [conditions, controllerValues]);
+  // Fecha de cierre propuesta: se calcula en el navegador (su reloj y su zona), después de montar, así el HTML del servidor no difiere.
+  const stageKind = entity === 'deals' ? ctx.dealStageKind : undefined;
+  const [closeDefault, setCloseDefault] = useState('');
+  useEffect(() => {
+    setCloseDefault(stageKind ? defaultCloseDate(stageKind, localToday()) : '');
+  }, [stageKind]);
 
   const field = (f: ResolvedCreateField) => {
     const id = `${idPrefix}-${f.key.replace(/[^A-Za-z0-9_-]/g, '-')}`;
@@ -328,8 +340,12 @@ export default function CreateFormFields({ entity, fields, variant, idPrefix, ct
         return wrap(<textarea id={id} name={f.key} className={cls('textarea')} rows={3} maxLength={5000} {...reqProps} />);
       default: {
         const type = def.input === 'tel' ? 'tel' : def.input === 'url' ? 'url' : def.input === 'number' ? 'number' : def.input === 'date' ? 'date' : 'text';
+        const isClose = entity === 'deals' && f.key === 'closeDate' && !!closeDefault;
         return wrap(
           <input
+            // La propuesta cambia con el tipo de etapa: el input se vuelve a montar con la nueva.
+            key={isClose ? `close-${closeDefault}` : undefined}
+            defaultValue={isClose ? closeDefault : undefined}
             id={id}
             name={f.key}
             className={cls('input')}

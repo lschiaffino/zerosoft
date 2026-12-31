@@ -120,6 +120,13 @@ test('mandar un contacto desde el menú + y ver "escribiendo…"', async ({ page
   await events(request, n, [{ type: 'presence', chatId, who: '', state: 'composing' }]);
   await expect(page.locator('.wa-head-sub')).toHaveText('typing…', { timeout: 10_000 });
   await expect(page.locator('.gr-row', { hasText: name }).locator('.gr-row-typing')).toHaveText('typing…', { timeout: 10_000 });
+  // Se va de WhatsApp: la cabecera pasa a "últ. vez hoy a las…", como WhatsApp Web, y sobrevive a la recarga.
+  const sub = page.getByTestId('wa-head-sub');
+  await expect(sub).not.toHaveAttribute('data-last-seen', 'true');
+  await events(request, n, [{ type: 'presence', chatId, who: '', state: 'unavailable' }]);
+  await expect(sub).toHaveAttribute('data-last-seen', 'true', { timeout: 25_000 });
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByTestId('wa-head-sub')).toHaveAttribute('data-last-seen', 'true');
   expect(errors).toEqual([]);
 });
 
@@ -131,7 +138,7 @@ test('línea caída: aviso en la bandeja y el QR de nuevo desde Ajustes', async 
   await events(request, n, [{ type: 'session', status: 'qr' }]);
   await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
   const banner = page.locator('.wa-dropped').first();
-  await expect(banner).toContainText('lost its WhatsApp connection');
+  await expect(banner).toContainText('disconnected. Reconnect it to receive messages.');
   await banner.getByRole('link', { name: 'Scan the QR again' }).click();
   await expect(page).toHaveURL(/tab=numbers&reconnect=/);
   await expect(page.getByRole('dialog').first()).toBeVisible();

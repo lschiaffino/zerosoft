@@ -7,19 +7,29 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { canFollowUp, canPushPr, isActive, LIMITS, type TaskDto, type TurnDto } from '@/lib/crew/types';
-import { api, StatusMark, useAgo, useErrorText } from './ui';
+import { canFollowUp, canPushPr, cleanNotes, clip, isActive, LIMITS, titleFromPrompt, type CrewModel, type DiffNote, type PrFeedback as Feedback, type TaskCost, type TaskDto, type TurnDto } from '@/lib/crew/types';
+import { api, StatusMark, useAgo, useErrorText, useUsd } from './ui';
+import { ModelField, useModelName } from './ModelField';
 import DiffView from './DiffView';
+import { viewedKey } from '@/lib/crew/diff-viewed';
+import { followDraftKey, readFollowDraft, writeFollowDraft } from '@/lib/crew/follow-draft';
+import PrFeedback from './PrFeedback';
+import PrDialog, { type PrSubmit } from './PrDialog';
+import TaskGroup from './TaskGroup';
+import { newTaskKey, newTasksAfter, readTaskNav, readTaskNavDone, taskNavKey, taskNeighbors } from '@/lib/crew/task-nav';
+import { markTaskSeen, markTaskUnread, readSeen, unreadKey } from '@/lib/crew/task-seen';
 
 type Tab = 'terminal' | 'changes';
 type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };
-type FullTask = TaskDto & { log: string; turns: TurnDto[] };
+type FullTask = TaskDto & { log: string; turns: TurnDto[]; cost?: TaskCost };
 
 /**
  * Una tarea: la terminal (la salida del agente en vivo mientras corre, la cola guardada cuando terminó), los cambios
  * (diff contra la rama base) y las acciones de quien la creó: abrir el PR, cancelar, compartir, renombrar y borrar.
  * Cuando termina, quien la creó le manda un pedido de seguimiento: retoma en la misma rama con los cambios que ya hizo,
- * y las rondas anteriores quedan arriba, con su pedido y su salida. Quien la ve compartida la lee, nada más.
+ * y las rondas anteriores quedan arriba, con su pedido y su salida. En los cambios deja notas en líneas del diff que
+ * salen con ese seguimiento (mientras tanto son un borrador en este navegador). Con el PR abierto, trae sus checks en rojo
+ * y sus comentarios y elige cuáles salen con el seguimiento. Quien la ve compartida la lee, nada más.
  */
 /** El issue de Track del que salió la tarea, si quien mira lo ve en Track (lo resuelve la página). */
 export interface CrewTrackIssue {
@@ -27,8 +37,9 @@ export interface CrewTrackIssue {
   identifier: string;
 }
 
-export default function CrewTask({ initial, trackIssue = null }: { initial: FullTask; trackIssue?: CrewTrackIssue | null }) {
+export default function CrewTask({ initial, trackIssue = null, prText = false }: { initial: FullTask; trackIssue?: CrewTrackIssue | null; prText?: boolean }) {
   const t = useTranslations('crew');
+  const usd = useUsd();
   const router = useRouter();
   const errorText = useErrorText();
   const ago = useAgo();
@@ -45,6 +56,15 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [turns, setTurns] = useState<TurnDto[]>(initial.turns);
   const [followUp, setFollowUp] = useState('');
+  // El modelo del próximo seguimiento: arranca en el de la ronda actual.
+  const [followModel, setFollowModel] = useState<CrewModel>(initial.model);
+  const modelName = useModelName();
+  const [notes, setNotes] = useState<DiffNote[]>([]);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [prOpen, setPrOpen] = useState(false);
+  const [prError, setPrError] = useState('');
+  const followRef = useRef<HTMLTextAreaElement>(null);
   const termRef = useRef<HTMLPreElement>(null);
   const stick = useRef(true);
 
@@ -83,6 +103,37 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
     es.onerror = () => setLive(false);
     return () => es.close();
   }, [active, initial.id, reload]);
+
+  // Las notas del diff son un borrador de este navegador hasta que salen con un seguimiento (nada en la base).
+  // Van atadas a la ronda: un seguimiento cambia el diff y las notas viejas ya no apuntan a nada.
+  const notesKey = `crew-notes:${initial.id}:${task.round}`;
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(notesKey);
+      setNotes(raw ? cleanNotes(JSON.parse(raw) as DiffNote[]) : []);
+    } catch {
+      setNotes([]);
+    }
+  }, [notesKey]);
+  // Lo escrito en el seguimiento también queda acá hasta que sale (lib/crew/follow-draft), con la misma ronda.
+  const followKey = followDraftKey(initial.id, task.round);
+  useEffect(() => {
+    setFollowUp(readFollowDraft(followKey));
+  }, [followKey]);
+  const changeFollowUp = (text: string) => {
+    setFollowUp(text);
+    writeFollowDraft(followKey, text);
+  };
+  const changeNotes = (next: DiffNote[]) => {
+    const clean = cleanNotes(next);
+    setNotes(clean);
+    try {
+      if (clean.length) window.localStorage.setItem(notesKey, JSON.stringify(clean));
+      else window.localStorage.removeItem(notesKey);
+    } catch {
+      // Sin almacenamiento (ventana privada): las notas viven mientras la página está abierta.
+    }
+  };
 
   // La terminal sigue el final mientras quien mira no subió.
   useEffect(() => {
@@ -126,35 +177,187 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
   const rerun = async () => {
     const r = await act('rerun', '/api/crew/tasks', {
       method: 'POST',
-      json: { repo: task.repo, baseBranch: task.baseBranch, agent: task.agent, title: task.title, prompt: task.prompt, trackIssueId: trackIssue?.id },
+      json: { repo: task.repo, baseBranch: task.baseBranch, agent: task.agent, model: task.model || undefined, title: task.title, prompt: task.prompt, trackIssueId: trackIssue?.id, githubIssue: task.ghIssue ?? undefined },
     });
     const next = (r?.data as { task?: TaskDto } | undefined)?.task;
     if (next) router.push(`/app/crew/t/${next.id}`);
   };
 
+  // Lo que dice el PR: se lee de GitHub solo cuando se pide. Arranca con todo elegido (para eso se trajo).
+  const loadFeedback = async () => {
+    const r = await act('feedback', `/api/crew/tasks/${task.id}/pr-feedback`, { method: 'GET' });
+    const fb = (r?.data as { feedback?: Feedback } | undefined)?.feedback;
+    if (!fb) return;
+    setFeedback(fb);
+    setPicked(new Set([...fb.checks.map((c) => c.id), ...fb.comments.map((c) => c.id)]));
+  };
+  const pick = (id: string, on: boolean) =>
+    setPicked((cur) => {
+      const next = new Set(cur);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
   // Seguimiento: la tarea vuelve a la cola en la misma rama; la terminal arranca de cero y el diff se vuelve a pedir.
   const sendFollowUp = async () => {
     const prompt = followUp.trim();
-    if (!prompt || busy !== null) return;
-    const r = await act('followUp', `/api/crew/tasks/${task.id}/follow-up`, { method: 'POST', json: { prompt } });
+    const fromPr = [...picked];
+    if ((!prompt && !notes.length && !fromPr.length) || busy !== null) return;
+    const sentKey = followKey;
+    const r = await act('followUp', `/api/crew/tasks/${task.id}/follow-up`, { method: 'POST', json: { prompt, notes, feedback: fromPr, model: followModel } });
     const next = (r?.data as { task?: FullTask } | undefined)?.task;
     if (!next) return;
+    writeFollowDraft(sentKey, '');
+    changeNotes([]);
+    setFeedback(null);
+    setPicked(new Set());
     setTurns(next.turns);
     setLog('');
     setDiff(null);
     setDiffError('');
     setTab('terminal');
     setFollowUp('');
+    setFollowModel(next.model);
     stick.current = true;
   };
 
+  // Abrir el PR o subirle los cambios: primero el diálogo con el título y la descripción (o el mensaje del commit).
+  const openPrDialog = () => {
+    setPrError('');
+    setError('');
+    setPrOpen(true);
+  };
+  const submitPr = async (input: PrSubmit) => {
+    setBusy('pr');
+    setPrError('');
+    const r = await api<{ task?: TaskDto }>(`/api/crew/tasks/${task.id}/pr`, { method: 'POST', json: input });
+    setBusy(null);
+    if (!r.ok) {
+      setPrError(errorText(r.data.error));
+      return;
+    }
+    if (r.data.task) setTask((cur) => ({ ...cur, ...r.data.task }));
+    setPrOpen(false);
+  };
+
+  // Abrirla (o verla terminar acá) la deja vista: en la lista ya no sale como nueva (lib/crew/task-seen).
+  // "Marcar como no leída" (botón o Shift+U, como Gmail): vuelve a la lista con la marca puesta. `leaving` evita que un
+  // refresco de la tarea mientras se va la vuelva a dar por vista.
+  const leaving = useRef(false);
+  useEffect(() => {
+    if (!leaving.current && task.mine && task.finishedAt && !isActive(task.status)) markTaskSeen(task);
+  }, [task]);
+  const canMarkUnread = task.mine && Boolean(task.finishedAt) && !isActive(task.status);
+  const markUnread = useCallback(() => {
+    leaving.current = true;
+    markTaskUnread(task);
+    router.push('/app/crew/tasks');
+  }, [task, router]);
+  useEffect(() => {
+    if (!canMarkUnread) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open], .modal-overlay') || !unreadKey(e)) return;
+      e.preventDefault();
+      markUnread();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canMarkUnread, markUnread]);
+
+  // Anterior / siguiente: la lista de tareas guarda lo que mostraba (lib/crew/task-nav). Sin lista (link directo, ⌘K a
+  // una tarea que no estaba en ella) no aparece nada. La página va con key={task.id}: al pasar de tarea arranca de cero.
+  const [navIds, setNavIds] = useState<string[]>([]);
+  useEffect(() => setNavIds(readTaskNav()), []);
+  const nav = taskNeighbors(navIds, initial.id);
+  const taskHref = (id: string | null) => (id ? `/app/crew/t/${id}` : null);
+  const prevHref = taskHref(nav.prev);
+  const nextHref = taskHref(nav.next);
+  useEffect(() => {
+    if (!prevHref && !nextHref) return;
+    const onKey = (e: KeyboardEvent) => {
+      // Con un diálogo abierto (PR, borrar), las teclas son de él.
+      if (document.querySelector('dialog[open], .modal-overlay')) return;
+      const dir = taskNavKey(e);
+      const href = dir === 'prev' ? prevHref : dir === 'next' ? nextHref : null;
+      if (!href) return;
+      e.preventDefault();
+      router.push(href);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [prevHref, nextHref, router]);
+  const navButton = (dir: 'prev' | 'next', href: string | null) => {
+    const label = dir === 'prev' ? t('task.nav.prev') : t('task.nav.next');
+    const props = {
+      className: 'btn btn-ghost btn-icon',
+      'aria-label': label,
+      title: `${label} (${dir === 'prev' ? 'K' : 'J'})`,
+      'aria-keyshortcuts': dir === 'prev' ? 'K' : 'J',
+      'data-testid': `crew-task-nav-${dir}`,
+    };
+    const icon = (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d={dir === 'prev' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
+      </svg>
+    );
+    return href ? (
+      <Link href={href} {...props}>
+        {icon}
+      </Link>
+    ) : (
+      <button type="button" {...props} disabled>
+        {icon}
+      </button>
+    );
+  };
+  // Siguiente nueva (N): de lo que la lista guardó, las tuyas terminadas que siguen sin abrir, después de esta. Se lee
+  // después de marcar esta como vista (el efecto de arriba corre antes) y otra vez cuando la tarea cambia.
+  const [newIds, setNewIds] = useState<string[]>([]);
+  useEffect(() => {
+    setNewIds(newTasksAfter(readTaskNav(), readTaskNavDone(), initial.id, readSeen()));
+  }, [task, initial.id]);
+  const nextNewHref = taskHref(newIds[0] ?? null);
+  useEffect(() => {
+    if (!nextNewHref) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open], .modal-overlay') || !newTaskKey(e)) return;
+      e.preventDefault();
+      router.push(nextNewHref);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [nextNewHref, router]);
+  const nextNew = nextNewHref ? (
+    <Link href={nextNewHref} className="btn btn-ghost cw-next-new" title={`${t('task.nav.nextNew', { n: newIds.length })} (N)`} aria-keyshortcuts="N" data-testid="crew-next-new">
+      <span className="cw-new-dot" aria-hidden="true" />
+      {t('task.nav.nextNew', { n: newIds.length })}
+    </Link>
+  ) : null;
+  const navGroup =
+    (nav.index >= 0 && nav.total > 1) || nextNew ? (
+      <div className="cw-task-nav" role="group" aria-label={t('task.nav.label')} data-testid="crew-task-nav">
+        {nav.index >= 0 && nav.total > 1 && (
+          <>
+            {navButton('prev', prevHref)}
+            <span className="cw-task-nav-pos" data-testid="crew-task-nav-pos">
+              {t('task.nav.position', { n: nav.index + 1, total: nav.total })}
+            </span>
+            {navButton('next', nextHref)}
+          </>
+        )}
+        {nextNew}
+      </div>
+    ) : null;
+
+  const notesOn = canFollowUp(task);
   const canPr = task.mine && task.status === 'done' && task.filesChanged > 0 && !task.prUrl;
   const canPush = canPushPr(task);
   const actions = task.mine ? (
     <div className="cw-actions">
       {canPush && (
-        <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => void act('pr', `/api/crew/tasks/${task.id}/pr`, { method: 'POST', json: {} })} data-testid="crew-push-pr">
-          {busy === 'pr' ? t('task.pushingPr') : t('task.pushPr')}
+        <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={openPrDialog} aria-haspopup="dialog" data-testid="crew-push-pr">
+          {t('task.pushPr')}
         </button>
       )}
       {task.prUrl ? (
@@ -162,8 +365,8 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
           {t('task.viewPr', { n: task.prNumber ?? 0 })}
         </a>
       ) : canPr ? (
-        <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => void act('pr', `/api/crew/tasks/${task.id}/pr`, { method: 'POST', json: {} })} data-testid="crew-open-pr">
-          {busy === 'pr' ? t('task.openingPr') : t('task.openPr')}
+        <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={openPrDialog} aria-haspopup="dialog" data-testid="crew-open-pr">
+          {t('task.openPr')}
         </button>
       ) : null}
       {active && (
@@ -174,6 +377,22 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
       {!active && (
         <button type="button" className="btn" disabled={busy !== null} onClick={() => void rerun()} data-testid="crew-rerun">
           {busy === 'rerun' ? t('task.rerunning') : t('task.rerun')}
+        </button>
+      )}
+      {!active && (
+        <button
+          type="button"
+          className="btn"
+          disabled={busy !== null}
+          onClick={() => void act('archive', `/api/crew/tasks/${task.id}`, { method: 'PATCH', json: { archived: !task.archivedAt } }).then(() => router.refresh())}
+          data-testid="crew-archive"
+        >
+          {task.archivedAt ? t('task.unarchive') : t('task.archive')}
+        </button>
+      )}
+      {canMarkUnread && (
+        <button type="button" className="btn" onClick={markUnread} title={`${t('task.markUnread')} (Shift+U)`} aria-keyshortcuts="Shift+U" data-testid="crew-mark-unread">
+          {t('task.markUnread')}
         </button>
       )}
       <button type="button" className="btn" onClick={() => setRenaming(true)} data-testid="crew-rename">
@@ -219,7 +438,18 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
 
   return (
     <div className="app-page ui-page cw-page">
-      <PageHeader title={title} back={{ href: '/app/crew', label: t('nav.tasks') }} actions={actions} />
+      <PageHeader
+        title={title}
+        back={{ href: '/app/crew/tasks', label: t('nav.tasks') }}
+        actions={
+          navGroup || actions ? (
+            <>
+              {navGroup}
+              {actions}
+            </>
+          ) : null
+        }
+      />
       {error && (
         <p className="ui-error" role="alert" data-testid="crew-error">
           {error}
@@ -230,6 +460,12 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
           <dt>{t('task.state')}</dt>
           <dd>
             <StatusMark status={task.status} />
+            {task.archivedAt ? (
+              <span className="ui-help" data-testid="crew-task-archived">
+                {' · '}
+                {t('task.archived')}
+              </span>
+            ) : null}
           </dd>
         </div>
         <div>
@@ -244,7 +480,21 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
         </div>
         <div>
           <dt>{t('task.agent')}</dt>
-          <dd>{t(`agent.${task.agent}`)}</dd>
+          <dd data-testid="crew-task-agent" data-agent={task.agent}>
+            {t(`agent.${task.agent}`)}
+            {task.model ? (
+              <span data-testid="crew-task-model" data-model={task.model}>
+                {' · '}
+                {modelName(task.agent, task.model)}
+              </span>
+            ) : null}
+            {task.keySource === 'workspace' ? (
+              <span className="ui-help" data-testid="crew-task-key-source">
+                {' · '}
+                {t('task.workspaceKey')}
+              </span>
+            ) : null}
+          </dd>
         </div>
         <div>
           <dt>{t('task.created')}</dt>
@@ -263,6 +513,25 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
             </dd>
           </div>
         )}
+        {task.ghIssue ? (
+          <div>
+            <dt>{t('task.ghIssue')}</dt>
+            <dd>
+              <a href={`https://github.com/${task.repo}/issues/${task.ghIssue}`} target="_blank" rel="noreferrer noopener" className="cw-mono" data-testid="crew-gh-issue-link">
+                #{task.ghIssue}
+              </a>
+            </dd>
+          </div>
+        ) : null}
+        {task.cost && task.cost.usd > 0 ? (
+          <div>
+            <dt>{t('task.cost')}</dt>
+            <dd className="num" data-testid="crew-task-cost">
+              {usd(task.cost.usd)}
+              {task.cost.estimated ? <span className="ui-help">{` · ${t('spend.estimated')}`}</span> : null}
+            </dd>
+          </div>
+        ) : null}
         {task.filesChanged > 0 && (
           <div>
             <dt>{t('task.changes')}</dt>
@@ -270,6 +539,7 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
           </div>
         )}
       </dl>
+      {task.group && <TaskGroup group={task.group} currentId={task.id} currentStatus={task.status} />}
       {task.error && (
         <p className="cw-failure" role="status" data-testid="crew-task-error">
           {errorText(task.error)}
@@ -311,6 +581,16 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
                 <div className="cw-turn-head">
                   <span className="cw-turn-name">{i === 0 ? t('task.original') : t('task.followUpN', { n: i })}</span>
                   <StatusMark status={turn.status} />
+                  {turn.model ? (
+                    <span className="ui-help" data-testid="crew-turn-model" data-model={turn.model}>
+                      {modelName(task.agent, turn.model)}
+                    </span>
+                  ) : null}
+                  {turn.costUsd ? (
+                    <span className="ui-help num" data-testid="crew-turn-cost">
+                      {usd(turn.costUsd)}
+                    </span>
+                  ) : null}
                 </div>
                 <p className="cw-prompt-text">{turn.prompt}</p>
                 {turn.error && <p className="cw-turn-error">{errorText(turn.error)}</p>}
@@ -375,7 +655,27 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
               {t('task.loadingDiff')}
             </p>
           ) : diff.patch ? (
-            <DiffView patch={diff.patch} truncated={diff.truncated} />
+            <>
+              {notesOn && (
+                <div className="cw-notes-bar" role="status" data-testid="crew-notes-bar">
+                  <span className="ui-help">{notes.length ? t('notes.pending', { n: notes.length }) : t('notes.hint')}</span>
+                  {notes.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        followRef.current?.scrollIntoView({ block: 'center' });
+                        followRef.current?.focus({ preventScroll: true });
+                      }}
+                      data-testid="crew-notes-write"
+                    >
+                      {t('notes.write')}
+                    </button>
+                  )}
+                </div>
+              )}
+              <DiffView patch={diff.patch} truncated={diff.truncated} notes={notesOn ? notes : []} onNotes={notesOn ? changeNotes : undefined} viewedKey={viewedKey('task', initial.id)} />
+            </>
           ) : (
             <EmptyState compact body={t('task.noChanges')} />
           )}
@@ -393,11 +693,12 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
           <label className="ui-field">
             <span className="label">{t('follow.label')}</span>
             <textarea
+              ref={followRef}
               className="input cw-follow-input"
               rows={3}
               maxLength={LIMITS.prompt}
               value={followUp}
-              onChange={(e) => setFollowUp(e.target.value)}
+              onChange={(e) => changeFollowUp(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                   e.preventDefault();
@@ -413,9 +714,36 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
               {task.prUrl ? ` ${t('follow.hintPr')}` : ''}
             </span>
           </label>
+          <div className="cw-follow-model">
+            <ModelField agent={task.agent} value={followModel} onChange={setFollowModel} testId="crew-follow-up-model" disabled={busy !== null} />
+          </div>
+          {task.prUrl && <PrFeedback feedback={feedback} loading={busy === 'feedback'} picked={picked} onLoad={() => void loadFeedback()} onPick={pick} />}
           <div className="cw-follow-foot">
-            <button type="submit" className="btn btn-primary" disabled={busy !== null || !followUp.trim()} data-testid="crew-follow-up-send">
-              {busy === 'followUp' ? t('follow.sending') : t('follow.send')}
+            {picked.size > 0 && (
+              <span className="ui-help cw-follow-notes" data-testid="crew-follow-up-feedback" data-count={picked.size}>
+                {t('prfb.pending', { n: picked.size })}
+              </span>
+            )}
+            {notes.length > 0 && (
+              <>
+                <span className="ui-help cw-follow-notes" data-testid="crew-follow-up-notes" data-count={notes.length}>
+                  {t('notes.pending', { n: notes.length })}
+                </span>
+                <button type="button" className="btn" disabled={busy !== null} onClick={() => changeNotes([])} data-testid="crew-notes-discard">
+                  {t('notes.discard')}
+                </button>
+              </>
+            )}
+            <button type="submit" className="btn btn-primary" disabled={busy !== null || (!followUp.trim() && !notes.length && !picked.size)} data-testid="crew-follow-up-send">
+              {busy === 'followUp'
+                ? t('follow.sending')
+                : followUp.trim()
+                  ? t('follow.send')
+                  : picked.size
+                    ? t('follow.sendFeedback')
+                    : notes.length
+                      ? t('follow.sendNotes')
+                      : t('follow.send')}
             </button>
           </div>
         </form>
@@ -424,6 +752,19 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
           {t('errors.too_many_follow_ups')}
         </p>
       ))}
+      {prOpen && (
+        <PrDialog
+          taskId={task.id}
+          kind={task.prUrl ? 'commit' : 'pr'}
+          initialTitle={task.prUrl ? titleFromPrompt(task.currentPrompt || task.title) : task.title}
+          initialBody={task.prUrl ? '' : clip(task.prompt, 3000)}
+          canWrite={prText}
+          busy={busy === 'pr'}
+          error={prError}
+          onSubmit={(input) => void submitPr(input)}
+          onClose={() => setPrOpen(false)}
+        />
+      )}
       <ConfirmDialog
         open={confirmDelete}
         danger
@@ -437,7 +778,7 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
           const r = await act('delete', `/api/crew/tasks/${task.id}`, { method: 'DELETE' });
           setConfirmDelete(false);
           if (r) {
-            router.push('/app/crew');
+            router.push('/app/crew/tasks');
             router.refresh();
           }
         }}

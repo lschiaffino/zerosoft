@@ -181,6 +181,8 @@ export const trendsQuerySchema = z.object({
   compare: z.boolean().default(false),
   filters: filtersSchema,
   cohortId: z.string().max(64).nullable().optional(),
+  /** Excluir a la gente de la cohorte en lugar de quedarse solo con ella. */
+  cohortNegate: z.boolean().optional(),
   display: z.enum(TREND_DISPLAYS).default('line'),
   /** Fórmula sobre las series por letra: 'A / B * 100'. */
   formula: z.string().trim().max(200).nullable().optional(),
@@ -242,6 +244,8 @@ export const funnelQuerySchema = z.object({
   dateRange: dateRangeSchema.default({ from: '-30d' }),
   filters: filtersSchema,
   cohortId: z.string().max(64).nullable().optional(),
+  /** Excluir a la gente de la cohorte en lugar de quedarse solo con ella. */
+  cohortNegate: z.boolean().optional(),
   /** Contar grupos (empresa, equipo) en lugar de personas. */
   groupType: propertyKeySchema.nullable().optional(),
   /** Contar sesiones en lugar de personas. */
@@ -266,6 +270,8 @@ export const retentionQuerySchema = z.object({
   periods: z.number().int().min(2).max(24).default(8),
   filters: filtersSchema,
   cohortId: z.string().max(64).nullable().optional(),
+  /** Excluir a la gente de la cohorte en lugar de quedarse solo con ella. */
+  cohortNegate: z.boolean().optional(),
   excludeInternal: z.boolean().optional(),
   /** Quién entra en una cohorte. Sin valor: la primera vez dentro del rango. */
   type: z.enum(RETENTION_TYPES).optional(),
@@ -299,6 +305,17 @@ export const pathsQuerySchema = z.object({
   groups: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
   /** Solo la gente de un paso de un embudo, y lo que hizo en relación a ese paso. */
   funnel: z.object({ query: funnelQuerySchema, step: z.number().int().min(0).max(9), mode: z.enum(FUNNEL_PATH_MODES) }).nullable().optional(),
+  /**
+   * Pedir quiénes hicieron un paso (en el paso `step`, desde 0, estaban en `from`
+   * y, si hay `to`, siguieron a `to`) o un camino entero (`path`). No se guarda.
+   */
+  drill: z
+    .union([
+      z.object({ step: z.number().int().min(0).max(5), from: z.string().max(500), to: z.string().max(500).nullable().optional() }),
+      z.object({ path: z.array(z.string().max(500)).min(1).max(6) }),
+    ])
+    .nullable()
+    .optional(),
 });
 export type PathsQuery = z.infer<typeof pathsQuerySchema>;
 
@@ -315,6 +332,8 @@ export const stickinessQuerySchema = z.object({
   dateRange: dateRangeSchema.default({ from: '-30d' }),
   filters: filtersSchema,
   cohortId: z.string().max(64).nullable().optional(),
+  /** Excluir a la gente de la cohorte en lugar de quedarse solo con ella. */
+  cohortNegate: z.boolean().optional(),
   excludeInternal: z.boolean().optional(),
 });
 export type StickinessQuery = z.infer<typeof stickinessQuerySchema>;
@@ -327,6 +346,8 @@ export const lifecycleQuerySchema = z.object({
   dateRange: dateRangeSchema.default({ from: '-30d' }),
   filters: filtersSchema,
   cohortId: z.string().max(64).nullable().optional(),
+  /** Excluir a la gente de la cohorte en lugar de quedarse solo con ella. */
+  cohortNegate: z.boolean().optional(),
   excludeInternal: z.boolean().optional(),
 });
 export type LifecycleQuery = z.infer<typeof lifecycleQuerySchema>;
@@ -449,6 +470,8 @@ export interface PathsResult {
   topPaths: Array<{ path: string[]; count: number }>;
   sessions: number;
   truncated: boolean;
+  /** Quiénes hicieron el paso pedido con `drill` (hasta 200, los de más sesiones primero). No se manda a links públicos. */
+  drillPersons?: string[];
 }
 
 export interface SqlResult {
@@ -532,9 +555,13 @@ export interface WebResult {
     avgDurationSec: WebStat;
   };
   pages: Array<{ key: string; visitors: number; views: number }>;
+  /** Segundos promedio en cada página de `pages` (hasta el pageview siguiente de la visita); sin dato, no está. */
+  timeOnPage?: Record<string, number>;
   entries: Array<{ key: string; visitors: number; views: number }>;
   /** Última página de cada visita (end paths de PostHog). */
   exits: Array<{ key: string; visitors: number; views: number }>;
+  /** Links a otros sitios que se clickearon (outbound clicks de PostHog): `views` son los clics. */
+  outboundClicks: Array<{ key: string; visitors: number; views: number }>;
   referrers: Array<{ key: string; visitors: number; views: number }>;
   utmSources: Array<{ key: string; visitors: number; views: number }>;
   countries: Array<{ key: string; visitors: number; views: number }>;
@@ -811,11 +838,13 @@ export type AlertInput = z.infer<typeof alertInputSchema>;
 export interface AlertDto extends Omit<AlertInput, 'webhookUrl'> {
   id: string;
   /** Solo el tipo y una pista: la URL lleva un token y no vuelve al cliente. */
-  webhook: { kind: 'slack' | 'discord' | 'generic'; hint: string } | null;
+  webhook: { kind: 'slack' | 'discord' | 'teams' | 'generic'; hint: string } | null;
   /** Último error de entrega al webhook, o null si salió bien o no se probó. */
   webhookError: string | null;
   webhookSentAt: number | null;
   insightName: string;
+  /** En un embudo el valor es la conversión total en %. */
+  insightKind: 'trends' | 'funnel';
   state: 'ok' | 'firing' | 'error';
   lastValue: number | null;
   lastCheckedAt: number | null;
@@ -827,7 +856,7 @@ export interface AlertDto extends Omit<AlertInput, 'webhookUrl'> {
 /**
  * Una mirada del cron a una alerta. fired: pasó a disparada y avisó. firing:
  * seguía disparada, sin repetir el aviso. no_data: no hubo intervalo cerrado
- * para comparar o el insight ya no es de tendencias.
+ * para comparar, nadie entró al embudo o el insight ya no es de tendencias ni de embudo.
  */
 export type AlertCheckOutcome = 'ok' | 'fired' | 'firing' | 'no_data' | 'error';
 export interface AlertCheckDto {

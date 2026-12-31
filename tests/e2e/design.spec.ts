@@ -75,6 +75,16 @@ test('template → edit text → image → PNG → share → comment', async ({ 
   await page.getByTestId('design-redo').click();
   await expect(page.getByTestId('design-page').locator('g[data-el]').filter({ hasText: 'MEGA' })).toHaveCount(1);
 
+  // Tachado: el botón de la barra lo activa en el texto elegido y se guarda en el documento.
+  await page.getByTestId('design-page').locator('g[data-el]').filter({ hasText: 'MEGA' }).click();
+  const strike = page.getByTestId('dz-strike');
+  await strike.click();
+  await expect(strike).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('design-page').locator('g[data-el] text[text-decoration~="line-through"]')).toHaveCount(1);
+  await expect.poll(async () => JSON.stringify((await designDoc(page, id)).doc)).toContain('"strike":true');
+  await strike.click();
+  await expect(strike).toHaveAttribute('aria-pressed', 'false');
+
   // 3. Subir una imagen: queda en la página.
   await page.getByTestId('design-tab-uploads').click();
   await page.getByTestId('design-upload-input').setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: PNG_1PX });
@@ -178,6 +188,14 @@ test('home: create from a preset, rename, star, folder, trash and restore', asyn
   await expect(page.getByTestId('design-page').locator('g[data-el]')).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByTestId('design-page').locator('g[data-el]')).toHaveCount(1);
+  // Posición: escribir un ancho exacto en el panel.
+  await page.getByTestId('design-page').locator('g[data-el]').first().click();
+  await page.getByTestId('design-position').click();
+  const posW = page.getByTestId('design-pos-w');
+  await posW.fill('321');
+  await posW.press('Enter');
+  await expect(posW).toHaveValue('321');
+  await page.keyboard.press('Escape');
   // Páginas: agregar una segunda.
   await page.getByTestId('design-add-page').click();
   await expect(page.getByTestId('design-pages').locator('li')).toHaveCount(2);
@@ -232,6 +250,21 @@ test('brand kit: an admin adds a color and the editor applies it', async ({ page
   await page.getByTestId('design-tab-brand').click();
   await page.getByRole('button', { name: 'Apply #ff5b3a' }).click();
   await expect(page.getByTestId('design-page').locator('g[data-el] path[fill="#ff5b3a"]')).toHaveCount(1);
+});
+
+test('colors in this design: one click reuses a color from another element', async ({ page, request }) => {
+  const { design } = (await (await request.post('/api/design/designs', { data: { width: 500, height: 500, name: 'Doc colors' } })).json()) as { design: { id: string } };
+  await page.goto(`/en/app/design/${design.id}`, { waitUntil: 'networkidle' });
+  await page.getByTestId('design-add-shape-rect').click();
+  const fill = page.getByTestId('design-fill').locator('input.dz-color-hex');
+  await fill.fill('#7a3cff');
+  await fill.press('Enter');
+  await page.getByTestId('design-add-shape-ellipse').click();
+  await page.getByTestId('design-tab-brand').click();
+  const used = page.getByTestId('design-doc-colors');
+  await expect(used.getByRole('button')).toHaveCount(3); // fondo, violeta y el celeste de la elipse
+  await used.getByRole('button', { name: 'Apply #7a3cff' }).click();
+  await expect(page.getByTestId('design-page').locator('g[data-el] path[fill="#7a3cff"]')).toHaveCount(2);
 });
 
 test('public links: a made-up token is a 404; Cmd+K finds text inside designs', async ({ page, request }) => {

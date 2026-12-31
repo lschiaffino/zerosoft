@@ -24,12 +24,14 @@
  */
 import { streamText, type LanguageModel } from 'ai';
 import { AiError, aiEnabled, assertAiQuota, recordAiUsage, resolveAiModel } from '../ai';
-import { CHANGE_RULE, CHANNEL_RULE, DATA_RULE, LANGUAGE_RULE, fence, type ComposeChannel } from '../ai-compose';
+import { CHANGE_RULE, CHANNEL_RULE, DATA_RULE, LANGUAGE_RULE, fence, parseQuickReplies, type ComposeChannel } from '../ai-compose';
 import { DEFAULT_ASSISTANT_MODEL, openRouterChatModel } from '../assistant/config';
 import { getDb } from '../db';
 import { getThreadRow, type ThreadRow } from './core';
 import { inboxFakeAllowed } from './gmail';
 import { InboxError } from './types';
+
+export { parseQuickReplies };
 
 export const REWRITE_MODES = ['polish', 'shorter', 'longer', 'friendlier', 'formal', 'casual', 'fix', 'custom'] as const;
 export type RewriteMode = (typeof REWRITE_MODES)[number];
@@ -474,25 +476,6 @@ export async function inboxAiStream(owner: string, req: InboxAiRequest): Promise
     return textStream(rest());
   }
   throw lastErr && !(lastErr instanceof EmptyResponseError) ? mapError(lastErr) : new InboxError('ai_failed', 502);
-}
-
-/**
- * Las respuestas rápidas que escribió el modelo: una por renglón, sin números, viñetas ni comillas, sin repetir,
- * hasta tres y de hasta 200 caracteres.
- */
-export function parseQuickReplies(text: string): string[] {
-  const out: string[] = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw
-      .trim()
-      .replace(/^(?:[-*•]|\d+[.)])\s*/, '')
-      .replace(/^["“'«]+|["”'»]+$/g, '')
-      .trim();
-    if (!line || line.length > 200 || out.some((o) => o.toLowerCase() === line.toLowerCase())) continue;
-    out.push(line);
-    if (out.length === 3) break;
-  }
-  return out;
 }
 
 /** Tres respuestas cortas para el último mensaje de un hilo (Instant Reply). Nunca manda nada. */

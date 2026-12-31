@@ -170,6 +170,12 @@ a.ppl-rowtitle:not(:hover) {
   font-weight: 700;
   margin: 0 0 12px;
 }
+.ppl-checklist-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .ppl-panel-head .ppl-panel-title {
   margin: 0;
 }
@@ -183,6 +189,12 @@ a.ppl-rowtitle:not(:hover) {
   font-size: 1rem;
   font-weight: 700;
   margin: 24px 0 12px;
+}
+.ppl-subtitle-block .ppl-subtitle {
+  margin-bottom: 4px;
+}
+.ppl-subtitle-block .ppl-hint {
+  margin-bottom: 0;
 }
 .ppl-forecast > .ppl-subtitle {
   margin-top: 0;
@@ -290,6 +302,17 @@ td.ppl-actions > * + * {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+.ppl-share-birthday {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ppl-birthday-hidden {
+  margin-top: 12px;
+}
+.ppl-share-birthday .ppl-hint {
+  margin-left: 23px;
 }
 .ppl-fieldset {
   border: 1px solid var(--line);
@@ -919,4 +942,64 @@ td.ppl-ellipsis {
   align-self: flex-start;
   width: auto;
   margin-top: var(--s-1, 4px);
+}
+
+/* Higiene de datos */
+.ppl-hygiene {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ppl-hygiene li {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) auto minmax(0, 3fr);
+  gap: 10px;
+  align-items: baseline;
+}
+.ppl-hygiene-people {
+  overflow-wrap: anywhere;
+  color: var(--text-secondary, inherit);
+}
+@media (max-width: 600px) {
+  .ppl-hygiene li {
+    grid-template-columns: 1fr auto;
+  }
+  .ppl-hygiene-people {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Capacitaciones: nombre y fecha a la izquierda, estado y acciones a la derecha. */
+.ppl-training-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.ppl-training-name {
+  overflow-wrap: anywhere;
+}
+.ppl-training-row .ppl-actions {
+  align-items: center;
+}
+.ppl-training-note {
+  display: block;
+  font-weight: 400;
+  white-space: pre-wrap;
+}
+.ppl-training-name a {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ppl-training-due {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
 }

@@ -491,6 +491,17 @@ function storedFiles(page: Page): Promise<number> {
   );
 }
 
+/**
+ * Como quien va a adjuntar: se acerca al "+" y la vista previa de adjuntos queda bajada (components/groups/wa/AttachMenu.tsx),
+ * así abre aunque la red se corte enseguida. Sin esto, la precarga de cuando el navegador queda libre puede no haber
+ * llegado todavía cuando el test corta la red.
+ */
+async function warmAttach(page: Page) {
+  const wrap = page.locator('.wa-attach-wrap').first();
+  await wrap.hover();
+  await expect(wrap).toHaveAttribute('data-ready', '1');
+}
+
 async function attachOffline(page: Page, input: Locator, name: string) {
   const pdf = name.endsWith('.pdf');
   await input.setInputFiles({ name, mimeType: pdf ? 'application/pdf' : 'image/png', buffer: pdf ? PDF : PNG });
@@ -505,6 +516,7 @@ test.describe('Archivos sin red', () => {
     const name = await lineChat(request);
     await openLinesChat(page, name);
     const sends = watchFileSends([page], LINES_SEND);
+    await warmAttach(page);
     await context.setOffline(true);
     await attachOffline(page, page.locator('input[type=file]').first(), 'uno.png');
     await attachOffline(page, page.locator('input[type=file]').first(), 'dos.pdf');
@@ -545,6 +557,7 @@ test.describe('Archivos sin red', () => {
     const name = await inboxChat(request);
     await openInboxChat(page, name);
     const sends = watchFileSends([page], /^\/api\/inbox\/threads\/[^/]+\/media$/);
+    await warmAttach(page);
     await context.setOffline(true);
     await attachOffline(page, page.locator('.ib-wa-attach input[type=file]').first(), 'uno.png');
     await expect(unsentPhotos(page)).toHaveCount(1);
@@ -578,6 +591,7 @@ test.describe('Archivos sin red', () => {
     await openLinesChat(page, name);
     await cacheCurrentView(page);
     const sends = watchFileSends([page], LINES_SEND);
+    await warmAttach(page);
     await context.setOffline(true);
     await attachOffline(page, page.locator('input[type=file]').first(), 'guardada.png');
     await expect(unsentPhotos(page)).toHaveCount(1);
@@ -600,6 +614,7 @@ test.describe('Archivos sin red a 390', () => {
   test('Lines e Inbox: la foto en cola se ve bien y sin scroll lateral', async ({ page, context, request }) => {
     const line = await lineChat(request);
     await openLinesChat(page, line);
+    await warmAttach(page);
     await context.setOffline(true);
     await attachOffline(page, page.locator('input[type=file]').first(), 'chica.png');
     await expect(unsentPhotos(page)).toHaveAttribute('data-status', 'queued');
@@ -610,6 +625,7 @@ test.describe('Archivos sin red a 390', () => {
 
     const chat = await inboxChat(request);
     await openInboxChat(page, chat);
+    await warmAttach(page);
     await context.setOffline(true);
     await attachOffline(page, page.locator('.ib-wa-attach input[type=file]').first(), 'chica.png');
     await expect(unsentPhotos(page)).toHaveAttribute('data-status', 'queued');

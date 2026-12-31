@@ -18,6 +18,7 @@ import { CrmRefError, isWorkspacePerson } from './crm-refs';
 import { roleAtLeast, type TeamRole } from './teams';
 import { accessRuleOf, canAccessPipeline } from './crm-pipeline-rules';
 import { salesTeamParents, visibleSalesTeamIds, wouldCycle } from './crm-team-tree';
+import { getPersonAccess } from './crm-member-access';
 
 export const MEMBER_VISIBILITIES = ['all', 'mine', 'team'] as const;
 export type MemberVisibility = (typeof MEMBER_VISIBILITIES)[number];
@@ -130,21 +131,24 @@ export function seesEverything(viewer: Viewer): boolean {
   return roleAtLeast(viewer.role, 'admin') || viewer.personId === viewer.workspaceId;
 }
 
-/** Pipelines de deals limitados a otras personas o equipos (vacío para owners y admins). */
+/** Pipelines de deals limitados a otras personas o equipos, ni a un subequipo de los suyos (vacío para owners y admins). */
 export async function hiddenPipelineIds(viewer: Viewer, db: Db = getDb()): Promise<string[]> {
   if (seesEverything(viewer)) return [];
   const rows = (await db
     .prepare("SELECT id, access_rule FROM crm_pipelines WHERE user_id = ? AND access_rule != ''")
     .all(viewer.workspaceId)) as Array<{ id: string; access_rule: string }>;
   if (!rows.length) return [];
-  const teams = await salesTeamIdsOf(viewer.workspaceId, viewer.personId, db);
+  // Como HubSpot: un pipeline limitado a un subequipo también lo ven los equipos padre de ese subequipo
+  // (sus equipos y todos los de abajo, lib/crm-team-tree.ts). Nunca sube: un subequipo no ve lo del padre.
+  const teams = await visibleSalesTeamIds(viewer.workspaceId, viewer.personId, db);
   return rows.filter((r) => !canAccessPipeline(accessRuleOf(r), viewer.personId, teams)).map((r) => r.id);
 }
 
-/** Scope de un viewer. Admins/owner → null (todo); el setting 'all' → null salvo pipelines ocultos. */
+/** Scope de un viewer. Admins/owner → null (todo); el nivel 'all' de la persona → null salvo pipelines ocultos. */
 export async function ownerScopeFor(viewer: Viewer, db: Db = getDb()): Promise<OwnerScope> {
   if (seesEverything(viewer)) return null;
-  const [visibility, hidden] = await Promise.all([getMemberVisibility(viewer.workspaceId, db), hiddenPipelineIds(viewer, db)]);
+  // El nivel de la persona: su excepción (lib/crm-member-access.ts) o el de todos los members.
+  const [{ visibility }, hidden] = await Promise.all([getPersonAccess(viewer.workspaceId, viewer.personId, db), hiddenPipelineIds(viewer, db)]);
   if (visibility === 'all') return makeScope('all', hidden);
   if (visibility === 'mine') return makeScope([viewer.personId], hidden);
   return makeScope(await teammatesOf(viewer.workspaceId, viewer.personId, db), hidden);
@@ -385,7 +389,7 @@ export async function canSeeActivityRefs(
 /** Ids (del workspace) que el viewer ve; descarta el resto. Para acciones en lote. */
 export async function visibleIds(
   workspaceId: string,
-  table: RecordTable,
+  table: RecordTable | 'crm_tickets' | 'crm_leads',
   ids: string[],
   scope: OwnerScope | undefined,
   db: Db = getDb(),
@@ -490,6 +494,88 @@ export interface SalesTeam extends CrmSalesTeamRow {
   members: string[];
   /** Equipo de venta padre (null = de primer nivel). Sus miembros ven lo de este equipo. */
   parentId: string | null;
+  /**
+   * Miembros para los que este es su equipo principal (como "Main team" de
+   * HubSpot). Los demás miembros lo tienen de equipo extra: ven sus registros
+   * pero no cuentan en los reportes por equipo.
+   */
+  primaryMembers: string[];
+}
+
+/**
+ * Equipo principal de cada persona, puro: el elegido si sigue en ese equipo;
+ * si no, el primero de los suyos en `memberships` (que vienen ordenados por
+ * creación del equipo). Solo personas que están en algún equipo.
+ */
+export function resolvePrimaryTeams(
+  memberships: ReadonlyArray<{ person_id: string; team_id: string }>,
+  chosen: ReadonlyMap<string, string>,
+): Map<string, string> {
+  const teamsOf = new Map<string, string[]>();
+  for (const m of memberships) {
+    const list = teamsOf.get(m.person_id);
+    if (list) list.push(m.team_id);
+    else teamsOf.set(m.person_id, [m.team_id]);
+  }
+  const out = new Map<string, string>();
+  for (const [person, teams] of teamsOf) {
+    const pick = chosen.get(person);
+    out.set(person, pick && teams.includes(pick) ? pick : teams[0]);
+  }
+  return out;
+}
+
+/** Equipos de cada persona, del más viejo al más nuevo (el orden decide el principal por defecto). */
+async function membershipsByAge(workspaceId: string, db: Db): Promise<Array<{ person_id: string; team_id: string }>> {
+  return (await db
+    .prepare(
+      `SELECT m.person_id, m.team_id FROM crm_sales_team_members m JOIN crm_sales_teams t ON t.id = m.team_id AND t.user_id = m.user_id
+       WHERE m.user_id = ? ORDER BY t.created_at ASC, t.id ASC`,
+    )
+    .all(workspaceId)) as Array<{ person_id: string; team_id: string }>;
+}
+
+async function chosenPrimaryTeams(workspaceId: string, db: Db): Promise<Map<string, string>> {
+  try {
+    const rows = (await db.prepare('SELECT person_id, team_id FROM crm_sales_team_primary WHERE user_id = ?').all(workspaceId)) as Array<{
+      person_id: string;
+      team_id: string;
+    }>;
+    return new Map(rows.map((r) => [r.person_id, r.team_id]));
+  } catch (err) {
+    if (/no such table/i.test(String(err))) return new Map();
+    throw err;
+  }
+}
+
+/** Equipo principal de cada persona del workspace que está en algún equipo de venta. */
+export async function primaryTeamMap(workspaceId: string, db: Db = getDb()): Promise<Map<string, string>> {
+  return resolvePrimaryTeams(await membershipsByAge(workspaceId, db), await chosenPrimaryTeams(workspaceId, db));
+}
+
+/**
+ * Hace de `teamId` el equipo principal de esas personas. Solo cuenta para
+ * quien ya es miembro del equipo (las demás se ignoran). Devuelve a quiénes
+ * se les cambió.
+ */
+export async function setPrimaryTeam(workspaceId: string, teamId: string, people: string[], db: Db = getDb()): Promise<string[]> {
+  const members = new Set(
+    ((await db
+      .prepare('SELECT m.person_id FROM crm_sales_team_members m JOIN crm_sales_teams t ON t.id = m.team_id WHERE m.team_id = ? AND m.user_id = ? AND t.user_id = ?')
+      .all(teamId, workspaceId, workspaceId)) as Array<{ person_id: string }>).map((r) => r.person_id),
+  );
+  const out: string[] = [];
+  for (const person of [...new Set(people)]) {
+    if (!members.has(person)) continue;
+    await db
+      .prepare(
+        `INSERT INTO crm_sales_team_primary (user_id, person_id, team_id, updated_at) VALUES (?, ?, ?, datetime('now'))
+         ON CONFLICT(user_id, person_id) DO UPDATE SET team_id = excluded.team_id, updated_at = excluded.updated_at`,
+      )
+      .run(workspaceId, person, teamId);
+    out.push(person);
+  }
+  return out;
 }
 
 export async function listSalesTeams(workspaceId: string, db: Db = getDb()): Promise<SalesTeam[]> {
@@ -497,15 +583,18 @@ export async function listSalesTeams(workspaceId: string, db: Db = getDb()): Pro
     .prepare('SELECT * FROM crm_sales_teams WHERE user_id = ? ORDER BY name COLLATE NOCASE ASC')
     .all(workspaceId)) as CrmSalesTeamRow[];
   if (!teams.length) return [];
-  const members = (await db
-    .prepare('SELECT team_id, person_id FROM crm_sales_team_members WHERE user_id = ?')
-    .all(workspaceId)) as Array<{ team_id: string; person_id: string }>;
+  const members = await membershipsByAge(workspaceId, db);
+  const primary = resolvePrimaryTeams(members, await chosenPrimaryTeams(workspaceId, db));
   const parents = await salesTeamParents(workspaceId, db);
-  return teams.map((t) => ({
-    ...t,
-    members: members.filter((m) => m.team_id === t.id).map((m) => m.person_id),
-    parentId: parents.get(t.id) ?? null,
-  }));
+  return teams.map((t) => {
+    const mine = members.filter((m) => m.team_id === t.id).map((m) => m.person_id);
+    return {
+      ...t,
+      members: mine,
+      parentId: parents.get(t.id) ?? null,
+      primaryMembers: mine.filter((p) => primary.get(p) === t.id),
+    };
+  });
 }
 
 export async function getSalesTeam(workspaceId: string, id: string, db: Db = getDb()): Promise<SalesTeam | null> {
@@ -573,7 +662,7 @@ export async function createSalesTeam(
 export async function updateSalesTeam(
   workspaceId: string,
   id: string,
-  input: { name?: string; members?: string[]; parentId?: string | null },
+  input: { name?: string; members?: string[]; parentId?: string | null; primaryFor?: string[] },
   db: Db = getDb(),
 ): Promise<SalesTeam | null> {
   const existing = await getSalesTeam(workspaceId, id, db);
@@ -590,6 +679,8 @@ export async function updateSalesTeam(
   }
   if (input.members) await setSalesTeamMembers(workspaceId, id, input.members, db);
   await syncWorkspaceGroup(workspaceId, id, db);
+  // Después de los miembros: solo quien queda en el equipo lo puede tener de principal.
+  if (input.primaryFor?.length) await setPrimaryTeam(workspaceId, id, input.primaryFor, db);
   return getSalesTeam(workspaceId, id, db);
 }
 
@@ -678,6 +769,10 @@ export interface WriteRefs {
   companyIds?: readonly string[] | null;
   parentCompanyId?: string | null;
   dealId?: string | null;
+  /** Actividades: más contactos, empresas y deals (lib/crm-activity-links.ts). */
+  extraContactIds?: readonly string[] | null;
+  extraCompanyIds?: readonly string[] | null;
+  extraDealIds?: readonly string[] | null;
   leadId?: string | null;
   ticketId?: string | null;
   objectRecordId?: string | null;
@@ -743,6 +838,9 @@ export async function assertVisibleRefs(
   await all('crm_companies', [refs.companyId, ...(refs.companyIds ?? [])], 'invalid_company');
   await all('crm_companies', [refs.parentCompanyId], 'invalid_company');
   await all('crm_deals', [refs.dealId], 'invalid_deal');
+  await all('crm_contacts', [...(refs.extraContactIds ?? [])], 'invalid_contact');
+  await all('crm_companies', [...(refs.extraCompanyIds ?? [])], 'invalid_company');
+  await all('crm_deals', [...(refs.extraDealIds ?? [])], 'invalid_deal');
   if (refs.leadId && !(await canSeeOwnedRow(workspaceId, 'crm_leads', refs.leadId, scope, db))) throw new CrmRefError('invalid_lead');
   if (refs.ticketId && !(await canSeeOwnedRow(workspaceId, 'crm_tickets', refs.ticketId, scope, db))) throw new CrmRefError('invalid_ticket');
   if (refs.objectRecordId && !(await canSeeOwnedRow(workspaceId, 'crm_object_records', refs.objectRecordId, scope, db))) {

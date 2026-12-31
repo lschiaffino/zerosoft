@@ -9,7 +9,8 @@ import type { SessionUser } from '../session';
 import { actionView, type ActionView } from './engine';
 import { redact } from './redact';
 import { canUseTool, toolCtx } from './registry';
-import { ALL_TOOLS } from './tools';
+import { ALL_TOOLS, linesAiBlocked } from './tools';
+import { TOKEN_TOOL } from './token-card';
 import { audit, claimAction, finishAction, getAction, type AssistantOwner } from './store';
 
 export type DecideError = 'not_found' | 'not_pending' | 'forbidden' | 'confirm_text_mismatch';
@@ -40,8 +41,14 @@ export async function decideAction(opts: {
     return { action: actionView((await getAction(owner, action.id))!) };
   }
 
+  // Un token de API no se confirma por acá: lo crea solo su tarjeta (token-create.ts), que devuelve el valor al
+  // navegador sin guardarlo. Por esta ruta el resultado quedaría en la acción y en la charla.
+  if (action.tool === TOKEN_TOOL) {
+    await audit({ owner, conversationId: action.conversation_id, tool: action.tool, kind: 'denied', input: redact(action.input), outcome: 'confirm_on_card' });
+    return { error: 'forbidden', action: actionView(action) };
+  }
   const def = ALL_TOOLS.find((t) => t.name === action.tool);
-  if (!def || def.kind !== 'write' || !canUseTool(opts.user, def)) {
+  if (!def || def.kind !== 'write' || !canUseTool(opts.user, def) || (def.app === 'groups' && (await linesAiBlocked(opts.user)))) {
     await audit({ owner, conversationId: action.conversation_id, tool: action.tool, kind: 'denied', input: redact(action.input), outcome: 'forbidden' });
     return { error: 'forbidden', action: actionView(action) };
   }

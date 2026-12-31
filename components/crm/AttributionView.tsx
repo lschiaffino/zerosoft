@@ -8,7 +8,6 @@ import { formatNumber } from '@/lib/utils';
 import type { ReportRangeLabel } from '@/lib/crm-reports';
 import {
   ATTRIBUTION_DIMENSIONS,
-  ATTRIBUTION_MODELS,
   ATTRIBUTION_TYPES,
   sortRows,
   type AttributionModel,
@@ -18,7 +17,7 @@ import {
 
 const RANGES: ReportRangeLabel[] = ['7d', '30d', '90d', 'quarter', '12m'];
 
-/** Crédito fraccionario: un decimal cuando no es entero (lineal, en U, decaimiento). */
+/** Crédito fraccionario: un decimal cuando no es entero (lineal, en U, en W, recorrido completo, decaimiento). */
 function credit(n: number, locale: string): string {
   const r = Math.round(n * 10) / 10;
   return new Intl.NumberFormat(locale, { maximumFractionDigits: Number.isInteger(r) ? 0 : 1 }).format(r);
@@ -114,7 +113,7 @@ export default function AttributionView({
             data-testid="attribution-model"
             onChange={(e) => set('model', e.target.value)}
           >
-            {ATTRIBUTION_MODELS.map((m) => (
+            {report.models.map((m) => (
               <option key={m} value={m}>
                 {t(`attribution.models.${m}`)}
               </option>
@@ -197,7 +196,7 @@ export default function AttributionView({
                 <thead>
                   <tr>
                     <th scope="col">{t(`attribution.dimensions.${report.dimension}`)}</th>
-                    {ATTRIBUTION_MODELS.map((m) => (
+                    {report.models.map((m) => (
                       <th key={m} scope="col" className={`th-num${m === model ? ' is-current' : ''}`}>
                         {t(`attribution.modelsShort.${m}`)}
                       </th>
@@ -211,7 +210,7 @@ export default function AttributionView({
                   {rows.map((r) => (
                     <tr key={r.key || '∅'}>
                       <th scope="row">{labelOf(r)}</th>
-                      {ATTRIBUTION_MODELS.map((m) => (
+                      {report.models.map((m) => (
                         <td key={m} className={`mono td-num${m === model ? ' is-current' : ''}`}>
                           {show(r, m)}
                         </td>

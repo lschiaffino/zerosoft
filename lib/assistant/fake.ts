@@ -38,7 +38,9 @@ export function fakeAssistantStep(info: FakeCallInfo): FakeStep {
   if (DIG.test(asked)) return { tool: 'find_operations', input: { query: `folders ${info.toolResults.length}` } };
   // "Callado": el modelo termina sin texto después de una herramienta (el motor pide el cierre).
   if (done && /^(?:list|show) my inbox folders silently/i.test(asked)) return { text: '' };
-  const acts = chatActionsFlow(asked, done);
+  const token = tokenFlow(asked, done);
+  if (token) return token;
+  const acts = chatActionsFlow(asked, done, info.userTexts);
   if (acts) return acts;
   const chats = chatsFlow(asked, done, info.userTexts);
   if (chats) return chats;
@@ -322,13 +324,26 @@ function unwrap(v: unknown): unknown {
  */
 const CHAT_ACT = /^(lines|inbox) (note|schedule|assign|task|draft|label|close|archive|ticket) (.+?)(?::\s*(.+))?$/is;
 const FIND_CHAT = /^find (lines|inbox) chats? (.+)$/i;
+/** "search inbox <consulta>": inbox_search_messages (con permiso, como leer los chats). */
+const SEARCH_INBOX = /^search (?:my )?(?:inbox|mail|email|messages) (?:for )?(.+)$/i;
 
-function chatActionsFlow(asked: string, done: FakeCallInfo['toolResults'][number] | undefined): FakeStep | null {
+function chatActionsFlow(asked: string, done: FakeCallInfo['toolResults'][number] | undefined, said: string[] = []): FakeStep | null {
+  if (done?.tool === 'inbox_search_messages') {
+    const out = (done.output ?? {}) as { status?: string; chats?: unknown };
+    if (out.status === 'awaiting_permission') return { text: 'To search your messages I need your permission. Choose on the card.' };
+    const rows = (unwrap(out.chats) as Array<{ name: string; messages: Array<{ text: string; href: string }> }> | null) ?? [];
+    if (!rows.length) return { text: 'No message matches.' };
+    return { text: rows.map((c) => `- **${c.name}**: [${c.messages[0]?.text ?? ''}](${c.messages[0]?.href ?? ''})`).join('\n') };
+  }
   if (done?.tool === 'lines_find_chats' || done?.tool === 'inbox_find_chats') {
     const rows = ((unwrap((done.output as { chats?: unknown } | null)?.chats) as Array<{ name: string }> | null) ?? []).map((c) => c.name);
     return { text: rows.length ? `Found: ${rows.join(', ')}.` : 'No chat matches.' };
   }
   if (done) return null;
+  // "Permitido. Seguí." después de la tarjeta de permiso de una búsqueda: vuelve a buscar lo que se pidió antes.
+  const before = CONTINUE.test(asked) ? [...said].reverse().find((u) => !CONTINUE.test(u)) : undefined;
+  const search = SEARCH_INBOX.exec((before && SEARCH_INBOX.test(before.trim()) ? before : asked).trim());
+  if (search) return { tool: 'inbox_search_messages', input: { query: search[1].trim() } };
   const find = FIND_CHAT.exec(asked.trim());
   if (find) return { tool: find[1].toLowerCase() === 'lines' ? 'lines_find_chats' : 'inbox_find_chats', input: { query: find[2].trim() } };
   const m = CHAT_ACT.exec(asked.trim());
@@ -407,4 +422,30 @@ function span(h: number, lang: Lang): string {
   if (h < 48) return `${h} h`;
   const d = Math.round(h / 24);
   return `${d} ${lang === 'en' ? 'days' : lang === 'pt' ? 'dias' : 'días'}`;
+}
+
+/** "Give me an Inbox token for my agent Muse" / "¿Me das un token de Inbox para darle a mi agent, Muse?" */
+const TOKEN_ASK = /^give me an? ([a-z]+(?: and [a-z]+)*) token for (?:my agent,? )?(.+?)[.?]?$/i;
+const TOKEN_ASK_ES = /^¿?me das un token de ([a-z]+) para (?:darle a )?mi agent,? (.+?)[.?]?$/i;
+/** Primero lee algo de otros y después quiere el token, en el mismo turno (no se propone). */
+const TOKEN_AFTER_READ = /^list my group chats,? then give me an? ([a-z]+) token for (.+?)[.?]?$/i;
+
+/** Pedidos de un token de API: prepara la tarjeta (propose_api_token); el modelo nunca ve el token. */
+function tokenFlow(asked: string, done: FakeCallInfo['toolResults'][number] | undefined): FakeStep | null {
+  const after = TOKEN_AFTER_READ.exec(asked.trim());
+  const m = after ?? TOKEN_ASK.exec(asked.trim()) ?? TOKEN_ASK_ES.exec(asked.trim());
+  if (!m) return null;
+  const spanish = !after && !TOKEN_ASK.test(asked.trim());
+  if (after && !done) return { tool: 'run_operation', input: { operation: 'v1.groups.chats.list' } };
+  if (done?.tool === 'propose_api_token') {
+    const out = (done.output ?? {}) as { error?: unknown; hint?: unknown };
+    if (out.error) return { text: out.error === 'untrusted_content_read_this_turn' ? 'For safety I cannot prepare a token right after reading other people\'s content. Ask me again in a new message.' : `I could not prepare the token (${String(out.error)}).` };
+    return {
+      text: spanish
+        ? 'Listo: revisá la tarjeta y apretá Crear token. Se muestra una sola vez ahí; yo nunca lo veo.'
+        : 'The card is ready: review it and press Create token. It is shown once there; I never see it.',
+    };
+  }
+  const apps = m[1].toLowerCase().split(/ and /).map((a) => (a === 'lines' ? 'groups' : a));
+  return { reasoning: 'Prepare a token card with only the apps asked for. The person creates it.', tool: 'propose_api_token', input: { name: m[2].trim(), apps } };
 }

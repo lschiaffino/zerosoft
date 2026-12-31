@@ -26,6 +26,63 @@ export interface CycleMetricsResult extends CycleMetrics {
   capacityPercent: number | null;
   /** Lo terminado en cada uno de los cycles cerrados anteriores (más viejo primero). */
   history: Array<{ id: string; name: string; completed: number; scope: number }>;
+  /** Lo que tiene hoy cada persona en el cycle (sin asignar al final), como la pestaña Assignees del cycle en Linear. */
+  byAssignee: CycleAssigneeLoad[];
+  /** El cycle anterior y el siguiente del team, para pasar de uno a otro. */
+  previous: { id: string; name: string } | null;
+  next: { id: string; name: string } | null;
+  /** Los cycles del team, del más viejo al más nuevo: el composer y "mover a otro cycle" los ofrecen desde la vista. */
+  cycles: CycleOption[];
+}
+
+export interface CycleOption {
+  id: string;
+  name: string;
+  start_at: string;
+  end_at: string;
+}
+
+export interface CycleAssigneeLoad {
+  id: string | null;
+  name: string | null;
+  total: number;
+  started: number;
+  done: number;
+}
+
+/** Carga por persona: los issues que el cycle tiene hoy (sin triage ni cancelados), los que más tienen primero. */
+export async function cycleAssigneeLoad(cycleId: string): Promise<CycleAssigneeLoad[]> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT i.assignee_id AS id, u.name AS name, COUNT(*) AS total,
+         SUM(CASE WHEN s.category = 'in_progress' THEN 1 ELSE 0 END) AS started,
+         SUM(CASE WHEN s.category = 'done' THEN 1 ELSE 0 END) AS done
+       FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id LEFT JOIN users u ON u.id = i.assignee_id
+       WHERE i.cycle_id = ? AND i.triage = 0 AND (s.category IS NULL OR s.category != 'cancelled')
+       GROUP BY i.assignee_id, u.name`,
+    )
+    .all(cycleId)) as Array<{ id: string | null; name: string | null; total: number; started: number | null; done: number | null }>;
+  return sortAssigneeLoad(rows.map((r) => ({ id: r.id, name: r.name, total: Number(r.total), started: Number(r.started ?? 0), done: Number(r.done ?? 0) })));
+}
+
+/** Orden de la carga por persona: más issues primero, a igualdad por nombre, y "sin asignar" siempre al final. */
+export function sortAssigneeLoad(rows: CycleAssigneeLoad[]): CycleAssigneeLoad[] {
+  return [...rows].sort((a, b) => Number(a.id === null) - Number(b.id === null) || b.total - a.total || (a.name ?? '').localeCompare(b.name ?? ''));
+}
+
+/** Los cycles del team (hasta 200, los más nuevos), del más viejo al más nuevo. */
+async function teamCycleOptions(projectId: string): Promise<CycleOption[]> {
+  const rows = (await getDb()
+    .prepare('SELECT id, name, start_at, end_at FROM track_cycles WHERE project_id = ? ORDER BY start_at DESC LIMIT 200')
+    .all(projectId)) as CycleOption[];
+  return rows.reverse();
+}
+
+/** Vecinos de un cycle entre los de su team (ordenados por inicio). */
+export function cycleNeighbours(cycles: readonly CycleOption[], cycleId: string): Pick<CycleMetricsResult, 'previous' | 'next'> {
+  const i = cycles.findIndex((c) => c.id === cycleId);
+  const pick = (c: CycleOption | undefined) => (c ? { id: c.id, name: c.name } : null);
+  return i < 0 ? { previous: null, next: null } : { previous: pick(cycles[i - 1]), next: pick(cycles[i + 1]) };
 }
 
 function inClause(n: number): string {
@@ -43,7 +100,7 @@ async function histories(cycle: TrackCycleRow, statuses: TrackStatusRow[]): Prom
   const byName = new Map(statuses.map((s) => [s.name, s.category]));
   const issues = (await db
     .prepare(
-      `SELECT i.id, i.estimate, i.created_at, i.cycle_id, s.category FROM track_issues i
+      `SELECT i.id, i.estimate, i.created_at, i.cycle_id, s.category FROM track_issues_live i
        LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.project_id = ? AND i.triage = 0 AND (i.cycle_id = ? OR i.id IN (
          SELECT a.issue_id FROM track_issue_activities a
@@ -127,6 +184,7 @@ export async function cycleMetrics(cycle: TrackCycleRow, today: string): Promise
   const state = stateOf(cycle, today);
   // Cycle por empezar: el alcance es lo cargado hoy (el burn-up todavía no tiene días).
   const scope = state === 'upcoming' ? metrics.scope || (await upcomingScope(cycle, metrics.byPoints)) : metrics.scope;
+  const [byAssignee, cycles] = await Promise.all([cycleAssigneeLoad(cycle.id), teamCycleOptions(cycle.project_id)]);
   return {
     ...metrics,
     scope,
@@ -135,13 +193,16 @@ export async function cycleMetrics(cycle: TrackCycleRow, today: string): Promise
     velocity: vel,
     capacityPercent: capacityPercent(scope, vel),
     history,
+    byAssignee,
+    ...cycleNeighbours(cycles, cycle.id),
+    cycles,
   };
 }
 
 async function upcomingScope(cycle: TrackCycleRow, byPoints: boolean): Promise<number> {
   const rows = (await getDb()
     .prepare(
-      `SELECT i.estimate, s.category FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+      `SELECT i.estimate, s.category FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.cycle_id = ? AND i.triage = 0`,
     )
     .all(cycle.id)) as Array<{ estimate: number | null; category: string | null }>;
@@ -171,11 +232,11 @@ export async function listWorkspaceCycles(scopeWhereSql: string, scopeArg: strin
   const rows = (await getDb()
     .prepare(
       `SELECT c.id, c.name, c.project_id, p.name AS project_name, p.icon AS project_icon, p.slug AS project_slug, c.start_at, c.end_at, c.completed_at,
-         (SELECT COUNT(*) FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+         (SELECT COUNT(*) FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
             WHERE i.cycle_id = c.id AND i.triage = 0 AND (s.category IS NULL OR s.category != 'cancelled')) AS total,
-         (SELECT COUNT(*) FROM track_issues i JOIN track_statuses s ON s.id = i.status_id
+         (SELECT COUNT(*) FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id
             WHERE i.cycle_id = c.id AND i.triage = 0 AND s.category = 'done') AS done,
-         (SELECT COUNT(*) FROM track_issues i JOIN track_statuses s ON s.id = i.status_id
+         (SELECT COUNT(*) FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id
             WHERE i.cycle_id = c.id AND i.triage = 0 AND s.category = 'in_progress') AS started
        FROM track_cycles c JOIN track_projects p ON p.id = c.project_id
        WHERE ${scopeWhereSql} AND ${vis.sql} AND p.status = 'active'

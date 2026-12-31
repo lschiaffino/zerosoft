@@ -12,7 +12,19 @@ import { useEffect, useRef } from 'react';
  * Windows) no cuenta: escribe @, € o ñ en muchos teclados.
  */
 
-export type WaShortcut = 'unread' | 'mute' | 'archive' | 'pin' | 'search' | 'searchChat' | 'newChat' | 'nextChat' | 'prevChat';
+export type WaShortcut =
+  | 'unread'
+  | 'mute'
+  | 'archive'
+  | 'pin'
+  | 'search'
+  | 'searchChat'
+  | 'newChat'
+  | 'nextChat'
+  | 'prevChat'
+  | 'emoji'
+  | 'gifs'
+  | 'stickers';
 
 type KeyLike = Pick<KeyboardEvent, 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey' | 'code'> & {
   getModifierState?: (key: string) => boolean;
@@ -31,6 +43,10 @@ const NO_SHIFT: Record<string, WaShortcut> = {
   Slash: 'search',
   KeyN: 'newChat',
   Tab: 'nextChat',
+  // El panel de expresiones del campo del mensaje, en su pestaña (components/groups/wa/EmojiPicker.tsx).
+  KeyE: 'emoji',
+  KeyG: 'gifs',
+  KeyS: 'stickers',
 };
 
 /** Qué atajo de WhatsApp Web es esta tecla, o null. */
@@ -76,7 +92,7 @@ function modalOpen(): boolean {
 }
 
 /** Las teclas de cada atajo, para la ayuda (en Mac también sirve Cmd+Ctrl). */
-export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut; keys: string[] }> = [
+export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut | 'editLast' | 'sendDone'; keys: string[] }> = [
   { id: 'nextChat', keys: ['Ctrl', 'Alt', 'Tab'] },
   { id: 'prevChat', keys: ['Ctrl', 'Alt', '⇧', 'Tab'] },
   { id: 'search', keys: ['Ctrl', 'Alt', '/'] },
@@ -86,4 +102,12 @@ export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut; keys: string[] }>
   { id: 'pin', keys: ['Ctrl', 'Alt', '⇧', 'P'] },
   { id: 'archive', keys: ['Ctrl', 'Alt', '⇧', 'E'] },
   { id: 'mute', keys: ['Ctrl', 'Alt', '⇧', 'M'] },
+  { id: 'emoji', keys: ['Ctrl', 'Alt', 'E'] },
+  { id: 'gifs', keys: ['Ctrl', 'Alt', 'G'] },
+  { id: 'stickers', keys: ['Ctrl', 'Alt', 'S'] },
+  // Sin Ctrl+Alt: con el campo del mensaje vacío (lib/wa-edit-last.ts).
+  { id: 'editLast', keys: ['↑'] },
+  // Con el foco en el campo: manda y cierra el chat (en Inbox, lo marca hecho). No es de WhatsApp Web: como el
+  // "Enviar y archivar" de Front y el ⌘⌥Enter del correo de Inbox.
+  { id: 'sendDone', keys: ['Ctrl', 'Alt', 'Enter'] },
 ];

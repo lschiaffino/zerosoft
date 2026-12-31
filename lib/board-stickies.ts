@@ -54,8 +54,8 @@ export function cleanStickyTags(tags: readonly string[]): string[] {
 }
 
 /**
- * Pegado en bloque: una línea = un sticky. Saca viñetas ("- ", "* ", "1. ",
- * "[ ] ") y los #tags del final o del medio de la línea, que pasan a ser tags
+ * Pegado en bloque: una línea = un sticky. Saca viñetas ("- ", "* ", "+ ", "1. ",
+ * "[ ] ", "- [x] ") y los #tags del final o del medio de la línea, que pasan a ser tags
  * del sticky. Las celdas separadas por tab (pegado de una planilla) se unen
  * con " · ".
  */
@@ -63,7 +63,8 @@ export function parseBulkStickies(text: string, extraTags: readonly string[] = [
   const out: StickyDraft[] = [];
   for (const raw of text.split(/\r?\n/)) {
     let line = raw.replace(/\t+/g, ' · ').trim();
-    line = line.replace(/^(?:[-*•]\s+|\d+[.)]\s+|\[[ xX]?\]\s+)/, '').trim();
+    // Viñeta y/o casilla: "- [ ] tarea" (checklist de Markdown) pierde las dos.
+    line = line.replace(/^(?:[-*•+]\s+|\d+[.)]\s+)?(?:\[[ xX]?\]\s+)?/, '').trim();
     const tags: string[] = [];
     line = line
       .replace(/(^|\s)#([\p{L}\p{N}_-]+)/gu, (_m, pre: string, tag: string) => {

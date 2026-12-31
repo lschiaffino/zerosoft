@@ -100,6 +100,7 @@ const ERROR_CODES = [
   'forbidden',
   'field_readonly',
   'value_taken',
+  'edit_not_allowed',
 ] as const;
 
 /**
@@ -476,6 +477,7 @@ export default function PropertiesPanel({
             type="button"
             className="icon-btn prop-edit"
             onClick={() => startEdit(field)}
+            data-testid="prop-edit"
             title={t('common.edit')}
             aria-label={t('common.edit')}
           >

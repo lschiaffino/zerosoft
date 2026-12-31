@@ -45,6 +45,47 @@ export async function recordStageEntry(
     .run(crypto.randomUUID(), input.userId, input.dealId, input.pipelineId, input.stageId, at);
 }
 
+/** Hasta cuánto después de un movimiento "Deshacer" lo borra del historial (la UI ofrece 8 s; esto da margen a la red). */
+export const STAGE_UNDO_WINDOW_S = 60;
+
+function dbMs(v: string): number {
+  return Date.parse(`${v.replace(' ', 'T')}Z`);
+}
+
+/**
+ * "Deshacer" de un movimiento recién hecho: si la etapa abierta del deal entró
+ * hace menos de STAGE_UNDO_WINDOW_S y la anterior es `stageId` (cerrada en ese
+ * mismo instante), se borra la entrada del error y se reabre la anterior, como
+ * si el deal nunca se hubiera ido. Así el recorrido y el tiempo en etapa no
+ * cuentan un paso de dos segundos. Si no se dan esas condiciones, registra la
+ * entrada como cualquier movimiento.
+ */
+export async function undoStageEntry(
+  input: { userId: string; dealId: string; pipelineId: string; stageId: string; at?: string },
+  db: Db = getDb(),
+): Promise<void> {
+  const at = input.at ?? nowDb();
+  const open = (await db
+    .prepare(
+      'SELECT id, stage_id, entered_at FROM crm_deal_stage_history WHERE deal_id = ? AND user_id = ? AND exited_at IS NULL ORDER BY entered_at DESC, rowid DESC LIMIT 1',
+    )
+    .get(input.dealId, input.userId)) as { id: string; stage_id: string; entered_at: string } | undefined;
+  const fresh = open && open.stage_id !== input.stageId && dbMs(at) - dbMs(open.entered_at) <= STAGE_UNDO_WINDOW_S * 1000;
+  const prev = fresh
+    ? ((await db
+        .prepare(
+          'SELECT id, stage_id FROM crm_deal_stage_history WHERE deal_id = ? AND user_id = ? AND exited_at = ? ORDER BY entered_at DESC, rowid DESC LIMIT 1',
+        )
+        .get(input.dealId, input.userId, open.entered_at)) as { id: string; stage_id: string } | undefined)
+    : undefined;
+  if (!open || !prev || prev.stage_id !== input.stageId) {
+    await recordStageEntry({ ...input, at }, db);
+    return;
+  }
+  await db.prepare('DELETE FROM crm_deal_stage_history WHERE id = ?').run(open.id);
+  await db.prepare('UPDATE crm_deal_stage_history SET exited_at = NULL WHERE id = ?').run(prev.id);
+}
+
 /** Historial de un deal, del más viejo al más nuevo. */
 export async function listStageHistory(userId: string, dealId: string, db: Db = getDb()): Promise<StageHistoryRow[]> {
   return (await db

@@ -32,6 +32,12 @@ export interface FilterCond {
   o: string;
   v?: string | string[];
   v2?: string;
+  /**
+   * Regla sobre una propiedad de asociados (`assoc.<objeto>.<propiedad>`):
+   * `all` = la cumplen todos los asociados que quien mira ve (y hay al menos
+   * uno); sin valor, alcanza con uno.
+   */
+  q?: 'all';
 }
 
 export interface FilterGroup {
@@ -43,14 +49,93 @@ export interface FilterModel {
   groups: FilterGroup[];
 }
 
+/**
+ * Filtro de una lista dinámica con grupos anidados (como los grupos de
+ * filtros de los segmentos de HubSpot): reglas sueltas y grupos, unidos con
+ * Y u O (`match`); cada grupo une sus reglas con su propio Y u O. Un grupo es
+ * un ítem más del nivel de arriba: "A y (B o C)".
+ */
+export interface NestedFilter {
+  nested: true;
+  rules: FilterRule[];
+  match: 'all' | 'any';
+  groups: Array<{ rules: FilterRule[]; match: 'all' | 'any' }>;
+}
+
+/** Grupos anidados de una lista dinámica como máximo. */
+export const MAX_LIST_GROUPS = 10;
+
 export const MAX_FILTER_GROUPS = 5;
 export const MAX_GROUP_RULES = 20;
 export const MAX_RULE_VALUES = 50;
-const MAX_FIELD_LENGTH = 120;
+/** Alcanza para `assoc.obj:<uuid>.custom:<name>` (lib/crm-filters.ts CUSTOM_NAME admite hasta 100). */
+const MAX_FIELD_LENGTH = 200;
 const MAX_OP_LENGTH = 20;
 const MAX_VALUE_LENGTH = 500;
 
 export const EMPTY_FILTER: FilterModel = { v: 1, groups: [] };
+
+export type AssocFilterKind = 'company' | 'contact' | 'deal' | 'lead' | 'ticket';
+
+/** Objetos asociados de cada listado, en el orden del panel de filtros. */
+export const ASSOC_KINDS_OF: Record<'contacts' | 'companies' | 'deals' | 'tickets' | 'leads', readonly AssocFilterKind[]> = {
+  contacts: ['company', 'deal', 'lead', 'ticket'],
+  companies: ['contact', 'deal', 'lead', 'ticket'],
+  deals: ['company', 'contact', 'lead', 'ticket'],
+  tickets: ['contact', 'company', 'deal'],
+  leads: ['contact', 'company', 'deal'],
+};
+
+/** Objetos de fábrica asociados a un registro de objeto propio (su listado filtra por todos). */
+export const RECORD_ASSOC_KINDS: readonly AssocFilterKind[] = ['contact', 'company', 'deal', 'lead', 'ticket'];
+
+/** Propiedad de asociado que admite "todos los asociados" (no las etiquetas ni los recuentos). */
+export function assocAllowsAll(field: string): boolean {
+  return /^assoc\.([a-z]+|obj:[A-Za-z0-9-]{1,64})\./.test(field) && !/\.(label|count)$/.test(field);
+}
+
+/**
+ * Registros de un objeto propio asociados (`assoc.obj:<objectId>.<propiedad>`):
+ * el objeto va en la clave porque cada workspace define los suyos. Admiten
+ * estas propiedades de fábrica, las propias (`custom:<name>`, con
+ * FilterEnv.assocCustomTypes['obj:<id>']) y la cantidad (`count`). El SQL lo
+ * arma lib/crm.ts (OBJECT_ASSOC_LINKS) con el id en lugar de OBJECT_ASSOC_ID.
+ */
+export const OBJECT_ASSOC_KEYS = ['name', 'owner', 'created', 'updated'] as const;
+
+/** Lo que va en lugar del id del objeto en las definiciones de plantilla (`assoc.obj:*.<propiedad>`). */
+export const OBJECT_ASSOC_ID = '__OBJ__';
+
+/** Clave de una propiedad de los registros asociados de un objeto propio. */
+export function objectAssocKey(objectId: string, prop: string): string {
+  return `assoc.obj:${objectId}.${prop}`;
+}
+
+/** El objeto y la propiedad de `assoc.obj:<id>.<prop>`, o null si la clave no es de un objeto propio. */
+export function parseObjectAssocKey(field: string): { objectId: string; prop: string } | null {
+  const m = /^assoc\.obj:([A-Za-z0-9-]{1,64})\.(.+)$/.exec(field);
+  return m ? { objectId: m[1], prop: m[2] } : null;
+}
+
+/**
+ * Propiedades de fábrica de un registro asociado que admite el filtro
+ * avanzado (`assoc.<objeto>.<propiedad>`), como "Filtrar por propiedades de
+ * registros asociados" de HubSpot: la industria de la empresa de un contacto,
+ * la etapa de los deals de una empresa, el cargo de los contactos de un deal.
+ * Además: las propiedades propias del asociado (`assoc.<objeto>.custom:<name>`),
+ * cuántos asociados tiene (`assoc.<objeto>.count`) y la etiqueta del vínculo
+ * (`assoc.<objeto>.label`). Los leads asociados son los del contacto, la
+ * empresa o el deal (el que salió de convertir el lead). Los tickets
+ * asociados son los del contacto o la empresa (el principal y los demás
+ * vínculos) y los del deal. El SQL lo arma lib/crm.ts (ASSOC_LINKS).
+ */
+export const ASSOC_FILTER_KEYS: Record<AssocFilterKind, readonly string[]> = {
+  company: ['name', 'domain', 'industry', 'lifecycle', 'companyType', 'city', 'country', 'employees', 'annualRevenue', 'owner', 'created'],
+  contact: ['name', 'email', 'jobTitle', 'lifecycle', 'leadStatus', 'source', 'city', 'country', 'owner', 'created'],
+  deal: ['name', 'amount', 'pipeline', 'stage', 'status', 'priority', 'closeDate', 'owner', 'created'],
+  lead: ['name', 'stage', 'status', 'source', 'owner', 'created'],
+  ticket: ['name', 'pipeline', 'stage', 'status', 'priority', 'source', 'owner', 'created', 'closedAt'],
+};
 
 /** Valores especiales de una propiedad de owner: quien mira y los registros sin owner. */
 export const OWNER_ME = 'me';
@@ -177,6 +262,7 @@ function cleanCond(raw: unknown): FilterCond | null {
       .map((x) => x.slice(0, MAX_VALUE_LENGTH));
   }
   if (typeof r.v2 === 'string') out.v2 = r.v2.slice(0, MAX_VALUE_LENGTH);
+  if (r.q === 'all' && assocAllowsAll(out.f)) out.q = 'all';
   return out;
 }
 

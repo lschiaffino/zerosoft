@@ -110,7 +110,8 @@
       "onboarding": "Onboarding",
       "notes": "Notas 1:1",
       "history": "Histórico",
-      "hrnotes": "Notas"
+      "hrnotes": "Notas",
+      "training": "Treinamentos"
     },
     "sections": "Seções do perfil",
     "job": "Trabalho",
@@ -123,6 +124,10 @@
     "noCountry": "Sem país",
     "edit": "Editar perfil",
     "editPersonal": "Editar dados pessoais",
+    "shareBirthday": "Compartilhar meu aniversário com a equipe",
+    "shareBirthdayOn": "Seu aniversário aparece no painel Em breve e no seu perfil, conforme o que o RH configurou. O ano nunca aparece.",
+    "shareBirthdayOff": "Seu aniversário não aparece no painel Em breve nem no seu perfil para os outros. O RH continua vendo sua data de nascimento.",
+    "birthdayHidden": "Esta pessoa não compartilha o aniversário com a equipe.",
     "changePhoto": "Trocar foto",
     "delete": "Excluir perfil",
     "deleteTitle": "Excluir este perfil?",
@@ -301,6 +306,9 @@
   },
   "onboarding": {
     "desc": "Checklists para quem entra ou sai, com tarefas para a pessoa, o gestor, TI e RH.",
+    "remind": "Enviar lembrete",
+    "reminded": "{count, plural, one {Lembrete enviado a # pessoa.} other {Lembrete enviado a # pessoas.}}",
+    "autoRemind": "Quem tem uma tarefa aberta recebe um lembrete no dia anterior ao vencimento, no dia do vencimento e no dia seguinte, às 9:00 do seu fuso horário.",
     "inProgress": "Em andamento",
     "noneOpen": "Nenhum checklist aberto.",
     "finished": "{count, plural, one {# checklist concluído} other {# checklists concluídos}}",
@@ -492,7 +500,21 @@
       "change": "Alterou",
       "export": "Exportou"
     },
-    "auditAll": "Ver todos os {count}"
+    "auditAll": "Ver todos os {count}",
+    "hygiene": "Verificação de dados",
+    "hygieneHint": "Perfis ativos com campos vazios que o diretório, o organograma e os relatórios usam.",
+    "hygieneClean": "Todos os perfis ativos têm o básico preenchido.",
+    "hygieneSummary": "{incomplete} de {total} perfis ativos têm algo faltando.",
+    "hygieneMore": " e mais {n}",
+    "hygieneChecks": {
+      "manager": "Sem gestor",
+      "department": "Sem área",
+      "location": "Sem localização",
+      "jobTitle": "Sem cargo",
+      "startDate": "Sem data de admissão",
+      "workEmail": "Sem email de trabalho",
+      "timezone": "Sem fuso horário"
+    }
   },
   "settings": {
     "title": "Configurações do People",
@@ -504,7 +526,8 @@
       "visibility": "Visibilidade",
       "documents": "Políticas e boas-vindas",
       "access": "Admins de RH",
-      "changes": "Aprovação de alterações"
+      "changes": "Aprovação de alterações",
+      "training": "Treinamentos"
     },
     "newPolicy": "Nova política",
     "kind": "Tipo",
@@ -587,6 +610,8 @@
   },
   "errors": {
     "generic": "Algo deu errado. Tente de novo.",
+    "nothing_open": "Ninguém mais com conta tem tarefas abertas nesta checklist.",
+    "already_reminded_today": "Um lembrete desta checklist já foi enviado hoje. Você pode mandar outro amanhã.",
     "network": "Sem conexão. Tente de novo.",
     "unauthorized": "Você não tem acesso ao People neste workspace.",
     "forbidden": "Você não tem permissão para fazer isso.",
@@ -657,7 +682,11 @@
     "invalid_forecast_date": "Escolha uma data depois de hoje e até dois anos à frente.",
     "already_reminded": "Um lembrete deste ciclo já saiu hoje. Você pode enviar outro amanhã.",
     "nothing_pending": "Todas as avaliações deste ciclo já foram enviadas.",
-    "not_active": "Só um ciclo aberto pode enviar lembretes."
+    "not_active": "Só um ciclo aberto pode enviar lembretes.",
+    "invalid_url": "Use um link completo que comece com https://.",
+    "training_name_required": "Dê um nome ao curso.",
+    "invalid_training": "Escolha um curso da lista.",
+    "training_future": "A data de conclusão não pode ser no futuro."
   },
   "home": {
     "inbox": "Aguardando você",
@@ -796,5 +825,61 @@
     "editLabel": "Editar nota",
     "deleteTitle": "Excluir esta nota?",
     "deleteBody": "Ela é excluída para todos que veem este perfil."
+  },
+  "training": {
+    "title": "Treinamentos",
+    "record": "Registrar treinamento",
+    "recordOne": "Registrar {name} como concluído",
+    "markDone": "Marcar como feito",
+    "course": "Curso",
+    "completedOn": "Concluído em",
+    "hours": "Horas",
+    "instructor": "Instrutor",
+    "notes": "Notas",
+    "history": "Treinamentos concluídos",
+    "noHistory": "Nada registrado ainda.",
+    "empty": "Nenhum treinamento atribuído ainda.",
+    "emptyHr": "Ainda não há cursos obrigatórios. Adicione cursos em Configurações e registre-os aqui.",
+    "manage": "Configurar cursos",
+    "status": {
+      "done": "Em dia",
+      "due": "Pendente",
+      "overdue": "Vencido"
+    },
+    "validUntil": "Válido até {date}",
+    "completed": "Concluído em {date}",
+    "noDueDate": "Sem prazo",
+    "overdueSince": "Venceu em {date}",
+    "dueBy": "Vence em {date}",
+    "dueOn": "Vence",
+    "deleteRecordTitle": "Excluir este registro?",
+    "deleteRecordBody": "Se o curso for obrigatório ou se renovar, ele volta a ficar pendente.",
+    "newCourse": "Novo curso",
+    "settingsHint": "Os cursos obrigatórios valem para todas as pessoas que não saíram. Um curso que se renova vence de novo após os meses que você definir. Os cursos aparecem em cada perfil, em Treinamentos.",
+    "noCourses": "Ainda não há cursos.",
+    "courseName": "Nome do curso",
+    "category": "Categoria",
+    "categoryHint": "Opcional, por exemplo Segurança ou Conformidade.",
+    "renew": "Renova a cada (meses)",
+    "renewHint": "Deixe vazio se for feito uma única vez.",
+    "requiredLabel": "Obrigatório para todos",
+    "required": "Obrigatório",
+    "dueDays": "Dias para concluir após a data de início",
+    "dueDaysHint": "Deixe vazio para vencer no primeiro dia.",
+    "link": "Link do curso",
+    "linkHint": "Opcional. Aparece no perfil para abrir o curso.",
+    "selfComplete": "Cada pessoa pode registrar",
+    "once": "Uma única vez",
+    "everyMonths": "A cada {n, plural, one {mês} other {# meses}}",
+    "requiredWithin": "Obrigatório em {n, plural, one {# dia} other {# dias}}",
+    "requiredFirstDay": "Obrigatório desde o primeiro dia",
+    "selfShort": "Registrado pela pessoa",
+    "editOne": "Editar {name}",
+    "deleteOne": "Excluir {name}",
+    "deleteCourseTitle": "Excluir {name}?",
+    "deleteCourseBody": "Tudo o que foi registrado deste curso também é excluído.",
+    "reportTitle": "Treinamentos pendentes",
+    "reportClean": "Todas as pessoas estão com os treinamentos em dia.",
+    "reportSummary": "Vencidos: {overdue}. Vencendo ou ainda não feitos: {due}."
   }
 }

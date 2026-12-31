@@ -42,6 +42,49 @@ export function hiddenBlocks(blocks: DocsBlock[]): boolean[] {
   return out;
 }
 
+/** Índices de los toggles plegados que esconden al bloque `i` (sus ancestros), del más externo al más cercano. */
+export function collapsedAncestors(blocks: DocsBlock[], i: number): number[] {
+  const out: number[] = [];
+  let need = blockIndent(blocks[i]);
+  for (let j = i - 1; j >= 0 && need > 0; j--) {
+    const d = blockIndent(blocks[j]);
+    if (d >= need) continue;
+    need = d;
+    if (isToggleBlock(blocks[j]) && blocks[j].collapsed) out.unshift(j);
+  }
+  return out;
+}
+
+/**
+ * Qué hace "todos los toggles" (⌘⌥T, como Notion) en esta página: abrir si alguno con contenido
+ * está plegado, si no cerrar. null si la página no tiene toggles.
+ */
+export function allTogglesAction(blocks: DocsBlock[]): 'expand' | 'collapse' | null {
+  let any = false;
+  let open = false;
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (!isToggleBlock(b)) continue;
+    any = true;
+    if (!b.collapsed) open = true;
+    else if (subtreeEnd(blocks, i) > i) return 'expand';
+  }
+  if (!any) return null;
+  // Solo quedan plegados los vacíos: si además ninguno está abierto se abren, así el atajo siempre cambia algo.
+  return open ? 'collapse' : 'expand';
+}
+
+/** Pliega o despliega todos los toggles (listas y headings). El mismo array si no cambia nada. */
+export function setAllToggles(blocks: DocsBlock[], collapsed: boolean): DocsBlock[] {
+  let changed = false;
+  const next = blocks.map((b) => {
+    if (!isToggleBlock(b) || !!b.collapsed === collapsed) return b;
+    changed = true;
+    return { ...b, collapsed };
+  });
+  return changed ? next : blocks;
+}
+
 /** Índice visible anterior/siguiente a `i` (-1 si no hay). */
 export function nextVisible(hidden: boolean[], i: number, dir: -1 | 1): number {
   for (let j = i + dir; j >= 0 && j < hidden.length; j += dir) if (!hidden[j]) return j;
@@ -134,6 +177,19 @@ export function duplicateRange(blocks: DocsBlock[], start: number, end: number, 
   const out = [...blocks.slice(0, e + 1), ...copies, ...blocks.slice(e + 1)];
   const span = Math.abs(end - start);
   return { blocks: out, start: e + 1, end: e + 1 + span };
+}
+
+/**
+ * Pegar sobre una selección de bloques: [start, end] (con hijos) se reemplaza por `pasted`, al nivel
+ * del primero seleccionado, como en cualquier editor de texto. Sin nada pegado, no cambia nada (null).
+ */
+export function replaceRange(blocks: DocsBlock[], start: number, end: number, pasted: DocsBlock[]): RangeResult | null {
+  if (!pasted.length || !blocks.length) return null;
+  const [s, e] = expandRange(blocks, start, end);
+  const base = blockIndent(blocks[s]);
+  const placed = pasted.map((b) => setIndent(b, blockIndent(b) + base));
+  const out = normalizeIndents([...blocks.slice(0, s), ...placed, ...blocks.slice(e + 1)]);
+  return { blocks: out, start: s, end: s + placed.length - 1 };
 }
 
 /**

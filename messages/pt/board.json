@@ -645,6 +645,7 @@
       "nextBelow": "Com um sticky selecionado ou digitando: sticky novo abaixo",
       "nextDirection": "Com um sticky selecionado: sticky novo nessa direção",
       "minimap": "Mostrar ou ocultar o minimapa",
+      "lockSelection": "Bloquear ou desbloquear a seleção (clique direito numa forma bloqueada para desbloqueá-la)",
       "stopFollowing": "Parar de seguir alguém",
       "nextSlide": "Próximo slide",
       "prevSlide": "Slide anterior",

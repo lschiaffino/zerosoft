@@ -37,6 +37,7 @@ const listRoute = await import('@/app/api/crm/dashboards/route');
 const dashRoute = await import('@/lib/routes/crm/dashboards/[id]/route');
 const schedRoute = await import('@/app/api/crm/dashboards/schedules/route');
 const unsubRoute = await import('@/app/api/crm/dashboards/schedules/unsubscribe/route');
+const sendRoute = await import('@/app/api/crm/dashboards/send/route');
 
 beforeEach(() => {
   session.user = null;
@@ -316,5 +317,60 @@ describe('baja con el token del email', () => {
     const oneClick = await unsubRoute.POST(send('POST', null, `http://x/api/crm/dashboards/schedules/unsubscribe?t=${encodeURIComponent(scheduleUnsubscribeToken(sch.id, s.ws)!)}`));
     expect(oneClick.status).toBe(200);
     expect(await getDb().prepare('SELECT 1 AS x FROM crm_dashboard_schedules WHERE id = ?').get(sch.id)).toBeUndefined();
+  });
+});
+
+describe('mandar ahora, una vez', () => {
+  const sendNow = (u: SessionUser | null, body: Record<string, unknown>) => as(u, () => sendRoute.POST(send('POST', body)));
+
+  it('sale en el momento a cada destinatario con sus números, sin baja y sin quedar programado', async () => {
+    const s = await setup('once-send');
+    const d = await makeDashboard(s, 'everyone');
+    const res = await sendNow(owner(s), { dashboardId: d.id, recipients: [s.ws, s.w.member.id], note: 'For the board meeting' });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({ sent: 2, recipients: 2 });
+    const theirs = mail.sent.find((m) => m.to === s.w.member.email)!;
+    expect(theirs.subject).toContain('Weekly numbers');
+    // member tiene alcance "mine": solo lo suyo.
+    expect(theirs.text).toContain('$300');
+    expect(theirs.text).not.toContain('1,300');
+    expect(theirs.text).toContain('For the board meeting');
+    expect(theirs.text).toContain('as of today');
+    expect(theirs.text).toContain('It is sent once');
+    expect(theirs.text).not.toContain('/email/unsubscribe');
+    expect(theirs.headers?.['List-Unsubscribe']).toBeUndefined();
+    const rows = (await getDb().prepare('SELECT COUNT(*) AS n FROM crm_dashboard_schedules WHERE dashboard_id = ?').get(d.id)) as { n: number };
+    expect(Number(rows.n)).toBe(0);
+  });
+
+  it('las mismas reglas que un envío programado: quién manda y a quién', async () => {
+    const s = await setup('once-who');
+    const d = await makeDashboard(s, 'everyone');
+    expect((await sendNow(null, { dashboardId: d.id, recipients: [s.ws] })).status).toBe(401);
+    expect((await sendNow(asOwner(s.w.stranger), { dashboardId: d.id, recipients: [s.w.stranger.id] })).status).toBe(404);
+    expect((await sendNow(owner(s), { dashboardId: d.id, recipients: [] })).status).toBe(400);
+    const priv = await makeDashboard(s, 'private');
+    const bad = await sendNow(owner(s), { dashboardId: priv.id, recipients: [s.w.member.id] });
+    expect(bad.status).toBe(400);
+    expect((await json<{ error: string }>(bad)).error).toBe('recipient_not_allowed');
+    // Solo mirar: se lo manda a sí, no a otro.
+    await as(owner(s), () => dashRoute.PATCH(send('PATCH', { access: 'view' }), ctx(d.id)));
+    expect((await sendNow(member(s), { dashboardId: d.id, recipients: [s.w.friend.id] })).status).toBe(403);
+    mail.sent = [];
+    expect((await sendNow(member(s), { dashboardId: d.id, recipients: [s.w.member.id] })).status).toBe(200);
+    expect(mail.sent.map((m) => m.to)).toEqual([s.w.member.email]);
+  });
+
+  it('el texto del envío único sale en es y pt', async () => {
+    const s = await setup('once-i18n');
+    const d = await makeDashboard(s, 'everyone');
+    for (const [locale, intro, once] of [
+      ['es', 'a hoy', 'Sale una sola vez'],
+      ['pt', 'até hoje', 'uma vez só'],
+    ] as const) {
+      const mailOut = await buildDashboardEmail(s.ws, d.id, { id: s.ws, email: 'x@example.test', name: 'X', locale, time_zone: 'UTC' }, { frequency: 'once', from: 'Ana' });
+      expect(mailOut?.text).toContain(intro);
+      expect(mailOut?.text).toContain(once);
+    }
   });
 });

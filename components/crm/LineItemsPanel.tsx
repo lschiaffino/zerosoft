@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
-import { formatMoney } from '@/lib/crm-money';
+import { formatMoney, lineMargin, type Margin } from '@/lib/crm-money';
 import CrmIcon from './CrmIcon';
+import { groupProductsByFolder } from './productFolderGroups';
 
 export interface LineItemView {
   id: string;
@@ -14,7 +15,13 @@ export interface LineItemView {
   quantity: number;
   unit_price: number;
   discount_pct: number;
+  /** Descuento fijo por unidad; 0 = la línea usa el porcentaje. */
+  discount_amount: number;
+  /** Plazo en meses (solo líneas recurrentes); null = un período. */
+  term_months: number | null;
   tax_pct: number;
+  /** Costo de una unidad en la moneda del deal; null = sin cargar. */
+  unit_cost: number | null;
   recurring: string;
   net: number;
   total: number;
@@ -27,12 +34,15 @@ interface LineItemsPanelProps {
   locale: string;
   items: LineItemView[];
   totals: { subtotal: number; discount: number; net: number; tax: number; total: number };
+  /** Margen de las líneas con costo (null si ninguna tiene). Interno: no va al quote. */
+  margin: (Margin & { covered: number }) | null;
   amountOverride: boolean;
   dealAmount: number;
-  products: Array<{ id: string; name: string; price: number; currency: string; recurring: string }>;
+  /** Productos activos; `folder` es el nombre de su carpeta del catálogo (null = sin carpeta). */
+  products: Array<{ id: string; name: string; price: number; currency: string; recurring: string; folder?: string | null }>;
 }
 
-type NumField = 'quantity' | 'unit_price' | 'discount_pct' | 'tax_pct';
+type NumField = 'quantity' | 'unit_price' | 'discount_pct' | 'tax_pct' | 'unit_cost' | 'term_months';
 
 const API_FIELD: Record<NumField | 'name', string> = {
   name: 'name',
@@ -40,7 +50,22 @@ const API_FIELD: Record<NumField | 'name', string> = {
   unit_price: 'unitPrice',
   discount_pct: 'discountPct',
   tax_pct: 'taxPct',
+  unit_cost: 'unitCost',
+  term_months: 'termMonths',
 };
+
+const NUM_FIELDS = ['quantity', 'unit_price', 'unit_cost'] as const;
+
+const FIELD_LABEL: Record<NumField, string> = {
+  quantity: 'qty',
+  unit_price: 'unitPrice',
+  unit_cost: 'unitCost',
+  discount_pct: 'discountPct',
+  tax_pct: 'taxPct',
+  term_months: 'termMonths',
+};
+
+type DiscountMode = 'pct' | 'amount';
 
 /**
  * Line items del deal: tabla editable en línea (se guarda al salir del campo),
@@ -52,6 +77,7 @@ export default function LineItemsPanel({
   locale,
   items,
   totals,
+  margin,
   amountOverride,
   dealAmount,
   products,
@@ -62,8 +88,17 @@ export default function LineItemsPanel({
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [custom, setCustom] = useState({ name: '', quantity: '1', price: '' });
+  const [discModes, setDiscModes] = useState<Record<string, DiscountMode>>({});
   const [pendingAdd, setPendingAdd] = useState<(() => Promise<boolean>) | null>(null);
   const confirmRef = useRef<HTMLDialogElement>(null);
+  // Con carpetas en el catálogo, el selector las muestra como grupos (sin carpetas, la lista de siempre).
+  const productGroups = groupProductsByFolder(products);
+  const productOption = (p: LineItemsPanelProps['products'][number]) => (
+    <option key={p.id} value={p.id}>
+      {p.name} · {formatMoney(p.price, p.currency, locale, true)}
+      {p.recurring !== 'none' ? ` / ${t(`enums.recurring.${p.recurring}`)}` : ''}
+    </option>
+  );
 
   useEffect(() => {
     const d = confirmRef.current;
@@ -142,10 +177,37 @@ export default function LineItemsPanel({
       void call(`${base}/${item.id}`, 'PATCH', { name: v });
       return;
     }
+    // El costo y el plazo se pueden vaciar: vuelven a "sin cargar" (sin margen, un período).
+    if ((field === 'unit_cost' || field === 'term_months') && raw.trim() === '') {
+      if (item[field] !== null) void call(`${base}/${item.id}`, 'PATCH', { [API_FIELD[field]]: null });
+      return;
+    }
+    if (field === 'term_months' && !(Number.isInteger(Number(raw)) && Number(raw) >= 1 && Number(raw) <= 120)) return;
     const n = Number(raw);
-    if (raw.trim() === '' || !Number.isFinite(n) || n === item[field]) return;
+    if (raw.trim() === '' || !Number.isFinite(n) || n < 0 || n === item[field]) return;
     if (field === 'quantity' && n <= 0) return;
     void call(`${base}/${item.id}`, 'PATCH', { [API_FIELD[field]]: n });
+  }
+
+  /** Modo del descuento de cada línea: el guardado (monto fijo si tiene) o el que se eligió recién. */
+  const discMode = (item: LineItemView): DiscountMode =>
+    discModes[item.id] ?? (item.discount_amount > 0 ? 'amount' : 'pct');
+
+  /** Guarda el descuento en el modo dado; el otro queda en 0 (una línea usa uno de los dos). */
+  function saveDiscount(item: LineItemView, mode: DiscountMode, raw: string) {
+    const n = raw.trim() === '' ? 0 : Number(raw);
+    if (!Number.isFinite(n) || n < 0) return;
+    const pct = mode === 'pct' ? Math.min(n, 100) : 0;
+    const amount = mode === 'amount' ? n : 0;
+    if (pct === item.discount_pct && amount === item.discount_amount) return;
+    void call(`${base}/${item.id}`, 'PATCH', { discountPct: pct, discountAmount: amount });
+  }
+
+  function changeDiscountMode(item: LineItemView, mode: DiscountMode) {
+    const value = discMode(item) === 'amount' ? item.discount_amount : item.discount_pct;
+    setDiscModes((m) => ({ ...m, [item.id]: mode }));
+    // El número que estaba pasa al otro modo (10% pasa a 10 por unidad), como en HubSpot.
+    if (value > 0) saveDiscount(item, mode, String(value));
   }
 
   const fromItems = items.length > 0 && !amountOverride;
@@ -162,40 +224,48 @@ export default function LineItemsPanel({
                 <th>{t('lineItems.item')}</th>
                 <th className="num">{t('lineItems.qty')}</th>
                 <th className="num">{t('lineItems.unitPrice')}</th>
-                <th className="num">{t('lineItems.discountPct')}</th>
+                <th className="num">{t('lineItems.unitCost')}</th>
+                <th className="num">{t('lineItems.discount')}</th>
                 <th className="num">{t('lineItems.taxPct')}</th>
+                <th className="num">{t('lineItems.termMonths')}</th>
                 <th className="num">{t('lineItems.amount')}</th>
                 <th aria-label={t('common.actions')} />
               </tr>
             </thead>
             <tbody>
               {items.map((item) => (
-                <tr key={`${item.id}-${item.updated_at}`} className={busy ? 'li-busy' : undefined}>
+                <tr key={`${item.id}-${item.updated_at}`} className={busy ? 'li-busy' : undefined} data-testid="li-row" data-id={item.id}>
                   <td>
                     <input
                       className="li-input li-name"
                       defaultValue={item.name}
+                      title={item.name}
                       aria-label={t('lineItems.item')}
                       maxLength={500}
                       onBlur={(e) => save(item, 'name', e.target.value)}
                     />
                     <span className="li-sub mono">
-                      {[item.sku, item.recurring !== 'none' ? t(`enums.recurring.${item.recurring}`) : '']
+                      {[
+                        item.sku,
+                        item.recurring !== 'none' ? t(`enums.recurring.${item.recurring}`) : '',
+                        item.recurring !== 'none' && item.term_months ? t('lineItems.periodsNote', { months: item.term_months }) : '',
+                      ]
                         .filter(Boolean)
                         .join(' · ')}
                     </span>
                   </td>
-                  {(['quantity', 'unit_price', 'discount_pct', 'tax_pct'] as const).map((f) => (
-                    <td key={f} className="num">
+                  {NUM_FIELDS.map((f) => (
+                    <td key={f} className="num" data-label={t(`lineItems.${FIELD_LABEL[f]}` as 'lineItems.qty')}>
                       <input
                         className="li-input li-num mono"
                         type="number"
                         min={f === 'quantity' ? 0.0001 : 0}
-                        max={f === 'discount_pct' || f === 'tax_pct' ? 100 : undefined}
                         step="any"
                         inputMode="decimal"
-                        defaultValue={item[f]}
-                        aria-label={t(`lineItems.${f === 'quantity' ? 'qty' : f === 'unit_price' ? 'unitPrice' : f === 'discount_pct' ? 'discountPct' : 'taxPct'}`)}
+                        defaultValue={item[f] ?? ''}
+                        placeholder={f === 'unit_cost' ? '—' : undefined}
+                        data-testid={`li-${f.replace('_', '-')}`}
+                        aria-label={t(`lineItems.${FIELD_LABEL[f]}` as 'lineItems.qty')}
                         onBlur={(e) => save(item, f, e.target.value)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
@@ -203,8 +273,87 @@ export default function LineItemsPanel({
                       />
                     </td>
                   ))}
-                  <td className="num mono li-amount" title={`${t('lineItems.total')}: ${money(item.total)}`}>
+                  <td className="num" data-label={t('lineItems.discount')}>
+                    <span className="li-disc">
+                      <input
+                        className="li-input li-num mono"
+                        type="number"
+                        min={0}
+                        max={discMode(item) === 'pct' ? 100 : undefined}
+                        step="any"
+                        inputMode="decimal"
+                        defaultValue={discMode(item) === 'amount' ? item.discount_amount : item.discount_pct}
+                        data-testid="li-discount"
+                        aria-label={t('lineItems.discount')}
+                        onBlur={(e) => saveDiscount(item, discMode(item), e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                        }}
+                      />
+                      <select
+                        className="li-disc-mode"
+                        value={discMode(item)}
+                        disabled={busy}
+                        aria-label={t('lineItems.discountType')}
+                        data-testid="li-discount-mode"
+                        onChange={(e) => changeDiscountMode(item, e.target.value as DiscountMode)}
+                      >
+                        <option value="pct">{t('lineItems.discountTypePct')}</option>
+                        <option value="amount">{t('lineItems.discountTypeAmount', { currency })}</option>
+                      </select>
+                    </span>
+                  </td>
+                  <td className="num" data-label={t('lineItems.taxPct')}>
+                    <input
+                      className="li-input li-num mono"
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="any"
+                      inputMode="decimal"
+                      defaultValue={item.tax_pct}
+                      data-testid="li-tax-pct"
+                      aria-label={t('lineItems.taxPct')}
+                      onBlur={(e) => save(item, 'tax_pct', e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                        }}
+                    />
+                  </td>
+                  <td className="num" data-label={t('lineItems.termMonths')}>
+                    {item.recurring === 'none' ? (
+                      <span className="li-term-none muted" data-testid="li-term-none">
+                        {t('lineItems.termOneTime')}
+                      </span>
+                    ) : (
+                      <input
+                        className="li-input li-num mono"
+                        type="number"
+                        min={1}
+                        max={120}
+                        step={1}
+                        inputMode="numeric"
+                        defaultValue={item.term_months ?? ''}
+                        placeholder="—"
+                        data-testid="li-term-months"
+                        aria-label={t('lineItems.termMonths')}
+                        onBlur={(e) => save(item, 'term_months', e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                        }}
+                      />
+                    )}
+                  </td>
+                  <td className="num mono li-amount" data-label={t('lineItems.amount')} data-testid="li-net" data-net={item.net} title={`${t('lineItems.total')}: ${money(item.total)}`}>
                     {money(item.net)}
+                    {(() => {
+                      const m = lineMargin(item, currency);
+                      return m ? (
+                        <span className={`li-sub li-margin${m.margin < 0 ? ' is-neg' : ''}`} data-testid="li-line-margin" data-margin={m.margin}>
+                          {t('lineItems.marginShort', { amount: money(m.margin), pct: m.pct ?? 0 })}
+                        </span>
+                      ) : null;
+                    })()}
                   </td>
                   <td className="li-actions">
                     <button
@@ -242,6 +391,20 @@ export default function LineItemsPanel({
           )}
           <dt className="li-grand">{t('lineItems.total')}</dt>
           <dd className="li-grand">{money(totals.total)}</dd>
+          {margin && (
+            <>
+              <dt className="li-margin-row">
+                {t('lineItems.margin')}
+                {margin.covered < items.length && (
+                  <span className="li-margin-note"> {t('lineItems.marginCovered', { covered: margin.covered, count: items.length })}</span>
+                )}
+              </dt>
+              <dd className={`li-margin-row${margin.margin < 0 ? ' is-neg' : ''}`} data-testid="li-margin" data-margin={margin.margin}>
+                {money(margin.margin)}
+                {margin.pct !== null && <span className="li-margin-pct"> · {margin.pct}%</span>}
+              </dd>
+            </>
+          )}
         </dl>
       )}
 
@@ -251,6 +414,7 @@ export default function LineItemsPanel({
           value=""
           disabled={busy}
           aria-label={t('lineItems.addProduct')}
+          data-testid="li-add-product"
           onChange={(e) => {
             const v = e.target.value;
             e.target.value = '';
@@ -258,12 +422,15 @@ export default function LineItemsPanel({
           }}
         >
           <option value="">{products.length ? t('lineItems.addProduct') : t('lineItems.noProducts')}</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} · {formatMoney(p.price, p.currency, locale, true)}
-              {p.recurring !== 'none' ? ` / ${t(`enums.recurring.${p.recurring}`)}` : ''}
-            </option>
-          ))}
+          {productGroups.map((g) =>
+            g.folder === null && productGroups.length === 1 ? (
+              g.items.map(productOption)
+            ) : (
+              <optgroup key={g.folder ?? ''} label={g.folder ?? t('products.folders.noFolder')} data-testid="li-product-group">
+                {g.items.map(productOption)}
+              </optgroup>
+            ),
+          )}
         </select>
         {!adding ? (
           <button type="button" className="link-btn" onClick={() => setAdding(true)} data-testid="li-add-custom">

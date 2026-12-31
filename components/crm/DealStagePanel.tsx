@@ -44,10 +44,12 @@ interface DealStagePanelProps {
    */
   editRule?: StageEditRule | null;
   me?: string;
+  /** Ve el deal pero no lo puede editar (CRM › Ajustes › Acceso): la etapa no se mueve. */
+  readOnly?: boolean;
 }
 
 /** Select de stage del pipeline del deal → POST /move (lost pide motivo, won confirma). */
-export default function DealStagePanel({ dealId, stages, currentStageId, variant = 'progress', onMoved, rules = null, editRule = null, me = '' }: DealStagePanelProps) {
+export default function DealStagePanel({ dealId, stages, currentStageId, variant = 'progress', onMoved, rules = null, editRule = null, me = '', readOnly = false }: DealStagePanelProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [pending, setPending] = useState<StageOption | null>(null);
@@ -153,7 +155,7 @@ export default function DealStagePanel({ dealId, stages, currentStageId, variant
   const lostStage = stages.find((s) => s.is_lost);
   const currentIdx = openStages.findIndex((s) => s.id === currentStageId);
   const allowed = rules && hasPipelineRules(rules) ? allowedTargets(stages, currentStageId, rules) : null;
-  const currentLocked = stageLockedFor(editRule, currentStageId, me);
+  const currentLocked = readOnly || stageLockedFor(editRule, currentStageId, me);
   const blocked = (id: string) => currentLocked || stageLockedFor(editRule, id, me) || (allowed ? !allowed.has(id) : false);
   const closedWon = wonStage?.id === currentStageId;
   const closedLost = lostStage?.id === currentStageId;
@@ -228,7 +230,7 @@ export default function DealStagePanel({ dealId, stages, currentStageId, variant
       )}
       {currentLocked && (
         <p className="ui-help" data-testid="deal-stage-locked">
-          {t('pipelineRules.locked')}
+          {readOnly ? t('recordAccess.readOnlyNote') : t('pipelineRules.locked')}
         </p>
       )}
       {pending?.is_lost ? (

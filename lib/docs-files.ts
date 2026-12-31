@@ -124,6 +124,18 @@ export function docsFileHref(pageId: string, blockId: string, opts: { download?:
   return opts.download ? `${base}?download=1` : base;
 }
 
+/**
+ * La ruta de un bloque es la misma aunque se reemplace su archivo, y el
+ * navegador la guarda unos minutos: se le suma una versión que sale del
+ * archivo guardado, así un reemplazo se ve en el momento (la ruta la ignora).
+ */
+export function versionedFileHref(href: string, storageUrl: string | undefined): string {
+  if (!storageUrl || !href) return href;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < storageUrl.length; i++) h = Math.imul(h ^ storageUrl.charCodeAt(i), 0x01000193);
+  return `${href}${href.includes('?') ? '&' : '?'}v=${(h >>> 0).toString(36)}`;
+}
+
 /** "980 B", "12.4 KB", "3.1 MB". */
 export function formatFileSize(bytes: number | null | undefined): string {
   const n = Math.max(0, Number(bytes) || 0);
@@ -279,4 +291,24 @@ function shortHash(s: string): string {
 /** URL (con chequeo de acceso) del ícono o la portada subidos de una página. */
 export function pageImageHref(pageId: string, kind: 'icon' | 'cover', value: string): string {
   return `${docsFileHref(pageId, kind)}?v=${shortHash(value)}`;
+}
+
+/**
+ * Al pegar en un bloque de texto, ¿se suben los archivos del portapapeles o gana el texto?
+ * Sin HTML (captura de pantalla, archivo del Finder) suben los archivos. Con HTML gana el texto
+ * (Word, Excel y la web ponen también una imagen de lo copiado), salvo que no haya texto en
+ * ninguno de los dos: "Copiar imagen" en el navegador deja solo `<img>` y la imagen, y pegarlo
+ * no hacía nada.
+ */
+export function pasteTakesFiles(files: readonly unknown[], html: string, plain: string): boolean {
+  if (!files.length) return false;
+  if (!html) return true;
+  if (plain.trim()) return false;
+  const text = html
+    .replace(/<(style|script|title)\b[\s\S]*?<\/\1>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;|&#160;|&#xa0;/gi, ' ')
+    .trim();
+  return !text;
 }

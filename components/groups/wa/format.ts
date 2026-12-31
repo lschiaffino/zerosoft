@@ -6,6 +6,7 @@
 import { parseDbUtc } from '@/lib/utils';
 import { inviteLinks } from '@/lib/wa-invite';
 import { formatPhone } from '@/components/inbox/wa/util';
+import { trimUrlEnd } from '@/lib/wa-url-end';
 
 const DAY = 86_400_000;
 
@@ -50,6 +51,23 @@ export function dayLabel(iso: string, locale: string, now = new Date()): string 
   if (days === 1) return relativeDay(-1, locale);
   if (days < 7) return capitalize(d.toLocaleDateString(locale, { weekday: 'long' }), locale);
   return d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+}
+
+export type LastSeenKey = 'today' | 'yesterday' | 'on';
+
+/**
+ * "últ. vez hoy a las 14:05" / "ayer a las…" / "el 3 dic a las…", como WhatsApp Web (Lines e Inbox). `say` arma la
+ * frase con la clave de cada app. Una hora que no se puede leer da ''.
+ */
+export function lastSeenText(iso: string, locale: string, say: (key: LastSeenKey, values: { time: string; date: string }) => string, now = new Date()): string {
+  const d = parseDbUtc(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const time = d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  const days = Math.round((startOfDay(now) - startOfDay(d)) / DAY);
+  if (days <= 0) return say('today', { time, date: '' });
+  if (days === 1) return say('yesterday', { time, date: '' });
+  const date = d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  return say('on', { time, date });
 }
 
 /** Clave del día local (para agrupar mensajes por día en la zona de quien mira). */
@@ -115,31 +133,97 @@ export function splitFileName(name: string, tail = 10): [string, string] {
   return [chars.slice(0, -tail).join(''), chars.slice(-tail).join('')];
 }
 
-/** Texto con links: partes de texto y de URL (sin HTML). */
-export function linkify(text: string): Array<{ text: string; href?: string }> {
-  const out: Array<{ text: string; href?: string }> = [];
+/** Extensiones de archivo que no son un dominio de mail (imágenes retina "@2x", documentos, audio y video). */
+const FILE_END = /\.(png|jpe?g|gif|webp|svg|heic|heif|avif|bmp|tiff?|ico|pdf|docx?|xlsx?|pptx?|csv|txt|mp4|m4v|webm|mp3|m4a|wav|ogg|opus|zip|rar|7z)$/i;
+
+/** Texto con links: partes de texto, de URL y de teléfono (sin HTML). */
+export function linkify(text: string): Array<{ text: string; href?: string; phone?: string }> {
+  const out: Array<{ text: string; href?: string; phone?: string }> = [];
   // Como WhatsApp: links con http(s), los que empiezan con www. y los mails (mailto:). El signo final de la
-  // oración (punto, coma, paréntesis) no entra en el link.
-  const re = /\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]|www\.[^\s<>"']+[^\s<>"'.,;:!?)\]]|[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,})/gi;
+  // oración (punto, coma, un paréntesis que no es del link) no entra en el link. Los teléfonos también se marcan (phoneIn).
+  const re = /\b(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,})/gi;
+  const push = (chunk: string) => {
+    for (const p of phoneParts(chunk)) out.push(p);
+  };
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
-    if (m.index > last) out.push({ text: text.slice(last, m.index) });
-    const raw = m[1];
+    const isUrl = /^(https?:\/\/|www\.)/i.test(m[1]);
+    const raw = isUrl ? trimUrlEnd(m[1], text.slice(0, m.index)) : m[1];
+    // "https://." o "www.," solos no son un link.
+    if (isUrl && !/^(https?:\/\/|www\.)./i.test(raw)) continue;
+    // Un archivo con "@" ("logo@2x.png") no es un mail: termina en una extensión de archivo, no en un dominio.
+    // (con lo que sigue pegado: el mail termina en letras y "clip@1080p.mp4" se cortaba en ".mp").
+    if (!isUrl && FILE_END.test(raw + (/^[a-z0-9]*/i.exec(text.slice(m.index + raw.length))?.[0] ?? ''))) continue;
+    if (m.index > last) push(text.slice(last, m.index));
     const href = /^https?:\/\//i.test(raw) ? raw : /^www\./i.test(raw) ? `https://${raw}` : `mailto:${raw}`;
     out.push({ text: raw, href });
     last = m.index + raw.length;
   }
-  if (last < text.length) out.push({ text: text.slice(last) });
+  if (last < text.length) push(text.slice(last));
   return out;
+}
+
+/**
+ * Un teléfono escrito en un mensaje, como lo marca WhatsApp: con "+" y de 8 a 15 dígitos, o sin "+" desde 10
+ * dígitos (un número local con característica), con espacios, guiones, puntos o paréntesis entre los grupos.
+ * No toma una mención ("@5491155550000"), ni dígitos pegados a letras (un código de pedido "AB1234567890"),
+ * ni una fecha, una hora o un importe con separador de miles. `phone` son solo los dígitos.
+ * Tampoco un número de pedido con "#" ni lo que tiene la forma de un documento (ID_SHAPES): en un chat de trabajo se
+ * escriben todo el tiempo, y WhatsApp no los marca porque no son un teléfono válido.
+ */
+const PHONE_RE = /(?<![\p{L}\p{N}@+_/.#-])(\+?\(?\d[\d\s().-]{6,22}\d)(?![\p{L}\p{N}@_])/gu;
+
+/** CUIT/CUIL ("20-12345678-9"), CPF ("123.456.789-09") y número de factura ("0003-00012345", punto de venta y número). */
+const ID_SHAPES = [/^\d{2}-\d{8}-\d$/, /^\d{3}\.\d{3}\.\d{3}-\d{2}$/, /^\d{4,5}-\d{8}$/];
+
+export function phoneParts(text: string): Array<{ text: string; phone?: string }> {
+  const out: Array<{ text: string; phone?: string }> = [];
+  let last = 0;
+  PHONE_RE.lastIndex = 0;
+  for (let m = PHONE_RE.exec(text); m; m = PHONE_RE.exec(text)) {
+    const raw = m[1];
+    const digits = raw.replace(/\D/g, '');
+    const plus = raw.startsWith('+');
+    // Separadores de a uno (un "  " o "--" son dos números) y sin saltos de línea.
+    const clean = !/[\s().-]{2,}/.test(raw.replace(/\) /g, ')').replace(/ \(/g, '(')) && !/\n/.test(raw);
+    // Un importe con separador de miles ("1.234.567.890") no es un teléfono.
+    const amount = /^\d{1,3}([.,]\d{3})+$/.test(raw);
+    const id = ID_SHAPES.some((re) => re.test(raw));
+    if (!clean || amount || id || digits.length > 15 || digits.length < (plus ? 8 : 10)) continue;
+    if (m.index > last) out.push({ text: text.slice(last, m.index) });
+    out.push({ text: raw, phone: digits });
+    last = m.index + raw.length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out.length ? out : [{ text }];
+}
+
+/**
+ * Un emoji entero (un grafema): dibujo, bandera (dos letras regionales) o tecla (1️⃣, #️⃣). Un dígito suelto no, ni un
+ * símbolo que se ve como texto (© o ™ sin el selector de emoji).
+ */
+const EMOJI_GRAPHEME = /^(?:(?=.*\p{Extended_Pictographic})(?=.*[\p{Emoji_Presentation}\ufe0f\p{Emoji_Modifier}\u200d\u{e0020}-\u{e007f}])[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Emoji_Component}\u200d\ufe0f\u{e0020}-\u{e007f}]+|\p{Regional_Indicator}{2}|[0-9#*]\ufe0f?\u20e3)$/u;
+
+function graphemes(text: string): string[] {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (s) => s.segment);
+  return Array.from(text);
+}
+
+/**
+ * Cuántos emojis tiene un mensaje que es solo emojis (1 a 3), o 0 si tiene otra cosa o más de 3. Como WhatsApp, un
+ * emoji compuesto cuenta como uno (👨‍👩‍👧‍👦, 👍🏽, 🇦🇷, 1️⃣): con cuántos son, el tamaño (uno solo, el más grande).
+ */
+export function emojiCount(text: string): 0 | 1 | 2 | 3 {
+  const t = text.trim();
+  if (!t || t.length > 80) return 0;
+  const parts = graphemes(t.replace(/\s+/g, ''));
+  if (parts.length > 3 || !parts.every((g) => EMOJI_GRAPHEME.test(g))) return 0;
+  return parts.length as 1 | 2 | 3;
 }
 
 /** Solo emojis (1 a 3): WhatsApp los muestra grandes y sin burbuja de color. */
 export function onlyEmoji(text: string): boolean {
-  const t = text.trim();
-  if (!t || t.length > 24) return false;
-  const stripped = t.replace(/[\s‍️]/g, '');
-  if (!/^\p{Extended_Pictographic}+$/u.test(stripped.replace(/\p{Emoji_Modifier}/gu, ''))) return false;
-  return Array.from(stripped.replace(/\p{Emoji_Modifier}/gu, '')).length <= 3;
+  return emojiCount(text) > 0;
 }
 
 /** URL de un video para mostrar su primer cuadro como miniatura (sin reproducirlo). */
@@ -176,7 +260,7 @@ export function waveBars(wave: number[] | undefined, seed: string, n = 36): numb
 /** Primer link http(s) de un texto (sin la puntuación del final). */
 export function firstUrl(text: string): string {
   const m = /\bhttps?:\/\/[^\s<>"']+/i.exec(text ?? '');
-  return m ? m[0].replace(/[).,;:!?]+$/, '') : '';
+  return m ? trimUrlEnd(m[0], text.slice(0, m.index)) : '';
 }
 
 /** El link de la tarjeta del mensaje: la primera invitación a un grupo de WhatsApp si hay, si no el primer link. */

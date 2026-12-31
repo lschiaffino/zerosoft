@@ -6,7 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import dynamic from 'next/dynamic';
 import { isTypingTarget as isTextTarget, markGoPending } from './trackCommands';
-import { activeRowElement, installCursor, moveActive, resetCursor } from './kbCursor';
+import { activeRowElement, installCursor, moveActive, resetCursor, restoreCursorOnReturn, syncCursor, takeReturnIssue } from './kbCursor';
+import { isIssuePage } from './trackNav';
 import { TrackToast, useToday } from './InlineEditors';
 import { buildTrackUiLabels } from './ui-labels';
 import { TRACK_NEW_ISSUE_EVENT, type IssueDraft, type ProjectContext } from './useIssueStore';
@@ -94,24 +95,24 @@ export default function TrackShortcuts() {
       // La tarjeta del tour guiado (.zs-tour) no es modal: con ella abierta los atajos siguen andando.
       if (isTypingTarget(e.target) || document.querySelector('[role="dialog"]:not(.zs-tour), dialog[open]')) return;
       const key = e.key.toLowerCase();
-      // G y después una tecla navega, como en Linear (G I inbox, G M mis tareas…).
+      // G y después una tecla navega, como en Linear (G I inbox, G M mis tareas…). La segunda tecla con destino la
+      // toma onGoKey (abajo, en captura); acá llega la que no lleva a ningún lado, y se descarta.
       if (goPending.current && Date.now() - goPending.current < 1200 && !e.shiftKey) {
         goPending.current = 0;
         markGoPending(0);
-        let target = GO_TARGETS[key];
-        if (target) {
-          e.preventDefault();
-          // G T: el triage del team que se está mirando (la página resuelve el primero si no hay).
-          const team = document.querySelector<HTMLElement>('[data-track-project-id]')?.dataset.trackProjectId;
-          if (key === 't' && team) target = `${target}?team=${encodeURIComponent(team)}`;
-          if (key === 'c' && team) target = `${target}?team=${encodeURIComponent(team)}`;
-          router.push(target);
-        }
         return;
       }
       if (key === 'g' && !e.shiftKey) {
         goPending.current = Date.now();
         markGoPending(goPending.current);
+        return;
+      }
+      // /: la búsqueda de la lista abierta si hay una (la enfoca ella y frena el evento); si no, Track › Search,
+      // que busca en todos los issues por ID, título, descripción y comentarios (como / en Linear).
+      if (e.key === '/' && !e.shiftKey) {
+        window.setTimeout(() => {
+          if (!e.defaultPrevented && !document.querySelector('.track-filters input[type="search"]')) router.push('/app/track/search');
+        }, 0);
         return;
       }
       if (key === 'c' && !e.shiftKey) {
@@ -149,10 +150,32 @@ export default function TrackShortcuts() {
       const detail = (e as CustomEvent<{ id: string; data: Record<string, unknown> } | undefined>).detail;
       if (detail?.id) void openModal(detail);
     };
+    // G + tecla, la segunda: en captura, antes que los atajos de una tecla de la página. Sin esto, G C en una lista
+    // abría el composer (C) o iba a los cycles según qué listener se había registrado primero.
+    const onGoKey = (e: KeyboardEvent) => {
+      if (!goPending.current || Date.now() - goPending.current >= 1200) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat) return;
+      if (isTypingTarget(e.target) || document.querySelector('[role="dialog"]:not(.zs-tour), dialog[open]')) return;
+      const key = e.key.toLowerCase();
+      let target = GO_TARGETS[key];
+      if (!target) return;
+      e.preventDefault();
+      e.stopPropagation();
+      goPending.current = 0;
+      markGoPending(0);
+      // G T: el triage del team que se está mirando (la página resuelve el primero si no hay).
+      const team = document.querySelector<HTMLElement>('[data-track-project-id]')?.dataset.trackProjectId;
+      if (key === 't' && team) target = `${target}?team=${encodeURIComponent(team)}`;
+      // G C: el cycle en curso del team que se está mirando (como Linear); sin uno, sus cycles.
+      if (key === 'c' && team) target = `/app/track/team/${encodeURIComponent(team)}/cycles/current`;
+      router.push(target);
+    };
+    window.addEventListener('keydown', onGoKey, true);
     window.addEventListener('keydown', onKey);
     window.addEventListener(TRACK_NEW_ISSUE_EVENT, onEvent);
     window.addEventListener(TRACK_OPEN_DRAFT_EVENT, onDraft);
     return () => {
+      window.removeEventListener('keydown', onGoKey, true);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener(TRACK_NEW_ISSUE_EVENT, onEvent);
       window.removeEventListener(TRACK_OPEN_DRAFT_EVENT, onDraft);
@@ -161,8 +184,18 @@ export default function TrackShortcuts() {
 
   // El cursor sigue al issue en cada render (S, P, A, ⌘Z, borrados); se suelta al navegar.
   useEffect(() => installCursor(), []);
+  // Al salir de la página de un issue a una que no es un issue (Atrás, Esc, un link), su fila queda marcada
+  // y a la vista apenas aparece. syncCursor ya: la lista guardada puede estar pintada antes de este efecto.
+  const prevPath = useRef(pathname);
   useEffect(() => {
+    const from = prevPath.current;
+    prevPath.current = pathname;
+    const back = from !== pathname && isIssuePage(from) && !isIssuePage(pathname) ? takeReturnIssue() : null;
     resetCursor();
+    if (back) {
+      restoreCursorOnReturn(back);
+      syncCursor();
+    }
   }, [pathname]);
 
   // ?newIssue=1 (desde ⌘K fuera de Track) → abre el modal y limpia el parámetro.

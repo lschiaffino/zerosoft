@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
       res.error === 'no_contact'
         ? 'This email could not be tracked.'
         : res.error === 'never_log'
-          ? "The recipients are on the workspace's never-log list."
+          ? "The recipients are on the workspace's or your never-log list."
           : 'Add at least one recipient.';
     return apiError(400, res.error, message);
   }

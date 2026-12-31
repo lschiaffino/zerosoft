@@ -6,7 +6,7 @@ import { moveLineToWorkspace, personalLines } from '@/lib/groups-line-move';
 import { makeUser } from './helpers';
 
 const db = () => getDb();
-const one = async <T,>(sql: string, ...args: unknown[]) => (await db().prepare(sql).get(...args)) as T;
+const one = async <T,>(sql: string, ...args: string[]) => (await db().prepare(sql).get(...args)) as T;
 
 /** Darwin AI con una persona que conectó una línea en su espacio personal, con un chat, un mensaje y vínculos personales. */
 async function setup() {

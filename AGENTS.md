@@ -96,6 +96,11 @@ which reports but doesn't block the merge. An entry expires after 21 days
 (`tests/unit/e2e-quarantine.test.ts` fails): by then the cause is fixed and
 the entry removed, or the test is deleted.
 
+To change the look in a spec that walks the five looks, use
+`switchLook(page, look)` from `tests/e2e/helpers/look.ts`, followed by a
+`page.goto`. It leaves the app (about:blank) before the change: a page left
+open reloads itself and aborts the next `goto` (`net::ERR_ABORTED`).
+
 ## Definition of done
 
 A feature is done when a person can use it end to end, not when its tests
@@ -172,6 +177,10 @@ it should be here too.
   carries the `SPDX-License-Identifier: LicenseRef-Zerosoft-EE` header.
 - **Design.** Reuse existing components and tokens. No pill shapes or large
   radii.
+- **Settings.** Complex or rarely used configuration goes behind a collapsed
+  "Advanced" section or a secondary page. The main settings screen shows only
+  what most people need, with sensible defaults. Simplify by hiding, never by
+  removing features.
 - **Copy.** Plain and concrete. No em dashes, no "it's not X, it's Y", no
   "no X, no Y, no Z" triads, no "free forever", no invented metrics or
   testimonials, and no claims about features that don't exist. Voice guide:
@@ -209,7 +218,8 @@ it should be here too.
 - On a pull request CI runs only the e2e of the areas the change touches,
   plus a core set (`scripts/e2e-select.mjs`, map in `scripts/e2e-areas.json`).
   Shared code, or a file the map doesn't know, runs the full suite; content,
-  docs, `desktop/` and Markdown run no e2e. Every push to `main` and a nightly
+  docs, `desktop/`, Markdown and the workflows other than `ci.yml` run no
+  e2e. Every push to `main` and a nightly
   run test everything, and a failure there opens the issue "CI: main is red".
   A new spec needs a home in `scripts/e2e-areas.json`
   (`tests/unit/e2e-select.test.ts` fails otherwise). Parts are split by

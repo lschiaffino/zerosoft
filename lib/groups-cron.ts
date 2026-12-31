@@ -92,6 +92,9 @@ export async function runGroupsCron(opts: { budgetMs?: number; importBudgetMs?: 
   // Los reintentos de webhooks (también los de Groups) los corre /api/cron/minute con retryDueWebhooks.
   // Round-robin de lo que quedó sin asignar (nadie disponible cuando llegó, o recién se armó la regla).
   const { sweepAutoAssign } = await import('./groups-inbox');
+  // Mensajes automáticos de bienvenida y ausencia de cada línea (lib/groups-auto-replies.ts).
+  const { runLinesAutoReplies } = await import('./groups-auto-replies');
+  const autoReplies = await runLinesAutoReplies().catch(() => null);
   const assigned = await sweepAutoAssign().catch(() => null);
   // Importación de chats al conectar un número: una tanda por corrida (claim por fila; retoma donde quedó).
   const { runImports } = await import('./groups-import');
@@ -102,5 +105,5 @@ export async function runGroupsCron(opts: { budgetMs?: number; importBudgetMs?: 
   // Repaso diario de cada número: contactos, nombres, info, asuntos, descripciones, miembros y fotos (despacio, retoma donde quedó).
   const { refreshLinesDaily } = await import('./wa-contacts-refresh');
   const daily = await refreshLinesDaily(new Date(), Date.now() + (opts.dailyBudgetMs ?? 10_000)).catch(() => null);
-  return { woke, flagged, breached, reminders, recurring, broadcasts, remoteTickets, hubspotLinked, hubspotNotes, hubspotCreated, hubspotSync, assigned, imports, periskopeHistory, daily };
+  return { woke, flagged, breached, reminders, recurring, broadcasts, remoteTickets, hubspotLinked, hubspotNotes, hubspotCreated, hubspotSync, assigned, autoReplies, imports, periskopeHistory, daily };
 }

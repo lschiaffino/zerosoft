@@ -149,8 +149,8 @@ interface Plan {
   defaultStage: { id: string; pipelineId: string } | null;
   owners: Record<string, string>;
   defaultOwnerId: string;
-  /** [empresa nuestra, id ajeno de la madre]: madres que todavía no se importaron. */
-  pendingParents: Array<[string, string]>;
+  /** [empresa nuestra, id ajeno de la madre, id ajeno de la empresa si este import la escribió]: madres que todavía no se importaron. */
+  pendingParents: Array<[string, string, string?]>;
   /** Owners ajenos sin persona en el workspace (id → email): sus registros esperan a que se unan. */
   pendingOwners?: Record<string, string>;
   overwriteLocal?: boolean;
@@ -898,8 +898,12 @@ async function writeCompany(ctx: WriteCtx, src: SrcCompany, extMap: Map<string, 
   extMap.set(src.id, id);
   if (src.parentId) {
     const parent = extMap.get(src.parentId) ?? (await extLookup(db, userId, ctx.provider, 'company', [src.parentId])).get(src.parentId);
-    if (parent) await setParent(ctx, id, parent, src.id);
-    else ctx.plan.pendingParents.push([id, src.parentId]);
+    if (parent) {
+      await setParent(ctx, id, parent, src.id);
+      // Poner la empresa madre también es escritura del import: si no, con un
+      // segundo de diferencia la empresa quedaba "editada en zerosoft".
+      if (touch) await extSet(db, userId, ctx.provider, 'company', src.id, id);
+    } else ctx.plan.pendingParents.push(touch ? [id, src.parentId, src.id] : [id, src.parentId]);
   }
 }
 
@@ -1314,10 +1318,13 @@ async function resolvePendingParents(job: JobRow, plan: Plan, errors: string[]):
   const db = getDb();
   const parents = await extLookup(db, job.user_id, job.provider, 'company', plan.pendingParents.map(([, p]) => p));
   const ctx = { db, userId: job.user_id, errors } as unknown as WriteCtx;
-  for (const [child, parentExt] of plan.pendingParents) {
+  for (const [child, parentExt, childExt] of plan.pendingParents) {
     const parent = parents.get(parentExt);
-    if (parent) await setParent(ctx, child, parent, parentExt);
-    else errors.push(`company ${parentExt}: parent company not found in the import, skipped`);
+    if (parent) {
+      await setParent(ctx, child, parent, parentExt);
+      // Misma razón que en writeCompany: la fecha del import queda después de esta escritura.
+      if (childExt) await extSet(db, job.user_id, job.provider, 'company', childExt, child);
+    } else errors.push(`company ${parentExt}: parent company not found in the import, skipped`);
   }
   plan.pendingParents = [];
 }

@@ -31,6 +31,10 @@ import AssignmentHistory from './AssignmentHistory';
 import { parseDbUtc } from '@/lib/utils';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { chatLabel } from './wa/format';
+import { MuteDialog } from './wa/lazy-dialogs';
+import ChatToneSelect from './wa/ChatToneSelect';
+import { isMutedForever, muteUntil, type MuteChoice } from '@/lib/mute';
+import { longWhen } from '@/lib/when-presets';
 
 interface CrmRef {
   id: string;
@@ -89,6 +93,7 @@ export default function ChatDetails({
   notesKey = '',
   aiUnread = 0,
   aiUnreadFrom,
+  aiOn = true,
   onJumpToMessage,
 }: {
   chat: ChatDto;
@@ -114,6 +119,8 @@ export default function ChatDetails({
   aiUnread?: number;
   /** El primer mensaje sin leer al abrir el chat. */
   aiUnreadFrom?: string;
+  /** false: un admin le apagó la IA de Lines a quien mira (Ajustes › Acceso); no hay pestaña AI. */
+  aiOn?: boolean;
   /** Desde la conversación: un destacado lleva a su mensaje (sin esto no hay lista de destacados). */
   onJumpToMessage?: (id: string) => void;
 }) {
@@ -124,6 +131,7 @@ export default function ChatDetails({
   const locale = useLocale();
   const inbox = useGroupsInbox();
   const [toast, showToast] = useToast();
+  const [muteOpen, setMuteOpen] = useState(false);
   const [members, setMembers] = useState(initialMembers);
   // Un miembro abre su ficha (como en WhatsApp), con Mensaje para ir a su chat 1:1 en la línea.
   const personSheet = useLinesPersonSheet(chat.id, (code) => showToast(errText(code), true), (text) => showToast(text));
@@ -420,6 +428,40 @@ export default function ChatDetails({
       )}
 
       <section className="gr-detail-section">
+        {/* Silenciar, como en la info del contacto de WhatsApp: prenderlo abre el cuadro (8 horas, 1 semana o siempre). */}
+        <label className="ui-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            data-testid="details-mute"
+            checked={chat.muted}
+            onChange={(e) => {
+              if (e.target.checked) return setMuteOpen(true);
+              void patch({ mutedUntil: null }).then((r) => r && showToast(t('wa.unmuted')));
+            }}
+          />
+          {t('wa.mute')}
+        </label>
+        {chat.muted && chat.mutedUntil && !isMutedForever(chat.mutedUntil) && (
+          <p className="ui-help" data-testid="details-muted-until">
+            {t('wa.mutedUntil', { when: longWhen(chat.mutedUntil, locale) })}
+          </p>
+        )}
+        <MuteDialog
+          open={muteOpen}
+          onConfirm={(choice: MuteChoice) => {
+            setMuteOpen(false);
+            void patch({ mutedUntil: muteUntil(choice) }).then(
+              (r) => r && showToast(t(choice === '8h' ? 'wa.muteDialog.done8h' : choice === 'week' ? 'wa.muteDialog.doneWeek' : 'wa.muteDialog.doneAlways')),
+            );
+          }}
+          onCancel={() => setMuteOpen(false)}
+        />
+      </section>
+
+      <ChatToneSelect chatId={chat.id} muted={chat.muted} variant="lines" />
+
+      <section className="gr-detail-section">
         <label className="ui-switch">
           <input
             type="checkbox"
@@ -708,28 +750,32 @@ export default function ChatDetails({
             { id: 'notes', label: tdet('tabs.notes'), icon: <Note size={18} />, content: <ChatNotes chatId={chat.id} people={people} me={me} version={notesKey} onJumpToMessage={onJumpToMessage} /> },
             { id: 'tasks', label: tdet('tabs.tasks'), icon: <CheckCircle size={18} />, content: tasksSection },
             { id: 'crm', label: tdet('tabs.crm'), icon: <BriefcaseIcon size={18} />, content: crmSection },
-            {
-              id: 'ai',
-              label: tdet('tabs.ai'),
-              icon: <Sparkle size={18} />,
-              content: (
-                <ChatAiTab
-                  key={chat.id}
-                  chatKey={chat.id}
-                  stateUrl={`/api/groups/chats/${chat.id}?part=ai`}
-                  run={runInsights}
-                  unread={aiUnread}
-                  unreadFrom={aiUnreadFrom}
-                  sectionClass="gr-detail-section"
-                  titleClass="gr-detail-title"
-                  askChat={askChat}
-                  kinds={['task', 'ticket', 'issue']}
-                  where={tdet('ai.whereLines')}
-                  createProposal={createProposal}
-                  chatHref={`/app/lines/inbox/${chat.id}`}
-                />
-              ),
-            },
+            ...(aiOn
+              ? [
+                  {
+                    id: 'ai',
+                    label: tdet('tabs.ai'),
+                    icon: <Sparkle size={18} />,
+                    content: (
+                      <ChatAiTab
+                        key={chat.id}
+                        chatKey={chat.id}
+                        stateUrl={`/api/groups/chats/${chat.id}?part=ai`}
+                        run={runInsights}
+                        unread={aiUnread}
+                        unreadFrom={aiUnreadFrom}
+                        sectionClass="gr-detail-section"
+                        titleClass="gr-detail-title"
+                        askChat={askChat}
+                        kinds={['task', 'ticket', 'issue']}
+                        where={tdet('ai.whereLines')}
+                        createProposal={createProposal}
+                        chatHref={`/app/lines/inbox/${chat.id}`}
+                      />
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
       ) : (

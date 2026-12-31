@@ -32,7 +32,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'BambooHR',
   alsoCompared: ['Workable (Hiring, app aparte)'],
-  lastReviewed: '2026-12-14',
+  lastReviewed: '2026-12-29',
   percentHidden: { note: loc(['This table lists everything BambooHR documents, feature by feature, including payroll, benefits, time tracking and global employment, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que BambooHR documenta, función por función, con nómina, beneficios, registro de horas y empleo global, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o BambooHR documenta, função por função, com folha, benefícios, registro de horas e emprego global, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'records', label: loc(['Employee records', 'Fichas de personas', 'Perfis de pessoas']) },
@@ -274,14 +274,22 @@ const parity: ProductParity = {
         'Uma aba Notas no perfil para o RH e os gestores da pessoa, nunca para a pessoa. Cada nota mostra quem a escreveu e quando; o autor a edita, e o autor ou o RH a exclui. Ler e alterar fica no registro de acessos',
       ],
     }),
-    row('training-tracking', 'records', ['Training tracking', 'Seguimiento de capacitaciones', 'Acompanhamento de treinamentos'], 'missing'),
+    row('training-tracking', 'records', ['Training tracking', 'Seguimiento de capacitaciones', 'Acompanhamento de treinamentos'], 'have', {
+      detail: [
+        'Courses in Settings with a category, a link, required for everyone within N days of the start date, renewal every N months and an option for people to record their own. The profile shows each course as up to date, due or overdue, with the history (date, hours, instructor, notes); Reports lists what is overdue or due within 30 days. No cost field and no certificate upload',
+        'Cursos en Ajustes con categoría, link, obligatorios para todos a N días del ingreso, renovación cada N meses y la opción de que cada persona registre el suyo. La ficha muestra cada curso al día, pendiente o vencido, con el historial (fecha, horas, instructor, notas); Reportes lista lo vencido o por vencer en 30 días. Sin campo de costo ni carga de certificados',
+        'Cursos em Configurações com categoria, link, obrigatórios para todos em N dias após o início, renovação a cada N meses e a opção de cada pessoa registrar o seu. O perfil mostra cada curso em dia, pendente ou vencido, com o histórico (data, horas, instrutor, notas); Relatórios lista o que está vencido ou vence em 30 dias. Sem campo de custo nem envio de certificados',
+      ],
+    }),
     row('termination-tracking', 'records', ['Termination records', 'Registro de terminaciones', 'Registro de desligamentos'], 'partial', {
       detail: ['Offboarding, end date and exit interview. Built; not yet walked end to end in a browser for each role', 'Offboarding, fecha de salida y entrevista de salida. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Desligamento, data de saída e entrevista de saída. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
     row('rehire', 'records', ['Rehire', 'Recontratación', 'Recontratação'], 'partial', {
       detail: ['Rejoining the workspace reactivates the profile. Built; not yet walked end to end in a browser for each role', 'Volver al workspace reactiva la ficha. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Voltar ao workspace reativa o perfil. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
-    row('data-hygiene', 'records', ['Data hygiene widget', 'Widget de higiene de datos (beta)', 'Widget de qualidade dos dados'], 'missing'),
+    row('data-hygiene', 'records', ['Data hygiene widget', 'Widget de higiene de datos (beta)', 'Widget de qualidade dos dados'], 'partial', {
+      detail: ['A data check in Reports counts active profiles missing manager, department, location, job title, start date, work email or time zone, and links to them. No home widget and no custom fields. Built; not yet walked end to end in a browser for each role', 'Un control de datos en Reportes cuenta las fichas activas sin manager, área, ubicación, puesto, fecha de ingreso, email laboral o zona horaria, y lleva a ellas. Sin widget en el inicio ni campos propios. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Uma verificação de dados em Relatórios conta os perfis ativos sem gestor, área, localização, cargo, data de admissão, email de trabalho ou fuso horário, e leva até eles. Sem widget no início nem campos personalizados. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
+    }),
     row('directory-timezones', 'org', ['Local time zones in the directory', 'Hora local en el directorio', 'Fuso horário local no diretório'], 'have', {
       detail: [
         'Each person picks their time zone (or HR does); the directory and the profile show their local time with the UTC offset, updated every minute. It follows the location visibility setting. Not set from an office location automatically',
@@ -299,11 +307,11 @@ const parity: ProductParity = {
         'Uma folga aprovada aparece como "Fora até" (ou o meio período) na linha do diretório e no perfil, e o filtro "Fora hoje" mostra só quem está fora. O tipo de folga continua privado',
       ],
     }),
-    row('birthday-opt-out', 'org', ['Hide your own birthday', 'Ocultar el propio cumpleaños', 'Ocultar o próprio aniversário'], 'partial', {
+    row('birthday-opt-out', 'org', ['Hide your own birthday', 'Ocultar el propio cumpleaños', 'Ocultar o próprio aniversário'], 'have', {
       detail: [
-        'HR chooses who sees birthdays (everyone, managers or HR only) for the whole workspace, and the year is never shown. A person cannot hide only their own',
-        'HR elige quién ve los cumpleaños (todos, managers o solo HR) para todo el workspace, y el año nunca se muestra. Una persona no puede ocultar solo el suyo',
-        'O RH escolhe quem vê os aniversários (todos, gestores ou só o RH) para todo o workspace, e o ano nunca aparece. Uma pessoa não pode ocultar só o seu',
+        'Each person turns off "Share my birthday with the team" on their profile: it leaves the Coming up panel and their profile for coworkers. HR still sees the date of birth, with a note. On top of the workspace setting (everyone, managers or HR only); the year never shows',
+        'Cada persona apaga "Compartir mi cumpleaños con el equipo" en su ficha: sale del panel Lo que viene y de su ficha para el resto. HR sigue viendo la fecha de nacimiento, con un aviso. Se suma al ajuste del workspace (todos, managers o solo HR); el año nunca se muestra',
+        'Cada pessoa desliga "Compartilhar meu aniversário com a equipe" no perfil: ele sai do painel Em breve e do perfil para os outros. O RH continua vendo a data de nascimento, com um aviso. Soma-se ao ajuste do workspace (todos, gestores ou só o RH); o ano nunca aparece',
       ],
     }),
     row('pto-policy-scope', 'timeoff', ['Policies per segment or person', 'Políticas por segmento o persona', 'Políticas por segmento ou pessoa'], 'partial', {
@@ -312,7 +320,13 @@ const parity: ProductParity = {
     row('leave-types', 'timeoff', ['Leave types', 'Tipos de licencia', 'Tipos de licença'], 'partial', {
       detail: ['Vacation, sick, personal and other as policy kinds. Built; not yet walked end to end in a browser for each role', 'Vacaciones, enfermedad, personal y otro como tipos de política. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Férias, doença, pessoal e outro como tipos de política. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
-    row('flexible-policies', 'timeoff', ['Flexible or unlimited policies', 'Políticas flexibles o ilimitadas', 'Políticas flexíveis ou ilimitadas'], 'missing'),
+    row('flexible-policies', 'timeoff', ['Flexible or unlimited policies', 'Políticas flexibles o ilimitadas', 'Políticas flexíveis ou ilimitadas'], 'have', {
+      detail: [
+        'A policy with "No balance (track only)" has no limit: requests are not checked against a balance, still go through approval, and the profile shows the days taken',
+        'Una política "Sin saldo (solo registro)" no tiene tope: los pedidos no se controlan contra un saldo, pasan igual por la aprobación y la ficha muestra los días tomados',
+        'Uma política "Sem saldo (só registro)" não tem limite: os pedidos não são conferidos contra um saldo, passam igual pela aprovação e o perfil mostra os dias tirados',
+      ],
+    }),
     row('manual-policies', 'timeoff', ['Manually updated policies', 'Políticas de actualización manual', 'Políticas com atualização manual'], 'have', {
       detail: [
         'A policy updated manually by HR starts at zero; HR adds or removes days with a date and a note, and requests are checked against that balance',
@@ -373,7 +387,13 @@ const parity: ProductParity = {
     row('ats-prefill', 'onboarding', ['Prefill from applicant tracking', 'Prellenado desde el ATS', 'Preenchimento a partir do ATS'], 'have', {
       detail: ['A hire in Hiring becomes a profile in onboarding with job, department and start date, if the workspace uses People. From a confidential job the title, department and location stay blank until HR fills them', 'Una contratación en Hiring queda como ficha en onboarding con puesto, área e inicio, si el workspace usa People. De un puesto confidencial, título, área y ubicación quedan vacíos hasta que HR los complete', 'Uma contratação no Hiring vira perfil em onboarding com cargo, departamento e início, se o workspace usa o People. De uma vaga confidencial, título, departamento e localização ficam vazios até o RH preencher'],
     }),
-    row('onboarding-reminders', 'onboarding', ['Onboarding reminders', 'Recordatorios de onboarding', 'Lembretes de onboarding'], 'missing'),
+    row('onboarding-reminders', 'onboarding', ['Onboarding reminders', 'Recordatorios de onboarding', 'Lembretes de onboarding'], 'have', {
+      detail: [
+        'Whoever has an open onboarding or offboarding task gets a reminder in the app and by email the day before it is due, on the due date and the day after, at 9:00 in their time zone, one per checklist. HR can also send one by hand from the checklist, once a day. The schedule is fixed, not set per task',
+        'Quien tiene una tarea abierta de ingreso o salida recibe un recordatorio en la app y por email el día antes del vencimiento, el día que vence y el día después, a las 9:00 de su zona horaria, uno por checklist. HR también puede mandarlo a mano desde la checklist, una vez por día. Los días son fijos, no se eligen por tarea',
+        'Quem tem uma tarefa aberta de integração ou desligamento recebe um lembrete no app e por email no dia anterior ao vencimento, no dia do vencimento e no dia seguinte, às 9:00 do seu fuso horário, um por checklist. O RH também pode enviar um manualmente pela checklist, uma vez por dia. Os dias são fixos, não se escolhem por tarefa',
+      ],
+    }),
     row('onboarding-progress', 'onboarding', ['Onboarding progress dashboard', 'Tablero de avance', 'Painel de progresso do onboarding'], 'partial', {
       detail: ['Progress per checklist, no dashboard. Built; not yet walked end to end in a browser for each role', 'Avance por checklist, sin tablero. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Progresso por checklist, sem painel. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),

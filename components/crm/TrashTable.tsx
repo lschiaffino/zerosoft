@@ -37,7 +37,17 @@ const RECORD_PATH: Record<TrashEntity, string> = {
   lead: '/app/crm/leads',
   ticket: '/app/crm/tickets',
   activity: '/app/crm/tasks',
+  product: '/app/crm/products',
+  quote: '/app/crm/quotes',
+  object_record: '/app/crm/objects',
 };
+
+/** Dónde abrir lo restaurado: los productos no tienen página propia (el catálogo, buscado por nombre). */
+function restoredHref(row: TrashTableRow, recordId: string, objectSlug?: string): string | undefined {
+  if (row.entity === 'product') return `${RECORD_PATH.product}?q=${encodeURIComponent(row.label)}`;
+  if (row.entity === 'object_record') return objectSlug ? `${RECORD_PATH.object_record}/${objectSlug}/${recordId}` : undefined;
+  return `${RECORD_PATH[row.entity]}/${recordId}`;
+}
 
 /** Tabla de la papelera: restaurar, borrar para siempre y vaciar. */
 export default function TrashTable({ rows, canPurge, empty = null }: TrashTableProps) {
@@ -56,6 +66,7 @@ export default function TrashTable({ rows, canPurge, empty = null }: TrashTableP
     const data = (await res?.json().catch(() => null)) as {
       error?: string;
       recordId?: string;
+      objectSlug?: string;
       existing?: { id: string; name: string } | null;
     } | null;
     if (!res?.ok && data?.error === 'contact_email_taken') {
@@ -70,7 +81,7 @@ export default function TrashTable({ rows, canPurge, empty = null }: TrashTableP
       setNotice({ text: data?.error === 'trash_conflict' ? t('errors.trash_conflict') : t('errors.generic') });
       return;
     }
-    setNotice({ text: t('trash.restored'), href: data?.recordId ? `${RECORD_PATH[row.entity]}/${data.recordId}` : undefined });
+    setNotice({ text: t('trash.restored'), href: data?.recordId ? restoredHref(row, data.recordId, data.objectSlug) : undefined });
     router.refresh();
   }
 
@@ -133,7 +144,7 @@ export default function TrashTable({ rows, canPurge, empty = null }: TrashTableP
         empty
       ) : (
         <div className="table-wrap">
-          <table className="table crm-table">
+          <table className="table crm-table crm-stack trash-table">
             <thead>
               <tr>
                 <th>{t('trash.col.name')}</th>
@@ -150,7 +161,7 @@ export default function TrashTable({ rows, canPurge, empty = null }: TrashTableP
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className={busyId === row.id ? 'row-busy' : undefined} data-testid="trash-row" data-entity={row.entity}>
-                  <td>
+                  <td className="crm-stack-main">
                     {/* .cell-name va en un span: en la celda la volvía inline-block y la sacaba de la fila. */}
                     <span className="cell-name" title={row.label || undefined}>
                       {row.label || t('trash.untitled')}
@@ -169,12 +180,20 @@ export default function TrashTable({ rows, canPurge, empty = null }: TrashTableP
                       </span>
                     )}
                   </td>
-                  <td className="muted">{t(`trash.entity.${row.entity}`)}</td>
-                  <td className="muted cell-sub">{row.owner || '—'}</td>
-                  <td className="muted cell-sub">{row.deletedBy || '—'}</td>
-                  <td className="num muted cell-date">{row.deletedAt}</td>
-                  <td className="num muted">{t('trash.daysLeft', { count: row.daysLeft })}</td>
-                  <td className="cell-actions trash-actions">
+                  <td className="muted crm-stack-state">{t(`trash.entity.${row.entity}`)}</td>
+                  <td className="muted cell-sub" data-label={t('trash.col.owner')}>
+                    {row.owner || '—'}
+                  </td>
+                  <td className="muted cell-sub trash-by" data-label={t('trash.col.deletedBy')} title={row.deletedBy || undefined}>
+                    {row.deletedBy || '—'}
+                  </td>
+                  <td className="num muted cell-date" data-label={t('trash.col.deletedAt')}>
+                    {row.deletedAt}
+                  </td>
+                  <td className="num muted" data-label={t('trash.col.left')}>
+                    {t('trash.daysLeft', { count: row.daysLeft })}
+                  </td>
+                  <td className="cell-actions trash-actions crm-row-actions">
                     {confirmId === row.id ? (
                       <>
                         <span className="muted">{t('trash.purgeConfirm')}</span>

@@ -1,7 +1,7 @@
 import { iJson, parseBody, withOwner } from '@/lib/inbox/http';
 import { limitByIp } from '@/lib/rate-limit';
 import { messageActionSchema } from '@/lib/inbox/schemas';
-import { deleteForEveryone, editOwnMessage, forwardMessage, hideMessage, messageTranscript, pinMessage, reactToMessage, reportMessage, starMessage } from '@/lib/inbox/wa-actions';
+import { deleteForEveryone, editOwnMessage, forwardMessage, hideMessage, messageTranscript, pinMessage, reactToMessage, reportMessage, starMessage, unhideMessage } from '@/lib/inbox/wa-actions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -58,9 +58,13 @@ export async function PATCH(req: Request, ctx: Ctx) {
       case 'hide':
         await hideMessage(owner, id);
         break;
+      case 'unhide':
+        await unhideMessage(owner, id);
+        break;
       case 'pin':
+        return iJson({ ok: true, ...(await pinMessage(owner, id, true, new Date(), body.duration)) });
       case 'unpin':
-        return iJson({ ok: true, ...(await pinMessage(owner, id, body.action === 'pin')) });
+        return iJson({ ok: true, ...(await pinMessage(owner, id, false)) });
       case 'forward':
         return iJson({ ok: true, ...(await forwardMessage(owner, id, body.to)) });
       case 'forwardEmail': {

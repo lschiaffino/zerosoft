@@ -1259,8 +1259,12 @@ section.ui-section { padding: 0; }
 .ximp-file-input { max-width: 100%; }
 .ximp-done { display: grid; gap: 12px; }
 .ximp-links { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
-.ximp-table td, .ximp-table th { white-space: normal; overflow-wrap: anywhere; }
+/* Las palabras no se cortan por la mitad ("Existin g"): solo los datos largos (emails) pueden partirse; los números no. */
+.ximp-table td, .ximp-table th { white-space: normal; overflow-wrap: break-word; }
+.ximp-table td.data { overflow-wrap: anywhere; }
+.ximp-table .num { white-space: nowrap; }
 @media (max-width: 520px) {
+  .ximp-table td, .ximp-table th { padding-left: 6px; padding-right: 6px; }
   .ximp-map { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .ximp-map > .select { margin-bottom: 8px; }
 }
@@ -1509,7 +1513,29 @@ dialog.ui-filter-panel::backdrop { background: transparent; }
 .ui-filter-text { display: flex; flex-direction: column; gap: 14px; max-width: 520px; }
 .ui-filter-custom { min-width: 0; }
 
-.ui-filter-foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+/* Franja de vista arriba de los campos (Lines: "Organización de Ana" › "Ver como la organiza Ana"). Mismo rótulo
+   y mismo renglón que la lista de campos, así se lee como una sección más del panel y no como un bloque aparte. */
+.ui-filter-lead { flex: none; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 8px 8px; border-bottom: 1px solid var(--line); background: var(--bg-soft); }
+.ui-filter-lead-label { margin: 0; padding: 0 6px; min-height: 22px; display: flex; align-items: center; font-size: 0.75rem; font-weight: 600; color: var(--ink-3); overflow-wrap: anywhere; }
+.ui-filter-lead-text { margin: 0 0 4px; padding: 0 6px; font-size: 0.8125rem; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
+.ui-filter-panel .ui-filter-lead-item { padding: 6px; min-height: 36px; }
+.ui-filter-lead-item .ui-filter-item-name { white-space: normal; overflow-wrap: anywhere; }
+/* La flecha dice que el renglón lleva a otro lado: en la hoja, al borde como la de los campos; en escritorio, pegada al texto. */
+.ui-filter-lead-go { flex: none; color: var(--ink-3); }
+.ui-filter-lead-actions { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ui-filter-panel:not(.is-sheet) .ui-filter-lead { padding-inline: 6px; }
+.ui-filter-panel:not(.is-sheet) .ui-filter-lead-actions { flex-direction: row; flex-wrap: wrap; gap: 2px 16px; }
+.ui-filter-panel:not(.is-sheet) .ui-filter-lead-item { align-self: flex-start; width: auto; max-width: 100%; gap: 6px; }
+.ui-filter-panel:not(.is-sheet) .ui-filter-lead-item .ui-filter-item-name { flex: 0 1 auto; }
+/* En la hoja, el texto de los renglones cae en x=16, como el título y la búsqueda; mismo fondo que la lista de campos. */
+.ui-filter-panel.is-sheet .ui-filter-lead { padding-inline: 10px; background: var(--bg); }
+.ui-filter-panel .ui-filter-lead-item:disabled { cursor: default; opacity: 0.6; }
+@media (pointer: coarse) { .ui-filter-panel .ui-filter-lead-item { min-height: 44px; } }
+@media (pointer: coarse) {
+  .ui-filter-panel .btn-sm { --btn-h: 40px; }
+}
+
+.ui-filter-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
 .ui-filter-foot-gap { flex: 1; }
 
 /* Teléfono: hoja a pantalla completa, en dos pasos. */

@@ -25,7 +25,7 @@
       }
     },
     "footTitle": "¿Querés lo completo?",
-    "footBody": "Veintiuna apps open source que reemplazan a HubSpot, Zapier, Calendly, Linear, Notion, Evernote, Miro, PostHog y Bitly. Plan gratis en zerosoft Cloud, sin tarjeta."
+    "footBody": "Veintidós apps open source que reemplazan a HubSpot, Zapier, Calendly, Linear, Notion, Evernote, Miro, PostHog y Bitly. Plan gratis en zerosoft Cloud, sin tarjeta."
   },
   "common": {
     "label": "Herramientas gratis",
@@ -565,7 +565,7 @@
       "title": "Calculadora de costos SaaS",
       "sub": "Elegí las herramientas que paga tu equipo y cuántos usuarios. Mirá la cuenta anual a precio de lista, y cuánto cuesta con zerosoft.",
       "ctaTitle": "Las mismas herramientas, cero licencias",
-      "ctaBody": "zerosoft son veintiuna apps open source (AGPLv3). En tu servidor el core cuesta $0; en zerosoft Cloud empezás con un plan gratis y pagás por uso.",
+      "ctaBody": "zerosoft son veintidós apps open source (AGPLv3). En tu servidor el core cuesta $0; en zerosoft Cloud empezás con un plan gratis y pagás por uso.",
       "faq": [
         {
           "q": "¿De dónde salen los precios?",
@@ -610,12 +610,38 @@
       ]
     },
     "business-name-generator": {
-      "name": "Generador de nombres de negocio",
+      "name": "Generador de nombres de empresas",
       "short": "Ideas de nombres con AI, con eslogan y sugerencias de dominio.",
-      "metaTitle": "Generador de nombres de empresa gratis con AI y dominios",
-      "metaDescription": "Conseguí ideas de nombres para tu negocio con AI: nombres cortos y fáciles de recordar, con eslogan y sugerencias de dominio.",
-      "title": "Generador de nombres de negocio",
+      "metaTitle": "Generador de nombres de empresas gratis, con AI y dominio",
+      "metaDescription": "Ideas de nombres para tu empresa o negocio con AI: diez nombres cortos con eslogan y dominio sugerido, y una guía para elegir y registrar el tuyo.",
+      "title": "Generador de nombres de empresas",
       "sub": "Contá qué hacés y elegí un estilo. Recibí diez nombres cortos y fáciles de recordar, cada uno con un eslogan y una idea de dominio.",
+      "guide": {
+        "title": "Cómo elegir el nombre de tu empresa",
+        "intro": "El generador te da ideas en segundos. Elegir una lleva un poco más. Estos son los cinco pasos que conviene seguir antes de imprimir tarjetas o pagar un dominio.",
+        "steps": [
+          {
+            "h": "Empezá por lo que hacés y para quién",
+            "p": "Escribí en una línea qué vendés y a quién. Un nombre descriptivo, como “Panadería del Sur”, se entiende solo pero es difícil de registrar como marca. Uno inventado se registra más fácil y necesita más tiempo para que la gente lo asocie con tu rubro. Elegí según cuánto podés invertir en darlo a conocer."
+          },
+          {
+            "h": "Decilo en voz alta",
+            "p": "Si tenés que deletrearlo por teléfono, vas a perder gente que no lo encuentra. Decíselo a tres personas y pediles que lo escriban. Evitá números, guiones y letras dobles que se confundan, y fijate que no signifique algo raro en otro idioma si pensás vender afuera."
+          },
+          {
+            "h": "Buscá el dominio y el usuario en redes",
+            "p": "Fijate si está libre el .com o el de tu país (.com.ar, .com.mx, .es) y el usuario en la red donde vas a vender. Si el exacto está tomado, probá sumar una palabra (la ciudad, tu rubro o un verbo) antes de descartar el nombre."
+          },
+          {
+            "h": "Revisá las marcas registradas",
+            "p": "Que el dominio esté libre no quiere decir que la marca lo esté. Buscá el nombre en la oficina de marcas de tu país (INPI en Argentina, IMPI en México, OEPM en España) dentro de la clase de tu actividad, y registralo si vas a invertir en él."
+          },
+          {
+            "h": "Pensá en dónde querés estar en cinco años",
+            "p": "Un nombre atado a un producto o a un barrio te limita si después crecés. Si hoy vendés tortas pero mañana querés abrir un café, un nombre más amplio te ahorra cambiar de marca."
+          }
+        ]
+      },
       "ctaTitle": "¿Ya tenés nombre? Sumá los links",
       "ctaBody": "Conectá tu dominio a zerosoft Link y creá links cortos con tu marca, códigos QR y métricas de clics.",
       "faq": [
@@ -684,10 +710,40 @@
     "website-grader": {
       "name": "Analizador de sitios web",
       "short": "Puntuá tu sitio en velocidad, SEO, seguridad, mobile y accesibilidad.",
-      "metaTitle": "Analizador de sitios web gratis: SEO, velocidad y seguridad",
-      "metaDescription": "Calificá tu sitio sobre 100: HTTPS, velocidad, peso, meta etiquetas, Open Graph, robots.txt, sitemap, viewport y texto alt, con cómo arreglarlo.",
+      "metaTitle": "Analizador web gratis: analizá tu sitio online",
+      "metaDescription": "Analizá tu web online: puntaje sobre 100 en SEO, velocidad, seguridad, mobile y accesibilidad, y una guía para arreglar primero lo importante.",
       "title": "Analizador de sitios web",
       "sub": "Ingresá tu URL y recibí un puntaje sobre 100 en seguridad, rendimiento, SEO, mobile y accesibilidad, con un arreglo concreto para cada problema.",
+      "guide": {
+        "title": "Cómo analizar tu web y qué arreglar primero",
+        "intro": "El análisis tarda unos segundos. Lo que lleva tiempo es decidir por dónde empezar. Este es el orden que conviene seguir con el informe en la mano.",
+        "steps": [
+          {
+            "h": "Analizá la página que más te importa",
+            "p": "Cada URL se analiza por separado. Además de la home, probá la página a la que mandás tus anuncios, la de precios o el artículo que más visitas trae. Una home prolija no dice nada de una landing con un script pesado o sin meta description."
+          },
+          {
+            "h": "Leé el puntaje por categoría",
+            "p": "El total sale de cinco categorías con distinto peso: SEO 30 puntos, rendimiento 25, seguridad 20, accesibilidad 15 y mobile 10. De 80 para arriba está sólido, entre 55 y 79 hay margen claro, y por debajo de 55 conviene empezar por lo marcado en rojo. Un aprobado vale el peso completo y un “mejorable”, la mitad."
+          },
+          {
+            "h": "Primero, que Google pueda indexarla",
+            "p": "Un “noindex” en la meta etiqueta robots o en el header X-Robots-Tag saca la página de los resultados aunque todo lo demás esté perfecto. Revisá eso antes que nada. Después, que exista robots.txt en la raíz, que haya un sitemap.xml (o que robots.txt diga dónde está) y que la página declare su URL canónica."
+          },
+          {
+            "h": "Después, lo que se ve en el resultado de búsqueda",
+            "p": "El título (de 10 a 70 caracteres) y la meta description (de 50 a 170) son lo que la gente lee antes de hacer clic. Escribilos para esa página en particular, con la palabra que busca tu cliente. Sumá un solo H1 que diga de qué trata la página y las etiquetas og:title, og:description y og:image para que el link se vea bien en WhatsApp o LinkedIn."
+          },
+          {
+            "h": "La velocidad se arregla casi toda en el servidor",
+            "p": "El analizador mide cuánto tarda tu servidor en devolver el HTML (apuntá a menos de 800 ms), si lo comprime con Brotli o gzip, si manda headers de caché y si el HTML pesa menos de 150 KB. Casi todo se resuelve en la configuración del hosting o del CDN, sin tocar el diseño. Los scripts del head sin async ni defer frenan el primer dibujo de la página: movelos o marcalos."
+          },
+          {
+            "h": "Mobile y accesibilidad, y volvé a medir",
+            "p": "Una meta viewport con width=device-width hace que el sitio se lea bien en el teléfono. El atributo lang, el texto alt en las imágenes, un aria-label en los links que son solo un ícono y un label en cada campo de formulario ayudan a quien usa lector de pantalla. Cuando termines, analizá de nuevo la misma URL para confirmar el cambio."
+          }
+        ]
+      },
       "ctaTitle": "Sabé en qué hacen clic tus visitas",
       "ctaBody": "Compartí links cortos con zerosoft Link y mirá los clics por origen, país y dispositivo, sin cookies.",
       "faq": [
@@ -698,6 +754,14 @@
         {
           "q": "¿Es lo mismo que Google PageSpeed?",
           "a": "No. Revisamos el HTML y los headers que devuelve tu servidor: es rápido y detecta casi todo lo básico. PageSpeed corre un navegador completo para medir el rendimiento en detalle."
+        },
+        {
+          "q": "¿Qué puntaje es bueno?",
+          "a": "De 80 para arriba, el sitio está sólido. Entre 55 y 79 funciona, con mejoras claras para hacer. Por debajo de 55, empezá por los puntos marcados como no aprobados, que restan el peso completo de cada revisión."
+        },
+        {
+          "q": "¿Por qué cambia el puntaje si analizo dos veces?",
+          "a": "El tiempo de respuesta del servidor varía de un pedido a otro, sobre todo si tu hosting tarda en despertar o tu caché estaba vacía. El resto de las revisiones depende del HTML y los headers, así que solo cambia si cambiaste algo en el sitio."
         },
         {
           "q": "¿Puede revisar páginas con login?",

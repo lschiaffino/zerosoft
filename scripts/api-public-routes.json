@@ -23,6 +23,7 @@
   "app/api/chat/unsubscribe/route.ts": "Chat widget: visitor identity",
   "app/api/chat/visitor/route.ts": "Chat widget: visitor identity",
   "app/api/chat/widget.js/route.ts": "embeddable script",
+  "app/api/crew/preview-proxy/[[...path]]/route.ts": "Crew private preview host: its own signed cookie from a one-minute pass the owner gets from the session-guarded preview API (lib/crew/preview-auth.ts)",
   "app/api/crm/dashboards/schedules/unsubscribe/route.ts": "share link: signed unsubscribe token",
   "app/api/crm/forms/embed.js/route.ts": "embeddable script",
   "app/api/crm/media/upload/route.ts": "retired client upload: always 501, no data",
@@ -153,6 +154,7 @@
   "lib/routes/crm/v/[token]/file/route.ts": "share link: unguessable token",
   "lib/routes/crm/v/[token]/track/route.ts": "share link: unguessable token",
   "lib/routes/docs/pages/[id]/files/blob/route.ts": "retired client upload: always 501, no data",
+  "lib/routes/hiring/public/[handle]/embed/route.ts": "embeddable script",
   "lib/routes/hiring/public/[handle]/feed/route.ts": "public page by design",
   "lib/routes/hiring/public/[handle]/sitemap/route.ts": "public page by design",
   "lib/routes/inbox/o/[file]/route.ts": "email read receipt pixel: unguessable token, always the same 1x1 GIF, no data",
@@ -222,5 +224,6 @@
   "app/api/v1/links/mcp/route.ts#DELETE": "MCP: only POST is served; GET and DELETE answer 405 without data",
   "app/api/v1/voice/mcp/route.ts#GET": "MCP: only POST is served; GET and DELETE answer 405 without data",
   "app/api/v1/voice/mcp/route.ts#DELETE": "MCP: only POST is served; GET and DELETE answer 405 without data",
-  "app/api/v1/notes/mcp/route.ts#GET": "MCP: only POST is served; GET and DELETE answer 405 without data"
+  "app/api/v1/notes/mcp/route.ts#GET": "MCP: only POST is served; GET and DELETE answer 405 without data",
+  "app/api/social/reports/unsubscribe/route.ts": "Social scheduled report one-click unsubscribe (RFC 8058): authenticated by a signed token in the link (lib/social-report-unsub.ts), only removes that person from that report; rate-limited on invalid tokens"
 }

@@ -38,6 +38,7 @@ import {
 import { sameSiteRequest } from '@/lib/oauth/consent';
 import { getCurrentUser } from '@/lib/session';
 import { createTeam } from '@/lib/teams';
+import { setPlatformApp } from '@/lib/workspace-apps';
 
 // Sin cookie de sesión: en estas pruebas nadie está logueado en el navegador.
 vi.mock('next-auth', async (orig) => ({ ...(await orig<object>()), getServerSession: async () => null }));
@@ -354,7 +355,9 @@ describe('endpoint HTTP', () => {
       for (let i = 0; i < 35; i++) statuses.push((await handleMcpPost(bearer(tokens.access_token, undefined, ip))).status);
       expect(new Set(statuses)).toEqual(new Set([401]));
       const invented: number[] = [];
-      for (let i = 0; i < 35; i++) invented.push((await handleMcpPost(bearer(`zsat_inventado${i}`, undefined, ip))).status);
+      // 65 y no 35: la ventana es fija de un minuto y si el bucle cruza el cambio de minuto se parte en dos tandas;
+      // con 65, alguna de las dos pasa de 30 igual.
+      for (let i = 0; i < 65; i++) invented.push((await handleMcpPost(bearer(`zsat_inventado${i}`, undefined, ip))).status);
       expect(invented).toContain(429);
     } finally {
       process.env.RATE_LIMIT_DISABLED = 'true';
@@ -415,7 +418,7 @@ describe('permisos sobre operaciones reales', () => {
   it('el catálogo es la única puerta: ids inventados y rutas excluidas no existen', async () => {
     const u = await person('door');
     const { tokens } = await connect(u.id);
-    for (const operation of ['keys.create', '/api/keys', '../../keys', 'cron.tick.list', 'auth.create', 'constructor', '__proto__']) {
+    for (const operation of ['keys.mint', '/api/keys', '../../keys', 'cron.tick.list', 'auth.create', 'constructor', '__proto__']) {
       const r = await callTool(tokens.access_token, 'invoke_operation', { operation });
       expect(JSON.parse(r.content[0].text).error, operation).toBe('not_found');
     }
@@ -443,6 +446,8 @@ describe('permisos sobre operaciones reales', () => {
 
   it('el link de firma no se pide por acá, y mandar pide confirm', async () => {
     const u = await person('sign');
+    // Sign está en pausa para los workspaces nuevos (lib/workspace-apps.ts): el staff se lo habilita.
+    await setPlatformApp(u.id, 'sign', true, u.id);
     const { tokens } = await connect(u.id);
     const send = await callTool(tokens.access_token, 'invoke_operation', { operation: 'sign.envelopes.actions.create', args: { path: { id: 'x' }, body: { action: 'send' } } });
     expect(JSON.parse(send.content[0].text).error).toBe('confirmation_required');
@@ -879,5 +884,73 @@ describe('salida', () => {
     const asked = paginate({ items: items.slice(0, 10) }, { limit: 2 });
     expect((asked.data as { items: unknown[] }).items).toHaveLength(2);
     expect(asked.page?.nextOffset).toBe(2);
+  });
+});
+
+describe('API keys por el MCP: solo las propias, sin Inbox, sin subir permisos, vencen', () => {
+  const out = (r: { content: Array<{ text: string }> }) => {
+    const t = r.content[0].text;
+    const inner = t.startsWith('<untrusted_data') ? t.slice(t.indexOf('>') + 1, t.lastIndexOf('</untrusted_data')).trim() : t;
+    return JSON.parse(inner) as Record<string, unknown> & { data?: Record<string, unknown> };
+  };
+  const body = (r: { content: Array<{ text: string }> }) => {
+    const o = out(r);
+    return ((o.data ?? o) as Record<string, unknown>);
+  };
+
+  it('crea una key que vence y la revoca; nunca con Inbox', async () => {
+    const u = await person('mcpkeys');
+    const { tokens } = await connect(u.id);
+    const inbox = await callTool(tokens.access_token, 'invoke_operation', { operation: 'keys.create', args: { body: { name: 'agente', scopes: ['inbox:read'] } } });
+    expect(JSON.stringify(out(inbox))).toContain('inbox_scope_web_only');
+
+    const made = await callTool(tokens.access_token, 'invoke_operation', { operation: 'keys.create', args: { body: { name: 'agente', scopes: ['crm:read'] } } });
+    expect(made.isError).toBeFalsy();
+    const created = body(made) as { id: string; scopes: string[]; expiresAt: string };
+    expect(created.scopes).toEqual(['crm:read']);
+    // La key sale una vez, entera (es lo que se pidió), y no queda en el registro del MCP.
+    expect((created as unknown as { key: string }).key).toMatch(/^zs_/);
+    expect(JSON.stringify(await getDb().prepare('SELECT * FROM mcp_audit_log WHERE user_id = ?').all(u.id))).not.toContain((created as unknown as { key: string }).key);
+    const days = (Date.parse(created.expiresAt) - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(29);
+    expect(days).toBeLessThan(31);
+
+    // Sin scopes: todo lo de la conexión, menos Inbox.
+    const all = body(await callTool(tokens.access_token, 'invoke_operation', { operation: 'keys.create', args: { body: { name: 'todo', expiresInDays: 90 } } })) as { scopes: string[] };
+    expect(all.scopes.length).toBeGreaterThan(1);
+    expect(all.scopes.some((s) => s.startsWith('inbox:'))).toBe(false);
+
+    const del = await callTool(tokens.access_token, 'invoke_operation', { operation: 'keys.delete', args: { path: { id: created.id } }, confirm: true });
+    expect(del.isError).toBeFalsy();
+    const row = (await getDb().prepare('SELECT revoked FROM api_keys WHERE id = ?').get(created.id)) as { revoked: number };
+    expect(row.revoked).toBe(1);
+  });
+
+  it('una admin por el MCP no ve ni revoca las keys de otro miembro', async () => {
+    const owner = await person('mcpkeys-owner');
+    const team = await createTeam(owner.id, `Team ${id('t')}`);
+    const member = await person('mcpkeys-member');
+    await getDb().prepare(`INSERT INTO team_members (team_id, user_id, role) VALUES (?, ?, 'member')`).run(team.id, member.id);
+    const theirs = await createApiKey(owner.id, 'del miembro', member.id, ['inbox:read']);
+    const { tokens } = await connect(owner.id, 'read write', team.id);
+    const list = body(await callTool(tokens.access_token, 'invoke_operation', { operation: 'keys.list' })) as { keys: Array<{ id: string }> };
+    expect(list.keys.map((k) => k.id)).not.toContain(theirs.id);
+    await callTool(tokens.access_token, 'invoke_operation', { operation: 'keys.delete', args: { path: { id: theirs.id } }, confirm: true });
+    const row = (await getDb().prepare('SELECT revoked FROM api_keys WHERE id = ?').get(theirs.id)) as { revoked: number };
+    expect(row.revoked).toBe(0);
+  });
+
+  it('con una API key: solo una key con todos los permisos maneja keys, y nunca suma Inbox', async () => {
+    const u = await person('mcpkeys-key');
+    // Una key acotada (aunque escriba) no crea keys.
+    const narrow = await createApiKey(u.id, 'acotada', u.id, ['crm:read', 'crm:write'], true);
+    expect(JSON.stringify(out(await callTool(narrow.key, 'invoke_operation', { operation: 'keys.create', args: { body: { name: 'hija' } } })))).toContain('insufficient_scope');
+    const full = await createApiKey(u.id, 'completa', u.id, '*', true);
+    const inbox = await callTool(full.key, 'invoke_operation', { operation: 'keys.create', args: { body: { name: 'hija', scopes: ['inbox:read'] } } });
+    expect(JSON.stringify(out(inbox))).toContain('inbox_scope_web_only');
+    const ok = body(await callTool(full.key, 'invoke_operation', { operation: 'keys.create', args: { body: { name: 'hija' } } })) as { scopes: string[]; expiresAt: string };
+    expect(ok.scopes.length).toBeGreaterThan(1);
+    expect(ok.scopes.some((s) => s.startsWith('inbox:'))).toBe(false);
+    expect(ok.expiresAt).toBeTruthy();
   });
 });

@@ -51,6 +51,9 @@
   --wa-input: #ffffff;
   --wa-menu: #ffffff;
   --wa-note: #fff6d6;
+  /* Aviso de cifrado y de código de seguridad (como el amarillo de WhatsApp). */
+  --wa-e2e-chip: #fdf3c8;
+  --wa-e2e-ink: #54656f;
   --wa-note-line: #e8c46a;
   --wa-viewer-bg: rgba(233, 237, 239, 0.97);
   --wa-drop: rgba(240, 242, 245, 0.95);
@@ -91,7 +94,8 @@
   :root { --wa-btn: 40px; --wa-bar-btn: 40px; }
 }
 
-/* --- oscuro: preferencia del sistema --- */
+/* --- oscuro: preferencia del sistema ---
+   --wa-primary-ink es el verde de WhatsApp en oscuro (#00a884): el #008069 del claro daba 2,4:1 en la fila abierta ("Borrador:"). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .gr-inbox,
   :root:not([data-theme='light']) .wa-viewer,
@@ -103,8 +107,8 @@
     --wa-time: #9aa7b0; --wa-time-unread: var(--wa-badge); --wa-time-wait: #e99a40; --wa-time-late: #ff7a85;
     --wa-meta-out: rgba(255, 255, 255, 0.6); --wa-icon: #aebac1; --wa-border: #222d34; --wa-border-strong: #2a3942;
     --wa-row-hover: #202c33; --wa-row-active: #2a3942; --wa-search-bg: #202c33; --wa-chip-bg: #202c33; --wa-chip-on-bg: #0a332c;
-    --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
-    --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e;
+    --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-primary-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
+    --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e; --wa-e2e-chip: #182229; --wa-e2e-ink: #ffd279;
     --wa-viewer-bg: rgba(11, 20, 26, 0.97); --wa-drop: rgba(11, 20, 26, 0.95);
     --wa-n0: #ff72a1; --wa-n1: #06cf9c; --wa-n2: #ffa97a; --wa-n3: #a791ff; --wa-n4: #53bdeb; --wa-n5: #ff8f8f;
     --wa-n6: #4fc3f7; --wa-n7: #c3a6ff; --wa-n8: #25d366; --wa-n9: #f27ec3; --wa-n10: #ffd279; --wa-n11: #39d3c0;
@@ -121,8 +125,8 @@
   --wa-time: #9aa7b0; --wa-time-unread: var(--wa-badge); --wa-time-wait: #e99a40; --wa-time-late: #ff7a85;
   --wa-meta-out: rgba(255, 255, 255, 0.6); --wa-icon: #aebac1; --wa-border: #222d34; --wa-border-strong: #2a3942;
   --wa-row-hover: #202c33; --wa-row-active: #2a3942; --wa-search-bg: #202c33; --wa-chip-bg: #202c33; --wa-chip-on-bg: #0a332c;
-  --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
-  --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e;
+  --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-primary-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
+  --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e; --wa-e2e-chip: #182229; --wa-e2e-ink: #ffd279;
   --wa-viewer-bg: rgba(11, 20, 26, 0.97); --wa-drop: rgba(11, 20, 26, 0.95);
   --wa-n0: #ff72a1; --wa-n1: #06cf9c; --wa-n2: #ffa97a; --wa-n3: #a791ff; --wa-n4: #53bdeb; --wa-n5: #ff8f8f;
   --wa-n6: #4fc3f7; --wa-n7: #c3a6ff; --wa-n8: #25d366; --wa-n9: #f27ec3; --wa-n10: #ffd279; --wa-n11: #39d3c0;
@@ -134,6 +138,8 @@
 .gr-inbox { --gr-list-default: clamp(340px, 30%, 460px); grid-template-columns: var(--gr-list-w, var(--gr-list-default)) minmax(0, 1fr) var(--gr-details-w, 340px); background: var(--wa-panel); color: var(--wa-text); font-family: var(--wa-font); }
 .gr-inbox .gr-list { background: var(--wa-panel); border-right: 1px solid var(--wa-border-strong); }
 .gr-inbox .gr-thread { border-right: 1px solid var(--wa-border-strong); background: var(--wa-conv-bg); position: relative; }
+/* Un panel por vez (teléfono y tablet): sin el borde, que quedaba como una raya gris en el borde derecho de la pantalla. */
+@media (max-width: 1023px) { .gr-inbox :is(.gr-list, .gr-thread) { border-right: 0; } }
 .gr-inbox .gr-details { background: var(--wa-panel); }
 
 /* ---------- Divisores: cambiar el ancho de la lista y de los detalles ----------
@@ -249,9 +255,14 @@
 .wa-import-notice, .wa-import-notice.is-done { flex-direction: row; align-items: flex-start; justify-content: flex-start; gap: 10px; }
 .wa-import-main { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; padding: 4px 0; overflow-wrap: anywhere; }
 .wa-import-notice .wa-import-close { margin-right: -4px; }
-.wa-dropped { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
-.wa-dropped .btn { flex: none; }
-.wa-dropped .wa-import-close { margin-left: -4px; }
+/* Línea caída: dos renglones a lo sumo, con la acción en línea con el texto (components/groups/LineDroppedBanner.tsx). */
+.wa-dropped { flex-direction: row; align-items: flex-start; gap: 4px; padding: 6px 4px 6px 10px; font-size: var(--wa-fs-small); line-height: 16px; }
+.wa-dropped-text { flex: 1; min-width: 0; margin: 2px 0; overflow-wrap: anywhere; }
+.wa-dropped-act { display: inline; padding: 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; background: none; border: 0; cursor: pointer; }
+.wa-dropped-act:hover { text-decoration-thickness: 2px; }
+.wa-dropped-act:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
+.wa-dropped-act:disabled { opacity: 0.6; cursor: default; }
+.wa-dropped .wa-import-close { width: 24px; height: 24px; margin: -2px 0; }
 /* "Archivados": la fila arriba de la lista y el encabezado de su vista (como WhatsApp). */
 .wa-archived-row { display: grid; grid-template-columns: var(--wa-avatar) minmax(0, 1fr) auto; gap: var(--wa-row-gap); align-items: center; width: 100%; min-height: 44px; padding: 0 var(--wa-pad-x) 0 var(--wa-row-pad); font: inherit; text-align: left; color: var(--wa-text); background: var(--wa-panel); border: 0; cursor: pointer; }
 .wa-archived-row:hover { background: var(--wa-row-hover); }
@@ -262,6 +273,27 @@
 .wa-archived-head { display: flex; align-items: center; gap: 12px; margin: 0 8px 4px; }
 .wa-archived-head h3 { margin: 0; font-size: var(--wa-fs-name); font-weight: 500; color: var(--wa-text); }
 .wa-deleted-row .wa-archived-icon, .wa-deleted-row .wa-archived-label, .wa-deleted-row .wa-archived-count { color: var(--wa-text-2); }
+/* "Chats bloqueados" (lib/chat-lock.ts): la fila de arriba, su encabezado con "Cambiar PIN" y el candado en lugar de un chat. */
+.wa-locked-count { color: var(--wa-text-2); }
+.wa-locked-head h3 { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-locked-head .wa-locked-pin { flex: none; }
+.gr-inbox button.ib-archived-entry { width: 100%; font: inherit; font-size: var(--wa-fs-ui); text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--wa-border); cursor: pointer; }
+.gr-inbox .ib-locked-entry > svg { flex: none; color: var(--wa-primary); }
+.gr-inbox .ib-locked-head { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid var(--wa-border); }
+.gr-inbox .ib-locked-title { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wa-fs-name); font-weight: 500; color: var(--wa-text); }
+.gr-inbox .ib-locked-head .btn { flex: none; }
+.gr-inbox .ib-locked-note { margin-top: 8px; }
+.zs-lock-gate { position: relative; display: flex; align-items: center; justify-content: center; }
+/* La flecha para volver a los chats: solo con un panel por vez (en la computadora la lista está al lado). */
+.zs-lock-gate > .zs-lock-gate-back.wa-icon-btn { position: absolute; top: 8px; left: 8px; color: var(--wa-icon, var(--ink)); }
+@media (min-width: 1024px) { .zs-lock-gate > .zs-lock-gate-back.wa-icon-btn { display: none; } }
+.zs-lock-gate-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 320px; padding: 24px; text-align: center; }
+.zs-lock-gate-icon { display: inline-flex; align-items: center; justify-content: center; color: var(--wa-text-2, var(--brand-gray-2)); }
+.zs-lock-gate-title { margin: 0; font-size: 1.0625rem; font-weight: 600; color: var(--wa-text, var(--ink)); overflow-wrap: anywhere; }
+.zs-lock-gate-body { margin: 0; color: var(--wa-text-2, var(--brand-gray-2)); overflow-wrap: anywhere; }
+.ib-convo-msg.zs-lock-gate { align-items: center; justify-content: center; text-align: center; }
+.zs-pin-input { letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
+.zs-pin-dialog .ui-modal-foot .zs-pin-forgot { margin-right: auto; }
 /* Resumen del día arriba de la lista de Lines e Inbox (components/groups/DailyBrief.tsx). Plano, con la línea de la lista. */
 .wa-brief { margin: 6px 8px 8px; padding: 8px 4px 6px 12px; color: var(--wa-text, var(--ink)); background: var(--wa-panel, var(--bg)); border: 1px solid var(--wa-border, var(--line)); border-radius: var(--radius-1, 6px); min-width: 0; }
 .wa-brief-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -471,10 +503,18 @@
 .gr-inbox .wa-text { margin: 0; color: var(--wa-text); word-break: break-word; }
 .gr-inbox .wa-text a { color: var(--wa-link); text-decoration: none; overflow-wrap: anywhere; }
 .gr-inbox .wa-text a:hover { text-decoration: underline; }
+.gr-inbox .wa-text .gr-menu:has(> .wa-phone-link) { display: inline; }
+/* Un teléfono en un mensaje: link como en WhatsApp; un clic abre Chatear con / Copiar número (PhoneLink). */
+.wa-phone-link { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: var(--wa-link); cursor: pointer; text-align: inherit; white-space: normal; overflow-wrap: anywhere; }
+.wa-phone-link:hover, .wa-phone-link[aria-expanded='true'] { text-decoration: underline; }
+.wa-phone-link:focus-visible { outline: 2px solid var(--wa-link); outline-offset: 1px; border-radius: 2px; }
 .gr-inbox .wa-text .wa-read-more { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--wa-link); cursor: pointer; }
 .gr-inbox .wa-text .wa-read-more:hover { text-decoration: underline; }
 .gr-inbox .wa-text .wa-read-more:focus-visible { outline: 2px solid var(--wa-link); outline-offset: 1px; border-radius: 2px; }
+/* Solo emojis, como WhatsApp: uno solo el más grande, dos un poco menos, tres un poco menos todavía. */
 .gr-inbox .wa-text.is-emoji { font-size: 2.25rem; line-height: 1.15; }
+.gr-inbox .wa-text.is-emoji-1 { font-size: 3rem; line-height: 1.1; }
+.gr-inbox .wa-text.is-emoji-3 { font-size: 1.875rem; line-height: 1.2; }
 .wa-spacer { display: inline-block; width: 48px; height: 1px; vertical-align: bottom; }
 
 .gr-inbox .gr-msg-foot {
@@ -515,26 +555,28 @@
    El tope va en el texto (no en la cita): limita cuánto empuja sin impedir que la cita llene una burbuja más ancha. */
 .gr-inbox .gr-bubble > .gr-quote { box-sizing: border-box; }
 .gr-inbox .gr-bubble > .gr-quote > span, .gr-inbox .gr-bubble > .gr-quote > strong { max-width: 400px; }
-.gr-inbox .gr-quote strong { font-size: var(--wa-fs-small); font-weight: 500; color: var(--wa-primary-ink); }
+/* El autor es el <strong> hijo directo: con `strong` a secas, una *negrita* del texto citado salía del color del autor
+   y con peso 500. En WhatsApp va en el color del texto, en negrita. */
+.gr-inbox .gr-quote > strong { font-size: var(--wa-fs-small); font-weight: 500; color: var(--wa-primary-ink); }
 /* Solo el hijo directo: RichText arma el texto con <span> por tramo (negrita, cursiva, menciones) y, con `span` a secas,
    cada tramo era un bloque propio: la cita medía lo que su tramo más ancho y partía el renglón en cada uno. */
 .gr-inbox .gr-quote > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .gr-inbox .gr-quote.wa-q-me { border-left-color: #06cf9c; }
-.gr-inbox .gr-quote.wa-q-me strong { color: #06a07f; }
+.gr-inbox .gr-quote.wa-q-me > strong { color: #06a07f; }
 .gr-inbox .gr-quote.wa-q-them { border-left-color: #53bdeb; }
-.gr-inbox .gr-quote.wa-q-them strong { color: var(--wa-n4); }
-.wa-q0 { border-left-color: var(--wa-n0) !important; } .wa-q0 strong { color: var(--wa-n0) !important; }
-.wa-q1 { border-left-color: var(--wa-n1) !important; } .wa-q1 strong { color: var(--wa-n1) !important; }
-.wa-q2 { border-left-color: var(--wa-n2) !important; } .wa-q2 strong { color: var(--wa-n2) !important; }
-.wa-q3 { border-left-color: var(--wa-n3) !important; } .wa-q3 strong { color: var(--wa-n3) !important; }
-.wa-q4 { border-left-color: var(--wa-n4) !important; } .wa-q4 strong { color: var(--wa-n4) !important; }
-.wa-q5 { border-left-color: var(--wa-n5) !important; } .wa-q5 strong { color: var(--wa-n5) !important; }
-.wa-q6 { border-left-color: var(--wa-n6) !important; } .wa-q6 strong { color: var(--wa-n6) !important; }
-.wa-q7 { border-left-color: var(--wa-n7) !important; } .wa-q7 strong { color: var(--wa-n7) !important; }
-.wa-q8 { border-left-color: var(--wa-n8) !important; } .wa-q8 strong { color: var(--wa-n8) !important; }
-.wa-q9 { border-left-color: var(--wa-n9) !important; } .wa-q9 strong { color: var(--wa-n9) !important; }
-.wa-q10 { border-left-color: var(--wa-n10) !important; } .wa-q10 strong { color: var(--wa-n10) !important; }
-.wa-q11 { border-left-color: var(--wa-n11) !important; } .wa-q11 strong { color: var(--wa-n11) !important; }
+.gr-inbox .gr-quote.wa-q-them > strong { color: var(--wa-n4); }
+.wa-q0 { border-left-color: var(--wa-n0) !important; } .wa-q0 > strong { color: var(--wa-n0) !important; }
+.wa-q1 { border-left-color: var(--wa-n1) !important; } .wa-q1 > strong { color: var(--wa-n1) !important; }
+.wa-q2 { border-left-color: var(--wa-n2) !important; } .wa-q2 > strong { color: var(--wa-n2) !important; }
+.wa-q3 { border-left-color: var(--wa-n3) !important; } .wa-q3 > strong { color: var(--wa-n3) !important; }
+.wa-q4 { border-left-color: var(--wa-n4) !important; } .wa-q4 > strong { color: var(--wa-n4) !important; }
+.wa-q5 { border-left-color: var(--wa-n5) !important; } .wa-q5 > strong { color: var(--wa-n5) !important; }
+.wa-q6 { border-left-color: var(--wa-n6) !important; } .wa-q6 > strong { color: var(--wa-n6) !important; }
+.wa-q7 { border-left-color: var(--wa-n7) !important; } .wa-q7 > strong { color: var(--wa-n7) !important; }
+.wa-q8 { border-left-color: var(--wa-n8) !important; } .wa-q8 > strong { color: var(--wa-n8) !important; }
+.wa-q9 { border-left-color: var(--wa-n9) !important; } .wa-q9 > strong { color: var(--wa-n9) !important; }
+.wa-q10 { border-left-color: var(--wa-n10) !important; } .wa-q10 > strong { color: var(--wa-n10) !important; }
+.wa-q11 { border-left-color: var(--wa-n11) !important; } .wa-q11 > strong { color: var(--wa-n11) !important; }
 .gr-inbox .gr-quote:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
 .gr-quote-plain { cursor: default; }
 /* Como WhatsApp Web: el ícono de lo que es el mensaje citado (foto, nota de voz, ubicación, encuesta...) antes de su
@@ -687,7 +729,6 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 }
 .wa-location-text { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px 8px; font-size: var(--wa-fs-small); color: var(--wa-text-2); }
 .wa-location-text strong { font-weight: 500; color: var(--wa-text); font-size: var(--wa-fs-preview); }
-.wa-location-coords { font-family: var(--font-data); font-size: 0.6875rem; }
 /* Evento de WhatsApp (components/groups/wa/EventCard.tsx, Lines e Inbox): el ícono del calendario, el nombre,
    cuándo, dónde, el link de la llamada, la descripción y "Agregar al calendario" abajo, como las tarjetas de
    contacto. Todo con los tokens --wa-*: sigue al tema y a cada aspecto. */
@@ -791,6 +832,10 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 }
 .wa-to-end:focus-visible { outline: 2px solid var(--wa-primary); }
 .wa-to-end-n { position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; font-size: var(--wa-fs-meta); line-height: 18px; color: var(--wa-badge-ink); background: var(--wa-badge); border-radius: 9px; }
+/* El "@" de las menciones sin leer (components/groups/wa/MentionJump.tsx): el mismo botón (y lo mismo en cada aspecto),
+   arriba del de ir al final cuando ese está. */
+.wa-to-mention.is-raised { bottom: calc(16px + var(--wa-bar-btn) + 12px); }
+.wa-to-mention-at { font-size: 1.25rem; font-weight: 600; line-height: 1; color: var(--wa-primary-ink, var(--wa-icon)); }
 
 /* ---------- Composer ---------- */
 .gr-inbox .wa-composer { padding: 5px var(--wa-pad-x) 8px; background: var(--wa-panel-header); border-top: 0; }
@@ -931,6 +976,8 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-viewer-who strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wa-viewer-who-text span, .wa-viewer-count { font-size: 0.8125rem; color: var(--wa-text-2); }
 .wa-viewer .wa-icon-btn { color: var(--wa-icon); }
+/* El visor ocupa la pantalla: sus botones de cabecera no bajan de 40px ("Mostrar en el chat", bajar, cerrar). */
+.wa-viewer-head .wa-icon-btn { width: max(var(--wa-btn), 40px); height: max(var(--wa-btn), 40px); }
 .wa-viewer-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px 72px; }
 .wa-viewer-stage img, .wa-viewer-stage video { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 2px 16px rgba(0, 0, 0, 0.3); }
 .wa-viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; font-size: 2rem; line-height: 1; color: #fff; background: rgba(11, 20, 26, 0.35); border: 0; border-radius: 50%; cursor: pointer; }
@@ -1166,6 +1213,22 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .gr-rows-head { padding: 12px var(--wa-pad-x) 5px; font-size: var(--wa-fs-small); font-weight: 500; color: var(--wa-primary-ink); list-style: none; }
 .gr-row-preview b { font-weight: 600; color: var(--wa-text); }
 .gr-row-name b { font-weight: 700; }
+/* Búsqueda de la bandeja, sección "Mensajes": debajo de la fila de cada chat (que muestra el mensaje más nuevo), sus
+   otros mensajes encontrados (components/groups/wa/SearchHits.tsx). Alineados con el texto de la fila, sin foto. */
+.gr-hit-item { list-style: none; }
+.gr-hit {
+  display: flex; align-items: baseline; gap: 10px; width: 100%; min-width: 0; min-height: 44px;
+  padding: 7px var(--wa-pad-x) 7px calc(var(--wa-row-pad) + var(--wa-avatar) + var(--wa-row-gap));
+  font: inherit; text-align: left; color: var(--wa-text-2); background: none; border: 0; cursor: pointer;
+}
+.gr-hit:hover { background: var(--wa-row-hover); }
+.gr-hit:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: -2px; }
+.gr-hit-text {
+  flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  font-size: var(--wa-fs-small); line-height: 18px;
+}
+.gr-hit-text b { font-weight: 700; color: var(--wa-text); }
+.gr-hit-time { flex: none; font-size: var(--wa-fs-meta); color: var(--wa-text-2); }
 .gr-row-draft { flex: none; font-weight: 500; color: var(--wa-primary-ink); }
 .gr-inbox .gr-unread.is-dot { min-width: 10px; width: 10px; height: 10px; padding: 0; border-radius: 50%; }
 .gr-row-item.is-muted .gr-unread { background: var(--wa-text-2); color: var(--wa-panel); }
@@ -1484,6 +1547,15 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-compose-link > .wa-icon-btn { flex: none; align-self: flex-start; }
 @media (max-width: 480px) { .wa-compose-link-img { width: 52px; height: 52px; } }
 
+/* "Prometiste: …" arriba del campo (components/groups/wa/PromiseCue.tsx), en Lines y en Inbox. En el correo de
+   Inbox no hay variables --wa-*: toma las de la página. A 390 el botón baja abajo del texto. */
+.wa-promise { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 6px; padding: 6px 6px 6px 12px; background: var(--wa-panel, var(--bg-soft)); border: 1px solid var(--wa-border, var(--line)); border-radius: 8px; min-width: 0; color: var(--wa-text, var(--text)); }
+.wa-promise-text { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.wa-promise-text strong { font-size: var(--wa-fs-small, 0.8125rem); font-weight: 600; }
+.wa-promise-text span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: var(--wa-fs-small, 0.8125rem); color: var(--wa-text-2, var(--muted)); }
+.wa-promise-remind { flex: none; white-space: nowrap; }
+.wa-promise > .wa-icon-btn { flex: none; }
+
 /* Ajuste "Visualización" (components/chat-style/DisplaySection.tsx): opciones a la izquierda y, a la derecha,
    una vista previa (lista de chats y un chat de grupo) con las mismas clases que los chats. En escritorio la
    vista previa queda fija mientras se recorren las opciones; angosto, va debajo. Todo lo que cambia cada opción
@@ -1499,6 +1571,23 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-display-label { font-size: 0.875rem; color: var(--ink); }
 .wa-display-seg { flex-wrap: wrap; }
 .wa-display-check { margin-top: 2px; }
+/* Firma: el nombre, debajo de No / Con mi nombre. */
+.wa-display-signature { display: grid; gap: 4px; margin-top: 4px; min-width: 0; }
+.wa-display-signature-input { width: 100%; max-width: 260px; min-width: 0; }
+/* Color del fondo del chat: muestras redondas (el color claro o el oscuro, según el tema), la elegida con un anillo. */
+.wa-wall-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.wa-wall-swatch {
+  width: 32px; height: 32px; padding: 0; border-radius: 50%; cursor: pointer;
+  background: var(--sw-light); border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  transition: box-shadow 0.12s ease;
+}
+.wa-wall-swatch:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 25%, transparent); }
+.wa-wall-swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--app-btn, var(--ink)); }
+.wa-wall-swatch:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+:root[data-theme='dark'] .wa-wall-swatch { background: var(--sw-dark); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .wa-wall-swatch { background: var(--sw-dark); }
+}
 .wa-display-preview { position: sticky; top: calc(var(--band-h, 48px) + 16px); display: grid; gap: 6px; min-width: 0; }
 .wa-display-preview-label { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--brand-gray-2); }
 .wa-display-sample.gr-inbox { display: block; height: auto; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius-1); overflow: hidden; }
@@ -1522,6 +1611,7 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 }
 @media (max-width: 1023px) {
   .wa-display-seg > .btn { min-height: 40px; }
+  .wa-wall-swatch { width: 40px; height: 40px; }
 }
 
 /* Transcripción de un audio debajo del reproductor (plegada en tres líneas). */
@@ -1699,6 +1789,20 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 @media (max-width: 1023px) { .wa-mention-pop { left: 8px; width: calc(100% - 16px); } }
 @media (prefers-reduced-motion: reduce) { .wa-mention-pop { animation: none; } }
 
+/* Respuestas rápidas (components/inbox/InstantReplies.tsx) sobre el campo de Lines, con los colores del chat; bajan de
+   línea en el teléfono. Las clases son las de Inbox, pero acá no se carga styles/inbox.css. */
+.wa-composer .wa-quick { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0 12px 6px; }
+.wa-composer .wa-quick .ib-quick-reply {
+  max-width: 100%; min-height: 32px; padding: 5px 10px; font: inherit; font-size: var(--wa-fs-ui, 0.875rem); line-height: 1.35; text-align: start;
+  color: var(--wa-text); background: var(--wa-panel); border: 1px solid var(--wa-border); border-radius: 8px; cursor: pointer;
+  overflow-wrap: anywhere; transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.wa-composer .wa-quick .ib-quick-reply:hover { background: var(--wa-hover, var(--wa-row-active)); }
+.wa-composer .wa-quick .ib-quick-reply:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
+.wa-composer .wa-quick .ib-quick-skel { width: 140px; max-width: 30%; height: 32px; border-radius: 8px; background: var(--wa-row-active); }
+.wa-composer .wa-quick .ib-quick-error { margin: 0; font-size: 0.75rem; display: flex; align-items: center; gap: 4px; color: var(--wa-text-2); }
+@media (prefers-reduced-motion: reduce) { .wa-composer .wa-quick .ib-quick-reply { transition: none; } }
+
 /*
  * Menús de acciones (⋯ del chat, flecha de la fila): tarjeta redondeada con sombra suave
  * e íconos de línea grises, como los de WhatsApp. El menú de adjuntar (círculos de color) no cambia.
@@ -1717,6 +1821,20 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 .gr-menu-list.is-portal { max-width: min(300px, calc(100vw - 16px)); }
 .gr-menu-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gr-menu-item.gr-danger .gr-menu-glyph { color: inherit; }
+/* Una lista que no entra entera (el ⋯ del chat a 390 px): corta a mitad de un ítem (Menu.tsx, peekHeight) y la punta
+   donde sigue se esfuma hacia el fondo del menú en cada aspecto (--pop-bg). Velo pegado al borde, sin máscara: una
+   máscara se comía la sombra del menú. El -6px compensa el padding de la lista; lo que sobra lo corta el overflow. */
+.gr-menu-list.is-portal { overscroll-behavior: contain; scrollbar-width: thin; }
+.gr-menu-list.is-portal:is([data-more='below'], [data-more='both'])::after,
+.gr-menu-list.is-portal:is([data-more='above'], [data-more='both'])::before {
+  content: ''; position: sticky; z-index: 1; display: block; flex: none; height: 28px; pointer-events: none;
+}
+.gr-menu-list.is-portal:is([data-more='below'], [data-more='both'])::after {
+  bottom: -6px; margin-top: -28px; background: linear-gradient(to bottom, transparent, var(--pop-bg, var(--bg)));
+}
+.gr-menu-list.is-portal:is([data-more='above'], [data-more='both'])::before {
+  top: -6px; margin-bottom: -28px; background: linear-gradient(to top, transparent, var(--pop-bg, var(--bg)));
+}
 @keyframes gr-menu-in { from { opacity: 0; transform: translateY(-3px) scale(0.99); } }
 @media (prefers-reduced-motion: reduce) { .gr-menu-list.is-portal { animation: none; } }
 
@@ -1812,6 +1930,12 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 .wa-upbar.is-spinning i { width: 30%; animation: wa-upbar-run 1.1s ease-in-out infinite; }
 @keyframes wa-upbar-run { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 @media (prefers-reduced-motion: reduce) { .wa-upring.is-spinning svg, .wa-upbar.is-spinning i { animation: none; } .wa-upring-bar, .wa-upbar i { transition: none; } }
+
+/* Los modales de la app (<dialog class="ui-modal">) se abren adentro de la bandeja, que usa la letra de WhatsApp
+   (--wa-font): sin esto, las filas de botones (silenciar, fijar, borrar, encuesta, evento...) la heredaban mientras el
+   título y los botones del pie van con la del aspecto. El modal entero va con la del aspecto, como en el resto de la
+   app. La ficha del contacto es de WhatsApp y sigue con la suya. Lines e Inbox. */
+.gr-inbox dialog.ui-modal:not(.wa-contact-sheet) { font-family: var(--sans); }
 
 /* ---------- Info del contacto (components/groups/wa/ContactSheet.tsx) ----------
    La ficha de una persona de un grupo, como en WhatsApp: modal en la
@@ -2048,6 +2172,39 @@ button.wa-rx-row:disabled { cursor: progress; opacity: 0.6; }
 .wa-info-pop[data-chat-style='zerosoft'] .wa-info-bubble { border: 1px solid var(--line); border-radius: var(--radius-1); box-shadow: none; }
 .wa-info-pop[data-chat-style='zerosoft'] .wa-info-close { border-radius: var(--radius-1); }
 
+/* Ediciones anteriores de un mensaje (components/groups/wa/EditHistory.tsx): el cuadro de la info del mensaje, con el
+   texto de ahora arriba y las versiones de antes debajo, más apagadas, de la más nueva a la más vieja. */
+.gr-msg-foot .wa-edited.is-history {
+  position: relative; display: inline; padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
+  text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 2px; pointer-events: auto;
+}
+.gr-msg-foot .wa-edited.is-history:hover { color: var(--wa-text); text-decoration-style: solid; }
+.gr-msg-foot .wa-edited.is-history:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; border-radius: 2px; }
+/* Con el dedo, un blanco de 40 px de alto (el texto mide 14) sin mover el pie. */
+@media (pointer: coarse) {
+  .gr-msg-foot .wa-edited.is-history::after { content: ''; position: absolute; inset: -13px -8px; }
+}
+.wa-edits-pop { width: 380px; }
+.wa-edits-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--wa-border); }
+.wa-edits-now { padding: 12px 22px 14px; background: var(--wa-conv-bg); border-bottom: 1px solid var(--wa-border); }
+.wa-edits-label {
+  display: flex; align-items: baseline; gap: 12px; margin: 0 0 6px; font-size: var(--wa-fs-small); font-weight: 500;
+  line-height: 1.3; letter-spacing: 0.04em; text-transform: uppercase; color: var(--wa-text-2);
+}
+.wa-edits-label > span { flex: 1 1 auto; min-width: 0; }
+.wa-edits-label time { flex: none; font-weight: 400; letter-spacing: normal; text-transform: none; font-variant-numeric: tabular-nums; }
+.wa-edits-text { margin: 0; font-size: var(--wa-fs-body); line-height: var(--wa-lh-body); color: var(--wa-text); overflow-wrap: anywhere; white-space: pre-wrap; }
+.wa-edits-prev { padding: 12px 0 4px; }
+.wa-edits-prev .wa-edits-label { padding: 0 22px; margin-bottom: 2px; }
+.wa-edits-list { margin: 0; padding: 0; list-style: none; }
+.wa-edits-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 22px; }
+.wa-edits-item + .wa-edits-item { border-top: 1px solid var(--wa-border); }
+.wa-edits-item .wa-edits-text { color: var(--wa-text-2); }
+.wa-edits-when { align-self: flex-end; font-size: var(--wa-fs-small); color: var(--wa-text-2); font-variant-numeric: tabular-nums; }
+.wa-edits-pop.is-sheet :is(.wa-edits-now, .wa-edits-item, .wa-edits-prev .wa-edits-label) { padding-inline: 20px; }
+/* En la hoja, el título queda en la fila del botón de cerrar (la regla de la hoja le daba margen propio). */
+.wa-edits-pop.is-sheet .wa-info-head .wa-rx-title { margin: 0; }
+
 /* La lista de mensajes recibe el foco (tabIndex -1) para que el teclado la mueva: sin recuadro al tocar
    una tecla después de hacer clic en ella (Chrome activa :focus-visible y quedaba un borde verde alrededor
    de todo el chat). Ni en Inbox ni en Lines; WhatsApp tampoco lo muestra. */
@@ -2055,8 +2212,18 @@ button.wa-rx-row:disabled { cursor: progress; opacity: 0.6; }
 .ib-app .gr-messages:focus, .ib-app .gr-messages:focus-visible { outline: none; }
 
 /* ---------- Grupos: avisos del sistema y grupo nuevo sin mensajes (lib/wa-group-events.ts) ---------- */
-.gr-inbox .wa-sys-event { text-align: center; }
+/* Un bloque centrado (no flex): el ícono va en la primera línea y el texto largo se parte centrado, como en WhatsApp Web. */
+.gr-inbox .wa-sys-event { display: block; text-align: center; line-height: 1.4; overflow-wrap: anywhere; }
+.wa-sys-icon { display: inline-flex; vertical-align: -2px; margin-inline-end: 5px; color: var(--wa-text-2); }
+.wa-sys-icon svg { display: block; }
+.gr-inbox .wa-sys-event:is(.is-lock, .is-security) { background: var(--wa-e2e-chip); color: var(--wa-e2e-ink); }
+.gr-inbox .wa-sys-event:is(.is-lock, .is-security) .wa-sys-icon { color: inherit; }
+.gr-inbox .wa-sys-event:is(.is-call, .is-video) .wa-sys-icon { color: var(--wa-danger); }
+.wa-sys-action { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--wa-link); cursor: pointer; white-space: nowrap; }
+.wa-sys-action:hover { text-decoration: underline; }
+.wa-sys-action:focus-visible { outline: 2px solid var(--wa-link); outline-offset: 1px; border-radius: 2px; }
 .gr-inbox[data-chat-style='zerosoft'] .wa-sys-event { border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); color: var(--ink-3); font-family: var(--font-data); font-size: var(--wa-fs-meta); box-shadow: none; }
+.gr-inbox[data-chat-style='zerosoft'] .wa-sys-event .wa-sys-icon { color: var(--ink-3); }
 .wa-row-sys, .gr-row-sys { color: var(--wa-text-2); font-style: normal; }
 .wa-newgroup {
   align-self: center; display: flex; flex-direction: column; align-items: center; gap: 6px;
@@ -2192,7 +2359,20 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 }
 .wa-chat-search-head { display: flex; align-items: center; gap: 12px; min-height: var(--wa-head-h); padding: 6px 12px; background: var(--wa-panel-header); border-bottom: 1px solid var(--wa-border); }
 .wa-chat-search-head h3 { margin: 0; font-size: 1rem; font-weight: 500; color: var(--wa-text); }
-.wa-chat-search-field { padding: 8px 12px; border-bottom: 1px solid var(--wa-border); }
+.wa-chat-search-field { display: flex; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--wa-border); }
+.wa-chat-search-field > .wa-search { flex: 1; min-width: 0; }
+/* Ir a una fecha (el calendario al lado del campo): la fecha y Ir, y debajo si ese día no hay mensajes. */
+.wa-chat-search-date { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 8px 12px 10px; border-bottom: 1px solid var(--wa-border); }
+.wa-chat-search-date-field { flex: 1 1 160px; min-width: 0; display: grid; gap: 4px; font-size: 0.75rem; color: var(--wa-text-2); }
+.wa-chat-search-date-field .input { width: 100%; min-width: 0; }
+/* Ir, del mismo alto que la fecha (antes el botón chico quedaba más bajo que el campo, en cada aspecto). */
+.wa-chat-search-date { --wa-date-h: 36px; }
+.wa-chat-search .wa-chat-search-date-field .input { height: var(--wa-date-h); min-height: 0; }
+.wa-chat-search .wa-chat-search-date > .btn { --btn-h: var(--wa-date-h); }
+@media (pointer: coarse), (max-width: 1023px) {
+  .wa-chat-search-date { --wa-date-h: 40px; }
+}
+.wa-chat-search-date .wa-chat-search-note { flex-basis: 100%; padding: 2px 0 0; text-align: left; }
 .wa-chat-search .gr-search { width: 100%; height: var(--wa-search-h, 36px); padding-left: 40px; font-size: var(--wa-fs-ui); color: var(--wa-text); background: var(--wa-search-bg); border: 0; border-radius: 8px; }
 .wa-chat-search .gr-search::placeholder { color: var(--wa-text-2); }
 .wa-chat-search .gr-search:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 0; }
@@ -2218,12 +2398,21 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 .wa-thread { container: wa-thread / inline-size; }
 @container wa-thread (min-width: 760px) {
   .wa-thread > .wa-chat-search { width: 340px; box-shadow: none; }
-  .wa-thread:has(> .wa-chat-search) > :not(.wa-chat-search, .wa-head) { margin-right: 340px; }
+  /* Con la clase que pone el chat al abrir la búsqueda, no con :has(): una regla con :has() que termina en :not(...)
+     hacía que el navegador volviera a calcular el estilo de toda la pantalla con cada mensaje que entraba
+     (tests/unit/css-has-rules.test.ts). */
+  .wa-thread.has-search > :not(.wa-chat-search, .wa-head) { margin-right: 340px; }
 }
 
 /* Reportar un mensaje (Lines e Inbox): el texto y la casilla de bloquear o salir, con aire entre los dos. */
 .wa-report-body { display: grid; gap: 12px; }
 .wa-report-body p { margin: 0; }
+.wa-clear-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+
+/* Silenciar notificaciones (components/groups/wa/MuteDialog.tsx, Lines): 8 horas, 1 semana o siempre, como WhatsApp Web. */
+.wa-mute-body { display: grid; gap: 12px; }
+.wa-mute-body p { margin: 0; color: var(--brand-gray-2); }
+.wa-mute-options { display: grid; gap: 10px; }
 
 /* ---------- Panel del chat con pestañas (components/groups/wa/DetailsTabs.tsx, Lines e Inbox) ---------- */
 /* Una fila de pestañas con ícono y nombre, pegada arriba mientras se desplaza el panel (como Periskope). */
@@ -2334,6 +2523,13 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 .wa-undo-send-actions { display: flex; flex: none; gap: 6px; }
 @media (max-width: 640px) { .wa-undo-send-actions > .btn { min-height: 40px; } }
 
+/* Quién más tiene el chat abierto o está respondiendo (components/groups/wa/ChatViewers.tsx), arriba del campo de
+   Lines y de Inbox. Una línea que se corta con puntos suspensivos; escribiendo, con el color de aviso. */
+.wa-viewers { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 5px 12px; font-size: 0.8125rem; line-height: 1.35; color: var(--wa-text-2, var(--ink-2)); background: var(--wa-panel-header, var(--ui-field)); border-top: 1px solid var(--wa-border, var(--chrome-line)); }
+.wa-viewers[data-typing] { color: var(--warn-ink); background: var(--warn-soft); }
+.wa-viewers-icon { display: inline-flex; flex: none; }
+.wa-viewers-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Atajos de WhatsApp Web (components/groups/wa/wa-shortcuts.tsx): Lines sin chat elegido y la ayuda de Inbox. */
 .wa-shortcuts { display: grid; gap: 8px; margin: 0; }
 .wa-shortcuts-title { margin: 8px 0 0; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
@@ -2379,3 +2575,38 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
    cabecera pinta sus textos de gris); el texto queda en el nombre del botón. */
 .wa-details-head .ib-wa-photo-overlay { padding: 8px; color: #fff; }
 .wa-details-head .ib-wa-photo-overlay > span { display: none; }
+.wa-delete-foot { flex-wrap: wrap; }
+
+/* Buscar por tipo (components/groups/wa/SearchKinds.tsx), Lines e Inbox: los filtros del buscador de WhatsApp debajo
+   del buscador y, al elegir uno, eso de todos los chats en lugar de la lista. */
+.gr-inbox .wa-kind-chips { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.gr-inbox .wa-kind-chips::-webkit-scrollbar { display: none; }
+.gr-inbox .wa-kind-chip { flex: none; height: var(--wa-chip-h); padding: 0 10px; font: inherit; font-size: var(--wa-fs-preview); color: var(--wa-text-2); background: var(--wa-chip-bg); border: 0; border-radius: var(--radius-1); cursor: pointer; white-space: nowrap; }
+.gr-inbox .wa-kind-chip:hover { color: var(--wa-text); background: var(--wa-row-active); }
+.gr-inbox .wa-kind-chip.is-on { color: var(--wa-chip-on-ink); background: var(--wa-chip-on-bg); font-weight: 500; }
+.gr-inbox .wa-kind-chip:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
+.gr-inbox .wa-kind-results { display: flex; flex-direction: column; min-width: 0; background: var(--wa-panel); }
+.gr-inbox .wa-kind-head { display: flex; align-items: center; gap: 12px; padding: 4px 8px; border-bottom: 1px solid var(--wa-border); }
+.gr-inbox .wa-kind-title { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wa-fs-name); font-weight: 500; color: var(--wa-text); }
+.gr-inbox .wa-kind-note { margin: 0; padding: 20px 16px; font-size: var(--wa-fs-ui); }
+.gr-inbox .wa-kind-loading { padding: 12px 16px; }
+.gr-inbox .wa-kind-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; margin: 0; padding: 8px; }
+.gr-inbox .wa-kind-grid > li { min-width: 0; }
+.gr-inbox .wa-kind-thumb { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; background: var(--wa-chip-bg); border: 0; border-radius: 4px; cursor: pointer; }
+.gr-inbox .wa-kind-thumb img, .gr-inbox .wa-kind-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gr-inbox .wa-kind-thumb:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 2px; }
+.gr-inbox .wa-kind-thumb-icon { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--wa-text-2); }
+.gr-inbox .wa-kind-play { position: absolute; left: 6px; bottom: 6px; display: flex; padding: 3px; color: #fff; background: rgba(0, 0, 0, 0.5); border-radius: 4px; }
+.gr-inbox .wa-kind-list { list-style: none; margin: 0; padding: 0; }
+.gr-inbox .wa-kind-row { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 10px 16px; font: inherit; color: var(--wa-text); text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--wa-border); cursor: pointer; }
+.gr-inbox .wa-kind-row:hover { background: var(--wa-row-hover); }
+.gr-inbox .wa-kind-row:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: -2px; }
+.gr-inbox .wa-kind-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; color: var(--wa-text-2); background: var(--wa-chip-bg); border-radius: 4px; }
+.gr-inbox .wa-kind-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.gr-inbox .wa-kind-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wa-fs-ui); }
+.gr-inbox .wa-kind-name.is-link { color: var(--wa-link, var(--wa-primary)); }
+.gr-inbox .wa-kind-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wa-fs-small); color: var(--wa-text-2); }
+.gr-inbox .wa-kind-more { padding: 8px 16px 12px; }
+/* En Inbox los resultados ocupan el lugar de la lista y se desplazan solos (en Lines ya lo hace la lista). */
+.ib-list-pane > .wa-kind-results { flex: 1; min-height: 0; overflow-y: auto; }
+.ib-list-head .wa-kind-chips { margin-top: 6px; }

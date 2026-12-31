@@ -97,6 +97,11 @@ const CONFLICT_HEADER = 'x-zs-conflict';
 const RETRY_HEADER = 'x-zs-retry';
 const REPLAY_HEADER = 'x-zs-replay';
 const PREFS_KEY = '/__zs-offline-prefs';
+// "Mostrar vistas previas" de los avisos de WhatsApp (components/groups/wa/push-previews.ts). Caché propia, sin la
+// versión en el nombre: una versión nueva del worker no la borra (si no, el texto volvería a verse sin que nadie lo
+// prenda).
+const PUSH_PREFS = 'zs-push-prefs';
+const PUSH_PREFS_KEY = '/__zs-push-prefs';
 const INDEX_KEY = '/__zs-offline-index';
 
 // ---------- Ajustes (las mismas reglas que lib/offline-prefs.ts) ----------
@@ -582,7 +587,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k)));
+      await Promise.all(keys.filter((k) => !k.startsWith(VERSION) && k !== PUSH_PREFS).map((k) => caches.delete(k)));
       await self.clients.claim();
     })(),
   );
@@ -1006,9 +1011,12 @@ self.addEventListener('fetch', (event) => {
     // (?_rsc=) no se cachean: si fallan, Next hace una navegación completa.
     // Archivos (videos, PDFs) y pedidos con Range quedan afuera: una respuesta
     // parcial (206) no se puede guardar en la caché y el video no cargaba.
+    // Los exports (/api/crm/export y los de tickets y reuniones, .../export)
+    // tampoco: son descargas con datos de toda una vista, no lecturas para offline.
     if (
       url.pathname.startsWith('/api/crm/') &&
       !/^\/api\/crm\/(export|voice|extension)(\/|$)/.test(url.pathname) &&
+      !/\/export$/.test(url.pathname) &&
       !/\/file$/.test(url.pathname) &&
       !request.headers.has('range')
     ) {
@@ -1036,6 +1044,7 @@ self.addEventListener('message', (event) => {
   else if (data.type === 'zs-offline-usage') event.waitUntil(broadcastUsage());
   else if (data.type === 'zs-offline-clear') event.waitUntil(clearOffline().then(broadcastUsage));
   else if (data.type === 'zs-sync') event.waitUntil(replay());
+  else if (data.type === 'zs-push-prefs') event.waitUntil(setPushPrefs(data));
   else if (data.type === 'zs-drop-unscoped') {
     // La persona descarta lo que no se sabe de qué workspace es.
     event.waitUntil(
@@ -1180,6 +1189,47 @@ self.addEventListener('message', (event) => {
 const GROUPS_ICON = '/api/pwa-icon/192';
 const GROUPS_INBOX = '/app/lines/inbox';
 
+/** Las preferencias de los avisos: { previews: false, hidden } oculta el texto de los mensajes de WhatsApp. */
+function parsePushPrefs(raw) {
+  const previews = !(raw && raw.previews === false);
+  const hidden = raw && typeof raw.hidden === 'string' && raw.hidden.trim() ? raw.hidden.slice(0, 80) : '';
+  return { previews, hidden };
+}
+
+/** Un aviso de WhatsApp (Lines o Inbox): los de Chat, Crew y el resto de la suite no se tocan. */
+function isWhatsAppNotice(url) {
+  return typeof url === 'string' && (url === GROUPS_INBOX || url.startsWith(`${GROUPS_INBOX}/`) || url.startsWith('/app/inbox?'));
+}
+
+/**
+ * El texto del aviso. Con las vistas previas apagadas, un mensaje de WhatsApp dice de qué chat es pero no lo que
+ * dice (como WhatsApp Web); un chat bloqueado ya llega sin nombre ni texto desde el servidor.
+ */
+function noticeBody(n, prefs) {
+  const body = (n && n.body) || '';
+  if (prefs.previews || !isWhatsAppNotice((n && n.url) || GROUPS_INBOX)) return body;
+  return prefs.hidden || '\u{1F4AC}';
+}
+
+let currentPushPrefs;
+
+async function getPushPrefs() {
+  if (currentPushPrefs) return currentPushPrefs;
+  try {
+    const hit = await (await caches.open(PUSH_PREFS)).match(PUSH_PREFS_KEY);
+    currentPushPrefs = parsePushPrefs(hit ? await hit.json() : null);
+  } catch {
+    currentPushPrefs = parsePushPrefs(null);
+  }
+  return currentPushPrefs;
+}
+
+async function setPushPrefs(raw) {
+  const next = parsePushPrefs(raw);
+  currentPushPrefs = next;
+  await (await caches.open(PUSH_PREFS)).put(PUSH_PREFS_KEY, new Response(JSON.stringify(next), { headers: { 'content-type': 'application/json' } }));
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
@@ -1191,13 +1241,30 @@ self.addEventListener('push', (event) => {
         list = [];
       }
       if (list.length === 0) {
-        // El navegador exige mostrar algo por cada push.
+        // Varios mensajes juntos: cada pedido reclama hasta 5 avisos, así que el primer push ya mostró los de los
+        // siguientes. En vez de un "Lines" en blanco, se vuelve a mostrar el último a la vista en su lugar (mismo
+        // tag, sin sonar): cuenta como aviso para el navegador (Safari quita el permiso si un push no muestra nada).
+        const visible = await self.registration.getNotifications().catch(() => []);
+        const last = visible[visible.length - 1];
+        if (last && last.tag) {
+          await self.registration.showNotification(last.title, {
+            body: last.body,
+            tag: last.tag,
+            data: last.data,
+            icon: GROUPS_ICON,
+            badge: GROUPS_ICON,
+            silent: true,
+          });
+          return;
+        }
+        // Si no hay ninguno a la vista, el navegador exige mostrar algo por cada push.
         await self.registration.showNotification('Lines', { body: '', tag: 'groups', data: { url: GROUPS_INBOX }, icon: GROUPS_ICON });
         return;
       }
+      const prefs = await getPushPrefs();
       for (const n of list) {
         await self.registration.showNotification(n.title || 'Lines', {
-          body: n.body || '',
+          body: noticeBody(n, prefs),
           tag: n.url || n.id,
           renotify: true,
           data: { url: n.url || GROUPS_INBOX },
@@ -1228,4 +1295,4 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 // Para tests/unit/offline-queue.test.ts (en el navegador no molesta).
-self.__zsOffline = { isChatRead, offlineHtml, appNameOf, localeOf, staticUrlsIn, APP_ANY, OFFLINE_PRODUCTS, shouldQueue, replayQueue, NEVER_QUEUE, NEVER_OPT_IN, OPT_IN_PREFIXES, isOfflineNavigation, setUser, getUser, pagesCache, sessionMatches, parseOfflinePrefs, offlineAppOf, offlineAllows, offlineEvictions, OFFLINE_LIMITS, DEFAULT_PREFS, setPrefs, getPrefs, clearOffline };
+self.__zsOffline = { parsePushPrefs, noticeBody, isWhatsAppNotice, isChatRead, offlineHtml, appNameOf, localeOf, staticUrlsIn, APP_ANY, OFFLINE_PRODUCTS, shouldQueue, replayQueue, NEVER_QUEUE, NEVER_OPT_IN, OPT_IN_PREFIXES, isOfflineNavigation, setUser, getUser, pagesCache, sessionMatches, parseOfflinePrefs, offlineAppOf, offlineAllows, offlineEvictions, OFFLINE_LIMITS, DEFAULT_PREFS, setPrefs, getPrefs, clearOffline };

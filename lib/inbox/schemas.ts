@@ -38,11 +38,16 @@ export const zeroSchema = z.object({
 /** Sacar de Inbox, recuperar o borrar del todo uno sacado (lib/inbox/removed.ts). */
 export const removedActionSchema = z.object({ ids: z.array(id).min(1).max(500), action: z.enum(['remove', 'restore', 'purge']) });
 
+/** Correo a la papelera o reportado como spam (lib/inbox/email-bin.ts). Recuperar es 'restore' de removedActionSchema. */
+export const emailBinSchema = z.object({ ids: z.array(id).min(1).max(500), action: z.enum(['trash', 'spam']) });
+
 export const threadPatchSchema = z.union([
   actionSchema,
   z.object({ draft: z.string().max(LIMITS.draft) }),
   z.object({ notes: z.string().max(LIMITS.notes) }),
   z.object({ title: z.string().min(1).max(200) }),
+  /** "Vaciar chat" de WhatsApp (lib/inbox/clear.ts): borra los mensajes acá; con keepStarred se quedan los destacados. */
+  z.object({ clear: z.literal(true), keepStarred: z.boolean().optional() }),
 ]);
 
 /** Archivos subidos (/api/inbox/upload o directo al storage) para mandar con un correo: hasta 10. */
@@ -50,6 +55,8 @@ const emailUploads = z
   .array(z.object({ url: z.string().min(1).max(2000), name: z.string().min(1).max(200), type: z.string().max(100).default('application/octet-stream') }))
   .max(10);
 
+/** Correo: desde qué dirección de la cuenta sale la respuesta (un alias "Enviar como"; lib/inbox/send-as.ts). */
+const replyFrom = z.string().trim().email().max(320).optional();
 /** Correo: direcciones de la respuesta que salen en Cco (moveToBcc). */
 const replyBccSend = z.array(z.string().trim().email().max(320)).max(20).optional();
 
@@ -64,6 +71,8 @@ export const sendSchema = z.object({
   replyAll: z.boolean().optional(),
   /** Correo: direcciones de la respuesta que salen en copia oculta (quien hizo una presentación; moveToBcc). */
   bcc: replyBccSend,
+  /** Correo: el alias "Enviar como" de la cuenta desde el que sale la respuesta (lib/inbox/send-as.ts). */
+  from: replyFrom,
   sendAt: iso.optional(),
   replyTo: id.optional(),
   /** Teléfonos mencionados, "<lid>@lid" (quien solo se ve por su lid) y "all" ("@all": todo el grupo; lib/wa-mention-all.ts). */
@@ -111,7 +120,9 @@ export const sendCardSchema = z.union([
 export const messageActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('react'), emoji: z.string().max(16) }),
   z.object({ action: z.literal('edit'), body: z.string().min(1).max(LIMITS.message) }),
-  z.object({ action: z.enum(['star', 'unstar', 'hide', 'pin', 'unpin']) }),
+  z.object({ action: z.enum(['star', 'unstar', 'hide', 'unhide', 'unpin']) }),
+  // Fijar por 24 horas, 7 días (sin duration) o 30 días, como en WhatsApp. En segundos.
+  z.object({ action: z.literal('pin'), duration: z.union([z.literal(86400), z.literal(604800), z.literal(2592000)]).optional() }),
   z.object({ action: z.literal('forward'), to: z.array(id).min(1).max(5) }),
   // Reenviar un correo (lib/inbox/forward.ts): a direcciones, con una nota, con o sin los adjuntos del original.
   z.object({
@@ -229,12 +240,14 @@ const parts = z.array(part).min(1).max(10);
 const scheduledReplyAll = z.boolean().optional();
 /** Correo: direcciones de la respuesta que salen en Cco (moveToBcc). */
 const replyBcc = z.array(z.string().trim().email().max(320)).max(20).optional();
+/** "Cancelar si responde": si la otra persona escribe antes, lo que falta no sale (sin el campo al editar, sigue como estaba). */
+const stopOnReply = z.boolean().optional();
 export const scheduledCreateSchema = z.union([
-  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional(), replyAll: scheduledReplyAll, bcc: replyBcc }),
-  z.object({ threadId: id, body: z.string().min(1).max(LIMITS.message), sendAt: iso, replyAll: scheduledReplyAll, bcc: replyBcc }),
+  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional(), replyAll: scheduledReplyAll, bcc: replyBcc, from: replyFrom, stopOnReply }),
+  z.object({ threadId: id, body: z.string().min(1).max(LIMITS.message), sendAt: iso, replyAll: scheduledReplyAll, bcc: replyBcc, from: replyFrom, stopOnReply }),
 ]);
 /** Sin replyAll ni bcc, lo que falta de la secuencia sigue con la elección que tenía. */
-export const scheduledReplaceSchema = z.object({ sendAt: iso, parts, replyAll: scheduledReplyAll, bcc: replyBcc });
+export const scheduledReplaceSchema = z.object({ sendAt: iso, parts, replyAll: scheduledReplyAll, bcc: replyBcc, stopOnReply });
 export const scheduledPatchSchema = z.object({ body: z.string().min(1).max(LIMITS.message).optional(), sendAt: iso.optional() });
 
 export const composeSchema = z.discriminatedUnion('channel', [

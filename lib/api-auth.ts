@@ -4,7 +4,7 @@ import { nanoid } from 'nanoid';
 import { NextResponse } from 'next/server';
 import { getDb, type ApiKeyRow, type UserRow } from './db';
 import { clientIp, rateLimit } from './rate-limit';
-import { API_SCOPES, hasScope, keyHasMcpAccess, MCP_KEY_SCOPE, parseScopes, serializeScopes, type ApiScope, scopesForApps, scopesWithoutApps, SCOPE_APP } from './api-scopes';
+import { hasScope, keyHasMcpAccess, MCP_KEY_SCOPE, parseScopes, serializeScopes, type ApiScope, scopesForApps, scopesWithoutApps, SCOPE_APP } from './api-scopes';
 import { isComingSoon, PRODUCT_CONFIG, type ProductKey } from './products';
 import { blockedAppsFor } from './workspace-apps';
 import { normalizeRole, resolveWorkspace, type TeamRole } from './teams';
@@ -55,9 +55,12 @@ export async function validateApiKeyAuth(rawKey: string): Promise<ApiKeyAuth | n
     .prepare('SELECT * FROM api_keys WHERE key_hash = ? AND revoked = 0')
     .get(sha256(rawKey))) as ApiKeyRow | undefined;
   if (!row) return null;
+  // Vencida (las keys de la tarjeta del asistente vencen): no sirve, igual que una revocada.
+  if (apiKeyExpired(row.expires_at)) return null;
   await db.prepare(`UPDATE api_keys SET last_used_at = datetime('now') WHERE id = ?`).run(row.id);
   const user = (await db.prepare('SELECT * FROM users WHERE id = ?').get(row.user_id)) as UserRow | undefined;
-  if (!user) return null;
+  // Workspace suspendido (lib/account-suspension.ts): sus keys no sirven.
+  if (!user || user.suspended_at) return null;
   const personId = row.created_by ?? row.user_id;
   const scopes = parseScopes(row.scopes);
   if (personId === row.user_id) {
@@ -68,7 +71,10 @@ export async function validateApiKeyAuth(rawKey: string): Promise<ApiKeyAuth | n
   // salió (o es guest) no sirve, y solo conserva los scopes de sus apps.
   const access = await personAppAccess(row.user_id, personId);
   if (!access) return null;
-  const blocked = await blockedAppsFor({ ownerId: user.id, personId, role: access.role, email: await personEmail(personId) });
+  const person = await personRow(personId);
+  // La persona que creó la key está suspendida: tampoco sirve.
+  if (!person || person.suspended_at) return null;
+  const blocked = await blockedAppsFor({ ownerId: user.id, personId, role: access.role, email: person.email });
   return { user, personId, role: access.role, scopes: scopesWithoutApps(scopesForApps(scopes, access.apps), blocked) };
 }
 
@@ -99,9 +105,15 @@ export async function personAppAccess(ownerId: string, personId: string): Promis
   return { role, apps: [...new Set(lists.flatMap((l) => (l === '*' ? [] : l)))] };
 }
 
-async function personEmail(personId: string): Promise<string | null> {
-  const row = (await getDb().prepare('SELECT email FROM users WHERE id = ?').get(personId)) as { email: string } | undefined;
-  return row?.email ?? null;
+async function personRow(personId: string): Promise<{ email: string; suspended_at: string | null } | undefined> {
+  return (await getDb().prepare('SELECT email, suspended_at FROM users WHERE id = ?').get(personId)) as { email: string; suspended_at: string | null } | undefined;
+}
+
+/** ¿Ya pasó el vencimiento de la key? Sin vencimiento (null) no vence; una fecha que no se entiende cuenta como vencida. */
+export function apiKeyExpired(expiresAt: string | null | undefined, now = Date.now()): boolean {
+  if (!expiresAt) return false;
+  const at = Date.parse(expiresAt);
+  return !Number.isFinite(at) || at <= now;
 }
 
 /** Compat: solo el dueño del workspace. */
@@ -159,7 +171,7 @@ export async function requireApiUser(req: Request, scope: ApiScope): Promise<Api
     // Keys inválidas: además, tope por IP para frenar enumeración.
     const byIp = await rateLimit(`api-invalid:${clientIp(req)}`, 20, 60);
     if (!byIp.ok) return { res: withRetryAfter(apiError(429, 'rate_limited', 'Too many invalid keys.'), byIp.resetAt) };
-    return { res: apiError(401, 'invalid_key', 'Invalid or revoked API key.') };
+    return { res: apiError(401, 'invalid_key', 'Invalid, expired or revoked API key.') };
   }
   if (!hasScope(auth.scopes, scope)) {
     const app = SCOPE_APP[scope.split(':')[0]] ?? '';
@@ -171,6 +183,7 @@ export async function requireApiUser(req: Request, scope: ApiScope): Promise<Api
 
 /** Una operación v1 invocada desde el MCP: la persona vale lo mismo que con una key suya en ese workspace. */
 async function delegatedApiAuth(d: NonNullable<ReturnType<typeof delegatedIdentity>>, scope: ApiScope): Promise<ApiAuth> {
+  if (d.real.suspended_at) return { res: apiError(401, 'invalid_key', 'Invalid or revoked API key.') };
   const { owner, workspace } = await resolveWorkspace(d.real);
   const denied = (): ApiAuth => ({ res: apiError(403, 'insufficient_scope', `This connection is missing the "${scope}" scope.`) });
   if (d.pinnedTeamId && workspace.id !== d.pinnedTeamId) return denied();
@@ -200,7 +213,8 @@ export interface ApiKeyDto {
   /** Scopes efectivos (todos si la key es anterior a los scopes). */
   scopes: ApiScope[];
   /** Puede usar el MCP unificado (opt-in al crearla). */
-  mcp: boolean;
+  mcp: boolean;  /** Vencimiento (ISO, UTC); null o ausente = no vence. */
+  expires_at?: string | null;
 }
 
 /** Generates `zs_<nanoid(32)>`, stores only its sha256. Full key is returned once. */
@@ -210,6 +224,8 @@ export async function createApiKey(
   createdBy: string = userId,
   scopes: readonly string[] | '*' = '*',
   mcp = false,
+  /** Vencimiento (ISO, UTC). null = no vence. */
+  expiresAt: string | null = null,
 ): Promise<{ id: string; key: string; scopes: ApiScope[] }> {
   const db = getDb();
   const key = `zs_${nanoid(32)}`;
@@ -217,10 +233,10 @@ export async function createApiKey(
   await db
   // Con MCP se guarda la lista explícita: '*' significa "solo v1" para las keys de siempre.
   const base = scopes === '*' ? '*' : serializeScopes(scopes);
-  const stored = mcp ? `${base === '*' ? API_SCOPES.join(' ') : base} ${MCP_KEY_SCOPE}` : base;
+  const stored = mcp ? `${parseScopes(base).join(' ')} ${MCP_KEY_SCOPE}` : base;
   await db
-    .prepare('INSERT INTO api_keys (id, user_id, name, prefix, key_hash, created_by, scopes) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(id, userId, name, key.slice(0, 10), sha256(key), createdBy, stored);
+    .prepare('INSERT INTO api_keys (id, user_id, name, prefix, key_hash, created_by, scopes, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, userId, name, key.slice(0, 10), sha256(key), createdBy, stored, expiresAt);
   return { id, key, scopes: parseScopes(stored) };
 }
 
@@ -228,7 +244,7 @@ export async function createApiKey(
 export async function listApiKeys(userId: string, onlyCreatedBy?: string): Promise<ApiKeyDto[]> {
   const rows = (await getDb()
     .prepare(
-      `SELECT k.id, k.name, k.prefix, k.created_at, k.last_used_at, k.created_by, k.scopes, u.email AS created_by_email
+      `SELECT k.id, k.name, k.prefix, k.created_at, k.last_used_at, k.created_by, k.scopes, k.expires_at, u.email AS created_by_email
        FROM api_keys k LEFT JOIN users u ON u.id = k.created_by
        WHERE k.user_id = ? AND k.revoked = 0 AND (? IS NULL OR k.created_by = ?)
        ORDER BY k.created_at DESC`,

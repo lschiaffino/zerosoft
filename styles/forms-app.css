@@ -116,6 +116,7 @@
 .fm-choice-key { font-family: var(--font-data); font-size: 0.75rem; min-width: 18px; color: var(--brand-gray-2); }
 .fm-exclusive { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-soft, var(--ink)); white-space: nowrap; flex: 0 0 auto; }
 .fm-points { flex: 0 0 76px !important; width: 76px; }
+.fm-choice-extras { display: flex; gap: 6px; align-items: center; flex: 0 0 auto; }
 
 .fm-logic { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
 .fm-rule { border: 1px solid var(--line); border-radius: var(--radius-1); padding: 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -229,6 +230,10 @@
   .fm-bars li { grid-template-columns: minmax(0, 1fr) auto; }
   .fm-bars .fm-bar { grid-column: 1 / -1; grid-row: 2; }
   .fm-copy-row { flex-wrap: wrap; }
+  /* Puntos, Exclusiva y Dejar al final bajan a una segunda línea: el texto de la opción queda entero. */
+  .fm-choice-row { flex-wrap: wrap; }
+  .fm-choice-row > .input { flex-basis: 0; }
+  .fm-choice-extras { order: 3; flex: 1 0 100%; padding-left: 24px; flex-wrap: wrap; }
 }
 
 .fm-outline > .btn, .fm-rule > .btn, .fm-choices-edit > .btn, .fm-vars > .btn { align-self: flex-start; }

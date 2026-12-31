@@ -1,0 +1,166 @@
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index 992a5fe064c90488e4f91fc4d7d9bee82b3853b6..3ec105a0b33aa037d2ac74c123e8af79a6c647fb 100644
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -1520,6 +1520,8 @@ export class BaileysStartupService extends ChannelStartupService {
+         this.sendDataWebhook(Events.CHATS_SET, chatsRaw);
+ 
+         const messagesRaw: any[] = [];
++        // zerosoft (patches/0025): the system messages of the history (stubs), sent with the rest but not stored.
++        const zsSystem: any[] = [];
+         const zsResponses: Array<[any, proto.IWebMessageInfo]> = [];
+         const zsEdits: Array<[any, proto.IWebMessageInfo]> = [];
+ 
+@@ -1547,6 +1549,13 @@ export class BaileysStartupService extends ChannelStartupService {
+         }
+ 
+         for (const m of messages) {
++          // zerosoft (patches/0025): a system message (security code changed, missed call, disappearing messages, group
++          // changes...) has no `message` and was dropped below. It goes out with the history, marked `zsSystem: true`.
++          if (!m.message && m.key?.id && m.messageTimestamp && this.zsSystemStub(m.messageStubType)) {
++            zsSystem.push(this.zsSystemRaw(m));
++            continue;
++          }
++
+           if (!m.message || !m.key || !m.messageTimestamp) {
+             continue;
+           }
+@@ -1610,7 +1619,7 @@ export class BaileysStartupService extends ChannelStartupService {
+           await this.prismaRepository.message.createMany({ data: messagesRaw, skipDuplicates: true });
+         }
+ 
+-        this.sendDataWebhook(Events.MESSAGES_SET, [...messagesRaw], true, undefined, {
++        this.sendDataWebhook(Events.MESSAGES_SET, [...messagesRaw, ...zsSystem], true, undefined, {
+           isLatest,
+           progress,
+           ...(onDemand ? { syncType: 'ON_DEMAND' } : {}),
+@@ -1755,6 +1764,33 @@ export class BaileysStartupService extends ChannelStartupService {
+             ]);
+           }
+ 
++          // zerosoft (patches/0025): system messages without `message` (security code changed, missed call, invite link
++          // reset, admin approval...) were dropped below. They go out as MESSAGES_UPSERT with `zsSystem: true`. The group
++          // changes that already reach the webhook as group events (participants, subject, settings) are not repeated.
++          if (
++            !received?.message &&
++            received?.key?.id &&
++            this.zsSystemStub(received.messageStubType, isJidGroup(received.key.remoteJid ?? ''))
++          ) {
++            this.zsSendSystem(received);
++          }
++
++          // zerosoft (patches/0025): disappearing messages turned on or off in a 1:1 chat come as a protocolMessage
++          // EPHEMERAL_SETTING, which Evolution handles as an edit (MESSAGES_EDITED, without the chat). It also goes out as
++          // a CHANGE_EPHEMERAL_SETTING system message of that chat.
++          if (
++            editedMessage &&
++            received?.key?.id &&
++            Number(editedMessage.type) === proto.Message.ProtocolMessage.Type.EPHEMERAL_SETTING &&
++            !isJidGroup(received.key.remoteJid ?? '')
++          ) {
++            this.zsSendSystem({
++              ...received,
++              messageStubType: proto.WebMessageInfo.StubType.CHANGE_EPHEMERAL_SETTING,
++              messageStubParameters: [String(Number(editedMessage.ephemeralExpiration ?? 0) || 0)],
++            });
++          }
++
+           if ((type !== 'notify' && type !== 'append') || editedMessage || !received?.message) {
+             continue;
+           }
+@@ -5339,6 +5375,95 @@ export class BaileysStartupService extends ChannelStartupService {
+   // with `zsUndecryptable: true`, so whoever listens knows a message is missing and can ask for the chat's history.
+   private readonly zsResendRequested = new Set<string>();
+ 
++  // zerosoft (patches/0025): the system messages zerosoft shows in the chat, as names of WebMessageInfo.StubType.
++  private static readonly ZS_SYSTEM_STUBS = new Set<string>([
++    'GROUP_CREATE',
++    'GROUP_CHANGE_SUBJECT',
++    'GROUP_CHANGE_ICON',
++    'GROUP_CHANGE_INVITE_LINK',
++    'GROUP_CHANGE_DESCRIPTION',
++    'GROUP_CHANGE_RESTRICT',
++    'GROUP_CHANGE_ANNOUNCE',
++    'GROUP_PARTICIPANT_ADD',
++    'GROUP_PARTICIPANT_REMOVE',
++    'GROUP_PARTICIPANT_PROMOTE',
++    'GROUP_PARTICIPANT_DEMOTE',
++    'GROUP_PARTICIPANT_INVITE',
++    'GROUP_PARTICIPANT_LEAVE',
++    'GROUP_PARTICIPANT_CHANGE_NUMBER',
++    'E2E_IDENTITY_CHANGED',
++    'E2E_ENCRYPTED',
++    'CALL_MISSED_VOICE',
++    'CALL_MISSED_VIDEO',
++    'INDIVIDUAL_CHANGE_NUMBER',
++    'CALL_MISSED_GROUP_VOICE',
++    'CALL_MISSED_GROUP_VIDEO',
++    'BIZ_INTRO_TOP',
++    'BIZ_INTRO_BOTTOM',
++    'BIZ_NAME_CHANGE',
++    'BIZ_MOVE_TO_CONSUMER_APP',
++    'CHANGE_EPHEMERAL_SETTING',
++    'E2E_ENCRYPTED_NOW',
++    'BLOCK_CONTACT',
++    'BIZ_PRIVACY_MODE_INIT_FB',
++    'BIZ_PRIVACY_MODE_INIT_BSP',
++    'BIZ_PRIVACY_MODE_TO_FB',
++    'BIZ_PRIVACY_MODE_TO_BSP',
++    'EPHEMERAL_KEEP_IN_CHAT',
++    'GROUP_MEMBERSHIP_JOIN_APPROVAL_MODE',
++    'GROUP_MEMBER_ADD_MODE',
++    'PINNED_MESSAGE_IN_CHAT',
++  ]);
++
++  // Group changes that reach the webhook live as group events (GROUP_PARTICIPANTS_UPDATE, GROUPS_UPSERT, GROUPS_UPDATE
++  // with patches/0008): live, their stub is not sent again.
++  private static readonly ZS_LIVE_GROUP_STUBS = new Set<string>([
++    'GROUP_CREATE',
++    'GROUP_CHANGE_SUBJECT',
++    'GROUP_CHANGE_ICON',
++    'GROUP_CHANGE_DESCRIPTION',
++    'GROUP_CHANGE_RESTRICT',
++    'GROUP_CHANGE_ANNOUNCE',
++    'GROUP_PARTICIPANT_ADD',
++    'GROUP_PARTICIPANT_REMOVE',
++    'GROUP_PARTICIPANT_PROMOTE',
++    'GROUP_PARTICIPANT_DEMOTE',
++    'GROUP_PARTICIPANT_INVITE',
++    'GROUP_PARTICIPANT_LEAVE',
++    'CHANGE_EPHEMERAL_SETTING',
++  ]);
++
++  /** Is this stub type one zerosoft shows? `liveGroup`: a live stub of a group (the group events already cover some). */
++  private zsSystemStub(raw: unknown, liveGroup = false): boolean {
++    const name = typeof raw === 'string' ? raw : proto.WebMessageInfo.StubType[Number(raw)];
++    if (!name || !BaileysStartupService.ZS_SYSTEM_STUBS.has(name)) return false;
++    return !(liveGroup && BaileysStartupService.ZS_LIVE_GROUP_STUBS.has(name));
++  }
++
++  /** The webhook shape of a system message: no content, the stub type by name and its parameters as text. */
++  private zsSystemRaw(m: any) {
++    const n = typeof m.messageStubType === 'string' ? m.messageStubType : proto.WebMessageInfo.StubType[Number(m.messageStubType)];
++    const timestamp = Long.isLong(m.messageTimestamp) ? m.messageTimestamp.toNumber() : Number(m.messageTimestamp) || undefined;
++    return {
++      key: m.key,
++      participant: m.participant ?? undefined,
++      pushName: m.pushName ?? undefined,
++      messageTimestamp: timestamp,
++      messageStubType: n,
++      messageStubParameters: Array.isArray(m.messageStubParameters)
++        ? m.messageStubParameters.slice(0, 100).map((p: unknown) => String(p ?? '').slice(0, 1000))
++        : [],
++      zsSystem: true,
++      instanceId: this.instanceId,
++    };
++  }
++
++  private zsSendSystem(received: any) {
++    const jid = String(received?.key?.remoteJid ?? '');
++    if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter') || jid.endsWith('@broadcast')) return;
++    this.sendDataWebhook(Events.MESSAGES_UPSERT, this.zsSystemRaw(received));
++  }
++
+   private zsUndecryptable(received: WAMessage) {
+     const key = received?.key;
+     if (!key?.id || !key.remoteJid || key.remoteJid === 'status@broadcast') return;

@@ -34,6 +34,7 @@ const noteRoute = await import('@/lib/routes/notes/[id]/route');
 const shareRoute = await import('@/lib/routes/notes/[id]/share/route');
 const askRoute = await import('@/app/api/notes/ask/route');
 const clipRoute = await import('@/app/api/notes/clip/route');
+const prefsRoute = await import('@/app/api/notes/prefs/route');
 
 function jsonReq(url: string, method: string, body?: unknown) {
   return new Request(url, {
@@ -303,6 +304,22 @@ describe('notes: clip', () => {
     expect(note).toMatchObject({ title: 'Example', source_url: 'https://example.com/a', tags: ['clip'] });
     const bad = await clipRoute.POST(jsonReq('http://x', 'POST', { url: 'javascript:alert(1)' }));
     expect(bad.status).toBe(400);
+  });
+
+  it('cae en la libreta por defecto de la persona', async () => {
+    const u = await makeUser('clipdef');
+    const other = await makeUser('clipdef-other');
+    session.user = { id: u.id, email: u.email };
+    const owner = noteOwner({ id: u.id });
+    const inbox = await createNotebook(owner, 'Inbox');
+    const foreign = await createNotebook(noteOwner({ id: other.id }), 'Ajena');
+    // Una libreta de otra persona no se puede elegir.
+    expect((await prefsRoute.PATCH(jsonReq('http://x', 'PATCH', { defaultNotebookId: foreign.id }))).status).toBe(404);
+    const saved = await prefsRoute.PATCH(jsonReq('http://x', 'PATCH', { defaultNotebookId: inbox.id }));
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ defaultNotebookId: inbox.id });
+    const res = await clipRoute.POST(jsonReq('http://x', 'POST', { url: 'https://example.com/b', title: 'B', selection: 'x' }));
+    expect((await res.json()).notebook_id).toBe(inbox.id);
   });
 });
 

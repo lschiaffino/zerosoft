@@ -8,7 +8,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { FormDto } from '@/lib/forms/core';
 import type { ResponseDto } from '@/lib/forms/responses';
-import { answerDisplay } from '@/lib/forms/engine';
+import { answerDisplay, resultTitle } from '@/lib/forms/engine';
 import { NO_ANSWER_TYPES } from '@/lib/forms/types';
 import { FormTabs } from './ui';
 
@@ -114,7 +114,7 @@ export default function FormResponses({ form, rows, total, filters, timeZone }: 
             .filter((q) => !NO_ANSWER_TYPES.includes(q.type))
             .map((q) => (
               <option key={q.id} value={q.id}>
-                {q.title || q.ref}
+                {resultTitle(q.title) || q.ref}
               </option>
             ))}
         </select>
@@ -145,7 +145,12 @@ export default function FormResponses({ form, rows, total, filters, timeZone }: 
         filtered ? (
           <EmptyState compact body={t('noMatch')} />
         ) : (
-          <EmptyState product="forms" title={t('emptyTitle')} body={filters.status === 'partial' ? t('emptyPartial') : t('emptyBody')} action={{ label: t('share'), href: `/app/forms/${form.id}/share` }} />
+          filters.status === 'partial' && !form.settings.partials ? (
+            // Con las parciales apagadas no puede llegar ninguna: se dice y se lleva al ajuste.
+            <EmptyState product="forms" title={t('partialsOffTitle')} body={t('partialsOffBody')} action={{ label: t('openSettings'), href: `/app/forms/${form.id}?tab=settings` }} />
+          ) : (
+            <EmptyState product="forms" title={t('emptyTitle')} body={filters.status === 'partial' ? t('emptyPartial') : t('emptyBody')} action={{ label: t('share'), href: `/app/forms/${form.id}/share` }} />
+          )
         )
       ) : (
         <div className="table-wrap">
@@ -160,7 +165,7 @@ export default function FormResponses({ form, rows, total, filters, timeZone }: 
                 <th scope="col">{t('date')}</th>
                 {cols.map((q) => (
                   <th key={q.id} scope="col" className="fm-hide-sm">
-                    {q.title || q.ref}
+                    {resultTitle(q.title) || q.ref}
                   </th>
                 ))}
               </tr>

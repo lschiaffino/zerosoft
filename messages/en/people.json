@@ -110,7 +110,8 @@
       "onboarding": "Onboarding",
       "notes": "1:1 notes",
       "history": "Job history",
-      "hrnotes": "Notes"
+      "hrnotes": "Notes",
+      "training": "Training"
     },
     "sections": "Profile sections",
     "job": "Job",
@@ -123,6 +124,10 @@
     "noCountry": "No country",
     "edit": "Edit profile",
     "editPersonal": "Edit personal info",
+    "shareBirthday": "Share my birthday with the team",
+    "shareBirthdayOn": "Your birthday shows in the Coming up panel and on your profile, as set by HR. The year never shows.",
+    "shareBirthdayOff": "Your birthday does not show in the Coming up panel or on your profile for others. HR still sees your date of birth.",
+    "birthdayHidden": "This person does not share their birthday with the team.",
     "changePhoto": "Change photo",
     "delete": "Delete profile",
     "deleteTitle": "Delete this profile?",
@@ -301,6 +306,9 @@
   },
   "onboarding": {
     "desc": "Checklists for people who join or leave, with tasks for them, their manager, IT and HR.",
+    "remind": "Send reminder",
+    "reminded": "{count, plural, one {Reminder sent to # person.} other {Reminder sent to # people.}}",
+    "autoRemind": "Whoever has an open task gets a reminder the day before it is due, on the due date and the day after, at 9:00 in their time zone.",
     "inProgress": "In progress",
     "noneOpen": "No open checklists.",
     "finished": "{count, plural, one {# finished checklist} other {# finished checklists}}",
@@ -492,7 +500,21 @@
       "change": "Changed",
       "export": "Exported"
     },
-    "auditAll": "Show all {count}"
+    "auditAll": "Show all {count}",
+    "hygiene": "Data check",
+    "hygieneHint": "Active profiles with empty fields that the directory, org chart and reports rely on.",
+    "hygieneClean": "Every active profile has the basics filled in.",
+    "hygieneSummary": "{incomplete} of {total} active profiles have something missing.",
+    "hygieneMore": " and {n} more",
+    "hygieneChecks": {
+      "manager": "No manager",
+      "department": "No department",
+      "location": "No location",
+      "jobTitle": "No job title",
+      "startDate": "No start date",
+      "workEmail": "No work email",
+      "timezone": "No time zone"
+    }
   },
   "settings": {
     "title": "People settings",
@@ -504,7 +526,8 @@
       "visibility": "Visibility",
       "documents": "Policies and welcome",
       "access": "HR admins",
-      "changes": "Change approvals"
+      "changes": "Change approvals",
+      "training": "Training"
     },
     "newPolicy": "New policy",
     "kind": "Kind",
@@ -587,6 +610,8 @@
   },
   "errors": {
     "generic": "Something went wrong. Try again.",
+    "nothing_open": "No one else with an account has open tasks on this checklist.",
+    "already_reminded_today": "A reminder for this checklist already went out today. You can send another one tomorrow.",
     "network": "No connection. Try again.",
     "unauthorized": "You do not have access to People in this workspace.",
     "forbidden": "You do not have permission to do that.",
@@ -657,7 +682,11 @@
     "invalid_forecast_date": "Pick a date after today and up to two years ahead.",
     "already_reminded": "A reminder for this cycle already went out today. You can send another one tomorrow.",
     "nothing_pending": "Every review in this cycle is already submitted.",
-    "not_active": "Only an open cycle can send reminders."
+    "not_active": "Only an open cycle can send reminders.",
+    "invalid_url": "Use a full link that starts with https://.",
+    "training_name_required": "Give the course a name.",
+    "invalid_training": "Pick a course from the list.",
+    "training_future": "The completion date cannot be in the future."
   },
   "home": {
     "inbox": "Waiting for you",
@@ -796,5 +825,61 @@
     "editLabel": "Edit note",
     "deleteTitle": "Delete this note?",
     "deleteBody": "It is deleted for everyone who sees this profile."
+  },
+  "training": {
+    "title": "Training",
+    "record": "Record training",
+    "recordOne": "Record {name} as completed",
+    "markDone": "Mark done",
+    "course": "Course",
+    "completedOn": "Completed on",
+    "hours": "Hours",
+    "instructor": "Instructor",
+    "notes": "Notes",
+    "history": "Completed training",
+    "noHistory": "Nothing recorded yet.",
+    "empty": "No training assigned yet.",
+    "emptyHr": "No required courses yet. Add courses in Settings, then record them here.",
+    "manage": "Set up courses",
+    "status": {
+      "done": "Up to date",
+      "due": "Due",
+      "overdue": "Overdue"
+    },
+    "validUntil": "Valid until {date}",
+    "completed": "Completed {date}",
+    "noDueDate": "No due date",
+    "overdueSince": "Was due {date}",
+    "dueBy": "Due by {date}",
+    "dueOn": "Due",
+    "deleteRecordTitle": "Delete this record?",
+    "deleteRecordBody": "The course goes back to due if it is required or renews.",
+    "newCourse": "New course",
+    "settingsHint": "Required courses apply to everyone who still works here. A course that renews is due again after the months you set. Courses show up on each profile under Training.",
+    "noCourses": "No courses yet.",
+    "courseName": "Course name",
+    "category": "Category",
+    "categoryHint": "Optional, for example Safety or Compliance.",
+    "renew": "Renews every (months)",
+    "renewHint": "Leave empty for a one-time course.",
+    "requiredLabel": "Required for everyone",
+    "required": "Required",
+    "dueDays": "Days to complete after the start date",
+    "dueDaysHint": "Leave empty to make it due on the first day.",
+    "link": "Course link",
+    "linkHint": "Optional. Shown on the profile so people can open the course.",
+    "selfComplete": "People can record it themselves",
+    "once": "One time",
+    "everyMonths": "Every {n, plural, one {month} other {# months}}",
+    "requiredWithin": "Required within {n, plural, one {# day} other {# days}}",
+    "requiredFirstDay": "Required from day one",
+    "selfShort": "Self-recorded",
+    "editOne": "Edit {name}",
+    "deleteOne": "Delete {name}",
+    "deleteCourseTitle": "Delete {name}?",
+    "deleteCourseBody": "Every completion recorded for this course is deleted too.",
+    "reportTitle": "Training due",
+    "reportClean": "Everyone is up to date on their training.",
+    "reportSummary": "Overdue: {overdue}. Due soon or not done yet: {due}."
   }
 }

@@ -17,7 +17,9 @@ export default function SetupChecklist({ runner, connections, repos, compact = f
       id: 'runner',
       ok: runner.ready,
       title: t('runner.title'),
-      body: runner.ready ? (runner.fake ? t('runner.fake') : t('runner.ok')) : runner.missing.map((m) => t(`runner.${m}`)).join(' '),
+      body: runner.ready
+        ? `${runner.fake ? t('runner.fake') : t('runner.ok')}${runner.workspaceKeys?.length ? ` ${t('runner.ownKey')}` : ''}`
+        : runner.missing.map((m) => t(`runner.${m}`)).join(' '),
       href: null,
       action: '',
     },

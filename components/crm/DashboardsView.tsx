@@ -1780,7 +1780,8 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
   const [rows, setRows] = useState<ScheduleRow[]>([]);
   const [eligible, setEligible] = useState<Array<{ id: string; name: string }>>([]);
   const [selfId, setSelfId] = useState<string | null>(null);
-  const [frequency, setFrequency] = useState<ScheduleRow['frequency']>('weekly');
+  // 'once': "Una vez, ahora" (POST /api/crm/dashboards/send): sale en el momento y no queda programado.
+  const [frequency, setFrequency] = useState<ScheduleRow['frequency'] | 'once'>('weekly');
   const [weekday, setWeekday] = useState(1);
   const [monthday, setMonthday] = useState(1);
   const [hour, setHour] = useState(8);
@@ -1857,8 +1858,32 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
     setRecipients(new Set(r.recipients.map((p) => p.id).filter((id) => allowed.has(id))));
   }
 
+  async function sendNow() {
+    setBusy(true);
+    setError(null);
+    const res = await fetch('/api/crm/dashboards/send', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ dashboardId: board.id, recipients: [...recipients], note }),
+    }).catch(() => null);
+    setBusy(false);
+    if (!res || !res.ok) {
+      const code = res ? ((await res.json().catch(() => ({}))) as { error?: string }).error : null;
+      setError(code === 'recipient_not_allowed' ? t(`dash.email.errors.${code}`) : res?.status === 429 ? t('dash.email.errors.rate') : t('dash.email.errors.generic'));
+      return;
+    }
+    const out = (await res.json()) as { sent: number };
+    if (!out.sent) {
+      setError(t('dash.email.errors.noneSent'));
+      return;
+    }
+    resetForm();
+    onDone(t('dash.email.sent', { count: out.sent }));
+  }
+
   async function create() {
     if (!canCreate) return;
+    if (frequency === 'once') return sendNow();
     setBusy(true);
     setError(null);
     const payload = { frequency, hour, weekday, monthday, timezone: formTz, recipients: [...recipients], note };
@@ -1902,7 +1927,7 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
             {t('dash.email.close')}
           </button>
           <button type="submit" form="cdb-email-form" className="btn btn-sm btn-primary" data-testid="cdb-email-create" disabled={!canCreate}>
-            {editing ? t('dash.email.save') : t('dash.email.create')}
+            {editing ? t('dash.email.save') : frequency === 'once' ? t('dash.email.sendNow') : t('dash.email.create')}
           </button>
         </>
       }
@@ -1973,7 +1998,7 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
           >
             <div className="cdb-email-head">
               <h3 className="label" id="cdb-email-new">
-                {editing ? t('dash.email.editing') : t('dash.email.new')}
+                {editing ? t('dash.email.editing') : frequency === 'once' ? t('dash.email.newOnce') : t('dash.email.new')}
               </h3>
               {editing && (
                 <button type="button" className="btn btn-sm btn-ghost" data-testid="cdb-email-cancel" onClick={resetForm}>
@@ -1984,8 +2009,9 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
             <div className="cdb-email-grid">
               <label className="ui-field">
                 <span className="label">{t('dash.email.frequency')}</span>
-                <select className="select" data-testid="cdb-email-frequency" value={frequency} onChange={(e) => setFrequency(e.target.value as ScheduleRow['frequency'])}>
-                  {(['daily', 'weekly', 'monthly'] as const).map((f) => (
+                <select className="select" data-testid="cdb-email-frequency" value={frequency} onChange={(e) => setFrequency(e.target.value as ScheduleRow['frequency'] | 'once')}>
+                  {/* Una vez, ahora: solo al crear (un envío programado no pasa a único). */}
+                  {((editing ? ['daily', 'weekly', 'monthly'] : ['once', 'daily', 'weekly', 'monthly']) as Array<ScheduleRow['frequency'] | 'once'>).map((f) => (
                     <option key={f} value={f}>
                       {t(`dash.email.freq.${f}`)}
                     </option>
@@ -2016,18 +2042,20 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
                   </select>
                 </label>
               )}
-              <label className="ui-field">
-                <span className="label">{t('dash.email.hour')}</span>
-                <select className="select" data-testid="cdb-email-hour" value={hour} onChange={(e) => setHour(Number(e.target.value))}>
-                  {Array.from({ length: 24 }, (_, i) => i).map((h) => (
-                    <option key={h} value={h}>
-                      {time(h)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {frequency !== 'once' && (
+                <label className="ui-field">
+                  <span className="label">{t('dash.email.hour')}</span>
+                  <select className="select" data-testid="cdb-email-hour" value={hour} onChange={(e) => setHour(Number(e.target.value))}>
+                    {Array.from({ length: 24 }, (_, i) => i).map((h) => (
+                      <option key={h} value={h}>
+                        {time(h)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
-            <p className="ui-help">{t('dash.email.tz', { tz: formTz })}</p>
+            <p className="ui-help">{frequency === 'once' ? t('dash.email.onceHint') : t('dash.email.tz', { tz: formTz })}</p>
             <fieldset className="cdb-choice">
               <legend className="label">{t('dash.email.recipients')}</legend>
               {options.length ? (

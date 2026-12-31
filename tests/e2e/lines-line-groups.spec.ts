@@ -2,6 +2,7 @@ import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { setTheme } from './responsive-audit';
 import { openLine } from './helpers/lines-numbers';
+import { switchLook } from './helpers/look';
 
 /**
  * Lines: grupos de líneas y acceso por grupo. Un admin crea el grupo Ventas,
@@ -161,7 +162,7 @@ test('un admin arma el grupo Ventas y se lo da a una persona, que ve solo esas l
       try {
         for (const look of LOOKS) {
           for (const theme of ['light', 'dark'] as const) {
-            expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+            await switchLook(page, look, request);
             await setTheme(page.context(), baseURL!, theme);
             await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
             await expect(page.locator('html')).toHaveAttribute('data-look', look);

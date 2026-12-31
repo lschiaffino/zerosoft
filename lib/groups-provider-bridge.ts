@@ -13,6 +13,7 @@
  * La URL del gateway pasa por safeFetch (sin hosts privados) salvo en
  * self-host con ALLOW_PRIVATE_WEBHOOKS=true. Los errores no llevan la key.
  */
+import { noticeFromProtocol, noticeFromStub, noticePerson } from './wa-system-notices';
 import { readTextCapped, safeFetch, UnsafeUrlError } from './safe-fetch';
 import { gatewayReason, mediaWireOf, wireMessage, type MediaWire } from './wa-media-wire';
 import { linkHqOf } from './wa-link-thumb';
@@ -45,6 +46,7 @@ import {
   phoneDigits,
   safeEqual,
   inviteFailureOf,
+  type ArchiveHealthProbe,
   type ArchiveRef,
   type BridgeConfig,
   type ChatInfo,
@@ -64,6 +66,8 @@ import {
   type Participant,
   type ParticipantAction,
   type PrivacySettings,
+  type FullPrivacySettings,
+  type OwnProfile,
   type ParticipantResult,
   type PinKey,
   type ProviderKind,
@@ -510,6 +514,12 @@ export function wahaProvider(
   return {
     kind: 'waha',
     caps: PROVIDER_CAPS.waha,
+    async pairingCode(phone) {
+      const r = (await api(`/api/${session}/auth/request-code`, 'POST', { phoneNumber: phoneDigits(phone) })) as Json;
+      const code = String(r.code ?? '').trim();
+      if (!code) throw new ProviderError('provider_error');
+      return code;
+    },
     async connect(webhookUrl, headers) {
       const config = wahaConfig(webhookUrl, headers);
       try {
@@ -650,9 +660,9 @@ export function wahaProvider(
     async deleteMessage(chatId, messageId) {
       await api(`/api/${session}/chats/${gid(chatId)}/messages/${gid(messageId)}`, 'DELETE');
     },
-    async pinMessage(chatId, messageId, pin) {
-      // WhatsApp pide una duración: 30 días (lo máximo). Desfijar no lleva cuerpo.
-      await api(`/api/${session}/chats/${gid(chatId)}/messages/${gid(messageId)}/${pin ? 'pin' : 'unpin'}`, 'POST', pin ? { duration: 2592000 } : undefined);
+    async pinMessage(chatId, messageId, pin, key) {
+      // WhatsApp pide una duración: la elegida (24 horas, 7 o 30 días), o 30 días. Desfijar no lleva cuerpo.
+      await api(`/api/${session}/chats/${gid(chatId)}/messages/${gid(messageId)}/${pin ? 'pin' : 'unpin'}`, 'POST', pin ? { duration: key?.durationSec || WA_PIN_SECONDS } : undefined);
     },
     async forwardMessage(toChatId, _fromChatId, messageId) {
       const r = (await api('/api/forwardMessage', 'POST', { session: cfg.session || 'default', chatId: toChatId, messageId })) as Json;
@@ -664,6 +674,22 @@ export function wahaProvider(
       if (patch.announce !== undefined) await api(`${base}/messages-admin-only`, 'PUT', { adminsOnly: patch.announce });
       // WAHA no expone los mensajes temporales de un grupo.
       if (patch.ephemeral !== undefined) throw new ProviderError('unsupported');
+    },
+    /** /api/{session}/profile: nombre y foto; la info, /api/contacts/about del número propio (puede no estar). */
+    async ownProfile(phone) {
+      const r = (await api(`/api/${session}/profile`)) as Json;
+      const digits = phoneDigits(phone);
+      const about = digits
+        ? ((await api(`/api/contacts/about?contactId=${encodeURIComponent(jid(digits))}&session=${session}`).catch(() => null)) as Json | null)
+        : null;
+      const pic = typeof r?.picture === 'string' && /^https:\/\//.test(r.picture) ? r.picture.slice(0, 2000) : '';
+      return { name: profileText(r?.name, 100), about: profileText(about?.about, 500), pictureUrl: pic };
+    },
+    async updateOwnProfile(patch) {
+      if (patch.name !== undefined) await api(`/api/${session}/profile/name`, 'PUT', { name: patch.name });
+      if (patch.about !== undefined) await api(`/api/${session}/profile/status`, 'PUT', { status: patch.about });
+      if (patch.picture === null) await api(`/api/${session}/profile/picture`, 'DELETE');
+      else if (patch.picture) await api(`/api/${session}/profile/picture`, 'PUT', { file: { mimetype: patch.picture.mimetype, filename: 'profile.jpg', data: patch.picture.data } });
     },
     async setGroupPicture(groupId, image) {
       const path = `/api/${session}/groups/${gid(groupId)}/picture`;
@@ -814,6 +840,38 @@ export function parseEvolutionPrivacy(raw: unknown): PrivacySettings | null {
   return v === 'all' || v === 'none' ? { readReceipts: v } : null;
 }
 
+const AUDIENCES = ['all', 'contacts', 'contact_blacklist', 'none'];
+
+/**
+ * La misma respuesta, completa (Ajustes › Privacidad): `last`, `online`, `profile`, `status`, `groupadd` y
+ * `readreceipts`. Si falta uno o trae un valor que no se conoce: null (cambiarla mandaría los seis y podría pisar
+ * uno que no se leyó).
+ */
+export function parseEvolutionFullPrivacy(raw: unknown): FullPrivacySettings | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Json;
+  const body = (r.readreceipts !== undefined ? r : (r.privacySettings ?? r.data ?? r.response ?? {})) as Json;
+  const v = (k: string) => String(body?.[k] ?? '').toLowerCase();
+  const last = v('last');
+  const online = v('online');
+  const profile = v('profile');
+  const status = v('status');
+  const groupadd = v('groupadd');
+  const readreceipts = v('readreceipts');
+  if (![last, profile, status].every((x) => AUDIENCES.includes(x))) return null;
+  if (online !== 'all' && online !== 'match_last_seen') return null;
+  if (!['all', 'contacts', 'contact_blacklist'].includes(groupadd)) return null;
+  if (readreceipts !== 'all' && readreceipts !== 'none') return null;
+  return {
+    last: last as FullPrivacySettings['last'],
+    online,
+    profile: profile as FullPrivacySettings['profile'],
+    status: status as FullPrivacySettings['status'],
+    groupadd: groupadd as FullPrivacySettings['groupadd'],
+    readreceipts,
+  };
+}
+
 /**
  * /chat/messageReceipts (parche 0014 de infra/evolution) → las confirmaciones
  * por persona: `{ receipts: [{ userJid, phone?, deliveredAt?, readAt?,
@@ -843,6 +901,28 @@ export function parseEvolutionReceipts(raw: unknown): GatewayReceipt[] {
     });
   }
   return out;
+}
+
+/** Texto de un campo del perfil ('' si no es texto): el about de Evolution puede venir como { status, setAt }. */
+function profileText(v: unknown, max: number): string {
+  const raw = typeof v === 'string' ? v : v && typeof v === 'object' ? (v as Json).status : '';
+  return typeof raw === 'string' ? raw.trim().slice(0, max) : '';
+}
+
+/**
+ * El perfil propio en Evolution: nombre y foto de /instance/fetchInstances (profileName, profilePicUrl) y la info de
+ * /chat/fetchProfile con el número propio (status). Lo que falta llega como ''.
+ */
+export function parseEvolutionOwnProfile(instanceRow: unknown, profile: unknown): OwnProfile {
+  const row = (instanceRow && typeof instanceRow === 'object' ? instanceRow : {}) as Json;
+  const inner = (row.instance && typeof row.instance === 'object' ? row.instance : {}) as Json;
+  const p = (profile && typeof profile === 'object' ? profile : {}) as Json;
+  const pic = [row.profilePicUrl, inner.profilePictureUrl, p.picture].find((v) => typeof v === 'string' && /^https:\/\//.test(v));
+  return {
+    name: profileText(row.profileName ?? inner.profileName ?? p.name, 100),
+    about: profileText(p.status, 500),
+    pictureUrl: typeof pic === 'string' ? pic.slice(0, 2000) : '',
+  };
 }
 
 export function cleanPushName(raw: unknown): string {
@@ -1070,7 +1150,7 @@ export function evolutionPinBody(chatId: string, messageId: string, pin: boolean
     number: chatId,
     key: { id: messageId, ...(key ? { fromMe: key.fromMe } : {}), ...(participant ? { participant } : {}) },
     pin,
-    ...(pin ? { duration: WA_PIN_SECONDS } : {}),
+    ...(pin ? { duration: key?.durationSec || WA_PIN_SECONDS } : {}),
   };
 }
 
@@ -1078,13 +1158,16 @@ export function evolutionPinBody(chatId: string, messageId: string, pin: boolean
  * Un pin hecho en el teléfono (o por otra persona del chat): pinInChatMessage con la key del mensaje y el tipo
  * (1 o PIN_FOR_ALL fija, 2 o UNPIN_FOR_ALL desfija). null si no es un pin.
  */
-export function pinInChatOf(message: Json): { target: string; pinned: boolean } | null {
+export function pinInChatOf(message: Json): { target: string; pinned: boolean; durationSec?: number } | null {
   const p = message.pinInChatMessage as Json | undefined;
   if (!p || typeof p !== 'object') return null;
   const target = String(((p.key ?? {}) as Json).id ?? '');
   const type = String(p.type ?? '').toUpperCase();
   const pinned = type === '1' || type === 'PIN_FOR_ALL' ? true : type === '2' || type === 'UNPIN_FOR_ALL' ? false : null;
-  return target && pinned !== null ? { target, pinned } : null;
+  if (!target || pinned === null) return null;
+  // Cuánto dura (24 horas, 7 o 30 días): WhatsApp la manda en messageContextInfo.messageAddOnDurationInSecs.
+  const dur = Number(((message.messageContextInfo ?? {}) as Json).messageAddOnDurationInSecs);
+  return { target, pinned, ...(pinned && Number.isFinite(dur) && dur > 0 && dur <= 2592000 ? { durationSec: Math.round(dur) } : {}) };
 }
 
 /**
@@ -1144,6 +1227,18 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
       ? firstLid(key.participant, m.participant, key.participantAlt, key.participantLid, m.participantLid)
       : firstLid(key.remoteJid, key.remoteJidAlt, key.senderLid, m.senderLid);
   const chatLid = isGroup ? '' : firstLid(key.remoteJid, key.remoteJidAlt, key.senderLid, m.senderLid);
+  // Quién hizo lo que dice un aviso: la cuenta, quien escribe en el grupo o la otra persona del 1:1.
+  const actor = fromMe ? 'me' : noticePerson(isGroup ? participant || (senderLid ? `${senderLid}@lid` : '') : chatId);
+  const evTsRaw = Number(m.messageTimestamp);
+  const noticeAt = Number.isFinite(evTsRaw) && evTsRaw > 0 ? { at: new Date(evTsRaw > 1e12 ? evTsRaw : evTsRaw * 1000).toISOString() } : {};
+  // Un mensaje de sistema de WhatsApp (stub, sin `message`): parche 0025 de infra/evolution (lib/wa-system-notices.ts).
+  if (!m.message && m.messageStubType !== undefined && m.zsUndecryptable !== true) {
+    const notice = noticeFromStub(m.messageStubType, m.messageStubParameters, actor, isGroup);
+    return notice ? [{ type: 'notice', chatId, providerMessageId: id, notice, ...noticeAt, ...(history ? { history: true } : {}) }] : [];
+  }
+  // Mensajes temporales en un 1:1 (protocolMessage EPHEMERAL_SETTING): el aviso.
+  const ephemeral = noticeFromProtocol(unwrapBaileys((m.message ?? {}) as Json).message.protocolMessage, actor);
+  if (ephemeral) return [{ type: 'notice', chatId, providerMessageId: id, notice: ephemeral, ...noticeAt, ...(history ? { history: true } : {}) }];
   const pollUpdate = ((m.message ?? {}) as Json).pollUpdateMessage as Json | undefined;
   if (pollUpdate) {
     // Evolution (2.3.x, MESSAGES_UPSERT) manda el voto descifrado en vote.selectedOptions: los nombres de las opciones
@@ -1185,6 +1280,8 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
         chatId,
         providerMessageId: pinIn.target,
         pinned: pinIn.pinned,
+        ...(pinIn.durationSec ? { durationSec: pinIn.durationSec } : {}),
+        ...(actor ? { by: actor } : {}),
         ...(Number.isFinite(pinTs) && pinTs > 0 ? { at: new Date(pinTs > 1e12 ? pinTs : pinTs * 1000).toISOString() } : {}),
       },
     ];
@@ -1325,6 +1422,21 @@ export function evolutionPresence(d: Json): InboundEvent[] {
  * Sin un mensaje de referencia usable se manda solo { chat, archive } (Evolution
  * lo busca en su base).
  */
+/** La respuesta de /chat/appState (parche 0010) normalizada; null si no tiene la forma esperada. */
+export function evolutionArchiveHealth(raw: unknown): ArchiveHealthProbe | null {
+  const r = (raw && typeof raw === 'object' ? ((raw as Json).response ?? raw) : null) as Json | null;
+  if (!r || typeof r !== 'object' || typeof r.hasKey !== 'boolean') return null;
+  const versions = (r.versions ?? {}) as Json;
+  const low = versions.regular_low;
+  return {
+    connection: String(r.connection ?? ''),
+    hasKeyId: r.hasKeyId === true,
+    hasKey: r.hasKey === true,
+    missingKeys: Math.max(0, Number(r.missingKeys) || 0),
+    regularLow: typeof low === 'number' && Number.isFinite(low) ? low : null,
+  };
+}
+
 export function evolutionArchiveBody(chatId: string, archive: boolean, last?: ArchiveRef): Record<string, unknown> {
   const body: Record<string, unknown> = { chat: chatId, archive };
   if (!last?.id || !chatId) return body;
@@ -1383,11 +1495,16 @@ export function parseEvolutionWebhook(body: unknown): InboundEvent[] {
       return evolutionContactEvents(Array.isArray(d) ? (d as Json[]) : [d]);
     case 'chats.update': {
       // Archivar o desarchivar desde el teléfono: la fila trae `archived` (o `archive`).
+      // Marcar como leído o no leído desde el teléfono: `unreadCount` 0 o -1 (lib/wa-phone-read.ts). Un número
+      // positivo es la cuenta que WhatsApp lleva por cada mensaje que llega: esa la llevamos acá.
       const rows = Array.isArray(d) ? (d as Json[]) : [d];
       return rows.flatMap((c): InboundEvent[] => {
         const jid = String(c.remoteJid ?? c.id ?? '');
+        if (!jid || /@(broadcast|newsletter)$/.test(jid)) return [];
         const flag = typeof c.archived === 'boolean' ? c.archived : typeof c.archive === 'boolean' ? c.archive : null;
-        return jid && flag !== null && !/@(broadcast|newsletter)$/.test(jid) ? [{ type: 'archive', chatId: jid, archived: flag }] : [];
+        const out: InboundEvent[] = flag !== null ? [{ type: 'archive', chatId: jid, archived: flag }] : [];
+        if (typeof c.unreadCount === 'number' && c.unreadCount <= 0) out.push({ type: 'read', chatId: jid, read: c.unreadCount === 0 });
+        return out;
       });
     }
     case 'chats.set':
@@ -1526,7 +1643,7 @@ export function parseEvolutionWebhook(body: unknown): InboundEvent[] {
         if (typeof g.subject === 'string' && g.subject.trim()) return [{ type: 'group', chatId: id, event: 'subject', subject: g.subject.replace(/\s+/g, ' ').trim().slice(0, 200), author }];
         if (typeof g.desc === 'string') return [{ type: 'group', chatId: id, event: 'description', author }];
         // La foto (parche 0008: el mensaje de sistema GROUP_CHANGE_ICON sale como groups.update con `picture`).
-        if (g.picture === 'changed' || g.picture === 'removed') return [{ type: 'group', chatId: id, event: 'icon', author }];
+        if (g.picture === 'changed' || g.picture === 'removed') return [{ type: 'group', chatId: id, event: 'icon', author, ...(g.picture === 'removed' ? { removed: true } : {}) }];
         // Ajustes (Baileys los manda en groups.update con quién los cambió): solo admins escriben, solo admins editan,
         // mensajes temporales. Pueden venir juntos.
         const out: InboundEvent[] = [];
@@ -1674,7 +1791,21 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
         const name = cleanPushName(c.pushName) || (!isGroup && lk.fromMe !== true ? cleanPushName(last.pushName) : '');
         const ts = Number(last.messageTimestamp);
         const pic = typeof c.profilePicUrl === 'string' && /^https:\/\//.test(c.profilePicUrl) ? c.profilePicUrl : '';
-        return [{ remoteJid, chatId, isGroup, name, pictureUrl: pic, unread: Math.max(0, Number(c.unreadCount) || 0), archived: c.archived === true || c.archive === true, lastAt: Number.isFinite(ts) ? ts : 0 }];
+        // El último mensaje, para la vista previa del chat aunque el servidor no guarde su historial.
+        const lastMsg = lk.id ? evolutionMessageEvents(last, true).find((e): e is Extract<InboundEvent, { type: 'message' }> => e.type === 'message') : undefined;
+        return [
+          {
+            remoteJid,
+            chatId,
+            isGroup,
+            name,
+            pictureUrl: pic,
+            unread: Math.max(0, Number(c.unreadCount) || 0),
+            archived: c.archived === true || c.archive === true,
+            lastAt: Number.isFinite(ts) ? ts : 0,
+            ...(lastMsg ? { last: lastMsg } : {}),
+          },
+        ];
       });
     },
     async messagePage(remoteJid, size, page) {
@@ -1743,6 +1874,13 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
   return {
     kind: 'evolution',
     caps: PROVIDER_CAPS.evolution,
+    /** /instance/connect con el número devuelve, además del QR, el código para vincular desde el teléfono. */
+    async pairingCode(phone) {
+      const r = (await api(`/instance/connect/${instance}?number=${phoneDigits(phone)}`)) as Json;
+      const code = String(r.pairingCode ?? '').trim();
+      if (!code) throw new ProviderError('provider_error');
+      return code;
+    },
     history,
     async connect(webhookUrl, headers) {
       const webhook = evolutionWebhook(webhookUrl, headers);
@@ -1841,6 +1979,26 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
     async disconnect() {
       await api(`/instance/logout/${instance}`, 'DELETE').catch(() => null);
     },
+    /** Cierra el socket y reconecta con la misma sesión (no pide QR). Evolution responde 200 con `error` si falla. */
+    async restart() {
+      const r = (await api(`/instance/restart/${instance}`, 'POST')) as Json;
+      if (r && r.error === true) throw new ProviderError('provider_error');
+    },
+    async recentMessages(fromSec, toSec, limit) {
+      const iso = (s: number) => new Date(Math.floor(s) * 1000).toISOString();
+      const r = (await api(
+        `/chat/findMessages/${instance}`,
+        'POST',
+        { where: { messageTimestamp: { gte: iso(fromSec), lte: iso(toSec) } }, offset: Math.max(1, Math.min(Math.floor(limit), 500)), page: 1 },
+        { maxBytes: 16 * 1024 * 1024 },
+      )) as Json;
+      const records = ((r.messages ?? {}) as Json).records;
+      const list = Array.isArray(records) ? (records as Json[]) : [];
+      return list
+        .slice()
+        .sort((a, b) => Number(a.messageTimestamp ?? 0) - Number(b.messageTimestamp ?? 0))
+        .flatMap((m) => evolutionMessageEvents(m, false));
+    },
     /**
      * /chat/sendPresence: Evolution se suscribe a la presencia del chat (llegan
      * "escribiendo" y "en línea" por PRESENCE_UPDATE), manda la nuestra y la
@@ -1916,6 +2074,20 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
           throw appState(err2);
         });
       }
+    },
+    /**
+     * /chat/appState (parche 0010): si la línea tiene su clave de app-state y qué versión de `regular_low` leyó. Solo
+     * lectura, no toca WhatsApp. Un Evolution sin el parche responde 404: null (no se sabe).
+     */
+    async archiveHealth() {
+      let r: Json;
+      try {
+        r = (await api(`/chat/appState/${instance}`, 'POST', {})) as Json;
+      } catch (err) {
+        if (err instanceof ProviderError && (err.httpStatus === 404 || err.httpStatus === 400)) return null;
+        throw err;
+      }
+      return evolutionArchiveHealth(r);
     },
     async sendText(chatId, text, o) {
       // Menciones: el texto y la lista con el mismo id por persona (lid en un grupo por lid, si no el teléfono con su
@@ -2104,6 +2276,28 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
     /** /chat/fetchPrivacySettings: { readreceipts: 'all' | 'none', profile, status, online, last, groupadd }. */
     async privacySettings() {
       return parseEvolutionPrivacy(await api(`/chat/fetchPrivacySettings/${instance}`));
+    },
+    async fullPrivacy() {
+      return parseEvolutionFullPrivacy(await api(`/chat/fetchPrivacySettings/${instance}`));
+    },
+    /** /chat/updatePrivacySettings: Evolution valida los seis campos y los cambia uno por uno en WhatsApp. */
+    async updatePrivacy(settings) {
+      await api(`/chat/updatePrivacySettings/${instance}`, 'POST', { ...settings });
+    },
+    /** Ajustes › Perfil: el nombre y la foto los tiene la instancia; la info, el perfil del número propio. */
+    async ownProfile(phone) {
+      const list = (await api(`/instance/fetchInstances?instanceName=${instance}`)) as unknown;
+      const row = Array.isArray(list) ? list[0] : undefined;
+      const digits = phoneDigits(phone);
+      const profile = digits ? await api(`/chat/fetchProfile/${instance}`, 'POST', { number: digits }).catch(() => null) : null;
+      return parseEvolutionOwnProfile(row, profile);
+    },
+    async updateOwnProfile(patch) {
+      if (patch.name !== undefined) await api(`/chat/updateProfileName/${instance}`, 'POST', { name: patch.name });
+      if (patch.about !== undefined) await api(`/chat/updateProfileStatus/${instance}`, 'POST', { status: patch.about });
+      // Evolution acepta la foto en base64 (o una URL) y la recorta como WhatsApp.
+      if (patch.picture === null) await api(`/chat/removeProfilePicture/${instance}`, 'DELETE');
+      else if (patch.picture) await api(`/chat/updateProfilePicture/${instance}`, 'POST', { picture: patch.picture.data });
     },
     /**
      * /chat/messageReceipts (parche 0014 de infra/evolution): las confirmaciones

@@ -12,6 +12,7 @@ import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-
 import { ownerOptions } from '@/lib/crm-owners';
 import LocalDate from '@/components/ui/LocalDate';
 import { withActivityFiles } from '@/lib/crm-files';
+import { withRecordAppEvents } from '@/lib/crm-app-events';
 import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
 import RecordTitle from '@/components/crm/RecordTitle';
 import DangerDelete from '@/components/crm/DangerDelete';
@@ -19,8 +20,10 @@ import Timeline from '@/components/crm/Timeline';
 import NextTaskBanner from '@/components/crm/NextTaskBanner';
 import PropertiesPanel, { type PropField, type PropSection } from '@/components/crm/PropertiesPanel';
 import AssociationPanel from '@/components/crm/AssociationPanel';
+import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import { customFieldSections, customPropFields } from '@/components/crm/customPropFields';
-import { linkObjectRecord, unlinkObjectRecord } from '@/components/crm/objectActions';
+import { linkObjectRecord, setObjectLinkLabels, unlinkObjectRecord } from '@/components/crm/objectActions';
+import { assocLabelOptions, listAssociationLabels, objectLabelPair } from '@/lib/crm-assoc-labels';
 import RecordColumns, { RecordAssociationSummary, RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
 import RecordCard from '@/components/crm/RecordCard';
 import PropertySearch from '@/components/crm/PropertySearch';
@@ -37,7 +40,8 @@ const OBJECT_QUICK: readonly ComposeType[] = COMPOSE_TYPES.filter((x) => x !== '
 /**
  * Ficha de un registro de objeto propio en tres columnas, como contactos,
  * empresas, deals y leads: propiedades a la izquierda, Resumen / Actividad en
- * el medio y contactos, empresas y deals asociados a la derecha. El orden, las
+ * el medio y contactos, empresas, deals, leads, tickets y otros registros
+ * asociados a la derecha. El orden, las
  * tarjetas ocultas y las propiedades de "Acerca de" salen de la vista que el
  * admin armó para ese objeto (Ajustes › Datos › Ficha de registro).
  */
@@ -61,7 +65,8 @@ export default async function ObjectRecordPage(props: {
   const db = getDb();
   // La ficha carga todo de una vez: las tres columnas están a la vista juntas.
   const chatReader = await sessionChatReader(user, locale);
-  const [owners, access, recordLayout, rawTimeline, links, contactRows, companyRows, dealRows] = await Promise.all([
+  const labelPair = objectLabelPair(object.id);
+  const [owners, access, recordLayout, rawTimeline, links, contactRows, companyRows, dealRows, leadRows, ticketRows, objectLabels] = await Promise.all([
     ownerOptions(user),
     fieldAccessFor(viewer, entity),
     // La ficha que arma el admin para este objeto: la de su equipo o la de por defecto, sin sus propiedades ocultas.
@@ -77,12 +82,24 @@ export default async function ObjectRecordPage(props: {
     db
       .prepare(`SELECT id, name FROM crm_deals WHERE user_id = ?${scopeAnd('crm_deals', scope).sql} ORDER BY created_at DESC LIMIT 200`)
       .all(user.id, ...scopeAnd('crm_deals', scope).args) as Promise<Array<{ id: string; name: string }>>,
+    db
+      .prepare(`SELECT id, name FROM crm_leads WHERE user_id = ?${scopeAnd('crm_leads', scope).sql} ORDER BY created_at DESC LIMIT 200`)
+      .all(user.id, ...scopeAnd('crm_leads', scope).args) as Promise<Array<{ id: string; name: string }>>,
+    db
+      .prepare(`SELECT id, name FROM crm_tickets WHERE user_id = ?${scopeAnd('crm_tickets', scope).sql} ORDER BY created_at DESC LIMIT 200`)
+      .all(user.id, ...scopeAnd('crm_tickets', scope).args) as Promise<Array<{ id: string; name: string }>>,
+    // Las etiquetas de asociación de este objeto (Ajustes › Datos), como los labels de HubSpot.
+    listAssociationLabels(user.id, labelPair),
   ]);
   const tab = parseLayoutTab(sp.tab, recordLayout.tabs[0], recordLayout.customTabs.map((x) => x.id));
   const ownerLabel = owners.find((o) => o.value === (record.owner_id ?? user.id))?.label ?? '—';
   const custom = parseCustom(redactCustomJson(record.custom, access.hidden));
   const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, timeZone: await getUserTimeZone() });
   const contactName = (c: { first_name: string; last_name: string; email: string }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
+  // Cada tarjeta de asociados elige las etiquetas del vínculo (si el objeto tiene alguna).
+  const labelOptions = assocLabelOptions(labelPair, objectLabels, () => '', 'name');
+  const labelProps = (kind: 'contact' | 'company' | 'deal' | 'lead' | 'ticket') =>
+    labelOptions.length ? { labelOptions, onSetLabel: setObjectLinkLabels.bind(null, record.id, kind) } : {};
 
   const actions = (
     <RecordMoreMenu
@@ -144,7 +161,8 @@ export default async function ObjectRecordPage(props: {
   // ---------- Medio: Resumen y Actividad ----------
   // Sin la cola ni el recordatorio de las tareas (la cola puede ser privada de otra persona).
   const timeline = rawTimeline.map((a) => ({ ...a, queue_id: null, reminder_at: null, reminder_sent_at: null }));
-  const items = await withActivityFiles(timeline);
+  // Con los eventos que las apps escribieron en el registro por la API (lib/crm-app-events.ts).
+  const items = await withRecordAppEvents(user.id, 'object_record', record.id, await withActivityFiles(timeline));
   // Próxima tarea abierta del registro (la de vencimiento más cercano).
   const open = timeline
     .filter((a) => a.type === 'task' && !a.done)
@@ -229,23 +247,24 @@ export default async function ObjectRecordPage(props: {
         recordId={record.id}
         items={items}
         emptyLabel={t('objects.emptyTimeline')}
-        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: '' }))}
+        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: o.email }))}
         locale={locale}
         currentPersonId={user.actingUser?.id ?? user.id}
       />
     </>
   );
 
-  // ---------- Derecha: contactos, empresas y deals asociados ----------
+  // ---------- Derecha: contactos, empresas, deals, leads, tickets y otros registros asociados ----------
   const rightCards: RecordCardNodes = {
     contacts: (
       <RecordCard id="object.contacts" label={t('objects.assocContacts')} count={links.contacts.length} addLabel={t('record.cards.add')} addAlways>
         <AssociationPanel
           searchType="contact"
-          records={links.contacts.map((c) => ({ id: c.id, name: contactName(c), href: `/app/crm/contacts/${c.id}`, meta: c.email || undefined }))}
+          records={links.contacts.map((c) => ({ id: c.id, name: contactName(c), href: `/app/crm/contacts/${c.id}`, meta: c.email || undefined, labels: c.labels }))}
           options={contactRows.filter((c) => !links.contacts.some((l) => l.id === c.id)).map((c) => ({ id: c.id, value: contactName(c) }))}
           onAssociate={linkObjectRecord.bind(null, record.id, 'contact')}
           onRemove={unlinkObjectRecord.bind(null, record.id, 'contact')}
+          {...labelProps('contact')}
           addLabel={t('objects.pickContact')}
           emptyLabel={t('objects.noContacts')}
         />
@@ -255,10 +274,11 @@ export default async function ObjectRecordPage(props: {
       <RecordCard id="object.companies" label={t('objects.assocCompanies')} count={links.companies.length} addLabel={t('record.cards.add')} addAlways>
         <AssociationPanel
           searchType="company"
-          records={links.companies.map((c) => ({ id: c.id, name: c.name, href: `/app/crm/companies/${c.id}`, meta: c.domain || undefined }))}
+          records={links.companies.map((c) => ({ id: c.id, name: c.name, href: `/app/crm/companies/${c.id}`, meta: c.domain || undefined, labels: c.labels }))}
           options={companyRows.filter((c) => !links.companies.some((l) => l.id === c.id)).map((c) => ({ id: c.id, value: c.name }))}
           onAssociate={linkObjectRecord.bind(null, record.id, 'company')}
           onRemove={unlinkObjectRecord.bind(null, record.id, 'company')}
+          {...labelProps('company')}
           addLabel={t('objects.pickCompany')}
           emptyLabel={t('objects.noCompanies')}
         />
@@ -268,15 +288,44 @@ export default async function ObjectRecordPage(props: {
       <RecordCard id="object.deals" label={t('objects.assocDeals')} count={links.deals.length} addLabel={t('record.cards.add')} addAlways>
         <AssociationPanel
           searchType="deal"
-          records={links.deals.map((d) => ({ id: d.id, name: d.name, href: `/app/crm/deals/${d.id}` }))}
+          records={links.deals.map((d) => ({ id: d.id, name: d.name, href: `/app/crm/deals/${d.id}`, labels: d.labels }))}
           options={dealRows.filter((d) => !links.deals.some((l) => l.id === d.id)).map((d) => ({ id: d.id, value: d.name }))}
           onAssociate={linkObjectRecord.bind(null, record.id, 'deal')}
           onRemove={unlinkObjectRecord.bind(null, record.id, 'deal')}
+          {...labelProps('deal')}
           addLabel={t('objects.pickDeal')}
           emptyLabel={t('objects.noDeals')}
         />
       </RecordCard>
     ),
+    leads: (
+      <RecordCard id="object.leads" label={t('objects.assocLeads')} count={links.leads.length} addLabel={t('record.cards.add')} addAlways testId="object-assoc-leads">
+        <AssociationPanel
+          records={links.leads.map((l) => ({ id: l.id, name: l.name, href: `/app/crm/leads/${l.id}`, labels: l.labels }))}
+          options={leadRows.filter((l) => !links.leads.some((x) => x.id === l.id)).map((l) => ({ id: l.id, value: l.name }))}
+          onAssociate={linkObjectRecord.bind(null, record.id, 'lead')}
+          onRemove={unlinkObjectRecord.bind(null, record.id, 'lead')}
+          {...labelProps('lead')}
+          addLabel={t('objects.pickLead')}
+          emptyLabel={t('objects.noLeads')}
+        />
+      </RecordCard>
+    ),
+    tickets: (
+      <RecordCard id="object.tickets" label={t('objects.assocTickets')} count={links.tickets.length} addLabel={t('record.cards.add')} addAlways testId="object-assoc-tickets">
+        <AssociationPanel
+          records={links.tickets.map((x) => ({ id: x.id, name: x.name, href: `/app/crm/tickets/${x.id}`, labels: x.labels }))}
+          options={ticketRows.filter((x) => !links.tickets.some((y) => y.id === x.id)).map((x) => ({ id: x.id, value: x.name }))}
+          onAssociate={linkObjectRecord.bind(null, record.id, 'ticket')}
+          onRemove={unlinkObjectRecord.bind(null, record.id, 'ticket')}
+          {...labelProps('ticket')}
+          addLabel={t('objects.pickTicket')}
+          emptyLabel={t('objects.noTickets')}
+        />
+      </RecordCard>
+    ),
+    // Otros registros de objetos propios (de este objeto o de otro): una tarjeta por objeto.
+    objects: <RelatedObjectRecords workspaceId={user.id} entity="record" entityId={record.id} scope={scope} locale={locale} />,
   };
 
   // Cada tarjeta en la columna y el orden de la vista; las ocultas no se dibujan.
@@ -286,6 +335,7 @@ export default async function ObjectRecordPage(props: {
     customCardNodes(recordLayout, {
       prefix: 'object',
       endpoint: `/api/crm/records/${record.id}`,
+      record: { entity, id: record.id },
       fieldByKey,
       custom,
       locale,

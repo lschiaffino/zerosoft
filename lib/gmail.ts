@@ -6,6 +6,7 @@
  * Server-only.
  */
 import { parseListUnsubscribe, type UnsubInfo } from './inbox/unsubscribe-header';
+import { isAutomatedMail } from './inbox/away-rules';
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const GMAIL_UPLOAD_API = 'https://gmail.googleapis.com/upload/gmail/v1/users/me';
@@ -151,6 +152,8 @@ export interface ParsedGmailMessage {
   inline?: GmailAttachmentRef[];
   /** Cómo darse de baja de la lista (List-Unsubscribe y List-Unsubscribe-Post), si el correo lo dice. */
   unsub?: UnsubInfo;
+  /** Lo mandó una máquina (Auto-Submitted, Precedence bulk...; lib/inbox/away-rules.ts): sin respuesta automática. */
+  auto?: boolean;
 }
 
 function b64urlDecode(data: string): string {
@@ -205,6 +208,7 @@ export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
   collectBodies(data.payload, bodies);
   const internalMs = Number(data.internalDate ?? 0);
   const unsub = parseListUnsubscribe(headers.get('list-unsubscribe'), headers.get('list-unsubscribe-post'));
+  const auto = isAutomatedMail((name) => headers.get(name));
   return {
     id: data.id,
     threadId: data.threadId ?? '',
@@ -224,6 +228,7 @@ export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
     ...(bodies.attachments.length ? { attachments: bodies.attachments } : {}),
     ...(bodies.inline.length ? { inline: bodies.inline } : {}),
     ...(unsub ? { unsub } : {}),
+    ...(auto ? { auto } : {}),
   };
 }
 

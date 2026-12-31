@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import type { CrewStatus } from '@/lib/crew/types';
 
 export async function api<T = Record<string, unknown>>(url: string, init: RequestInit & { json?: unknown } = {}): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
@@ -21,8 +21,22 @@ export async function api<T = Record<string, unknown>>(url: string, init: Reques
 }
 
 const KNOWN_ERRORS = new Set([
+  'plan_too_small',
+  'no_pr',
+  'preview_not_configured',
+  'forbidden',
+  'file_changed',
+  'file_not_found',
+  'ai_disabled',
+  'ai_quota',
+  'draft_failed',
+  'pr_not_found',
+  'github_no_read',
+  'feedback_gone',
+  'feedback_too_long',
   'runner_not_configured',
   'agent_not_available',
+  'model_not_available',
   'prompt_required',
   'repo_not_found',
   'repo_not_connected',
@@ -41,6 +55,8 @@ const KNOWN_ERRORS = new Set([
   'not_running',
   'not_found',
   'issue_not_found',
+  'gh_issue_not_found',
+  'github_no_issues',
   'rate_limited',
   'invalid_input',
   'network',
@@ -59,7 +75,21 @@ const KNOWN_ERRORS = new Set([
   'too_many_follow_ups',
   'branch_moved',
   'restore_failed',
+  'setup_failed',
+  'notes_too_long',
+  'forbidden',
+  'invalid_key',
+  'spend_limit_reached',
+  'invalid_limit',
+  'not_ready',
+  'terminal_unavailable',
 ]);
+
+/** Dólares con centavos en el idioma de la UI (lo que costó una tarea, el gasto del mes). */
+export function useUsd() {
+  const f = useFormatter();
+  return useCallback((usd: number) => f.number(usd, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }), [f]);
+}
 
 /** Texto de un código de error de Crew en el idioma de la UI. */
 export function useErrorText() {
@@ -79,8 +109,16 @@ export function StatusMark({ status }: { status: CrewStatus }) {
 }
 
 /** Modal de la app (<dialog class="ui-modal">): Esc y clic en el telón cierran. */
+/** El punto cae fuera del recuadro del diálogo, sobre el fondo (el clic en el fondo también llega con target = <dialog>). */
+export function outsideRect(r: { left: number; right: number; top: number; bottom: number }, x: number, y: number): boolean {
+  return x < r.left || x > r.right || y < r.top || y > r.bottom;
+}
+
 export function CrewDialog({ open, title, onClose, children, testId }: { open: boolean; title: string; onClose: () => void; children: ReactNode; testId?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Cierra solo un clic que empieza y termina en el fondo. Seleccionar texto arrastrando hasta afuera manda el clic al
+  // <dialog> (el ancestro común) y antes lo cerraba con lo escrito adentro.
+  const downOutside = useRef(false);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -97,8 +135,13 @@ export function CrewDialog({ open, title, onClose, children, testId }: { open: b
         e.preventDefault();
         onClose();
       }}
+      onPointerDown={(e) => {
+        downOutside.current = e.target === e.currentTarget && outsideRect(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY);
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        const pressed = downOutside.current;
+        downOutside.current = false;
+        if (pressed && e.target === e.currentTarget && outsideRect(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY)) onClose();
       }}
     >
       {open && (
@@ -130,3 +173,4 @@ export function useAgo() {
     [t],
   );
 }
+

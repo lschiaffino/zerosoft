@@ -13,6 +13,7 @@ import {
 } from '@/lib/crm-assoc';
 import { CrmRefError } from '@/lib/crm-refs';
 import { getDb } from '@/lib/db';
+import { assertAssocLimit } from '@/lib/crm-assoc-limits';
 
 /**
  * Visibilidad por owner: no se asocia ni desasocia un registro (o tarea) que
@@ -49,6 +50,47 @@ async function dealHasCompany(workspaceId: string, dealId: string, companyId: st
     .get(dealId, companyId, workspaceId));
 }
 
+/** Lo que llega del cliente como lista de etiquetas: solo textos, sin vacíos. */
+function cleanLabels(labels: unknown): string[] {
+  return Array.isArray(labels) ? labels.filter((v): v is string => typeof v === 'string' && !!v.trim()).slice(0, 20) : [];
+}
+
+/** Una etiqueta inválida o de más vuelve como { error } (crm.errors.*) para el panel. */
+async function labelResult(p: Promise<void>): Promise<{ error?: string } | undefined> {
+  try {
+    await p;
+    return undefined;
+  } catch (err) {
+    if (err instanceof CrmRefError) return { error: err.code };
+    throw err;
+  }
+}
+
+/** ¿El contacto ya tiene a la empresa? Hacerla primaria o cambiar la etiqueta no crea la asociación. */
+async function contactHasCompany(workspaceId: string, contactId: string, companyId: string): Promise<boolean> {
+  return !!(await getDb()
+    .prepare('SELECT 1 FROM crm_contact_companies WHERE contact_id = ? AND company_id = ? AND user_id = ?')
+    .get(contactId, companyId, workspaceId));
+}
+
+/**
+ * Asociación nueva desde una ficha: respeta los límites por par (Ajustes › Datos). Pasarse vuelve como { error }
+ * (crm.errors.assoc_limit_*) para que el panel lo muestre.
+ */
+async function withinLimit(
+  workspaceId: string,
+  a: { type: 'contact' | 'company' | 'deal'; id: string },
+  b: { type: 'contact' | 'company' | 'deal'; id: string },
+): Promise<{ error: string } | null> {
+  try {
+    await assertAssocLimit(workspaceId, a, b);
+    return null;
+  } catch (err) {
+    if (err instanceof CrmRefError) return { error: err.code };
+    throw err;
+  }
+}
+
 async function requireActor() {
   const user = await getCurrentUser();
   if (!user) throw new Error('unauthorized');
@@ -59,6 +101,10 @@ async function requireActor() {
 export async function setContactCompany(contactId: string, companyId: string | null) {
   const user = await requireActor();
   await guardVisible(user, [['contact', contactId], ['company', companyId]]);
+  if (companyId && !(await contactHasCompany(user.id, contactId, companyId))) {
+    const over = await withinLimit(user.id, { type: 'contact', id: contactId }, { type: 'company', id: companyId });
+    if (over) return over;
+  }
   const updated = await updateContact(
     user.id,
     contactId,
@@ -72,6 +118,10 @@ export async function setContactCompany(contactId: string, companyId: string | n
 export async function addDealContact(dealId: string, contactId: string) {
   const user = await requireActor();
   await guardVisible(user, [['deal', dealId], ['contact', contactId]]);
+  if (!(await dealHasContact(user.id, dealId, contactId))) {
+    const over = await withinLimit(user.id, { type: 'deal', id: dealId }, { type: 'contact', id: contactId });
+    if (over) return over;
+  }
   const updated = await updateDeal(
     user.id,
     dealId,
@@ -97,6 +147,10 @@ export async function removeDealContact(dealId: string, contactId: string) {
 export async function addCompanyToDeal(dealId: string, companyId: string) {
   const user = await requireActor();
   await guardVisible(user, [['deal', dealId], ['company', companyId]]);
+  if (!(await dealHasCompany(user.id, dealId, companyId))) {
+    const over = await withinLimit(user.id, { type: 'deal', id: dealId }, { type: 'company', id: companyId });
+    if (over) return over;
+  }
   await associateDealCompany(user.id, dealId, companyId, {});
 }
 
@@ -112,17 +166,17 @@ export async function setDealCompanyPrimary(dealId: string, companyId: string) {
   await associateDealCompany(user.id, dealId, companyId, { primary: true });
 }
 
-/** Label de la asociación deal ↔ empresa ('' = sin label). */
-export async function setDealCompanyLabel(dealId: string, companyId: string, label: string) {
+/** Etiquetas de la asociación deal ↔ empresa ([] = ninguna). */
+export async function setDealCompanyLabel(dealId: string, companyId: string, labels: string[]) {
   const user = await requireActor();
   await guardVisible(user, [['deal', dealId], ['company', companyId]]);
   if (!(await dealHasCompany(user.id, dealId, companyId))) throw new Error('not_found');
-  await associateDealCompany(user.id, dealId, companyId, { label });
+  return labelResult(associateDealCompany(user.id, dealId, companyId, { labels: cleanLabels(labels) }));
 }
 
-/** Desde la ficha de la empresa: label de su asociación con el deal. */
-export async function setCompanyDealLabel(companyId: string, dealId: string, label: string) {
-  return setDealCompanyLabel(dealId, companyId, label);
+/** Desde la ficha de la empresa: etiquetas de su asociación con el deal. */
+export async function setCompanyDealLabel(companyId: string, dealId: string, labels: string[]) {
+  return setDealCompanyLabel(dealId, companyId, labels);
 }
 
 export async function setTaskContact(taskId: string, contactId: string | null) {
@@ -154,6 +208,10 @@ export async function setTaskDeal(taskId: string, dealId: string | null) {
 export async function associateCompanyToContact(contactId: string, companyId: string) {
   const user = await requireActor();
   await guardVisible(user, [['contact', contactId], ['company', companyId]]);
+  if (!(await contactHasCompany(user.id, contactId, companyId))) {
+    const over = await withinLimit(user.id, { type: 'contact', id: contactId }, { type: 'company', id: companyId });
+    if (over) return over;
+  }
   await associateContactCompany(user.id, contactId, companyId, {});
 }
 
@@ -170,23 +228,24 @@ export async function setContactCompanyPrimary(contactId: string, companyId: str
   await associateContactCompany(user.id, contactId, companyId, { primary: true });
 }
 
-export async function setContactCompanyLabel(contactId: string, companyId: string, label: string) {
+/** Etiquetas de la asociación contacto ↔ empresa ([] = ninguna). */
+export async function setContactCompanyLabel(contactId: string, companyId: string, labels: string[]) {
   const user = await requireActor();
   await guardVisible(user, [['contact', contactId], ['company', companyId]]);
-  await associateContactCompany(user.id, contactId, companyId, { label });
+  return labelResult(associateContactCompany(user.id, contactId, companyId, { labels: cleanLabels(labels) }));
 }
 
-/** Label de la asociación deal ↔ contacto ('' = sin label). */
-export async function setDealContactLabel(dealId: string, contactId: string, label: string) {
+/** Etiquetas de la asociación deal ↔ contacto ([] = ninguna). */
+export async function setDealContactLabel(dealId: string, contactId: string, labels: string[]) {
   const user = await requireActor();
   await guardVisible(user, [['deal', dealId], ['contact', contactId]]);
   if (!(await dealHasContact(user.id, dealId, contactId))) throw new Error('not_found');
-  await associateDealContact(user.id, dealId, contactId, undefined, { label });
+  return labelResult(associateDealContact(user.id, dealId, contactId, undefined, { labels: cleanLabels(labels) }));
 }
 
-/** Desde la ficha del contacto: label de su asociación con el deal. */
-export async function setContactDealLabel(contactId: string, dealId: string, label: string) {
-  return setDealContactLabel(dealId, contactId, label);
+/** Desde la ficha del contacto: etiquetas de su asociación con el deal. */
+export async function setContactDealLabel(contactId: string, dealId: string, labels: string[]) {
+  return setDealContactLabel(dealId, contactId, labels);
 }
 
 export async function associateDealToContact(contactId: string, dealId: string) {
@@ -205,8 +264,8 @@ export async function removeContactFromCompany(companyId: string, contactId: str
   return removeCompanyFromContact(contactId, companyId);
 }
 
-export async function setCompanyContactLabel(companyId: string, contactId: string, label: string) {
-  return setContactCompanyLabel(contactId, companyId, label);
+export async function setCompanyContactLabel(companyId: string, contactId: string, labels: string[]) {
+  return setContactCompanyLabel(contactId, companyId, labels);
 }
 
 /** Esta empresa pasa a ser la primaria del contacto. */

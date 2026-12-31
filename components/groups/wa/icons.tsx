@@ -209,6 +209,13 @@ export const Download = (p: P) => (
     <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
   </Svg>
 );
+/** Imagen en imagen: una pantalla con una ventanita en la esquina de abajo a la derecha. */
+export const Pip = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="1.5" />
+    <rect x="12" y="12" width="6.5" height="4.5" rx="0.8" fill="currentColor" stroke="none" />
+  </Svg>
+);
 export const Lock = (p: P) => (
   <Svg strokeWidth={2.1} {...p}>
     <rect x="5" y="11" width="14" height="10" rx="1.5" />
@@ -230,6 +237,12 @@ export const ExitIcon = (p: P) => (
 export const Forwarded = (p: P) => (
   <Svg {...p}>
     <path d="M14 5l6 6-6 6M20 11H10a6 6 0 0 0-6 6v1" />
+  </Svg>
+);
+/** Flecha curva a la izquierda: responder (el menú de un mensaje). */
+export const ReplyIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M10 5 4 11l6 6M4 11h10a6 6 0 0 1 6 6v1" />
   </Svg>
 );
 export const MapPin = (p: P) => (
@@ -383,6 +396,13 @@ export const TranslateIcon = (p: P) => (
     <path d="m13 20 4-9 4 9M14.4 17h5.2" />
   </Svg>
 );
+/** Etiqueta: una etiqueta colgante (el comando /label). */
+export const LabelIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M3.5 12.1V5a1.5 1.5 0 0 1 1.5-1.5h7.1l8.4 8.4a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z" />
+    <circle cx="8" cy="8" r="1.3" />
+  </Svg>
+);
 export const UnreadIcon = (p: P) => (
   <Svg {...p}>
     <path d="M20 12.5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8" />
@@ -436,5 +456,59 @@ export const BriefcaseIcon = (p: P) => (
   <Svg {...p}>
     <rect x="3" y="7" width="18" height="13" rx="2" />
     <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" />
+  </Svg>
+);
+/** Avisos del chat (lib/wa-group-events.ts, noticeIcon): mensajes temporales. */
+export const TimerIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="13" r="7.5" />
+    <path d="M12 9.5V13l2.2 1.6M9.5 2.8h5" />
+  </Svg>
+);
+/** Código de seguridad: el escudo. */
+export const ShieldIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 3.2 5 6v5.4c0 4.3 2.9 7.6 7 9.4 4.1-1.8 7-5.1 7-9.4V6l-7-2.8Z" />
+    <path d="m9.2 12.2 2 2 3.8-4" />
+  </Svg>
+);
+/** Admins: el escudo con la estrella. */
+export const AdminIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 3.2 5 6v5.4c0 4.3 2.9 7.6 7 9.4 4.1-1.8 7-5.1 7-9.4V6l-7-2.8Z" />
+    <path d="m12 8.6 1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3 1-2.1Z" />
+  </Svg>
+);
+/** Llamada perdida: el teléfono con la flecha que vuelve. */
+export const PhoneMissedIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M20.5 16.6v2.6a1.7 1.7 0 0 1-1.9 1.7A16.9 16.9 0 0 1 3.1 5.4 1.7 1.7 0 0 1 4.8 3.5h2.6a1.7 1.7 0 0 1 1.7 1.5c.1.9.3 1.7.6 2.5a1.7 1.7 0 0 1-.4 1.8L8.2 10.4" />
+    <path d="m15 3.5 5 5M20 3.5l-5 5" />
+  </Svg>
+);
+export const UserMinusIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="10" cy="8.5" r="3.6" />
+    <path d="M3.5 20c.9-3.5 3.6-5.3 6.5-5.3 1.6 0 3.1.5 4.3 1.5M15.5 16h6" />
+  </Svg>
+);
+/** Ajustes del grupo: tres reguladores. */
+export const SlidersIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </Svg>
+);
+/** Número cambiado: dos flechas que se cruzan. */
+export const SwapIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" />
+  </Svg>
+);
+/** Mensaje guardado (no desaparece). */
+export const BookmarkIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-4-6 4V4.5a1 1 0 0 1 1-1Z" />
   </Svg>
 );

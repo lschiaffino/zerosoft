@@ -11,12 +11,16 @@ import '@/styles/site.css';
 import { productHref } from '@/lib/products';
 
 /** Key pública del proyecto de Analytics del propio sitio (formato zsp_…). */
+/** Herramientas gratis con link en el footer: las que tienen búsquedas en Search Console (slugs de lib/tools/registry.ts). */
+const FOOTER_TOOLS = ['website-grader', 'business-name-generator', 'privacy-policy-generator', 'utm-builder'] as const;
+
 const SITE_ANALYTICS_KEY = /^zsp_[a-z0-9]{10,64}$/.test(process.env.ZS_ANALYTICS_SITE_KEY ?? '') ? process.env.ZS_ANALYTICS_SITE_KEY! : null;
 
 export default async function Footer({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: 'common.footer' });
   const tm = await getTranslations({ locale, namespace: 'common.meta' });
   const tr = await getTranslations({ locale, namespace: 'roadmap' });
+  const tt = await getTranslations({ locale, namespace: 'tools' });
 
   return (
     <footer className="site-footer">
@@ -54,13 +58,22 @@ export default async function Footer({ locale }: { locale: string }) {
               <Link href="/products">{t('allProducts')}</Link>
             </li>
             <li>
-              <Link href="/tools">{t('freeTools')}</Link>
-            </li>
-            <li>
               <Link href="/compare">{t('compare')}</Link>
             </li>
             <li>
               <Link href="/software">{t('directory')}</Link>
+            </li>
+          </ul>
+          {/* Las herramientas que más se buscan, con link propio desde todo el sitio (antes solo el hub /tools las enlazaba). */}
+          <h4>{t('freeTools')}</h4>
+          <ul data-testid="footer-tools">
+            {FOOTER_TOOLS.map((slug) => (
+              <li key={slug}>
+                <Link href={`/tools/${slug}`}>{tt(`items.${slug}.name`)}</Link>
+              </li>
+            ))}
+            <li>
+              <Link href="/tools">{t('allTools')}</Link>
             </li>
           </ul>
           {/* La app de escritorio, debajo de Explorar (una columna más apretaba la marca): cada link cuenta el clic y baja el instalador (lib/desktop-os.ts). */}

@@ -3,7 +3,7 @@ import { requireApiUser, apiError } from '@/lib/api-auth';
 import { apiScope } from '@/lib/crm-visibility';
 import { apiFieldViewer } from '@/lib/crm-field-perms';
 import { createList } from '@/lib/crm';
-import { hiddenContactFields, listsForViewer, withoutHiddenRules } from '@/lib/crm-list-access';
+import { hiddenListFields, listsForViewer, withoutHiddenRules } from '@/lib/crm-list-access';
 import { folderExists } from '@/lib/crm-list-folders';
 import { listCreateSchema } from '@/lib/crm-schema';
 import { zodErrorCode } from '@/lib/crm-http';
@@ -12,7 +12,7 @@ import { apiList } from '@/lib/crm-api-lists';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Las listas de contactos que la key ve, con cuántos contactos visibles tiene cada una. */
+/** Las listas de contactos, empresas y deals que la key ve, con cuántos registros visibles tiene cada una. */
 export async function GET(req: NextRequest) {
   const auth = await requireApiUser(req, 'crm:read');
   if ('res' in auth) return auth.res;
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   const parsed = listCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return apiError(400, zodErrorCode(parsed.error), 'The request body is not valid.');
   // Sin reglas sobre campos que la key tiene ocultos (no se adivinan valores con una lista).
-  const filter = withoutHiddenRules(parsed.data.filter, await hiddenContactFields(apiFieldViewer(auth)));
+  const filter = withoutHiddenRules(parsed.data.filter, await hiddenListFields(apiFieldViewer(auth), parsed.data.entity ?? 'contacts'));
   if (parsed.data.folderId && !(await folderExists(auth.user.id, parsed.data.folderId))) {
     return apiError(400, 'folder_not_found', 'The folder does not exist.');
   }

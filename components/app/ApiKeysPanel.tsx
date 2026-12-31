@@ -5,13 +5,19 @@ import { useState, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { ApiKeyDto } from '@/lib/api-auth';
-import { API_SCOPES, type ApiScope } from '@/lib/api-scopes';
+import { API_SCOPES, DEFAULT_SCOPES, type ApiScope } from '@/lib/api-scopes';
 import CopyButton from '@/components/link/CopyButton';
 import AdvancedSection from '@/components/ui/AdvancedSection';
 import DataTable from '@/components/ui/DataTable';
 import EmptyState from '@/components/ui/EmptyState';
 import FormSection from '@/components/ui/FormSection';
 import { parseDbUtc } from '@/lib/utils';
+
+/** ¿Ya venció? (como lib/api-auth.ts → apiKeyExpired, que es del servidor) */
+function apiKeyExpired(expiresAt: string): boolean {
+  const at = Date.parse(expiresAt);
+  return !Number.isFinite(at) || at <= Date.now();
+}
 
 function formatTs(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
@@ -31,7 +37,7 @@ export default function ApiKeysPanel({ initialKeys, isAdmin }: { initialKeys: Ap
   const [newKey, setNewKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [scopes, setScopes] = useState<ApiScope[]>([...API_SCOPES]);
+  const [scopes, setScopes] = useState<ApiScope[]>([...DEFAULT_SCOPES]);
   const [mcp, setMcp] = useState(false);
 
   function toggleScope(scope: ApiScope) {
@@ -81,7 +87,8 @@ export default function ApiKeysPanel({ initialKeys, isAdmin }: { initialKeys: Ap
     setBusy(false);
   }
 
-  const allScopes = scopes.length === API_SCOPES.length;
+  // "Todos" son los de siempre: los del Inbox (personal) se tildan aparte (OPT_IN_SCOPES).
+  const allScopes = DEFAULT_SCOPES.every((s) => scopes.includes(s));
 
   return (
     <FormSection setting="api-keys"
@@ -172,7 +179,21 @@ export default function ApiKeysPanel({ initialKeys, isAdmin }: { initialKeys: Ap
         className="st-table-stack"
         empty={<EmptyState quiet title={t('emptyTitle')} body={t('emptyBody')} />}
         columns={[
-          { key: 'name', header: t('colName'), cell: (k) => <span className="st-strong">{k.name}</span> },
+          {
+            key: 'name',
+            header: t('colName'),
+            cell: (k) => (
+              <>
+                <span className="st-strong">{k.name}</span>
+                {/* Las keys con vencimiento (las de la tarjeta del asistente): cuándo vencen, o que ya vencieron. */}
+                {k.expires_at && (
+                  <span className="st-key-expiry st-muted" data-testid="api-key-expiry" data-expired={apiKeyExpired(k.expires_at) || undefined}>
+                    {apiKeyExpired(k.expires_at) ? t('expired') : <LocalText>{t('expires', { date: formatTs(k.expires_at, locale) })}</LocalText>}
+                  </span>
+                )}
+              </>
+            ),
+          },
           { key: 'prefix', header: t('colKey'), cell: (k) => `${k.prefix}…`, data: true },
           {
             key: 'scopes',

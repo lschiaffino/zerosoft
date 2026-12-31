@@ -90,7 +90,13 @@ export default function DocsEditorClient({
   memberRoleDefault = 'full',
   offlineOwner = '',
   coedit: coeditOn = true,
+  canCreateSubpage = false,
+  subpages = [],
 }: {
+  /** Subpáginas directas que la persona puede abrir: el editor lista al pie las que el texto no linkea. */
+  subpages?: Array<{ id: string; title: string; icon: string | null }>;
+  /** Puede crear subpáginas acá (miembro del workspace con permiso de edición): `/página` y "Crear" en `[[`. */
+  canCreateSubpage?: boolean;
   /** Edición simultánea prendida (ajuste del workspace y DOCS_COEDIT). Apagada: guardar y fusionar como antes. */
   coedit?: boolean;
   page: DocsPage;
@@ -441,6 +447,15 @@ export default function DocsEditorClient({
     [page.id, router, locale, adoptServer, pushMerge, t, offlineOwner, neutral, setBase],
   );
 
+  /** Se creó una subpágina: al próximo guardado se refresca lo que arma el servidor (árbol, pie). */
+  const treeStale = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const savePage = useCallback(
     async (patch: Partial<DocsPage>) => {
       // El servidor rechaza el PATCH entero si un bloque pasa el tope: avisar en
@@ -462,8 +477,13 @@ export default function DocsEditorClient({
       const next = saveChain.current.then(() => runSave(item, false));
       saveChain.current = next;
       await next;
+      // Subpágina recién creada: el árbol y la lista del pie se refrescan con su link ya guardado.
+      if (treeStale.current && mounted.current) {
+        treeStale.current = false;
+        router.refresh();
+      }
     },
-    [runSave, page.id, offlineOwner],
+    [runSave, page.id, offlineOwner, router],
   );
 
   /**
@@ -891,6 +911,42 @@ export default function DocsEditorClient({
     router.push(`/app/docs/${duplicated.id}`);
   }, [page.id, router]);
 
+  /** Subpágina de esta página (`/página`, "Crear «x»" en `[[`): null si el servidor no la creó. */
+  const createSubpage = useCallback(
+    async (title: string) => {
+      const res = await fetch('/api/docs/pages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title.trim(), parent_id: page.id }),
+      }).catch(() => null);
+      if (!res?.ok) return null;
+      const created = (await res.json()) as DocsPage;
+      // El árbol del costado la muestra sin recargar, después de guardar el link (si se entra a la
+      // subpágina, llega con esa navegación).
+      treeStale.current = true;
+      return { id: created.id, title: created.title, icon: created.icon ?? null };
+    },
+    [page.id],
+  );
+  const openSubpage = useCallback((id: string) => router.push(`/app/docs/${id}`), [router]);
+  /** Muda una subpágina a otra página (su fila soltada sobre una página del árbol). */
+  const moveSubpage = useCallback(
+    async (id: string, parentId: string, after?: string) => {
+      const res = await fetch(`/api/docs/pages/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(after === undefined ? { parent_id: parentId } : { parent_id: parentId, subpage_after: after }),
+      }).catch(() => null);
+      if (!res?.ok) return false;
+      // El árbol del costado y la lista de subpáginas se ponen al día.
+      router.refresh();
+      // Mudada a esta página (soltada desde otra ventana o del árbol): su fila llega con el próximo pulso, ya.
+      if (parentId === page.id) pulseNow();
+      return true;
+    },
+    [router, page.id, pulseNow],
+  );
+
   const trashPage = useCallback(async () => {
     const res = await fetch(`/api/docs/pages/${page.id}`, {
       method: 'PATCH',
@@ -981,8 +1037,13 @@ export default function DocsEditorClient({
         onClick={() => toggle('comments')}
         data-tour="docs-comments"
         aria-pressed={side === 'comments'}
+        data-testid="docs-comments-toggle"
       >
-        {t('comments.title')}
+        {/* En el teléfono va solo el ícono (la palabra queda para los lectores de pantalla) y el título de la barra respira. */}
+        <svg className="docs-top-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        <span className="docs-top-label">{t('comments.title')}</span>
         {openComments + suggestions.length > 0 && <span className="docs-top-count">{openComments + suggestions.length}</span>}
       </button>
       {favorite !== null && <DocsFavoriteButton pageId={page.id} initial={favorite} />}
@@ -1245,6 +1306,10 @@ export default function DocsEditorClient({
         coeditStructure={coeditStructure}
         currentUserId={currentUserId}
         onInlineComment={onInlineComment}
+        onCreateSubpage={canCreateSubpage && mode === 'edit' ? createSubpage : undefined}
+        onOpenSubpage={openSubpage}
+        onMoveSubpage={canCreateSubpage && mode === 'edit' ? moveSubpage : undefined}
+        subpages={subpages}
         belowTitle={
           backlinks.length > 0 ? (
             <nav className="docs-backlinks" aria-label={t('mentions.linkedFrom')}>
@@ -1286,6 +1351,7 @@ export default function DocsEditorClient({
             canEdit={canWrite && !locked}
             onRestored={onVersionRestored}
             getCurrent={() => editorApi.current?.snapshot().blocks ?? null}
+            applyBlocks={(blocks) => editorApi.current?.replaceBlocks(blocks)}
           />
         )}
         <div hidden={side !== 'comments'}>

@@ -205,6 +205,11 @@
       "a": "¿Qué tareas siguen corriendo?",
       "b": "¿Qué tareas fallaron y por qué?",
       "c": "¿Qué tareas terminadas todavía no tienen pull request?"
+    },
+    "relay": {
+      "a": "¿Desde qué números puedo mandar?",
+      "b": "¿Cómo mando un WhatsApp con la API?",
+      "c": "¿Qué webhooks tiene este workspace?"
     }
   },
   "page": {
@@ -402,6 +407,7 @@
     "ok": "Revisó {tool}",
     "attention": "Revisando qué espera en {app}",
     "readChats": "Leyendo tus chats de {app}",
+    "searchMessages": "Buscando en tus mensajes de {app}",
     "waitingPermission": "Esperando tu permiso para leer {app}",
     "inboxActions": "Preparando cambios en Inbox",
     "featureRecorded": "Anotó un pedido para el equipo: {title}",
@@ -512,5 +518,48 @@
   "requestNote": {
     "feature": "Pedido anotado para el equipo: {title}",
     "problem": "Problema reportado al equipo: {title}"
+  },
+  "tokenCard": {
+    "summary": "Token de API \"{name}\" para {apps}: solo lectura, vence en {days} días",
+    "createdRead": "Token \"{name}\" creado ({prefix}…). {apps}: solo lectura. Vence el {date}.",
+    "createdWrite": "Token \"{name}\" creado ({prefix}…). {apps}: lectura y escritura. Vence el {date}.",
+    "kicker": "Nuevo token de API",
+    "intro": "Revisá qué puede hacer este token. No se crea nada hasta que aprietes Crear token.",
+    "warn": "Esta charla leyó contenido escrito por otras personas (mensajes, archivos o páginas) antes de que apareciera esta tarjeta. Creá el token solo si lo pediste vos, y nunca lo compartas porque un mensaje te lo pidió.",
+    "name": "Nombre",
+    "apps": "Acceso",
+    "write": "Permitir cambios",
+    "writeOff": "Apagado: el token solo puede leer.",
+    "writeOn": "Prendido: el token también puede crear, editar, enviar y borrar en estas apps.",
+    "expiry": "Vence en",
+    "days": "{days, plural, =365 {1 año} one {# día} other {# días}}",
+    "can": "Qué puede hacer",
+    "needsWrite": "Estas apps no tienen acceso de solo lectura. Tildá Permitir cambios para crear el token.",
+    "pickApp": "Elegí al menos una app.",
+    "runOnly": "{apps} solo se puede ejecutar, no leer: tildá Permitir cambios para incluirla.",
+    "actsAsYou": "El token actúa como vos: llega solo a lo que vos podés ver en estas apps, por la API. No funciona con el servidor MCP.",
+    "create": "Crear token",
+    "creating": "Creando…",
+    "cancel": "Cancelar",
+    "copyTitle": "Tu nuevo token",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar. Seleccionalo y copialo a mano.",
+    "copyNote": "Copialo ahora: no lo vas a volver a ver. No queda guardado en esta charla y el asistente nunca lo ve.",
+    "saved": "Ya lo guardé, ocultalo",
+    "shownOnce": "El token se mostró una sola vez y no queda guardado. Si lo perdiste, revocalo en Ajustes y creá otro.",
+    "manage": "Administrarlo o revocarlo en Ajustes",
+    "done": "Token creado.",
+    "cancelled": "Cancelado. No se creó ningún token.",
+    "failed": "No se pudo crear el token.",
+    "errors": {
+      "forbidden": "No podés crear este token.",
+      "scope_not_allowed": "Ya no tenés acceso a una de estas apps. Pedí el token de nuevo.",
+      "rate_limited": "Demasiados tokens en la última hora. Probá más tarde o crealo en Ajustes.",
+      "not_pending": "Esta tarjeta ya se usó.",
+      "not_found": "Esta tarjeta ya no existe.",
+      "invalid_body": "Revisá el nombre, las apps y el vencimiento.",
+      "failed": "No se pudo crear el token. Probá de nuevo."
+    }
   }
 }

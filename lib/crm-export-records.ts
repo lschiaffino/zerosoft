@@ -20,8 +20,9 @@ import type { CrmT, OptionHelpers } from './crm-property-options';
 import { listLeadsForExport, listLeadsView, type LeadFilter } from './crm-leads';
 import { listProductsForExport, listQuotesForExport, parseQuoteItems } from './crm-products';
 import { getObject, listRecordsForExport, listRecordsView, objectEntity, type RecordFilter } from './crm-objects';
-import { parseFilterRules } from './crm-filters';
-import { filterTypeFor } from './crm-custom-fields';
+import { listFilterFor, objectListFilterFor } from './crm-filter-http';
+import { listViewContext, viewViewerFor } from './crm-views';
+import { SAVED_VIEW_PARAM, resolveViewState } from './crm-views-shared';
 import { customValue, localDateTime, type ReadableTable } from './crm-export-readable';
 import type { XlsxCell } from './xlsx-writer';
 
@@ -75,11 +76,14 @@ function pick<T extends string>(v: string | null, allowed: readonly T[]): T | un
  * Los filtros del listado de leads (app/[locale]/app/crm/leads/(list)/page.tsx) desde su query. En el
  * board no cuentan la etapa ni el estado, como en la página.
  */
-export function leadViewFilter(list: URLSearchParams): Omit<LeadFilter, 'ownerScope' | 'page' | 'pageSize' | 'contactId' | 'companyId'> {
+export function leadViewFilter(list: URLSearchParams, viewerId?: string): Omit<LeadFilter, 'ownerScope' | 'page' | 'pageSize' | 'contactId' | 'companyId'> {
   const board = list.get('view') === 'board';
+  // `me` (la vista "Mis leads abiertos" o una guardada así): quien mira.
+  const owner = list.get('owner') === 'me' ? viewerId : list.get('owner');
   return {
     q: list.get('q')?.trim() || undefined,
-    owner: list.get('owner') || undefined,
+    owner: owner || undefined,
+    listId: list.get('list') || undefined,
     stageId: board ? undefined : list.get('stage') || undefined,
     status: board ? undefined : pick(list.get('status'), LEAD_STATUSES),
     sort: board ? 'newest' : pick(list.get('sort'), LEAD_SORTS) ?? 'newest',
@@ -131,7 +135,15 @@ export async function recordExportTable(entity: RecordExportEntity, ctx: RecordE
     let viewTotal: number | undefined;
     let rows: Awaited<ReturnType<typeof listLeadsForExport>>;
     if (view) {
-      const res = await listLeadsView(ctx.workspaceId, { ...leadViewFilter(view.list), ownerScope: ctx.scope }, view.cap);
+      // El estado del listado como lo arma la página: la vista guardada activa (`sv`) y los params de la URL.
+      const params = Object.fromEntries(view.list.entries());
+      const access = await fieldAccessFor(ctx.viewer, 'leads');
+      const views = await listViewContext(await viewViewerFor(ctx.viewer), 'leads', params[SAVED_VIEW_PARAM], access.hidden);
+      const { state } = resolveViewState('leads', params, views.activeQuery);
+      const list = new URLSearchParams(state);
+      if (view.list.get('view') === 'board') list.set('view', 'board');
+      const advanced = await listFilterFor(ctx.viewer, 'leads', state.filters, { viewerId: ctx.viewer.personId, timeZone: ctx.timeZone });
+      const res = await listLeadsView(ctx.workspaceId, { ...leadViewFilter(list, ctx.viewer.personId), ...advanced, ownerScope: ctx.scope }, view.cap);
       rows = res.rows;
       viewTotal = res.total;
     } else {
@@ -168,9 +180,12 @@ export async function recordExportTable(entity: RecordExportEntity, ctx: RecordE
       { label: L('id'), value: (r) => r.id },
       { label: L('name'), value: (r) => r.name },
       { label: L('sku'), value: (r) => r.sku },
+      { label: L('folder'), value: (r) => r.folder_name ?? '' },
       { label: L('description'), value: (r) => r.description },
       { label: L('price'), value: (r) => r.price },
       { label: L('currency'), value: (r) => r.currency },
+      // "EUR 90; BRL 500": el precio cargado para cada moneda extra.
+      { label: L('otherPrices'), value: (r) => Object.entries(r.prices ?? {}).map(([c, v]) => `${c} ${v}`).join('; ') },
       { label: L('recurring'), value: (r) => enumLabel(t, 'recurring', r.recurring) },
       { label: L('tax'), value: (r) => r.tax_pct },
       { label: L('status'), value: (r) => (r.active ? t('products.active') : t('products.archived')) },
@@ -217,14 +232,17 @@ export async function recordExportTable(entity: RecordExportEntity, ctx: RecordE
   let rows: Awaited<ReturnType<typeof listRecordsForExport>>;
   if (view) {
     // El filtro avanzado solo sobre propiedades que la persona ve (las demás se descartan, como en la página).
-    const visible = (await fieldAccessFor(ctx.viewer, objectEntity(object.id))).visible;
-    const customTypes = Object.fromEntries(visible.map((d) => [d.name, filterTypeFor(d.type)]));
-    const filters = parseFilterRules(view.list.get('filters') ?? undefined).filter((r) => !r.f.startsWith('custom:') || r.f.slice(7) in customTypes);
+    const advanced = await objectListFilterFor(ctx.viewer, object.id, view.list.get('filters'), {
+      viewerId: ctx.viewer.personId,
+      timeZone: ctx.timeZone,
+      scope: ctx.scope,
+    });
     const f: Omit<RecordFilter, 'page' | 'pageSize'> = {
       q: view.list.get('q')?.trim() || undefined,
       owner: view.list.get('owner') || undefined,
-      filters,
-      customTypes,
+      filters: advanced.filters,
+      customTypes: advanced.customTypes,
+      filterEnv: advanced.filterEnv,
       ownerScope: ctx.scope,
       sort: pick(view.list.get('sort'), RECORD_SORTS) ?? 'newest',
     };

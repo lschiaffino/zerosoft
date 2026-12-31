@@ -10,6 +10,7 @@ import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-
 import { parseCustom } from '@/lib/crm';
 import { MODIFIED_PARAM, SAVED_VIEW_PARAM } from '@/lib/crm-views-shared';
 import { getUserTimeZone } from '@/lib/user-tz';
+import { listsForViewer } from '@/lib/crm-list-access';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import CrmPager from '@/components/crm/CrmPager';
@@ -17,11 +18,18 @@ import ListToolbar from '@/components/crm/ListToolbar';
 import TicketCreate from '@/components/crm/TicketCreate';
 import PipelineMenu from '@/components/crm/PipelineMenu';
 import TicketsBoard, { type TicketBoardColumn } from '@/components/crm/TicketsBoard';
+import CrmLiveList from '@/components/crm/CrmLiveList';
 import { TicketsPreviewProvider } from '@/components/crm/TicketsPreview';
 import TicketsTable, { type TicketRef, type TicketTableRow } from '@/components/crm/TicketsTable';
 import ViewTabs from '@/components/crm/ViewTabs';
 import { loadListViews } from '@/components/crm/viewTabsData';
-import { customCells, customColumns } from '@/components/crm/customFieldViews';
+import { customCells, customColumns, customFilterTypes } from '@/components/crm/customFieldViews';
+import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
+import { filterFieldShapes, ticketIndexFilterFields } from '@/components/crm/advancedFilterFields';
+import { indexAssocFilters } from '@/components/crm/indexAssocFilters';
+import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
+import { listFilterModel } from '@/lib/crm-filter-http';
+import { optionHelpersFor } from '@/lib/crm-property-options';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,6 +87,9 @@ export default async function TicketsPage(props: {
   const status = pick(TICKET_STAGE_KINDS, state.status);
   const priority = pick(CRM_TICKET_PRIORITIES, state.priority);
   const sort = pick(SORTS, state.sort) ?? 'newest';
+  // "Miembro de la lista": las listas estáticas de tickets que la persona ve (otra id no filtra).
+  const staticLists = (await listsForViewer(viewer, scope, 'tickets')).filter((l) => l.kind === 'static');
+  const listId = staticLists.some((l) => l.id === state.list) ? (state.list as string) : '';
   const page = Number(one(sp.page) ?? '1') || 1;
 
   const db = getDb();
@@ -92,6 +103,28 @@ export default async function TicketsPage(props: {
       .all(user.id, ...scopeAnd('crm_companies', scope).args) as Promise<Array<{ id: string; name: string }>>,
   ]);
   const ownerName = new Map(owners.map((o) => [o.value, o.label]));
+  const timeZone = await getUserTimeZone();
+
+  // Filtros avanzados (como contactos, empresas y deals): propiedades del ticket, las propias, las de su
+  // contacto, empresa y deal asociados y los registros de objetos propios. El filtro de la URL o de la vista
+  // se valida contra lo que el panel ofrece: lo demás ni se aplica ni aparece como chip.
+  const assoc = await indexAssocFilters({ user, entity: 'tickets', t: (k, v) => t(k as 'tickets.title', v), owners, options: await optionHelpersFor(user.id, t), scope });
+  const filterFields = [
+    ...ticketIndexFilterFields({
+      t: (k) => t(k as 'tickets.title'),
+      owners,
+      customDefs: access.visible,
+      pipelines: pipelines.map((p) => ({ id: p.id, name: p.name, stages: p.stages.map((x) => ({ id: x.id, name: x.name })) })),
+      staticLists: staticLists.map((l) => ({ value: l.id, label: l.name })),
+    }),
+    ...assoc.fields,
+  ];
+  const customTypes = customFilterTypes(access.visible);
+  const filterEnv = { viewerId: realUserId(user), timeZone, strictCustom: true as const, assocCustomTypes: assoc.assocCustomTypes };
+  const filterModel = listFilterModel(state.filters, 'tickets', { customTypes, env: filterEnv, shapes: filterFieldShapes(filterFields) });
+  const advancedCount = countFilterRules(filterModel);
+  const filtersParam = serializeFilterModel(filterModel);
+  const advanced = { filters: advancedCount ? filterModel : undefined, filterEnv, customTypes };
   // Los links llevan la vista activa y "la URL manda" (así un filtro de la vista se puede quitar), y las columnas.
   const keep: Record<string, string> = { ...views.keep, [SAVED_VIEW_PARAM]: views.activeKey, [MODIFIED_PARAM]: '1' };
   const query: Record<string, string> = Object.fromEntries(
@@ -102,12 +135,18 @@ export default async function TicketsPage(props: {
       pipeline: chosenPipeline?.id ?? '',
       stage: stageId,
       owner: ownerParam,
+      list: listId,
       status: status ?? '',
       priority: priority ?? '',
+      filters: filtersParam,
       sort: sort === 'newest' ? '' : sort,
     }).filter(([, v]) => v),
   );
-  const hasFilters = !!(q || chosenPipeline || stageId || owner || status || priority) || views.activeKey !== views.defaultKey;
+  const hasFilters = !!(q || chosenPipeline || stageId || owner || status || priority || listId || advancedCount) || views.activeKey !== views.defaultKey;
+  // Lo que guarda la vista: su estado con el filtro avanzado tal como se aplica.
+  const viewState: Record<string, string> = { ...state };
+  if (filtersParam) viewState.filters = filtersParam;
+  else delete viewState.filters;
   const contactName = (c: { first_name: string; last_name: string; email: string }) =>
     [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
   const priorityLabel = (p: string) => (p ? t(`tickets.priority.${p}` as 'tickets.priority.low') : '');
@@ -145,7 +184,6 @@ export default async function TicketsPage(props: {
     return qs ? `/app/crm/tickets?${qs}` : '/app/crm/tickets';
   };
 
-  const timeZone = await getUserTimeZone();
   const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: ownerName, timeZone };
   const refOf = (id: string | null, label: string | null | undefined, isPrivate: unknown, path: string): TicketRef =>
     id && label ? { href: `/app/crm/${path}/${id}`, label } : isPrivate ? { private: true } : null;
@@ -180,7 +218,7 @@ export default async function TicketsPage(props: {
   // Tickets en pantalla, en orden: la vista previa los recorre con ‹ › y j / k.
   let previewIds: string[] = [];
   if (view === 'board') {
-    const board = await listTicketsForBoard(user.id, { pipelineId: pipeline?.id, q: q || undefined, owner: owner || undefined, priority, ownerScope: scope });
+    const board = await listTicketsForBoard(user.id, { pipelineId: pipeline?.id, q: q || undefined, owner: owner || undefined, priority, listId: listId || undefined, ownerScope: scope, ...advanced });
     const columns: TicketBoardColumn[] = board.map((s) => ({
       id: s.id,
       name: s.name,
@@ -189,6 +227,7 @@ export default async function TicketsPage(props: {
       tickets: s.tickets.map((r) => ({
         id: r.id,
         name: r.name,
+        position: Number(r.position ?? 0),
         priority: r.priority,
         who: who(r),
         owner: ownerName.get(r.owner_id ?? user.id) ?? '',
@@ -205,7 +244,9 @@ export default async function TicketsPage(props: {
       owner: owner || undefined,
       status,
       priority,
+      listId: listId || undefined,
       ownerScope: scope,
+      ...advanced,
       sort,
       page,
       pageSize: PAGE_SIZE,
@@ -221,7 +262,7 @@ export default async function TicketsPage(props: {
         )
       ) : (
         <>
-          <TicketsTable rows={tableRows(rows)} locale={locale} customColumns={customColumns(access.visible)} viewCols={state.cols} viewFreeze={state.freeze === '1' ? true : undefined} canExport={canExportCrm(user)} />
+          <TicketsTable rows={tableRows(rows)} locale={locale} customColumns={customColumns(access.visible)} viewCols={state.cols} viewFreeze={state.freeze === '1' ? true : undefined} canExport={canExportCrm(user)} lists={staticLists.map((l) => ({ id: l.id, name: l.name }))} />
           <CrmPager pathname="/app/crm/tickets" query={query} page={Math.min(page, pages)} pages={pages} total={total} locale={locale} />
         </>
       );
@@ -239,7 +280,7 @@ export default async function TicketsPage(props: {
         defaultKey={views.defaultKey}
         activeExtra={views.activeExtra}
         modified={views.modified}
-        state={state}
+        state={viewState}
         teams={views.teams}
       />
       <div className="leads-bar">
@@ -297,6 +338,17 @@ export default async function TicketsPage(props: {
               value: ownerParam,
               options: [{ value: '', label: t('tickets.allOwners') }, { value: 'me', label: t('tickets.ownerMe') }, ...owners],
             },
+            ...(staticLists.length
+              ? [
+                  {
+                    param: 'list',
+                    testId: 'tickets-filter-list',
+                    label: t('tickets.memberOfList'),
+                    value: listId,
+                    options: [{ value: '', label: t('tickets.allLists') }, ...staticLists.map((l) => ({ value: l.id, label: l.name }))],
+                  },
+                ]
+              : []),
             ...(view === 'table'
               ? [
                   {
@@ -310,7 +362,11 @@ export default async function TicketsPage(props: {
               : []),
           ]}
         />
+        <AdvancedFilters fields={filterFields} model={filterModel} baseQuery={query} />
       </div>
+      <AdvancedFilterChips fields={filterFields} model={filterModel} baseQuery={query} />
+      {/* En vivo: el board sondea por su cuenta (espera mientras se arrastra); la tabla, acá, también vacía. */}
+      {view !== 'board' && <CrmLiveList list="tickets" ids={previewIds} />}
       <TicketsPreviewProvider owners={owners} locale={locale} ids={previewIds}>
         {body}
       </TicketsPreviewProvider>

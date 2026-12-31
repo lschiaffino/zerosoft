@@ -16,14 +16,17 @@
 .gr-menu-list.is-attach .gr-menu-icon.is-poll { color: #ffb02e; }
 .gr-menu-list.is-attach .gr-menu-icon.is-event { color: #ef4c7a; }
 .gr-menu-list.is-attach .gr-menu-icon.is-sticker { color: #02a698; }
+.gr-menu-list.is-attach .gr-menu-icon.is-catalog { color: #1d9b50; }
 /* Oscuro: los violetas, azules y verdes, un poco más claros para que se lean sobre el fondo. */
 :root[data-theme='dark'] .gr-menu-list.is-attach .gr-menu-icon.is-doc { color: #a791ff; }
 :root[data-theme='dark'] .gr-menu-list.is-attach .gr-menu-icon.is-photo { color: #53a6fd; }
 :root[data-theme='dark'] .gr-menu-list.is-attach .gr-menu-icon.is-sticker { color: #06cf9c; }
+:root[data-theme='dark'] .gr-menu-list.is-attach .gr-menu-icon.is-catalog { color: #25d366; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .gr-menu-list.is-attach .gr-menu-icon.is-doc { color: #a791ff; }
   :root:not([data-theme='light']) .gr-menu-list.is-attach .gr-menu-icon.is-photo { color: #53a6fd; }
   :root:not([data-theme='light']) .gr-menu-list.is-attach .gr-menu-icon.is-sticker { color: #06cf9c; }
+  :root:not([data-theme='light']) .gr-menu-list.is-attach .gr-menu-icon.is-catalog { color: #25d366; }
 }
 .wa-attach-wrap { position: relative; display: inline-flex; }
 

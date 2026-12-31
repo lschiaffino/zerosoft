@@ -188,6 +188,7 @@ export type AnswerError =
   | 'too_few'
   | 'too_many'
   | 'invalid_date'
+  | 'day_blocked'
   | 'invalid_option';
 
 /** Marca o desmarca una opción de una multiple: una exclusiva borra las demás y al revés. */
@@ -206,6 +207,16 @@ export function isEmptyAnswer(v: AnswerValue | undefined | null): boolean {
   return false;
 }
 
+/** Día de la semana (0 = domingo) de una fecha YYYY-MM-DD. */
+export function weekdayOf(date: string): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
+/** La fecha cae en un día de la semana que la pregunta no acepta. */
+export function isBlockedDay(q: Pick<Question, 'blockedDays'>, date: string): boolean {
+  return !!q.blockedDays?.includes(weekdayOf(date));
+}
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 function validDate(s: string): boolean {
   if (!DATE_RE.test(s)) return false;
@@ -213,11 +224,54 @@ function validDate(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
+const GROUPED = (sep: string) => new RegExp(`^\\d{1,3}(\\${sep}\\d{3})+$`);
+
+/**
+ * Número escrito a mano, con separadores de miles: "1.500,50" y "1,500.50"
+ * dan 1500.5 y "1.500.000" da 1500000. Un solo separador antes de tres
+ * dígitos ("1.500", "1,500") es ambiguo: se lee como miles si es el
+ * separador de miles del idioma de la respuesta (punto en es/pt, coma en en);
+ * sin idioma, como decimal. Grupos que no son de a tres dan NaN.
+ */
+export function parseNumberAnswer(input: string, lang?: string): number {
+  const s = input.trim().replace(/(\d)[\s'\u2019]+(?=\d)/g, '$1');
+  const m = /^([+-]?)(\d[\d.,]*)$/.exec(s);
+  if (!m) return Number(s.replace(',', '.'));
+  const [, sign, body] = m;
+  const dot = body.lastIndexOf('.');
+  const comma = body.lastIndexOf(',');
+  let int: string;
+  let frac = '';
+  if (dot >= 0 && comma >= 0) {
+    const decAt = Math.max(dot, comma);
+    const thousands = decAt === dot ? ',' : '.';
+    int = body.slice(0, decAt);
+    frac = body.slice(decAt + 1);
+    if (!GROUPED(thousands).test(int) || /[.,]/.test(frac)) return NaN;
+    int = int.split(thousands).join('');
+  } else if (dot >= 0 || comma >= 0) {
+    const sep = dot >= 0 ? '.' : ',';
+    const parts = body.split(sep);
+    const langThousands = lang === 'es' || lang === 'pt' ? '.' : lang === 'en' ? ',' : '';
+    const asThousands = parts.length > 2 || (sep === langThousands && GROUPED(sep).test(body) && !parts[0].startsWith('0'));
+    if (asThousands) {
+      if (!GROUPED(sep).test(body)) return NaN;
+      int = parts.join('');
+    } else {
+      [int, frac] = parts;
+    }
+  } else {
+    int = body;
+  }
+  return Number(`${sign}${int}${frac ? `.${frac}` : ''}`);
+}
+
 /**
  * Valida una respuesta y la devuelve normalizada (o el error). Una respuesta
  * vacía es válida si la pregunta no es obligatoria (devuelve undefined).
+ * `lang` (el idioma en que se responde) solo decide cómo leer "1.500".
  */
-export function checkAnswer(q: Question, raw: unknown): { value?: AnswerValue; error?: AnswerError } {
+export function checkAnswer(q: Question, raw: unknown, lang?: string): { value?: AnswerValue; error?: AnswerError } {
   if (NO_ANSWER_TYPES.includes(q.type)) return {};
   const empty = raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '') || (Array.isArray(raw) && raw.length === 0);
   if (empty) return q.required ? { error: 'required' } : {};
@@ -247,7 +301,7 @@ export function checkAnswer(q: Question, raw: unknown): { value?: AnswerValue; e
       return isHttpUrl(v) ? { value: v } : { error: 'invalid_url' };
     }
     case 'number': {
-      const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.replace(',', '.')) : NaN;
+      const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? parseNumberAnswer(raw, lang) : NaN;
       if (!Number.isFinite(n)) return { error: 'invalid_number' };
       if (q.min !== undefined && n < q.min) return { error: 'too_small' };
       if (q.max !== undefined && n > q.max) return { error: 'too_large' };
@@ -257,6 +311,7 @@ export function checkAnswer(q: Question, raw: unknown): { value?: AnswerValue; e
       if (typeof raw !== 'string' || !validDate(raw)) return { error: 'invalid_date' };
       if (q.minDate && raw < q.minDate) return { error: 'too_small' };
       if (q.maxDate && raw > q.maxDate) return { error: 'too_large' };
+      if (isBlockedDay(q, raw)) return { error: 'day_blocked' };
       return { value: raw };
     }
     case 'choice':
@@ -450,10 +505,10 @@ export interface CheckedResponse {
  * preguntas del camino (las que quedaron fuera por una rama no se exigen ni se
  * guardan) y vuelve a recorrer con los valores limpios.
  */
-export function checkResponse(def: FormDefinition, raw: Record<string, unknown>, hidden: Record<string, string> = {}): CheckedResponse {
+export function checkResponse(def: FormDefinition, raw: Record<string, unknown>, hidden: Record<string, string> = {}, lang?: string): CheckedResponse {
   const clean: Answers = {};
   for (const q of def.questions) {
-    const r = checkAnswer({ ...q, required: false }, raw[q.id]);
+    const r = checkAnswer({ ...q, required: false }, raw[q.id], lang);
     if (r.value !== undefined) clean[q.id] = r.value;
   }
   const { path } = computePath(def, clean, hidden);
@@ -461,7 +516,7 @@ export function checkResponse(def: FormDefinition, raw: Record<string, unknown>,
   const errors: Record<string, AnswerError> = {};
   for (const qid of path) {
     const q = def.questions.find((x) => x.id === qid)!;
-    const r = checkAnswer(q, raw[qid]);
+    const r = checkAnswer(q, raw[qid], lang);
     if (r.error) errors[qid] = r.error;
     else if (r.value !== undefined) answers[qid] = r.value;
   }
@@ -470,11 +525,11 @@ export function checkResponse(def: FormDefinition, raw: Record<string, unknown>,
 }
 
 /** Respuestas parciales: solo valores válidos de preguntas que existen (nada se exige). */
-export function cleanPartial(def: FormDefinition, raw: Record<string, unknown>): Answers {
+export function cleanPartial(def: FormDefinition, raw: Record<string, unknown>, lang?: string): Answers {
   const out: Answers = {};
   for (const q of def.questions) {
     if (q.type === 'file_upload' || q.type === 'signature') continue;
-    const r = checkAnswer({ ...q, required: false }, raw[q.id]);
+    const r = checkAnswer({ ...q, required: false }, raw[q.id], lang);
     if (r.value !== undefined) out[q.id] = r.value;
   }
   return out;
@@ -548,9 +603,11 @@ export function shuffleChoices(def: FormDefinition, seed: number): FormDefinitio
     ...def,
     questions: def.questions.map((q) => {
       if (!q.randomize || !q.choices || q.choices.length < 2) return q;
-      // Las exclusivas ("Ninguna de las anteriores") quedan al final, en su orden.
-      const c = q.choices.filter((x) => !x.exclusive);
-      const tail = q.choices.filter((x) => x.exclusive);
+      // Las fijas ("Otro", "No sé") y las exclusivas ("Ninguna de las anteriores")
+      // quedan al final, en el orden en que están en el formulario.
+      const last = (x: { exclusive?: boolean; pinned?: boolean }) => !!(x.exclusive || x.pinned);
+      const c = q.choices.filter((x) => !last(x));
+      const tail = q.choices.filter(last);
       for (let i = c.length - 1; i > 0; i--) {
         const j = Math.floor(rnd() * (i + 1));
         [c[i], c[j]] = [c[j], c[i]];
@@ -587,6 +644,16 @@ export function pipe(text: string, def: FormDefinition, ctx: PipeContext): strin
     return '\uFFFF';
   });
   return empty ? tidyEmptySlots(out) : out;
+}
+
+/**
+ * Título de una pregunta o un final donde se leen muchas respuestas juntas
+ * (tabla, resumen, embudo, encabezado del CSV): cada {{ref}} queda como "…",
+ * así "How can we help, {{name}}?" se lee "How can we help, …?" y no muestra
+ * la plantilla. Para una respuesta sola, usar pipe() con sus respuestas.
+ */
+export function resultTitle(text: string): string {
+  return text.replace(PIPE_RE, '…');
 }
 
 /**
@@ -644,8 +711,11 @@ export interface CsvRow {
 export function responsesCsv(def: FormDefinition, rows: CsvRow[]): string {
   const qs = def.questions.filter((q) => !NO_ANSWER_TYPES.includes(q.type));
   const varNames = ['score', ...def.variables.map((v) => v.name).filter((n) => n !== 'score')];
-  const endingTitle = (id: string | null) => def.endings.find((e) => e.id === id)?.title ?? '';
-  const header = ['response_id', 'status', 'submitted_at', 'language', 'ending', ...qs.map((q) => q.title || q.ref), ...def.hidden, ...varNames];
+  const endingTitle = (r: CsvRow) => {
+    const title = def.endings.find((e) => e.id === r.endingId)?.title ?? '';
+    return pipe(title, def, { answers: r.answers, vars: r.vars, hidden: r.hidden });
+  };
+  const header = ['response_id', 'status', 'submitted_at', 'language', 'ending', ...qs.map((q) => resultTitle(q.title) || q.ref), ...def.hidden, ...varNames];
   const lines = [csvLine(header)];
   for (const r of rows) {
     lines.push(
@@ -654,7 +724,7 @@ export function responsesCsv(def: FormDefinition, rows: CsvRow[]): string {
         r.status,
         r.submittedAt ?? r.createdAt,
         r.lang,
-        endingTitle(r.endingId),
+        endingTitle(r),
         ...qs.map((q) => answerDisplay(q, r.answers[q.id])),
         ...def.hidden.map((h) => r.hidden[h] ?? ''),
         ...varNames.map((n) => (r.vars[n] === undefined ? '' : r.vars[n])),
@@ -696,7 +766,7 @@ export function summarize(def: FormDefinition, responses: Array<{ answers: Answe
     .filter((q) => !NO_ANSWER_TYPES.includes(q.type))
     .map((q) => {
       const vals = responses.map((r) => r.answers[q.id]).filter((v) => !isEmptyAnswer(v));
-      const base: QuestionSummary = { id: q.id, ref: q.ref, type: q.type, title: q.title, answered: vals.length };
+      const base: QuestionSummary = { id: q.id, ref: q.ref, type: q.type, title: resultTitle(q.title), answered: vals.length };
       const count = (keys: Array<{ key: string; label: string }>, pick: (v: AnswerValue) => string[]) => {
         const m = new Map(keys.map((k) => [k.key, 0]));
         for (const v of vals) for (const k of pick(v)) if (m.has(k)) m.set(k, (m.get(k) ?? 0) + 1);
@@ -760,7 +830,7 @@ export function summarize(def: FormDefinition, responses: Array<{ answers: Answe
 /** Abandono por pregunta: cuántas visitas llegaron a cada una (en el orden del form). */
 export function dropOff(def: FormDefinition, visits: number, reached: Record<string, number>, completed: number): Array<{ id: string; title: string; reached: number; rate: number }> {
   return [
-    ...def.questions.map((q) => ({ id: q.id, title: q.title, reached: reached[q.id] ?? 0 })),
+    ...def.questions.map((q) => ({ id: q.id, title: resultTitle(q.title) || q.ref, reached: reached[q.id] ?? 0 })),
     { id: '__completed', title: '', reached: completed },
   ].map((r) => ({ ...r, rate: visits ? Math.round((r.reached / visits) * 1000) / 10 : 0 }));
 }

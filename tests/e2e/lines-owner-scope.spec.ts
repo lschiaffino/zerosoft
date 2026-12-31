@@ -91,6 +91,10 @@ test('Números: alcance, dueño con borde, asignar dueño a las líneas sin due�
       expect(res.status(), await res.text()).toBe(201);
       ids.push(((await res.json()) as { id: string }).id);
     }
+    // Una línea nueva queda a nombre de quien la agrega, también si es admin, y sigue abierta a todos.
+    expect((await sql("SELECT COUNT(*) AS c FROM groups_numbers WHERE id IN (?, ?, ?) AND owner_id = ? AND visibility = 'all'", [...ids, ws.boss]))[0].c).toBe(3);
+    // Las líneas de antes de ese cambio no tienen dueño: se arma ese caso para la asignación en bloque.
+    await sql('UPDATE groups_numbers SET owner_id = NULL WHERE id IN (?, ?, ?)', ids);
 
     // Espacio personal: lo dice, y no hay asignación en bloque (no hay a quién).
     await page.goto(NUMBERS, { waitUntil: 'networkidle' });
@@ -109,7 +113,7 @@ test('Números: alcance, dueño con borde, asignar dueño a las líneas sin due�
     // El dueño se ve como un control: con borde visible, también en "No owner".
     const firstRow = page.locator(`[data-number-id="${ids[0]}"]`);
     const picker = firstRow.getByTestId('line-owner');
-    await expect(picker).toHaveAccessibleName(`Owner of Ventas ${tag}: No owner`);
+    await expect(picker).toHaveAccessibleName(new RegExp(`^Owner of Ventas ${tag}( · Not connected| ···\\d{4})?: No owner$`));
     const border = await picker.evaluate((el) => getComputedStyle(el).borderTopColor);
     expect(border).not.toBe('rgba(0, 0, 0, 0)');
     expect(border).not.toBe('transparent');
@@ -146,7 +150,7 @@ test('Números: alcance, dueño con borde, asignar dueño a las líneas sin due�
     await page.keyboard.press('Enter');
     expect((await saved).status()).toBe(200);
     await page.reload({ waitUntil: 'networkidle' });
-    await expect(picker).toHaveAccessibleName(`Owner of Ventas ${tag}: Bruna Jefa ${tag}`);
+    await expect(picker).toHaveAccessibleName(new RegExp(`^Owner of Ventas ${tag}( · Not connected| ···\\d{4})?: Bruna Jefa ${tag}$`));
     // Una sin dueño vuelve a mostrar la asignación en bloque, con la cuenta justa.
     await bossCtx.request.patch(`/api/groups/numbers/${ids[1]}`, { data: { ownerId: null } });
     await page.reload({ waitUntil: 'networkidle' });

@@ -134,6 +134,18 @@ describe('historial de Periskope', () => {
     expect(((await getDb().prepare('SELECT COUNT(*) AS n FROM groups_messages WHERE chat_id = ?').get(chat.id)) as { n: number }).n).toBe(4);
   });
 
+  it('con una línea vieja caída y otra conectada del mismo número, el historial va a la conectada', async () => {
+    const user = await makeUser('psk-h-twin');
+    const old = await line(user.id, '5490000000102');
+    await getDb().prepare("UPDATE groups_numbers SET status = 'disconnected' WHERE id = ?").run(old.id);
+    const live = await line(user.id, '5490000000102');
+    const acc = account({ line: '5490000000102', messages: [msg(1)] });
+    await queueHistory(user.id, 'clave-twin');
+    expect(await runAll(user.id, acc.clients)).toMatchObject({ status: 'done', messages: 1 });
+    const where = (await getDb().prepare("SELECT number_id FROM groups_messages WHERE user_id = ? AND provider_message_id = 'WA1'").get(user.id)) as { number_id: string };
+    expect(where.number_id).toBe(live.id);
+  });
+
   it('un chat sin línea que coincida se saltea, y nada cruza de workspace', async () => {
     const user = await makeUser('psk-h2');
     const other = await makeUser('psk-h3');

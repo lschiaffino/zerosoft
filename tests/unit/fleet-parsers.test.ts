@@ -22,6 +22,9 @@ describe('GitHub', () => {
                 headRefOid: 'abc123',
                 mergeable: 'MERGEABLE',
                 mergeStateStatus: 'BLOCKED',
+                additions: 120,
+                deletions: 8,
+                changedFiles: 5,
                 author: { login: 'octo' },
                 autoMergeRequest: { enabledAt: '2026-11-15T11:00:00Z' },
                 commits: { nodes: [{ commit: { statusCheckRollup: { state: 'FAILURE' } } }] },
@@ -46,9 +49,12 @@ describe('GitHub', () => {
       mergeable: 'MERGEABLE',
       mergeState: 'blocked',
       checks: 'failure',
+      additions: 120,
+      deletions: 8,
+      changedFiles: 5,
       updatedAt: '2026-11-15T11:00:00.000Z',
     });
-    expect(prs[1]).toMatchObject({ number: 7, draft: true, autoMerge: false, checks: '', author: '' });
+    expect(prs[1]).toMatchObject({ number: 7, draft: true, autoMerge: false, checks: '', author: '', additions: 0, deletions: 0, changedFiles: 0 });
   });
 
   it('un repo que no existe es un error claro', () => {

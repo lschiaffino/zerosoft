@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, respuestas rápidas en un chat de WhatsApp (Instant Reply, components/inbox/InstantReplies.tsx dentro de
@@ -110,7 +111,7 @@ test('quick replies in a WhatsApp chat: on touching the field, never sent on the
   // De nuevo un mensaje de la otra persona (borrando el propio) para recorrer los aspectos.
   await query('DELETE FROM inbox_messages WHERE thread_id = ? AND from_me = 1', [threadId]);
   for (const [i, look] of LOOKS.entries()) {
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     for (const [j, width] of [1280, 390].entries()) {
       const theme = (i + j) % 2 === 0 ? 'light' : 'dark';
       await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);

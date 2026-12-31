@@ -84,6 +84,13 @@ describe('navegación: lógica pura', () => {
     expect(viewNavQuery(null, 'contacts', 'a')).toBeNull();
   });
 
+  it('leads: la ficha recorre lo que la tabla o el board tenían en pantalla, sin pedir la vista entera', () => {
+    const nav = parseListNav(JSON.stringify({ ids: ['l1', 'l2'], href: '/app/crm/leads?view=board&owner=me' }));
+    expect(nav).toEqual({ ids: ['l1', 'l2'], href: '/app/crm/leads?view=board&owner=me' });
+    expect(viewNavQuery(nav, 'leads', 'l1')).toBeNull();
+    expect(neighbors(nav!.ids, 'l2')).toEqual({ prev: 'l1', next: null, index: 1, total: 2 });
+  });
+
   it('navKey: j / k sin modificadores y nunca escribiendo', () => {
     const base = { metaKey: false, ctrlKey: false, altKey: false, defaultPrevented: false, target: null };
     expect(navKey({ ...base, key: 'j' })).toBe('next');

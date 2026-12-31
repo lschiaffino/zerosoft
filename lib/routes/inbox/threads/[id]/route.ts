@@ -6,6 +6,7 @@ import {
   listMessages,
   listPinnedMessages,
   listScheduled,
+  presenceOf,
   renameThread,
   saveDraft,
   saveNotes,
@@ -16,6 +17,7 @@ import { iJson, parseBody, withOwner, withOwnerWs } from '@/lib/inbox/http';
 import { internalVersion, isInternalHandle, loadInternalSet } from '@/lib/internal-contacts';
 import { threadPatchSchema } from '@/lib/inbox/schemas';
 import { threadAction } from '@/lib/inbox/send';
+import { stopReplied } from '@/lib/inbox/schedule';
 import { markChatReadOnWhatsapp } from '@/lib/inbox/wa-actions';
 import { noteThreadPicture, refreshStaleInfo, waDetails } from '@/lib/inbox/wa-meta';
 import { waProviderFor } from '@/lib/inbox/whatsapp';
@@ -24,9 +26,11 @@ import { cardPhones, dmPerson, refreshDmPictureSoon, refreshPicturesSoon } from 
 import { inboxScope } from '@/lib/inbox/wa-names';
 import { versionTag, versioned } from '@/lib/inbox/revisions';
 import { purgeThreads, removeThreads } from '@/lib/inbox/removed';
+import { clearThreads } from '@/lib/inbox/clear';
 import { InboxError } from '@/lib/inbox/types';
 import { SAME_CHAT_ACTIONS, inboxLineRefs, inboxSiblingsByKey, threadKey, withInboxSameChatIds } from '@/lib/inbox/same-chat';
 import { getDb } from '@/lib/db';
+import { recordSpeed } from '@/lib/speed/collector';
 import { mergedUnread, type ChatLineRef } from '@/lib/same-chat';
 
 export const runtime = 'nodejs';
@@ -35,7 +39,7 @@ export const dynamic = 'force-dynamic';
 type Ctx = { params: Promise<{ id: string }> };
 
 /** Lo que hace falta del chat para la versión y para saber qué armar: una fila por clave primaria. */
-type ThreadKey = Pick<ThreadRow, 'id' | 'channel' | 'kind' | 'handle' | 'external_id' | 'account_id' | 'info_at' | 'removed_at'> & { rev: number };
+type ThreadKey = Pick<ThreadRow, 'id' | 'channel' | 'kind' | 'handle' | 'external_id' | 'account_id' | 'info_at' | 'removed_at' | 'presence' | 'presence_at'> & { rev: number };
 
 /** Desde cuánto se anota una apertura en los logs (la pantalla consulta el chat abierto cada pocos segundos). */
 const SLOW_MS = 300;
@@ -55,6 +59,7 @@ function stepTimer() {
         steps[name] = Math.round(performance.now() - t0);
       }
     },
+    elapsed: () => performance.now() - t0,
     log(kind: string) {
       const total = Math.round(performance.now() - t0);
       if (total < SLOW_MS) return;
@@ -78,19 +83,29 @@ export async function GET(req: Request, ctx: Ctx) {
     const around = new URL(req.url).searchParams.get('around')?.slice(0, 60) || undefined;
     // Sin cambios desde la última vez: 304 sin armar el chat. Quién es interno es del workspace
     // (lib/internal-contacts.ts): su versión va primero; lo interno se lee solo si hay que armar el chat.
-    const [key, iv] = await Promise.all([
-      timer.step('key', getDb().prepare('SELECT id, rev, channel, kind, handle, external_id, account_id, info_at, removed_at FROM inbox_threads WHERE id = ? AND owner_id = ?').get(id, owner) as Promise<ThreadKey | undefined>),
+    // Un chat que la persona bloqueó se abre solo con la carpeta abierta con su PIN (lib/chat-lock.ts): se mira
+    // en la misma tanda que la versión, sin sumar una ida.
+    const { chatLockBlocks } = await import('@/lib/chat-lock-http');
+    const [key, iv, blocked] = await Promise.all([
+      timer.step('key', getDb().prepare('SELECT id, rev, channel, kind, handle, external_id, account_id, info_at, removed_at, presence, presence_at FROM inbox_threads WHERE id = ? AND owner_id = ?').get(id, owner) as Promise<ThreadKey | undefined>),
       timer.step('internalVersion', internalVersion(ws, { inboxOwner: owner })),
+      chatLockBlocks('inbox', owner, id),
     ]);
     // No existe o no es de la persona: el 404 de siempre.
     if (!key) await getThreadRow(owner, id);
+    if (blocked) return iJson({ error: 'locked' }, 423);
     // El mismo chat en otras cuentas: un mensaje en cualquiera cambia la conversación (y su versión).
     const siblings = key ? ((await timer.step('siblings', inboxSiblingsByKey(owner, [key]))).get(threadKey(key)) ?? []) : [];
     const others = siblings.filter((s) => s.id !== id).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const extraRev = others.map((s) => `,${s.id}=${Number(s.rev ?? 0)}`).join('');
-    const tag = versionTag('t', Number(key?.rev ?? 0), `${iv},${id},${around ?? ''}${extraRev}`);
+    // La presencia que se muestra depende del reloj (escribiendo 25 s, en línea 5 min: presenceOf) y no sube la
+    // versión al vencer: va en la etiqueta, así "Escribiendo…" pasa a "en línea" (o se apaga) en la consulta siguiente.
+    const shown = key ? presenceOf(key) : '';
+    const tag = versionTag('t', Number(key?.rev ?? 0), `${iv},${id},${around ?? ''}${extraRev}${shown ? `,p=${shown}` : ''}`);
     const res = await versioned(req, tag, () => buildDetail(owner, ws, key!, inboxLineRefs(siblings), around, timer));
     timer.log(res.status === 304 ? '304' : 'build');
+    // Velocidad (lib/speed/): abrir el chat, no las relecturas de fondo (esas traen If-None-Match).
+    if (!req.headers.get('if-none-match')) recordSpeed('inbox.open', timer.elapsed());
     return res;
   });
 }
@@ -121,7 +136,8 @@ async function buildDetail(owner: string, ws: string, key: ThreadKey, lines: Cha
     internalP,
     timer.step('thread', getThread(owner, id, internalP)),
     timer.step('messages', listMessages(owner, id, { around })),
-    timer.step('scheduled', listScheduled(owner, id)),
+    // "Cancelar si responde": si ya respondió, lo que se cancela no aparece abajo de la conversación.
+    timer.step('scheduled', stopReplied(new Date(), { owner, threadId: id }).catch(() => 0).then(() => listScheduled(owner, id))),
     timer.step(
       'wa',
       Promise.all([rowP, accountP]).then(([r, a]) => (a ? waDetails(owner, r, a) : null)),
@@ -167,7 +183,7 @@ async function buildDetail(owner: string, ws: string, key: ThreadKey, lines: Cha
   };
 }
 
-/** Acción (Hecho, posponer, fijar…), borrador, notas o nombre. */
+/** Acción (Hecho, posponer, fijar…), borrador, notas, nombre o vaciar el chat. */
 export async function PATCH(req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   return withOwnerWs(async (owner, { ws }) => {
@@ -175,6 +191,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
     if ('draft' in body) await saveDraft(owner, id, body.draft);
     else if ('notes' in body) await saveNotes(owner, id, body.notes);
     else if ('title' in body) await renameThread(owner, id, body.title);
+    // Vaciar chat: el mismo chat en otras cuentas también (la bandeja lo muestra una vez).
+    else if ('clear' in body) await clearThreads(owner, await withInboxSameChatIds(owner, [id]), { keepStarred: body.keepStarred === true });
     else {
       await getThread(owner, id);
       // El mismo chat en otras cuentas: leer, Hecho, archivar, posponer y silenciar valen para todas (la bandeja lo

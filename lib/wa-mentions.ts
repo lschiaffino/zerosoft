@@ -11,6 +11,8 @@
 export interface MentionTarget {
   name: string;
   phone: string;
+  /** Es la línea misma (Lines): el "@" de las menciones sin leer de la conversación (lib/wa-mention-jump.ts). */
+  self?: true;
 }
 
 /** Ids mencionados → a quién son (lo arma el servidor para cada página de mensajes). */

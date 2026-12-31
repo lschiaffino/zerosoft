@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, confirmación de lectura en los correos (cuenta de Gmail de prueba, lib/inbox/read-receipts.ts): apagada por
@@ -108,7 +109,7 @@ test('read receipts: off by default, turned on in settings, an open shows in the
   // En los cinco aspectos, claro y oscuro, a 1280 y a 390: se ve, dentro del correo y sin scroll de costado.
   for (const [i, look] of LOOKS.entries()) {
     const theme = i % 2 === 0 ? 'light' : 'dark';
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
     for (const width of [1280, 390]) {
       await test.step(`${look}/${theme}/${width}`, async () => {

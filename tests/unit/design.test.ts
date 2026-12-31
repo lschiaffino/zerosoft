@@ -11,6 +11,7 @@ import {
   cloneDoc,
   coverCrop,
   distributeDeltas,
+  docColors,
   docFileIds,
   docSearchText,
   expandGroups,
@@ -36,7 +37,7 @@ import { can, resolveAccess } from '@/lib/design-access';
 import { exportFileName, exportPlan, MAX_EXPORT_SIDE } from '@/lib/design-export';
 import { buildImagePdf } from '@/lib/pdf-images';
 import { imageDimensions, sniffDesignImage } from '@/lib/design-image';
-import { makeGrid, makeImage, fillFrame } from '@/lib/design-factories';
+import { makeGrid, makeImage, makeLine, makeShape, makeText, fillFrame } from '@/lib/design-factories';
 import { cleanOutput, magicInstructions } from '@/lib/design-ai';
 import { scopesForApps, SCOPE_APP } from '@/lib/api-scopes';
 import { appFromPath } from '@/lib/workspace';
@@ -111,9 +112,18 @@ const image = (over: Partial<ImageEl> = {}): ImageEl => ({
 
 // ---------- Modelo ----------
 
-import { DEFAULT_SHADOW, scaleElement, shadowSigma } from '@/lib/design-model';
+import { boxPatch, DEFAULT_SHADOW, scaleElement, shadowSigma } from '@/lib/design-model';
 
 describe('design model', () => {
+  it('keeps the strike flag on text and rejects a non-boolean value', () => {
+    const doc: DesignDoc = { v: 1, width: 1080, height: 1080, pages: [{ id: 'p1', background: { color: '#ffffff', image: null }, elements: [{ ...text(), strike: true }] }] };
+    const parsed = parseDoc(doc);
+    expect((parsed?.pages[0].elements[0] as TextEl).strike).toBe(true);
+    const bad = structuredClone(doc) as unknown as { pages: { elements: Record<string, unknown>[] }[] };
+    bad.pages[0].elements[0].strike = 'yes';
+    expect(parseDoc(bad as unknown as DesignDoc)).toBeNull();
+  });
+
   it('accepts a valid doc and rejects bad colors, duplicate ids and empty docs', () => {
     const doc: DesignDoc = { v: 1, width: 1080, height: 1080, pages: [{ id: 'p1', background: { color: '#ffffff', image: null }, elements: [text()] }] };
     expect(parseDoc(doc)).not.toBeNull();
@@ -644,5 +654,53 @@ describe('design server', () => {
     expect(d.height).toBe(16);
     expect(parseDoc(d.doc)).not.toBeNull();
     expect(blankDoc(10, 10).pages).toHaveLength(1);
+  });
+});
+
+describe('design position fields', () => {
+  const shape = { id: 's1', type: 'shape', shape: 'rect', x: 10, y: 20, w: 200, h: 100, rotation: 0, opacity: 1, fill: '#000000', stroke: '#000000', strokeWidth: 0, radius: 0 } as const;
+  const text = { id: 't1', type: 'text', text: 'Hi', font: 'inter', size: 24, weight: 400, color: '#000000', align: 'left', lineHeight: 1.2, letterSpacing: 0, x: 0, y: 0, w: 300, h: 40, rotation: 0, opacity: 1 } as const;
+  const line = { id: 'l1', type: 'line', stroke: '#000000', strokeWidth: 2, dash: 'solid', x: 0, y: 0, w: 120, h: 2, rotation: 0, opacity: 1 } as const;
+
+  it('moves and clamps', () => {
+    expect(boxPatch(shape, 'x', 12.34, true)).toEqual({ x: 12.3 });
+    expect(boxPatch(shape, 'y', -1e9, true)).toEqual({ y: -100_000 });
+  });
+
+  it('scales the other side when proportions are kept', () => {
+    expect(boxPatch(shape, 'w', 400, true)).toEqual({ w: 400, h: 200 });
+    expect(boxPatch(shape, 'h', 50, true)).toEqual({ h: 50, w: 100 });
+    expect(boxPatch(shape, 'w', 400, false)).toEqual({ w: 400 });
+  });
+
+  it('changes only the width of text and lines', () => {
+    expect(boxPatch(text, 'w', 150, true)).toEqual({ w: 150 });
+    expect(boxPatch(text, 'h', 150, true)).toBeNull();
+    expect(boxPatch(line, 'h', 10, false)).toBeNull();
+    expect(boxPatch(line, 'w', 80, true)).toEqual({ w: 80 });
+  });
+
+  it('normalizes rotation and rejects non numbers', () => {
+    expect(boxPatch(shape, 'rotation', -90, false)).toEqual({ rotation: 270 });
+    expect(boxPatch(shape, 'rotation', 450, false)).toEqual({ rotation: 90 });
+    expect(boxPatch(shape, 'w', Number.NaN, false)).toBeNull();
+    expect(boxPatch(shape, 'w', 0, false)).toEqual({ w: 1 });
+  });
+});
+
+describe('docColors', () => {
+  it('lists the colors used on every page, most used first, without transparent or invisible strokes', () => {
+    const size = { width: 400, height: 400 };
+    const doc = blankDoc(400, 400);
+    doc.pages.push({ id: 'p2', background: { color: '#FFF', image: null }, elements: [] });
+    const shape = { ...makeShape(size, 'rect', '#ff5b3a'), stroke: '#123456', strokeWidth: 0 } as DesignElement;
+    const hollow = { ...makeShape(size, 'ellipse', 'transparent'), stroke: '#222222', strokeWidth: 2 } as DesignElement;
+    const text = makeText(size, 'body', { text: 'Hi', color: '#FF5B3A' });
+    const line = makeLine(size, 'solid');
+    doc.pages[0].elements = [shape, hollow, text];
+    doc.pages[1].elements = [line];
+    // #fff y #ffffff son el mismo; #ff5b3a aparece dos veces (relleno y texto).
+    expect(docColors(doc)).toEqual(['#ffffff', '#ff5b3a', '#222222', '#111111']);
+    expect(docColors(doc, 2)).toEqual(['#ffffff', '#ff5b3a']);
   });
 });

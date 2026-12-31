@@ -8,7 +8,11 @@ import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { getObjectBySlug, listRecords, objectEntity } from '@/lib/crm-objects';
-import { parseCustom, parseFilterRules } from '@/lib/crm';
+import { countFilterRules, OWNER_ME, OWNER_UNASSIGNED, serializeFilterModel } from '@/lib/crm-filter-model';
+import { assocLabelOptions, listAssociationLabels, objectLabelPair } from '@/lib/crm-assoc-labels';
+import { parseCustom } from '@/lib/crm';
+import { objectListFilterFor } from '@/lib/crm-filter-http';
+import { optionHelpersFor } from '@/lib/crm-property-options';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { fieldOptions } from '@/lib/crm-custom-fields';
 import { ownerOptions } from '@/lib/crm-owners';
@@ -17,15 +21,19 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import FormSection from '@/components/ui/FormSection';
 import CrmPager from '@/components/crm/CrmPager';
-import FilterBuilder, { type FilterBuilderField } from '@/components/crm/FilterBuilder';
+import CrmLiveList from '@/components/crm/CrmLiveList';
+import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
+import { customFilterFields, filterFieldShapes, type AdvFilterField } from '@/components/crm/advancedFilterFields';
+import { indexAssocFilters } from '@/components/crm/indexAssocFilters';
 import ListToolbar from '@/components/crm/ListToolbar';
 import ObjectRecordCreate from '@/components/crm/ObjectRecordCreate';
 import { ObjectPreviewHost, ObjectRecordNameCell } from '@/components/crm/ObjectRecordsPreview';
 import CustomFieldsPanel from '@/components/crm/CustomFieldsPanel';
 import DangerDelete from '@/components/crm/DangerDelete';
 import { ObjectDefinitionForm, ObjectImport } from '@/components/crm/ObjectSettings';
-import { customBuilderFields, customCells, customFilterTypes } from '@/components/crm/customFieldViews';
+import { customCells } from '@/components/crm/customFieldViews';
 import { listCustomFields } from '@/lib/crm';
+import { customFieldUsage, listArchivedProperties } from '@/lib/crm-property-archive';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,19 +75,61 @@ export default async function ObjectRecordsPage(props: {
   const rawFilters = one(sp.filters) ?? '';
   const settingsOpen = admin && one(sp.settings) === '1';
 
-  const [access, owners, scope] = await Promise.all([
+  const [access, owners, scope, labelRows, crmOpts, timeZone] = await Promise.all([
     fieldAccessFor(sessionFieldViewer(user), entity),
     ownerOptions(user),
     sessionScope(user),
+    listAssociationLabels(user.id),
+    optionHelpersFor(user.id, t),
+    getUserTimeZone(),
   ]);
+  // Las etiquetas de asociación: las de este objeto en todos sus vínculos y, con registros de otro objeto, también las de ese.
+  const labelsOf = (objectId: string) => assocLabelOptions(objectLabelPair(objectId), labelRows, () => '');
+  const ownLabels = labelsOf(object.id);
   const defs = access.visible;
-  const customTypes = customFilterTypes(defs);
-  const rules = parseFilterRules(rawFilters).filter((r) => !r.f.startsWith('custom:') || r.f.slice(7) in customTypes);
+
+  // Filtros avanzados, como en contactos, deals, tickets y leads: grupos, sus propiedades y las de sus asociados
+  // (contactos, empresas, deals, leads, tickets y registros de cada objeto propio, con sus propiedades propias y
+  // "Todos los registros asociados"). El filtro de la URL se valida contra lo que el panel ofrece.
+  const ownGroup = t('filters.groupObject', { name: object.singular });
+  const assoc = await indexAssocFilters({
+    user,
+    entity: 'records',
+    t: (k, v) => t(k as 'objects.owner', v),
+    owners,
+    options: crmOpts,
+    scope,
+    labels: { kinds: ownLabels, objectLabels: (id) => (id === object.id ? ownLabels : [...ownLabels, ...labelsOf(id)]) },
+  });
+  const filterFields: AdvFilterField[] = [
+    { key: 'name', label: primaryLabel, type: 'text', group: ownGroup },
+    {
+      key: 'owner',
+      label: t('objects.owner'),
+      type: 'select',
+      group: ownGroup,
+      options: [{ value: OWNER_ME, label: t('filters.me') }, { value: OWNER_UNASSIGNED, label: t('filters.unassigned') }, ...owners],
+    },
+    { key: 'created', label: t('objects.created'), type: 'date', group: ownGroup },
+    { key: 'updated', label: t('filters.field.updated'), type: 'date', group: ownGroup },
+    ...customFilterFields(defs, owners, t('filters.groupCustom')),
+    ...assoc.fields,
+  ];
+  const advanced = await objectListFilterFor(sessionFieldViewer(user), object.id, rawFilters, {
+    viewerId: realUserId(user),
+    timeZone,
+    scope,
+    shapes: filterFieldShapes(filterFields),
+  });
+  const filterModel = advanced.model;
+  const advancedCount = countFilterRules(filterModel);
+  const filtersParam = advancedCount ? serializeFilterModel(filterModel) : '';
   const { rows, total } = await listRecords(user.id, object.id, {
     q: q || undefined,
     owner: owner || undefined,
-    filters: rules,
-    customTypes,
+    filters: advanced.filters,
+    customTypes: advanced.customTypes,
+    filterEnv: advanced.filterEnv,
     ownerScope: scope,
     sort,
     page,
@@ -87,18 +137,12 @@ export default async function ObjectRecordsPage(props: {
   });
   const pages = Math.max(Math.ceil(total / PAGE_SIZE), 1);
   const query: Record<string, string> = Object.fromEntries(
-    Object.entries({ q, owner, sort: sort === 'newest' ? '' : sort, filters: rawFilters }).filter(([, v]) => v),
+    Object.entries({ q, owner, sort: sort === 'newest' ? '' : sort, filters: filtersParam }).filter(([, v]) => v),
   );
-  const hasFilters = !!(q || owner || rules.length);
+  const hasFilters = !!(q || owner || advancedCount);
 
-  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])), timeZone: await getUserTimeZone() };
+  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])), timeZone };
   const columns = defs.slice(0, MAX_COLUMNS);
-  const builderFields: FilterBuilderField[] = [
-    { key: 'name', label: primaryLabel, type: 'text' },
-    { key: 'owner', label: t('objects.owner'), type: 'select', options: owners },
-    { key: 'created', label: t('objects.created'), type: 'date' },
-    ...customBuilderFields(defs, { yes: t('common.yes'), no: t('common.no') }, owners),
-  ];
   const createFields = defs
     .filter((d) => d.access === 'edit')
     .map((d) => ({
@@ -124,6 +168,11 @@ export default async function ObjectRecordsPage(props: {
   let settings: React.ReactNode = null;
   if (settingsOpen) {
     const allFields = await listCustomFields(user.id, entity);
+    // Ajustes del objeto: solo admins (settingsOpen), que ven el uso y el archivo de propiedades.
+    const [fieldUsage, archivedFields] = await Promise.all([
+      customFieldUsage(user.id, allFields),
+      listArchivedProperties(user.id).then((rows) => rows.filter((r) => r.entity === entity)),
+    ]);
     settings = (
       <div role="region" className="obj-settings" aria-label={t('objects.settingsTitle', { plural: object.plural })} data-testid="object-settings">
         <FormSection title={t('objects.settingsTitle', { plural: object.plural })} description={object.description || undefined}>
@@ -138,7 +187,13 @@ export default async function ObjectRecordsPage(props: {
           />
         </FormSection>
         <FormSection title={t('objects.propertiesTitle')} description={t('objects.propertiesDesc', { singular: object.singular })}>
-          <CustomFieldsPanel initialFields={allFields} entities={[{ value: entity, label: object.plural }]} />
+          <CustomFieldsPanel
+            initialFields={allFields}
+            entities={[{ value: entity, label: object.plural }]}
+            canArchive={admin}
+            usage={fieldUsage}
+            archived={archivedFields}
+          />
         </FormSection>
         <FormSection title={t('objects.import.title')}>
           <ObjectImport
@@ -187,6 +242,8 @@ export default async function ObjectRecordsPage(props: {
       />
 
       {settings}
+      {/* En vivo: un compañero crea, cambia o borra un registro que esta persona ve (también con la lista vacía). */}
+      <CrmLiveList object={object.id} ids={rows.map((r) => r.id)} />
 
       <div className="leads-bar crm-objects-bar">
         <ListToolbar
@@ -213,9 +270,10 @@ export default async function ObjectRecordsPage(props: {
             },
           ]}
         />
+        <AdvancedFilters fields={filterFields} model={filterModel} baseQuery={query} />
         {canExportCrm(user) && <ExportViewButton entity={`obj:${object.id}`} />}
       </div>
-      <FilterBuilder fields={builderFields} initial={rules} baseQuery={query} />
+      <AdvancedFilterChips fields={filterFields} model={filterModel} baseQuery={query} />
 
       {rows.length === 0 ? (
         hasFilters ? (

@@ -44,6 +44,8 @@
     { "query": "browser automation without code", "locale": "en", "product": "robots", "priority": 2, "target": null },
     { "query": "meeting notes app open source", "locale": "en", "product": "voice", "priority": 2, "target": null },
     { "query": "open source business software suite", "locale": "en", "product": null, "priority": 1, "target": "/blog/suite-integrada-vs-seis-herramientas" },
-    { "query": "self host saas apps docker", "locale": "en", "product": null, "priority": 2, "target": "/blog/self-hosting-con-docker-paso-a-paso" }
+    { "query": "self host saas apps docker", "locale": "en", "product": null, "priority": 2, "target": "/blog/self-hosting-con-docker-paso-a-paso" },
+    { "query": "diferencias zoho crm y hubspot", "locale": "es", "product": "crm", "priority": 1, "target": "/blog/zoho-crm-vs-hubspot" },
+    { "query": "zoho crm vs hubspot", "locale": "en", "product": "crm", "priority": 1, "target": "/blog/zoho-crm-vs-hubspot" }
   ]
 }

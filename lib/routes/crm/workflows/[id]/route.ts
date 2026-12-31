@@ -5,6 +5,7 @@ import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { workflowUpdateSchema } from '@/lib/crm-workflows-schema';
 import { CRITERIA_TRIGGER, redactActionsForMember } from '@/lib/crm-workflow-rules';
 import { invalidBody, notFound, unauthorized, forbidden } from '@/lib/crm-http';
+import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,15 +43,18 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   }
   const workflow = await updateWorkflow(user.id, params.id, parsed.data, realUserId(user));
   if (!workflow) return notFound();
+  await logCrmAudit(user, 'settings.workflow_updated', { target: workflow.name, headers: req.headers });
   return NextResponse.json(workflow);
 }
 
-export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   // Borrar configuración compartida del workspace: solo owner/admin.
   if (!isWorkspaceAdmin(user)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  const name = await auditRecordName(user.id, 'workflow', params.id);
   if (!(await deleteWorkflow(user.id, params.id))) return notFound();
+  await logCrmAudit(user, 'settings.workflow_deleted', { target: name, headers: req.headers });
   return new NextResponse(null, { status: 204 });
 }

@@ -301,6 +301,7 @@
     "insert": "Agregar {name}",
     "brandColors": "Colores de marca",
     "brandNoColors": "Todavía no hay colores de marca.",
+    "docColors": "Colores de este diseño",
     "applyColor": "Aplicar {color}",
     "brandFonts": "Fuentes de marca",
     "brandFontUnset": "Por defecto",
@@ -347,6 +348,7 @@
     "bold": "Negrita",
     "italic": "Cursiva",
     "underline": "Subrayado",
+    "strike": "Tachado",
     "uppercase": "Mayúsculas",
     "align": "Alineación: {value}",
     "aligns": {
@@ -400,6 +402,15 @@
       "y": "Vertical",
       "blur": "Desenfoque",
       "color": "Color de la sombra"
+    },
+    "geometry": {
+      "title": "Tamaño y posición",
+      "x": "X",
+      "y": "Y",
+      "w": "Ancho",
+      "h": "Alto",
+      "rotation": "Giro",
+      "lock": "Mantener proporciones"
     },
     "position": "Posición",
     "arrange": "Orden",
@@ -526,6 +537,7 @@
     "selectAll": "Elegir todo",
     "group": "Agrupar y desagrupar",
     "order": "Adelante y atrás (con Shift: al frente y al fondo)",
+    "strike": "Tachar el texto",
     "lock": "Bloquear o desbloquear",
     "nudge": "Mover 1 px (10 px con Shift)",
     "delete": "Borrar",

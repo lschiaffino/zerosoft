@@ -192,6 +192,16 @@ async function personHasSocial(workspaceId: string, personId: string): Promise<{
   return personCanUseApp(workspaceId, personId, 'social', getDb(), { beforeLaunch: true });
 }
 
+/**
+ * El actor de una persona que hoy usa Social en el workspace (para lo que
+ * corre sin sesión, como el reporte por email), o null si ya no la tiene.
+ */
+export async function socialActorFor(workspaceId: string, personId: string): Promise<SocialActor | null> {
+  if (personId === workspaceId) return { workspaceId, personId, role: 'owner' };
+  const access = await personHasSocial(workspaceId, personId);
+  return access ? { workspaceId, personId, role: access.role } : null;
+}
+
 /** ¿La persona sigue teniendo Social en el workspace? (owner siempre). */
 export async function personHasSocialApp(workspaceId: string, personId: string): Promise<boolean> {
   return personId === workspaceId || Boolean(await personHasSocial(workspaceId, personId));

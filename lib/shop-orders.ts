@@ -81,7 +81,7 @@ export interface PricedCart {
  */
 export async function priceCart(
   store: StoreRow,
-  raw: { lines: Array<{ variantId: string; quantity: number }>; address?: { country: string; region?: string } | null; shippingRateId?: string | null; discountCode?: string | null; paymentMethod?: string | null },
+  raw: { lines: Array<{ variantId: string; quantity: number }>; address?: { country: string; region?: string; postalCode?: string } | null; shippingRateId?: string | null; discountCode?: string | null; paymentMethod?: string | null },
 ): Promise<PricedCart> {
   const ws = store.workspace_id;
   const merged = new Map<string, number>();

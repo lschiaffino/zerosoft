@@ -36,6 +36,12 @@
  *   chat lo devuelve como historial (fakeHistoryRequests() lista los pedidos).
  *   `fake_dropped` hace lo mismo sin aviso (un mensaje que se perdió con la
  *   línea caída): solo lo trae un pedido de historial anclado después de él.
+ * - Teléfono de la cuenta: todas las líneas falsas son el 15550000001
+ *   (FAKE_SELF_PHONE), salvo que un evento `{ type: 'fake_phone', phone }` en
+ *   el webhook le dé otro (como vincular otro teléfono). Con eso las pruebas de
+ *   "el mismo número en dos workspaces" (lib/groups-line-twins.ts) no chocan con
+ *   las demás líneas falsas. fakeHandOver(de, a) pasa la sesión de una línea a
+ *   otra (como cuando otra línea toma la instancia del gateway).
  * - Privacidad: `{ type: 'fake_privacy', readreceipts: 'all' | 'none' }` en el
  *   webhook cambia las "Confirmaciones de lectura" de la cuenta (como si se
  *   cambiaran en el teléfono). Las devuelve privacySettings. Marcar leído hace
@@ -46,6 +52,10 @@
  *   ISO) y messageReceipts las devuelve; `{ type: 'fake_receipts_unsupported',
  *   on: true }` hace de gateway sin el parche (null, como un 404).
  *   fakeReceiptRequests() cuenta los pedidos.
+ * - Mensajes de sistema (como Evolution con el parche 0025): `{ type: 'fake_evolution', body: <webhook de
+ *   Evolution> }` pasa por el mismo parser que el servidor real (parseEvolutionWebhook): un stub con
+ *   messageStubType, un protocolMessage EPHEMERAL_SETTING, un MESSAGES_SET con avisos del historial. Los eventos
+ *   `notice` y `group` ya armados también pasan tal cual.
  */
 import { randomUUID } from 'crypto';
 import { deflateSync } from 'zlib';
@@ -60,8 +70,10 @@ import {
   ProviderError,
   type InviteFailure,
   phoneDigits,
+  type ArchiveHealthProbe,
   type ArchiveRef,
   type ConnectState,
+  type FullPrivacySettings,
   type GroupInfo,
   type GroupsProvider,
   type HistoryChat,
@@ -69,7 +81,11 @@ import {
   type InboundEvent,
   type Participant,
 } from './groups-provider';
+
+/** La privacidad de fábrica de WhatsApp (sin las confirmaciones de lectura, que van aparte). */
+const FAKE_PRIVACY_DEFAULTS: Omit<FullPrivacySettings, 'readreceipts'> = { last: 'all', online: 'all', profile: 'all', status: 'all', groupadd: 'all' };
 import type { GatewayReceipt } from './wa-receipts';
+import { parseEvolutionWebhook } from './groups-provider-bridge';
 import type { WaEventInfo } from './wa-event';
 
 export function fakeProviderAllowed(): boolean {
@@ -120,6 +136,8 @@ export interface FakeSent {
 
 interface FakeState {
   connectedAt: number | null;
+  /** Teléfono de la cuenta (sin valor: FAKE_SELF_PHONE). */
+  phone?: string;
   groups: Map<string, FakeGroup>;
   sent: FakeSent[];
   /** Asuntos de grupos que llegaron por webhook (para chatInfo). */
@@ -132,8 +150,14 @@ interface FakeState {
   failArchives?: number;
   /** Con qué falla (por defecto 'unreachable'; 'app_state_unavailable': la línea no puede sincronizar el archivado). */
   failArchivesCode?: 'unreachable' | 'app_state_unavailable';
+  /** Lo que responde archiveHealth (sin valor: la línea sana; null: el gateway no lo informa). */
+  appState?: ArchiveHealthProbe | null;
   /** "Confirmaciones de lectura" de la cuenta (sin valor: prendidas). */
   readReceipts?: 'all' | 'none';
+  /** El resto de Ajustes › Privacidad (sin valor: los de fábrica de WhatsApp). */
+  privacy?: Omit<FullPrivacySettings, 'readreceipts'>;
+  /** Cada cambio de privacidad que pidió la app (tests). */
+  privacyUpdates?: FullPrivacySettings[];
   /** Mensajes que "no se pudieron descifrar", por chat: los devuelve fetchHistory. */
   withheld?: Map<string, InboundEvent[]>;
   /** Cada pedido de historial que hizo la app (tests). */
@@ -144,7 +168,12 @@ interface FakeState {
   receiptsUnsupported?: boolean;
   /** Cuántas veces la app pidió confirmaciones (tests). */
   receiptRequests?: number;
+  /** El perfil propio (Ajustes › Perfil). Sin valor: FAKE_OWN_PROFILE. */
+  profile?: { name: string; about: string; picture: string };
 }
+
+/** El perfil con el que arranca toda línea falsa: nombre e info de ejemplo, sin foto. */
+export const FAKE_OWN_PROFILE = { name: 'zerosoft', about: 'Hey there! I am using WhatsApp.', picture: '' } as const;
 
 export interface FakeHistoryRequest {
   chatId: string;
@@ -234,6 +263,20 @@ function seedGroups(): Map<string, FakeGroup> {
   add('120363000000000001@g.us', 'Acme support', ['15550000001', '15550001001', '15550001002']);
   add('120363000000000002@g.us', 'Globex onboarding', ['15550000001', '15550002001']);
   return g;
+}
+
+/** El teléfono que tienen todas las líneas falsas mientras una prueba no les da otro (`fake_phone`). */
+export const FAKE_SELF_PHONE = '15550000001';
+
+/** La sesión de `fromId` pasa a `toId` (la de `toId`, si había, se descarta). */
+export function fakeHandOver(fromId: string, toId: string): void {
+  const s = store.get(fromId);
+  if (!s) {
+    store.delete(toId);
+    return;
+  }
+  store.set(toId, s);
+  store.delete(fromId);
 }
 
 function stateFor(numberId: string): FakeState {
@@ -331,6 +374,11 @@ function withhold(s: FakeState, raw: unknown): InboundEvent | null {
 export function fakeFailArchives(numberId: string, n: number, code: 'unreachable' | 'app_state_unavailable' = 'unreachable'): void {
   stateFor(numberId).failArchives = Math.max(0, n);
   stateFor(numberId).failArchivesCode = code;
+}
+
+/** Lo que informa archiveHealth del número falso (undefined: sana; null: el gateway no lo dice) (tests). */
+export function fakeSetAppState(numberId: string, probe: ArchiveHealthProbe | null | undefined): void {
+  stateFor(numberId).appState = probe;
 }
 
 /** Estado de un grupo del número falso (tests). */
@@ -585,7 +633,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
 
   async function state(): Promise<ConnectState> {
     if (s.connectedAt === null) return { status: 'disconnected' };
-    return connected() ? { status: 'connected', phone: '15550000001' } : { status: 'qr', qr: QR_SVG };
+    return connected() ? { status: 'connected', phone: s.phone ?? FAKE_SELF_PHONE } : { status: 'qr', qr: QR_SVG };
   }
 
   return {
@@ -641,6 +689,17 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       return state();
     },
     state,
+    /**
+     * Código para vincular desde el teléfono: 8 letras que salen del número (siempre el mismo para el mismo número).
+     * Pedirlo vuelve a esperar al teléfono, que "lo escribe" en un momento (como el QR).
+     */
+    async pairingCode(phone) {
+      const digits = phoneDigits(phone);
+      if (digits.length < 8 || digits.length > 15) throw new ProviderError('invalid_phone');
+      if (s.connectedAt === null) throw new ProviderError('not_connected');
+      s.connectedAt = Date.now();
+      return digits.slice(-8).padStart(8, '0').replace(/\d/g, (d) => 'ABCDEFGHJK'[Number(d)]);
+    },
     async disconnect() {
       s.connectedAt = null;
     },
@@ -734,6 +793,35 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       requireConnected();
       return { readReceipts: s.readReceipts ?? 'all' };
     },
+    fullPrivacy: async () => {
+      requireConnected();
+      return { ...FAKE_PRIVACY_DEFAULTS, ...s.privacy, readreceipts: s.readReceipts ?? 'all' };
+    },
+    updatePrivacy: async (next) => {
+      requireConnected();
+      s.privacyUpdates = [...(s.privacyUpdates ?? []), next].slice(-50);
+      const { readreceipts, ...rest } = next;
+      s.readReceipts = readreceipts;
+      s.privacy = rest;
+    },
+    /**
+     * El perfil propio. Cambiarlo lo guarda (la foto como data URL, que vuelve como pictureUrl). Un nombre que empieza
+     * con "fail" falla como un servidor que no responde, para probar el error.
+     */
+    ownProfile: async () => {
+      requireConnected();
+      const p = s.profile ?? FAKE_OWN_PROFILE;
+      return { name: p.name, about: p.about, pictureUrl: p.picture };
+    },
+    updateOwnProfile: async (patch) => {
+      requireConnected();
+      if (patch.name?.toLowerCase().startsWith('fail')) throw new ProviderError('unreachable');
+      const p = { ...(s.profile ?? FAKE_OWN_PROFILE) };
+      if (patch.name !== undefined) p.name = patch.name;
+      if (patch.about !== undefined) p.about = patch.about;
+      if (patch.picture !== undefined) p.picture = patch.picture ? `data:${patch.picture.mimetype};base64,${patch.picture.data}` : '';
+      s.profile = p;
+    },
     messageReceipts: async (_chatId, providerMessageId) => {
       requireConnected();
       s.receiptRequests = (s.receiptRequests ?? 0) + 1;
@@ -755,6 +843,10 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       }
       (s.archives ??= []).push({ chatId, archive, ...(last ? { last } : {}), at: Date.now() });
       void send(chatId, archive ? 'archive' : 'unarchive', 'archive');
+    },
+    archiveHealth: async () => {
+      if (s.appState !== undefined) return s.appState;
+      return { connection: s.connectedAt ? 'open' : 'close', hasKeyId: true, hasKey: true, missingKeys: 0, regularLow: 1 };
     },
     sendPresence: async () => undefined,
     /** El historial del chat "desde el teléfono": lo que se guardó con fake_withheld, como historial. */
@@ -925,6 +1017,20 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       for (const e of events) {
         const ev = (e ?? {}) as { type?: unknown; readreceipts?: unknown };
         if (ev.type === 'fake_privacy' && (ev.readreceipts === 'all' || ev.readreceipts === 'none')) s.readReceipts = ev.readreceipts;
+        // { type: 'fake_privacy', last: 'none', ... }: el resto, como si se cambiara en el teléfono.
+        if (ev.type === 'fake_privacy') {
+          const e2 = ev as Record<string, unknown>;
+          const next = { ...FAKE_PRIVACY_DEFAULTS, ...s.privacy };
+          for (const k of ['last', 'profile', 'status'] as const) if (['all', 'contacts', 'contact_blacklist', 'none'].includes(String(e2[k]))) next[k] = e2[k] as typeof next[typeof k];
+          if (e2.online === 'all' || e2.online === 'match_last_seen') next.online = e2.online;
+          if (['all', 'contacts', 'contact_blacklist'].includes(String(e2.groupadd))) next.groupadd = e2.groupadd as typeof next.groupadd;
+          s.privacy = next;
+        }
+      }
+      // Otro teléfono para la cuenta (el próximo estado lo informa).
+      for (const e of events) {
+        const ev = (e ?? {}) as { type?: unknown; phone?: unknown };
+        if (ev.type === 'fake_phone' && typeof ev.phone === 'string' && /^\d{6,15}$/.test(ev.phone)) s.phone = ev.phone;
       }
       // Las confirmaciones por persona que el gateway guardó (parche 0014): no pasan por la app, se piden.
       for (const e of events) {
@@ -971,7 +1077,10 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
           withhold(s, (e as { message?: unknown }).message);
           return [];
         }
-        return ['message', 'reaction', 'status', 'participants', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'event_response', 'event_edit', 'contact', 'presence', 'archive', 'missing', 'pin'].includes(String(t)) ? [e as InboundEvent] : [];
+        if (t === 'fake_evolution') return parseEvolutionWebhook((e as { body?: unknown }).body);
+        return ['message', 'reaction', 'status', 'participants', 'group', 'notice', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'event_response', 'event_edit', 'contact', 'presence', 'archive', 'read', 'missing', 'pin'].includes(String(t))
+          ? [e as InboundEvent]
+          : [];
       });
       // El asunto que llegó con el mensaje es el que devuelve chatInfo (como el servidor real).
       for (const e of out) {

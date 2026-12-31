@@ -6,7 +6,7 @@ import SearchClear from '@/components/app/SearchClear';
 import type { EmojiCategory } from './emoji-data';
 import StickerPanel, { type StickerTab } from './StickerPanel';
 import GifPanel, { type GifTab } from './GifPanel';
-import { recentWithDefaults } from './emoji-recent';
+import { ALIASES, readRecent, recentWithDefaults, saveRecent } from './emoji-recent';
 import { useDismiss } from './useDismiss';
 
 /** Íconos de las pestañas Emoji | GIF | Stickers (como las de WhatsApp: ícono arriba del nombre). */
@@ -30,7 +30,6 @@ const StickerTabIcon = () => (
   </svg>
 );
 
-export const RECENT_KEY = 'zs-groups-emoji-recent';
 /** Última pestaña del panel (Emoji, GIFs o Stickers), como WhatsApp Web la recuerda. */
 const PANEL_KEY = 'zs-wa-expression-tab';
 const CATS: Array<{ key: 'recent' | EmojiCategory; icon: string }> = [
@@ -45,38 +44,22 @@ const CATS: Array<{ key: 'recent' | EmojiCategory; icon: string }> = [
   { key: 'flags', icon: '🏳️' },
 ];
 
-/** Palabras en español y portugués para buscar los más usados (los nombres de Unicode están en inglés). */
-export const ALIASES: Record<string, string> = {
-  corazon: 'heart', coração: 'heart', risa: 'joy laughing', riso: 'joy laughing', llorar: 'crying', chorar: 'crying', ok: 'ok thumbs up',
-  gracias: 'folded hands', obrigado: 'folded hands', fuego: 'fire', fogo: 'fire', fiesta: 'party', festa: 'party', beso: 'kiss', beijo: 'kiss',
-  feliz: 'smiling grinning', triste: 'sad frowning', enojo: 'angry pouting', raiva: 'angry pouting', perro: 'dog', cachorro: 'dog', gato: 'cat',
-  sol: 'sun', lluvia: 'rain', chuva: 'rain', cafe: 'coffee', café: 'coffee', pizza: 'pizza', cerveza: 'beer', cerveja: 'beer', auto: 'car', carro: 'car',
-  casa: 'house', dinero: 'money', dinheiro: 'money', reloj: 'clock watch', relogio: 'clock watch', telefono: 'telephone phone', telefone: 'telephone phone',
-  mano: 'hand', mão: 'hand', aplauso: 'clapping', aplausos: 'clapping', check: 'check mark', estrella: 'star', estrela: 'star', regalo: 'gift', presente: 'gift',
-  bandera: 'flag', bandeira: 'flag', argentina: 'flag ar', brasil: 'flag br', mexico: 'flag mx', españa: 'flag es', espanha: 'flag es',
-};
+// Recientes y alias de búsqueda viven en ./emoji-recent (los usa el composer sin cargar el panel).
+export { ALIASES, RECENT_KEY, readRecent, saveRecent } from './emoji-recent';
 
-export function readRecent(): string[] {
-  try {
-    const raw = window.localStorage.getItem(RECENT_KEY);
-    const v = raw ? (JSON.parse(raw) as unknown) : null;
-    return Array.isArray(v) ? (v as string[]).filter((x) => typeof x === 'string').slice(0, 32) : [];
-  } catch {
-    return [];
+export type ExpressionPanel = 'emoji' | 'gifs' | 'stickers';
+type Panel = ExpressionPanel;
+
+function readPanel(has: { gifs: boolean; stickers: boolean }, asked?: Panel): Panel {
+  // Un atajo (Ctrl+Alt+E, G o S, como WhatsApp Web) abre en su pestaña si este campo la tiene.
+  if (asked && (asked === 'emoji' || has[asked])) {
+    try {
+      window.localStorage.setItem(PANEL_KEY, asked);
+    } catch {
+      // Sin storage: igual abre en esa pestaña.
+    }
+    return asked;
   }
-}
-
-export function saveRecent(list: string[]) {
-  try {
-    window.localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 32)));
-  } catch {
-    // Sin storage: sin recientes.
-  }
-}
-
-type Panel = 'emoji' | 'gifs' | 'stickers';
-
-function readPanel(has: { gifs: boolean; stickers: boolean }): Panel {
   try {
     const v = window.localStorage.getItem(PANEL_KEY);
     return v === 'stickers' && has.stickers ? 'stickers' : v === 'gifs' && has.gifs ? 'gifs' : 'emoji';
@@ -97,16 +80,22 @@ export default function EmojiPicker({
   onClose,
   stickers,
   gifs,
+  initialPanel,
+  onPanelChange,
 }: {
   onPick: (emoji: string) => void;
   /** 'escape' (el foco vuelve al campo), 'outside' (un toque afuera: el foco queda ahí) o 'pick' (mandó un GIF). */
   onClose: (reason: 'escape' | 'outside' | 'pick') => void;
   stickers?: StickerTab;
   gifs?: GifTab;
+  /** La pestaña con la que abre (un atajo de teclado); sin esto, la última que se usó. */
+  initialPanel?: Panel;
+  /** La pestaña que muestra, al abrir y cada vez que cambia. */
+  onPanelChange?: (panel: Panel) => void;
 }) {
   const t = useTranslations('groups.wa');
   const ref = useRef<HTMLDivElement>(null);
-  const [panel, setPanel] = useState<Panel>(() => readPanel({ gifs: Boolean(gifs), stickers: Boolean(stickers) }));
+  const [panel, setPanel] = useState<Panel>(() => readPanel({ gifs: Boolean(gifs), stickers: Boolean(stickers) }, initialPanel));
   const choosePanel = (p: Panel) => {
     setPanel(p);
     try {
@@ -115,6 +104,7 @@ export default function EmojiPicker({
       // Sin storage: abre en Emoji.
     }
   };
+  useEffect(() => onPanelChange?.(panel), [panel, onPanelChange]);
   const searchRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<Record<EmojiCategory, Array<[string, string]>> | null>(null);
@@ -180,7 +170,7 @@ export default function EmojiPicker({
 
   if (gifs && panel === 'gifs') {
     return (
-      <div className="wa-emoji is-gifs" data-voice-off role="dialog" aria-label={t('gifs.tab')} ref={ref} onKeyDown={onKey}>
+      <div className="wa-emoji is-gifs" data-testid="expression-panel" data-voice-off role="dialog" aria-label={t('gifs.tab')} ref={ref} onKeyDown={onKey}>
         {panelTabs}
         <GifPanel api={gifs.api} onSend={gifs.onSend} onSent={() => onClose('pick')} />
       </div>
@@ -189,7 +179,7 @@ export default function EmojiPicker({
 
   if (stickers && panel === 'stickers') {
     return (
-      <div className="wa-emoji is-stickers" data-voice-off role="dialog" aria-label={t('stickers.tab')} ref={ref} onKeyDown={onKey}>
+      <div className="wa-emoji is-stickers" data-testid="expression-panel" data-voice-off role="dialog" aria-label={t('stickers.tab')} ref={ref} onKeyDown={onKey}>
         {panelTabs}
         {/* Una colección por línea: al cambiar de línea el panel arranca de nuevo con la de esa. */}
         <StickerPanel key={`${stickers.api}|${stickers.line}`} api={stickers.api} line={stickers.line} onSend={stickers.onSend} />
@@ -198,7 +188,7 @@ export default function EmojiPicker({
   }
 
   return (
-    <div className="wa-emoji" data-voice-off role="dialog" aria-label={t('emoji')} ref={ref} onKeyDown={onKey}>
+    <div className="wa-emoji" data-testid="expression-panel" data-voice-off role="dialog" aria-label={t('emoji')} ref={ref} onKeyDown={onKey}>
       {panelTabs}
       <div className="wa-emoji-tabs" role="tablist" aria-label={t('emojiCategories')}>
         {CATS.map((c) => (

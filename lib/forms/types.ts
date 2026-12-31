@@ -73,6 +73,8 @@ export const choiceSchema = z.object({
   points: z.number().min(-1000).max(1000).optional(),
   /** Multi choice: elegirla borra las demás ("Ninguna de las anteriores"). */
   exclusive: z.boolean().optional(),
+  /** Con `randomize`: queda al final de la lista mezclada ("Otro", "No sé"). Las exclusivas ya quedan al final. */
+  pinned: z.boolean().optional(),
 });
 export type Choice = z.infer<typeof choiceSchema>;
 
@@ -105,6 +107,8 @@ export const questionSchema = z.object({
   /** Fecha: rango permitido (YYYY-MM-DD). */
   minDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   maxDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** Fecha: días de la semana que no se aceptan (0 = domingo ... 6 = sábado). */
+  blockedDays: z.array(z.number().int().min(0).max(6)).max(6).optional(),
   /** Opciones en orden distinto para cada persona que responde. */
   randomize: z.boolean().optional(),
   /** Texto del botón (enunciado). */

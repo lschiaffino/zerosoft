@@ -1,14 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocale, useTranslations } from 'next-intl';
 import { parseDbUtc } from '@/lib/utils';
 import Avatar from './Avatar';
-import { Close, Download } from './icons';
+import { ChatIcon, Close, Download } from './icons';
 import { posterFrame } from './format';
 import { TOUCH_QUERY, useBackLayer, useMediaQuery } from './backLayer';
 import { MediaUnavailable, refetchMedia } from './MediaParts';
+import { ONE_PLAYER_ATTR, startsOnItsOwnRef } from '@/lib/one-player';
+import { Pip } from './icons';
+import { keepPipPlaying, pipSupported } from './pip';
 
 export interface ViewerItem {
   id: string;
@@ -24,19 +27,24 @@ export interface ViewerItem {
 
 /**
  * Visor a pantalla completa de imágenes y videos del chat (como el de
- * WhatsApp Web): flechas o ←/→ para recorrer, Esc cierra, bajar el archivo.
+ * WhatsApp Web): flechas o ←/→ para recorrer, Esc cierra, bajar el archivo y,
+ * con `onShowInChat`, "Mostrar en el chat": cierra el visor y va al mensaje de
+ * la foto que se está viendo (también después de recorrer la tira).
  */
 export default function MediaViewer({
   items,
   index,
   onIndex,
   onClose,
+  onShowInChat,
   container,
 }: {
   items: ViewerItem[];
   index: number;
   onIndex: (i: number) => void;
   onClose: () => void;
+  /** Va al mensaje de la foto o el video (su id); sin esto no hay botón (la foto de perfil, otro chat). */
+  onShowInChat?: (id: string) => void;
   /** Dónde se monta (por defecto el body): dentro de un <dialog> modal, el dialog (fuera de él todo queda inerte). */
   container?: Element | null;
 }) {
@@ -51,6 +59,30 @@ export default function MediaViewer({
   // Lo que no cargó (el archivo ya no está donde estaba) y lo que volvió con "bajar de nuevo", por elemento.
   const [broken, setBroken] = useState<Record<string, boolean>>({});
   const [fresh, setFresh] = useState<Record<string, string>>({});
+  // Imagen en imagen (components/groups/wa/pip.ts): con el botón o con el de los controles del navegador, el video pasa a
+  // la ventanita, se muda al body y el visor se cierra; sigue sonando mientras se usa el chat.
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [canPip, setCanPip] = useState(false);
+  useEffect(() => setCanPip(pipSupported()), []);
+  const closeNow = useRef(onClose);
+  useEffect(() => {
+    closeNow.current = onClose;
+  }, [onClose]);
+  // La ref del video, estable (no corre en cada render): un sonido a la vez (lib/one-player.ts, arranca solo y pausa
+  // lo otro) y, al entrar en imagen en imagen, mudarlo al body y cerrar el visor.
+  const videoMounted = useCallback((el: HTMLVideoElement | null) => {
+    if (!el) return undefined;
+    videoRef.current = el;
+    const stopOne = startsOnItsOwnRef(el);
+    const enter = () => {
+      if (keepPipPlaying(el)) closeNow.current();
+    };
+    el.addEventListener('enterpictureinpicture', enter);
+    return () => {
+      stopOne?.();
+      el.removeEventListener('enterpictureinpicture', enter);
+    };
+  }, []);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -69,6 +101,7 @@ export default function MediaViewer({
   if (!it || typeof document === 'undefined') return null;
   const src = fresh[it.id] ?? it.url;
   const markBroken = () => setBroken((b) => ({ ...b, [it.id]: true }));
+  const isVideo = it.type.startsWith('video/');
   const when = parseDbUtc(it.createdAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return createPortal(
     <div className="wa-viewer" role="dialog" aria-modal="true" aria-label={t('viewer')}>
@@ -83,9 +116,36 @@ export default function MediaViewer({
         <span className="wa-viewer-count">
           {index + 1} / {items.length}
         </span>
+        {onShowInChat && (
+          <button
+            type="button"
+            className="wa-icon-btn"
+            data-testid="viewer-show-in-chat"
+            onClick={() => {
+              onClose();
+              onShowInChat(it.id);
+            }}
+            aria-label={t('viewerShowInChat')}
+            title={t('viewerShowInChat')}
+          >
+            <ChatIcon />
+          </button>
+        )}
         <a className="wa-icon-btn" href={src} download={it.name || undefined} target="_blank" rel="noreferrer" aria-label={t('download')} title={t('download')}>
           <Download />
         </a>
+        {canPip && isVideo && !broken[it.id] && (
+          <button
+            type="button"
+            className="wa-icon-btn"
+            data-testid="viewer-pip"
+            onClick={() => void videoRef.current?.requestPictureInPicture().catch(() => undefined)}
+            aria-label={t('viewerPip')}
+            title={t('viewerPip')}
+          >
+            <Pip />
+          </button>
+        )}
         <button ref={closeRef} type="button" className="wa-icon-btn" onClick={onClose} aria-label={t('closeViewer')} title={t('closeViewer')}>
           <Close />
         </button>
@@ -106,7 +166,7 @@ export default function MediaViewer({
             }}
           />
         ) : it.type.startsWith('video/') ? (
-          <video key={it.id} src={src} controls autoPlay playsInline onError={markBroken} />
+          <video key={it.id} {...{ [ONE_PLAYER_ATTR]: '' }} ref={videoMounted} src={src} controls autoPlay playsInline onError={markBroken} />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img

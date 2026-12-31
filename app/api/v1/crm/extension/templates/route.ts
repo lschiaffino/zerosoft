@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { apiError, requireApiUser } from '@/lib/api-auth';
 import { apiScope, canSeeRecord } from '@/lib/crm-visibility';
 import { apiFieldViewer } from '@/lib/crm-field-perms';
-import { getEmailTemplate, listEmailTemplates, loadTemplateContext, renderEmailTemplate } from '@/lib/crm-email';
+import { emailMarkdownToText, getEmailTemplate, listEmailTemplates, loadTemplateContext, renderEmailTemplate } from '@/lib/crm-email';
 import { contactsByEmail } from '@/lib/crm-email-sync';
 import { normalizeEmail } from '@/lib/crm-extension';
 
@@ -47,11 +47,13 @@ export async function POST(req: NextRequest) {
     access: { scope: await apiScope(auth), viewer: apiFieldViewer(auth) },
   });
   const subject = renderEmailTemplate(tpl.subject, ctx);
-  const body = renderEmailTemplate(tpl.body, ctx);
+  // La redacción de Gmail recibe texto: una plantilla con formato va con sus links entre paréntesis y sin marcas.
+  const markdown = tpl.body_format === 'md';
+  const body = renderEmailTemplate(tpl.body, ctx, { markdown });
   return NextResponse.json({
     kind: tpl.kind,
     subject: subject.text,
-    body: body.text,
+    body: markdown ? emailMarkdownToText(body.text) : body.text,
     contactId,
     missing: [...new Set([...subject.missing, ...body.missing])],
   });

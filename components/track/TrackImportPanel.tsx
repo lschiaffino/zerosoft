@@ -66,10 +66,12 @@ interface Preview {
   truncated?: boolean;
   plans?: Array<{ name: string; issues: number; milestones: number; updates: number; existing: boolean }>;
   relations?: number;
+  planDependencies?: number;
   attachments?: number;
   initiatives?: number;
   documents?: number;
   views?: number;
+  templates?: number;
   triage?: number;
   archived?: number;
   projects: Array<{ name: string; issues: number; existing: string | null }>;
@@ -91,8 +93,10 @@ interface Report {
   documents?: number;
   views?: number;
   viewsPartial?: number;
+  templates?: number;
   planUpdates?: number;
   relations?: number;
+  planDependencies?: number;
   attachments?: number;
   plans?: Array<{ id: string; name: string }>;
   renumbered?: Array<{ from: string; to: string }>;
@@ -509,10 +513,12 @@ function PreviewView({ job, onConfirm, onCancel }: { job: ImportJobView; onConfi
         {(p.initiatives ?? 0) > 0 && <ImportStat value={p.initiatives ?? 0} label={t('stat.initiatives')} />}
         {(p.documents ?? 0) > 0 && <ImportStat value={p.documents ?? 0} label={t('stat.documents')} />}
         {(p.views ?? 0) > 0 && <ImportStat value={p.views ?? 0} label={t('stat.views')} />}
+        {(p.templates ?? 0) > 0 && <ImportStat value={p.templates ?? 0} label={t('stat.templates')} />}
         <ImportStat value={p.labels.total} label={t('stat.labels')} />
         <ImportStat value={p.cycles} label={t('stat.cycles')} />
         <ImportStat value={p.milestones} label={t('stat.milestones')} />
         {(p.relations ?? 0) > 0 && <ImportStat value={p.relations ?? 0} label={t('stat.relations')} />}
+        {(p.planDependencies ?? 0) > 0 && <ImportStat value={p.planDependencies ?? 0} label={t('stat.planDependencies')} />}
         {(p.attachments ?? 0) > 0 && <ImportStat value={p.attachments ?? 0} label={t('stat.attachments')} />}
       </div>
       {p.alreadyImported > 0 && (
@@ -723,7 +729,9 @@ function DoneView({ job, onAgain }: { job: ImportJobView; onAgain: () => void })
     ['initiatives', r.initiativesCreated ?? 0],
     ['documents', r.documents ?? 0],
     ['views', r.views ?? 0],
+    ['templates', r.templates ?? 0],
     ['milestones', r.milestonesCreated],
+    ['planDependencies', r.planDependencies ?? 0],
   ] as const;
   const created = parts.filter(([, n]) => n > 0).map(([k, n]) => t(`createdPart.${k}`, { count: n }));
   const createdTotal = parts.reduce((sum, [, n]) => sum + n, 0);

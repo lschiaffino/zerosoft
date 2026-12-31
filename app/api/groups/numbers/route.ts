@@ -23,9 +23,11 @@ export async function GET(req: Request) {
 }
 
 /**
- * Agrega una línea: admins, o members con permiso para conectar números. La
- * que agrega un member queda a su nombre y privada (ver lib/groups-number-perms.ts).
- * Las credenciales se guardan cifradas.
+ * Agrega una línea: admins, o members con permiso para conectar números. Queda
+ * a nombre de quien la agrega, admins incluidos; la que agrega un member además
+ * nace privada (ver lib/groups-number-perms.ts). La de un admin conserva la
+ * visibilidad de siempre (abierta a todo el workspace). Las credenciales se
+ * guardan cifradas.
  */
 export async function POST(req: Request) {
   const s = await groupsSession({ write: true });
@@ -37,7 +39,7 @@ export async function POST(req: Request) {
   const body = await readJson(req);
   try {
     const config = body.config && typeof body.config === 'object' ? (body.config as Record<string, unknown>) : {};
-    const own = s.isAdmin ? {} : { ownerId: s.me, visibility: 'restricted' as const };
+    const own = s.isAdmin ? { ownerId: s.me } : { ownerId: s.me, visibility: 'restricted' as const };
     const number = await createNumber(s.ws, s.me, { name: str(body.name, 80), provider: str(body.provider, 20) ?? '', config, ...own });
     // Una línea nueva es de quien la agrega: control completo.
     return NextResponse.json({ ...number, canManage: true, fullControl: true }, { status: 201 });

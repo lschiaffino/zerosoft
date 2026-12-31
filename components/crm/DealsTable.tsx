@@ -40,6 +40,8 @@ export interface DealRow {
   closeDate: string;
   closeDateIso: string;
   age: number;
+  /** Días en la etapa actual (null: cerrado o sin historial). */
+  timeInStage?: number | null;
   contacts: number;
   created: string;
   /** Fechas de actividad ya formateadas ('' = sin fecha). */
@@ -78,6 +80,8 @@ interface DealsTableProps {
   /** Borrar y exportar en masa: solo admins (el server lo vuelve a chequear). */
   canDelete?: boolean;
   canExport?: boolean;
+  /** Listas estáticas del objeto que la persona ve (Agregar a lista). */
+  lists?: Array<{ id: string; name: string }>;
   /** Cuántos deals muestra el listado (para "Seleccionar todos los que coinciden"). */
   total?: number;
 }
@@ -94,9 +98,11 @@ export default function DealsTable({
   owners = [],
   canDelete = false,
   canExport = false,
+  lists = [],
   total = 0,
 }: DealsTableProps) {
   const t = useTranslations('crm');
+  const tStage = useTranslations('crmStage');
   // Prioridad y origen: las opciones activas del workspace; una archivada que el deal ya tiene se conserva.
   const crmOpts = useCrmOptions();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -159,6 +165,7 @@ export default function DealsTable({
     source: H('source', t('deals.table.source')),
     closeDate: H('closeDate', t('deals.table.closeDate'), { asc: 'close_date', desc: 'close_date_desc', className: 'num cell-date' }),
     age: H('age', t('deals.table.age'), { className: 'num' }),
+    timeInStage: H('timeInStage', tStage('timeInStage'), { className: 'num' }),
     contacts: H('contacts', t('deals.table.contacts'), { className: 'num' }),
     company: H('company', t('deals.detail.company')),
     tags: H('tags', t('tags.column')),
@@ -242,6 +249,8 @@ export default function DealsTable({
         );
       case 'age':
         return <td className="num muted">{row.age}d</td>;
+      case 'timeInStage':
+        return <td className="num muted" data-testid="deal-time-in-stage">{row.timeInStage == null ? '' : `${row.timeInStage}d`}</td>;
       case 'contacts':
         return <td className="num">{row.contacts}</td>;
       case 'company':
@@ -368,6 +377,7 @@ export default function DealsTable({
           owners={owners}
           bulkFields={bulkFields}
           allTags={allTags}
+          lists={lists}
           canDelete={canDelete}
           canExport={canExport}
           onClear={() => {

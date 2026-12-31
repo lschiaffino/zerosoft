@@ -6,6 +6,7 @@ import { catchRef, crmError, CrmRefError, invalidBody, unauthorized } from '@/li
 import { getObject } from '@/lib/crm-objects';
 import { fieldAccessFor, sessionFieldViewer, visibleFieldDefinitions } from '@/lib/crm-field-perms';
 import { prepareCalcField } from '@/lib/crm-calc';
+import { auditEntity, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -58,5 +59,6 @@ export async function POST(req: NextRequest) {
   }
   const field = await catchRef(createCustomField(user.id, input));
   if (field instanceof CrmRefError) return crmError(400, field.code);
+  await logCrmAudit(user, 'settings.property_created', { entity: auditEntity(parsed.data.entity), target: field.label, headers: req.headers });
   return NextResponse.json(field, { status: 201 });
 }

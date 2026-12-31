@@ -9,7 +9,10 @@ import { invalidBody, unauthorized } from '@/lib/crm-http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Render de subject/body con un contacto (y deal) + variables faltantes. */
+/**
+ * Render de subject/body con un contacto (y deal) + variables faltantes. Con bodyFormat 'md' el cuerpo es markdown
+ * y los valores de las variables entran como texto literal (no se vuelven formato).
+ */
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -24,10 +27,12 @@ export async function POST(req: NextRequest) {
     access: { scope: await sessionScope(user), viewer: sessionFieldViewer(user) },
   });
   const subject = renderEmailTemplate(parsed.data.subject ?? '', ctx);
-  const rendered = renderEmailTemplate(parsed.data.body ?? '', ctx);
+  const markdown = parsed.data.bodyFormat === 'md';
+  const rendered = renderEmailTemplate(parsed.data.body ?? '', ctx, { markdown });
   return NextResponse.json({
     subject: subject.text,
     body: rendered.text,
+    bodyFormat: markdown ? 'md' : 'text',
     missing: [...new Set([...subject.missing, ...rendered.missing])],
   });
 }

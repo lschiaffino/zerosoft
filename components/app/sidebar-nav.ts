@@ -8,6 +8,9 @@ import { featuredApps, type WorkspaceMode } from '@/lib/workspace-mode';
 /** Resumen de Link (antes vivía en /app, que ahora es el inicio de la plataforma). */
 export const LINK_OVERVIEW_HREF = '/app/links/overview';
 
+/** Hueco del sidebar donde Track cuelga sus Favoritos (una sección aparte, antes de "Your teams"). */
+export const TRACK_FAVORITES_SLOT = 'side-branch-favorites';
+
 /**
  * Navegación del sidebar de la app, en datos puros (sin React) para poder
  * testearla: qué ítems muestra cada producto, cuál está activo y qué ofrece
@@ -78,11 +81,14 @@ export interface SidebarLabels {
   link: { overview: string; links: string; new: string; bio: string; analytics: string; bulk: string; domains: string };
   crm: {
     overview: string;
+    workspace: string;
     contacts: string;
     companies: string;
     deals: string;
     tasks: string;
     meetings: string;
+    /** Opcional: los menús que no la nombran siguen andando. */
+    calls?: string;
     lists: string;
     leads: string;
     tickets: string;
@@ -198,6 +204,10 @@ export interface SidebarLabels {
     broadcasts: string;
     analytics: string;
     settings: string;
+    /** Borradores (los chats con algo escrito sin mandar en esta pestaña). Opcional: los tests viejos no lo traen. */
+    drafts?: string;
+    /** Enviados (los chats donde escribiste, por tu último mensaje). Opcional, como drafts. */
+    sent?: string;
   };
   /** analytics: opcional (los tests viejos arman labels sin esta clave). */
   voice: { meetings: string; dictation: string; newMeeting: string; analytics?: string };
@@ -290,17 +300,19 @@ export interface SidebarLabels {
     newInvoice: string;
   };
   /** Send (DocSend): documentos con links y espacios. */
-  send: { documents: string; spaces: string; newDocument: string; analytics: string };
+  send: { documents: string; spaces: string; newDocument: string; analytics: string; contacts?: string };
   /** Inbox (personal): WhatsApp y Gmail. */
-  inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; done: string; compose: string; analytics: string; contacts: string };
+  inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; drafts?: string; sent?: string; done: string; compose: string; analytics: string; contacts: string };
   /** Calls (Gong): biblioteca, próximas, deals, preguntas. */
   calls: { library: string; upcoming: string; deals: string; ask: string; newCall: string; analytics: string };
   /** Time (Harvest): hoja de horas, proyectos y reportes. */
   time: { timesheet: string; projects: string; approvals: string; reports: string; track: string };
   /** Fleet: tablero de agentes, chats, PRs y deploys. */
   fleet: { now: string; chats: string; prs: string; deploys: string; connect: string };
+  /** Relay (Twilio): API de mensajería sobre los números de Lines. */
+  relay: { overview: string; keys: string; playground: string; webhooks: string; logs: string; newKey: string };
   /** Crew (Orca): tareas de agentes de código en paralelo, cada una en su VM y su rama. */
-  crew: { tasks: string; newTask: string };
+  crew: { tasks: string; newTask: string; workspaces?: string; newWorkspace?: string };
   /** Sign (DocuSign): sobres, plantillas. */
   sign: {
     home: string;
@@ -332,6 +344,8 @@ export interface NavItem {
   branch?: boolean;
   /** Solo el hueco del árbol, sin el ítem (Track lista los teams directo bajo "Your teams"). */
   branchOnly?: boolean;
+  /** Id de un hueco extra (por defecto `side-branch`): Track cuelga sus Favoritos en su propia sección. */
+  branchSlot?: string;
   /** Anclaje de un tour guiado (data-tour, ver lib/tours). */
   tour?: string;
   /** App en construcción: el sidebar le suma la marca "pronto". */
@@ -381,7 +395,9 @@ export type AppProduct =
   | 'calls'
   | 'time'
   | 'fleet'
-  | 'crew';
+  | 'crew'
+  | 'relay'
+  | 'browser';
 
 const PRODUCT_PREFIXES: Array<[string, AppProduct]> = [
   ['/app/crm', 'crm'],
@@ -414,6 +430,8 @@ const PRODUCT_PREFIXES: Array<[string, AppProduct]> = [
   ['/app/time', 'time'],
   ['/app/fleet', 'fleet'],
   ['/app/crew', 'crew'],
+  ['/app/relay', 'relay'],
+  ['/app/browser', 'browser'],
 ];
 
 /** La app del shell para una clave de producto (Cal vive en /app/calendar). */
@@ -468,6 +486,8 @@ const APP_ICONS: Record<ProductKey, IconName> = {
   time: 'clock',
   fleet: 'fleet',
   crew: 'crew',
+  relay: 'relay',
+  browser: 'browser',
 };
 
 /** Producto de la app según la ruta. /app (inicio) y /app/settings son la plataforma (neutro); /app/links es Link. */
@@ -478,6 +498,8 @@ export function appProductFromPath(pathname: string): AppProduct {
   if (pathname === '/app/assistant' || pathname.startsWith('/app/assistant/')) return 'home';
   // La app de escritorio (menú de la cuenta) también: shell neutro, no el de Link.
   if (pathname === '/app/download') return 'home';
+  // La página de una app "Próximamente" (/app/soon/<app>) no es de ninguna app abierta: shell neutro, no el de Link.
+  if (pathname === '/app/soon' || pathname.startsWith('/app/soon/')) return 'home';
   for (const [prefix, product] of PRODUCT_PREFIXES) {
     if (pathname.includes(prefix)) return product;
   }
@@ -592,9 +614,13 @@ export function buildNav(
     staff?: boolean;
     chosen?: readonly ProductKey[] | null;
     workspaceFeatured?: readonly ProductKey[] | null;
+    /** La query de la página (sin "?"): las listas del workspace no se marcan cuando están filtradas por un team. */
+    search?: string;
   } = {},
 ): NavGroup[] {
   const at = (prefix: string) => pathname.startsWith(prefix);
+  // /cycles?team=X y /projects?team=X son "Cycles" y "Projects" de ese team: los marca su rama (TrackBranch), no la lista general también.
+  const trackTeamInQuery = Boolean(new URLSearchParams(counts.search ?? '').get('team'));
   const tasksDue = counts.tasksDue ?? 0;
   const unread = counts.unread ?? 0;
 
@@ -618,7 +644,13 @@ export function buildNav(
 
     case 'crm':
       return [
-        { items: [{ href: '/app/crm', label: labels.crm.overview, active: pathname === '/app/crm', icon: 'overview' }] },
+        {
+          items: [
+            { href: '/app/crm', label: labels.crm.overview, active: pathname === '/app/crm', icon: 'overview' },
+            // El día del vendedor (Sales Workspace de HubSpot): reuniones, tareas, leads y aperturas.
+            { href: '/app/crm/workspace', label: labels.crm.workspace, active: at('/app/crm/workspace'), icon: 'myTasks' },
+          ],
+        },
         {
           section: labels.records,
           tour: 'crm-records',
@@ -646,6 +678,7 @@ export function buildNav(
               badge: tasksDue > 0 ? tasksDue : undefined,
             },
             { href: '/app/crm/meetings', label: labels.crm.meetings, active: at('/app/crm/meetings'), icon: 'calendar' },
+            ...(labels.crm.calls ? [{ href: '/app/crm/calls', label: labels.crm.calls, active: at('/app/crm/calls'), icon: 'calls' as const }] : []),
             { href: '/app/crm/sequences', label: labels.crm.sequences, active: at('/app/crm/sequences'), icon: 'flow' },
             { href: '/app/crm/playbooks', label: labels.crm.playbooks, active: at('/app/crm/playbooks'), icon: 'notes' },
             { href: '/app/crm/templates', label: labels.crm.templates, active: at('/app/crm/templates'), icon: 'templates' },
@@ -668,7 +701,8 @@ export function buildNav(
           items: [
             { href: '/app/crm/workflows', label: labels.crm.workflows, active: at('/app/crm/workflows'), icon: 'workflows' },
             { href: '/app/crm/agents', label: labels.crm.agents, active: at('/app/crm/agents'), icon: 'agents' },
-            { href: '/app/crm/settings', label: labels.crm.settings, active: at('/app/crm/settings'), icon: 'settings', tour: 'crm-settings' },
+            // El registro de auditoría y la calidad de datos viven bajo Ajustes (como en HubSpot): marcan Ajustes.
+            { href: '/app/crm/settings', label: labels.crm.settings, active: at('/app/crm/settings') || at('/app/crm/audit') || at('/app/crm/data-quality'), icon: 'settings', tour: 'crm-settings' },
             { href: '/app/crm/trash', label: labels.crm.trash, active: at('/app/crm/trash'), icon: 'trash' },
           ],
         },
@@ -750,13 +784,20 @@ export function buildNav(
           items: [
             ...(labels.track.plans
               ? [
-                  { href: '/app/track/projects', label: labels.track.plans, active: pathname === '/app/track/projects' || at('/app/track/projects/'), icon: 'plans' as const },
+                  { href: '/app/track/projects', label: labels.track.plans, active: (pathname === '/app/track/projects' && !trackTeamInQuery) || at('/app/track/projects/'), icon: 'plans' as const },
                   { href: '/app/track/initiatives', label: labels.track.initiatives ?? '', active: at('/app/track/initiatives'), icon: 'initiatives' as const },
                   ...(labels.track.updates ? [{ href: '/app/track/updates', label: labels.track.updates, active: at('/app/track/updates'), icon: 'live' as const }] : []),
                 ]
               : []),
             // Todos los issues del workspace: no se marca dentro de un issue (ahí se marca su team).
             { href: '/app/track/issues', label: labels.track.issues, active: pathname === '/app/track/issues', icon: 'tasks', tour: 'track-issues' },
+          ],
+        },
+        {
+          // Favoritos en su propia sección, antes de los teams, como en Linear: TrackBranch pone el
+          // título y el árbol en este hueco solo si hay favoritos (vacío, el hueco no se ve).
+          items: [
+            { href: '/app/track', label: labels.track.overview, active: false, icon: 'lists', branch: true, branchOnly: true, branchSlot: TRACK_FAVORITES_SLOT },
           ],
         },
         {
@@ -772,7 +813,10 @@ export function buildNav(
           collapsible: true,
           items: [
             ...(labels.track.plans
-              ? [{ href: '/app/track/cycles', label: labels.track.cycles, active: at('/app/track/cycles'), icon: 'cycles' as const }]
+              ? [
+                  // La lista de cycles del workspace. Dentro de un cycle, o filtrada por un team (?team=), se marca "Cycles" de ese team (TrackBranch), no este también.
+                  { href: '/app/track/cycles', label: labels.track.cycles, active: pathname === '/app/track/cycles' && !trackTeamInQuery, icon: 'cycles' as const },
+                ]
               : []),
             ...(labels.track.releases
               ? [{ href: '/app/track/releases', label: labels.track.releases, active: at('/app/track/releases'), icon: 'deploy' as const }]
@@ -794,7 +838,8 @@ export function buildNav(
                 ]
               : []),
             { href: '/app/track/teams', label: labels.track.projects, active: at('/app/track/teams'), icon: 'lists' },
-            { href: '/app/track', label: labels.track.overview, active: pathname === '/app/track', icon: 'overview' },
+            // Con dirección propia: /app/track abre en la vista que la persona eligió (lib/track-home.ts).
+            { href: '/app/track/overview', label: labels.track.overview, active: pathname === '/app/track' || pathname === '/app/track/overview', icon: 'overview' },
             // Un solo "Settings" a la vista (el de la cuenta, abajo): los de Track van en More, como en Linear.
             { href: '/app/track/settings', label: labels.appSettings, active: at('/app/track/settings'), icon: 'settings' },
           ],
@@ -923,6 +968,10 @@ export function buildNav(
               // Listas guardadas de chats (GroupsListsBranch en el hueco #side-branch).
               branch: true,
             },
+            // Los chats con un borrador sin mandar (la contraparte de Borradores de Inbox).
+            ...(labels.groups.drafts ? [{ href: '/app/lines/drafts', label: labels.groups.drafts, active: at('/app/lines/drafts'), icon: 'notes' as const }] : []),
+            // Los chats donde escribiste (la contraparte de Enviados de Inbox).
+            ...(labels.groups.sent ? [{ href: '/app/lines/sent', label: labels.groups.sent, active: at('/app/lines/sent'), icon: 'check' as const }] : []),
             { href: '/app/lines/list', label: labels.groups.groups, active: at('/app/lines/list'), icon: 'groups' },
             { href: '/app/lines/contacts', label: labels.groups.contacts, active: at('/app/lines/contacts'), icon: 'contacts' },
             { href: '/app/lines/tickets', label: labels.groups.tickets, active: at('/app/lines/tickets'), icon: 'tasks' },
@@ -1109,6 +1158,7 @@ export function buildNav(
             { href: '/app/send', label: labels.send.documents, active: pathname === '/app/send' || at('/app/send/documents') || at('/app/send/new'), icon: 'send' },
             // Anclajes del tour de Send (lib/tours/send.ts).
             { href: '/app/send/spaces', label: labels.send.spaces, active: at('/app/send/spaces'), icon: 'folder', tour: 'send-spaces' },
+            ...(labels.send.contacts ? [{ href: '/app/send/contacts', label: labels.send.contacts, active: at('/app/send/contacts'), icon: 'contacts' as const }] : []),
           ],
         },
         {
@@ -1132,6 +1182,10 @@ export function buildNav(
             ...(l.internal ? [{ href: '/app/inbox/v/internal', label: l.internal, active: view('internal'), icon: 'people' as const }] : []),
             { href: '/app/inbox/v/snoozed', label: l.snoozed, active: view('snoozed'), icon: 'clock' },
             { href: '/app/inbox/v/scheduled', label: l.scheduled, active: view('scheduled'), icon: 'send' },
+            // Los chats con un borrador sin mandar (también los de la IA).
+            ...(l.drafts ? [{ href: '/app/inbox/v/drafts', label: l.drafts, active: view('drafts'), icon: 'notes' as const }] : []),
+            // Los chats donde escribiste, por tu último mensaje (como Enviados de Gmail y Superhuman).
+            ...(l.sent ? [{ href: '/app/inbox/v/sent', label: l.sent, active: view('sent'), icon: 'check' as const }] : []),
             // Sacados de Inbox vive adentro de Archivados (components/inbox/RemovedList.tsx).
             { href: '/app/inbox/v/archived', label: l.done, active: view('done') || view('archived') || view('removed'), icon: 'archive' },
             { href: '/app/inbox/contacts', label: l.contacts, active: at('/app/inbox/contacts'), icon: 'contacts' },
@@ -1159,10 +1213,29 @@ export function buildNav(
         },
         appSettingsGroup('/app/fleet/settings'),
       ];
+    case 'relay':
+      return [
+        {
+          items: [
+            { href: '/app/relay', label: labels.relay.overview, active: pathname === '/app/relay', icon: 'overview' },
+            { href: '/app/relay/keys', label: labels.relay.keys, active: at('/app/relay/keys'), icon: 'key' },
+            { href: '/app/relay/playground', label: labels.relay.playground, active: at('/app/relay/playground'), icon: 'send' },
+            { href: '/app/relay/webhooks', label: labels.relay.webhooks, active: at('/app/relay/webhooks'), icon: 'plug' },
+            { href: '/app/relay/logs', label: labels.relay.logs, active: at('/app/relay/logs'), icon: 'lists' },
+          ],
+        },
+        appSettingsGroup('/app/relay/settings'),
+      ];
+    // El navegador es una app de Mac: dentro de zerosoft solo tiene la lista de espera (/app/soon/browser).
+    case 'browser':
+      return [];
     case 'crew':
       return [
         {
-          items: [{ href: '/app/crew', label: labels.crew.tasks, active: pathname === '/app/crew' || at('/app/crew/t'), icon: 'crew' }],
+          items: [
+            { href: '/app/crew', label: labels.crew.workspaces ?? labels.crew.tasks, active: pathname === '/app/crew', icon: 'crew' },
+            { href: '/app/crew/tasks', label: labels.crew.tasks, active: at('/app/crew/tasks') || at('/app/crew/t'), icon: 'tasks' },
+          ],
         },
         appSettingsGroup('/app/crew/settings'),
       ];
@@ -1409,8 +1482,12 @@ export function buildNewItems(product: AppProduct, labels: SidebarLabels, opts: 
       return [item('/app/calls?new=1', labels.calls.newCall, 'calls')];
     case 'fleet':
       return [item('/app/fleet/settings?new=1#agents', labels.fleet.connect, 'plug')];
+    case 'relay':
+      return [item('/app/relay/keys?new=1', labels.relay.newKey, 'key')];
+    case 'browser':
+      return [];
     case 'crew':
-      return [item('/app/crew?new=1', labels.crew.newTask, 'crew')];
+      return [item('/app/crew?new=1', labels.crew.newWorkspace ?? labels.crew.newTask, 'crew'), item('/app/crew/tasks?new=1', labels.crew.newTask, 'tasks')];
     case 'sign':
       return [item('/app/sign/new', labels.sign.newEnvelope, 'sign')];
     case 'analytics':

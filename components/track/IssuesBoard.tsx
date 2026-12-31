@@ -15,6 +15,8 @@ import type { IssueDraft } from './useIssueStore';
 import type { IssueSelection } from './BulkEdit';
 import StatusBadge from './StatusBadge';
 import TrackIcon from './TrackIcon';
+import EstimateTotal from './EstimateTotal';
+import { estimateSum } from '@/lib/track-issue-list';
 import { openCommandMenu } from '@/lib/cmdk-context';
 import { AssigneeMenu, DueDateMenu, PriorityIcon, PriorityMenu, QuickAdd, StatusDot, StatusToggle } from './InlineEditors';
 import { isPendingIssue } from './useIssueStore';
@@ -38,6 +40,8 @@ interface IssuesBoardProps {
   statusTotals?: Record<string, number>;
   /** Total real de cada columna (clave de la columna), para cualquier agrupado. */
   counts?: Record<string, number>;
+  /** Display › Group totals › Estimate: las columnas suman estimaciones (`counts` del server si falta cargar). */
+  estimates?: { counts?: Record<string, number> };
   /** Trae la página siguiente (columnas incompletas). */
   onLoadMore?: () => void;
   /** Mover varios issues a la vez (la selección arrastrada a una columna). */
@@ -61,6 +65,7 @@ interface IssuesBoardProps {
     noMilestone?: string;
     noProject?: string;
     noRelease?: string;
+    noParent?: string;
   };
   /** Edición inline en las cards (checkbox, prioridad, asignado, fecha). */
   editing?: {
@@ -79,6 +84,22 @@ interface IssuesBoardProps {
   /** Arrastrar el asa de una columna o "Mover a la izquierda/derecha": el orden nuevo. */
   onReorderGroups?: (keys: string[]) => void;
   onResetGroupOrder?: () => void;
+  /**
+   * Tablero con filas (swimlanes, como Linear): este tablero es una fila. Las columnas salen de `all` (todos
+   * los issues del tablero), así todas las filas tienen las mismas y quedan alineadas; `issues` son los de la fila.
+   */
+  lane?: BoardLane;
+}
+
+export interface BoardLane {
+  /** Todos los issues del tablero: definen las columnas. */
+  all: TrackIssueWithStatus[];
+  /** 'headers': solo los encabezados de las columnas (con el total del tablero). 'cells': la fila, sin encabezados. */
+  part: 'headers' | 'cells';
+  /** Destino de arrastre de la fila (data-track-lane): soltar acá también cambia el valor de la fila. */
+  drop?: string;
+  /** Valor de la fila para lo que se crea en una de sus celdas. */
+  preset?: Partial<IssueDraft> | null;
 }
 
 function cardLabels(raw: string): Array<{ id: string; name: string; color: string }> {
@@ -105,6 +126,7 @@ export default function IssuesBoard({
   show: showProps = DEFAULT_DISPLAY_PROPS,
   statusTotals,
   counts: countsProp,
+  estimates,
   onLoadMore,
   onMoveMany,
   selection,
@@ -114,6 +136,7 @@ export default function IssuesBoard({
   groupOrder,
   onReorderGroups,
   onResetGroupOrder,
+  lane,
 }: IssuesBoardProps) {
   const t = useTranslations('track');
   const show = new Set<DisplayProp>(showProps);
@@ -125,7 +148,7 @@ export default function IssuesBoard({
 
   // Status, prioridad, milestones y releases sin publicar muestran todas sus columnas aunque estén
   // vacías; el resto, solo los valores que tienen issues (más "sin valor" al final).
-  const natural = groupIssues(issues, groupBy, {
+  const natural = groupIssues(lane ? lane.all : issues, groupBy, {
     statuses,
     projectNames,
     milestones,
@@ -137,7 +160,14 @@ export default function IssuesBoard({
       (groupBy === 'release' && Boolean(releases)),
   }).filter((g) => groupBy !== 'status' || g.key !== '' || g.issues.length > 0);
   // Orden propio de las columnas (arrastrar el asa o el menú de la columna), como Linear.
-  const columns = orderGroups(natural, groupOrder);
+  const ordered = orderGroups(natural, groupOrder);
+  // En una fila, cada columna muestra solo los issues de la fila; el encabezado, ninguno (cuenta los de todo el tablero).
+  const inLane = lane?.part === 'cells' ? new Set(issues.map((i) => i.id)) : null;
+  const columns = !lane
+    ? ordered
+    : ordered.map((c) => ({ ...c, total: c.issues.length, estimate: estimateSum(c.issues), issues: inLane ? c.issues.filter((i) => inLane.has(i.id)) : [] }));
+  const headersOnly = lane?.part === 'headers';
+  const cellsOnly = lane?.part === 'cells';
   const reorder = useGroupReorder(
     columns.map((c) => c.key),
     'x',
@@ -146,7 +176,10 @@ export default function IssuesBoard({
 
   /** Patch que aplica soltar en una columna (o null si ese agrupado no se puede mover). */
   const dropPatch = (key: string): IssuePatch | null => groupPreset(groupBy, key, { movable: true });
-  const presetFor = (key: string): Partial<IssueDraft> | null => groupPreset(groupBy, key);
+  const presetFor = (key: string): Partial<IssueDraft> | null => {
+    const preset = groupPreset(groupBy, key);
+    return preset && lane?.preset ? { ...preset, ...lane.preset } : preset;
+  };
   const sameColumn = (issue: TrackIssueWithStatus, key: string) =>
     groupBy === 'status'
       ? issue.status_id === key
@@ -163,6 +196,8 @@ export default function IssuesBoard({
   const priorityName = (key: string) => editing?.ui.priorities.find((p) => p.value === key)?.label ?? key;
   const columnName = (key: string, name: string) => {
     if (groupBy === 'priority') return priorityName(key);
+    // Un padre de un team privado que no ves llega sin identificador: la columna dice "Issue padre".
+    if (key && groupBy === 'parent') return name || t('display.groups.parent');
     if (key) return name || projectNames?.[key] || key;
     if (groupBy === 'assignee') return labels.noAssignee;
     if (groupBy === 'cycle') return labels.noCycle ?? '';
@@ -170,6 +205,7 @@ export default function IssuesBoard({
     if (groupBy === 'planMilestone') return labels.noMilestone ?? '';
     if (groupBy === 'plan') return labels.noProject ?? '';
     if (groupBy === 'release') return labels.noRelease ?? '';
+    if (groupBy === 'parent') return labels.noParent ?? '';
     return name;
   };
   const selected = (id: string) => Boolean(selection?.selected.has(id));
@@ -206,7 +242,10 @@ export default function IssuesBoard({
   };
 
   return (
-    <div className={`track-board${dragId ? ' is-dragging' : ''}${reorder.dragging ? ' is-reordering' : ''}`} data-group-list="">
+    <div
+      className={`track-board${dragId ? ' is-dragging' : ''}${reorder.dragging ? ' is-reordering' : ''}${headersOnly ? ' is-lane-headers' : ''}${cellsOnly ? ' is-lane-cells' : ''}`}
+      data-group-list={cellsOnly ? undefined : ''}
+    >
       {columns.map((column, index) => {
         const colIssues = column.issues;
         const colKey = column.key;
@@ -216,19 +255,24 @@ export default function IssuesBoard({
         const preset = presetFor(colKey);
         const drop = dropFor(colKey);
         const ownDrop = canDrag && !drop;
-        const total = counts ? Math.max(counts[colKey] ?? 0, colIssues.length) : colIssues.length;
+        const loaded = lane ? ((column as { total?: number }).total ?? 0) : colIssues.length;
+        const total = counts && !cellsOnly ? Math.max(counts[colKey] ?? 0, loaded) : loaded;
+        const loadedEstimate = lane ? ((column as { estimate?: number }).estimate ?? 0) : estimateSum(colIssues);
+        const estimate = estimates?.counts && !cellsOnly ? Math.max(estimates.counts[colKey] ?? 0, loadedEstimate) : loadedEstimate;
         return (
           <div
             key={colKey || 'none'}
             className={`track-board-column${isOver && !isSource ? ' is-drop-target' : ''}${reorder.itemClass(colKey)}`}
-            data-track-drop={drop}
-            data-testid="track-board-column"
+            data-track-drop={headersOnly ? undefined : drop}
+            data-track-lane={cellsOnly ? lane?.drop : undefined}
+            data-testid={headersOnly ? 'track-board-head' : 'track-board-column'}
             data-group-key={colKey}
             onDragOver={ownDrop ? (e) => onColumnDragOver(e, colKey) : undefined}
             onDragLeave={ownDrop ? (e) => onColumnDragLeave(e, colKey) : undefined}
             onDrop={ownDrop ? (e) => onColumnDrop(e, colKey) : undefined}
             aria-label={title}
           >
+            {!cellsOnly && (
             <div className="track-board-header">
               <GroupReorderControls part="grip" groupKey={colKey} name={title} index={index} count={columns.length} axis="x" reorder={reorder} />
               {groupBy === 'status' && !editing ? (
@@ -245,11 +289,12 @@ export default function IssuesBoard({
                   {groupBy === 'planMilestone' && <span className="tp-ms-diamond" aria-hidden />}
                   {groupBy === 'plan' && <TrackIcon name="plans" size={13} />}
                   {groupBy === 'release' && <TrackIcon name="release" size={13} />}
+                  {groupBy === 'parent' && <TrackIcon name="parent" size={13} />}
                   {title}
                 </span>
               )}
               <span className="track-board-count" data-testid="track-board-count">
-                {total}
+                {estimates ? <EstimateTotal value={estimate} /> : total}
               </span>
               <GroupReorderControls
                 part="menu"
@@ -262,8 +307,10 @@ export default function IssuesBoard({
                 onReset={groupOrder?.length ? onResetGroupOrder : undefined}
               />
             </div>
+            )}
+            {!headersOnly && (
             <div className="track-board-cards">
-              {colIssues.length === 0 && !(onQuickCreate && preset) && <p className="track-board-empty">{labels.empty}</p>}
+              {colIssues.length === 0 && !cellsOnly && !(onQuickCreate && preset) && <p className="track-board-empty">{labels.empty}</p>}
               {colIssues.map((issue) => {
                 const pending = isPendingIssue(issue);
                 const draggable = (canDrag || Boolean(drop)) && !pending;
@@ -362,7 +409,8 @@ export default function IssuesBoard({
                             </span>
                           )}
                         </div>
-                        {issue.parent_identifier && (
+                        {/* Por padre, la columna ya dice cuál es: la tarjeta no lo repite. */}
+                        {issue.parent_identifier && groupBy !== 'parent' && (
                           <p className="track-board-card-parent" title={issue.parent_title ?? undefined}>
                             <TrackIcon name="parent" size={11} />
                             <span className="track-identifier">{issue.parent_identifier}</span>
@@ -482,12 +530,13 @@ export default function IssuesBoard({
                   onCreate={(title) => onQuickCreate(title, preset)}
                 />
               )}
-              {counts && onLoadMore && labels.loadMore && (counts[colKey] ?? 0) > colIssues.length && (
+              {counts && !lane && onLoadMore && labels.loadMore && (counts[colKey] ?? 0) > colIssues.length && (
                 <button type="button" className="btn btn-sm btn-ghost track-board-more" onClick={onLoadMore} data-testid="track-board-more">
                   {labels.loadMore}
                 </button>
               )}
             </div>
+            )}
           </div>
         );
       })}

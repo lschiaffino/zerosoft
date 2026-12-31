@@ -777,7 +777,8 @@ export async function resolveWorkspace(
     return own();
   }
   const owner = (await getDb().prepare('SELECT * FROM users WHERE id = ?').get(team.owner_id)) as UserRow | undefined;
-  if (!owner) return own();
+  // Workspace de una cuenta suspendida (lib/account-suspension.ts): nadie lo abre, cada uno queda en el suyo.
+  if (!owner || owner.suspended_at) return own();
   return {
     owner,
     team: teamKeyed(team) ? team : null,

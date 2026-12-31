@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import FormSection from '@/components/ui/FormSection';
+import PushSettings from './PushSettings';
 import SlackDmSettings from './SlackDmSettings';
 
 type EmailMode = 'immediate' | 'digest' | 'off';
@@ -25,20 +26,22 @@ function timeZones(current: string): string[] {
 
 /**
  * Avisos de Track (pestaña de los ajustes de Track), por persona: por email
- * (al momento, resumen diario a las 8 de la zona elegida o nada) y por DM de
- * Slack (SlackDmSettings).
+ * (al momento, resumen diario a las 8 de la zona elegida o nada), si quiere
+ * avisos de vencimiento (lib/track-due-notices.ts, en la misma zona), push en
+ * el navegador y el teléfono (PushSettings) y por DM de Slack (SlackDmSettings).
  */
 export default function NotifySettings({ locale }: { locale: string }) {
   const t = useTranslations('track');
   const [mode, setMode] = useState<EmailMode | null>(null);
   const [timezone, setTimezone] = useState('');
+  const [dueNotices, setDueNotices] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const zones = useMemo(() => timeZones(timezone || browserTimeZone()), [timezone]);
 
   useEffect(() => {
     let alive = true;
     void fetch('/api/track/notify-prefs')
-      .then((res) => (res.ok ? (res.json() as Promise<{ emailMode: EmailMode; timezone: string | null }>) : null))
+      .then((res) => (res.ok ? (res.json() as Promise<{ emailMode: EmailMode; timezone: string | null; dueNotices?: boolean }>) : null))
       .then((data) => {
         if (!alive) return;
         if (!data) {
@@ -49,6 +52,7 @@ export default function NotifySettings({ locale }: { locale: string }) {
         }
         setMode(data.emailMode);
         setTimezone(data.timezone || browserTimeZone());
+        setDueNotices(data.dueNotices !== false);
       })
       .catch(() => alive && setLoadFailed(true));
     return () => {
@@ -61,7 +65,7 @@ export default function NotifySettings({ locale }: { locale: string }) {
     const res = await fetch('/api/track/notify-prefs', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ emailMode: mode, timezone, locale: ['en', 'es', 'pt'].includes(locale) ? locale : 'en' }),
+      body: JSON.stringify({ emailMode: mode, timezone, dueNotices, locale: ['en', 'es', 'pt'].includes(locale) ? locale : 'en' }),
     }).catch(() => null);
     if (!res?.ok) return t('notifySettings.error');
   }
@@ -99,7 +103,24 @@ export default function NotifySettings({ locale }: { locale: string }) {
               {mode ? t(`notifySettings.${mode}Help`) : ''}
             </p>
           </div>
-          {mode === 'digest' && (
+          <div className="ui-field">
+            <label className="ui-check" htmlFor="track-notify-due">
+              <input
+                id="track-notify-due"
+                type="checkbox"
+                checked={dueNotices}
+                disabled={!mode}
+                onChange={(e) => setDueNotices(e.target.checked)}
+                aria-describedby="track-notify-due-help"
+                data-testid="track-notify-due"
+              />
+              <span>{t('notifySettings.dueNotices')}</span>
+            </label>
+            <p className="ui-help" id="track-notify-due-help">
+              {t('notifySettings.dueNoticesHelp')}
+            </p>
+          </div>
+          {(mode === 'digest' || dueNotices) && (
             <div className="ui-field">
               <label className="label" htmlFor="track-notify-tz">
                 {t('notifySettings.timezone')}
@@ -115,6 +136,7 @@ export default function NotifySettings({ locale }: { locale: string }) {
           )}
         </FormSection>
       </div>
+      <PushSettings locale={locale} />
       <SlackDmSettings locale={locale} />
     </>
   );
