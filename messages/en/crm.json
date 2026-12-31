@@ -7957,5 +7957,41 @@
       "lead": "lead",
       "ticket": "ticket"
     }
+  },
+  "ticketSla": {
+    "title": "Ticket SLAs",
+    "desc": "How long the team has to reply to a ticket and to close it, by priority. Tickets show when each goal is due and whether it was met.",
+    "goal": {
+      "response": "Time to first response",
+      "close": "Time to close"
+    },
+    "status": {
+      "on_track": "On track",
+      "due_soon": "Due soon",
+      "overdue": "Overdue",
+      "met": "Met",
+      "missed": "Missed"
+    },
+    "flag": {
+      "overdue": "SLA overdue",
+      "due_soon": "SLA due soon"
+    },
+    "due": "Due",
+    "column": "SLA",
+    "filterAll": "Any SLA",
+    "filter": {
+      "overdue": "SLA overdue",
+      "due_soon": "SLA due soon"
+    },
+    "units": {
+      "minutes": "minutes",
+      "hours": "hours",
+      "days": "days"
+    },
+    "unitLabel": "unit",
+    "hint": "Leave a box empty for no goal. Time counts from when the ticket is created, around the clock. The first response is the first email or outgoing call logged on the ticket. A goal is due soon when a quarter of its time is left.",
+    "invalid": "Each time has to be a number above zero and at most a year.",
+    "save": "Save SLAs",
+    "saved": "SLAs saved."
   }
 }

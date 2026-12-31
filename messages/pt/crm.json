@@ -7957,5 +7957,41 @@
       "lead": "lead",
       "ticket": "ticket"
     }
+  },
+  "ticketSla": {
+    "title": "SLAs de tickets",
+    "desc": "Quanto tempo a equipe tem para responder um ticket e para fechá-lo, por prioridade. Cada ticket mostra quando vence cada meta e se ela foi cumprida.",
+    "goal": {
+      "response": "Tempo até a primeira resposta",
+      "close": "Tempo até o fechamento"
+    },
+    "status": {
+      "on_track": "No prazo",
+      "due_soon": "Vence em breve",
+      "overdue": "Atrasado",
+      "met": "Cumprido",
+      "missed": "Não cumprido"
+    },
+    "flag": {
+      "overdue": "SLA atrasado",
+      "due_soon": "SLA vence em breve"
+    },
+    "due": "Vence",
+    "column": "SLA",
+    "filterAll": "Qualquer SLA",
+    "filter": {
+      "overdue": "SLA atrasado",
+      "due_soon": "SLA vence em breve"
+    },
+    "units": {
+      "minutes": "minutos",
+      "hours": "horas",
+      "days": "dias"
+    },
+    "unitLabel": "unidade",
+    "hint": "Deixe uma caixa vazia para não ter meta. O tempo conta desde a criação do ticket, 24 horas por dia. A primeira resposta é o primeiro email ou a primeira ligação de saída registrada no ticket. Uma meta vence em breve quando resta um quarto do tempo.",
+    "invalid": "Cada tempo precisa ser um número maior que zero e de no máximo um ano.",
+    "save": "Salvar SLAs",
+    "saved": "SLAs salvos."
   }
 }
