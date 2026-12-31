@@ -20,6 +20,7 @@
  */
 import { getDb, type Db, type CrmActivityRow, type CrmCompanyRow, type CrmContactRow, type CrmCustomFieldRow, type CrmDealRow } from './db';
 import { INDEX_TABLES } from '@/components/crm/tableColumns';
+import { stageDays, stageEnteredSql } from './crm-stage-time';
 import { visibleRecordIds } from './crm-record-scope';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 import { tagsForRecords } from './crm-tags';
@@ -154,7 +155,7 @@ const FULL: Record<ReadableEntity, readonly ColumnDef[]> = {
 const VIEW_ONLY: Record<'contacts' | 'companies' | 'deals', readonly ColumnDef[]> = {
   contacts: [col('name', 'contacts.table.name')],
   companies: [col('location', 'companies.table.location')],
-  deals: [col('age', 'deals.table.age', 'number')],
+  deals: [col('age', 'deals.table.age', 'number'), col('timeInStage', 'timeInStage', 'number')],
 };
 
 /** Tope de columnas pedidas por la vista (las de fábrica más las propias que entran en una tabla). */
@@ -176,13 +177,16 @@ function customKind(f: CrmCustomFieldRow): Kind {
  * fábrica y todas las propias visibles). Con `viewColumns` (ids de la tabla,
  * `custom:<name>` para las propias): esas, en ese orden, con el Record ID
  * primero. Ids desconocidos o de propiedades ocultas se ignoran; si no queda
- * ninguna, sale el export completo.
+ * ninguna, sale el export completo. `otherLabels`: el nombre de las columnas
+ * cuyo texto no está en crm.json (las de `ns` en tableColumns.ts, p. ej.
+ * "Tiempo en la etapa" en crmStage), por id.
  */
 export function readablePlan(
   entity: ReadableEntity,
   customFields: readonly CrmCustomFieldRow[],
   t: CrmT,
   viewColumns?: readonly string[] | null,
+  otherLabels: Readonly<Record<string, string>> = {},
 ): ReadablePlanColumn[] {
   const label = (key: string) => (t.has(key) ? t(key) : key);
   const builtin = (c: ColumnDef): ReadablePlanColumn => ({ type: 'builtin', id: c.id, label: label(c.labelKey), kind: c.kind });
@@ -207,7 +211,7 @@ export function readablePlan(
     const key = table.get(id);
     if (!def || !key) continue;
     seen.add(id);
-    out.push({ type: 'builtin', id, label: label(key), kind: def.kind });
+    out.push({ type: 'builtin', id, label: Object.hasOwn(otherLabels, id) ? otherLabels[id] : label(key), kind: def.kind });
   }
   if (!out.length) return full();
   if (!seen.has('recordId')) out.unshift(builtin(FULL[entity][0]));
@@ -253,6 +257,8 @@ export interface ReadableLookups {
   /** Deals: empresa primaria y contactos (ids) de cada uno. */
   dealCompany: ReadonlyMap<string, string>;
   dealContacts: ReadonlyMap<string, string[]>;
+  /** Deals: cuándo entró cada uno a la etapa en la que está (lib/crm-stage-time.ts). */
+  stageEntered: ReadonlyMap<string, string>;
   /** Empresas: cuántos contactos y deals visibles tiene cada una. */
   contactCount: ReadonlyMap<string, number>;
   dealCount: ReadonlyMap<string, number>;
@@ -411,6 +417,7 @@ export async function loadReadableLookups(
     tags,
     dealCompany: empty,
     dealContacts: empty,
+    stageEntered: empty,
     contactCount: empty,
     dealCount: empty,
     assocLabels: empty,
@@ -471,6 +478,15 @@ export async function loadReadableLookups(
     lookups.stages = stages;
     lookups.dealCompany = dealCompany;
     lookups.dealContacts = dealContacts;
+    // "Tiempo en la etapa": la misma entrada que la tabla (la fila abierta de la etapa actual).
+    const stageEntered = new Map<string, string>();
+    for (const r of await inChunks(ids, (part, ph) =>
+      db
+        .prepare(`SELECT d.id, ${stageEnteredSql('d')} AS at FROM crm_deals d WHERE d.user_id = ? AND d.id IN (${ph})`)
+        .all(ws, ...part) as Promise<Array<{ id: string; at: string | null }>>,
+    ))
+      if (r.at) stageEntered.set(r.id, r.at);
+    lookups.stageEntered = stageEntered;
     lookups.companies = await visibleNames(ws, 'crm_companies', [...dealCompany.values()], scope, db);
     lookups.contacts = await visibleNames(ws, 'crm_contacts', [...dealContacts.values()].flat(), scope, db);
   } else {
@@ -648,6 +664,9 @@ function builtinValue(entity: ReadableEntity, id: string, row: AnyRow, ctx: Read
         const now = ctx.now ?? new Date();
         return Number.isNaN(created.getTime()) ? null : Math.max(0, Math.floor((now.getTime() - created.getTime()) / 86_400_000));
       }
+      case 'timeInStage':
+        // Como la columna de la tabla: vacío en un deal cerrado o sin entrada a esta etapa.
+        return stageDays(L.stageEntered.get(row.id), { closed: !!r.closed_at, nowMs: (ctx.now ?? new Date()).getTime() });
     }
   } else {
     switch (id) {
