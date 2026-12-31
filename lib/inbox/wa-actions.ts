@@ -7,7 +7,7 @@
 import { privateQuoteAllowed } from '../wa-person';
 import { PROVIDER_CAPS, ProviderError, phoneDigits } from '../groups-provider';
 import { getDb } from '../db';
-import { addMessage, getAccount, getMessageRow, getThreadRow, nowIso, saveDraft, sentWithClientId, type AccountRow, type ThreadRow } from './core';
+import { addMessage, getAccount, getMessageRow, getThreadRow, clearDraftIf, nowIso, sentWithClientId, type AccountRow, type ThreadRow } from './core';
 import { pokeLive } from '../wa-live';
 import { onceInFlight } from '../send-once';
 import { MENTION_ALL, keepMentionAll } from '../wa-mention-all';
@@ -83,7 +83,7 @@ export async function sendWaMessage(owner: string, threadId: string, body: strin
     () => sendWhatsappText(account, thread, text, { replyTo, mentions, clientId: opts.clientId, ...(opts.linkPreview === false ? { linkPreview: false } : {}) }),
     async () => '',
   );
-  if (thread.draft.trim()) await saveDraft(owner, threadId, '');
+  if (thread.draft.trim()) await clearDraftIf(owner, threadId, thread.draft);
 }
 
 /**
