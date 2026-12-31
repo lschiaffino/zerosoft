@@ -277,13 +277,14 @@ export function TableColumnsProvider({
   children: ReactNode;
 }) {
   const t = useTranslations('crm');
+  const tStage = useTranslations('crmStage');
   const spec = INDEX_TABLES[entity];
   const columns = useMemo(
     () => [
-      ...spec.columns.map((c) => ({ id: c.id, label: t(c.labelKey), defaultVisible: c.defaultVisible })),
+      ...spec.columns.map((c) => ({ id: c.id, label: c.ns === 'crmStage' ? tStage(c.labelKey) : t(c.labelKey), defaultVisible: c.defaultVisible })),
       ...customColumns.map((c) => ({ id: c.id, label: c.label, defaultVisible: false })),
     ],
-    [spec, customColumns, t],
+    [spec, customColumns, t, tStage],
   );
   const state = useTableColumns({
     entity,
