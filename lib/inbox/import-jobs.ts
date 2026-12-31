@@ -131,6 +131,16 @@ interface WaCursor {
   queue: string[];
   jid?: string;
   page: number;
+  /**
+   * Sync después de una caída (lib/wa-outage-resync.ts), en segundos: solo los chats con movimiento desde acá, y de
+   * cada uno las páginas hasta esa hora. Sin libreta. No se lista (la pantalla no la muestra).
+   */
+  since?: number;
+}
+
+/** ¿Es el sync de después de una caída? (no se muestra, y una importación completa lo reemplaza). */
+function isResync(r: Pick<JobRow, 'kind' | 'cursor'>): boolean {
+  return r.kind === 'whatsapp' && typeof parse<Partial<WaCursor>>(r.cursor, {}).since === 'number';
 }
 
 function parse<T>(raw: string, fallback: T): T {
@@ -163,8 +173,11 @@ async function getJob(owner: string, id: string): Promise<JobRow> {
 }
 
 export async function listImports(owner: string): Promise<ImportJobDto[]> {
-  const rows = (await getDb().prepare('SELECT * FROM inbox_imports WHERE owner_id = ? ORDER BY created_at DESC LIMIT 10').all(owner)) as unknown as JobRow[];
-  return rows.map(dto);
+  const rows = (await getDb().prepare('SELECT * FROM inbox_imports WHERE owner_id = ? ORDER BY created_at DESC LIMIT 20').all(owner)) as unknown as JobRow[];
+  return rows
+    .filter((r) => !isResync(r))
+    .slice(0, 10)
+    .map(dto);
 }
 
 const ACTIVE = "('running','waiting','paused')";
@@ -174,7 +187,12 @@ export async function startWhatsappImport(owner: string, now = new Date()): Prom
   const account = (await listAccounts(owner)).find((a) => a.kind === 'whatsapp');
   if (!account || account.status !== 'connected') throw new InboxError('not_connected', 409);
   const db = getDb();
-  const open = (await db.prepare(`SELECT * FROM inbox_imports WHERE owner_id = ? AND kind = 'whatsapp' AND status IN ${ACTIVE} ORDER BY created_at DESC LIMIT 1`).get(owner)) as JobRow | undefined;
+  let open = (await db.prepare(`SELECT * FROM inbox_imports WHERE owner_id = ? AND kind = 'whatsapp' AND status IN ${ACTIVE} ORDER BY created_at DESC LIMIT 1`).get(owner)) as JobRow | undefined;
+  // El sync de después de una caída es parcial: la importación completa que se pide lo reemplaza.
+  if (open && isResync(open)) {
+    await db.prepare("UPDATE inbox_imports SET status = 'cancelled', updated_at = ?, finished_at = ? WHERE id = ?").run(nowIso(now), nowIso(now), open.id);
+    open = undefined;
+  }
   if (open) {
     if (open.status === 'paused') await db.prepare("UPDATE inbox_imports SET status = 'running', updated_at = ? WHERE id = ?").run(nowIso(now), open.id);
     return dto(await getJob(owner, open.id));
@@ -186,6 +204,22 @@ export async function startWhatsappImport(owner: string, now = new Date()): Prom
     .prepare("INSERT INTO inbox_imports (id, owner_id, account_id, kind, status, source_name, cursor, progress, created_at, updated_at) VALUES (?, ?, ?, 'whatsapp', 'running', 'WhatsApp', ?, ?, ?, ?)")
     .run(id, owner, account.id, JSON.stringify(cursor), JSON.stringify({ chats: 0, chatsDone: 0, messages: 0, pages: 0 }), nowS, nowS);
   return dto(await getJob(owner, id));
+}
+
+/**
+ * Después de una caída (lib/wa-outage-resync.ts): trae de WhatsApp lo que llegó desde `sinceSec` en esta cuenta, si no
+ * tiene ya una importación en curso. Devuelve si la dejó en marcha.
+ */
+export async function startWhatsappResync(account: { id: string; owner_id: string }, sinceSec: number, now = new Date()): Promise<boolean> {
+  const db = getDb();
+  const open = await db.prepare(`SELECT 1 AS x FROM inbox_imports WHERE account_id = ? AND kind = 'whatsapp' AND status IN ${ACTIVE} LIMIT 1`).get(account.id);
+  if (open) return false;
+  const nowS = nowIso(now);
+  const cursor: WaCursor = { phase: 'chats', chatPage: 0, queue: [], page: 1, since: Math.max(0, Math.floor(sinceSec)) };
+  const res = await db
+    .prepare("INSERT INTO inbox_imports (id, owner_id, account_id, kind, status, source_name, cursor, progress, created_at, updated_at) VALUES (?, ?, ?, 'whatsapp', 'running', 'WhatsApp', ?, ?, ?, ?)")
+    .run(newId('ibi'), account.owner_id, account.id, JSON.stringify(cursor), JSON.stringify({ chats: 0, chatsDone: 0, messages: 0, pages: 0 }), nowS, nowS);
+  return res.changes === 1;
 }
 
 interface GmailCursor {
@@ -357,6 +391,18 @@ function historyStillArriving(account: AccountRow, now: Date): boolean {
   return !!c.phase && c.phase !== 'done' && !!c.after && c.after > now.getTime();
 }
 
+/** El mensaje más viejo de una página (segundos); 0 si no trae ninguno con hora. */
+function oldestSec(events: readonly unknown[]): number {
+  let min = Infinity;
+  for (const raw of events) {
+    const e = raw as { type?: unknown; timestamp?: unknown };
+    if (e.type !== 'message' || typeof e.timestamp !== 'string') continue;
+    const t = Date.parse(e.timestamp) / 1000;
+    if (Number.isFinite(t) && t < min) min = t;
+  }
+  return Number.isFinite(min) ? min : 0;
+}
+
 async function stepWhatsapp(job: JobRow, deadline: number, now: Date): Promise<void> {
   const account = (await listAccounts(job.owner_id)).find((a) => a.id === job.account_id);
   if (!account || account.status !== 'connected') {
@@ -391,6 +437,8 @@ async function stepWhatsapp(job: JobRow, deadline: number, now: Date): Promise<v
         const rows = await history.chats(cursor.chatPage, CHAT_PAGE);
         const seen = new Set(cursor.queue);
         for (const c of rows) {
+          // Sync de después de una caída: solo los chats con movimiento desde entonces.
+          if (cursor.since !== undefined && !(Number(c.lastAt) >= cursor.since)) continue;
           // Un chat que el servidor tiene por lid va al del teléfono si la libreta ya lo sabe (no se abre uno aparte).
           const chatId = await bookChatId(account, c.chatId);
           await upsertThread(account, { externalId: chatId, kind: c.isGroup ? 'group' : 'dm', title: c.name || undefined, handle: c.isGroup ? '' : phoneDigits(chatId) });
@@ -401,8 +449,12 @@ async function stepWhatsapp(job: JobRow, deadline: number, now: Date): Promise<v
         }
         progress.chats = cursor.queue.length + (progress.chatsDone ?? 0);
         if (rows.length < CHAT_PAGE) {
-          cursor.phase = 'contacts';
-          cursor.contactPage = 0;
+          // El sync de una caída no relee la libreta (ya está); va derecho a los mensajes.
+          if (cursor.since !== undefined) cursor.phase = cursor.queue.length ? 'messages' : 'done';
+          else {
+            cursor.phase = 'contacts';
+            cursor.contactPage = 0;
+          }
         } else cursor.chatPage++;
         continue;
       }
@@ -429,6 +481,8 @@ async function stepWhatsapp(job: JobRow, deadline: number, now: Date): Promise<v
         const r = await history.messagePage(jid, MESSAGE_PAGE, cursor.page);
         progress.messages = (progress.messages ?? 0) + (await ingestWhatsappEvents(account, r.events, { history: true })).messages;
         more = r.more && cursor.page < MAX_PAGES_PER_CHAT;
+        // Sync de una caída: la página siguiente solo si esta todavía no llegó a antes de la caída.
+        if (more && cursor.since !== undefined) more = oldestSec(r.events) >= cursor.since;
       } else {
         const events = await history.messages(jid, 500);
         progress.messages = (progress.messages ?? 0) + (await ingestWhatsappEvents(account, events, { history: true })).messages;
