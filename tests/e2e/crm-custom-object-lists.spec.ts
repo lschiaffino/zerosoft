@@ -128,6 +128,8 @@ for (const width of [1280, 390] as const) {
       expect(await sideScroll(page)).toBeLessThanOrEqual(0);
       await shot(page, info, `object-lists-dynamic-${width}`);
       await page.getByTestId('list-filter-summary').getByRole('button').click();
+      // El filtro es solo la búsqueda: sin reglas no hay selector de propiedad; se agrega una.
+      await page.getByTestId('list-add-rule').click();
       const props = page.getByTestId('list-rules').getByRole('combobox', { name: 'Property' }).first();
       await expect(props.locator('option[value="owner"]')).toHaveCount(1);
       await expect(props.locator('option[value="updated"]')).toHaveCount(1);

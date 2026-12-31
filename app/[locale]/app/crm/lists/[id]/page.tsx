@@ -127,7 +127,7 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
     }));
   } else if (entity === 'records' && object) {
     columns = [
-      { label: object.primary_label || t('objects.columnName') },
+      { label: object.primary_label || t('objects.defaultPrimary') },
       { label: t('objects.owner') },
       { label: t('objects.created'), className: 'num cell-date' },
     ];
