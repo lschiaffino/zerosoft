@@ -188,6 +188,8 @@ export interface FakeArchive {
   chatId: string;
   archive: boolean;
   last?: ArchiveRef;
+  /** Última actividad del chat que llegó (segundos), cuando no hubo mensaje de referencia. */
+  activity?: number;
   at: number;
 }
 
@@ -835,7 +837,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       const digits = phone.replace(/\D/g, '');
       return /0{7}$/.test(digits) ? { exists: false } : { exists: true, jid: `${digits}@s.whatsapp.net` };
     },
-    archiveChat: async (chatId, archive, last) => {
+    archiveChat: async (chatId, archive, last, _altId, activity) => {
       requireConnected();
       if (s.failArchives) {
         s.failArchives--;
@@ -843,7 +845,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
         if (s.failArchivesCode === 'no_last_message') throw new ProviderError('provider_error', 500);
         throw new ProviderError(s.failArchivesCode ?? 'unreachable');
       }
-      (s.archives ??= []).push({ chatId, archive, ...(last ? { last } : {}), at: Date.now() });
+      (s.archives ??= []).push({ chatId, archive, ...(last ? { last } : {}), ...(activity ? { activity } : {}), at: Date.now() });
       void send(chatId, archive ? 'archive' : 'unarchive', 'archive');
     },
     archiveHealth: async () => {

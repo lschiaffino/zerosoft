@@ -354,6 +354,14 @@ Evolution (`tsc --noEmit` y `vitest`, sin base) sobre el código con los parches
   guardada sigue sirviendo sin volver a vincular; Baileys dejó de depender de `music-metadata` (lee la duración del
   audio solo) y ya no manda `buttonsMessage` (zerosoft no lo usa). Llega a las líneas con la imagen 2.4.0
   (`2.4.0-zs2`): producción sigue en `2.3.7-zs33`, con Baileys 7.0.0-rc.9, que tampoco los lee.
+- `0027-archive-without-reference.patch`: `/chat/archiveChat` acepta `lastActivity` (segundos, la última actividad
+  del chat según zerosoft). Sin mensaje de referencia (un chat vacío, o un grupo con solo mensajes ajenos sin
+  `participant`) Evolution respondía 500 "Last message not found" y el chat no se archivaba nunca en el teléfono.
+  Ahora, si su base no tiene un mensaje y llega `lastActivity`, manda el cambio con un `messageRange` sin mensajes
+  (`{ lastMessageTimestamp }`, que Baileys acepta tal cual, como WhatsApp Web con un chat vacío). Si Baileys rechaza
+  con 400 el mensaje guardado (clave incompleta, mensaje ajeno de grupo sin `participant`), reintenta igual con la
+  hora de ese mensaje. La respuesta lleva `zsRange: 'activity' | 'timestamp'` cuando usó el rango sin mensajes. Un
+  Evolution sin el parche ignora el campo (zerosoft lo toma como `no_reference`). Llega con `2.4.0-zs3`.
 
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
@@ -391,7 +399,7 @@ nada. Lo explica `lib/wa-webhook-secret.ts`.
 
 ## Pasar a 2.4.0 (paso del dueño)
 
-La imagen `2.4.0-zs1` se publica sola al mergear, pero Railway sigue con la anterior (al 29/12, la última publicada
+La imagen `2.4.0-zs3` (con los parches hasta 0027) se publica sola al mergear, pero Railway sigue con la anterior (al 29/12, la última publicada
 es `2.3.7-zs33`; confirmar cuál corre con `railway deployment list -s evolution --json`, `meta.image`). Antes de
 cambiarla:
 
@@ -421,10 +429,10 @@ cambiarla:
    ```sh
    railway api 'mutation($s:String!,$e:String!,$i:String!){ serviceInstanceUpdate(serviceId:$s, environmentId:$e, input:{source:{image:$i}}) }' \
      --raw-var s=4e324b38-1e4d-4e0d-8828-2d4ad8cfa2d5 --raw-var e=bcdcdd24-76d3-425f-af92-5892df0343b8 \
-     --raw-var i=ghcr.io/lschiaffino/zerosoft-evolution:2.4.0-zs1
+     --raw-var i=ghcr.io/lschiaffino/zerosoft-evolution:2.4.0-zs3
    railway api 'mutation($s:String!,$e:String!){ serviceInstanceDeployV2(serviceId:$s, environmentId:$e) }' \
      --raw-var s=4e324b38-1e4d-4e0d-8828-2d4ad8cfa2d5 --raw-var e=bcdcdd24-76d3-425f-af92-5892df0343b8
-   railway deployment list -s evolution --json   # meta.image tiene que decir 2.4.0-zs1
+   railway deployment list -s evolution --json   # meta.image tiene que decir 2.4.0-zs3
    ```
 
 5. **Después:** activar la licencia si no se activó sola; mirar que cada línea siga `open`, que lleguen mensajes y

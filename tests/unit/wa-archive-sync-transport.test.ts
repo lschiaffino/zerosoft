@@ -263,6 +263,22 @@ describe('WhatsApp → zerosoft', () => {
     expect(b).toEqual([{ chat: lid, archive: true }]);
   });
 
+  it('Evolution: sin referencia nuestra, la orden lleva la última actividad del chat (parche 0027)', async () => {
+    const gid = '120363000000005209@g.us';
+    const archives = evolutionWith({});
+    const p = evolutionProvider({ baseUrl: 'https://evo.example.test', apiKey: 'k', session: 'zs' });
+    await p.archiveChat!(gid, true, undefined, undefined, 1_800_000_123);
+    expect(archives).toEqual([{ chat: gid, archive: true, lastActivity: 1_800_000_123 }]);
+  });
+
+  it('Evolution: con referencia nuestra no va lastActivity en el primer intento', async () => {
+    const gid = '120363000000005210@g.us';
+    const archives = evolutionWith({});
+    const p = evolutionProvider({ baseUrl: 'https://evo.example.test', apiKey: 'k', session: 'zs' });
+    await p.archiveChat!(gid, true, { id: 'R2', fromMe: true, timestamp: 1_800_000_100 }, undefined, 1_800_000_123);
+    expect(archives).toEqual([{ chat: gid, archive: true }]);
+  });
+
   it('Evolution: un grupo no busca por otro id', async () => {
     const gid = '120363000000005208@g.us';
     const archives = evolutionWith({});

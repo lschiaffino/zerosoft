@@ -12,7 +12,7 @@ import { ProviderError } from '@/lib/groups-provider';
 import { pushFailureCount } from '@/lib/wa-archive-health';
 import { fakeArchives, fakeFailArchives, resetFakeProvider } from '@/lib/groups-provider-fake';
 import { connectNumber, createNumber, disconnectNumber, getChat, getNumberRowById, ingestEvents, listChats, toNumberDto, updateChat, type NumberRow } from '@/lib/groups';
-import { ECHO_WINDOW_MS, PACE_GAP_MS, RETRY_BACKOFF_MS, flushArchivePush, paceDelay, queueArchivePush, getArchivePush, isArchiveEcho, pickRef, runArchivePushes, secondsOf, isNoReference } from '@/lib/wa-archive-sync';
+import { ECHO_WINDOW_MS, PACE_GAP_MS, RETRY_BACKOFF_MS, flushArchivePush, paceDelay, queueArchivePush, getArchivePush, isArchiveEcho, pickRef, runArchivePushes, secondsOf, isNoReference, activitySeconds } from '@/lib/wa-archive-sync';
 import { fetchLive, latestLiveId, liveBatch, livePoll } from '@/lib/wa-live';
 import { WA_LIVE_MESSAGE_TRIGGERS, WA_LIVE_TRIGGERS } from '@/lib/schema/wa-live-triggers';
 import { WA_LIVE_VOTE_TRIGGERS } from '@/lib/schema/migration-files/20261129_0311_wa_poll_votes';
@@ -428,6 +428,36 @@ describe('sin mensaje de referencia (chat vacío o grupo sin remitente)', () => 
     expect(isNoReference(new ProviderError('provider_error', 500), undefined, ref)).toBe(false);
     expect(isNoReference(new ProviderError('unreachable'), undefined, undefined)).toBe(false);
     expect(isNoReference(new ProviderError('provider_error', 502), undefined, undefined)).toBe(false);
+  });
+
+  it('activitySeconds: último mensaje, si no cuando se creó, si no ahora', () => {
+    expect(activitySeconds('2026-11-10T15:00:00.000Z', '2026-11-01T00:00:00.000Z')).toBe(T0);
+    expect(activitySeconds(null, '2026-11-10 15:00:00')).toBe(T0);
+    expect(activitySeconds(null, null, T0 * 1000)).toBe(T0);
+  });
+
+  it('Inbox y Lines: un chat sin mensajes sale con su última actividad y se archiva', async () => {
+    const { owner, account } = await inboxSetup('wa-arch-activity');
+    await ingestWhatsappEvents(account, [inbound('5491100004914@s.whatsapp.net')]);
+    const [t] = await listThreads(owner);
+    await getDb().prepare('DELETE FROM inbox_messages WHERE thread_id = ?').run(t.id);
+    await getDb().prepare('UPDATE inbox_threads SET last_message_at = ? WHERE id = ?').run('2026-11-10T15:00:00.000Z', t.id);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    await applyThreadAction(owner, [t.id], { action: 'archive' });
+    const [a] = fakeArchives(`inbox-${account.id}`);
+    expect(a).toMatchObject({ archive: true, activity: T0 });
+    expect(a.last).toBeUndefined();
+    expect((await getArchivePush('inbox', t.id))!.done_at).not.toBeNull();
+
+    const { ws, number } = await linesSetup('wa-lines-activity');
+    await ingestEvents(number, [inbound('5491100004915@s.whatsapp.net')]);
+    const [c] = (await listChats(ws, ws)).rows;
+    await getDb().prepare('DELETE FROM groups_messages WHERE chat_id = ?').run(c.id);
+    await updateChat(ws, c.id, { archived: true });
+    info.mockRestore();
+    const [b] = fakeArchives(number.id);
+    expect(b.last).toBeUndefined();
+    expect(b.activity).toBeGreaterThan(0);
   });
 
   it('Inbox: un chat sin mensajes no se reintenta ni cuenta como falla de la línea', async () => {

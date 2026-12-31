@@ -202,7 +202,9 @@ export async function runArchiveHealth(
         }
         const next = decideHealth({
           verdict,
-          pushFailures: await pushFailureCount(app, row.id, now, row.linked).catch(() => 0),
+          // Solo Inbox tiene la hora real de la última vinculación (linked_at); en Lines `linked` es status_since, que se mueve
+          // con cada reconexión (y volver a vincular ya borra la marca: clearArchiveSyncError).
+          pushFailures: await pushFailureCount(app, row.id, now, app === 'inbox' ? row.linked : null).catch(() => 0),
           lastEventAt: row.last_archive_event_at,
           lastInboundAt: row.wa_last_inbound_at,
           linkedAt: row.linked,
