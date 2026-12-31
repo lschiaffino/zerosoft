@@ -4,16 +4,16 @@ export default {
   id: '2026-12-31-2230-wa-archive-no-reference',
   date: '2026-12-31',
   title: {
-    en: 'Chats with no messages archive on WhatsApp too',
-    es: 'Los chats sin mensajes también se archivan en WhatsApp',
-    pt: 'Conversas sem mensagens também são arquivadas no WhatsApp',
+    en: 'Fewer false "archiving isn\'t syncing" warnings',
+    es: 'Menos avisos falsos de "el archivado no se sincroniza"',
+    pt: 'Menos avisos falsos de "o arquivamento não sincroniza"',
   },
   items: [
     {
       product: 'inbox',
-      en: 'Chats with no messages (or groups with no message WhatsApp can point to) now archive on your phone too: we send the chat\'s last activity instead of a message. Before they failed again and again and set off the warning right after linking again.',
-      es: 'Los chats sin mensajes (o los grupos sin un mensaje que WhatsApp pueda ubicar) ahora también se archivan en tu teléfono: mandamos la última actividad del chat en vez de un mensaje. Antes fallaban una y otra vez y hacían saltar el aviso al rato de volver a vincular.',
-      pt: 'Conversas sem mensagens (ou grupos sem uma mensagem que o WhatsApp consiga localizar) agora também são arquivadas no celular: mandamos a última atividade da conversa em vez de uma mensagem. Antes falhavam de novo e de novo e disparavam o aviso logo depois de vincular de novo.',
+      en: 'A chat with no message WhatsApp can point to no longer retries over and over, and failures from before you linked again no longer set off the warning.',
+      es: 'Un chat sin un mensaje que WhatsApp pueda ubicar ya no se reintenta una y otra vez, y lo que falló antes de volver a vincular ya no hace saltar el aviso.',
+      pt: 'Uma conversa sem uma mensagem que o WhatsApp consiga localizar não é mais tentada de novo e de novo, e o que falhou antes de vincular de novo não dispara mais o aviso.',
     },
     {
       product: 'groups',
