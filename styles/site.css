@@ -727,3 +727,52 @@ section.status-note-block { padding: 24px; }
 @media (pointer: coarse) {
   .locale-switcher a { min-width: 40px; min-height: 40px; }
 }
+
+/* Cookies de analítica (components/site/CookieConsent.tsx): abajo a la izquierda, chico, sin tapar el contenido. */
+.cookie-consent {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 60;
+  max-width: 420px;
+  width: calc(100vw - 32px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface-1);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.14);
+}
+.cookie-consent-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.cookie-consent-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cookie-consent-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cookie-consent-actions .btn {
+  min-height: 40px;
+  min-width: 96px;
+}
+@media (max-width: 480px) {
+  .cookie-consent {
+    left: 8px;
+    bottom: 8px;
+    width: calc(100vw - 16px);
+  }
+  .cookie-consent-actions .btn {
+    flex: 1;
+  }
+}

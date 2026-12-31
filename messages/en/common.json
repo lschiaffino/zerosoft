@@ -2283,5 +2283,12 @@
     "tooLarge": "The file is larger than 4 MB.",
     "loadError": "Could not attach the file of that reply. Try again.",
     "withFile": "With the file {name}"
+  },
+  "cookieConsent": {
+    "label": "Cookies",
+    "text": "We use an analytics cookie to know where new accounts come from (the site and link you came from). Nothing from other companies, and we don't follow you on other sites.",
+    "more": "Learn more",
+    "accept": "Accept",
+    "reject": "Reject"
   }
 }
