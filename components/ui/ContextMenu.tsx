@@ -27,6 +27,8 @@ export interface ContextMenuItem {
   divider?: boolean;
   /** Abre un submenú (Silenciar ›). */
   submenu?: ContextMenuItem[];
+  /** El ítem de donde se está (la página abierta en una lista de páginas): marcado y con el foco al abrir. */
+  current?: boolean;
 }
 
 export interface ContextMenuAnchor {
@@ -83,7 +85,8 @@ function List({
           role="menuitem"
           data-key={it.key}
           tabIndex={-1}
-          className={`zs-ctx-item${it.danger ? ' is-danger' : ''}${it.divider ? ' has-divider' : ''}`}
+          className={`zs-ctx-item${it.danger ? ' is-danger' : ''}${it.divider ? ' has-divider' : ''}${it.current ? ' is-current' : ''}`}
+          aria-current={it.current ? 'page' : undefined}
           aria-haspopup={it.submenu ? 'menu' : undefined}
           aria-expanded={it.submenu ? activeSub === it.key : undefined}
           onClick={(e) => onPick(it, e.currentTarget)}
@@ -95,6 +98,11 @@ function List({
         >
           {it.icon && <span className="zs-ctx-icon">{it.icon}</span>}
           <span className="zs-ctx-label">{it.label}</span>
+          {it.current && (
+            <svg className="zs-ctx-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12.5 10 17 19 7" />
+            </svg>
+          )}
           {it.submenu && (
             <svg className="zs-ctx-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m9 6 6 6-6 6" />
@@ -194,7 +202,10 @@ export function ContextMenu({ anchor, items, onClose }: { anchor: ContextMenuAnc
 
   useEffect(() => {
     if (!anchor || box === OFF) return;
-    main.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    const current = main.current?.querySelector<HTMLButtonElement>('[role="menuitem"][aria-current]');
+    (current ?? main.current?.querySelector<HTMLButtonElement>('[role="menuitem"]'))?.focus({ preventScroll: true });
+    // En una lista larga, el actual queda a la vista (solo se mueve el menú, que es fijo).
+    current?.scrollIntoView?.({ block: 'nearest' });
   }, [anchor, box]);
 
   useLayoutEffect(() => {
