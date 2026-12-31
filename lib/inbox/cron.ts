@@ -19,6 +19,8 @@ async function pushUnarchive(rows: Array<{ id: string; owner_id: string; channel
   const byOwner = new Map<string, string[]>();
   for (const r of rows) if (r.channel === 'whatsapp') byOwner.set(r.owner_id, [...(byOwner.get(r.owner_id) ?? []), r.id]);
   if (!byOwner.size) return;
+  const { recordArchiveEvents } = await import('../archive-events');
+  for (const [owner, ids] of byOwner) await recordArchiveEvents('inbox', owner, ids, false, 'snooze', null, now);
   const { queueAndFlushArchivePush } = await import('../wa-archive-sync');
   for (const [owner, ids] of byOwner) await queueAndFlushArchivePush('inbox', owner, ids, false, now).catch(() => null);
 }

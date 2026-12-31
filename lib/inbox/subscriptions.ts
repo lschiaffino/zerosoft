@@ -124,7 +124,7 @@ export async function blockSender(owner: string, raw: unknown): Promise<{ handle
     .all(owner, handle)) as Array<{ id: string }>;
   const ids = threads.map((t) => t.id);
   if (!ids.length) return { handle, threadIds: [] };
-  const moved = await threadAction(owner, ids, { action: 'done' });
+  const moved = await threadAction(owner, ids, { action: 'done' }, 'bulk');
   await threadAction(owner, ids, { action: 'read' }).catch(() => []);
   return { handle, threadIds: moved };
 }

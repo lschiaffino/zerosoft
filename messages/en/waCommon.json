@@ -1,4 +1,33 @@
 {
   "showInChat": "Show in chat",
-  "showInChatItem": "Show {name} in the chat"
+  "showInChatItem": "Show {name} in the chat",
+  "archiveHistory": {
+    "entry": "Archive history",
+    "title": "Archive history",
+    "close": "Close",
+    "filter": "From",
+    "allSources": "Everywhere",
+    "empty": "Nothing archived yet since history started.",
+    "error": "Couldn't load the history. Try again in a moment.",
+    "noName": "No name",
+    "archived": "Archived",
+    "unarchived": "Unarchived",
+    "more": "Load more",
+    "source": {
+      "app": "Here",
+      "bulk": "Several at once",
+      "assistant": "Assistant",
+      "snooze": "Snooze",
+      "phone": "Phone",
+      "auto": "Automatic",
+      "api": "API",
+      "mcp": "MCP"
+    },
+    "delivery": {
+      "sent": "On WhatsApp",
+      "pending": "Sending to WhatsApp",
+      "failed": "Didn't reach WhatsApp",
+      "skipped": "Nothing to send"
+    }
+  }
 }

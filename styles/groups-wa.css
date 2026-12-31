@@ -2633,3 +2633,26 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 /* En Inbox los resultados ocupan el lugar de la lista y se desplazan solos (en Lines ya lo hace la lista). */
 .ib-list-pane > .wa-kind-results { flex: 1; min-height: 0; overflow-y: auto; }
 .ib-list-head .wa-kind-chips { margin-top: 6px; }
+
+/* Historial de archivado (components/groups/wa/ArchiveHistoryDialog.tsx): Inbox y Lines. Filas planas, sin pills;
+   el estado del pedido a WhatsApp es texto de color. En el teléfono, la hoja de abajo de .ui-modal. */
+.wa-ah { width: min(560px, calc(100vw - 24px)); }
+.wa-ah-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.wa-ah-filter { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--wa-text-2, var(--brand-gray-2)); }
+.wa-ah-filter select { min-height: 40px; max-width: 100%; min-width: 0; flex: 1 1 auto; }
+.wa-ah-note { margin: 0; font-size: 0.875rem; color: var(--wa-text-2, var(--brand-gray-2)); }
+.wa-ah-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.wa-ah-row { display: flex; align-items: center; gap: 12px; min-width: 0; border-bottom: 1px solid var(--wa-border, var(--border, rgba(127, 127, 127, 0.2))); }
+.wa-ah-row:last-child { border-bottom: 0; }
+.wa-ah-chat { flex: 1 1 auto; min-width: 0; min-height: 48px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 0; background: none; border: 0; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.wa-ah-chat:disabled { cursor: default; }
+.wa-ah-chat:not(:disabled):hover .wa-ah-name { text-decoration: underline; }
+.wa-ah-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.wa-ah-meta { display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.8125rem; color: var(--wa-text-2, var(--brand-gray-2)); }
+.wa-ah-archived { color: inherit; }
+.wa-ah-unarchived { color: inherit; font-style: italic; }
+.wa-ah-delivery { flex: 0 0 auto; max-width: 40%; font-size: 0.8125rem; text-align: right; color: var(--wa-text-2, var(--brand-gray-2)); }
+.wa-ah-delivery.is-sent { color: var(--ok, #1f8a4c); }
+.wa-ah-delivery.is-failed { color: var(--danger, #c0392b); }
+.wa-ah-more { align-self: center; min-height: 40px; }
+.wa-ah-close { min-width: 40px; min-height: 40px; }

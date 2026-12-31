@@ -7,16 +7,27 @@
 import { emitEventSoon } from './events';
 import { GroupsError, deleteChat, getChat, getChatRow, chatEventInfo, updateChat, type ChatDto, type ChatPatch } from './groups';
 import { recordAudit, recordChatChanges, type AuditInput } from './groups-audit';
+import type { ArchiveSource } from './archive-events';
 
 export interface Actor {
   id: string | null;
   kind?: AuditInput['actorKind'];
+  /** Desde dónde, para el historial de archivado (lib/archive-events.ts). Sin esto sale de `kind`. */
+  source?: ArchiveSource;
+}
+
+function sourceOf(actor: Actor): ArchiveSource {
+  if (actor.source) return actor.source;
+  if (actor.kind === 'api') return 'api';
+  if (actor.kind === 'mcp') return 'mcp';
+  if (actor.kind === 'flow' || actor.kind === 'system') return 'auto';
+  return 'app';
 }
 
 export async function patchChatAs(ws: string, actor: Actor, id: string, patch: ChatPatch): Promise<ChatDto> {
   const before = await getChat(ws, id);
   if (!before) throw new GroupsError('not_found', 404);
-  const after = await updateChat(ws, id, patch, actor.id);
+  const after = await updateChat(ws, id, patch, actor.id, sourceOf(actor));
   await recordChatChanges(ws, actor, before, after);
   const row = await getChatRow(ws, id);
   if (row && after.assignedTo && after.assignedTo !== before.assignedTo) {

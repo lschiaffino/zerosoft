@@ -50,7 +50,7 @@ export async function zeroCandidates(owner: string, age: ZeroAge, scope: ZeroSco
 export async function getToZero(owner: string, age: ZeroAge, scope: ZeroScope): Promise<{ ids: string[]; more: boolean }> {
   const { ids, more } = await zeroCandidates(owner, age, scope);
   if (!ids.length) return { ids: [], more };
-  const changed = await threadAction(owner, await withInboxSameChatIds(owner, ids), { action: 'done' });
+  const changed = await threadAction(owner, await withInboxSameChatIds(owner, ids), { action: 'done' }, 'bulk');
   const picked = new Set(ids);
   return { ids: changed.filter((x) => picked.has(x)), more };
 }

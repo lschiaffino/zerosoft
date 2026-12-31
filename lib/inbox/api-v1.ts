@@ -145,7 +145,7 @@ export async function inboxThreadActionV1(req: Request, a: InboxApiOwner, id: st
     await getThread(a.owner, id);
     // Como en la pantalla: el mismo chat en otras cuentas recibe leer, Hecho, archivar y posponer.
     const ids = (SAME_CHAT_ACTIONS as readonly string[]).includes(action.action) ? await withInboxSameChatIds(a.owner, [id]) : [id];
-    await threadAction(a.owner, ids, action);
+    await threadAction(a.owner, ids, action, 'api');
     return NextResponse.json({ data: publicThread(await getThread(a.owner, id, loadInternalSet(a.ws, { inboxOwner: a.owner }))) });
   } catch (err) {
     return fail(err);

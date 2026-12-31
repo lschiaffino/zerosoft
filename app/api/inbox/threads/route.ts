@@ -110,7 +110,7 @@ export async function POST(req: Request) {
     const { ids, ...action } = parsed.data;
     // El mismo chat en otras cuentas (una fila en la bandeja): leer, Hecho, archivar, posponer y silenciar valen para todas.
     const targets = (SAME_CHAT_ACTIONS as readonly string[]).includes(action.action) ? await withInboxSameChatIds(owner, ids) : ids;
-    const changed = await threadAction(owner, targets, action);
+    const changed = await threadAction(owner, targets, action, ids.length > 1 ? 'bulk' : 'app');
     return iJson({ changed: changed.filter((x) => ids.includes(x)) });
   });
 }

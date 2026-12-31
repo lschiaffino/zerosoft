@@ -17,6 +17,7 @@ import { mentionSendOpts } from '../wa-mention-all';
 import { captionMentions } from './wa-media';
 import { wireMimetype, type MediaKind } from '../groups-media';
 import { applyAutoReminder } from './auto-remind';
+import type { ArchiveSource } from '../archive-events';
 
 async function deliver(account: AccountRow, thread: ThreadRow, text: string, clientId?: string, mentions: string[] = [], uploads: EmailUpload[] = [], email: EmailSendOpts = {}): Promise<void> {
   if (thread.channel === 'whatsapp') await sendWhatsappText(account, thread, text, { ...(clientId ? { clientId } : {}), ...(mentions.length ? { mentions } : {}) });
@@ -279,8 +280,8 @@ const GMAIL_LABELS: Partial<Record<ThreadAction['action'], { add?: string[]; rem
 };
 
 /** Aplica la acción y, en los hilos de Gmail, la refleja en Gmail. */
-export async function threadAction(owner: string, ids: string[], action: ThreadAction): Promise<string[]> {
-  const changed = await applyThreadAction(owner, ids, action);
+export async function threadAction(owner: string, ids: string[], action: ThreadAction, source: ArchiveSource = 'app'): Promise<string[]> {
+  const changed = await applyThreadAction(owner, ids, action, undefined, source);
   const labels = GMAIL_LABELS[action.action];
   if (!labels || !changed.length) return changed;
   const marks = changed.map(() => '?').join(',');
