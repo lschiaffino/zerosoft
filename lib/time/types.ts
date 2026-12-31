@@ -357,23 +357,27 @@ export function nextSheetStatus(action: SheetAction, current: SheetStatus, opts:
   return rule.to;
 }
 
-export type SheetShortcut = 'new' | 'prevDay' | 'nextDay' | 'today';
+export type SheetShortcut = 'new' | 'prev' | 'next' | 'today' | 'help';
 
 /**
- * Atajos de la hoja de horas, como la vista Día de Harvest (N abre una entrada
- * nueva). Se ignoran con un modificador apretado y cuando el foco está en un
- * campo editable, para no robarle teclas a quien escribe.
+ * Atajos de la hoja de horas, como Harvest (N abre una entrada nueva en Día y
+ * una fila nueva en Semana; las flechas mueven un día o una semana; ? muestra la
+ * lista). Se ignoran con Ctrl, Cmd o Alt apretado y cuando el foco está en un
+ * campo editable o en un diálogo, para no robarle teclas a quien escribe. Shift
+ * solo vale para el ?, que en muchos teclados lo necesita.
  */
 export function sheetShortcut(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean }, typing: boolean): SheetShortcut | null {
-  if (typing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return null;
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (e.key === '?') return 'help';
+  if (e.shiftKey) return null;
   switch (e.key) {
     case 'n':
     case 'N':
       return 'new';
     case 'ArrowLeft':
-      return 'prevDay';
+      return 'prev';
     case 'ArrowRight':
-      return 'nextDay';
+      return 'next';
     case 't':
     case 'T':
       return 'today';
@@ -381,3 +385,33 @@ export function sheetShortcut(e: { key: string; ctrlKey?: boolean; metaKey?: boo
       return null;
   }
 }
+
+/** Lo mínimo de un elemento que mira `shortcutBlocked` (así se prueba sin DOM). */
+export type ShortcutTarget = { tagName: string; isContentEditable?: boolean; closest: (selector: string) => unknown };
+
+/**
+ * El foco está donde una tecla suelta no es un atajo: un campo editable o
+ * cualquier diálogo abierto. Los diálogos de Time son <dialog> nativos, que no
+ * llevan el atributo role, así que se buscan los dos.
+ */
+export function shortcutBlocked(el: ShortcutTarget | null): boolean {
+  if (!el) return false;
+  if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return true;
+  return Boolean(el.closest('dialog, [role="dialog"], [role="alertdialog"]'));
+}
+
+/** La lista del diálogo de atajos (?), por vista. Los textos van en time.shortcuts. */
+export const SHEET_SHORTCUT_GROUPS = [
+  { id: 'general', items: [{ id: 'help', keys: ['?'] }, { id: 'close', keys: ['Esc'] }] },
+  { id: 'day', items: [{ id: 'newEntry', keys: ['N'] }, { id: 'prevNextDay', keys: ['←', '→'] }, { id: 'today', keys: ['T'] }] },
+  {
+    id: 'week',
+    items: [
+      { id: 'addRow', keys: ['N'] },
+      { id: 'prevNextWeek', keys: ['←', '→'] },
+      { id: 'thisWeek', keys: ['T'] },
+      { id: 'saveCell', keys: ['Enter'] },
+      { id: 'undoCell', keys: ['Esc'] },
+    ],
+  },
+] as const;
