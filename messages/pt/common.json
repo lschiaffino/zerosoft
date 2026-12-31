@@ -1198,6 +1198,7 @@
     "download": "Baixar para Mac",
     "releases": "Todas as versões",
     "version": "v{version}",
+    "unavailable": "Não conseguimos encontrar a última versão agora. A página de versões tem todas.",
     "note": "A Apple ainda não notarizou o app. Na primeira vez, clique com o botão direito no app e escolha Abrir, ou rode <code>xattr -dr com.apple.quarantine ZeroBrowser.app</code>."
   },
   "desktop": {
