@@ -197,6 +197,13 @@ describe('mensajes recibidos de Evolution, por tipo', () => {
   it('video con duración', () => {
     const ev = upsert({ videoMessage: { mimetype: 'video/mp4', seconds: 42, fileLength: { low: 5000, high: 0 }, width: 720, height: 1280 } });
     expect(ev.media?.info).toMatchObject({ kind: 'video', duration: 42, size: 5000, width: 720, height: 1280 });
+    expect(ev.media?.info?.round).toBeUndefined();
+  });
+
+  it('mensaje de video (ptvMessage): un video redondo', () => {
+    const ev = upsert({ ptvMessage: { mimetype: 'video/mp4', seconds: 12, width: 480, height: 480 } });
+    expect(ev.media).toMatchObject({ url: 'evo:M1', type: 'video/mp4' });
+    expect(ev.media?.info).toMatchObject({ kind: 'video', round: true, duration: 12 });
   });
 
   it('nota de voz (ptt) vs audio', () => {

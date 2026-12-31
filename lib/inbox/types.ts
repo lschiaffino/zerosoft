@@ -197,6 +197,8 @@ export interface WaMessageMeta {
   viewOnce?: boolean;
   /** Sticker animado, o video que WhatsApp reproduce como GIF (gifPlayback). */
   animated?: boolean;
+  /** Mensaje de video (ptvMessage): el video redondo de WhatsApp (lib/groups-media.ts). */
+  round?: boolean;
   /** Sticker Lottie (application/was): se dibuja con lottie-web (lib/wa-lottie.ts). */
   lottie?: boolean;
   /** SHA-256 (hex) del sticker: la colección no lo baja de nuevo si ya lo tiene. */

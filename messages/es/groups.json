@@ -2220,6 +2220,8 @@
     "viewerPip": "Imagen en imagen",
     "openMedia": "Abrir {name}",
     "playVideo": "Reproducir video",
+    "playVideoNote": "Reproducir mensaje de video",
+    "pauseVideoNote": "Pausar mensaje de video",
     "micDenied": "El navegador no dio permiso para usar el micrófono.",
     "muted": "Silenciado",
     "unmuted": "Avisos activados",

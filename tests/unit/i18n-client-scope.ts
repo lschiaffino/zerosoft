@@ -81,7 +81,8 @@ function inDepsArray(src: string, at: number): boolean {
 function keyPrefixes(src: string, name: string, ns: string): string[] {
   const out = new Set<string>();
   const esc = name.replace(/\$/g, '\\$');
-  const re = new RegExp(`(?<![\\w$.])${esc}(?![\\w$])`, 'g');
+  // `#t=0.001` (un fragmento de URL de video) no es la función `t`.
+  const re = new RegExp(`(?<![\\w$.#])${esc}(?![\\w$])`, 'g');
   for (const m of src.matchAll(re)) {
     const at = m.index!;
     const before = src.slice(Math.max(0, at - 6), at);
