@@ -31,7 +31,12 @@ export default defineConfig([
       // ESLint 8 no avisaba de los eslint-disable que sobran; desde 9 sí, y con --max-warnings=0 cortaba.
       reportUnusedDisableDirectives: 'off',
     },
-    rules: hooksCompilerRulesOff,
+    rules: {
+      ...hooksCompilerRulesOff,
+      // Nueva en @next/eslint-plugin-next 16. window.location.assign/href se usa a propósito para una carga
+      // completa (cambio de workspace, SSO, salir); con useRouter() la sesión nueva no se leería.
+      '@next/next/no-location-assign-relative-destination': 'off',
+    },
   },
   {
     files: ['components/shop/**/*.tsx'],
