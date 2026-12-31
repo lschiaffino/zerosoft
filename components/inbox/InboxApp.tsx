@@ -313,12 +313,15 @@ export default function InboxApp(props: {
   const [zeroOpen, setZeroOpen] = useState(false);
   // "Chat nuevo" de WhatsApp (el panel de WhatsApp Web, el mismo de Lines).
   const [newChat, setNewChat] = useState(false);
+  // Ctrl+Alt+Shift+N (grupo nuevo de WhatsApp Web): el mismo panel, abierto en "Agregar participantes".
+  const [newGroup, setNewGroup] = useState(false);
   // Respuesta en privado pendiente: el chat 1:1 que se abre la toma (una vez) y responde al mensaje del grupo.
   const [privateReply, setPrivateReply] = useState<{ threadId: string; message: MessageDto; chat: { id: string; title: string } } | null>(null);
   const accountsRef = useRef(props.initialState.accounts);
   accountsRef.current = state.accounts;
   /** "Nuevo" (lateral, botón de la lista, C): con WhatsApp vinculado, el panel de chat nuevo; si no, el mensaje nuevo (correo). */
   const startNew = useCallback(() => {
+    setNewGroup(false);
     if (accountsRef.current.some((a) => a.kind === 'whatsapp')) setNewChat(true);
     else setCompose('any');
   }, []);
@@ -1469,6 +1472,11 @@ export default function InboxApp(props: {
     {
       search: () => searchRef.current?.focus(),
       newChat: () => startNew(),
+      newGroup: () => {
+        if (!accountsRef.current.some((a) => a.kind === 'whatsapp' && a.status === 'connected')) return;
+        setNewGroup(true);
+        setNewChat(true);
+      },
       ...(chatKeys
         ? {
             nextChat: () => stepChat(1),
@@ -2516,6 +2524,7 @@ export default function InboxApp(props: {
         open={newChat}
         accounts={accounts}
         preferAccountId={waNumber || undefined}
+        startInGroup={newGroup}
         errText={errText}
         onClose={() => setNewChat(false)}
         onOpen={(id) => {

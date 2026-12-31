@@ -1035,6 +1035,8 @@ export default function InboxShell({
   useWaShortcuts({
     search: () => searchRef.current?.focus(),
     newChat: () => setNewChat(true),
+    // Grupo nuevo de WhatsApp Web: la misma página que "Grupo nuevo" del panel de chat nuevo (NewChatDialog).
+    newGroup: () => router.push('/app/lines/list?new=1'),
     nextChat: () => go(1),
     prevChat: () => go(-1),
   });
