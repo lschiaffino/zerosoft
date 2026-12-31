@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getCurrentUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
-import { LIVE_ENTITIES, MAX_LIVE_IDS, crmListSignature, dataSettingsSignature, listSignature, recordSignature, settingsSignature, tasksSignature } from '@/lib/crm-live';
+import { LIVE_ENTITIES, LIVE_KINDS, MAX_LIVE_IDS, crmListSignature, objectListSignature, dataSettingsSignature, listSignature, recordSignature, settingsSignature, tasksSignature } from '@/lib/crm-live';
 import { sessionQueueViewer } from '@/lib/crm-task-queues';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { invalidBody, notFound, unauthorized } from '@/lib/crm-http';
@@ -20,8 +20,13 @@ const liveSchema = z.union([
     pipelineId: id.optional(),
   }),
   z.object({
-    /** Ficha o vista previa de un registro (también la ficha de un lead). */
-    record: z.object({ kind: z.enum(['contact', 'company', 'deal', 'lead']), id }),
+    /** Ficha o vista previa de un registro (también la de un lead, un ticket o un registro de un objeto propio). */
+    record: z.object({ kind: z.enum(LIVE_KINDS), id }),
+  }),
+  z.object({
+    /** Listado de un objeto propio: las filas que la persona tiene en pantalla. */
+    object: id,
+    ids: z.array(id).max(MAX_LIVE_IDS).optional(),
   }),
   z.object({
     /** Página de una lista: sus miembros y sus filas (lib/crm-live.ts crmListSignature). */
@@ -76,6 +81,11 @@ export async function POST(req: NextRequest) {
   if ('tasks' in body) {
     const chatReader = await sessionChatReader(user, null);
     const [sig, labels] = await Promise.all([tasksSignature(sessionQueueViewer(user), scope, chatReader, body.ids), labelsSig]);
+    return NextResponse.json({ sig, labels });
+  }
+  if ('object' in body) {
+    const [sig, labels] = await Promise.all([objectListSignature(viewer, scope, body.object, body.ids), labelsSig]);
+    if (sig === null) return notFound();
     return NextResponse.json({ sig, labels });
   }
   if ('record' in body) {

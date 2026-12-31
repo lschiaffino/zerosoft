@@ -17,6 +17,7 @@ import { optionHelpersFor } from '@/lib/crm-property-options';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { ownerOptions } from '@/lib/crm-owners';
 import { withActivityFiles } from '@/lib/crm-files';
+import { withRecordAppEvents } from '@/lib/crm-app-events';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import LocalDate from '@/components/ui/LocalDate';
 import { DATE_SLOT, TextAroundDate } from '@/components/ui/TextAroundDate';
@@ -251,7 +252,8 @@ export default async function LeadPage(props: {
   // ---------- Medio: Resumen y Actividad ----------
   // Sin la cola ni el recordatorio de las tareas (la cola puede ser privada de otra persona).
   const timeline = rawTimeline.map((a) => ({ ...a, queue_id: null, reminder_at: null, reminder_sent_at: null }));
-  const items = await withActivityFiles(timeline);
+  // Con los eventos que las apps escribieron en el lead por la API (lib/crm-app-events.ts).
+  const items = await withRecordAppEvents(user.id, 'lead', lead.id, await withActivityFiles(timeline));
   const open = timeline
     .filter((a) => a.type === 'task' && !a.done)
     .sort((a, b) => (a.due_at ?? '9999').localeCompare(b.due_at ?? '9999'))[0];

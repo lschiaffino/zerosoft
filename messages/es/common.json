@@ -29,7 +29,7 @@
     "selfHostDesc": "AGPLv3 · docker compose up",
     "desc": {
       "link": "Links cortos, códigos QR y métricas de clics",
-      "crm": "Contactos, negocios, pipelines y workflows",
+      "crm": "Contactos, deals, pipelines y workflows",
       "cal": "Páginas de reserva sincronizadas con Google Calendar",
       "track": "Issues, ciclos, tableros y Gantt",
       "chat": "Widget de chat web e inbox de soporte compartido",
@@ -580,7 +580,7 @@
         "b3": "Link-in-bio e importación de Bitly"
       },
       "crm": {
-        "line": "Contactos, empresas y negocios en un pipeline kanban.",
+        "line": "Contactos, empresas y deals en un pipeline kanban.",
         "b1": "Pipelines en un tablero kanban",
         "b2": "Workflows, listas y reportes",
         "b3": "Importación CSV con deduplicado"
@@ -611,7 +611,7 @@
       },
       "one": {
         "title": "Una cuenta para las veintidós apps.",
-        "desc": "Invitás a tu equipo una sola vez. Encontrás contactos, empresas, negocios, links, docs y tareas desde una sola barra de búsqueda, y saltás entre apps sin cambiar de herramienta."
+        "desc": "Invitás a tu equipo una sola vez. Encontrás contactos, empresas, deals, links, docs y tareas desde una sola barra de búsqueda, y saltás entre apps sin cambiar de herramienta."
       },
       "replaces": "Reemplaza a {rival}",
       "agents": {
@@ -905,7 +905,7 @@
         "issue": "Issue",
         "link": "Link",
         "contact": "Contacto",
-        "deal": "Negocio",
+        "deal": "Deal",
         "flow": "Flow",
         "design": "Diseño",
         "product": "Producto",
@@ -1418,12 +1418,12 @@
       "crm_objects_contacts_write": "Crear y editar contactos, y dejar notas",
       "crm_objects_companies_read": "Leer empresas",
       "crm_objects_companies_write": "Crear y editar empresas",
-      "crm_objects_deals_read": "Leer negocios y pipelines",
-      "crm_objects_deals_write": "Crear y editar negocios",
+      "crm_objects_deals_read": "Leer deals y pipelines",
+      "crm_objects_deals_write": "Crear y editar deals",
       "crm_objects_owners_read": "Leer los owners, las personas que tienen asignados los registros",
       "crm_schemas_contacts_read": "Leer la lista de propiedades de contacto",
       "crm_schemas_companies_read": "Leer la lista de propiedades de empresa",
-      "crm_schemas_deals_read": "Leer la lista de propiedades de negocio",
+      "crm_schemas_deals_read": "Leer la lista de propiedades de deals",
       "crm_lists_read": "Leer listas",
       "sales_email_read": "Leer los emails registrados en los registros"
     }

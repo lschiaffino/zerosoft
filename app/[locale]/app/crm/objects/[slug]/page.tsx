@@ -21,6 +21,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import FormSection from '@/components/ui/FormSection';
 import CrmPager from '@/components/crm/CrmPager';
+import CrmLiveList from '@/components/crm/CrmLiveList';
 import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
 import { customFilterFields, filterFieldShapes, type AdvFilterField } from '@/components/crm/advancedFilterFields';
 import { indexAssocFilters } from '@/components/crm/indexAssocFilters';
@@ -241,6 +242,8 @@ export default async function ObjectRecordsPage(props: {
       />
 
       {settings}
+      {/* En vivo: un compañero crea, cambia o borra un registro que esta persona ve (también con la lista vacía). */}
+      <CrmLiveList object={object.id} ids={rows.map((r) => r.id)} />
 
       <div className="leads-bar crm-objects-bar">
         <ListToolbar
