@@ -2,7 +2,8 @@ import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import { requireUser } from '@/lib/session';
-import { listEntityOf, parseListFilter } from '@/lib/crm';
+import { listEntityOf, listKeyOf, listObjectIdOf, parseListFilter } from '@/lib/crm';
+import { getObject } from '@/lib/crm-objects';
 import { optionHelpersFor } from '@/lib/crm-property-options';
 import { listForViewer } from '@/lib/crm-list-access';
 import { listFolders } from '@/lib/crm-list-folders';
@@ -44,6 +45,11 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
   if (!detail) notFound();
   const { list, memberCount } = detail;
   const entity = listEntityOf(list);
+  const key = listKeyOf(list);
+  // Una lista de un objeto propio: el objeto (su nombre y la URL de sus registros).
+  const objectId = listObjectIdOf(list);
+  const object = objectId ? await getObject(user.id, objectId) : null;
+  if (objectId && !object) notFound();
   // La carpeta de la lista (con su ruta si es una subcarpeta): se ve en la cabecera y "volver" abre esa carpeta.
   const allFolders = list.folder_id ? (await listFolders(user.id)).map((f) => ({ id: f.id, name: f.name, parentId: f.parent_id })) : [];
   const folder = allFolders.find((f) => f.id === list.folder_id) ?? null;
@@ -119,6 +125,21 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
         { text: formatDate(tk.created_at, locale), className: 'num muted cell-date' },
       ],
     }));
+  } else if (entity === 'records' && object) {
+    columns = [
+      { label: object.primary_label || t('objects.columnName') },
+      { label: t('objects.owner') },
+      { label: t('objects.created'), className: 'num cell-date' },
+    ];
+    rows = detail.records.map((r) => ({
+      id: r.id,
+      name: r.name,
+      href: `/app/crm/objects/${object.slug}/${r.id}`,
+      cells: [
+        { text: r.owner_name ?? '', className: 'muted' },
+        { text: formatDate(r.created_at, locale), className: 'num muted cell-date' },
+      ],
+    }));
   } else if (entity === 'leads') {
     columns = [
       { label: t('leads.columns.name') },
@@ -163,6 +184,7 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
     deals: t('lists.staticEmptyDeals'),
     tickets: t('lists.staticEmptyTickets'),
     leads: t('lists.staticEmptyLeads'),
+    records: t('lists.staticEmptyRecords'),
   }[entity];
 
   return (
@@ -174,7 +196,7 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
         title={list.name}
         description={
           <span className="record-meta">
-            <span data-testid="list-detail-object" data-entity={entity}>{t(`lists.objects.${entity}`)}</span>
+            <span data-testid="list-detail-object" data-entity={entity}>{object ? object.plural : t(`lists.objects.${entity}`)}</span>
             <span className={`badge kind-${list.kind}`}>{t(`lists.${list.kind}`)}</span>
             {folder && (
               <Link href={listsHref} className="crm-lf-meta" data-testid="list-detail-folder" aria-label={`${t('lists.folderUi.folder')}: ${folderLabel}`}>
@@ -192,15 +214,16 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
         <DynamicListFilter
           listId={list.id}
           name={list.name}
-          entity={entity}
+          entity={key}
           filter={parseListFilter(list.filter)}
-          fields={(await listFieldsByEntity(user, locale, { exceptListId: list.id, only: entity }))[entity] ?? []}
+          fields={(await listFieldsByEntity(user, locale, { exceptListId: list.id, only: key }))[key] ?? []}
         />
       )}
 
       <ListMembers
         listId={list.id}
         entity={entity}
+        objectId={objectId}
         columns={columns}
         members={rows}
         editable={list.kind === 'static'}

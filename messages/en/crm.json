@@ -849,18 +849,21 @@
       "companies": "Companies",
       "deals": "Deals",
       "tickets": "Tickets",
-      "leads": "Leads"
+      "leads": "Leads",
+      "records": "Custom object"
     },
     "addCompanies": "Add companies",
     "addDeals": "Add deals",
     "addTickets": "Add tickets",
     "addLeads": "Add leads",
+    "addRecords": "Add records",
     "company": "Company",
     "pipeline": "Pipeline",
     "staticEmptyCompanies": "Search for companies above to add them.",
     "staticEmptyDeals": "Search for deals above to add them.",
     "staticEmptyTickets": "Search for tickets above to add them.",
-    "staticEmptyLeads": "Search for leads above to add them."
+    "staticEmptyLeads": "Search for leads above to add them.",
+    "staticEmptyRecords": "Search for records above to add them."
   },
   "workflows": {
     "title": "Workflows",
@@ -4374,6 +4377,7 @@
       "daysSinceActivity": "Days since last activity",
       "list": "Member of list",
       "createdDate": "Created date",
+      "updatedDate": "Last updated date",
       "tag": "Tag",
       "status": "Status"
     }
