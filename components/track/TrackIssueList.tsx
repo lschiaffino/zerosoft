@@ -1000,6 +1000,7 @@ export default function TrackIssueList({
       isSlack={viewSubs.isSlack}
       onToggleSlack={(view, on) => void viewSubs.toggleSlack(view.id, on, view.name)}
       channels={viewChannels}
+      onExport={pages.state === 'ok' ? () => void exportViewCsv() : undefined}
       onCopyLink={(id) => {
         const url = new URL(`${viewHref}?savedView=${id}`, window.location.origin).toString();
         void navigator.clipboard?.writeText(url).catch(() => undefined);
