@@ -7,10 +7,11 @@ import EmptyState from '@/components/ui/EmptyState';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { EntryDto, ProjectDto, TaskDto } from '@/lib/time/core';
 import type { SheetInfo } from '@/lib/time/approvals';
-import { addDays, canTrackOn, formatMinutes, isIsoDate, liveMinutes, parseDuration, sheetLocked, sheetShortcut, tasksForProject, weekDays } from '@/lib/time/types';
+import { addDays, canTrackOn, formatMinutes, isIsoDate, liveMinutes, parseDuration, sheetLocked, sheetShortcut, shortcutBlocked, tasksForProject, weekDays } from '@/lib/time/types';
 import { api, groupByClient, localToday, TimeDialog, useDayFormat, useErrorText, useToast } from './ui';
 import WeekGrid from './WeekGrid';
 import SheetStatus from './SheetStatus';
+import ShortcutsDialog from './ShortcutsDialog';
 
 export type SheetView = 'day' | 'week';
 
@@ -63,6 +64,9 @@ export default function Timesheet({
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const openedNew = useRef(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // Cada N en la vista Semana sube el número y la grilla abre "Agregar fila".
+  const [addRowRequest, setAddRowRequest] = useState(0);
 
   const activeProjects = useMemo(() => projects.filter((p) => !p.archived && canTrackOn(p, me)), [projects, me]);
   const tasksOf = useCallback((projectId: string) => tasksForProject(projects.find((p) => p.id === projectId), tasks), [projects, tasks]);
@@ -151,27 +155,31 @@ export default function Timesheet({
     }
   }, [openNew, date, entries, sheet, activeProjects.length, openNewDraft]);
 
-  // Atajos del teclado en la vista Día: N entrada nueva, flechas cambian de día, T hoy.
+  // Atajos del teclado: ? la lista; en Día N entrada nueva, flechas cambian de día y T hoy;
+  // en Semana N agrega una fila, flechas cambian de semana y T vuelve a esta semana.
   useEffect(() => {
-    if (view !== 'day') return;
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      const typing = Boolean(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"]')));
-      const action = sheetShortcut(e, typing || draft !== null || confirmDelete !== null);
+      const blocked = shortcutBlocked(e.target instanceof HTMLElement ? e.target : null) || draft !== null || confirmDelete !== null || shortcutsOpen;
+      const action = sheetShortcut(e, blocked);
       if (!action || !date) return;
-      if (action === 'new') {
+      if (action === 'help') {
+        e.preventDefault();
+        setShortcutsOpen(true);
+      } else if (action === 'new') {
         if (activeProjects.length === 0 || sheetLocked(sheet?.status)) return;
         e.preventDefault();
-        openNewDraft();
+        if (view === 'week') setAddRowRequest((n) => n + 1);
+        else openNewDraft();
       } else if (action === 'today') {
         if (today) setDate(today);
       } else {
-        setDate(addDays(date, action === 'prevDay' ? -1 : 1));
+        const step = view === 'week' ? 7 : 1;
+        setDate(addDays(date, action === 'prev' ? -step : step));
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, date, today, draft, confirmDelete, activeProjects.length, sheet, openNewDraft]);
+  }, [view, date, today, draft, confirmDelete, shortcutsOpen, activeProjects.length, sheet, openNewDraft]);
 
   const openEdit = (e: EntryDto) => {
     const d = formatMinutes(minutesOf(e));
@@ -316,6 +324,17 @@ export default function Timesheet({
               <div className="tm-weektotal" data-testid="time-week-total">
                 <span className="tm-muted">{t('sheet.weekTotal')}</span> <strong className="num">{entries ? formatMinutes(weekTotal) : '–'}</strong>
               </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm tm-icon-btn tm-keys-btn"
+                onClick={() => setShortcutsOpen(true)}
+                aria-label={t('shortcuts.title')}
+                aria-keyshortcuts="?"
+                title={t('shortcuts.open')}
+                data-testid="time-shortcuts-open"
+              >
+                ?
+              </button>
               <div className="ui-tabs tm-viewtabs" role="tablist" aria-label={t('sheet.view')}>
                 {(['day', 'week'] as const).map((v) => (
                   <button key={v} type="button" role="tab" className="ui-tab" aria-selected={view === v} onClick={() => setView(v)} data-testid={`time-view-${v}`}>
@@ -347,6 +366,7 @@ export default function Timesheet({
                 setView('day');
               }}
               readOnly={locked}
+              addRowRequest={addRowRequest}
             />
           ) : (
             <>
@@ -561,6 +581,7 @@ export default function Timesheet({
         onConfirm={() => void remove()}
         onCancel={() => setConfirmDelete(null)}
       />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       {toast}
     </div>
   );

@@ -23,7 +23,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
 const parity: ProductParity = {
   competitor: 'Harvest',
   alsoCompared: ['Toggl Track', 'Clockify'],
-  lastReviewed: '2026-11-20',
+  lastReviewed: '2026-12-31',
   areas: [
     { id: 'tracking', label: loc(['Tracking time', 'Registrar horas', 'Registrar horas']) },
     { id: 'projects', label: loc(['Projects, clients and tasks', 'Proyectos, clientes y tareas', 'Projetos, clientes e tarefas']) },
@@ -62,6 +62,13 @@ const parity: ProductParity = {
         'From the last week with hours, on demand. Harvest also copies them on its own',
         'De la última semana con horas, cuando lo pedís. Harvest además las copia solo',
         'Da última semana com horas, quando você pede. O Harvest também as copia sozinho',
+      ],
+    }),
+    row('keyboard-shortcuts', 'tracking', ['Keyboard shortcuts', 'Atajos de teclado', 'Atalhos de teclado'], 'have', {
+      detail: [
+        'N adds an entry in the day view and a row in the week view, the arrows move a day or a week, T goes back to today, and ? lists them all',
+        'N agrega una entrada en la vista Día y una fila en la vista Semana, las flechas mueven un día o una semana, T vuelve a hoy y ? los muestra todos',
+        'N adiciona um registro na visão Dia e uma linha na visão Semana, as setas movem um dia ou uma semana, T volta para hoje e ? mostra todos',
       ],
     }),
     row('calendar-pull', 'tracking', ['Pull events from a calendar', 'Traer eventos de un calendario', 'Trazer eventos de uma agenda'], 'missing'),

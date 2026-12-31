@@ -8,7 +8,7 @@ import { e2eDb } from './helpers/db';
  * con cronómetro que abre el día, quitar la fila con confirmación, y la grilla a
  * 390 px sin scroll de costado. Las fechas salen de la semana que muestra la
  * página (atributos data-day), nunca de la hora del runner. Sin textos visibles
- * en los selectores.
+ * en los selectores. También los atajos (?, N, flechas y T) en la vista Semana.
  */
 test.setTimeout(120_000);
 test.describe.configure({ mode: 'serial' });
@@ -121,6 +121,48 @@ test('grilla semanal: filas, celdas, totales, copiar y quitar', async ({ page })
   await expect(row).toHaveCount(0);
   const left = (await (await page.request.get(`/api/time/entries?from=${monday}&to=${tuesday}`)).json()) as { entries: Array<{ projectId: string }> };
   expect(left.entries.filter((e) => e.projectId === project.id)).toHaveLength(0);
+});
+
+test('atajos: ? muestra la lista, N agrega una fila, las flechas cambian de semana', async ({ page }) => {
+  const created = await page.request.post('/api/time/projects', { data: { name: `Keys ${Math.random().toString(36).slice(2, 7)}` } });
+  expect(created.status()).toBe(201);
+
+  await page.goto('/en/app/time?view=week', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('time-week-grid')).toBeVisible();
+
+  // ? abre la lista de atajos (con Shift, como en un teclado de EE. UU.), Esc la cierra.
+  await page.keyboard.press('Shift+Slash');
+  const list = page.getByTestId('time-shortcuts');
+  await expect(list).toBeVisible();
+  await expect(list.getByTestId('time-shortcuts-week')).toBeVisible();
+  // Con la lista abierta, N no abre nada detrás.
+  await page.keyboard.press('n');
+  await expect(page.getByTestId('time-week-row-dialog')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+
+  // N en la vista Semana abre "Agregar fila".
+  await page.keyboard.press('n');
+  const rowDialog = page.getByTestId('time-week-row-dialog');
+  await expect(rowDialog).toBeVisible();
+  // Con el foco en un botón del diálogo, las flechas no mueven la semana de atrás.
+  await rowDialog.getByRole('button').first().focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page).not.toHaveURL(/[?&]date=/);
+  await page.keyboard.press('Escape');
+  await expect(rowDialog).toBeHidden();
+
+  // ← va a la semana anterior (la fecha queda en la URL), T vuelve a esta semana.
+  await page.keyboard.press('ArrowLeft');
+  await expect(page).toHaveURL(/[?&]date=\d{4}-\d{2}-\d{2}/);
+  await page.keyboard.press('t');
+  await expect(page).not.toHaveURL(/[?&]date=/);
+
+  // El botón ? hace lo mismo que la tecla.
+  await page.getByTestId('time-shortcuts-open').click();
+  await expect(list).toBeVisible();
+  await list.getByTestId('time-shortcuts-close').click();
+  await expect(list).toBeHidden();
 });
 
 test('la grilla a 390 px no corre la página de costado', async ({ page }) => {
