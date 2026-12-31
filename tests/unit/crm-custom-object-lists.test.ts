@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { addListMembers, createCustomField, createList, getList, listLists, removeListMember } from '@/lib/crm';
-import { createObject, createRecord, deleteObject, deleteRecord, objectEntity } from '@/lib/crm-objects';
+import { createObject, createRecord, deleteObject, deleteRecord, listRecords, objectEntity } from '@/lib/crm-objects';
 import { isObjectListKey, listEntityOf, listKeyOf, listObjectIdOf } from '@/lib/crm-list-shared';
 import { listTrash, restoreTrash } from '@/lib/crm-trash';
 import { listCreateSchema } from '@/lib/crm-schema';
@@ -85,8 +85,13 @@ describe('listas estáticas de un objeto propio', () => {
     expect(detail.members).toEqual([]);
     expect(detail.memberCount).toBe(2);
     expect((await listLists(u.id)).find((l) => l.id === list.id)?.memberCount).toBe(2);
+    // El índice del objeto filtra por "Miembro de la lista" (es y no es).
+    const inList = await listRecords(u.id, vehicles.id, { filters: [{ f: 'list', o: 'is', v: list.id }] });
+    expect(inList.rows.map((r) => r.name).sort()).toEqual(['Truck', 'Van']);
     expect(await removeListMember(u.id, list.id, truck.id)).toBe(true);
     expect((await getList(u.id, list.id))!.records.map((r) => r.id)).toEqual([van.id]);
+    const notIn = await listRecords(u.id, vehicles.id, { filters: [{ f: 'list', o: 'isnot', v: list.id }] });
+    expect(notIn.rows.map((r) => r.name)).toEqual(['Truck']);
   });
 
   it('borrar el registro lo saca; restaurarlo lo devuelve; borrar el objeto se lleva sus listas', async () => {
