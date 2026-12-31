@@ -13,6 +13,7 @@ import { ModelField, useModelName } from './ModelField';
 import DiffView from './DiffView';
 import { viewedKey } from '@/lib/crew/diff-viewed';
 import type { LastRound } from '@/lib/crew/last-round';
+import { followDraftKey, readFollowDraft, writeFollowDraft } from '@/lib/crew/follow-draft';
 import PrFeedback from './PrFeedback';
 import PrDialog, { type PrSubmit } from './PrDialog';
 import TaskGroup from './TaskGroup';
@@ -117,6 +118,15 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
       setNotes([]);
     }
   }, [notesKey]);
+  // Lo escrito en el seguimiento también queda acá hasta que sale (lib/crew/follow-draft), con la misma ronda.
+  const followKey = followDraftKey(initial.id, task.round);
+  useEffect(() => {
+    setFollowUp(readFollowDraft(followKey));
+  }, [followKey]);
+  const changeFollowUp = (text: string) => {
+    setFollowUp(text);
+    writeFollowDraft(followKey, text);
+  };
   const changeNotes = (next: DiffNote[]) => {
     const clean = cleanNotes(next);
     setNotes(clean);
@@ -197,9 +207,11 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
     const prompt = followUp.trim();
     const fromPr = [...picked];
     if ((!prompt && !notes.length && !fromPr.length) || busy !== null) return;
+    const sentKey = followKey;
     const r = await act('followUp', `/api/crew/tasks/${task.id}/follow-up`, { method: 'POST', json: { prompt, notes, feedback: fromPr, model: followModel } });
     const next = (r?.data as { task?: FullTask } | undefined)?.task;
     if (!next) return;
+    writeFollowDraft(sentKey, '');
     changeNotes([]);
     setFeedback(null);
     setPicked(new Set());
@@ -724,7 +736,7 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
               rows={3}
               maxLength={LIMITS.prompt}
               value={followUp}
-              onChange={(e) => setFollowUp(e.target.value)}
+              onChange={(e) => changeFollowUp(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                   e.preventDefault();

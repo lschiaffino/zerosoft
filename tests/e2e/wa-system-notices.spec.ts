@@ -231,6 +231,10 @@ test('los avisos en los aspectos, claro y oscuro, a 1280 y 390', async ({ page, 
             ];
       for (const [app, theme, width] of combos) {
         await test.step(`${app} ${look} ${theme} ${width}`, async () => {
+          // Fuera de la app antes de cambiar tema y ancho: la página del paso anterior, abierta, se recargaba sola y
+          // cortaba el goto siguiente con net::ERR_ABORTED (de Inbox a 390 a Lines a 1280, CI del PR #2068), como en
+          // switchLook y wa-row-draft-looks.
+          await page.goto('about:blank');
           await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
           await page.setViewportSize({ width, height: width < 500 ? 844 : 860 });
           const s = app === 'inbox' ? inbox : lines;

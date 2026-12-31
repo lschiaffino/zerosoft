@@ -49,7 +49,10 @@ const STACK_ORDER = ['track', 'crm', 'chat', 'cal', 'docs', 'link'] as const;
 /** Solo las apps que ya se pueden usar: una "Próximamente" no reemplaza nada todavía. */
 const STACK = STACK_ORDER.filter((k) => !isComingSoon(k));
 
-const FAQ = ['1', '2', '3', '4', '5', '6', '7'] as const;
+/** Herramientas que la frase del hero nombra (HubSpot, Calendly, Linear, Notion, Bitly). */
+const HERO_NAMED_TOOLS = 5;
+
+const FAQ = ['1','2', '3', '4', '5', '6', '7'] as const;
 
 export async function generateMetadata(props: { params: Promise<{ locale: string }> }) {
   const { locale } = await props.params;
@@ -104,7 +107,8 @@ export default function HomePage(props: { params: Promise<{ locale: string }> })
             <br />
             <span className="lp-h1-dim">{h('hero.title2')}</span>
           </h1>
-          <p className="lp-sub">{h('hero.sub')}</p>
+          {/* Cinco herramientas con nombre y el resto contado desde el catálogo: cada app disponible reemplaza al menos una. */}
+          <p className="lp-sub">{h('hero.sub', { more: AVAILABLE_PRODUCT_KEYS.length - HERO_NAMED_TOOLS })}</p>
           <div className="lp-ctas">
             <Link className="btn btn-primary btn-lg" href="/app/start">
               {h('hero.ctaStart')}

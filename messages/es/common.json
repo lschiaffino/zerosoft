@@ -555,7 +555,7 @@
     "hero": {
       "title1": "Veintidós apps para tu equipo.",
       "title2": "Cero licencias.",
-      "sub": "Alternativas open source a HubSpot, Calendly, Linear, Notion, Bitly y 14 productos más que tu equipo paga cada mes. Corrélas en tu servidor por $0 o usalas en zerosoft Cloud.",
+      "sub": "Alternativas open source a HubSpot, Calendly, Linear, Notion, Bitly y {more} productos más que tu equipo paga cada mes. Corrélas en tu servidor por $0 o usalas en zerosoft Cloud.",
       "ctaStart": "Empezá gratis",
       "ctaSelfHost": "Hostealo vos",
       "note1": "Sin tarjeta",
@@ -1198,6 +1198,7 @@
     "download": "Descargar para Mac",
     "releases": "Todas las versiones",
     "version": "v{version}",
+    "unavailable": "Ahora no pudimos encontrar la última versión. En la página de versiones están todas.",
     "note": "Apple todavía no la notarizó. La primera vez, hacé clic derecho en la app y elegí Abrir, o corré <code>xattr -dr com.apple.quarantine ZeroBrowser.app</code>."
   },
   "desktop": {

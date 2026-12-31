@@ -26,11 +26,20 @@ export function normalizeAccessEntry(value: string): string | null {
   return DOMAIN_RE.test(domain) ? domain : null;
 }
 
+// "Ana Pérez <ana@acme.com>" o "\"Pérez, Ana\" <ana@acme.com>": lo que da copiar
+// destinatarios de Gmail u Outlook. El nombre va entre separadores y no lleva @ (salvo entre comillas).
+const NAMED_EMAIL_RE = /(^|[,;\n])(?:"[^"\n]*"|[^<>",;\n@])*<(?:mailto:)?([^<>\s,;"]+@[^<>\s,;"]+)>/gi;
+
+/** Las piezas de lo que se escribió o pegó en la lista: de "Nombre <email>" queda el email. */
+export function splitAccessText(raw: string): string[] {
+  return raw.replace(NAMED_EMAIL_RE, '$1 $2 ').split(/[\s,;]+/).filter(Boolean);
+}
+
 export function cleanAccessList(values: readonly string[]): { entries: string[]; invalid: string[] } {
   const entries = new Set<string>();
   const invalid: string[] = [];
   for (const raw of values) {
-    for (const piece of raw.split(/[\s,;]+/)) {
+    for (const piece of splitAccessText(raw)) {
       if (!piece) continue;
       const e = normalizeAccessEntry(piece);
       if (e) entries.add(e);

@@ -1,6 +1,7 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { waLinkIp } from './helpers/wa-link';
+import { dropStreamLeftovers } from './helpers/stream-leftovers';
 
 /**
  * Info del mensaje en Inbox y Lines, con el WhatsApp falso (GROUPS_FAKE=1):
@@ -199,6 +200,8 @@ async function shots(page: Page, bubble: Locator, prefix: string) {
 }
 
 test.beforeEach(async ({ page }) => {
+  // Sin la copia oculta del streaming de React: el locator estricto de la burbuja encontraba dos (CI de #2036).
+  await dropStreamLeftovers(page);
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
