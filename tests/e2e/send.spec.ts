@@ -788,3 +788,17 @@ test('lista de permitidos desde un CSV: suma lo que sirve y dice qué salteó', 
   expect(res.status()).toBe(400);
   expect((await res.json()).error).toBe('too_many_entries');
 });
+
+test('lista de permitidos: pegar destinatarios "Nombre <email>" de un mail deja los emails', async ({ page, request }) => {
+  const { id } = await makeDoc(request, 'Named list', await pdf(1));
+  await page.goto(`/en/app/send/documents/${id}`);
+  await page.getByTestId('send-link-new').click();
+  await page.getByTestId('link-name').fill('Pasted');
+  await page.getByTestId('link-access-mode').selectOption('allow');
+  await page.getByTestId('link-access-list').fill('Ana Example <ana@acme.com>, "Test, Bruno" <bruno@beta.io>; beta.io');
+  await expect(page.getByTestId('link-access-count')).toHaveText('3 of 500');
+  await page.getByTestId('link-save').click();
+  await expect(page.getByTestId('send-link-row').filter({ hasText: 'Pasted' })).toContainText('Allow list');
+  const links = (await (await request.get(`/api/send/documents/${id}/links`)).json()) as { links: Array<{ name: string; accessList: string[] }> };
+  expect(links.links.find((l) => l.name === 'Pasted')?.accessList).toEqual(['ana@acme.com', 'bruno@beta.io', 'beta.io']);
+});

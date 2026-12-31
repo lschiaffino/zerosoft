@@ -2212,6 +2212,7 @@
     "copyPhoto": "Copy photo",
     "photoCopied": "Photo copied",
     "closeViewer": "Close",
+    "viewerShowInChat": "Show in chat",
     "previous": "Previous",
     "next": "Next",
     "album": "Album, {n} photos and videos",
