@@ -41,6 +41,8 @@ export default function TrackRecentIssues({ userId }: { userId: string }) {
           onClick={() => {
             setRows([]);
             void clearRecent(userId);
+            // El botón desaparece con la lista: el foco vuelve al campo de búsqueda en vez de caer al body.
+            document.querySelector<HTMLInputElement>('[data-testid="track-search-input"]')?.focus();
           }}
         >
           {t('search.recentClear')}
