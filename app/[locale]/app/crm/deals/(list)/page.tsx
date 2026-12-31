@@ -44,6 +44,7 @@ import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import { getCurrencyContext } from '@/lib/crm-currency';
 import { convertAmount, formatMoney } from '@/lib/crm-money';
 import { dbTimestamp, dealIdleDays } from '@/lib/crm-rotting';
+import { stageDays } from '@/lib/crm-stage-time';
 import { COMMON_CURRENCIES } from '@/lib/crm-constants';
 import { listOptionSets, optionHelpersWith } from '@/lib/crm-property-options';
 import { FORECAST_CATEGORIES } from '@/lib/crm-forecast';
@@ -108,7 +109,8 @@ function formatCloseDate(cd: string | null, locale: string): string {
 
 /**
  * Anota cada deal del board con age_days (desde created_at) e idle_days
- * (desde la última actividad o email con sus contactos, o el último update).
+ * (desde la última actividad o email con sus contactos, o el último update)
+ * y stage_days (en la etapa actual; null en ganadas y perdidas).
  */
 function withAges(stages: BoardStage[]): BoardStage[] {
   const nowMs = Date.now();
@@ -118,6 +120,7 @@ function withAges(stages: BoardStage[]): BoardStage[] {
       ...d,
       age_days: Math.max(0, Math.floor((nowMs - dbTimestamp(d.created_at)) / 86_400_000)),
       idle_days: dealIdleDays(d, nowMs),
+      stage_days: stageDays(d.stage_entered_at, { closed: !!(col.stage.is_won || col.stage.is_lost), nowMs }),
     })),
   }));
 }
@@ -489,6 +492,7 @@ export default async function DealsPage(props: DealsPageProps) {
         closeDate: formatCloseDate(d.close_date, locale),
         closeDateIso: d.close_date ?? '',
         age: Math.max(0, Math.floor((stop - start) / dayMs)),
+        timeInStage: stageDays(d.stage_entered_at, { closed: !!d.closed_at }),
         contacts: contactCounts.get(d.id) ?? 0,
         created: formatDate(d.created_at, locale),
         lastActivity: formatActivityDate(d.last_activity_at, locale),

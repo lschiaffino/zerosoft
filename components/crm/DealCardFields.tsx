@@ -25,6 +25,8 @@ export interface CardDeal {
   next_step?: string | null;
   created_at?: string;
   last_activity_at?: string | null;
+  /** Días en la etapa actual (lib/crm-stage-time.ts); null en ganadas, perdidas o sin historial. */
+  stage_days?: number | null;
   custom?: string;
 }
 
@@ -99,6 +101,7 @@ function instant(value: string | null | undefined, locale: string): string {
  */
 export default function DealCardFields({ deal, keys, customDefs, owners, locale, timeZone, footExtra }: DealCardFieldsProps) {
   const t = useTranslations('crm');
+  const tStage = useTranslations('crmStage');
   const crmOpts = useCrmOptions();
   const custom = parseCustom(deal.custom);
   const defs = new Map(customDefs.map((d) => [d.name, d]));
@@ -166,6 +169,9 @@ export default function DealCardFields({ deal, keys, customDefs, owners, locale,
         break;
       case 'lastActivity':
         if (deal.last_activity_at) rows.push({ key: k, label: label(k), value: instant(deal.last_activity_at, locale) });
+        break;
+      case 'timeInStage':
+        if (deal.stage_days != null) rows.push({ key: k, label: tStage('timeInStage'), value: tStage('days', { n: deal.stage_days }) });
         break;
       default:
         break;

@@ -496,6 +496,7 @@ export function CardLayoutPanel({
   me: { id: string; name: string };
 }) {
   const t = useTranslations('crm');
+  const tStage = useTranslations('crmStage');
   const [pipelineId, setPipelineId] = useState(
     initialPipelineId && (pipelines.some((p) => p.id === initialPipelineId) || (leadLayout && initialPipelineId === LEAD_BOARD))
       ? initialPipelineId
@@ -511,7 +512,8 @@ export function CardLayoutPanel({
   const fieldsHere = isLeads ? leadCustomFields : customFields;
   const layout = layouts[pipelineId] ?? { properties: [] };
   const customLabel = new Map(fieldsHere.map((f) => [`custom.${f.name}`, f.label]));
-  const labelOf = (k: string) => customLabel.get(k) ?? (t.has(cardLabelKey(k, entity)) ? t(cardLabelKey(k, entity)) : k);
+  const labelOf = (k: string) =>
+    customLabel.get(k) ?? (k === 'timeInStage' && !isLeads ? tStage('timeInStage') : t.has(cardLabelKey(k, entity)) ? t(cardLabelKey(k, entity)) : k);
   const builtins: readonly string[] = isLeads ? LEAD_CARD_PROPERTIES : CARD_PROPERTIES;
   const available = [...builtins, ...fieldsHere.map((f) => `custom.${f.name}`)].filter((k) => !layout.properties.includes(k));
   const target = isLeads ? { entity: 'leads' } : { pipelineId };
@@ -572,6 +574,7 @@ export function CardLayoutPanel({
     next_step: t('layouts.sample.nextStep'),
     created_at: `${inDays(-12)} 12:00:00`,
     last_activity_at: `${inDays(-2)} 12:00:00`,
+    stage_days: 5,
     custom: JSON.stringify(Object.fromEntries(customFields.map((f) => [f.name, f.label]))),
   };
   // Las personalizadas de muestra muestran su nombre como valor (texto), sin inventar datos.

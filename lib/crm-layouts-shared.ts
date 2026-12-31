@@ -105,6 +105,7 @@ export const CARD_PROPERTIES = [
   'nextStep',
   'createdAt',
   'lastActivity',
+  'timeInStage',
 ] as const;
 
 /** Lo que ya mostraba la tarjeta. */

@@ -5,6 +5,7 @@
  */
 import { shiftReminder } from './crm-tasks-shared';
 import { recordStageEntry, undoStageEntry } from './crm-stage-history';
+import { stageEnteredSql } from './crm-stage-time';
 import { closeDateAfterMove, closeDateAutoOf, closeDateClearOnReopenOf, closedOnCreate, stageKind, todayIn } from './crm-deal-close';
 import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds, workspaceEditRule } from './crm-refs';
 import { activityBodyText, plainToMarkdown, sanitizeNoteMarkdown, type NoteFormat } from './crm-note-format';
@@ -2088,7 +2089,13 @@ export const STALLED_DEAL_SQL = `EXISTS (
     ) >= (CASE WHEN sx.rotting_days IS NOT NULL AND sx.rotting_days > 0 THEN sx.rotting_days ELSE 14 END) + 1
 )`;
 
-export type DealListRow = CrmDealRow & { stage_name: string | null; company_name: string | null; company_id: string | null } & PrivateRefFlags;
+export type DealListRow = CrmDealRow & {
+  stage_name: string | null;
+  company_name: string | null;
+  company_id: string | null;
+  /** Entrada a la etapa actual (lib/crm-stage-time.ts); NULL si el historial no la tiene. */
+  stage_entered_at?: string | null;
+} & PrivateRefFlags;
 
 const DEAL_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
   name: { expr: 'd.name', type: 'text' },
@@ -2592,7 +2599,8 @@ export async function listDeals(
       `SELECT d.*, s.name AS stage_name,
          (SELECT co.name FROM crm_deal_companies pdc JOIN crm_companies co ON co.id = pdc.company_id
           WHERE pdc.deal_id = d.id AND pdc.is_primary = 1) AS company_name,
-         (SELECT pdc.company_id FROM crm_deal_companies pdc WHERE pdc.deal_id = d.id AND pdc.is_primary = 1) AS company_id
+         (SELECT pdc.company_id FROM crm_deal_companies pdc WHERE pdc.deal_id = d.id AND pdc.is_primary = 1) AS company_id,
+         ${stageEnteredSql('d')} AS stage_entered_at
        FROM crm_deals d
        LEFT JOIN crm_stages s ON s.id = d.stage_id
        WHERE ${whereSql}
@@ -2645,9 +2653,12 @@ export interface BoardDeal extends CrmDealRow, PrivateRefFlags {
   last_email_at: string | null;
   /** amount convertido a la moneda base del workspace (totales del board). */
   amount_base: number;
-  /** Calculados en la page (días desde created_at / última actividad). */
+  /** Entrada a la etapa actual (lib/crm-stage-time.ts); NULL si el historial no la tiene. */
+  stage_entered_at?: string | null;
+  /** Calculados en la page (días desde created_at / última actividad / entrada a la etapa). */
   age_days?: number;
   idle_days?: number;
+  stage_days?: number | null;
   /** Score con IA guardado (lib/crm-ai.ts) y su primera razón. */
   ai_score?: number | null;
   ai_reason?: string;
@@ -2695,6 +2706,7 @@ export async function listDealsForBoard(
             JOIN crm_email_contacts ec ON ec.contact_id = edc.contact_id
             JOIN crm_emails e ON e.id = ec.email_id
           WHERE edc.deal_id = d.id AND e.sent_at != '') AS last_email_at,
+         ${stageEnteredSql('d')} AS stage_entered_at,
          ${baseAmountSql('d')} AS amount_base
        FROM crm_deals d
        LEFT JOIN crm_contacts c ON c.id = (

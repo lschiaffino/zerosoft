@@ -150,7 +150,10 @@ function applyMove(cols: BoardStage[], dealId: string, stageId: string, beforeId
   const fromCol = cols.find((c) => c.deals.some((d) => d.id === dealId));
   const moved = fromCol?.deals.find((d) => d.id === dealId);
   if (!fromCol || !moved) return cols;
-  const movedDeal: BoardDeal = { ...moved, stage_id: stageId };
+  const toCol = cols.find((c) => c.stage.id === stageId);
+  // Otra etapa: el tiempo en la etapa vuelve a cero (nada en ganada o perdida) hasta que llegue el del server.
+  const stageDays = fromCol.stage.id === stageId ? moved.stage_days : toCol && (toCol.stage.is_won || toCol.stage.is_lost) ? null : 0;
+  const movedDeal: BoardDeal = { ...moved, stage_id: stageId, stage_days: stageDays };
   return cols.map((col) => {
     const remaining = col.deals.filter((d) => d.id !== dealId);
     if (col.stage.id !== stageId) return recompute({ ...col, deals: remaining });
