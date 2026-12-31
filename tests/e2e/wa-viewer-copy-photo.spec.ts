@@ -61,6 +61,8 @@ async function stubClipboard(page: Page) {
   await page.addInitScript(() => {
     const w = window as unknown as { __copied: Copied[] };
     w.__copied = [];
+    // En about:blank (switchLook pasa por ahí) no hay navigator.clipboard.
+    if (!navigator.clipboard) return;
     Object.defineProperty(navigator.clipboard, 'write', {
       configurable: true,
       value: async (items: ClipboardItem[]) => {
