@@ -57,7 +57,7 @@ import { TrackToast, useToday } from './InlineEditors';
 import { isPendingIssue, useCreateShortcut, useIssueStore, type IssueDraft, type ProjectMap } from './useIssueStore';
 import { labelsForTeam, useWorkspaceLabels } from './LabelPicker';
 import { rowTargetId, useTrackCommands } from './trackCommands';
-import { pushNotice, pushUndo, scheduleDelete } from './trackUndo';
+import { pendingDeleteIds, pushNotice, pushUndo, scheduleDelete } from './trackUndo';
 import { requestRename } from './InlineTitleEdit';
 import { revealIssue } from './revealIssue';
 import { requestMarkDuplicate, undoMarkDuplicate } from './duplicateApi';
@@ -66,7 +66,9 @@ import { projectPath } from '@/lib/track-routes';
 import { TRACK_ISSUES_CHANGED } from './trackEvents';
 import { useTrackLive } from './useTrackLive';
 import { releaseLabel, useReleases } from './useReleases';
-import { useIssuePages } from './useIssuePages';
+import { ISSUES_PAGE_SIZE, useIssuePages } from './useIssuePages';
+import { fetchViewIssues, viewCsv, viewCsvFilename, viewExportOrder, VIEW_EXPORT_MAX } from '@/lib/track-view-export';
+import { downloadFile } from './planning/shared';
 import { useListViews, useViewChannels, useViewSubscriptions, type ListViewsSource } from './useListViews';
 import { buildTrackUiLabels } from './ui-labels';
 import type { QuickIssueDefaults } from './QuickIssueModal';
@@ -82,6 +84,18 @@ const SaveViewDialog = dynamic(() => import('./SaveViewDialog'));
 const ALL_PROPS: DisplayProp[] = ['id', 'priority', 'status', 'labels', 'cycle', 'milestone', 'release', 'due', 'assignee', 'project', 'estimate', 'links', 'status_time', 'created', 'updated'];
 const SUBGROUP_SEP = '\u0001';
 const DEFAULT_LAYOUTS: readonly ListLayout[] = ['list', 'board'];
+
+/** Lo que la vista deja ver de una lista de issues (el cycle o el label de la página y los terminados). */
+function inViewScope(list: TrackIssueWithStatus[], scope: Pick<ListScope, 'cycleId' | 'labelIds'>, completed: ListPrefs['completed'], today: string): TrackIssueWithStatus[] {
+  // En la vista de un cycle, un issue que se pasó a otro cycle sale de la lista en el momento (el server ya no lo traería).
+  let inScope = scope.cycleId ? list.filter((i) => i.cycle_id === scope.cycleId) : list;
+  // En la página de un label, lo mismo con un issue al que le sacan el label.
+  if (scope.labelIds?.length) {
+    const want = new Set(scope.labelIds);
+    inScope = inScope.filter((i) => labelIdsOf(i.labels).some((id) => want.has(id)));
+  }
+  return filterCompleted(inScope, completed, today);
+}
 
 /** Lo que la lista de un team suma a la lista común (Linear: la vista de un team). */
 export interface TrackListTeam {
@@ -496,16 +510,10 @@ export default function TrackIssueList({
     return () => window.removeEventListener(TRACK_ISSUES_CHANGED, onChanged);
   }, [reload]);
 
-  const visible = useMemo(() => {
-    // En la vista de un cycle, un issue que se pasó a otro cycle sale de la lista en el momento (el server ya no lo traería).
-    let inScope = scope.cycleId ? store.issues.filter((i) => i.cycle_id === scope.cycleId) : store.issues;
-    // En la página de un label, lo mismo con un issue al que le sacan el label.
-    if (scope.labelIds?.length) {
-      const want = new Set(scope.labelIds);
-      inScope = inScope.filter((i) => labelIdsOf(i.labels).some((id) => want.has(id)));
-    }
-    return filterCompleted(inScope, prefs.completed, today);
-  }, [store.issues, prefs.completed, today, scope.cycleId, scope.labelIds]);
+  const visible = useMemo(
+    () => inViewScope(store.issues, { cycleId: scope.cycleId, labelIds: scope.labelIds }, prefs.completed, today),
+    [store.issues, prefs.completed, today, scope.cycleId, scope.labelIds],
+  );
   const shownTotal = pages.hasMore ? pages.total : visible.length;
   useEffect(() => {
     onCount?.(shownTotal);
@@ -725,6 +733,55 @@ export default function TrackIssueList({
     today,
   };
 
+  // ⌘K › Export view as CSV (como Linear): toda la consulta de la vista, no solo lo cargado, en el orden en que
+  // se ve (grupos en su orden propio). Mismas columnas que el export del workspace.
+  const exportViewCsv = async () => {
+    let res: { rows: TrackIssueWithStatus[]; total: number };
+    try {
+      res = await fetchViewIssues(async (page) => {
+        const r = await fetch(`/api/track/issues?${query}&page=${page}&pageSize=${ISSUES_PAGE_SIZE}`);
+        if (!r.ok) throw new Error(String(r.status));
+        return (await r.json()) as { rows: TrackIssueWithStatus[]; total: number };
+      }, ISSUES_PAGE_SIZE);
+    } catch {
+      pushNotice(tx('views.exportError'));
+      return;
+    }
+    const hidden = pendingDeleteIds();
+    const rows = inViewScope(res.rows.filter((i) => !hidden.has(i.id)), { cycleId: scope.cycleId, labelIds: scope.labelIds }, prefs.completed, today);
+    if (!rows.length) {
+      pushNotice(tx('views.exportEmpty'));
+      return;
+    }
+    const onBoard = prefs.layout === 'board';
+    const groupBy: IssueGroupBy = onBoard ? boardGroup : prefs.layout === 'list' ? listGroup : 'none';
+    // El tablero de varios teams junta los status por nombre en columnas canónicas: se ordena igual que él.
+    const canonical = onBoard && !singleTeam;
+    const grouped = canonical ? remapToCanonical(rows, board.statuses) : rows;
+    const byId = new Map(rows.map((i) => [i.id, i]));
+    const ordered = viewExportOrder(grouped, {
+      groupBy,
+      subGroupBy: onBoard ? boardRows : subGroup,
+      groupOrder: groupBy === 'none' ? undefined : prefs.groupOrder?.[groupBy],
+      ctx: {
+        statuses: (onBoard ? board.statuses : singleTeam?.statuses) as TrackStatusRow[] | undefined,
+        statusByName: !onBoard && !singleTeam,
+        activeFirst: !onBoard,
+        projectNames,
+        milestones,
+        releases: groupReleases,
+        today,
+      },
+    }).map((i) => byId.get(i.id) ?? i);
+    const name = activeView?.name ?? (team ? projectNames[team.projectId] : '') ?? '';
+    downloadFile(viewCsvFilename(name, today), `\uFEFF${viewCsv(ordered, (id) => projectNames[id] ?? '')}`, 'text/csv;charset=utf-8');
+    pushNotice(
+      res.total > VIEW_EXPORT_MAX
+        ? tx('views.exportCapped', { count: ordered.length, total: res.total })
+        : tx('views.exportDone', { count: ordered.length }),
+    );
+  };
+
   // ---------- ⌘K y atajos de una tecla (selección › fila activa › bajo el mouse) ----------
 
   useTrackCommands({
@@ -837,9 +894,18 @@ export default function TrackIssueList({
     },
     t: (k, v) => tc(k, v),
     formatDay: (iso) => formatDay(iso, locale, today),
-    // ⌘K en una vista guardada: seguirla o dejar de seguirla (Linear: "Subscribe to view").
+    // ⌘K en la vista: exportarla a CSV y, si es una vista guardada, seguirla (Linear: "Subscribe to view").
     viewContext: () => {
-      if (!activeView) return null;
+      if (pages.state !== 'ok') return null;
+      const exportAction = {
+        id: 'view-export-csv',
+        label: tx('views.exportCsv'),
+        keywords: 'export csv download spreadsheet excel view exportar descargar planilla vista exportar baixar planilha',
+        icon: { kind: 'glyph' as const, name: 'open' as const },
+        run: () => void exportViewCsv(),
+      };
+      // Fuera de una vista guardada aparece al tipear ("export", "csv"): la paleta vacía sigue siendo la de siempre.
+      if (!activeView) return { title: tx('views.thisView'), actions: [{ ...exportAction, searchOnly: true }] };
       const on = viewSubs.isSubscribed(activeView.id);
       return {
         title: activeView.name,
@@ -851,6 +917,7 @@ export default function TrackIssueList({
             icon: { kind: 'glyph', name: 'bell' },
             run: () => void viewSubs.toggle(activeView.id, !on, activeView.name),
           },
+          exportAction,
         ],
       };
     },
