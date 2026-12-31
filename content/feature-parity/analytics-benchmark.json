@@ -4465,8 +4465,13 @@
         "es": "Cohortes anidadas",
         "pt": "Coortes aninhadas"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "A rule group can require a person to be in or not in up to 5 other cohorts, dynamic or static, up to 5 levels deep. Saving rejects cycles and cohorts from other projects; a deleted cohort is marked in the editor and counts as empty",
+        "es": "Un grupo de reglas puede pedir que la persona esté o no esté en hasta 5 cohortes más, dinámicas o estáticas, con hasta 5 niveles. Al guardar se rechazan los ciclos y las cohortes de otros proyectos; una cohorte borrada se marca en el editor y cuenta como vacía",
+        "pt": "Um grupo de regras pode exigir que a pessoa esteja ou não esteja em até 5 outras coortes, dinâmicas ou estáticas, com até 5 níveis. Ao salvar, ciclos e coortes de outros projetos são rejeitados; uma coorte excluída aparece marcada no editor e conta como vazia"
+      }
     },
     {
       "id": "cohort-behavior-event",

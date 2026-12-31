@@ -5,7 +5,7 @@ import PublicLinksNotice from './PublicLinksNotice';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { CohortDto, CohortGroup, PropertyFilter } from '@/lib/analytics/types';
-import { apiErrorText, api, fmtNumber, notifyChanged } from './client';
+import { ApiError, apiErrorText, api, fmtNumber, notifyChanged } from './client';
 import { EventInput, FilterList, cleanFilters, useProjectMeta, type ProjectMeta } from './Filters';
 
 /**
@@ -14,12 +14,37 @@ import { EventInput, FilterList, cleanFilters, useProjectMeta, type ProjectMeta 
  * personas entran hoy y lleva a la lista.
  */
 type Behavior = CohortGroup['behaviors'][number];
+type CohortRef = CohortGroup['cohorts'][number];
+export interface CohortOption {
+  id: string;
+  name: string;
+}
 
-/** Un grupo de reglas: propiedades de la persona y lo que hizo o no hizo. Dentro del grupo, todo con AND. */
-function GroupEditor({ group, onChange, meta, index, onRemove }: { group: CohortGroup; onChange: (g: CohortGroup) => void; meta: ProjectMeta; index: number; onRemove?: () => void }) {
+/** Errores de la API que tienen su propio mensaje en el editor. */
+const NESTING_ERRORS = { cohort_cycle: 'errorCycle', cohort_not_found: 'errorNotFound', cohort_too_deep: 'errorTooDeep' } as const;
+
+/** Un grupo de reglas: propiedades de la persona, lo que hizo o no hizo y otras cohortes. Dentro del grupo, todo con AND. */
+function GroupEditor({
+  group,
+  onChange,
+  meta,
+  index,
+  onRemove,
+  cohortOptions,
+}: {
+  group: CohortGroup;
+  onChange: (g: CohortGroup) => void;
+  meta: ProjectMeta;
+  index: number;
+  onRemove?: () => void;
+  cohortOptions: CohortOption[];
+}) {
   const t = useTranslations('analytics.cohorts');
   const tc = useTranslations('analytics.common');
   const setB = (i: number, patch: Partial<Behavior>) => onChange({ ...group, behaviors: group.behaviors.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
+  const refs = group.cohorts ?? [];
+  const setC = (i: number, patch: Partial<CohortRef>) => onChange({ ...group, cohorts: refs.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
+  const unused = cohortOptions.find((o) => !refs.some((c) => c.cohortId === o.id));
   return (
     <fieldset className="an-series" data-testid="an-cohort-group">
       <legend className="an-series-legend">{t('groupN', { n: index + 1 })}</legend>
@@ -56,6 +81,43 @@ function GroupEditor({ group, onChange, meta, index, onRemove }: { group: Cohort
         >
           + {t('addBehavior')}
         </button>
+      </div>
+      <span className="label">{t('cohortRefsTitle')}</span>
+      {refs.map((c, i) => {
+        const known = cohortOptions.some((o) => o.id === c.cohortId);
+        return (
+          <div key={i} className="an-row an-wrap an-cohort-ref" data-testid="an-cohort-ref">
+            <div className="an-row an-cohort-ref-pair">
+              <select className="select" data-testid="an-cohort-ref-op" aria-label={t('inOrNot')} value={c.negate ? 'no' : 'yes'} onChange={(e) => setC(i, { negate: e.target.value === 'no' })}>
+                <option value="yes">{t('inCohort')}</option>
+                <option value="no">{t('notInCohort')}</option>
+              </select>
+              <select className="select" data-testid="an-cohort-ref-pick" aria-label={t('cohortPick')} aria-invalid={!known || undefined} value={c.cohortId} onChange={(e) => setC(i, { cohortId: e.target.value })}>
+                {!known && <option value={c.cohortId}>{t('deletedCohort')}</option>}
+                {cohortOptions.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ ...group, cohorts: refs.filter((_, j) => j !== i) })}>
+              {tc('remove')}
+            </button>
+          </div>
+        );
+      })}
+      <div className="an-row an-wrap">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          data-testid="an-cohort-ref-add"
+          disabled={refs.length >= 5 || !cohortOptions.length}
+          title={!cohortOptions.length ? t('noOtherCohorts') : refs.length >= 5 ? t('cohortRefsMax') : undefined}
+          onClick={() => onChange({ ...group, cohorts: [...refs, { cohortId: (unused ?? cohortOptions[0]).id, negate: false }] })}
+        >
+          + {t('addCohortRef')}
+        </button>
         {onRemove && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={onRemove}>
             {t('removeGroup')}
@@ -68,15 +130,26 @@ function GroupEditor({ group, onChange, meta, index, onRemove }: { group: Cohort
 
 /** Lo que estaba guardado con el formato anterior (propiedades y una regla) es un solo grupo. */
 function initialGroups(c: CohortDto): CohortGroup[] {
-  if (c.definition.groups?.length) return c.definition.groups;
-  return [{ properties: c.definition.properties, behaviors: c.definition.behavior ? [{ ...c.definition.behavior, negate: false }] : [] }];
+  if (c.definition.groups?.length) return c.definition.groups.map((g) => ({ ...g, cohorts: g.cohorts ?? [] }));
+  return [{ properties: c.definition.properties, behaviors: c.definition.behavior ? [{ ...c.definition.behavior, negate: false }] : [], cohorts: [] }];
 }
 
 /**
  * Cohorte (como las de PostHog). Dinámica: grupos de reglas unidos con O.
  * Estática: una lista subida en CSV o guardada desde una lista de personas.
  */
-export default function CohortEditor({ projectId, cohort, publicLinks = [] }: { projectId: string; cohort: CohortDto; publicLinks?: Array<{ shareId: string; name: string }> }) {
+export default function CohortEditor({
+  projectId,
+  cohort,
+  publicLinks = [],
+  cohortOptions = [],
+}: {
+  projectId: string;
+  cohort: CohortDto;
+  publicLinks?: Array<{ shareId: string; name: string }>;
+  /** Las otras cohortes del proyecto, para "está en" / "no está en". */
+  cohortOptions?: CohortOption[];
+}) {
   const t = useTranslations('analytics.cohorts');
   const tc = useTranslations('analytics.common');
   const locale = useLocale();
@@ -112,7 +185,7 @@ export default function CohortEditor({ projectId, cohort, publicLinks = [] }: { 
             type: 'dynamic',
             properties: [],
             behavior: null,
-            groups: groups.map((g) => ({ properties: cleanFilters(g.properties as PropertyFilter[]).map((p) => ({ ...p, type: 'person' })), behaviors: g.behaviors })),
+            groups: groups.map((g) => ({ properties: cleanFilters(g.properties as PropertyFilter[]).map((p) => ({ ...p, type: 'person' })), behaviors: g.behaviors, cohorts: g.cohorts ?? [] })),
           };
       await api(`/api/analytics/cohorts/${cohort.id}`, { method: 'PATCH', body: { name, definition } });
       await refreshCount();
@@ -120,7 +193,8 @@ export default function CohortEditor({ projectId, cohort, publicLinks = [] }: { 
       notifyChanged();
       router.refresh();
     } catch (err) {
-      setMsg({ ok: false, text: apiErrorText(err, tc) });
+      const nesting = err instanceof ApiError ? NESTING_ERRORS[err.code as keyof typeof NESTING_ERRORS] : undefined;
+      setMsg({ ok: false, text: nesting ? t(nesting) : apiErrorText(err, tc) });
     } finally {
       setBusy(false);
     }
@@ -186,21 +260,21 @@ export default function CohortEditor({ projectId, cohort, publicLinks = [] }: { 
           <>
             <p className="an-note">{t('groupsHelp')}</p>
             {groups.map((g, i) => (
-              <GroupEditor key={i} index={i} group={g} meta={meta} onChange={(next) => setGroups(groups.map((x, j) => (j === i ? next : x)))} onRemove={groups.length > 1 ? () => setGroups(groups.filter((_, j) => j !== i)) : undefined} />
+              <GroupEditor key={i} index={i} group={g} meta={meta} cohortOptions={cohortOptions} onChange={(next) => setGroups(groups.map((x, j) => (j === i ? next : x)))} onRemove={groups.length > 1 ? () => setGroups(groups.filter((_, j) => j !== i)) : undefined} />
             ))}
             <button
               type="button"
               className="btn btn-sm an-self-start"
               disabled={groups.length >= 10}
               title={groups.length >= 10 ? t('groupsMax') : undefined}
-              onClick={() => setGroups([...groups, { properties: [], behaviors: [] }])}
+              onClick={() => setGroups([...groups, { properties: [], behaviors: [], cohorts: [] }])}
             >
               + {t('addGroup')}
             </button>
           </>
         )}
         <div className="an-row an-wrap">
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy} data-testid="an-cohort-save">
             {tc('save')}
           </button>
           {count !== null && (
