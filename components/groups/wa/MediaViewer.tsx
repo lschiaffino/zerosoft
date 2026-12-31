@@ -9,6 +9,8 @@ import { Close, Download } from './icons';
 import { posterFrame } from './format';
 import { TOUCH_QUERY, useBackLayer, useMediaQuery } from './backLayer';
 import { MediaUnavailable, refetchMedia } from './MediaParts';
+import { Pip } from './icons';
+import { keepPipPlaying, pipSupported } from './pip';
 
 export interface ViewerItem {
   id: string;
@@ -51,6 +53,11 @@ export default function MediaViewer({
   // Lo que no cargó (el archivo ya no está donde estaba) y lo que volvió con "bajar de nuevo", por elemento.
   const [broken, setBroken] = useState<Record<string, boolean>>({});
   const [fresh, setFresh] = useState<Record<string, string>>({});
+  // Imagen en imagen (components/groups/wa/pip.ts): con el botón o con el de los controles del navegador, el video pasa a
+  // la ventanita, se muda al body y el visor se cierra; sigue sonando mientras se usa el chat.
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [canPip, setCanPip] = useState(false);
+  useEffect(() => setCanPip(pipSupported()), []);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -69,6 +76,7 @@ export default function MediaViewer({
   if (!it || typeof document === 'undefined') return null;
   const src = fresh[it.id] ?? it.url;
   const markBroken = () => setBroken((b) => ({ ...b, [it.id]: true }));
+  const isVideo = it.type.startsWith('video/');
   const when = parseDbUtc(it.createdAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return createPortal(
     <div className="wa-viewer" role="dialog" aria-modal="true" aria-label={t('viewer')}>
@@ -86,6 +94,18 @@ export default function MediaViewer({
         <a className="wa-icon-btn" href={src} download={it.name || undefined} target="_blank" rel="noreferrer" aria-label={t('download')} title={t('download')}>
           <Download />
         </a>
+        {canPip && isVideo && !broken[it.id] && (
+          <button
+            type="button"
+            className="wa-icon-btn"
+            data-testid="viewer-pip"
+            onClick={() => void videoRef.current?.requestPictureInPicture().catch(() => undefined)}
+            aria-label={t('viewerPip')}
+            title={t('viewerPip')}
+          >
+            <Pip />
+          </button>
+        )}
         <button ref={closeRef} type="button" className="wa-icon-btn" onClick={onClose} aria-label={t('closeViewer')} title={t('closeViewer')}>
           <Close />
         </button>
@@ -106,7 +126,21 @@ export default function MediaViewer({
             }}
           />
         ) : it.type.startsWith('video/') ? (
-          <video key={it.id} src={src} controls autoPlay playsInline onError={markBroken} />
+          <video
+            key={it.id}
+            ref={(el) => {
+              if (!el) return;
+              videoRef.current = el;
+              const enter = () => keepPipPlaying(el) && onClose();
+              el.addEventListener('enterpictureinpicture', enter);
+              return () => el.removeEventListener('enterpictureinpicture', enter);
+            }}
+            src={src}
+            controls
+            autoPlay
+            playsInline
+            onError={markBroken}
+          />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
