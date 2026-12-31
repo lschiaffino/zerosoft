@@ -158,6 +158,7 @@ import { useExpressionShortcuts } from './wa/useExpressionShortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
 import { orderMessageMenu } from './wa/message-menu-order';
 import { withMessageMenuIcons } from './wa/message-menu-icons';
+import { canCopyImage, copyImage, copyableImageUrl } from './wa/copy-image';
 import SelectionBar from './wa/SelectionBar';
 import { QuoteKindIcon, QuoteThumb } from './wa/QuoteParts';
 import { EventCard, editDraftOf, waEventOf } from './wa/EventCard';
@@ -1905,6 +1906,15 @@ export default function ChatThread(props: ThreadProps) {
     return 'ok';
   };
 
+  async function copyPhoto(url: string) {
+    try {
+      await copyImage(url);
+      showToast(t('wa.photoCopied'));
+    } catch {
+      showToast(errText('generic'), true);
+    }
+  }
+
   async function copyText(m: MessageDto) {
     try {
       await navigator.clipboard.writeText(waText(m));
@@ -2182,6 +2192,9 @@ export default function ChatThread(props: ThreadProps) {
     if (can.pin) items.push({ key: 'pin', label: m.pinnedAt ? t('thread.unpin') : t('thread.pin'), onSelect: () => void togglePin(m) });
     if (can.forward) items.push({ key: 'forward', label: t('thread.forward'), onSelect: () => selection.startForward(m.id) });
     if (m.body.trim() && !m.deletedAt) items.push({ key: 'copy', label: t('thread.copy'), onSelect: () => void copyText(m) });
+    // Copiar foto, como la app de escritorio de WhatsApp: la foto va al portapapeles para pegarla en otro lado.
+    if (m.media?.kind === 'image' && copyableImageUrl(m.media.url) && !m.media.pending && !m.media.viewOnce && !m.deletedAt && canCopyImage())
+      items.push({ key: 'copyImage', label: t('wa.copyPhoto'), onSelect: () => void copyPhoto(m.media!.url) });
     if (can.edit) items.push({ key: 'edit', label: t('thread.edit'), onSelect: () => startEdit(m) });
     if (m.media?.kind === 'sticker' && m.media.url && !m.media.pending && !m.deletedAt) items.push({ key: 'stickerFav', label: t('wa.stickers.addFavorite'), onSelect: () => void favoriteSticker(m.id) });
     // Grupo, mensaje de otra persona: escribirle por privado (con la cita o sin ella), como en WhatsApp.
@@ -4150,7 +4163,18 @@ export default function ChatThread(props: ThreadProps) {
           refresh();
         }}
       />
-      {viewerIndex >= 0 && <MediaViewer items={viewerItems} index={viewerIndex} onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)} onClose={() => setViewerAt(null)} />}
+      {viewerIndex >= 0 && (
+        <MediaViewer
+          items={viewerItems}
+          index={viewerIndex}
+          onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)}
+          onClose={() => setViewerAt(null)}
+          onShowInChat={(id) => {
+            const m = messages.find((x) => x.id === id);
+            if (m) window.setTimeout(() => jumpTo(m), 0);
+          }}
+        />
+      )}
       {photoOpen && chat.pictureUrl && (
         <MediaViewer
           items={[{ id: 'photo', url: chat.pictureUrl, type: 'image/jpeg', name: chat.name, caption: '', author: chat.name, createdAt: new Date().toISOString() }]}

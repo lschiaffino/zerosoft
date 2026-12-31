@@ -152,6 +152,7 @@ import { rememberUploadPreview, rememberUploadSize, uploadPreview } from './Docs
 import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './DocsEditorPlugins';
 import EmojiShortcodePopover from './EmojiShortcodePopover';
 import DocsFindBar from './DocsFindBar';
+import { replaceAll, replaceOne, type DocsReplaceField } from '@/lib/docs-replace';
 import { loadDocsEmoji } from '@/lib/docs-emoji';
 import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
 import { readSkinTone, withSkinTone } from '@/lib/emoji-skin';
@@ -4410,6 +4411,29 @@ export default function DocsEditor({
       sel?.addRange(back.range);
     }
   }, []);
+  /** Reemplazar desde la barra de Cmd+F: un paso del historial (⌘Z lo deshace) y se guarda. */
+  const replaceForFind = useMemo(() => {
+    const apply = (res: { title: string; blocks: DocsBlock[] } | null) => {
+      if (!res) return;
+      const titleChanged = res.title !== titleNow.current;
+      if (titleChanged) setTitle(res.title);
+      if (res.blocks !== blocksNow.current) setBlocks(res.blocks);
+      triggerSaveRef.current(res.blocks, titleChanged ? res.title : undefined);
+    };
+    const canEdit = (i: number) => !noEditRef.current[i];
+    return {
+      one: (field: DocsReplaceField, nth: number, ofField: number, query: string, text: string) => {
+        const res = replaceOne(titleNow.current, blocksNow.current, field, nth, ofField, query, text, canEdit);
+        apply(res);
+        return !!res;
+      },
+      all: (query: string, text: string) => {
+        const res = replaceAll(titleNow.current, blocksNow.current, query, text, canEdit);
+        if (res.count) apply(res);
+        return res.count;
+      },
+    };
+  }, [setBlocks]);
   /** Abre los toggles cerrados que esconden el bloque (como Notion); en edición queda guardado. */
   const revealForFind = useCallback(
     (id: string): boolean => {
@@ -5232,6 +5256,7 @@ export default function DocsEditor({
           step={findStep}
           reveal={revealForFind}
           onClose={closeFind}
+          replace={mode === 'edit' ? replaceForFind : undefined}
         />
       )}
 

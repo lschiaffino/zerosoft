@@ -18,7 +18,7 @@ import {
 import type { BulkEditField } from '@/components/crm/BulkEditControls';
 import { customBulkFields } from '@/components/crm/bulkFields';
 import { customCells, customColumns, customFilterTypes, extraSortOptions } from '@/components/crm/customFieldViews';
-import { isExtraSort, type ExtraSort } from '@/lib/crm-list-sort';
+import { isExtraSort, thenBySort, type ExtraSort } from '@/lib/crm-list-sort';
 import { formatActivityDate } from '@/lib/crm-activity-dates';
 import { listMembers } from '@/lib/teams';
 import { optionHelpersFor } from '@/lib/crm-property-options';
@@ -111,6 +111,8 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
     COMPANY_SORTS.includes(sortParam ?? '') || isExtraSort(sortParam, customTypes)
       ? (sortParam as NonNullable<CompanyFilter['sort']>)
       : 'newest';
+  // "Después por": otro orden de otra columna que desempata el primero (con Más nuevos/antiguos no hay empates).
+  const sort2 = thenBySort(sort, state.sort2, (v) => COMPANY_SORTS.includes(v) || isExtraSort(v, customTypes));
 
   // Industrias presentes para el filtro (select): solo las de empresas que la persona ve.
   const industries = await listIndustries(user.id, scope);
@@ -187,6 +189,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
     filterEnv: { viewerId: realUserId(user), timeZone, strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     customTypes,
     sort,
+    sort2: sort2 || undefined,
     page,
     pageSize,
   });
@@ -287,6 +290,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
   });
   if (filtersParam) query.filters = filtersParam;
   if (sort !== 'newest') query.sort = sort;
+  if (sort2) query.sort2 = sort2;
   // Estado de la vista (para guardarla) y params que conservan los links del listado.
   const viewState = { ...query };
   if (qf) {
@@ -369,6 +373,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
         custom={custom}
         advanced={filtersParam || undefined}
         sort={sort}
+        sort2={sort2}
         industries={industries}
         lifecycles={lifecycles}
         owners={owners}

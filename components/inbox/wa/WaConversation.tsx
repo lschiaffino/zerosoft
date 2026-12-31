@@ -34,6 +34,7 @@ import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
 import { withMessageMenuIcons } from '@/components/groups/wa/message-menu-icons';
+import { canCopyImage, copyImage } from '@/components/groups/wa/copy-image';
 import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, emojiCount } from '@/components/groups/wa/format';
 import { ArchiveIcon, ArrowDown, ArrowLeft, Ban, Bell, ChatIcon, CheckCircle, Chevron, ClockIcon, CopyIcon, DisplayIcon, Download, FolderIcon, Forwarded, GroupIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, Note, FlagIcon, PencilIcon, PinIcon, Plus, ReadIcon, Retry, Search as SearchIcon, Smiley, Sparkle, StarIcon, Ticks, Trash, UnreadIcon, UserPlus, VipIcon } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../team-tab';
@@ -744,6 +745,15 @@ const WaConversation = forwardRef<
     }
   };
 
+  const copyPhoto = async (url: string) => {
+    try {
+      await copyImage(url);
+      props.onToast(w('photoCopied'));
+    } catch {
+      onError('generic');
+    }
+  };
+
   const favoriteSticker = async (m: MessageDto) => {
     const r = await api('/api/inbox/stickers', { method: 'POST', json: { action: 'favoriteMessage', messageId: m.id } });
     if (r.ok) props.onToast(ws('favorited'));
@@ -819,6 +829,8 @@ const WaConversation = forwardRef<
       // Texto y cualquier archivo (audios incluidos), como WhatsApp; "ver una vez" no.
       if (canForwardMsg(m)) items.push({ key: 'forward', label: w('forward'), onSelect: () => selection.startForward(m.id) });
       if (m.body) items.push({ key: 'copy', label: w('copy'), onSelect: () => void copy(m) });
+      // Copiar foto, como la app de escritorio de WhatsApp (igual que en Lines).
+      if (m.mediaType === 'image' && url && canCopyImage()) items.push({ key: 'copyImage', label: w('copyPhoto'), onSelect: () => void copyPhoto(url) });
       if (canEdit(m) && !readOnly) items.push({ key: 'edit', label: w('edit'), onSelect: () => startEdit(m) });
       if (m.mediaType === 'sticker' && m.hasMedia) items.push({ key: 'stickerFav', label: ws('addFavorite'), onSelect: () => void favoriteSticker(m) });
       // Grupo, mensaje de otra persona: escribirle por privado (con la cita o sin ella), como en WhatsApp.
@@ -1879,7 +1891,15 @@ const WaConversation = forwardRef<
           </span>
         </div>
       )}
-      {viewerIndex >= 0 && <MediaViewer items={viewerItems} index={viewerIndex} onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)} onClose={() => setViewerAt(null)} />}
+      {viewerIndex >= 0 && (
+        <MediaViewer
+          items={viewerItems}
+          index={viewerIndex}
+          onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)}
+          onClose={() => setViewerAt(null)}
+          onShowInChat={(id) => window.setTimeout(() => jumpTo(id), 0)}
+        />
+      )}
       <ContactPicker open={contactOpen} chatId={thread.id} onClose={() => setContactOpen(false)} source={contactSource} />
       <EventDialog
         open={eventOpen}

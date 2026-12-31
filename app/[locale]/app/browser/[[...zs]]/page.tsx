@@ -6,6 +6,7 @@ import { comingSoonHref, PRODUCT_CONFIG } from '@/lib/products';
 import { isStaff } from '@/lib/workspace-apps';
 import { BROWSER_RELEASES_URL, latestBrowserDownload } from '@/lib/browser-release';
 import ProductGlyph from '@/components/brand/ProductGlyph';
+import BrowserDownloadActions from '@/components/products/BrowserDownloadActions';
 import '@/styles/waitlist.css';
 
 export const dynamic = 'force-dynamic';
@@ -47,14 +48,11 @@ export default async function BrowserAppPage(props: { params: Promise<{ locale: 
         <h1 className="wait-title">{t('title')}</h1>
         <p className="wait-desc">{tProducts('browser.desc')}</p>
         <p className="wait-lead">{t('lead')}</p>
-        <div className="wait-actions">
-          <a className="btn btn-primary" href={download.url} data-testid="browser-download" rel="noreferrer">
-            {t('download')}
-          </a>
-          <a className="btn btn-secondary" href={BROWSER_RELEASES_URL} target="_blank" rel="noreferrer">
-            {t('releases')}
-          </a>
-        </div>
+        <BrowserDownloadActions
+          download={download}
+          releasesUrl={BROWSER_RELEASES_URL}
+          labels={{ download: t('download'), releases: t('releases'), unavailable: t('unavailable') }}
+        />
         <p className="wait-privacy browser-note" data-testid="browser-download-note">
           {t.rich('note', { code: (chunks) => <code>{chunks}</code> })}
         </p>

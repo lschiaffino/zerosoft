@@ -41,8 +41,8 @@ const MAX_VALUE = 4000;
 export const VIEW_STATE_KEYS: Record<ViewEntity, readonly string[]> = {
   // createdFrom/To y activityFrom/To: los filtros rápidos de fecha (DateRangeFilter), días en la zona de la persona.
   // noActivity=1: "Sin actividad" en el filtro de última actividad. qf: los filtros rápidos que la vista muestra (lib/crm-quick-filters.ts).
-  contacts: ['q', 'lifecycle', 'leadStatus', 'source', 'owner', 'tag', 'createdFrom', 'createdTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
-  companies: ['q', 'industry', 'lifecycle', 'owner', 'tag', 'createdFrom', 'createdTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
+  contacts: ['q', 'lifecycle', 'leadStatus', 'source', 'owner', 'tag', 'createdFrom', 'createdTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'sort2', 'cols', 'freeze', 'widths', 'qf'],
+  companies: ['q', 'industry', 'lifecycle', 'owner', 'tag', 'createdFrom', 'createdTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'sort2', 'cols', 'freeze', 'widths', 'qf'],
   deals: ['q', 'stageId', 'priority', 'source', 'owner', 'tag', 'stalled', 'createdFrom', 'createdTo', 'closeFrom', 'closeTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'sort2', 'cols', 'freeze', 'widths', 'qf'],
   // Tareas (A3): vencimiento, tipo, prioridad, estado, owner, cola, proyecto, texto y orden (lib/crm-tasks-shared.ts).
   tasks: ['bucket', 'type', 'priority', 'status', 'owner', 'queue', 'project', 'q', 'sort', 'cols', 'freeze'],

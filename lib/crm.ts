@@ -5,6 +5,7 @@
  */
 import { shiftReminder } from './crm-tasks-shared';
 import { recordStageEntry, undoStageEntry } from './crm-stage-history';
+import { stageEnteredSql } from './crm-stage-time';
 import { closeDateAfterMove, closeDateAutoOf, closeDateClearOnReopenOf, closedOnCreate, stageKind, todayIn } from './crm-deal-close';
 import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds, workspaceEditRule } from './crm-refs';
 import { activityBodyText, plainToMarkdown, sanitizeNoteMarkdown, type NoteFormat } from './crm-note-format';
@@ -59,7 +60,7 @@ import { changedFields } from './crm-workflow-rules';
 import { nextRepeatDue, type TaskRepeat } from './crm-task-repeat';
 import { cleanPriority, storeTaskStatus, taskStatusOf, type TaskPriority, type TaskStatus } from './tasks-shared';
 import { activityDateOrder, ACTIVITY_DATE_SORTS, type ActivityDateSort } from './crm-activity-dates';
-import { combineOrders, extraSortOrder, sortColumn, type ExtraSort } from './crm-list-sort';
+import { combineOrders, extraSortOrder, orderWithThenBy, sortColumn, type ExtraSort } from './crm-list-sort';
 import { missingRequiredFields, normalizeRequiredFields, parseRequiredFields } from './crm-stage-rules';
 import { deleteConditionsForField } from './crm-property-conditions';
 import { ensureCalcFresh, syncCalcState } from './crm-calc';
@@ -478,6 +479,8 @@ export interface ContactFilter {
    */
   scoreRules?: VisibleScoreRules;
   sort?: 'newest' | 'oldest' | 'name' | 'name_desc' | 'email' | 'email_desc' | 'score' | 'score_asc' | ActivityDateSort | ContactPropSort | ExtraSort;
+  /** "Después por": desempata `sort` (otro valor de los mismos; el de la misma columna no cuenta). */
+  sort2?: string;
   page?: number;
   pageSize?: number;
 }
@@ -680,14 +683,19 @@ const CONTACT_ORDER: Record<Exclude<NonNullable<ContactFilter['sort']>, ExtraSor
   ...contactPropOrders('c'),
 };
 
-/** ORDER BY del listado de contactos: el score, el que ve quien pide (ContactFilter.scoreRules). */
-function contactOrder(f: ContactFilter): string {
-  const custom = extraSortOrder('c', f.sort, f.customTypes);
+/** ORDER BY de un valor de orden de contactos (null si no lo conoce): el score, el que ve quien pide (ContactFilter.scoreRules). */
+function contactSortOrder(sort: string, f: ContactFilter): string | null {
+  const custom = extraSortOrder('c', sort, f.customTypes);
   if (custom) return custom;
-  if (f.scoreRules && (f.sort === 'score' || f.sort === 'score_asc')) {
-    return `${visibleScoreSql('c.score', 'c.score_breakdown', f.scoreRules)} ${f.sort === 'score' ? 'DESC' : 'ASC'}, c.created_at DESC, c.rowid DESC`;
+  if (f.scoreRules && (sort === 'score' || sort === 'score_asc')) {
+    return `${visibleScoreSql('c.score', 'c.score_breakdown', f.scoreRules)} ${sort === 'score' ? 'DESC' : 'ASC'}, c.created_at DESC, c.rowid DESC`;
   }
-  return CONTACT_ORDER[(f.sort ?? 'newest') as keyof typeof CONTACT_ORDER] ?? CONTACT_ORDER.newest;
+  return Object.hasOwn(CONTACT_ORDER, sort) ? CONTACT_ORDER[sort as keyof typeof CONTACT_ORDER] : null;
+}
+
+/** ORDER BY del listado de contactos: `sort` y, si hay, `sort2` para los empates. */
+function contactOrder(f: ContactFilter): string {
+  return orderWithThenBy(f.sort, f.sort2, (s) => contactSortOrder(s, f), CONTACT_ORDER.newest);
 }
 
 export async function listContacts(
@@ -1411,6 +1419,8 @@ export interface CompanyFilter {
   customTypes?: Record<string, FilterFieldType>;
   ownerScope?: OwnerScope;
   sort?: 'newest' | 'oldest' | 'name' | 'name_desc' | ActivityDateSort | ExtraSort;
+  /** "Después por": desempata `sort` (otro valor de los mismos; el de la misma columna no cuenta). */
+  sort2?: string;
   page?: number;
   pageSize?: number;
 }
@@ -1481,20 +1491,18 @@ function buildCompanyWhere(userId: string, f: CompanyFilter): { where: string; a
   return { where: where.join(' AND '), args };
 }
 
+const COMPANY_ORDER: Record<string, string> = {
+  newest: 'co.created_at DESC, co.rowid DESC',
+  oldest: 'co.created_at ASC, co.rowid ASC',
+  name: 'co.name COLLATE NOCASE ASC, co.id',
+  name_desc: 'co.name COLLATE NOCASE DESC, co.id',
+  ...activityDateOrders('co'),
+};
+
+/** ORDER BY del listado de empresas: `sort` y, si hay, `sort2` para los empates. */
 function companyOrder(f: CompanyFilter): string {
-  const dateOrders = activityDateOrders('co');
-  return (
-    extraSortOrder('co', f.sort, f.customTypes) ??
-    (f.sort && f.sort in dateOrders
-      ? dateOrders[f.sort as ActivityDateSort]
-      : f.sort === 'oldest'
-        ? 'co.created_at ASC, co.rowid ASC'
-        : f.sort === 'name'
-          ? 'co.name COLLATE NOCASE ASC, co.id'
-          : f.sort === 'name_desc'
-            ? 'co.name COLLATE NOCASE DESC, co.id'
-            : 'co.created_at DESC, co.rowid DESC')
-  );
+  const orderOf = (s: string) => extraSortOrder('co', s, f.customTypes) ?? (Object.hasOwn(COMPANY_ORDER, s) ? COMPANY_ORDER[s] : null);
+  return orderWithThenBy(f.sort, f.sort2, orderOf, COMPANY_ORDER.newest);
 }
 
 /** Ids de las empresas que cumplen el filtro (con el alcance de quien pide), en orden, hasta `cap`. */
@@ -2081,7 +2089,13 @@ export const STALLED_DEAL_SQL = `EXISTS (
     ) >= (CASE WHEN sx.rotting_days IS NOT NULL AND sx.rotting_days > 0 THEN sx.rotting_days ELSE 14 END) + 1
 )`;
 
-export type DealListRow = CrmDealRow & { stage_name: string | null; company_name: string | null; company_id: string | null } & PrivateRefFlags;
+export type DealListRow = CrmDealRow & {
+  stage_name: string | null;
+  company_name: string | null;
+  company_id: string | null;
+  /** Entrada a la etapa actual (lib/crm-stage-time.ts); NULL si el historial no la tiene. */
+  stage_entered_at?: string | null;
+} & PrivateRefFlags;
 
 const DEAL_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
   name: { expr: 'd.name', type: 'text' },
@@ -2585,7 +2599,8 @@ export async function listDeals(
       `SELECT d.*, s.name AS stage_name,
          (SELECT co.name FROM crm_deal_companies pdc JOIN crm_companies co ON co.id = pdc.company_id
           WHERE pdc.deal_id = d.id AND pdc.is_primary = 1) AS company_name,
-         (SELECT pdc.company_id FROM crm_deal_companies pdc WHERE pdc.deal_id = d.id AND pdc.is_primary = 1) AS company_id
+         (SELECT pdc.company_id FROM crm_deal_companies pdc WHERE pdc.deal_id = d.id AND pdc.is_primary = 1) AS company_id,
+         ${stageEnteredSql('d')} AS stage_entered_at
        FROM crm_deals d
        LEFT JOIN crm_stages s ON s.id = d.stage_id
        WHERE ${whereSql}
@@ -2638,9 +2653,12 @@ export interface BoardDeal extends CrmDealRow, PrivateRefFlags {
   last_email_at: string | null;
   /** amount convertido a la moneda base del workspace (totales del board). */
   amount_base: number;
-  /** Calculados en la page (días desde created_at / última actividad). */
+  /** Entrada a la etapa actual (lib/crm-stage-time.ts); NULL si el historial no la tiene. */
+  stage_entered_at?: string | null;
+  /** Calculados en la page (días desde created_at / última actividad / entrada a la etapa). */
   age_days?: number;
   idle_days?: number;
+  stage_days?: number | null;
   /** Score con IA guardado (lib/crm-ai.ts) y su primera razón. */
   ai_score?: number | null;
   ai_reason?: string;
@@ -2688,6 +2706,7 @@ export async function listDealsForBoard(
             JOIN crm_email_contacts ec ON ec.contact_id = edc.contact_id
             JOIN crm_emails e ON e.id = ec.email_id
           WHERE edc.deal_id = d.id AND e.sent_at != '') AS last_email_at,
+         ${stageEnteredSql('d')} AS stage_entered_at,
          ${baseAmountSql('d')} AS amount_base
        FROM crm_deals d
        LEFT JOIN crm_contacts c ON c.id = (

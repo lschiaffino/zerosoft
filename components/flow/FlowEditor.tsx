@@ -1288,11 +1288,11 @@ function Editor({
                 nodeTypes={nodeTypes}
                 onNodesChange={(changes) => {
                   onNodesChange(changes);
-                  if (changes.some((c) => c.type === 'position' || c.type === 'remove')) markDirty();
+                  if (changes.toArray().some((c) => c.type === 'position' || c.type === 'remove')) markDirty();
                 }}
                 onEdgesChange={(changes) => {
                   onEdgesChange(changes);
-                  if (changes.some((c) => c.type === 'remove')) markDirty();
+                  if (changes.toArray().some((c) => c.type === 'remove')) markDirty();
                 }}
                 onConnect={onConnect}
                 isValidConnection={isValidConnection}
