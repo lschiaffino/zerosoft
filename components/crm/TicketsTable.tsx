@@ -48,6 +48,8 @@ interface Props {
   canExport?: boolean;
   /** Listas estáticas de tickets que la persona ve: con alguna, las filas se eligen para Agregar a lista. */
   lists?: Array<{ id: string; name: string }>;
+  /** Cuántos tickets muestra la tabla en todas sus páginas ("Elegir los N de esta vista"). */
+  total?: number;
 }
 
 /**
@@ -56,7 +58,7 @@ interface Props {
  * recuerda (useTableColumns, igual que Reuniones). Las filas se eligen con una
  * casilla para agregarlas a una lista estática.
  */
-export default function TicketsTable({ rows, locale, customColumns, viewCols, viewFreeze, canExport, lists = [] }: Props) {
+export default function TicketsTable({ rows, locale, customColumns, viewCols, viewFreeze, canExport, lists = [], total }: Props) {
   const t = useTranslations('crm');
   const columnDefs: ColumnDef[] = [
     { id: 'name', label: t('tickets.columns.name') },
@@ -145,7 +147,7 @@ export default function TicketsTable({ rows, locale, customColumns, viewCols, vi
   }
 
   return (
-    <RecordSelectionProvider entity="tickets" rowIds={rows.map((r) => r.id)} lists={lists}>
+    <RecordSelectionProvider entity="tickets" rowIds={rows.map((r) => r.id)} lists={lists} total={total}>
       <div className="tickets-table-tools">
         <EditColumns columns={columnDefs} first="name" order={cols.order} freeze={cols.freeze} onApply={cols.apply} onReset={cols.reset} />
         {canExport && <ExportViewButton entity="tickets" columns={cols.order} />}

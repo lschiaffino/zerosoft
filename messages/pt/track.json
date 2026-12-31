@@ -2304,7 +2304,13 @@
       "channelSetDone": "Os issues novos de “{view}” vão ser publicados em #{channel}",
       "channelRemoved": "“{view}” não publica mais no Slack",
       "channelError": "Não foi possível mudar o canal do Slack",
-      "channelPrivate": "Visualizações de uma equipe privada não podem publicar em um canal do Slack"
+      "channelPrivate": "Visualizações de uma equipe privada não podem publicar em um canal do Slack",
+      "exportCsv": "Exportar a visualização para CSV",
+      "thisView": "Esta visualização",
+      "exportDone": "{count, plural, one {# issue exportado} other {# issues exportados}} para CSV",
+      "exportCapped": "Foram exportados os primeiros {count} de {total} issues. Restrinja os filtros para exportar o resto.",
+      "exportError": "Não foi possível exportar a visualização. Tente de novo.",
+      "exportEmpty": "Não há issues nesta visualização para exportar"
     },
     "filter": {
       "fields": {

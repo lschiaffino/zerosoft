@@ -8,6 +8,8 @@ import { listMemberIds, listMembersFields } from '@/lib/crm-schema';
 import { crmError, notFound, unauthorized } from '@/lib/crm-http';
 import { canSeeOwnedRow, canSeeRecord, sessionScope, visibleIds } from '@/lib/crm-visibility';
 import { bulkTargetFields, bulkTargetIds } from '@/lib/crm-bulk-target';
+import { resolveRecordMatching } from '@/lib/crm-record-matching';
+import { RECORD_MATCHING_CAP } from '@/components/crm/recordSelectionModel';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,11 +45,20 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   if (!entity) return notFound();
   let ids: string[];
   if (parsed.data.matching) {
-    // "Todos los que coinciden" sale de las tablas de contactos, empresas y deals.
-    if (!isCoreListEntity(entity)) return crmError(400, 'invalid_input');
-    const target = await bulkTargetIds(user, entity, { matching: parsed.data.matching });
-    if ('error' in target) return crmError(400, target.error);
-    ids = target.ids;
+    // "Todos los que coinciden" sale de la tabla del objeto de la lista: contactos, empresas y deals
+    // por su bulk; tickets y leads con la misma lectura que "Exportar la vista".
+    if (isCoreListEntity(entity)) {
+      const target = await bulkTargetIds(user, entity, { matching: parsed.data.matching });
+      if ('error' in target) return crmError(400, target.error);
+      ids = target.ids;
+    } else if (entity === 'tickets' || entity === 'leads') {
+      const res = await resolveRecordMatching(user, entity, parsed.data.matching.query, RECORD_MATCHING_CAP);
+      if ('error' in res) return crmError(400, res.error);
+      // Ya vienen con el alcance de quien pide; se vuelve a mirar igual que con los ids sueltos.
+      ids = await visibleIds(user.id, LIST_ENTITY_TABLE[entity], res.ids, await sessionScope(user));
+    } else {
+      return crmError(400, 'invalid_input');
+    }
   } else {
     ids = await visibleIds(user.id, LIST_ENTITY_TABLE[entity], listMemberIds(parsed.data), await sessionScope(user));
   }
