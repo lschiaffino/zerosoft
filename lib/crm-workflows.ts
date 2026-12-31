@@ -90,6 +90,7 @@ import {
   createDeal,
   addListMembers,
   recordInList,
+  staticListEntity,
   removeListMember,
   updateContact,
   updateCompany,
@@ -1232,6 +1233,28 @@ function renderTemplate(template: string, ctx: ActionContext): string {
 
 const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
+/**
+ * Registro que agregan o quitan "Agregar a una lista" y "Quitar de una lista":
+ * el del objeto de la lista (el ticket inscripto o el ticket del evento en una
+ * lista de tickets; la empresa o el deal del evento en las suyas) y, en una
+ * lista de contactos (o una que ya no está), el contacto del evento como siempre.
+ */
+async function listActionTarget(
+  userId: string,
+  listId: string,
+  event: WorkflowEvent,
+  ctx: ActionContext,
+): Promise<{ id: string } | { error: string }> {
+  const entity = await staticListEntity(userId, listId).catch(() => null);
+  if (entity === 'tickets' || entity === 'companies' || entity === 'deals') {
+    const one: ConditionEntity = entity === 'tickets' ? 'ticket' : entity === 'companies' ? 'company' : 'deal';
+    const id = recordIdFor(one, event, ctx);
+    return id ? { id } : { error: `missing_${one}` };
+  }
+  const contactId = await resolveContactIdForEvent(userId, event);
+  return contactId ? { id: contactId } : { error: 'missing_contact' };
+}
+
 async function resolveContactIdForEvent(userId: string, event: WorkflowEvent): Promise<string | null> {
   if (event.entity === 'contact') return event.entityId;
   if (event.entity === 'deal') {
@@ -1715,9 +1738,10 @@ async function executeAction(
       case 'add_to_list': {
         const listId = safeString(cfg.listId);
         if (!listId) return { ok: false, type: action.type, error: 'missing_list' };
-        const contactId = await resolveContactIdForEvent(userId, event);
-        if (!contactId) return { ok: false, type: action.type, error: 'missing_contact' };
-        const added = await addListMembers(userId, listId, [contactId]);
+        // El registro del objeto de la lista: el ticket inscripto en una lista de tickets, el contacto en una de contactos.
+        const target = await listActionTarget(userId, listId, event, ctx);
+        if ('error' in target) return { ok: false, type: action.type, error: target.error };
+        const added = await addListMembers(userId, listId, [target.id]);
         return { ok: true, type: action.type, result: { added } };
       }
       case 'webhook': {
@@ -1884,9 +1908,9 @@ async function executeAction(
       case 'remove_from_list': {
         const listId = safeString(cfg.listId);
         if (!listId) return { ok: false, type: action.type, error: 'missing_list' };
-        const contactId = await resolveContactIdForEvent(userId, event);
-        if (!contactId) return { ok: false, type: action.type, error: 'missing_contact' };
-        const removed = await removeListMember(userId, listId, contactId);
+        const target = await listActionTarget(userId, listId, event, ctx);
+        if ('error' in target) return { ok: false, type: action.type, error: target.error };
+        const removed = await removeListMember(userId, listId, target.id);
         return { ok: true, type: action.type, result: { removed } };
       }
       case 'enroll_in_sequence': {
@@ -2047,8 +2071,6 @@ export async function evaluateBranch(
   if (safeString(cfg.field).trim() === LIST_FIELD) {
     // Pertenencia a lista: el registro de esa entidad (el inscripto o su contacto, empresa o deal).
     const entity = (CONDITION_ENTITIES as readonly string[]).includes(safeString(cfg.entity)) ? (safeString(cfg.entity) as ConditionEntity) : 'contact';
-    // Los tickets no tienen listas.
-    if (entity === 'ticket') return false;
     const id = recordIdFor(entity, event, ctx);
     if (!id) return false;
     const member = await recordInList(userId, safeString(cfg.value).trim(), listEntityFor(entity), id);

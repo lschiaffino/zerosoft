@@ -72,6 +72,34 @@ import WorkflowRuns from './WorkflowRuns';
 const ENTITIES = ['contact', 'company', 'deal'] as const;
 const TICKET_FLOW_ENTITIES = ['ticket', 'contact', 'company', 'deal'] as const;
 /** Entidades de filtros, ramas y acciones: en un workflow de tickets, primero el ticket. */
+/**
+ * Listas de "Agregar a una lista" y "Quitar de una lista": las de contactos y,
+ * en un workflow de tickets, también las listas estáticas de tickets (la acción
+ * agrega o quita el ticket inscripto), cada objeto en su grupo.
+ */
+function ListActionOptions({ ctx, contactLists }: { ctx: Pick<Ctx, 'ticketFlow' | 'filterLists'>; contactLists: ReadonlyArray<{ id: string; name: string }> }) {
+  const t = useTranslations('crm.workflows');
+  const ticketLists = ctx.ticketFlow ? ctx.filterLists.filter((l) => l.entity === 'tickets' && l.kind !== 'dynamic') : [];
+  const contactOptions = contactLists.map((l) => (
+    <option key={l.id} value={l.id}>
+      {l.name}
+    </option>
+  ));
+  if (!ticketLists.length) return <>{contactOptions}</>;
+  return (
+    <>
+      <optgroup label={t('entities.ticket')}>
+        {ticketLists.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.name}
+          </option>
+        ))}
+      </optgroup>
+      {contactOptions.length > 0 && <optgroup label={t('entities.contact')}>{contactOptions}</optgroup>}
+    </>
+  );
+}
+
 function entityList(ctx: Pick<Ctx, 'ticketFlow'>): readonly string[] {
   return ctx.ticketFlow ? TICKET_FLOW_ENTITIES : ENTITIES;
 }
@@ -86,7 +114,7 @@ export interface WorkflowEditorProps {
   workflow: Workflow | null;
   lists: CrmListRow[];
   /** Listas de contactos, empresas y deals que ve la persona (filtro "es miembro de la lista"). */
-  filterLists?: Array<{ id: string; name: string; entity: 'contacts' | 'companies' | 'deals' }>;
+  filterLists?: Array<{ id: string; name: string; entity: 'contacts' | 'companies' | 'deals' | 'tickets'; kind?: 'static' | 'dynamic' }>;
   sequences?: Option[];
   forms?: Option[];
   flows?: Option[];
@@ -1037,14 +1065,11 @@ function EnrollmentSettings({
                       className="select"
                       value={f.entity}
                       // La lista elegida es de un objeto: al cambiar de entidad se elige otra.
-                      // Los tickets no tienen listas: pasar a ticket vuelve a una propiedad.
                       onChange={(e) =>
                         setFilter(
                           i,
                           isListCondition(f)
-                            ? e.target.value === 'ticket'
-                              ? { entity: 'ticket', field: '', op: 'equals', value: '' }
-                              : { entity: e.target.value as EnrollCondition['entity'], value: '' }
+                            ? { entity: e.target.value as EnrollCondition['entity'], value: '' }
                             : { entity: e.target.value as EnrollCondition['entity'] },
                         )
                       }
@@ -1078,7 +1103,7 @@ function EnrollmentSettings({
                       data-testid="workflow-filter-kind"
                     >
                       <option value="property">{t('enrollment.kindProperty')}</option>
-                      {f.entity !== 'ticket' && <option value="list">{t('enrollment.kindList')}</option>}
+                      <option value="list">{t('enrollment.kindList')}</option>
                       <option value="activity">{t('enrollment.kindActivity')}</option>
                     </select>
                   </Field>
@@ -1535,13 +1560,17 @@ function ActionConfig({
       return (
         <div className="wf-config">
           <Field id={id('list')} label={t('listId')} error={reqMsg('listId')}>
-            <select id={id('list')} className="select" {...req('listId', id('list'))} value={safeString(config.listId)} onChange={(e) => onChange({ listId: e.target.value })} disabled={dis}>
+            <select
+              id={id('list')}
+              className="select"
+              {...req('listId', id('list'))}
+              value={safeString(config.listId)}
+              onChange={(e) => onChange({ listId: e.target.value })}
+              disabled={dis}
+              data-testid="workflow-add-list"
+            >
               <option value="">{t('pick')}</option>
-              {ctx.lists.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
+              <ListActionOptions ctx={ctx} contactLists={ctx.lists} />
             </select>
           </Field>
         </div>
@@ -1843,15 +1872,17 @@ function ActionConfig({
       return (
         <div className="wf-config">
           <Field id={id('rlist')} label={t('listId')} error={reqMsg('listId')}>
-            <select id={id('rlist')} className="select" {...req('listId', id('rlist'))} value={safeString(config.listId)} onChange={(e) => onChange({ listId: e.target.value })} disabled={dis}>
+            <select
+              id={id('rlist')}
+              className="select"
+              {...req('listId', id('rlist'))}
+              value={safeString(config.listId)}
+              onChange={(e) => onChange({ listId: e.target.value })}
+              disabled={dis}
+              data-testid="workflow-remove-list"
+            >
               <option value="">{t('pick')}</option>
-              {ctx.lists
-                .filter((l) => l.kind === 'static')
-                .map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
+              <ListActionOptions ctx={ctx} contactLists={ctx.lists.filter((l) => l.kind === 'static')} />
             </select>
           </Field>
         </div>
