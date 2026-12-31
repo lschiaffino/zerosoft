@@ -45,7 +45,8 @@ export default async function ParityOverview({
       <SectionSign id={headingId} title={t("title")} sub={t("titleDim")} />
       <div className="container parity-overview">
         <p className="parity-overview-lead">
-          {t("lead", { average, counted, apps: comparable.length })}
+          {/* Con separador de miles del idioma: "1,327" en inglés, "1.327" en portugués; el español no agrupa cuatro cifras. */}
+          {t("lead", { average, counted: new Intl.NumberFormat(locale).format(counted), apps: comparable.length })}
         </p>
         <div className="parity-overview-wrap">
           <table className="parity-overview-table" aria-labelledby={headingId}>
