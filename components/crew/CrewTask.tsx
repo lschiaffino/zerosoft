@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
@@ -12,6 +12,7 @@ import { api, StatusMark, useAgo, useErrorText, useUsd } from './ui';
 import { ModelField, useModelName } from './ModelField';
 import DiffView from './DiffView';
 import { viewedKey } from '@/lib/crew/diff-viewed';
+import type { LastRound } from '@/lib/crew/last-round';
 import { followDraftKey, readFollowDraft, writeFollowDraft } from '@/lib/crew/follow-draft';
 import PrFeedback from './PrFeedback';
 import PrDialog, { type PrSubmit } from './PrDialog';
@@ -20,7 +21,7 @@ import { newTaskKey, newTasksAfter, readTaskNav, readTaskNavDone, taskNavKey, ta
 import { markTaskSeen, markTaskUnread, readSeen, unreadKey } from '@/lib/crew/task-seen';
 
 type Tab = 'terminal' | 'changes';
-type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };
+type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }>; lastRound?: LastRound | null };
 type FullTask = TaskDto & { log: string; turns: TurnDto[]; cost?: TaskCost };
 
 /**
@@ -49,6 +50,8 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
   const [tab, setTab] = useState<Tab>('terminal');
   const [diff, setDiff] = useState<Diff | null>(null);
   const [diffError, setDiffError] = useState('');
+  // Cambios: todo lo de la tarea, o solo lo que cambió la última ronda (lib/crew/last-round). Arranca en todo.
+  const [scope, setScope] = useState<'all' | 'last'>('all');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [renaming, setRenaming] = useState(false);
@@ -216,6 +219,7 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
     setLog('');
     setDiff(null);
     setDiffError('');
+    setScope('all');
     setTab('terminal');
     setFollowUp('');
     setFollowModel(next.model);
@@ -656,6 +660,29 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
             </p>
           ) : diff.patch ? (
             <>
+              {diff.lastRound && (
+                <div className="cw-diff-scope" data-testid="crew-diff-scope">
+                  <div className="cw-seg" role="group" aria-label={t('scope.label')}>
+                    <button type="button" className="btn" aria-pressed={scope === 'all'} onClick={() => setScope('all')} data-testid="crew-diff-scope-all">
+                      {t('scope.all', { n: diff.files.length })}
+                    </button>
+                    <button type="button" className="btn" aria-pressed={scope === 'last'} title={t('scope.lastHint')} onClick={() => setScope('last')} data-testid="crew-diff-scope-last">
+                      {t('scope.last', { n: diff.lastRound.changed.length })}
+                    </button>
+                  </div>
+                  {scope === 'last' && diff.lastRound.reverted.length > 0 && (
+                    <p className="ui-help cw-diff-reverted" data-testid="crew-diff-reverted">
+                      {t('scope.reverted', { n: diff.lastRound.reverted.length })}{' '}
+                      {diff.lastRound.reverted.map((p, i) => (
+                        <Fragment key={p}>
+                          {i > 0 && ', '}
+                          <span className="cw-mono">{p}</span>
+                        </Fragment>
+                      ))}
+                    </p>
+                  )}
+                </div>
+              )}
               {notesOn && (
                 <div className="cw-notes-bar" role="status" data-testid="crew-notes-bar">
                   <span className="ui-help">{notes.length ? t('notes.pending', { n: notes.length }) : t('notes.hint')}</span>
@@ -674,7 +701,18 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
                   )}
                 </div>
               )}
-              <DiffView patch={diff.patch} truncated={diff.truncated} notes={notesOn ? notes : []} onNotes={notesOn ? changeNotes : undefined} viewedKey={viewedKey('task', initial.id)} />
+              {scope === 'last' && diff.lastRound && !diff.lastRound.changed.length ? (
+                <EmptyState compact body={t('scope.none')} />
+              ) : (
+                <DiffView
+                  patch={diff.patch}
+                  truncated={diff.truncated}
+                  notes={notesOn ? notes : []}
+                  onNotes={notesOn ? changeNotes : undefined}
+                  viewedKey={viewedKey('task', initial.id)}
+                  only={scope === 'last' && diff.lastRound ? diff.lastRound.changed : undefined}
+                />
+              )}
             </>
           ) : (
             <EmptyState compact body={t('task.noChanges')} />

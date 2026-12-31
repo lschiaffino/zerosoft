@@ -81,3 +81,24 @@ export function restoreBlock(current: DocsBlock[], version: DocsBlock[], blockId
   });
   return [...current.slice(0, at), ...back, ...current.slice(at)];
 }
+
+/**
+ * Después de restaurar un bloque desde el historial: `from` es la página de antes, `to` la que se le
+ * pasó al editor y `seen` la que el editor pintó (null hasta verla). Hasta que el editor la pinta se
+ * muestra `to`; después, la página en vivo. El aviso "Bloque restaurado" queda mientras la página sea
+ * la que se pintó: con ⌘Z o cualquier otra edición se va y la comparación vuelve a ser la actual.
+ */
+export interface RestoredBlockState {
+  from: DocsBlock[];
+  to: DocsBlock[];
+  seen: DocsBlock[] | null;
+}
+
+export function restoredView(
+  restored: RestoredBlockState | null,
+  live: DocsBlock[] | null,
+): { after: DocsBlock[] | null; note: boolean } {
+  if (!restored) return { after: live, note: false };
+  if (restored.seen === null) return { after: live === null || live === restored.from ? restored.to : live, note: true };
+  return { after: live, note: live === restored.seen };
+}

@@ -26,7 +26,7 @@ import type { WaMessageInfo } from '@/lib/wa-receipts';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
 import { markScrollIntent, markStuckDays, personScrolling } from '@/components/groups/wa/stuck-days';
-import { ContactCards, DocCard, GifView, ImageView, LocationCard, MediaUnavailable, StickerMissing, VideoView, VoicePlayer } from '@/components/groups/wa/MediaParts';
+import { ContactCards, DocCard, GifView, ImageView, LocationCard, MediaUnavailable, StickerMissing, VideoNoteView, VideoView, VoicePlayer } from '@/components/groups/wa/MediaParts';
 import { LottieSticker } from '@/components/groups/wa/LottieSticker';
 import { stickerView } from '@/lib/wa-lottie';
 import MediaAlbum from '@/components/groups/wa/MediaAlbum';
@@ -1155,7 +1155,7 @@ const WaConversation = forwardRef<
   let prev: MessageDto | null = null;
   // Fotos y videos mandados juntos van en un álbum (lib/wa-albums.ts): una tanda, una burbuja.
   const runs = groupAlbums(messages, (m) => ({
-    media: (m.mediaType === 'image' || m.mediaType === 'video') && m.hasMedia && !m.revoked && !m.reply && !m.meta?.viewOnce && !m.meta?.poll && m.status !== 'failed',
+    media: (m.mediaType === 'image' || m.mediaType === 'video') && m.hasMedia && !m.revoked && !m.reply && !m.meta?.viewOnce && !m.meta?.round && !m.meta?.poll && m.status !== 'failed',
     key: `${senderKey(m)}|${localDayKey(m.sentAt)}|${m.forwarded ? 'f' : ''}|${lineNames.size > 1 ? lineOf(m) : ''}`,
     at: new Date(m.sentAt).getTime(),
     caption: Boolean(m.body?.trim()),
@@ -1212,6 +1212,8 @@ const WaConversation = forwardRef<
     const meta = m.meta ?? {};
     const kind = m.mediaType;
     const sticker = kind === 'sticker';
+    // Mensaje de video (el redondo de WhatsApp): un círculo sin burbuja, como un sticker.
+    const videoNote = kind === 'video' && meta.round === true && m.hasMedia && !hidden && !meta.viewOnce;
     const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent ? emojiCount(m.body) : 0;
     const groupIn = group && !m.fromMe;
     // Como WhatsApp Web: el nombre agendado tal cual; si no, el de perfil con "~" adelante (lib/wa-sender-name.ts).
@@ -1229,7 +1231,7 @@ const WaConversation = forwardRef<
     // Lo que se mandó desde esta pestaña se ve con su copia local (al instante, y sin volver a bajarlo al guardarse).
     const url = inboxMediaUrl(m);
     // Foto o video (aunque no esté disponible: su lugar ocupa el mismo ancho) al ras de la burbuja.
-    const flush = (kind === 'image' || kind === 'video') && !hidden && !meta.viewOnce;
+    const flush = (kind === 'image' || kind === 'video') && !videoNote && !hidden && !meta.viewOnce;
     const body = m.body ?? '';
     const poll = meta.poll;
     // Un evento de WhatsApp: su nombre es el texto del mensaje, la tarjeta lo muestra (lib/wa-event.ts).
@@ -1254,7 +1256,7 @@ const WaConversation = forwardRef<
         data-line={lineNames.size > 1 ? lineOf(m) : undefined}
         // El mensaje al que llevó el link (?m=): el resaltado se va a los 3 s, esta marca queda mientras el chat esté abierto ahí.
         data-focus-target={detail.focus && has(detail.focus) ? 'true' : undefined}
-        className={`gr-msg gr-msg-${dir}${m.revoked ? ' is-deleted' : ''}${cont ? ' is-cont' : ' has-tail'}${bigEmoji || sticker ? ' is-bare' : ''}${reactions.length ? ' has-reactions' : ''}${groupIn ? ' has-avatar' : ''}${has(flash) ? ' is-target' : ''}${has(hitId) ? ' ib-msg-hit' : ''}${selected ? ' is-selected' : ''}${selecting && !canPickMsg(m, selection.forwardOnly) ? ' is-unpickable' : ''}`}
+        className={`gr-msg gr-msg-${dir}${m.revoked ? ' is-deleted' : ''}${cont ? ' is-cont' : ' has-tail'}${bigEmoji || sticker || videoNote ? ' is-bare' : ''}${reactions.length ? ' has-reactions' : ''}${groupIn ? ' has-avatar' : ''}${has(flash) ? ' is-target' : ''}${has(hitId) ? ' ib-msg-hit' : ''}${selected ? ' is-selected' : ''}${selecting && !canPickMsg(m, selection.forwardOnly) ? ' is-unpickable' : ''}`}
         onContextMenu={(e) => {
           // Un enlace guarda su menú del navegador; el de una burbuja que todavía no salió (la copia local de un
           // documento en cola) no sirve de nada: ahí el menú es el de la burbuja (borrarla antes de que salga).
@@ -1379,6 +1381,8 @@ const WaConversation = forwardRef<
                 <LottieSticker key={url} url={url} label={w('kind.sticker')} missingLabel={ws('missing')} />
               ) : kind === 'image' || sticker ? (
                 <ImageView url={url} alt={m.mediaName || w('kind.image')} sticker={sticker} caption={!sticker && Boolean(m.body?.trim())} thumbnail={meta.thumb} width={meta.width} height={meta.height} onLoad={keepAtEnd} onOpen={() => setViewerAt(m.id)} />
+              ) : videoNote ? (
+                <VideoNoteView url={url} seconds={meta.duration} thumbnail={meta.thumb} />
               ) : kind === 'video' && meta.animated ? (
                 <GifView url={url} thumbnail={meta.thumb} width={meta.width} height={meta.height} onOpen={() => setViewerAt(m.id)} />
               ) : kind === 'video' ? (

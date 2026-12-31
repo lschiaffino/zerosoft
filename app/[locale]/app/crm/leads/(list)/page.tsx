@@ -239,7 +239,7 @@ export default async function LeadsPage(props: {
       ) : (
         <>
           <CrmLiveList list="leads" ids={rows.map((l) => l.id)} />
-          <RecordSelectionProvider entity="leads" rowIds={rows.map((l) => l.id)} lists={staticLists.map((l) => ({ id: l.id, name: l.name }))}>
+          <RecordSelectionProvider entity="leads" rowIds={rows.map((l) => l.id)} lists={staticLists.map((l) => ({ id: l.id, name: l.name }))} total={total}>
           <div className="table-wrap table-stack">
             <table className="table crm-table" data-testid="leads-table">
               <caption className="sr-only">{t('leads.title')}</caption>

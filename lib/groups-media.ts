@@ -127,6 +127,8 @@ export interface MediaInfo {
   viewOnce?: boolean;
   /** Sticker animado o video que se reproduce como GIF. */
   animated?: boolean;
+  /** Mensaje de video (ptvMessage): el video redondo de WhatsApp, que se ve en un círculo y se reproduce ahí mismo. */
+  round?: boolean;
   /** Sticker Lottie (application/was, un ZIP con la animación en JSON): el navegador lo dibuja con lottie-web (lib/wa-lottie.ts). */
   lottie?: boolean;
   /** SHA-256 del archivo (hex), el fileSha256 de WhatsApp: el mismo sticker no se guarda dos veces en la colección. */
@@ -240,6 +242,7 @@ export function infoFromBaileys(key: string, m: Record<string, unknown>, viewOnc
     thumbnail: kind === 'audio' || kind === 'voice' ? undefined : thumbnailFrom(m.jpegThumbnail),
     viewOnce: viewOnce || m.viewOnce === true || undefined,
     animated: m.isAnimated === true || m.gifPlayback === true || undefined,
+    round: key === 'ptvMessage' || undefined,
     lottie: kind === 'sticker' && (m.isLottie === true || baseMime(String(m.mimetype ?? '')) === 'application/was') ? true : undefined,
     sha: kind === 'sticker' ? shaHex(m.fileSha256) : undefined,
     waveform: kind === 'voice' || kind === 'audio' ? waveformFrom(m.waveform) : undefined,

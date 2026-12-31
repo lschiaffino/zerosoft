@@ -76,22 +76,31 @@ export function monthRange(date: string): { from: string; to: string } {
 
 /**
  * Lo que la persona escribe como duración, en minutos: "1:30", "1.5", "1,5",
- * "90m", "2h", "1h 30m", "45" (horas si es un número suelto, como en Harvest).
- * null si no se entiende, es negativo o pasa de 24 horas.
+ * "90m", "2h", "1h 30m", "1h30", ".5", "2 horas", "30 min", "45" (horas si es un
+ * número suelto, como en Harvest). null si no se entiende, es negativo o pasa de 24 horas.
  */
 export function parseDuration(raw: string): number | null {
   const s = raw.trim().toLowerCase().replace(/\s+/g, ' ');
   if (!s) return null;
+  // Número con o sin cero adelante (".5"); unidades en inglés, español y portugués.
+  const num = String.raw`(\d+(?:[.,]\d+)?|[.,]\d+)`;
+  const hours = String.raw`h(?:s|rs?|ours?|oras?)?`;
+  const mins = String.raw`m(?:in(?:s|utes?|utos?)?)?`;
+  const hoursOf = (n: string) => Math.round(Number(n.replace(',', '.')) * 60);
   let minutes: number | null = null;
   let m: RegExpExecArray | null;
   if ((m = /^(\d{1,2}):(\d{1,2})$/.exec(s))) {
     const mm = Number(m[2]);
     if (mm >= 60) return null;
     minutes = Number(m[1]) * 60 + mm;
-  } else if ((m = /^(?:(\d+(?:[.,]\d+)?) ?h)? ?(?:(\d+) ?m(?:in)?)?$/.exec(s)) && (m[1] || m[2])) {
-    minutes = Math.round(Number((m[1] ?? '0').replace(',', '.')) * 60) + Number(m[2] ?? 0);
-  } else if ((m = /^(\d+(?:[.,]\d+)?)$/.exec(s))) {
-    minutes = Math.round(Number(m[1].replace(',', '.')) * 60);
+  } else if ((m = new RegExp(`^${num} ?${hours}(?: ?(\\d+) ?(${mins})?)?$`).exec(s))) {
+    // "1h30": los minutos sin unidad después de las horas tienen que ser menos de 60.
+    if (m[2] && !m[3] && Number(m[2]) >= 60) return null;
+    minutes = hoursOf(m[1]) + Number(m[2] ?? 0);
+  } else if ((m = new RegExp(`^(\\d+) ?${mins}$`).exec(s))) {
+    minutes = Number(m[1]);
+  } else if ((m = new RegExp(`^${num}$`).exec(s))) {
+    minutes = hoursOf(m[1]);
   }
   if (minutes === null || !Number.isFinite(minutes) || minutes < 0 || minutes > MAX_ENTRY_MINUTES) return null;
   return minutes;

@@ -3,7 +3,7 @@
 
 import { createHmac, X509Certificate } from 'crypto';
 import { resolveTxt } from 'dns/promises';
-import { DOMParser } from '@xmldom/xmldom';
+import { DOMParser, type Document as XmlDocument } from '@xmldom/xmldom';
 import { getDb, type TeamRow } from '@/lib/db';
 import { emailDomain, parseDomains } from '@/lib/workspace';
 
@@ -150,13 +150,20 @@ export function parseUntrustedXml(xml: string, maxBytes: number): Document {
   if (Buffer.byteLength(xml, 'utf8') > maxBytes) throw new SamlConfigError('too_large');
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new SamlConfigError('invalid_xml');
   let failed = false;
-  const doc = new DOMParser({
-    errorHandler: (level: string, _msg: string) => {
-      if (level !== 'warning') failed = true;
-    },
-  }).parseFromString(xml, 'text/xml');
+  let doc: XmlDocument;
+  try {
+    doc = new DOMParser({
+      onError: (level) => {
+        if (level !== 'warning') failed = true;
+      },
+    }).parseFromString(xml, 'text/xml');
+  } catch {
+    // xmldom 0.9 corta con ParseError ante un fatalError (antes devolvía un documento a medias).
+    throw new SamlConfigError('invalid_xml');
+  }
   if (failed || !doc?.documentElement) throw new SamlConfigError('invalid_xml');
-  return doc;
+  // Los tipos de xmldom 0.9 son propios; el resto del módulo lee el árbol con los del DOM.
+  return doc as unknown as Document;
 }
 
 function children(el: Element, ns: string, local: string): Element[] {

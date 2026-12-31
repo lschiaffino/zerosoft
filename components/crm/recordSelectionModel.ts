@@ -18,3 +18,12 @@ export function keepShown(prev: Set<string>, rowIds: string[]): Set<string> {
   const shown = new Set(rowIds);
   return [...prev].every((id) => shown.has(id)) ? prev : new Set([...prev].filter((id) => shown.has(id)));
 }
+
+/** Tope de "Elegir los N de esta vista" en tickets y leads (el mismo que en contactos, empresas y deals). */
+export const RECORD_MATCHING_CAP = 1000;
+
+/** Lo que toma "Elegir los N de esta vista": cuántos (con el tope) de cuántos coinciden. */
+export function matchingCount(total: number): { count: number; total: number } {
+  const n = Math.max(0, Math.floor(total));
+  return { count: Math.min(n, RECORD_MATCHING_CAP), total: n };
+}

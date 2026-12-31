@@ -684,7 +684,11 @@ const parity: ProductParity = {
       id: 'csv-import-export',
       area: 'import-export',
       label: { en: 'CSV import and export', es: 'Importar y exportar CSV', pt: 'Importar e exportar CSV' },
-      detail: { en: 'CSV import with column mapping and CSV export of issues', es: 'Importar CSV con mapeo de columnas y exportar issues a CSV', pt: 'Importar CSV com mapeamento de colunas e exportar issues para CSV' },
+      detail: {
+        en: 'CSV import with column mapping and CSV export of issues: the whole workspace or a team from Settings, or the open view from ⌘K › Export view as CSV (its filters and whole query, in the order shown, custom group order included; up to 2,000 issues)',
+        es: 'Importar CSV con mapeo de columnas y exportar issues a CSV: el workspace entero o un team desde Ajustes, o la vista abierta desde ⌘K › Exportar la vista a CSV (sus filtros y toda la consulta, en el orden en que se ve, con el orden propio de los grupos; hasta 2.000 issues)',
+        pt: 'Importar CSV com mapeamento de colunas e exportar issues para CSV: o workspace inteiro ou um time pelas Configurações, ou a visualização aberta pelo ⌘K › Exportar a visualização para CSV (os filtros e toda a consulta, na ordem mostrada, com a ordem própria dos grupos; até 2.000 issues)',
+      },
       status: 'have',
       competitorHas: true,
     },

@@ -7,6 +7,7 @@ import { getDb } from './db';
 import { currentTrackViewer, trackVisibleSql } from './track-access';
 import { parseIssueLabels } from './track-labels';
 import { EXPORT_COLUMNS, toCsv } from './track-import-map';
+import { descriptionText } from './track-view-export';
 
 interface ExportRow {
   identifier: string;
@@ -24,16 +25,6 @@ interface ExportRow {
   created_at: string;
   updated_at: string;
   project_name: string;
-}
-
-function descriptionText(raw: string): string {
-  try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed.map((b: { text?: string }) => b.text ?? '').join('\n');
-  } catch {
-    // Texto plano heredado.
-  }
-  return raw;
 }
 
 /** Issues del workspace (o de un proyecto) en CSV. Sin los de triage pendientes. */
