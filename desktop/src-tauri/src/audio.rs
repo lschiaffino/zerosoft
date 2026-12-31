@@ -71,7 +71,7 @@ pub fn start() -> Result<Capture, MicError> {
                     return;
                 }
             };
-            let rate = config.sample_rate().0;
+            let rate = config.sample_rate();
             let channels = config.channels() as usize;
             let buf = Arc::new(Mutex::new(Vec::<f32>::with_capacity(rate as usize * 30)));
             let push = {
@@ -99,15 +99,15 @@ pub fn start() -> Result<Capture, MicError> {
             let stream = match config.sample_format() {
                 cpal::SampleFormat::F32 => {
                     let push = push;
-                    device.build_input_stream(&config.into(), move |d: &[f32], _| push(&mut d.iter().copied()), err_fn, None)
+                    device.build_input_stream(config.into(), move |d: &[f32], _| push(&mut d.iter().copied()), err_fn, None)
                 }
                 cpal::SampleFormat::I16 => {
                     let push = push;
-                    device.build_input_stream(&config.into(), move |d: &[i16], _| push(&mut d.iter().map(|s| *s as f32 / 32768.0)), err_fn, None)
+                    device.build_input_stream(config.into(), move |d: &[i16], _| push(&mut d.iter().map(|s| *s as f32 / 32768.0)), err_fn, None)
                 }
                 cpal::SampleFormat::U16 => {
                     let push = push;
-                    device.build_input_stream(&config.into(), move |d: &[u16], _| push(&mut d.iter().map(|s| (*s as f32 - 32768.0) / 32768.0)), err_fn, None)
+                    device.build_input_stream(config.into(), move |d: &[u16], _| push(&mut d.iter().map(|s| (*s as f32 - 32768.0) / 32768.0)), err_fn, None)
                 }
                 f => {
                     let _ = ready_tx.send(Err(MicError::Failed(format!("sample format {f:?}"))));
