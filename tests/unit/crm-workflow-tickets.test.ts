@@ -44,8 +44,9 @@ describe('workflows de tickets: reglas', () => {
     expect(isTicketTrigger('deal_won')).toBe(false);
   });
 
-  it('un ticket no tiene listas ni el disparador por criterios', () => {
-    expect(parseCondition({ entity: 'ticket', field: '@list', op: 'equals', value: 'l1' })).toBeNull();
+  it('un ticket tiene la pertenencia a sus listas, pero no el disparador por criterios', () => {
+    expect(parseCondition({ entity: 'ticket', field: '@list', op: 'not_equals', value: 'l1' })).toEqual({ entity: 'ticket', field: '@list', op: 'not_equals', value: 'l1' });
+    expect(parseCondition({ entity: 'ticket', field: '@list', op: 'equals', value: '' })).toBeNull();
     expect(parseCondition({ entity: 'ticket', field: 'priority', op: 'equals', value: 'high' })).toEqual({ entity: 'ticket', field: 'priority', op: 'equals', value: 'high' });
     expect(criteriaEntity({ entity: 'ticket' })).toBe('contact');
     expect(eventChangedFields('ticket_stage_changed', undefined)).toEqual(['stage_id']);
