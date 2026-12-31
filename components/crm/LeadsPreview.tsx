@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useState, type MouseEvent, type
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import RecordPreview from './RecordPreview';
-import { PreviewNav } from './RecordNav';
+import { PreviewNav, useListNav } from './RecordNav';
 
 /** Ancho del teléfono: ahí el nombre abre la ficha (como en contactos y empresas). */
 const PHONE = '(max-width: 640px)';
@@ -30,6 +30,8 @@ export function LeadsPreviewProvider({
 }) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const open = useCallback((id: string) => setPreviewId(id), []);
+  // La ficha del lead también recorre esta lista con ‹ › y j / k (la página o las tarjetas en pantalla).
+  useListNav('leads', ids);
   return (
     <Ctx.Provider value={open}>
       {children}
