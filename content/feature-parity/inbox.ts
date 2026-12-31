@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-30',
+  lastReviewed: '2026-12-31',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -683,6 +683,13 @@ const parity: ProductParity = {
         '1×, 1.5× and 2× (the choice is kept and applies to every voice note), the waveform WhatsApp sends, and an audio resumes where you left it in this browser. Voice notes in a row play one after another until a message of another kind, as on WhatsApp. Tested with the fake provider',
         '1×, 1,5× y 2× (queda elegida y vale para todas las notas de voz), la forma de onda que manda WhatsApp, y un audio sigue donde lo dejaste en este navegador. Las notas de voz seguidas suenan una detrás de otra hasta un mensaje de otro tipo, como en WhatsApp. Probado con el proveedor falso',
         '1×, 1,5× e 2× (a escolha fica e vale para todas as mensagens de voz), a forma de onda que o WhatsApp envia, e um áudio continua de onde você parou neste navegador. Mensagens de voz seguidas tocam uma depois da outra até uma mensagem de outro tipo, como no WhatsApp. Testado com o provedor simulado',
+      ],
+    }),
+    row('wa-video-pip', 'whatsapp', ['Picture in picture for videos', 'Imagen en imagen para videos', 'Imagem em imagem para vídeos'], 'have', {
+      detail: [
+        'A video open in the viewer goes to a floating window with a button (or the browser control), as in WhatsApp for desktop: the viewer closes and the video keeps playing while you read, answer or open another chat; closing the window stops it. Chrome, Edge and Safari; Firefox has no picture in picture API',
+        'Un video abierto en el visor pasa a una ventanita flotante con un botón (o el control del navegador), como en WhatsApp de escritorio: el visor se cierra y el video sigue sonando mientras leés, respondés o abrís otro chat; al cerrar la ventanita se para. Chrome, Edge y Safari; Firefox no tiene la API de imagen en imagen',
+        'Um vídeo aberto no visualizador vai para uma janelinha flutuante com um botão (ou o controle do navegador), como no WhatsApp para desktop: o visualizador fecha e o vídeo continua tocando enquanto você lê, responde ou abre outra conversa; ao fechar a janelinha ele para. Chrome, Edge e Safari; o Firefox não tem a API de imagem em imagem',
       ],
     }),
     row('wa-transcripts', 'whatsapp', ['Audio transcription and summary', 'Transcripción y resumen de audios', 'Transcrição e resumo de áudios'], 'better', {

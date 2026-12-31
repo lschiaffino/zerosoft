@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-30',
+  lastReviewed: '2026-12-31',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -325,6 +325,14 @@ const parity: ProductParity = {
         'Como los filtros del buscador de WhatsApp: al buscar en la lista de chats, debajo del campo aparecen Fotos, Videos, Links, Audio y Documentos. Uno muestra eso de todos los chats, lo más nuevo primero (fotos y videos en cuadrícula), filtrado por lo que escribís (texto, nombre del archivo o chat), y un clic abre el chat en ese mensaje. Esc o la flecha vuelven a los chats. Todavía sin filtro de GIF ni de encuestas. Probado con el proveedor de prueba',
         'Como os filtros da pesquisa do WhatsApp: ao pesquisar na lista de conversas, abaixo do campo aparecem Fotos, Vídeos, Links, Áudio e Documentos. Um mostra esse tipo de todas as conversas, do mais novo ao mais antigo (fotos e vídeos em grade), filtrado pelo que você digita (texto, nome do arquivo ou conversa), e um clique abre a conversa nessa mensagem. Esc ou a seta voltam às conversas. Ainda sem filtro de GIF nem de enquetes. Testado com o provedor falso',
       ],
+    }),
+    row('wa-video-pip', 'inbox', ['Picture in picture for videos', 'Imagen en imagen para videos', 'Imagem em imagem para vídeos'], 'have', {
+      detail: [
+        'A video open in the viewer goes to a floating window with a button (or the browser control), as in WhatsApp for desktop: the viewer closes and the video keeps playing while you read, answer or open another chat; closing the window stops it. Chrome, Edge and Safari; Firefox has no picture in picture API',
+        'Un video abierto en el visor pasa a una ventanita flotante con un botón (o el control del navegador), como en WhatsApp de escritorio: el visor se cierra y el video sigue sonando mientras leés, respondés o abrís otro chat; al cerrar la ventanita se para. Chrome, Edge y Safari; Firefox no tiene la API de imagen en imagen',
+        'Um vídeo aberto no visualizador vai para uma janelinha flutuante com um botão (ou o controle do navegador), como no WhatsApp para desktop: o visualizador fecha e o vídeo continua tocando enquanto você lê, responde ou abre outra conversa; ao fechar a janelinha ele para. Chrome, Edge e Safari; o Firefox não tem a API de imagem em imagem',
+      ],
+      competitorHas: false,
     }),
     row('wa-mention-all', 'inbox', ['@all in groups: mention everyone', '@all en grupos: mencionar a todos', '@all em grupos: mencionar todos'], 'partial', {
       detail: [

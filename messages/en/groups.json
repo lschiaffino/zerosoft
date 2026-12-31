@@ -2217,6 +2217,7 @@
     "next": "Next",
     "album": "Album, {n} photos and videos",
     "albumMore": "{n} more, open the album",
+    "viewerPip": "Picture in picture",
     "openMedia": "Open {name}",
     "playVideo": "Play video",
     "micDenied": "The browser did not allow the microphone.",
