@@ -90,6 +90,35 @@ export function combineOrders(primary: string, secondary: string): string {
 }
 
 /**
+ * El "después por" que vale para `sort`: '' si no hay, si es de la misma
+ * columna, si alguno de los dos es por fecha de creación (no deja empates) o
+ * si `isValid` no lo conoce.
+ */
+export function thenBySort(sort: string, sort2: string | undefined | null, isValid: (s: string) => boolean): string {
+  if (!sort2 || sortColumn(sort) === 'created' || sortColumn(sort2) === 'created') return '';
+  if (sortColumn(sort2) === sortColumn(sort)) return '';
+  return isValid(sort2) ? sort2 : '';
+}
+
+/**
+ * ORDER BY de `sort` con `sort2` para los empates. `orderOf` da el de un
+ * valor (null si no lo conoce); `fallback` es el de siempre.
+ */
+export function orderWithThenBy(
+  sort: string | undefined,
+  sort2: string | undefined,
+  orderOf: (s: string) => string | null,
+  fallback: string,
+): string {
+  const key = sort ?? 'newest';
+  const primary = orderOf(key);
+  // Un primer orden que no existe es el de siempre (Más nuevos): sin empates que desempatar.
+  if (primary === null) return fallback;
+  const second = thenBySort(key, sort2, (s) => orderOf(s) !== null);
+  return second ? combineOrders(primary, orderOf(second)!) : primary;
+}
+
+/**
  * ORDER BY para un orden extra sobre la tabla con alias `alias`; null si
  * `sort` no es uno (el llamador usa su orden de siempre).
  */

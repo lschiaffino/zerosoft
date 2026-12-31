@@ -10,7 +10,8 @@ import ExportViewButton from './ExportViewButton';
 import { quickFiltersFor } from '@/lib/crm-quick-filters';
 import { OWNER_UNASSIGNED } from '@/lib/crm-filter-model';
 import { ACTIVITY_DATE_SORTS, type ActivityDateSort } from '@/lib/crm-activity-dates';
-import type { ExtraSort } from '@/lib/crm-list-sort';
+import { thenBySort, type ExtraSort } from '@/lib/crm-list-sort';
+import ThenBySelect from './ThenBySelect';
 
 interface CustomFieldOption {
   name: string;
@@ -41,6 +42,8 @@ interface CompanyFiltersProps {
   /** Query param `filters` crudo (advanced filter builder); se preserva al navegar. */
   advanced?: string;
   sort: 'newest' | 'oldest' | 'name' | 'name_desc' | ActivityDateSort | ExtraSort;
+  /** "Después por" (otro orden que desempata `sort`; '' = ninguno). */
+  sort2?: string;
   industries: string[];
   lifecycles: Array<{ value: string; label: string }>;
   owners: Array<{ value: string; label: string }>;
@@ -76,6 +79,7 @@ export default function CompanyFilters({
   custom,
   advanced,
   sort,
+  sort2 = '',
   industries,
   lifecycles,
   owners,
@@ -106,6 +110,7 @@ export default function CompanyFilters({
       filters: advanced || undefined,
       qf: qf || undefined,
       sort: sort !== 'newest' ? sort : undefined,
+      sort2: sort2 || undefined,
       ...keep,
       ...patch,
     };
@@ -249,6 +254,15 @@ export default function CompanyFilters({
     tag: t('tags.filter'),
   };
 
+  const sortOptions: Array<{ value: string; label: string }> = [
+    { value: 'newest', label: t('companies.sortNewest') },
+    { value: 'oldest', label: t('companies.sortOldest') },
+    { value: 'name', label: t('companies.sortName') },
+    { value: 'name_desc', label: t('companies.sortNameDesc') },
+    ...ACTIVITY_DATE_SORTS.map((v) => ({ value: v, label: t(`activityDates.sort.${v}`) })),
+    ...extraSorts,
+  ];
+
   return (
     // La misma barra que deals (styles/crm.css .deals-filter-bar): las tres listas se ven igual.
     <div className="filter-bar deals-filter-bar">
@@ -274,25 +288,22 @@ export default function CompanyFilters({
         <div className="filter-right">
           <select
             className="filter-select filter-sort"
+            data-testid="companies-sort"
             value={sort}
-            onChange={(e) => go({ sort: e.target.value === 'newest' ? undefined : e.target.value })}
+            onChange={(e) => {
+              const next = e.target.value;
+              // El "después por" de la misma columna, o con un orden por fecha de creación, ya no desempata nada.
+              go({ sort: next === 'newest' ? undefined : next, sort2: thenBySort(next, sort2, () => true) || undefined });
+            }}
             aria-label={t('common.sortBy')}
           >
-            <option value="newest">{t('companies.sortNewest')}</option>
-            <option value="oldest">{t('companies.sortOldest')}</option>
-            <option value="name">{t('companies.sortName')}</option>
-            <option value="name_desc">{t('companies.sortNameDesc')}</option>
-            {ACTIVITY_DATE_SORTS.map((v) => (
-              <option key={v} value={v}>
-                {t(`activityDates.sort.${v}`)}
-              </option>
-            ))}
-            {extraSorts.map((o) => (
+            {sortOptions.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </select>
+          <ThenBySelect sort={sort} value={sort2} options={sortOptions} onChange={(v) => go({ sort2: v })} testId="companies-sort2" />
           {canExport && <ExportViewButton entity="companies" />}
           <ColumnsSlot />
         </div>
