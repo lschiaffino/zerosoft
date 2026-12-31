@@ -9,7 +9,7 @@ import { withTimeout } from '@/lib/conditional-fetch';
 import { speedSinceInput } from '@/lib/speed/client';
 import { inboxQueue, pendingSends, tempInboxMessage } from './pending';
 import { hasQueued, queueInboxText } from './outbox';
-import { fillSnippet, type MessageDto, type SnippetDto, type ThreadDto } from '@/lib/inbox/types';
+import { fillSnippet, type MessageDto, type MessageQuote, type SnippetDto, type ThreadDto } from '@/lib/inbox/types';
 import { EmojiPicker, preloadEmoji } from '@/components/groups/wa/lazy-panels';
 import type { GifItem } from '@/components/groups/wa/GifPanel';
 import Avatar from '@/components/groups/wa/Avatar';
@@ -78,6 +78,10 @@ const WaComposer = forwardRef<
     above?: ReactNode;
     editing: MessageDto | null;
     replyToId: string | null;
+    /** La cita que se responde, para la burbuja que aparece ya al mandar (la arma la conversación con el mensaje citado). */
+    replyQuote?: MessageQuote | null;
+    /** Una respuesta que no salió (o se deshizo) vuelve al campo con su cita: la conversación la vuelve a poner. */
+    onReplyBack?: (messageId: string) => void;
     /**
      * Adjuntar (lo agrega la conversación cuando hay envío de archivos). Recibe lo que el composer suma a ese menú y
      * `openCatalog` (Adjuntar › Catálogo, que el composer resuelve: la foto a la bandeja o el texto al campo).
@@ -111,7 +115,7 @@ const WaComposer = forwardRef<
     /** Flecha arriba con el campo vacío: editar el último mensaje propio (lib/wa-edit-last.ts). true si empezó a editar. */
     onEditLast?: () => boolean;
   }
->(function WaComposer({ thread, via, stickerLine, snippets, disabled, paused, banner, above, editing, replyToId, attach, onCancelBanner, onSent, onSendDone, onSaveEdit, onSendLater, onError, onMic, onPasteFiles, mentionables, mentionAll, onTyping, commands, quickLast, onEditLast }, ref) {
+>(function WaComposer({ thread, via, stickerLine, snippets, disabled, paused, banner, above, editing, replyToId, replyQuote, onReplyBack, attach, onCancelBanner, onSent, onSendDone, onSaveEdit, onSendLater, onError, onMic, onPasteFiles, mentionables, mentionAll, onTyping, commands, quickLast, onEditLast }, ref) {
   const t = useTranslations('inbox.composer');
   const w = useTranslations('inboxWa');
   const tav = useTranslations('groups.wa.availability');
@@ -306,12 +310,20 @@ const WaComposer = forwardRef<
       if (replyToId) onCancelBanner();
       return;
     }
-    if (!replyToId) {
+    // Una respuesta también: la burbuja con su cita aparece ya y el campo queda libre (antes esperaba al servidor, y lo
+    // que se escribía mientras tanto se sumaba al mensaje que estaba saliendo, y Enter no hacía nada hasta que volviera).
+    {
       // El mismo texto que no salió, mandado de nuevo: el mismo clientId (si en verdad había salido, no se duplica).
-      const clientId = retryIds.current.get(out) ?? newClientId();
-      retryIds.current.delete(out);
-      const temp = tempInboxMessage(clientId, signBody(body, signature), noPreview);
+      const replyId = replyToId;
+      const retryKey = replyId ? `${replyId}\n${out}` : out;
+      const clientId = retryIds.current.get(retryKey) ?? newClientId();
+      retryIds.current.delete(retryKey);
+      const temp = { ...tempInboxMessage(clientId, signBody(body, signature), noPreview), ...(replyId && replyQuote?.id === replyId ? { reply: replyQuote } : {}) };
       const threadId = thread.id;
+      // La cita vuelve al campo si la respuesta no sale (o se deshace) y este chat sigue abierto.
+      const replyBack = () => {
+        if (replyId && latest.current.mounted && latest.current.threadId === threadId) onReplyBack?.(replyId);
+      };
       pendingSends.emit({ type: 'add', threadId, message: temp });
       // Velocidad (lib/speed/client.ts): de Enter (o el botón) a la burbuja a la vista.
       speedSinceInput('inbox.rum.send', 2000);
@@ -321,21 +333,22 @@ const WaComposer = forwardRef<
       linkPv.reset();
       saved.current = '';
       ai.clearUndo();
+      if (replyId) onCancelBanner();
       const sendNow = () => void inboxQueue(threadId)(async () => {
         // Sin respuesta en 30 s: no salió (el texto vuelve al campo). Si en verdad salió, mandarlo de nuevo con el mismo
         // clientId no lo duplica. La cola del chat no se traba.
         const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${via || threadId}/messages`, {
           method: 'POST',
-          json: { body: out, clientId, ...(mentions.length ? { mentions } : {}), ...(noPreview ? { linkPreview: false } : {}) },
+          json: { body: out, clientId, ...(replyId ? { replyTo: replyId } : {}), ...(mentions.length ? { mentions } : {}), ...(noPreview ? { linkPreview: false } : {}) },
           signal: withTimeout(undefined, 30_000),
         });
         // Se cortó la red mientras salía: la burbuja queda en cola, con el mismo clientId (si llegó, no se duplica).
         if (!r.ok && r.status === 0 && isOffline()) {
-          queueInboxText({ threadId, body: out, mentions, noPreview, clientId });
+          queueInboxText({ threadId, body: out, replyTo: replyId, mentions, noPreview, clientId });
           return;
         }
         if (!r.ok) {
-          retryIds.current.set(out, clientId);
+          retryIds.current.set(retryKey, clientId);
           // No salió: la burbuja se va y el texto no se pierde. Vuelve al campo, delante de lo que se haya escrito
           // después; si este chat ya no está abierto, queda como su borrador y se avisa igual.
           pendingSends.emit({ type: 'drop', threadId, id: temp.id });
@@ -343,6 +356,7 @@ const WaComposer = forwardRef<
           const back = after.trim() ? `${body}\n${after}` : body;
           draft.failed(back);
           if (latest.current.mounted) setText(back);
+          replyBack();
           onError(r.data.error ?? 'send_failed');
           return;
         }
@@ -365,47 +379,12 @@ const WaComposer = forwardRef<
         draft.failed(back);
         if (here) {
           setText(back);
+          replyBack();
           area.current?.focus();
         }
       });
-      return;
     }
-    setBusy('send');
-    draft.sending();
-    // Una respuesta también lleva su clientId: si no le llega la respuesta y se vuelve a mandar, no sale dos veces.
-    const replyKey = `${replyToId}\n${out}`;
-    const replyClientId = retryIds.current.get(replyKey) ?? newClientId();
-    retryIds.current.delete(replyKey);
-    // Deshacer envío: la respuesta espera con el texto y la cita en el campo; deshecha, queda todo como estaba.
-    if (!(await holdSend(replyClientId, `inbox:${thread.id}`, undoMs))) {
-      setBusy('');
-      draft.failed(text);
-      area.current?.focus();
-      return;
-    }
-    // Por la misma cola del chat: una respuesta no se adelanta a un texto que todavía está saliendo.
-    const r = await inboxQueue(thread.id)(() =>
-      api<{ messages: MessageDto[] }>(`/api/inbox/threads/${via || thread.id}/messages`, {
-        method: 'POST',
-        json: { body: out, clientId: replyClientId, ...(replyToId ? { replyTo: replyToId } : {}), ...(mentions.length ? { mentions } : {}), ...(noPreview ? { linkPreview: false } : {}) },
-      }),
-    );
-    setBusy('');
-    if (!r.ok) {
-      retryIds.current.set(replyKey, replyClientId);
-      draft.failed(text);
-      onError(r.data.error ?? 'send_failed');
-      return;
-    }
-    picked.current.clear();
-    setText('');
-    linkPv.reset();
-    saved.current = '';
-    ai.clearUndo();
-    if (replyToId) onCancelBanner();
-    onSent(r.data.messages);
-    if (andDone) sendDone.current?.(thread.id);
-  }, [text, busy, disabled, editing, thread.id, via, replyToId, onSaveEdit, onCancelBanner, onSent, onError, ai.clearUndo, linkPv.linkPreview, linkPv.reset, mentionPool, undoMs, signature]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, busy, disabled, editing, thread.id, via, replyToId, replyQuote, onReplyBack, onSaveEdit, onCancelBanner, onSent, onError, ai.clearUndo, linkPv.linkPreview, linkPv.reset, mentionPool, undoMs, signature]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Un sticker del panel de emojis (pestaña Stickers): sale por la cola del chat, como respuesta si hay una cita. */
   const sendSticker = async (stickerId: string): Promise<boolean> => {

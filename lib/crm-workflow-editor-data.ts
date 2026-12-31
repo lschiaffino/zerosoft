@@ -16,8 +16,8 @@ import { workspaceTeamId } from './workspace';
 /** Todo lo que el editor de workflows necesita para sus selects, en paralelo. */
 export async function loadWorkflowEditorData(user: SessionUser) {
   const [allLists, sequences, forms, flows, pipelines, members, scores, ticketPipelines, customObjects] = await Promise.all([
-    // Las listas y sus conteos como los ve la persona: las acciones de lista son de contactos y
-    // los filtros de inscripción miran listas de contactos, empresas o deals.
+    // Las listas y sus conteos como los ve la persona: las acciones de lista son de contactos (y de tickets en
+    // un workflow de tickets) y los filtros de inscripción miran listas de contactos, empresas, deals o tickets.
     sessionScope(user).then((scope) => listsForViewer(sessionFieldViewer(user), scope)),
     listSequences(user.id),
     listForms(user.id),
@@ -32,10 +32,10 @@ export async function loadWorkflowEditorData(user: SessionUser) {
   ]);
   return {
     lists: allLists.filter((l) => listEntityOf(l) === 'contacts'),
-    // Las listas de tickets y leads todavía no entran en los workflows.
+    // Las de tickets también: filtros, si/si no y acciones de lista de los workflows de tickets. Las de leads todavía no.
     filterLists: allLists.flatMap((l) => {
       const entity = listEntityOf(l);
-      return isCoreListEntity(entity) ? [{ id: l.id, name: l.name, entity }] : [];
+      return isCoreListEntity(entity) || entity === 'tickets' ? [{ id: l.id, name: l.name, entity, kind: l.kind === 'dynamic' ? ('dynamic' as const) : ('static' as const) }] : [];
     }),
     sequences: sequences.filter((s) => !s.archived).map((s) => ({ id: s.id, name: s.name })),
     forms: forms.map((f) => ({ id: f.id, name: f.name })),

@@ -70,7 +70,7 @@
     "send": { "names": ["send"], "specs": ["send", "send-*"] },
     "forms": { "names": ["forms"], "paths": ["app/[locale]/f/**"], "specs": ["forms", "forms-*"] },
     "sign": { "names": ["sign", "esign"], "specs": ["sign", "sign-images", "sign-bulk-roles", "sign-outbound", "sign-gate", "sign-abuse-report"] },
-    "time": { "names": ["time"], "specs": ["time", "time-week", "time-assign", "time-approvals"] },
+    "time": { "names": ["time"], "specs": ["time", "time-week", "time-assign", "time-approvals", "time-duration-formats"] },
     "chat": { "names": ["chat"], "specs": ["chat", "chat-gauntlet", "chat-parity", "chat-parity-*", "chat-restricted-inbox", "chat-canned-spacing"] },
     "talk": { "names": ["talk"], "specs": ["talk", "talk-*"] },
     "link": { "names": ["link", "links"], "paths": ["app/[locale]/bio/**", "app/[locale]/gate/**"], "specs": ["link-*"] },
@@ -91,7 +91,7 @@
     "hr": { "names": ["hiring", "people"], "paths": ["lib/hr-*", "styles/careers.css", "app/careers/**"], "specs": ["hiring", "hiring-*", "hr-*", "people", "people-*"] },
     "fleet": { "names": ["fleet"], "specs": ["fleet"] },
     "crew": { "names": ["crew"], "specs": ["crew", "crew-*", "track-crew"] },
-    "relay": { "names": ["relay"], "specs": ["relay"] },
+    "relay": { "names": ["relay"], "specs": ["relay", "relay-logs-stale"] },
     "browser-app": { "names": ["browser"], "specs": ["browser-download"] },
     "mcp": { "names": ["mcp"], "paths": ["scripts/mcp-catalog.mjs"], "specs": ["mcp"] },
     "status": { "names": ["status"], "specs": ["status-page"] },
@@ -100,7 +100,7 @@
     "site": {
       "names": ["site", "blog", "products", "pages", "compare", "changelog", "tools", "videos", "legal"],
       "paths": ["app/[locale]/page.tsx", "app/[locale]/products/**", "app/[locale]/compare/**", "app/[locale]/blog/**", "app/[locale]/changelog/**", "app/[locale]/tools/**", "app/[locale]/videos/**", "app/[locale]/software/**", "lib/software-directory.ts", "content/software-directory.ts", "styles/directory.css", "components/Header*.tsx", "components/Footer.tsx", "lib/og/**", "lib/seo*"],
-      "specs": ["site", "site-static", "seo", "og-cards", "product-parity", "software-directory", "browser-product"]
+      "specs": ["site", "site-static", "site-cookie-consent", "seo", "og-cards", "product-parity", "software-directory", "browser-product"]
     }
   },
 

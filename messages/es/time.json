@@ -292,5 +292,27 @@
     "emptyMemberBody": "Abrí la hoja de horas y enviá la semana cuando esté completa.",
     "noEntries": "Esta semana no tiene horas.",
     "loadError": "Las aprobaciones no cargaron."
+  },
+  "shortcuts": {
+    "title": "Atajos de teclado",
+    "open": "Atajos de teclado (?)",
+    "close": "Cerrar",
+    "groups": {
+      "general": "En toda la hoja de horas",
+      "day": "Vista Día",
+      "week": "Vista Semana"
+    },
+    "items": {
+      "help": "Mostrar esta lista",
+      "close": "Cerrar un diálogo",
+      "newEntry": "Nueva entrada de horas",
+      "prevNextDay": "Día anterior o siguiente",
+      "today": "Ir a hoy",
+      "addRow": "Agregar una fila",
+      "prevNextWeek": "Semana anterior o siguiente",
+      "thisWeek": "Ir a esta semana",
+      "saveCell": "Guardar las horas de una celda",
+      "undoCell": "Deshacer el cambio de una celda"
+    }
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DocsBlock } from '@/lib/docs-types';
-import { restorableIds, restoreBlock } from '@/lib/docs-restore-block';
+import { restorableIds, restoreBlock, restoredView } from '@/lib/docs-restore-block';
 
 const p = (id: string, content: string, indent?: number): DocsBlock => ({ id, type: 'paragraph', content, ...(indent ? { indent } : {}) });
 const ids = (bs: DocsBlock[] | null) => bs?.map((b) => `${b.id}${b.indent ? `@${b.indent}` : ''}`).join(' ');
@@ -68,5 +68,31 @@ describe('restorableIds', () => {
     expect([...restorableIds(version)]).toEqual(['a', 'in']);
     expect(restoreBlock([p('a', 'A')], version, 's1')).toBeNull();
     expect(restoreBlock([p('a', 'A')], version, 'col')).toBeNull();
+  });
+});
+
+describe('restoredView', () => {
+  const from = [p('a', 'A')];
+  const to = [p('a', 'A'), p('x', 'X')];
+  const painted = [p('a', 'A'), p('x', 'X')];
+
+  it('shows the restored page until the editor paints it', () => {
+    expect(restoredView({ from, to, seen: null }, from)).toEqual({ after: to, note: true });
+    expect(restoredView({ from, to, seen: null }, null)).toEqual({ after: to, note: true });
+    expect(restoredView({ from, to, seen: null }, painted)).toEqual({ after: painted, note: true });
+  });
+
+  it('keeps the note while the page is what the editor painted', () => {
+    expect(restoredView({ from, to, seen: painted }, painted)).toEqual({ after: painted, note: true });
+  });
+
+  it('after undo (the old page comes back) compares with the live page and drops the note', () => {
+    expect(restoredView({ from, to, seen: painted }, from)).toEqual({ after: from, note: false });
+    const edited = [p('a', 'A2'), p('x', 'X')];
+    expect(restoredView({ from, to, seen: painted }, edited)).toEqual({ after: edited, note: false });
+  });
+
+  it('without a restore it is just the live page', () => {
+    expect(restoredView(null, from)).toEqual({ after: from, note: false });
   });
 });

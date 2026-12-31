@@ -4,7 +4,7 @@ import { PHONE, check, setTheme, settle } from './responsive-audit';
 /**
  * CRM: workflows de tickets (como los "Ticket-based workflows" de HubSpot). En el editor
  * se elige "Propiedad del ticket cambiada" con prioridad → urgent, un filtro sobre la
- * fuente del ticket (la entidad Ticket aparece primero y sin listas) y una acción que
+ * fuente del ticket (la entidad Ticket aparece primero) y una acción que
  * cambia la descripción del ticket; se guarda y vuelve igual. Por la API, un ticket por
  * email que pasa a urgente corre el workflow y el historial del workflow lo nombra con
  * un link al ticket; uno por teléfono no entra. Después el editor en los cinco aspectos,
@@ -56,11 +56,11 @@ test('workflow de tickets: disparador, filtro y acción sobre el ticket; corre y
   await trigger.getByTestId('workflow-trigger-field').fill('priority');
   await trigger.getByTestId('workflow-trigger-value').fill('urgent');
 
-  // Filtro: en un workflow de tickets la entidad arranca en Ticket y no ofrece listas.
+  // Filtro: en un workflow de tickets la entidad arranca en Ticket (y ofrece sus listas, crm-workflow-ticket-lists).
   await page.getByTestId('workflow-add-filter').first().click();
   const filter = page.getByTestId('workflow-filter').first();
   await expect(filter.getByTestId('workflow-filter-entity')).toHaveValue('ticket');
-  await expect(filter.getByTestId('workflow-filter-kind').locator('option[value="list"]')).toHaveCount(0);
+  await expect(filter.getByTestId('workflow-filter-kind').locator('option[value="list"]')).toHaveCount(1);
   await filter.getByTestId('workflow-filter-field').fill('source');
   await filter.getByTestId('workflow-filter-value').fill('email');
 

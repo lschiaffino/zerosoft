@@ -13,6 +13,8 @@ import {
 } from '@/lib/onboarding';
 import { getOnboardingState } from '@/lib/onboarding-state';
 import { rateLimit } from '@/lib/rate-limit';
+import { SOURCE_COOKIE } from '@/lib/signup-source';
+import { recordSignupSource } from '@/lib/signup-source-server';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { publicBase, requestLocale } from '@/lib/teams-http';
 import { ensureWorkspace } from '@/lib/workspace';
@@ -84,6 +86,18 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  const res = await handle(req, user);
+  // De dónde llegó la cuenta nueva, si la persona aceptó las cookies de analítica (lib/signup-source.ts): se guarda una
+  // vez y la cookie se va. Nunca de alguien que actúa como otro.
+  const src = req.cookies.get(SOURCE_COOKIE)?.value;
+  if (src && !user.actingUser) {
+    await recordSignupSource(user.id, src).catch(() => false);
+    res.cookies.set(SOURCE_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax' });
+  }
+  return res;
+}
+
+async function handle(req: NextRequest, user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>): Promise<NextResponse> {
   const real = user.actingUser ?? user;
   const limit = await rateLimit(`onboarding:${realUserId(user)}`, 120, 600);
   if (!limit.ok) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });

@@ -9,7 +9,7 @@ import { exportQuery } from '@/lib/chat-export-text';
 import ReplyFromSelect from '@/components/groups/ReplyFromSelect';
 import { defaultReplyLine } from '@/lib/same-chat';
 import { useRouter } from '@/i18n/navigation';
-import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
+import type { FolderDto, MessageDto, MessageQuote, ScheduledDto, SnippetDto, ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
 import { useScrollAnchor } from '@/components/ui/useScrollAnchor';
 import { atBottom as isAtBottom } from '@/lib/scroll-anchor';
 import { chatSpot, readChatSpot, restoreChatSpot, saveChatSpot } from '@/lib/chat-spot';
@@ -26,7 +26,7 @@ import type { WaMessageInfo } from '@/lib/wa-receipts';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
 import { markScrollIntent, markStuckDays, personScrolling } from '@/components/groups/wa/stuck-days';
-import { ContactCards, DocCard, GifView, ImageView, LocationCard, MediaUnavailable, StickerMissing, VideoView, VoicePlayer } from '@/components/groups/wa/MediaParts';
+import { ContactCards, DocCard, GifView, ImageView, LocationCard, MediaUnavailable, StickerMissing, VideoNoteView, VideoView, VoicePlayer } from '@/components/groups/wa/MediaParts';
 import { LottieSticker } from '@/components/groups/wa/LottieSticker';
 import { stickerView } from '@/lib/wa-lottie';
 import MediaAlbum from '@/components/groups/wa/MediaAlbum';
@@ -118,6 +118,11 @@ export interface WaThreadDetail {
 }
 
 const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+/** Se puede reenviar: guardado, no borrado, no aviso de sistema ni "ver una vez", con algo que mandar. */
+function canForwardMsg(m: MessageDto): boolean {
+  return !isTempId(m.id) && !m.revoked && m.mediaType !== 'system' && !m.meta?.viewOnce && !(m.fromMe && m.status === 'failed') && (m.mediaType ? m.hasMedia : Boolean(m.body?.trim()));
+}
 
 function senderKey(m: MessageDto): string {
   return m.fromMe ? 'me' : m.senderHandle || m.senderName || 'them';
@@ -242,6 +247,11 @@ const WaConversation = forwardRef<
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   // Respondiendo en privado: el mensaje citado es de un grupo (su nombre va en la cita).
   const [replyChat, setReplyChat] = useState<{ msgId: string; id: string; title: string } | null>(null);
+  // Los mensajes que se respondieron (por id): si la respuesta no sale, la cita vuelve aunque el mensaje ya no esté cargado.
+  const repliedTo = useRef(new Map<string, MessageDto>());
+  useEffect(() => {
+    if (replyTo) repliedTo.current.set(replyTo.id, replyTo);
+  }, [replyTo]);
   const [editing, setEditing] = useState<MessageDto | null>(null);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [fullPickerFor, setFullPickerFor] = useState<string | null>(null);
@@ -259,8 +269,6 @@ const WaConversation = forwardRef<
   // Toque largo (teléfono): el mensaje marcado con su menú abajo. Selección: varios mensajes con la barra en lugar del campo.
   const [held, setHeld] = useState<{ id: string; el: HTMLElement } | null>(null);
   // Lo que el reenvío acepta (lo mismo que rechaza el servidor): ni borrado, ni "ver una vez", ni sin salir, ni un archivo que no está.
-  const canForwardMsg = (m: MessageDto) =>
-    !isTempId(m.id) && !m.revoked && m.mediaType !== 'system' && !m.meta?.viewOnce && !(m.fromMe && m.status === 'failed') && (m.mediaType ? m.hasMedia : Boolean(m.body?.trim()));
   const canPickMsg = (m: MessageDto, forward: boolean) => !isTempId(m.id) && (!forward || canForwardMsg(m));
   const selection = useMessageSelection({
     resetKey: thread.id,
@@ -954,6 +962,21 @@ const WaConversation = forwardRef<
     const k = kindOfQuote(q);
     return q.body || (k ? w(`kind.${k}`) : q.mediaType ? w('kind.document') : '');
   };
+  // La cita de la burbuja que aparece ya al mandar una respuesta (WaComposer), igual a la que trae el servidor.
+  const replyQuote: MessageQuote | null = replyTo
+    ? {
+        id: replyTo.id,
+        fromMe: replyTo.fromMe,
+        senderName: replyTo.senderName,
+        senderHandle: replyTo.senderHandle,
+        body: replyTo.body,
+        mediaType: replyTo.mediaType,
+        kind: kindOfQuote(replyTo),
+        hasMedia: replyTo.hasMedia,
+        ...(replyTo.mentionNames ? { mentionNames: replyTo.mentionNames } : {}),
+        ...(replyChat?.msgId === replyTo.id ? { chat: { id: replyChat.id, title: replyChat.title } } : {}),
+      }
+    : null;
   const quoteThumb = (q: Quotable) => {
     const k = kindOfQuote(q);
     if (!q.hasMedia || !quoteHasThumb(k) || q.meta?.viewOnce) return '';
@@ -974,6 +997,9 @@ const WaConversation = forwardRef<
           author: m.fromMe ? w('you') : group ? names.get(m.senderHandle) || senderLabel(m.senderName, m.senderHandle) : name,
           createdAt: m.sentAt,
           avatar: m.fromMe ? undefined : group ? { src: avatars.get(m.senderHandle) ?? '', seed: m.senderHandle || m.senderName, kind: 'dm' as const } : { src: thread.avatar, seed: thread.id, kind: 'dm' as const },
+          viewOnce: Boolean(m.meta?.viewOnce),
+          starred: Boolean(m.starred),
+          forwardable: canForwardMsg(m),
         })),
     [messages, names, avatars, group, name, thread.avatar, thread.id, w],
   );
@@ -1154,7 +1180,7 @@ const WaConversation = forwardRef<
   let prev: MessageDto | null = null;
   // Fotos y videos mandados juntos van en un álbum (lib/wa-albums.ts): una tanda, una burbuja.
   const runs = groupAlbums(messages, (m) => ({
-    media: (m.mediaType === 'image' || m.mediaType === 'video') && m.hasMedia && !m.revoked && !m.reply && !m.meta?.viewOnce && !m.meta?.poll && m.status !== 'failed',
+    media: (m.mediaType === 'image' || m.mediaType === 'video') && m.hasMedia && !m.revoked && !m.reply && !m.meta?.viewOnce && !m.meta?.round && !m.meta?.poll && m.status !== 'failed',
     key: `${senderKey(m)}|${localDayKey(m.sentAt)}|${m.forwarded ? 'f' : ''}|${lineNames.size > 1 ? lineOf(m) : ''}`,
     at: new Date(m.sentAt).getTime(),
     caption: Boolean(m.body?.trim()),
@@ -1211,6 +1237,8 @@ const WaConversation = forwardRef<
     const meta = m.meta ?? {};
     const kind = m.mediaType;
     const sticker = kind === 'sticker';
+    // Mensaje de video (el redondo de WhatsApp): un círculo sin burbuja, como un sticker.
+    const videoNote = kind === 'video' && meta.round === true && m.hasMedia && !hidden && !meta.viewOnce;
     const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent ? emojiCount(m.body) : 0;
     const groupIn = group && !m.fromMe;
     // Como WhatsApp Web: el nombre agendado tal cual; si no, el de perfil con "~" adelante (lib/wa-sender-name.ts).
@@ -1228,7 +1256,7 @@ const WaConversation = forwardRef<
     // Lo que se mandó desde esta pestaña se ve con su copia local (al instante, y sin volver a bajarlo al guardarse).
     const url = inboxMediaUrl(m);
     // Foto o video (aunque no esté disponible: su lugar ocupa el mismo ancho) al ras de la burbuja.
-    const flush = (kind === 'image' || kind === 'video') && !hidden && !meta.viewOnce;
+    const flush = (kind === 'image' || kind === 'video') && !videoNote && !hidden && !meta.viewOnce;
     const body = m.body ?? '';
     const poll = meta.poll;
     // Un evento de WhatsApp: su nombre es el texto del mensaje, la tarjeta lo muestra (lib/wa-event.ts).
@@ -1253,7 +1281,7 @@ const WaConversation = forwardRef<
         data-line={lineNames.size > 1 ? lineOf(m) : undefined}
         // El mensaje al que llevó el link (?m=): el resaltado se va a los 3 s, esta marca queda mientras el chat esté abierto ahí.
         data-focus-target={detail.focus && has(detail.focus) ? 'true' : undefined}
-        className={`gr-msg gr-msg-${dir}${m.revoked ? ' is-deleted' : ''}${cont ? ' is-cont' : ' has-tail'}${bigEmoji || sticker ? ' is-bare' : ''}${reactions.length ? ' has-reactions' : ''}${groupIn ? ' has-avatar' : ''}${has(flash) ? ' is-target' : ''}${has(hitId) ? ' ib-msg-hit' : ''}${selected ? ' is-selected' : ''}${selecting && !canPickMsg(m, selection.forwardOnly) ? ' is-unpickable' : ''}`}
+        className={`gr-msg gr-msg-${dir}${m.revoked ? ' is-deleted' : ''}${cont ? ' is-cont' : ' has-tail'}${bigEmoji || sticker || videoNote ? ' is-bare' : ''}${reactions.length ? ' has-reactions' : ''}${groupIn ? ' has-avatar' : ''}${has(flash) ? ' is-target' : ''}${has(hitId) ? ' ib-msg-hit' : ''}${selected ? ' is-selected' : ''}${selecting && !canPickMsg(m, selection.forwardOnly) ? ' is-unpickable' : ''}`}
         onContextMenu={(e) => {
           // Un enlace guarda su menú del navegador; el de una burbuja que todavía no salió (la copia local de un
           // documento en cola) no sirve de nada: ahí el menú es el de la burbuja (borrarla antes de que salga).
@@ -1378,6 +1406,8 @@ const WaConversation = forwardRef<
                 <LottieSticker key={url} url={url} label={w('kind.sticker')} missingLabel={ws('missing')} />
               ) : kind === 'image' || sticker ? (
                 <ImageView url={url} alt={m.mediaName || w('kind.image')} sticker={sticker} caption={!sticker && Boolean(m.body?.trim())} thumbnail={meta.thumb} width={meta.width} height={meta.height} onLoad={keepAtEnd} onOpen={() => setViewerAt(m.id)} />
+              ) : videoNote ? (
+                <VideoNoteView url={url} seconds={meta.duration} thumbnail={meta.thumb} />
               ) : kind === 'video' && meta.animated ? (
                 <GifView url={url} thumbnail={meta.thumb} width={meta.width} height={meta.height} onOpen={() => setViewerAt(m.id)} />
               ) : kind === 'video' ? (
@@ -1817,6 +1847,11 @@ const WaConversation = forwardRef<
           }
           editing={editing}
           replyToId={replyTo?.id ?? null}
+          replyQuote={replyQuote}
+          onReplyBack={(id) => {
+            const m = messages.find((x) => x.id === id) ?? repliedTo.current.get(id);
+            if (m) setReplyTo(m);
+          }}
           attach={(extra, tools) => (
             <AttachButton
               ref={attachRef}
@@ -1894,6 +1929,11 @@ const WaConversation = forwardRef<
           onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)}
           onClose={() => setViewerAt(null)}
           onShowInChat={(id) => window.setTimeout(() => jumpTo(id), 0)}
+          onStar={(id) => {
+            const m = messages.find((x) => x.id === id);
+            if (m) void act(m, { action: m.starred ? 'unstar' : 'star' });
+          }}
+          onForward={(id) => window.setTimeout(() => selection.startForward(id), 0)}
         />
       )}
       <ContactPicker open={contactOpen} chatId={thread.id} onClose={() => setContactOpen(false)} source={contactSource} />

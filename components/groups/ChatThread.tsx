@@ -86,7 +86,7 @@ import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa
 import { chatLabel, colorIndex, dayLabel, extensionOf, lastSeenText, linkify, localDayKey, emojiCount, previewUrl } from './wa/format';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { groupSenderName } from '@/lib/wa-sender-name';
-import { ContactCards, DocCard, GifView, ImageView, LocationCard, MissingMedia, StickerMissing, VideoView, VoicePlayer, type MediaRetryResult } from './wa/MediaParts';
+import { ContactCards, DocCard, GifView, ImageView, LocationCard, MissingMedia, StickerMissing, VideoNoteView, VideoView, VoicePlayer, type MediaRetryResult } from './wa/MediaParts';
 import { LottieSticker } from './wa/LottieSticker';
 import { stickerView } from '@/lib/wa-lottie';
 
@@ -2533,7 +2533,7 @@ export default function ChatThread(props: ThreadProps) {
   let prev: MessageDto | null = null;
   // Fotos y videos mandados juntos van en un álbum (lib/wa-albums.ts): una tanda, una burbuja.
   const runs = groupAlbums(messages, (m) => ({
-    media: (m.media?.kind === 'image' || m.media?.kind === 'video') && Boolean(m.media.url) && !m.media.viewOnce && !m.deletedAt && !m.replyToId && !m.poll && m.status !== 'failed' && (m.direction === 'in' || m.direction === 'out'),
+    media: (m.media?.kind === 'image' || m.media?.kind === 'video') && Boolean(m.media.url) && !m.media.viewOnce && !m.media.round && !m.deletedAt && !m.replyToId && !m.poll && m.status !== 'failed' && (m.direction === 'in' || m.direction === 'out'),
     key: `${senderKey(m)}|${localDayKey(m.createdAt)}|${m.forwarded ? 'f' : ''}|${lineNames.size > 1 ? m.chatId : ''}`,
     at: parseDbUtc(m.createdAt).getTime(),
     caption: Boolean(m.body.trim()),
@@ -2591,6 +2591,8 @@ export default function ChatThread(props: ThreadProps) {
     const media = withLocalMedia(m);
     const kind = media?.kind ?? '';
     const sticker = kind === 'sticker';
+    // Mensaje de video (el redondo de WhatsApp): un círculo sin burbuja, como un sticker.
+    const videoNote = kind === 'video' && media?.round === true && Boolean(media.url) && !media.viewOnce && !m.deletedAt;
     // Un evento de WhatsApp: su nombre es el texto del mensaje, la tarjeta lo muestra (lib/wa-event.ts).
     const waEvent = waEventOf(m.meta);
     const bigEmoji = !media && !m.poll && !waEvent && !quoted && !m.deletedAt ? emojiCount(m.body) : 0;
@@ -2604,7 +2606,7 @@ export default function ChatThread(props: ThreadProps) {
     const time = parseDbUtc(m.createdAt).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
     const items = isEditing ? [] : menuItems(m);
     // Foto o video (aunque no esté disponible: su lugar ocupa el mismo ancho) al ras de la burbuja.
-    const flush = (kind === 'image' || kind === 'video') && !media?.viewOnce && !(m.deletedAt && !revealed.has(m.id));
+    const flush = (kind === 'image' || kind === 'video') && !videoNote && !media?.viewOnce && !(m.deletedAt && !revealed.has(m.id));
     const groupIn = m.direction === 'in' && chat.kind === 'group';
     const starred = (m.meta as Record<string, unknown>).starred === true;
     const canRetry = m.direction === 'out' && m.status === 'failed' && (props.isAdmin || m.authorId === props.me);
@@ -2625,7 +2627,7 @@ export default function ChatThread(props: ThreadProps) {
     return (
       <article
         key={m.id}
-        className={`gr-msg gr-msg-${m.direction}${m.deletedAt ? ' is-deleted' : ''}${cont ? ' is-cont' : ' has-tail'}${bigEmoji || sticker ? ' is-bare' : ''}${reactions.size ? ' has-reactions' : ''}${groupIn ? ' has-avatar' : ''}${selected ? ' is-selected' : ''}${selecting && !pickable ? ' is-unpickable' : ''}`}
+        className={`gr-msg gr-msg-${m.direction}${m.deletedAt ? ' is-deleted' : ''}${cont ? ' is-cont' : ' has-tail'}${bigEmoji || sticker || videoNote ? ' is-bare' : ''}${reactions.size ? ' has-reactions' : ''}${groupIn ? ' has-avatar' : ''}${selected ? ' is-selected' : ''}${selecting && !pickable ? ' is-unpickable' : ''}`}
         id={`m-${m.id}`}
         data-testid="wa-message"
         data-status={m.direction === 'out' ? m.status : undefined}
@@ -2851,6 +2853,8 @@ export default function ChatThread(props: ThreadProps) {
                   onLoad={keepAtEnd}
                   onOpen={() => setViewerAt(m.id)}
                 />
+              ) : videoNote ? (
+                <VideoNoteView url={media.url} seconds={media.duration} thumbnail={media.thumbnail} />
               ) : kind === 'video' && media.animated ? (
                 <GifView url={media.url} thumbnail={media.thumbnail} width={media.width} height={media.height} onOpen={() => setViewerAt(m.id)} />
               ) : kind === 'video' ? (
@@ -3105,7 +3109,19 @@ export default function ChatThread(props: ThreadProps) {
       const author = m.direction === 'in' ? (chat.kind === 'group' ? inName(m) : chat.name) : t('wa.you');
       // En un 1 a 1 lo recibido lleva la foto del chat; en un grupo, la de quien lo mandó (o sus iniciales).
       const avatar = m.direction === 'in' && chat.kind === 'dm' ? { src: chat.pictureUrl, seed: chat.id, kind: 'dm' as const } : { src: memberPics.get(m.senderPhone) ?? '', seed: m.senderPhone || author, kind: 'dm' as const };
-      return { id: m.id, url: m.media!.url, type: m.media!.type, name: m.media!.name, caption: m.body, author, createdAt: m.createdAt, avatar };
+      return {
+        id: m.id,
+        url: m.media!.url,
+        type: m.media!.type,
+        name: m.media!.name,
+        caption: m.body,
+        author,
+        createdAt: m.createdAt,
+        avatar,
+        viewOnce: Boolean(m.media!.viewOnce),
+        starred: (m.meta as Record<string, unknown>).starred === true,
+        forwardable: !m.deletedAt && messageActions(m, props.caps, viewer).forward,
+      };
     });
   const viewerIndex = viewerAt ? viewerItems.findIndex((v) => v.id === viewerAt) : -1;
 
@@ -4169,6 +4185,11 @@ export default function ChatThread(props: ThreadProps) {
             const m = messages.find((x) => x.id === id);
             if (m) window.setTimeout(() => jumpTo(m), 0);
           }}
+          onStar={(id) => {
+            const m = messages.find((x) => x.id === id);
+            if (m) void toggleStar(m);
+          }}
+          onForward={(id) => window.setTimeout(() => selection.startForward(id), 0)}
         />
       )}
       {photoOpen && chat.pictureUrl && (

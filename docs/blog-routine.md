@@ -90,7 +90,7 @@ ciertos:
 
 ## 4. Checks y commit
 
-1. `rm -rf .next/types && npx tsc --noEmit`, `npx eslint --no-eslintrc -c .eslintrc.json <archivos tocados>`,
+1. `rm -rf .next/types && npx tsc --noEmit`, `npx eslint --max-warnings=0 <archivos tocados>`,
    `npx vitest run`, y con el build del paso 3: `CI=1 E2E_PORT=3998 npx playwright test tests/e2e/seo.spec.ts --retries=0`.
 2. Si escribiste un post, abrilo en el navegador (`/es/blog/<slug>`, `/en/...`, `/pt/...`) a 390 px y a 1280 px, en
    claro y oscuro: que no haya scroll horizontal y que tablas y bloques de código se lean.

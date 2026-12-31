@@ -2283,5 +2283,12 @@
     "tooLarge": "El archivo pesa más de 4 MB.",
     "loadError": "No se pudo adjuntar el archivo de esa respuesta. Probá de nuevo.",
     "withFile": "Con el archivo {name}"
+  },
+  "cookieConsent": {
+    "label": "Cookies",
+    "text": "Usamos una cookie de analítica para saber de dónde llegan las cuentas nuevas (el sitio y el link por el que entraste). Nada de otras empresas, y no te seguimos en otros sitios.",
+    "more": "Más info",
+    "accept": "Aceptar",
+    "reject": "Rechazar"
   }
 }

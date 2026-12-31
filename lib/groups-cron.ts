@@ -70,6 +70,10 @@ export async function wakeSnoozedChats(now = new Date()): Promise<number> {
 }
 
 export async function runGroupsCron(opts: { budgetMs?: number; importBudgetMs?: number; dailyBudgetMs?: number } = {}) {
+  // Primero el pulso: si el cron estuvo caído, Lines e Inbox vuelven a traer de WhatsApp lo que llegó mientras tanto
+  // (lib/wa-outage-resync.ts); las importaciones que encola avanzan más abajo y en las próximas corridas.
+  const { checkOutageResync } = await import('./wa-outage-resync');
+  const resync = await checkOutageResync();
   const woke = await wakeSnoozedChats().catch(() => null);
   const flagged = await flagUnansweredChats().catch(() => null);
   const breached = await markBreachedTickets().catch(() => null);
@@ -105,5 +109,5 @@ export async function runGroupsCron(opts: { budgetMs?: number; importBudgetMs?: 
   // Repaso diario de cada número: contactos, nombres, info, asuntos, descripciones, miembros y fotos (despacio, retoma donde quedó).
   const { refreshLinesDaily } = await import('./wa-contacts-refresh');
   const daily = await refreshLinesDaily(new Date(), Date.now() + (opts.dailyBudgetMs ?? 10_000)).catch(() => null);
-  return { woke, flagged, breached, reminders, recurring, broadcasts, remoteTickets, hubspotLinked, hubspotNotes, hubspotCreated, hubspotSync, assigned, autoReplies, imports, periskopeHistory, daily };
+  return { resync, woke, flagged, breached, reminders, recurring, broadcasts, remoteTickets, hubspotLinked, hubspotNotes, hubspotCreated, hubspotSync, assigned, autoReplies, imports, periskopeHistory, daily };
 }

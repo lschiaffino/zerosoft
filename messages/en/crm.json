@@ -197,6 +197,7 @@
     "wonLost": "Won vs lost in the last 6 months",
     "won": "Won",
     "lost": "Lost",
+    "wonLostEmpty": "No deals won or lost in the last 6 months.",
     "recentActivity": "Recent activity",
     "upcomingTasks": "Upcoming tasks",
     "closingThisMonth": "Closing this month",

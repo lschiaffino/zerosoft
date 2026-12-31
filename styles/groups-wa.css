@@ -641,7 +641,17 @@
 .wa-image:focus-visible, .wa-video-thumb:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 2px; }
 .wa-video-thumb { position: relative; display: block; width: var(--wa-media-w, 300px); max-width: 100%; aspect-ratio: 16 / 10; padding: 0; background: #0b141a; border: 0; border-radius: 6px; overflow: hidden; cursor: pointer; }
 .wa-video-thumb video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.wa-video-thumb.is-round { width: 220px; aspect-ratio: 1; border-radius: 50%; }
+/* Mensaje de video (ptvMessage), como WhatsApp: un círculo sin burbuja; el anillo avanza mientras se reproduce. */
+.wa-video-note { position: relative; display: block; width: 220px; max-width: 62vw; aspect-ratio: 1; padding: 0; background: #0b141a; border: 0; border-radius: 50%; overflow: hidden; cursor: pointer; }
+.wa-video-note video { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.wa-video-note:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 2px; }
+.wa-video-note-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.wa-video-note-ring circle { fill: none; stroke: var(--wa-primary); stroke-width: 3; stroke-linecap: round; opacity: 0; transition: stroke-dasharray 0.25s linear; }
+.wa-video-note.is-playing .wa-video-note-ring circle { opacity: 1; }
+.wa-video-note.is-playing .wa-video-play { display: none; }
+.wa-video-note-len:empty { display: none; }
+.wa-video-note-len { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 1px 7px; font-size: 0.6875rem; font-variant-numeric: tabular-nums; color: #fff; background: rgba(11, 20, 26, 0.55); border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) { .wa-video-note-ring circle { transition: none; } }
 .wa-video-play { position: absolute; inset: 0; margin: auto; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; color: #fff; background: rgba(11, 20, 26, 0.45); border-radius: 50%; }
 .wa-video-len { position: absolute; left: 8px; bottom: 6px; font-size: 0.6875rem; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 .wa-video { display: block; max-width: var(--wa-media-w, 300px); width: 100%; border-radius: 6px; background: #000; }
@@ -978,6 +988,15 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-viewer .wa-icon-btn { color: var(--wa-icon); }
 /* El visor ocupa la pantalla: sus botones de cabecera no bajan de 40px ("Mostrar en el chat", bajar, cerrar). */
 .wa-viewer-head .wa-icon-btn { width: max(var(--wa-btn), 40px); height: max(var(--wa-btn), 40px); }
+/* Destacado: la estrella llena, como en WhatsApp Web. */
+.wa-viewer-star[data-on] svg { fill: currentColor; }
+/* Teléfono: hasta seis botones (en el chat, destacar, reenviar, copiar o imagen en imagen, bajar, cerrar) entran en la
+   cabecera sin el contador; el nombre se corta. */
+@media (max-width: 560px) {
+  .wa-viewer-head { gap: 4px; padding: 0 8px; }
+  .wa-viewer-who { gap: 8px; }
+  .wa-viewer-count { display: none; }
+}
 .wa-viewer-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px 72px; }
 .wa-viewer-stage img, .wa-viewer-stage video { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 2px 16px rgba(0, 0, 0, 0.3); }
 .wa-viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; font-size: 2rem; line-height: 1; color: #fff; background: rgba(11, 20, 26, 0.35); border: 0; border-radius: 50%; cursor: pointer; }
@@ -985,6 +1004,10 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-viewer-nav.is-next { right: 12px; }
 .wa-viewer-nav:disabled { visibility: hidden; }
 .wa-viewer-nav:focus-visible { outline: 2px solid var(--wa-primary); }
+/* "Foto copiada" dentro del visor: los toasts de la app (z-toast) quedan debajo de él. */
+.wa-viewer-note { position: absolute; left: 50%; bottom: 112px; z-index: 1; transform: translateX(-50%); max-width: calc(100vw - 32px); margin: 0; padding: 10px 16px; font-size: 0.875rem; line-height: 1.35; color: var(--brand-on-ink); background: var(--brand-ink); border-radius: var(--radius-1); pointer-events: none; animation: wa-fade 0.15s ease-out; }
+.wa-viewer-note[hidden] { display: none; }
+.wa-viewer-note[data-error] { background: var(--bad-ink); }
 .wa-viewer-caption { margin: 0; padding: 12px 24px 24px; text-align: center; font-size: 0.9375rem; }
 
 /* Panel de detalles con la cabecera de "info del contacto". */
