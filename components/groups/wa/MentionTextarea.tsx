@@ -212,15 +212,17 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
         // de una vez y con un solo Ctrl/⌘+Z. Lo de quien usa el campo (p. ej. pegar archivos) va primero.
         onPaste={(e) => {
           onPaste?.(e);
-          const plain = Date.now() - plainPaste.current < 1000;
-          plainPaste.current = 0;
           const el = e.currentTarget;
-          if (e.defaultPrevented || plain || !editable || !e.clipboardData) return;
+          if (e.defaultPrevented || !editable || !e.clipboardData) return;
           const insert = pasteAsWa(
             { text: e.clipboardData.getData('text/plain'), html: e.clipboardData.getData('text/html') },
             typeof DOMParser === 'undefined' ? null : new DOMParser(),
           );
           if (insert === null) return;
+          // El aviso de Ctrl/⌘+Shift+V se gasta en el pegado que se habría convertido (no en uno vacío).
+          const plain = Date.now() - plainPaste.current < 1000;
+          plainPaste.current = 0;
+          if (plain) return;
           e.preventDefault();
           replaceRange(el, el.selectionStart, el.selectionEnd, insert);
         }}
