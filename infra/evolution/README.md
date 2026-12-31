@@ -362,6 +362,11 @@ Evolution (`tsc --noEmit` y `vitest`, sin base) sobre el código con los parches
   con 400 el mensaje guardado (clave incompleta, mensaje ajeno de grupo sin `participant`), reintenta igual con la
   hora de ese mensaje. La respuesta lleva `zsRange: 'activity' | 'timestamp'` cuando usó el rango sin mensajes. Un
   Evolution sin el parche ignora el campo (zerosoft lo toma como `no_reference`). Llega con `2.4.0-zs3`.
+- `0028-license-no-global-key.patch`: en 2.4.0, si no hay licencia guardada y `AUTHENTICATION_API_KEY` está puesta,
+  Evolution la prueba como licencia contra `license.evolutionfoundation.com.br`: manda **nuestra clave maestra** (la
+  que maneja todas las instancias) en el header `X-Api-Key` a un servidor de terceros. El parche saltea ese paso salvo
+  `ZS_LICENSE_TRY_GLOBAL_API_KEY=true`: se activa solo con `EVOLUTION_OPERATOR_EMAIL` o desde `/manager/login`.
+  Llega con `2.4.0-zs3`.
 
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
@@ -409,7 +414,8 @@ cambiarla:
    activa una sola vez y queda guardada en la base (tabla `RuntimeConfig`); después anda aunque ese servidor no
    responda. Dos caminos:
    - antes del deploy, registrar un e-mail en Evolution Foundation y ponerlo en `EVOLUTION_OPERATOR_EMAIL` del
-     servicio: al arrancar se activa solo;
+     servicio: al arrancar se activa solo (`POST /v1/register/auto`; si el e-mail no está registrado responde 404 y
+     queda el camino manual);
    - o, apenas termina el deploy, abrir `https://<host de evolution>/manager/login` y completar el registro (las
      líneas no mandan nada hasta terminar).
 
