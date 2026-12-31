@@ -154,8 +154,11 @@ export default function MediaViewer({
     );
   }, [copyable, copySrc, t]);
 
+  // El foco va a Cerrar al abrir y al pasar de foto; no cuando se abre o cierra la barra de reacciones (ahí vuelve al botón).
   useEffect(() => {
     closeRef.current?.focus();
+  }, [index]);
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Con la barra de reacciones abierta, Esc la cierra a ella sola y las teclas son de los emojis (flechas, buscar).
       if (reacting) {
