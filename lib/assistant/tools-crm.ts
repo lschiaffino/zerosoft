@@ -21,6 +21,7 @@ import { sessionScope } from '../crm-visibility';
 import { getOperation, type Operation } from '../mcp/catalog';
 import { readTool, writeTool, type AssistantTool, type ToolCtx } from './registry';
 import { runCatalog } from './tools-catalog';
+import type { InvokeResult } from '../mcp/invoke';
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 function byName<T>(rows: T[], name: string, get: (r: T) => string): T | undefined {
@@ -33,7 +34,10 @@ const PAGE = 25;
 const ENTITY_PATH = { contact: 'contacts', company: 'companies', deal: 'deals' } as const;
 type Entity = keyof typeof ENTITY_PATH;
 
-async function op(ctx: ToolCtx, id: string, args: Record<string, unknown>, confirm = false) {
+/** Lo que devuelve una operación del catálogo: data solo viene cuando la operación corrió. */
+type OpResult = { ok: boolean; status: number; data?: unknown; error?: string; message?: string; truncated?: boolean; page?: InvokeResult['page'] };
+
+async function op(ctx: ToolCtx, id: string, args: Record<string, unknown>, confirm = false): Promise<OpResult> {
   const operation = getOperation(id) as Operation | null;
   if (!operation) return { ok: false as const, status: 500, error: 'unknown_operation' };
   return runCatalog(ctx, operation, args, confirm ? { confirm: true } : {});
