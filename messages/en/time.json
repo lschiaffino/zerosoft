@@ -292,5 +292,27 @@
     "emptyMemberBody": "Open the timesheet and submit the week when it is complete.",
     "noEntries": "This week has no hours.",
     "loadError": "The approvals didn't load."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "open": "Keyboard shortcuts (?)",
+    "close": "Close",
+    "groups": {
+      "general": "Anywhere in the timesheet",
+      "day": "Day view",
+      "week": "Week view"
+    },
+    "items": {
+      "help": "Show this list",
+      "close": "Close a dialog",
+      "newEntry": "New time entry",
+      "prevNextDay": "Previous or next day",
+      "today": "Go to today",
+      "addRow": "Add a row",
+      "prevNextWeek": "Previous or next week",
+      "thisWeek": "Go to this week",
+      "saveCell": "Save the hours in a cell",
+      "undoCell": "Undo the change in a cell"
+    }
   }
 }

@@ -807,7 +807,19 @@
     "pasteList": "Pegá ids o emails, uno por línea",
     "addList": "Sumar a la lista",
     "fileTooBig": "El archivo pasa de 1,5 MB.",
-    "uploaded": "{added} sumadas, {notFound} sin encontrar"
+    "uploaded": "{added} sumadas, {notFound} sin encontrar",
+    "cohortRefsTitle": "En otras cohortes",
+    "inOrNot": "Está o no está",
+    "inCohort": "Está en la cohorte",
+    "notInCohort": "No está en la cohorte",
+    "cohortPick": "Cohorte",
+    "addCohortRef": "Agregar cohorte",
+    "cohortRefsMax": "Hasta 5 cohortes por grupo",
+    "noOtherCohorts": "Primero creá otra cohorte",
+    "deletedCohort": "Cohorte borrada",
+    "errorCycle": "Una cohorte no puede incluirse a sí misma, ni directo ni a través de otra.",
+    "errorNotFound": "Una de las cohortes ya no existe. Elegí otra o sacala.",
+    "errorTooDeep": "Demasiadas cohortes dentro de cohortes. Hasta 5 niveles."
   },
   "flags": {
     "title": "Feature flags",

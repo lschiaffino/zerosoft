@@ -34,7 +34,13 @@
     "copied": "Copiado",
     "disable": "Parar de compartilhar",
     "enable": "Criar link",
-    "on": "Compartilhado"
+    "on": "Compartilhado",
+    "expiry": "O link expira",
+    "expired": "Link expirado",
+    "never": "Nunca",
+    "days": "{count, plural, one {Em # dia} other {Em # dias}}",
+    "expiresOn": "Deixa de funcionar em {date}.",
+    "expiredHint": "Este link não abre mais o quadro. Escolha outro prazo para ativá-lo de novo."
   },
   "editor": {
     "back": "Quadros",

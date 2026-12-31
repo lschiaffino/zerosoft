@@ -128,6 +128,18 @@
     "cancel": "Cancelar tarefa",
     "rerun": "Rodar de novo",
     "rerunning": "Iniciando…",
+    "failure": {
+      "retry": "Tentar de novo",
+      "retryHint": "Roda esta rodada de novo no mesmo branch, a partir das alterações que as rodadas anteriores deixaram. Conta como uma continuação.",
+      "fix": {
+        "envs": "Abrir ambientes dos repositórios",
+        "spend": "Abrir limite de gasto",
+        "keys": "Abrir chaves do modelo",
+        "github": "Abrir contas do GitHub",
+        "terminal": "Ver o terminal",
+        "changes": "Ver as alterações"
+      }
+    },
     "nav": {
       "label": "Tarefas da lista",
       "prev": "Tarefa anterior",

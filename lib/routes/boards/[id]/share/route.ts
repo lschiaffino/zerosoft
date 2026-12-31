@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/session';
 import { isDenied, requireBoardAccess } from '@/lib/board-access-http';
-import { setBoardShared } from '@/lib/boards';
+import { getBoardShareExpiry, setBoardShared } from '@/lib/boards';
 import { logBoardAudit } from '@/lib/board-audit';
 import { boardShareSchema } from '@/lib/boards-schema';
 import { invalidInput, jsonError, limitWrites } from '@/lib/write-limit';
@@ -20,8 +20,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (limited) return limited;
   const parsed = boardShareSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidInput(parsed.error);
-  const token = await setBoardShared(user.id, id, parsed.data.shared);
+  const token = await setBoardShared(user.id, id, parsed.data.shared, parsed.data.expires_in_days);
   if (token === false) return jsonError(404, 'not_found');
-  await logBoardAudit({ workspaceId: user.id, actorId: user.actingUser?.id ?? user.id, action: 'share.link', boardId: id, data: { on: parsed.data.shared } });
-  return NextResponse.json({ share_token: token });
+  await logBoardAudit({ workspaceId: user.id, actorId: user.actingUser?.id ?? user.id, action: 'share.link', boardId: id, data: { on: parsed.data.shared, expires_in_days: parsed.data.expires_in_days ?? null } });
+  return NextResponse.json({ share_token: token, share_expires_at: token ? await getBoardShareExpiry(user.id, id) : null });
 }

@@ -128,6 +128,18 @@
     "cancel": "Cancelar tarea",
     "rerun": "Correr de nuevo",
     "rerunning": "Arrancando…",
+    "failure": {
+      "retry": "Volver a intentar",
+      "retryHint": "Corre esta ronda de nuevo en la misma rama, desde los cambios que dejaron las rondas anteriores. Cuenta como un seguimiento.",
+      "fix": {
+        "envs": "Abrir entornos de los repos",
+        "spend": "Abrir el tope de gasto",
+        "keys": "Abrir claves del modelo",
+        "github": "Abrir cuentas de GitHub",
+        "terminal": "Mirá la terminal",
+        "changes": "Mirá los cambios"
+      }
+    },
     "nav": {
       "label": "Tareas de la lista",
       "prev": "Tarea anterior",

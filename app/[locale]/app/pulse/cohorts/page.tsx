@@ -39,7 +39,12 @@ export default async function AnalyticsCohortsPage(props: { params: Promise<{ lo
       projectId={ctx.project.id}
       canCreate
       canEdit
-      extra={opened ? <CohortEditor projectId={ctx.project.id} cohort={opened} publicLinks={await sharesUsing(ctx.project.id, { cohortId: opened.id })} /> : undefined}
+      extra={opened ? <CohortEditor
+            projectId={ctx.project.id}
+            cohort={opened}
+            publicLinks={await sharesUsing(ctx.project.id, { cohortId: opened.id })}
+            cohortOptions={cohorts.filter((c) => c.id !== opened.id).map((c) => ({ id: c.id, name: c.name }))}
+          /> : undefined}
       items={cohorts.map((c) => ({ id: c.id, name: c.name, meta: summary(c), href: `/app/pulse/cohorts?open=${c.id}` }))}
     />
   );
