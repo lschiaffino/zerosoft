@@ -30,6 +30,8 @@ export const boardSceneSchema = z.object({
 
 export const boardShareSchema = z.object({
   shared: z.boolean(),
+  /** Días hasta que vence el link (1, 7 o 30); null = no vence; ausente = sin cambios. */
+  expires_in_days: z.union([z.literal(1), z.literal(7), z.literal(30), z.null()]).optional(),
 });
 
 export const boardRestoreSchema = z.object({

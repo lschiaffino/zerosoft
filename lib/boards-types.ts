@@ -65,6 +65,8 @@ export function isAllowedLibraryUrl(url: string): boolean {
 export interface BoardDetail extends BoardSummary {
   scene: BoardScene;
   share_token: string | null;
+  /** Vencimiento del link público (ISO) o null. */
+  share_expires_at?: string | null;
   /** Acceso de quien la abre (lo agrega la ruta/página; sin él, edición). */
   my_access?: 'manage' | 'edit' | 'view';
 }

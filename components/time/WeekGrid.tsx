@@ -25,6 +25,8 @@ type Props = {
   onOpenDay: (date: string) => void;
   /** Semana enviada o aprobada: se ve, no se edita. */
   readOnly?: boolean;
+  /** Sube con cada N de la hoja (atajo de Semana): abre "Agregar fila". */
+  addRowRequest?: number;
 };
 
 /**
@@ -33,7 +35,7 @@ type Props = {
  * (o con Enter). Las notas y el cronómetro quedan en la vista del día.
  * El componente va con `key` por semana: las filas agregadas a mano son de esa semana.
  */
-export default function WeekGrid({ days, today, entries, loadFailed, onRetry, projects, tasks, me, now, setEntries, push, onOpenDay, readOnly = false }: Props) {
+export default function WeekGrid({ days, today, entries, loadFailed, onRetry, projects, tasks, me, now, setEntries, push, onOpenDay, readOnly = false, addRowRequest = 0 }: Props) {
   const t = useTranslations('time');
   const errorText = useErrorText();
   const fmtDay = useDayFormat();
@@ -133,6 +135,17 @@ export default function WeekGrid({ days, today, entries, loadFailed, onRetry, pr
     setAddError('');
     setAdding({ projectId: project?.id ?? '', taskId: task?.id ?? '' });
   };
+
+  // El atajo N abre el diálogo; el valor con el que se montó la grilla no cuenta.
+  // Si la semana todavía carga, el pedido espera a que lleguen las filas.
+  const seenAddRequest = useRef(addRowRequest);
+  const openAddRef = useRef(openAdd);
+  openAddRef.current = openAdd;
+  useEffect(() => {
+    if (addRowRequest === seenAddRequest.current || !entries) return;
+    seenAddRequest.current = addRowRequest;
+    if (!readOnly) openAddRef.current();
+  }, [addRowRequest, readOnly, entries]);
 
   const submitAdd = (ev: FormEvent) => {
     ev.preventDefault();

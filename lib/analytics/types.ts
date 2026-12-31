@@ -679,6 +679,11 @@ export const cohortGroupSchema = z.object({
     )
     .max(5)
     .default([]),
+  /** "Está en" o, con negate, "no está en" otra cohorte del proyecto (como las cohortes anidadas de PostHog). */
+  cohorts: z
+    .array(z.object({ cohortId: z.string().min(1).max(64), negate: z.boolean().default(false) }))
+    .max(5)
+    .default([]),
 });
 export type CohortGroup = z.infer<typeof cohortGroupSchema>;
 

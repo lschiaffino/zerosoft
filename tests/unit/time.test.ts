@@ -457,8 +457,8 @@ describe('sheetShortcut', () => {
     const { sheetShortcut } = await import('@/lib/time/types');
     expect(sheetShortcut({ key: 'n' }, false)).toBe('new');
     expect(sheetShortcut({ key: 'N' }, false)).toBe('new');
-    expect(sheetShortcut({ key: 'ArrowLeft' }, false)).toBe('prevDay');
-    expect(sheetShortcut({ key: 'ArrowRight' }, false)).toBe('nextDay');
+    expect(sheetShortcut({ key: 'ArrowLeft' }, false)).toBe('prev');
+    expect(sheetShortcut({ key: 'ArrowRight' }, false)).toBe('next');
     expect(sheetShortcut({ key: 't' }, false)).toBe('today');
     expect(sheetShortcut({ key: 'x' }, false)).toBeNull();
   });
@@ -467,5 +467,46 @@ describe('sheetShortcut', () => {
     expect(sheetShortcut({ key: 'n' }, true)).toBeNull();
     expect(sheetShortcut({ key: 'n', metaKey: true }, false)).toBeNull();
     expect(sheetShortcut({ key: 'ArrowLeft', altKey: true }, false)).toBeNull();
+    expect(sheetShortcut({ key: 'N', shiftKey: true }, false)).toBeNull();
+  });
+  it('opens the shortcut list with ?, with or without Shift', async () => {
+    const { sheetShortcut } = await import('@/lib/time/types');
+    expect(sheetShortcut({ key: '?' }, false)).toBe('help');
+    expect(sheetShortcut({ key: '?', shiftKey: true }, false)).toBe('help');
+    expect(sheetShortcut({ key: '?', shiftKey: true }, true)).toBeNull();
+    expect(sheetShortcut({ key: '?', metaKey: true }, false)).toBeNull();
+  });
+});
+
+describe('shortcutBlocked', () => {
+  const el = (tagName: string, inside: string | null = null, isContentEditable = false) => ({
+    tagName,
+    isContentEditable,
+    closest: (sel: string) => (inside && sel.split(',').some((s) => s.trim() === inside) ? {} : null),
+  });
+  it('blocks fields and any open dialog, native or with a role', async () => {
+    const { shortcutBlocked } = await import('@/lib/time/types');
+    expect(shortcutBlocked(null)).toBe(false);
+    expect(shortcutBlocked(el('BUTTON'))).toBe(false);
+    expect(shortcutBlocked(el('INPUT'))).toBe(true);
+    expect(shortcutBlocked(el('SELECT'))).toBe(true);
+    expect(shortcutBlocked(el('DIV', null, true))).toBe(true);
+    // Un botón dentro de un <dialog> nativo (los de Time no llevan role).
+    expect(shortcutBlocked(el('BUTTON', 'dialog'))).toBe(true);
+    expect(shortcutBlocked(el('BUTTON', '[role="dialog"]'))).toBe(true);
+    expect(shortcutBlocked(el('BUTTON', '[role="alertdialog"]'))).toBe(true);
+  });
+});
+
+describe('SHEET_SHORTCUT_GROUPS', () => {
+  it('has a label for every group and item in en, es and pt', async () => {
+    const { SHEET_SHORTCUT_GROUPS } = await import('@/lib/time/types');
+    for (const locale of ['en', 'es', 'pt']) {
+      const msgs = (await import(`@/messages/${locale}/time.json`)).default as { shortcuts: { groups: Record<string, string>; items: Record<string, string> } };
+      for (const g of SHEET_SHORTCUT_GROUPS) {
+        expect(msgs.shortcuts.groups[g.id], `${locale} group ${g.id}`).toBeTruthy();
+        for (const it of g.items) expect(msgs.shortcuts.items[it.id], `${locale} item ${it.id}`).toBeTruthy();
+      }
+    }
   });
 });

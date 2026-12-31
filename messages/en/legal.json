@@ -153,14 +153,14 @@
     },
     "label": "Legal · 02",
     "title": "Privacy Policy",
-    "updated": "Last updated: November 12, 2026",
+    "updated": "Last updated: December 31, 2026",
     "intro": "We collect the minimum, keep it no longer than needed, and never sell it. This policy explains exactly what that means, in the same plain language we use everywhere else. We review it periodically and whenever the product changes in a way that affects your data.",
     "tocTitle": "Contents",
     "sections": {
       "s01": {
         "h": "The short version",
         "p": [
-          "We need your name and email to give you an account, and a few request headers to count clicks. We do not use advertising or analytics cookies, we do not fingerprint, we do not store the IP address of people who click your links, and we do not sell or rent personal data.",
+          "We need your name and email to give you an account, and a few request headers to count clicks. We do not use advertising cookies, we only use an analytics cookie if you accept it, we do not fingerprint, we do not store the IP address of people who click your links, and we do not sell or rent personal data.",
           "This policy covers two groups of people: account holders who use zerosoft, and people who interact with what our account holders publish: people who click a short link, book a meeting, or write in a chat widget."
         ]
       },
@@ -194,7 +194,7 @@
       "s04": {
         "h": "What we do not collect",
         "ul": [
-          "No advertising or analytics cookies, and no third-party trackers on zerosoft.ai.",
+          "No advertising cookies and no third-party trackers on zerosoft.ai. The only analytics cookie is ours, and only if you accept it.",
           "No device fingerprinting and no cross-site tracking.",
           "No IP addresses stored with link clicks.",
           "No passwords: you sign in with Google or a one-time email code. Link passwords are stored only as salted scrypt hashes.",
@@ -206,7 +206,8 @@
         "h": "Cookies and local storage",
         "p": [
           "We use only what is needed for the service to work: a session cookie that keeps you signed in, a language-preference cookie, a short-lived cookie that remembers you unlocked a password-protected link (up to 7 days), and browser local storage for interface preferences such as a collapsed sidebar. We also set a time-zone cookie so dates show in your local time, and a cookie with a hash of the signed-in account so pages saved for offline use are only shown to the person who saved them.",
-          "The Chat widget, when a business installs it on its website, stores a random visitor identifier in that website's local storage. It does not track the visitor on other sites. Because these are strictly necessary for features people asked for, we do not show a cookie banner; businesses that install the widget should mention it in their own privacy notice.",
+          "Analytics cookie, only if you accept it in the banner: zs_src, for 30 days, notes where you came from the first time (the domain of the site, the UTM codes and ref of the link, which kind of ad link it was without its id, and the first page you saw). If you create an account, we store that with your account once and delete the cookie. A second cookie, zs_consent, remembers your answer for a year. Reject, or not answering, stores nothing. You can change your mind by deleting the cookies of zerosoft.ai in your browser.",
+          "The Chat widget, when a business installs it on its website, stores a random visitor identifier in that website's local storage. It does not track the visitor on other sites. These are strictly necessary for features people asked for; businesses that install the widget should mention it in their own privacy notice.",
           "Speed measurements: in one in ten app sessions, the browser sends us how long some actions took (opening a chat, sending a message, loading the page) and whether it is a phone or a computer. It does not send the page address, ids, text or anything that identifies you, and it is added right away to daily counters that we publish at status.zerosoft.ai. With Do Not Track or Global Privacy Control turned on in your browser, nothing is measured."
         ]
       },
