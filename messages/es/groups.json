@@ -2209,6 +2209,8 @@
     },
     "viewer": "Visor de fotos y videos",
     "download": "Descargar",
+    "copyPhoto": "Copiar foto",
+    "photoCopied": "Foto copiada",
     "closeViewer": "Cerrar",
     "previous": "Anterior",
     "next": "Siguiente",

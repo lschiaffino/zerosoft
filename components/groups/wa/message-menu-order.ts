@@ -2,7 +2,7 @@
  * El orden del menú de un mensaje (la flecha, el clic derecho o el toque largo), el mismo en Lines
  * (components/groups/ChatThread.tsx) e Inbox (components/inbox/wa/WaConversation.tsx), como WhatsApp Web:
  *
- *   info, responder, reaccionar, descargar, destacar, fijar, reenviar, copiar, editar, sticker a favoritos
+ *   info, responder, reaccionar, descargar, destacar, fijar, reenviar, copiar, copiar foto, editar, sticker a favoritos
  *   | responder en privado, mensaje a quien lo mandó
  *   | reportar, borrar (un ítem; el diálogo elige para mí o para todos, components/groups/wa/DeleteMessageDialog.tsx), seleccionar
  *   | lo del equipo (ticket, tarea), solo en Lines.
@@ -12,7 +12,7 @@
  */
 
 const SECTIONS: readonly (readonly string[])[] = [
-  ['retry', 'info', 'reply', 'react', 'download', 'star', 'pin', 'forward', 'copy', 'edit', 'stickerFav'],
+  ['retry', 'info', 'reply', 'react', 'download', 'star', 'pin', 'forward', 'copy', 'copyImage', 'edit', 'stickerFav'],
   ['replyPrivately', 'messageSender'],
   ['report', 'hide', 'delete', 'deleteAll', 'select'],
   ['ticket', 'task'],
