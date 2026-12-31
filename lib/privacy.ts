@@ -34,7 +34,7 @@ const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 /** Tablas internas que no son datos de nadie, o que se manejan aparte. */
 const SKIP_TABLES = new Set(['schema_migrations', 'rate_limits', 'privacy_erasures', 'privacy_file_queue', 'users']);
 /** Tablas de la cuenta (no del workspace): borrar el workspace no las toca. */
-const ACCOUNT_TABLES = new Set(['user_sessions', 'user_mfa_recovery', 'security_events', 'team_members', 'desktop_login_codes', 'email_login_codes']);
+const ACCOUNT_TABLES = new Set(['user_sessions', 'user_mfa_recovery', 'security_events', 'team_members', 'desktop_login_codes', 'email_login_codes', 'user_signup_source']);
 
 interface Fk {
   table: string;
