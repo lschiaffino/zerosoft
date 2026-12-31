@@ -33,13 +33,13 @@ cpal = "0.15"
 arboard = { version = "3", default-features = false, features = ["image-data"] }
 cookie = "0.18"
 sys-locale = "0.3"
-sha2 = "0.10"
-base64 = "0.22"
+sha2 = "0.11"
+base64 = "0.23"
 rand = "0.10"
 url = "2"
 log = "0.4"
 # Diálogos nativos de las actualizaciones (updater.rs). No tauri-plugin-dialog: pisa window.alert y confirm en las páginas.
-rfd = { version = "0.17", default-features = false, features = ["common-controls-v6"] }
+rfd = { version = "0.18", default-features = false, features = ["common-controls-v6"] }
 
 [target.'cfg(windows)'.dependencies]
 enigo = "0.2"
