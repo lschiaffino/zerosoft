@@ -3,6 +3,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import ComposeFormatBar from './ComposeFormatBar';
 import { formatForKey, formatSelection, type WaFormat } from '@/lib/wa-compose-format';
+import { pasteAsWa } from '@/lib/wa-paste-format';
 
 /** Un tramo del texto a pintar como mención: [start, end). */
 export interface HighlightRange {
@@ -81,8 +82,10 @@ function replaceRange(el: HTMLTextAreaElement, from: number, to: number, insert:
  * cursor y la selección siguen siendo los del textarea). La capa no recibe
  * clics. Solo aparece cuando hay alguna mención.
  */
-const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionTextarea({ value, highlights, adornment, className, onScroll, onKeyDown, onSelect, onBlur, ...rest }, ref) {
+const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionTextarea({ value, highlights, adornment, className, onScroll, onKeyDown, onSelect, onBlur, onPaste, ...rest }, ref) {
   const area = useRef<HTMLTextAreaElement>(null);
+  // Ctrl/⌘+Shift+V (pegar sin formato): el próximo pegado entra tal cual, sin pasar a formato de WhatsApp.
+  const plainPaste = useRef(0);
   const mirror = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => area.current as HTMLTextAreaElement);
   const on = highlights.length > 0;
@@ -189,6 +192,7 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
           onBlur?.(e);
         }}
         onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'v') plainPaste.current = Date.now();
           const kind = formatForKey(e);
           if (kind && editable && !e.nativeEvent.isComposing) {
             // Sin nada elegido, Ctrl/⌘+B no hace nada (y tampoco lo que haría el navegador).
@@ -204,6 +208,22 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
           onKeyDown?.(e);
         }}
         {...rest}
+        // Texto con formato (Markdown de una IA, negrita de Docs o de una página) entra con el formato de WhatsApp,
+        // de una vez y con un solo Ctrl/⌘+Z. Lo de quien usa el campo (p. ej. pegar archivos) va primero.
+        onPaste={(e) => {
+          onPaste?.(e);
+          const plain = Date.now() - plainPaste.current < 1000;
+          plainPaste.current = 0;
+          const el = e.currentTarget;
+          if (e.defaultPrevented || plain || !editable || !e.clipboardData) return;
+          const insert = pasteAsWa(
+            { text: e.clipboardData.getData('text/plain'), html: e.clipboardData.getData('text/html') },
+            typeof DOMParser === 'undefined' ? null : new DOMParser(),
+          );
+          if (insert === null) return;
+          e.preventDefault();
+          replaceRange(el, el.selectionStart, el.selectionEnd, insert);
+        }}
       />
       {bar && <ComposeFormatBar left={bar.left} onFormat={(kind) => void applyFormat(kind)} />}
       {on && (
