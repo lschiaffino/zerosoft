@@ -197,6 +197,7 @@
     "wonLost": "Ganhos vs perdidos nos últimos 6 meses",
     "won": "Ganhos",
     "lost": "Perdidos",
+    "wonLostEmpty": "Nenhum negócio ganho ou perdido nos últimos 6 meses.",
     "recentActivity": "Atividade recente",
     "upcomingTasks": "Próximas tarefas",
     "closingThisMonth": "Fecham este mês",

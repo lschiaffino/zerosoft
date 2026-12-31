@@ -845,6 +845,10 @@ tr:hover .cell-quick { opacity: 0.8; }
 
 .legend-item { display: inline-flex; align-items: center; gap: 8px; }
 
+/* Resumen: el gráfico se dibuja al alto de esta caja (WonLostChart mide el contenedor). */
+.link-chart-wrap.wonlost-plot { height: 200px; }
+@media (max-width: 600px) { .link-chart-wrap.wonlost-plot { height: 180px; } }
+
 /* --- Detalle: columnas de la grilla --- */
 
 .detail-col {
