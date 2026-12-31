@@ -44,6 +44,8 @@ export default function LineDroppedBanner({
   const name = lineText({ name: line.name, phone: line.phone, status: 'connected' }) || t('wa.line');
   const other = line.elsewhere;
   const workspace = other?.personal ? t('wa.personalWorkspace') : (other?.workspace ?? '');
+  // El mismo número conectado en otra línea de este workspace: se unen (lib/groups-line-twins.ts mergeLineInto).
+  const same = !!other?.sameWorkspace && !!other.line;
 
   async function move() {
     setBusy(true);
@@ -51,17 +53,23 @@ export default function LineDroppedBanner({
     setBusy(false);
     setAsking(false);
     if (!res.data) return toast(errText(res.error), true);
-    toast(t('wa.moved', { name }));
+    toast(same ? t('wa.merged', { name }) : t('wa.moved', { name }));
     onMoved();
   }
 
   return (
     <div className="wa-import is-bad wa-dropped" role="alert" data-testid="line-dropped" data-elsewhere={other ? (other.canMove ? 'move' : 'other') : undefined}>
       <p className="wa-dropped-text">
-        {other ? (other.workspace !== null || other.personal ? t('wa.lineElsewhere', { name, workspace }) : t('wa.lineElsewhereHidden', { name })) : t('wa.lineDropped', { name })}{' '}
+        {same
+          ? t('wa.lineSameNumber', { name, line: other?.line ?? '' })
+          : other
+            ? other.workspace !== null || other.personal
+              ? t('wa.lineElsewhere', { name, workspace })
+              : t('wa.lineElsewhereHidden', { name })
+            : t('wa.lineDropped', { name })}{' '}
         {other?.canMove ? (
           <button type="button" className="wa-dropped-act" onClick={() => setAsking(true)} disabled={busy}>
-            {t('wa.moveHere')}
+            {same ? t('wa.mergeLines') : t('wa.moveHere')}
           </button>
         ) : (
           <Link className="wa-dropped-act" href={`/app/lines/settings?tab=numbers&reconnect=${line.id}`}>
@@ -74,9 +82,9 @@ export default function LineDroppedBanner({
       </button>
       <ConfirmDialog
         open={asking}
-        title={t('wa.moveTitle', { name })}
-        body={t('wa.moveBody', { workspace })}
-        confirmLabel={t('wa.moveHere')}
+        title={same ? t('wa.mergeTitle', { name, line: other?.line ?? '' }) : t('wa.moveTitle', { name })}
+        body={same ? t('wa.mergeBody', { name, line: other?.line ?? '' }) : t('wa.moveBody', { workspace })}
+        confirmLabel={same ? t('wa.mergeLines') : t('wa.moveHere')}
         cancelLabel={t('common.cancel')}
         busy={busy}
         onConfirm={() => void move()}

@@ -871,7 +871,14 @@
     "twinKeepThere": "Keep it in {workspace}",
     "twinRemoveHere": "Delete this copy",
     "twinScanAnyway": "Scan the QR here too",
-    "twinDroppedNoMove": "This number is connected in {workspace}, where you can't manage lines. You can delete this copy, or scan the QR here too and get messages in both."
+    "twinDroppedNoMove": "This number is connected in {workspace}, where you can't manage lines. You can delete this copy, or scan the QR here too and get messages in both.",
+    "twinSameConnected": "This number is also connected on the line {line}. Merge them so messages arrive in one place.",
+    "twinSameDropped": "This number is already connected on the line {line}. Merge them: this line takes the connection and the chats of {line} move here, without duplicate messages.",
+    "twinMerge": "Merge the lines",
+    "twinMergeBody": "The chats of {line} move to {name}, with their notes, labels and assignments, without duplicate messages. {name} stays connected with its name, access and settings, and {line} is deleted.",
+    "olderFound": "This number already had the line {line} in this workspace, with the earlier chats. Merge them to keep everything in one.",
+    "olderMerge": "Merge with {line}",
+    "olderMergeBody": "The chats of this line move to {line}, with their notes and labels, without duplicate messages. {line} stays connected with its name, access and settings, and this line is deleted."
   },
   "providers": {
     "cloud": {
@@ -1783,6 +1790,9 @@
     "soundTitle": "Sound",
     "soundLabel": "Play a sound when a message arrives",
     "soundHelp": "On this browser. A short tone when a message arrives in a chat that is not muted, and the unread count on the tab. With the chat open in front of you it stays quiet.",
+    "previewsLabel": "Show previews",
+    "previewsHelp": "On this browser, like WhatsApp Web. Turned off, a new message notification says which chat it is from but not what it says.",
+    "previewsHidden": "New message",
     "pushDisabled": "Push notifications are not configured on this server (VAPID keys).",
     "unsupported": "This browser does not support push notifications.",
     "onHere": "On in this browser",
@@ -2862,7 +2872,12 @@
     "lineOptions": "See options",
     "moveTitle": "Move {name} here?",
     "moveBody": "The line in {workspace} is deleted, with its chats there, and new messages arrive in this workspace. Conversations come back here from WhatsApp. Notes, labels and assignments made in {workspace} are not moved.",
-    "moved": "{name} is connected here"
+    "moved": "{name} is connected here",
+    "lineSameNumber": "{name} is disconnected and its number is connected on {line}.",
+    "mergeLines": "Merge the lines",
+    "mergeTitle": "Merge {line} into {name}?",
+    "mergeBody": "The chats of {line} move to {name}, with their notes, labels and assignments, without duplicate messages. {name} stays connected with its name, access and settings, and {line} is deleted.",
+    "merged": "{name} is merged and connected"
   },
   "swipe": {
     "read": "Read",

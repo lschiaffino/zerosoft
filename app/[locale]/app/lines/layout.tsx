@@ -25,6 +25,7 @@ import '@/styles/groups-hubspot.css';
 import '@/styles/lines-groups-table.css';
 import '@/styles/wa-auto-replies.css';
 import '@/styles/wa-starred.css';
+import '@/styles/wa-shared-goto.css';
 import '@/styles/wa-mark-all-read.css';
 import '@/styles/wa-first-up.css';
 
@@ -45,7 +46,7 @@ export default async function GroupsLayout(props: { children: ReactNode; params:
   const chatStyle: ChatStyle = user ? await getChatStyle(realUserId(user)) : 'whatsapp';
   const chatDisplay = user ? await getChatDisplay(realUserId(user)) : DEFAULT_DISPLAY;
   return (
-    <ClientMessages locale={locale} namespaces={['groups', 'inboxWa', 'inbox.zero']}>
+    <ClientMessages locale={locale} namespaces={['groups', 'inboxWa', 'waCommon', 'inbox.zero']}>
       <ChatStyleProvider initial={chatStyle} initialDisplay={chatDisplay}>
         <Suspense fallback={null}>
           <GroupsListsBranch />

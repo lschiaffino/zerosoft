@@ -871,7 +871,14 @@
     "twinKeepThere": "Dejarla en {workspace}",
     "twinRemoveHere": "Borrar esta copia",
     "twinScanAnyway": "Escanear el QR acá también",
-    "twinDroppedNoMove": "Este número está conectado en {workspace}, donde no podés administrar líneas. Podés borrar esta copia, o escanear el QR acá también y recibir los mensajes en los dos."
+    "twinDroppedNoMove": "Este número está conectado en {workspace}, donde no podés administrar líneas. Podés borrar esta copia, o escanear el QR acá también y recibir los mensajes en los dos.",
+    "twinSameConnected": "Este número también está conectado en la línea {line}. Unilas para que los mensajes lleguen a un solo lugar.",
+    "twinSameDropped": "Este número ya está conectado en la línea {line}. Unilas: esta línea toma la conexión y los chats de {line} pasan acá, sin mensajes repetidos.",
+    "twinMerge": "Unir las líneas",
+    "twinMergeBody": "Los chats de {line} pasan a {name}, con sus notas, etiquetas y asignaciones, sin mensajes repetidos. {name} queda conectada con su nombre, su acceso y su configuración, y {line} se borra.",
+    "olderFound": "Este número ya tenía la línea {line} en este workspace, con los chats de antes. Unilas para tener todo en una sola.",
+    "olderMerge": "Unir con {line}",
+    "olderMergeBody": "Los chats de esta línea pasan a {line}, con sus notas y etiquetas, sin mensajes repetidos. {line} queda conectada con su nombre, su acceso y su configuración, y esta línea se borra."
   },
   "providers": {
     "cloud": {
@@ -1783,6 +1790,9 @@
     "soundTitle": "Sonido",
     "soundLabel": "Sonar cuando llega un mensaje",
     "soundHelp": "En este navegador. Un tono corto cuando llega un mensaje a un chat que no está silenciado, y la cuenta de no leídos en la pestaña. Con el chat abierto y a la vista no suena.",
+    "previewsLabel": "Mostrar vistas previas",
+    "previewsHelp": "En este navegador, como en WhatsApp Web. Apagado, el aviso de un mensaje nuevo dice de qué chat es pero no lo que dice.",
+    "previewsHidden": "Mensaje nuevo",
     "pushDisabled": "Las notificaciones push no están configuradas en este servidor (claves VAPID).",
     "unsupported": "Este navegador no tiene notificaciones push.",
     "onHere": "Activadas en este navegador",
@@ -2862,7 +2872,12 @@
     "lineOptions": "Ver opciones",
     "moveTitle": "¿Traer {name} acá?",
     "moveBody": "La línea de {workspace} se borra, con sus chats de ahí, y los mensajes nuevos llegan a este workspace. Las conversaciones vuelven acá desde WhatsApp. Las notas, etiquetas y asignaciones hechas en {workspace} no se mueven.",
-    "moved": "{name} quedó conectada acá"
+    "moved": "{name} quedó conectada acá",
+    "lineSameNumber": "{name} está desconectada y su número está conectado en {line}.",
+    "mergeLines": "Unir las líneas",
+    "mergeTitle": "¿Unir {line} a {name}?",
+    "mergeBody": "Los chats de {line} pasan a {name}, con sus notas, etiquetas y asignaciones, sin mensajes repetidos. {name} queda conectada con su nombre, su acceso y su configuración, y {line} se borra.",
+    "merged": "{name} quedó unida y conectada"
   },
   "swipe": {
     "read": "Leído",

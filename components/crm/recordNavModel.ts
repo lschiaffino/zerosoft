@@ -5,7 +5,7 @@
  * lista. Solo ids que la persona ya vio; la ficha de cada uno vuelve a pasar
  * por el alcance del servidor.
  */
-export type NavEntity = 'contacts' | 'companies' | 'deals';
+export type NavEntity = 'contacts' | 'companies' | 'deals' | 'leads';
 
 export interface ListNav {
   ids: string[];

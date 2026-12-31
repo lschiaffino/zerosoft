@@ -12,6 +12,8 @@
     "search": "Buscá por título, pedido o #PR",
     "repoFilter": "Filtrar por repositorio",
     "allRepos": "Todos los repositorios",
+    "markSeen": "{n, plural, one {Marcar # tarea nueva como vista} other {Marcar # tareas nuevas como vistas}}",
+    "newSince": "Nueva desde la última vez que la miraste",
     "noMatch": "Ninguna tarea coincide.",
     "loadError": "No pudimos actualizar la lista. Lo intenta de nuevo en unos segundos.",
     "view": {
@@ -32,7 +34,9 @@
       "archived": "{n, plural, one {Archivaste # tarea} other {Archivaste # tareas}}",
       "unarchived": "{n, plural, one {Desarchivaste # tarea} other {Desarchivaste # tareas}}",
       "undo": "Deshacer",
-      "dismiss": "Cerrar aviso"
+      "dismiss": "Cerrar aviso",
+      "markUnread": "Marcar como no leídas",
+      "markRead": "Marcar como leídas"
     }
   },
   "status": {
@@ -128,7 +132,8 @@
       "label": "Tareas de la lista",
       "prev": "Tarea anterior",
       "next": "Tarea siguiente",
-      "position": "{n} de {total}"
+      "position": "{n} de {total}",
+      "nextNew": "Siguiente nueva ({n})"
     },
     "rename": "Renombrar",
     "delete": "Borrar",
@@ -159,7 +164,8 @@
     "ghIssue": "Issue de GitHub",
     "archive": "Archivar",
     "unarchive": "Desarchivar",
-    "archived": "archivada"
+    "archived": "archivada",
+    "markUnread": "Marcar como no leída"
   },
   "diff": {
     "truncated": "El diff es demasiado largo para mostrarlo entero: esto es el principio.",

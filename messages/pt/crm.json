@@ -2137,7 +2137,8 @@
       "chip": "(todos) {op}"
     },
     "groupTicket": "Propriedades do ticket",
-    "groupLead": "Propriedades do lead"
+    "groupLead": "Propriedades do lead",
+    "groupObject": "Propriedades de {name}"
   },
   "meetings": {
     "book": "Agendar reunião",
@@ -3456,7 +3457,10 @@
     "ownerAsc": "Responsável (A a Z)",
     "ownerDesc": "Responsável (Z a A)",
     "fieldAsc": "{label} (crescente)",
-    "fieldDesc": "{label} (decrescente)"
+    "fieldDesc": "{label} (decrescente)",
+    "thenBy": "Depois por",
+    "thenByNone": "Depois por…",
+    "thenByOption": "Depois por {label}"
   },
   "migrate": {
     "loading": "Carregando imports…",

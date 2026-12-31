@@ -247,6 +247,8 @@ html[data-session='in'] .hd-out { display: none !important; }
   .hd-download { display: none; }
   .nav-burger { display: inline-flex; }
   .hd-right { gap: 8px; }
+  /* Con el dedo, Empezá gratis mide lo mismo que el menú de al lado (40px). */
+  .hd-right .btn-sm { --btn-h: 40px; min-height: 40px; }
 
   .mobile-panel:not([hidden]) {
     display: flex;
@@ -286,6 +288,13 @@ html[data-session='in'] .hd-out { display: none !important; }
 /* ---------- Pie de prensa ---------- */
 
 .site-footer { background: var(--brand-ink); color: var(--brand-on-ink-2); border-top: 1px solid var(--brand-gray-1); }
+
+/* Sobre la tinta (el pie y la lista de apps del cierre) el papel se invierte:
+   el color de cada app está pensado para el papel, y los oscuros (Books, Sign,
+   Inbox) se perdían en el negro, igual que los claros del modo oscuro sobre el
+   pie claro. Se mezcla hacia el texto de la banda para que el cero se lea. */
+.site-footer .product-zero,
+.end-products .product-zero { color: color-mix(in oklab, var(--accent) 62%, var(--brand-on-ink)); }
 
 .footer-grid {
   display: grid;

@@ -7,6 +7,9 @@
 /* Tarea anterior / siguiente de la lista, antes de las acciones: ‹ 3 de 12 ›. */
 .cw-task-nav { display: inline-flex; align-items: center; gap: 2px; }
 .cw-task-nav-pos { padding: 0 4px; color: var(--muted); font-family: var(--font-data); font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Siguiente nueva (N): después de ‹ ›, con el mismo punto de la lista. */
+.cw-next-new { margin-left: 4px; white-space: nowrap; }
+.cw-next-new .cw-new-dot { margin-right: 6px; vertical-align: 0; }
 
 /* Estado: un cuadrado de color y el texto. */
 .cw-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; white-space: nowrap; }
@@ -35,6 +38,11 @@
 .cw-row-main:hover .cw-row-title { text-decoration: underline; }
 .cw-row-main:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cw-row-title { font-weight: 600; overflow-wrap: anywhere; }
+/* Nueva desde que la miraste (terminó después de la última vez que abriste su página): un punto del color de Crew y el
+   título más fuerte, como el no leído de Codex o de los workspaces. Redondo para no confundirlo con el cuadrado del estado. */
+.cw-new-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; vertical-align: 0.1em; background: var(--accent); border-radius: 50%; }
+.cw-row[data-new='true'] .cw-row-title { font-weight: 700; }
+.cw-mark-seen { margin-left: auto; min-height: 40px; }
 .cw-row-meta { color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; min-width: 0; }
 .cw-row-side { display: grid; justify-items: end; gap: 4px; text-align: right; }
 .cw-row:has(> .cw-row-archive) { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 8px; }
@@ -255,6 +263,8 @@
   .cw-step { grid-template-columns: 24px minmax(0, 1fr); }
   .cw-step > .btn { grid-column: 2; justify-self: start; }
   .cw-search, .cw-search.has-repo { flex: 1 1 100%; }
+  /* En el teléfono, debajo de la búsqueda y a la izquierda, justo arriba de la lista. */
+  .cw-mark-seen { order: 1; margin-left: 0; }
 }
 
 /* Lo que dice el PR (checks en rojo y comentarios) dentro del seguimiento. */

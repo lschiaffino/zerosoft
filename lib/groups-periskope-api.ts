@@ -243,7 +243,7 @@ export async function importPeriskopeApi(ws: string, actor: string, get: Perisko
 
   // ---------- Tickets y notas: sobre el chat de Lines ----------
   const db = getDb();
-  const lines = (await db.prepare('SELECT id, phone FROM groups_numbers WHERE user_id = ?').all(ws)) as Array<{ id: string; phone: string }>;
+  const lines = (await db.prepare("SELECT id, phone FROM groups_numbers WHERE user_id = ? ORDER BY (status = 'connected') DESC, updated_at DESC").all(ws)) as Array<{ id: string; phone: string }>;
   const people = await listPeople(ws);
   const byEmail = new Map(people.filter((p) => p.email).map((p) => [p.email.toLowerCase(), p.id]));
   const chatCache = new Map<string, ChatLite | null>();

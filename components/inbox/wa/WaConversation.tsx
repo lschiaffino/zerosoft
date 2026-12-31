@@ -12,6 +12,7 @@ import { useRouter } from '@/i18n/navigation';
 import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
 import { useScrollAnchor } from '@/components/ui/useScrollAnchor';
 import { atBottom as isAtBottom } from '@/lib/scroll-anchor';
+import { chatSpot, readChatSpot, restoreChatSpot, saveChatSpot } from '@/lib/chat-spot';
 import { PhoneActionsProvider, type PhoneActions } from '@/components/groups/wa/PhoneLink';
 import Avatar from '@/components/groups/wa/Avatar';
 import { useNamedLidMembers } from '@/components/groups/wa/useNamedLidMembers';
@@ -489,8 +490,16 @@ const WaConversation = forwardRef<
   useLayoutEffect(() => {
     const last = messages[messages.length - 1];
     if (!scroller.current || !last) return;
-    // Por chat (no por mensaje): cambiar de chat abre el nuevo abajo de todo en el mismo render.
-    if (openedFor.current !== thread.id) anchor.toBottom();
+    // Por chat (no por mensaje): cambiar de chat abre el nuevo abajo de todo en el mismo render. Sin un mensaje
+    // buscado ni nada sin leer, vuelve a donde se estaba leyendo la última vez (lib/chat-spot.ts), si sigue cargado.
+    if (openedFor.current !== thread.id) {
+      const spot = !props.unreadMark && !detail.focus ? chatSpot(`inbox:${thread.id}`) : null;
+      anchor.unstick();
+      if (spot && restoreChatSpot(scroller.current, spot)) {
+        anchor.capture();
+        setAtBottom(false);
+      } else anchor.toBottom();
+    }
     openedFor.current = thread.id;
   }, [messages, thread.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -559,6 +568,8 @@ const WaConversation = forwardRef<
     if (!el) return;
     anchor.capture();
     setAtBottom(isAtBottom(el));
+    // Para volver acá al abrirlo de nuevo; abajo de todo no se anota (abre al final, como siempre).
+    saveChatSpot(`inbox:${thread.id}`, isAtBottom(el) ? null : readChatSpot(el));
     markStuckDays(el);
     // Solo mientras la persona desplaza: abrir el chat abajo de todo no la muestra (components/groups/wa/stuck-days.ts).
     if (!personScrolling(el)) return;
