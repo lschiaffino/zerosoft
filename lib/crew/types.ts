@@ -245,7 +245,10 @@ export interface RunnerState {
 export function clip(text: unknown, max: number): string {
   if (typeof text !== 'string') return '';
   const t = text.replace(/\u0000/g, '');
-  return t.length <= max ? t : t.slice(0, max);
+  if (t.length <= max) return t;
+  // Sin partir un emoji (par sustituto): si el corte cae en el medio, queda afuera entero.
+  const code = t.charCodeAt(max - 1);
+  return t.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
 }
 
 export function isRepoName(v: unknown): v is string {
@@ -878,7 +881,11 @@ export function followUpPrompt(prompt: string, notes: readonly DiffNote[]): stri
 /** El final de un texto (la salida importa por cómo terminó). */
 export function tail(text: unknown, max: number): string {
   if (typeof text !== 'string') return '';
-  return text.length <= max ? text : text.slice(text.length - max);
+  if (text.length <= max) return text;
+  // Sin empezar con la mitad de un emoji (par sustituto).
+  const start = text.length - max;
+  const code = text.charCodeAt(start);
+  return text.slice(code >= 0xdc00 && code <= 0xdfff ? start + 1 : start);
 }
 
 /** Las rondas anteriores guardadas en crew_tasks.turns. Lo que no tiene forma de ronda, afuera. */

@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { LinkDto } from '@/lib/send/core';
-import { cleanAccessList, entriesFromCsv, MAX_ACCESS_CSV_BYTES, MAX_ACCESS_ENTRIES } from '@/lib/send/access-list';
+import { cleanAccessList, entriesFromCsv, MAX_ACCESS_CSV_BYTES, MAX_ACCESS_ENTRIES, splitAccessText } from '@/lib/send/access-list';
 import { MAX_AGREEMENT_CHARS, MAX_BUTTON_LABEL } from '@/lib/send/types';
 import { api, SendDialog, useErrorText } from './ui';
 
@@ -105,7 +105,7 @@ function LinkForm({ link, createUrl, templates, onClose, onSaved }: { link: Link
       expiresAt: hasExpiry && expiresAt ? new Date(expiresAt).toISOString() : null,
       allowDownload,
       accessMode,
-      accessList: accessMode === 'none' ? [] : accessText.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean),
+      accessList: accessMode === 'none' ? [] : splitAccessText(accessText),
       watermark,
       ndaTemplateId: nda || null,
       agreement: agreement.trim(),

@@ -269,6 +269,23 @@
 
 .track-saved-views {
   position: relative;
+  min-width: 0;
+}
+
+/* El botón con el nombre de la vista activa: un nombre largo se corta con "…" (el completo va en el title).
+   En px y no en %: la barra mide su ancho por el contenido (flex: none) y ahí un % no corta nada. */
+.track-saved-views > .btn {
+  max-width: 240px;
+}
+
+.track-saved-views > .btn > :not(.track-saved-views-label) {
+  flex-shrink: 0;
+}
+
+.track-saved-views-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .track-saved-views-menu {
@@ -277,7 +294,7 @@
   right: 0;
   z-index: 40;
   min-width: min(260px, calc(100vw - 24px));
-  max-width: calc(100vw - 24px);
+  max-width: min(420px, calc(100vw - 24px));
   max-height: 320px;
   overflow: auto;
   padding: 6px;

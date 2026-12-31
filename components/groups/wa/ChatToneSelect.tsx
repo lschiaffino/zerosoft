@@ -43,7 +43,7 @@ export default function ChatToneSelect({ chatId, muted, variant }: { chatId: str
   );
   if (variant === 'inbox') {
     return (
-      <label className="ib-wa-row ib-wa-action ib-wa-keep" data-testid="chat-tone">
+      <label className="ib-wa-row ib-wa-action ib-wa-keep ib-wa-tone" data-testid="chat-tone">
         <MusicIcon size={20} />
         <span className="ib-wa-row-main">
           <span className="ib-wa-row-name is-wrap">{t('label')}</span>

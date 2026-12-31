@@ -3039,6 +3039,16 @@ body:has(.docs-touchbar) .docs-editor { padding-bottom: 220px; }
 .docs-find-btn:hover:not(:disabled) { background: var(--ui-hover); }
 .docs-find-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .docs-find-btn:disabled { opacity: 0.35; cursor: default; }
+.docs-find-btn[aria-expanded='true'] { background: var(--ui-hover); }
+/* Reemplazar: una segunda fila adentro del mismo recuadro. */
+.docs-find.is-replacing { flex-wrap: wrap; width: min(420px, 100%); }
+/* Los campos ceden ancho antes de que un botón pase de fila. */
+.docs-find.is-replacing .docs-find-input { flex-basis: 0; }
+.docs-find-replace { flex: 1 0 100%; display: flex; align-items: center; gap: 2px; min-width: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); }
+.docs-find-text-btn { flex: none; height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius-1); background: none; color: inherit; font: inherit; font-size: 0.8125rem; white-space: nowrap; cursor: pointer; }
+.docs-find-text-btn:hover:not(:disabled) { background: var(--ui-hover); }
+.docs-find-text-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.docs-find-text-btn:disabled { opacity: 0.35; cursor: default; }
 ::highlight(docs-find) { background-color: color-mix(in srgb, #f5c518 35%, transparent); color: inherit; }
 ::highlight(docs-find-current) { background-color: color-mix(in srgb, #f59e0b 75%, transparent); color: inherit; }
 @media (max-width: 720px) {

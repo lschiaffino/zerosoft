@@ -433,7 +433,12 @@
       "none": "Sin resultados",
       "previous": "Resultado anterior",
       "next": "Resultado siguiente",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "toggleReplace": "Buscar y reemplazar",
+      "replacePlaceholder": "Reemplazar con",
+      "replace": "Reemplazar",
+      "replaceAll": "Reemplazar todo",
+      "replaced": "{count, plural, =0 {Nada reemplazado} one {1 reemplazo} other {# reemplazos}}"
     }
   },
   "database": {

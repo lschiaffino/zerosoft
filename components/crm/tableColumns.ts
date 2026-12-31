@@ -12,6 +12,8 @@ export interface ColumnSpec {
   id: string;
   labelKey: string;
   defaultVisible: boolean;
+  /** Namespace de `labelKey` si no es crm (crmStage: messages/<locale>/crmStage.json). */
+  ns?: 'crmStage';
 }
 
 /*
@@ -77,6 +79,8 @@ export const DEAL_COLUMNS: readonly ColumnSpec[] = [
   { id: 'priority', labelKey: 'deals.table.priority', defaultVisible: false },
   { id: 'source', labelKey: 'deals.table.source', defaultVisible: false },
   { id: 'age', labelKey: 'deals.table.age', defaultVisible: false },
+  // Días en la etapa actual (HubSpot "Time in current stage"), contados mientras sigue ahí.
+  { id: 'timeInStage', labelKey: 'timeInStage', defaultVisible: false, ns: 'crmStage' },
   { id: 'contacts', labelKey: 'deals.table.contacts', defaultVisible: false },
   { id: 'company', labelKey: 'deals.detail.company', defaultVisible: false },
   { id: 'tags', labelKey: 'tags.column', defaultVisible: false },

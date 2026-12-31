@@ -189,6 +189,8 @@ interface PathRule {
 
 const PATH_RULES: PathRule[] = [
   { path: /^\/api\/links\/publishable-key$/, allow: ['key', 'publishableKey'] },
+  // La key nueva sale una sola vez, al crearla (solo las propias, sin Inbox y con vencimiento: app/api/keys/route.ts).
+  { path: /^\/api\/keys$/, allow: ['key'] },
   { path: /^\/api\/calendar\/polls(\/|$)/, allow: ['token'] },
   { path: /^\/api\/(v1\/)?crm\/forms(\/|$)/, allow: ['token'] },
   { path: /^\/api\/flow\/credentials(\/|$)/, list: ['credentials', 'credential'] },

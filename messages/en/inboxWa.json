@@ -48,6 +48,8 @@
   "info": "Message info",
   "deleteForMe": "Delete for me",
   "copied": "Copied",
+  "copyPhoto": "Copy photo",
+  "photoCopied": "Photo copied",
   "forwarded": "Forwarded",
   "forwardedMany": "Forwarded many times",
   "youDeleted": "You deleted this message",

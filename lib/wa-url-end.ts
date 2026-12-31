@@ -34,10 +34,16 @@ function strayQuote(u: string, ch: string): boolean {
  * - una comilla tipográfica (“ ” ‘ ’ « » ‹ › 「 」) que no tiene su par adentro del link: el iPhone cambia las comillas
  *   rectas por estas, y "Mirá “https://x.com/promo”" abría "https://x.com/promo”", una página que no existe.
  *
+ * - desde el primer emoji: "https://x.com/promo🔥" abría "…/promo%F0%9F%94%A5". Como en WhatsApp, el emoji corta el link
+ *   (dibujos, banderas, tonos de piel, el selector de emoji y la unión de los compuestos).
+ *
  * `before`: el texto del mensaje antes del link.
  */
+const EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/u;
+
 export function trimUrlEnd(url: string, before = ''): string {
-  let u = url;
+  const cut = url.search(EMOJI);
+  let u = cut === -1 ? url : url.slice(0, cut);
   for (;;) {
     const ch = u.slice(-1);
     if (/[.,;:!?…]/.test(ch)) u = u.slice(0, -1);

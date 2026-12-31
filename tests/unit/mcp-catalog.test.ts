@@ -100,7 +100,7 @@ describe('cobertura del catálogo', () => {
 
 describe('lo que nunca entra', () => {
   const forbidden = [
-    /^\/api\/auth/, /^\/api\/keys/, /^\/api\/oauth/, /^\/api\/cron/, /^\/api\/ingest/, /^\/api\/mcp/, /^\/api\/v1\/[^/]+\/mcp$/,
+    /^\/api\/auth/, /^\/api\/oauth/, /^\/api\/cron/, /^\/api\/ingest/, /^\/api\/mcp/, /^\/api\/v1\/[^/]+\/mcp$/,
     /\/(books|shop)\/webhooks\//, /stripe-webhook/, /^\/api\/groups\/webhook\//, /^\/api\/roadmap\/ingest$/, /^\/api\/desktop\/(login|token)$/, /\/public\//, /\/transfer$/, /^\/api\/teams\/switch$/,
     /^\/api\/gate$/,
   ];

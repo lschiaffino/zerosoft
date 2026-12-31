@@ -3,8 +3,8 @@
     "subjectDaily": "{n, plural, one {# update novo} other {# updates novos}} no que você segue",
     "subjectWeekly": "{n, plural, one {# update novo} other {# updates novos}} no que você segue nesta semana",
     "heading": "Updates do que você segue",
-    "introDaily": "{n, plural, one {# update novo} other {# updates novos}} em projects e iniciativas que você segue:",
-    "introWeekly": "{n, plural, one {# update novo} other {# updates novos}} em projects e iniciativas que você segue:",
+    "introDaily": "{n, plural, one {# update novo} other {# updates novos}} em projetos e iniciativas que você segue:",
+    "introWeekly": "{n, plural, one {# update novo} other {# updates novos}} em projetos e iniciativas que você segue:",
     "health": {
       "on_track": "No caminho",
       "at_risk": "Em risco",
@@ -365,13 +365,13 @@
     "filter": {
       "read": "Status",
       "kind": "Tipo",
-      "project": "Project",
+      "project": "Projeto",
       "team": "Equipe",
       "from": "De",
       "unread": "Não lidas",
       "readOnes": "Lidas",
       "noProject": "Sem projeto",
-      "noTeam": "Sem time",
+      "noTeam": "Sem equipe",
       "noValues": "Ainda não há nada para filtrar aqui",
       "emptyTitle": "Nenhuma notificação corresponde a estes filtros",
       "emptyBody": "Altere ou limpe os filtros para ver o resto."
@@ -393,7 +393,7 @@
     "group": {
       "none": "Sem agrupar",
       "kind": "Tipo",
-      "project": "Project",
+      "project": "Projeto",
       "team": "Equipe"
     },
     "tabs": {
@@ -455,9 +455,9 @@
       "missing": "Este issue não pode ser aberto aqui. Pode ter sido excluído ou ser de outro workspace.",
       "retry": "Tentar de novo",
       "openPage": "Abrir a página do issue",
-      "openProject": "Abrir a página do project",
+      "openProject": "Abrir a página do projeto",
       "openInitiative": "Abrir a página da iniciativa",
-      "missingProject": "Este project não pode ser aberto aqui. Pode ter sido excluído ou você não tem acesso.",
+      "missingProject": "Este projeto não pode ser aberto aqui. Pode ter sido excluído ou você não tem acesso.",
       "missingInitiative": "Esta iniciativa não pode ser aberta aqui. Pode ter sido excluída ou você não tem acesso."
     }
   },
@@ -994,7 +994,7 @@
       "label": "Etiqueta",
       "project": "Equipe",
       "planMilestone": "Milestone",
-      "plan": "Project",
+      "plan": "Projeto",
       "release": "Release",
       "parent": "Issue pai",
       "focus": "Foco"
@@ -1185,7 +1185,7 @@
     "pick": "Modelo",
     "none": "Sem modelo",
     "subIssues": "Sub-issues",
-    "subIssuesHelp": "Criados com cada issue feito com este template, abaixo dele, no mesmo project e ciclo.",
+    "subIssuesHelp": "Criados com cada issue feito com este template, abaixo dele, no mesmo projeto e ciclo.",
     "subIssueTitle": "Título do sub-issue",
     "subIssueTitlePlaceholder": "Escrever os testes",
     "addSubIssue": "Adicionar sub-issue",
@@ -1400,7 +1400,7 @@
     "githubToken": "Token do GitHub",
     "githubHelp": "Um token fine-grained com leitura de Issues nesse repositório.",
     "tokenNote": "Usado só nesta importação. Fica cifrado enquanto seus dados são lidos e é apagado logo depois.",
-    "linearNote": "As equipes do Linear entram com o workflow, os projects do Linear viram projects com milestones e updates, e vêm junto os comentários, links, relações e sub-issues. Dá para rodar de novo até a troca: atualiza o que mudou no Linear e nunca duplica.",
+    "linearNote": "As equipes do Linear entram com o workflow, os projetos do Linear viram projetos com milestones e updates, e vêm junto os comentários, links, relações e sub-issues. Dá para rodar de novo até a troca: atualiza o que mudou no Linear e nunca duplica.",
     "csvFile": "Arquivo CSV",
     "csvTooLarge": "O CSV passa de 4 MB. Divida e importe cada parte.",
     "csvEmpty": "O arquivo não tem linha de cabeçalho.",
@@ -1432,8 +1432,8 @@
       "parent": "Issue pai",
       "type": "Tipo (como etiqueta)",
       "comments": "Comentários",
-      "plan": "Project",
-      "planMilestone": "Milestone do project",
+      "plan": "Projeto",
+      "planMilestone": "Milestone do projeto",
       "creator": "Criador",
       "updatedAt": "Atualizado"
     },
@@ -1445,9 +1445,9 @@
       "labels": "Etiquetas",
       "cycles": "Ciclos",
       "milestones": "Milestones",
-      "plans": "Projects",
+      "plans": "Projetos",
       "relations": "Relações",
-      "planDependencies": "Dependências entre projects",
+      "planDependencies": "Dependências entre projetos",
       "attachments": "Links",
       "initiatives": "Initiatives",
       "documents": "Documentos",
@@ -1483,13 +1483,13 @@
     "sampleTitle": "Primeiros issues",
     "confirm": "{count, plural, one {Importar # issue} other {Importar # issues}}",
     "stages": {
-      "issues": "Criando equipes, projects, issues e comentários",
+      "issues": "Criando equipes, projetos, issues e comentários",
       "parents": "Ligando sub-issues",
       "read_viewer": "Verificando a API key",
       "read_users": "Lendo membros",
       "read_teams": "Lendo equipes e workflows",
-      "read_projects": "Lendo projects",
-      "read_projectRelations": "Lendo dependências entre projects",
+      "read_projects": "Lendo projetos",
+      "read_projectRelations": "Lendo dependências entre projetos",
       "read_cycles": "Lendo ciclos",
       "read_issues": "Lendo issues",
       "read_comments": "Lendo comentários",
@@ -1541,12 +1541,12 @@
     "shortcutQueryHelp": "Uma busca do Shortcut como team:mobile ou epic:\"Onboarding\". Vazia importa todas as stories que não estão arquivadas.",
     "shortcutToken": "API token do Shortcut",
     "shortcutHelp": "No Shortcut: Settings › Your account › API tokens.",
-    "shortcutNote": "Cada workflow vira uma equipe e os epics viram milestones. O Shortcut limita quantas stories uma busca retorna: num workspace grande, importe por time ou por epic.",
+    "shortcutNote": "Cada workflow vira uma equipe e os epics viram milestones. O Shortcut limita quantas stories uma busca retorna: num workspace grande, importe por equipe ou por epic.",
     "fromWorkspace": "Do workspace do Linear {name}.",
     "alreadyUpdate": "{count, plural, one {# issue já foi importado antes.} other {# issues já foram importados antes.}} {updated, plural, one {# mudou na origem desde então e vai ser atualizado.} other {# mudaram na origem desde então e vão ser atualizados.}} O resto fica como está.",
     "triageNote": "{count, plural, one {# issue entra no Triage.} other {# issues entram no Triage.}}",
     "archivedNote": "{count, plural, one {# issue arquivado entra arquivado.} other {# issues arquivados entram arquivados.}}",
-    "plansTitle": "Projects",
+    "plansTitle": "Projetos",
     "milestonesCount": "{count, plural, one {# milestone} other {# milestones}}",
     "updatesCount": "{count, plural, one {# update} other {# updates}}",
     "triageStatus": "Triage",
@@ -1556,7 +1556,7 @@
     "inviteFailed": "Não foi possível enviar os convites. Convide pelas Configurações › Membros.",
     "doneUpdated": "{count, plural, one {# issue atualizado.} other {# issues atualizados.}}",
     "doneLinks": "Foram importados {relations, plural, one {# relação} other {# relações}}, {attachments, plural, one {# link} other {# links}} e {updates, plural, one {# update de project} other {# updates de projects}}.",
-    "openPlan": "Abrir o project {name}",
+    "openPlan": "Abrir o projeto {name}",
     "linearTokenNote": "Usada só para este import. Fica criptografada até o import terminar, para copiar os arquivos que você enviou ao Linear, e depois é apagada.",
     "doneRenumbered": "{count, plural, one {Mudou # ID para que cada ID do Linear continue levando ao seu issue do Linear: {list}.} other {Mudaram # IDs para que cada ID do Linear continue levando ao seu issue do Linear: {list}.}} Os issues criados no Track durante a mudança tinham pegado números que o Linear já usava.",
     "inviteCopyLink": "Copiar link do convite",
@@ -1657,7 +1657,7 @@
       "docs": "Docs da API"
     },
     "linear": {
-      "help": "Saia do Linear no seu ritmo: importe os times que escolher e mantenha Linear e Track sincronizados enquanto a equipe muda.",
+      "help": "Saia do Linear no seu ritmo: importe as equipes que escolher e mantenha Linear e Track sincronizados enquanto a equipe muda.",
       "loadError": "Não foi possível carregar a conexão com o Linear.",
       "connectOAuth": "Conectar com o Linear",
       "oauthUnavailable": "O Login with Linear ainda não está configurado neste servidor. Uma API key pessoal funciona do mesmo jeito.",
@@ -1667,11 +1667,11 @@
       "connectKey": "Conectar com API key",
       "connecting": "Conectando…",
       "connectedTo": "Conectado a {org} como {name}.",
-      "teamsTitle": "Times para sincronizar",
-      "teamsHelp": "Cada time do Linear vira um time do Track com seu workflow, etiquetas, projects, ciclos e issues.",
-      "teamsLoading": "Carregando os times do Linear…",
-      "teamsError": "Não foi possível ler os times do Linear.",
-      "noTeams": "Este workspace do Linear não tem times.",
+      "teamsTitle": "Equipes para sincronizar",
+      "teamsHelp": "Cada equipe do Linear vira uma equipe do Track com seu workflow, etiquetas, projetos, ciclos e issues.",
+      "teamsLoading": "Carregando as equipes do Linear…",
+      "teamsError": "Não foi possível ler as equipes do Linear.",
+      "noTeams": "Este workspace do Linear não tem equipes.",
       "direction": "Sentido",
       "directions": {
         "two_way": "Nos dois sentidos",
@@ -1681,9 +1681,9 @@
       "conflicts": "Se o mesmo campo mudar dos dois lados, vale a última mudança.",
       "start": "Começar a sincronizar",
       "restart": "Tentar de novo",
-      "startHelp": "Primeiro uma importação completa dos times escolhidos (continua mesmo se você fechar esta página) e depois as mudanças passam ao vivo.",
+      "startHelp": "Primeiro uma importação completa das equipes escolhidas (continua mesmo se você fechar esta página) e depois as mudanças passam ao vivo.",
       "status": {
-        "setup": "Escolha os times para sincronizar.",
+        "setup": "Escolha as equipes para sincronizar.",
         "importing": "Importando do Linear…",
         "live": "Sincronização ativa ({direction}).",
         "paused": "Pausada. As mudanças esperam até você retomar.",
@@ -1745,7 +1745,7 @@
         "link_deleted": "Link removido"
       },
       "callback": {
-        "connected": "O Linear está conectado. Escolha os times para sincronizar.",
+        "connected": "O Linear está conectado. Escolha as equipes para sincronizar.",
         "denied": "O acesso ao Linear não foi concedido.",
         "invalid_state": "O link expirou. Tente conectar de novo.",
         "failed": "Não foi possível conectar ao Linear. Tente de novo.",
@@ -1760,7 +1760,7 @@
         "linear_source_error": "O Linear devolveu um erro. Tente de novo em um minuto.",
         "linear_unreachable": "Não foi possível falar com o Linear. Tente de novo em um minuto.",
         "linear_not_found": "Isso não existe mais no Linear.",
-        "linear_no_teams": "Escolha pelo menos um time.",
+        "linear_no_teams": "Escolha pelo menos uma equipe.",
         "linear_issue_not_synced": "O issue ainda não está no Linear; ele vai primeiro.",
         "linear_linear_rejected": "O Linear não aceitou a mudança.",
         "sync_running": "Já há uma sincronização em andamento.",
@@ -1850,19 +1850,19 @@
     "members": "{count, plural, one {# membro} other {# membros}}",
     "addMember": "Adicionar membro",
     "inviteTitle": "Convidar alguém para o workspace",
-    "inviteHelp": "Para adicionar alguém a um time, a pessoa precisa estar no workspace. Ela recebe um email; quando aceitar, adicione-a ao time aqui embaixo.",
+    "inviteHelp": "Para adicionar alguém a uma equipe, a pessoa precisa estar no workspace. Ela recebe um email; quando aceitar, adicione-a à equipe aqui embaixo.",
     "invitePlaceholder": "nome@empresa.com",
     "inviteButton": "Enviar convite",
-    "inviteSent": "Convite enviado para {email}. Quando aceitar, já pode entrar em um time.",
-    "inviteAlreadyMember": "{email} já está no workspace. Você pode adicionar a um time privado pelos membros dele.",
+    "inviteSent": "Convite enviado para {email}. Quando aceitar, já pode entrar em uma equipe.",
+    "inviteAlreadyMember": "{email} já está no workspace. Você pode adicionar a uma equipe privada pelos membros dela.",
     "inviteLimited": "Convites demais por enquanto. Tente de novo daqui a pouco.",
     "inviteInvalid": "Esse email não parece válido.",
-    "everyoneIn": "Todos do workspace já estão neste time. Para escolher quem entra, deixe-o privado.",
+    "everyoneIn": "Todos do workspace já estão nesta equipe. Para escolher quem entra, deixe-a privada.",
     "inviteCopy": "Copiar link do convite",
     "inviteCopied": "Link copiado",
     "inviteFailed": "Não foi possível enviar o convite. Você pode vê-lo e copiar o link nas configurações da plataforma, em Membros.",
     "invitesPending": "Aguardando aceitar: {emails}",
-    "noCandidates": "Todos do workspace já estão neste time. Convide alguém aqui em cima para adicionar.",
+    "noCandidates": "Todos do workspace já estão nesta equipe. Convide alguém aqui em cima para adicionar.",
     "removeMember": "Remover {name}",
     "guestsTitle": "Convidados",
     "guestsHelp": "Um convidado é alguém do seu workspace que só vê as equipes que você marcar, por exemplo um prestador ou um cliente. Você pode marcar o email antes de ele aceitar o convite.",
@@ -1873,8 +1873,8 @@
     "removeGuest": "Remover convidado",
     "guestForm": "Convidado",
     "guestEmail": "Email do convidado",
-    "guestEmailHelp": "Também precisa de um convite para o time.",
-    "inviteLink": "Convidar para o time",
+    "guestEmailHelp": "Também precisa de um convite para a equipe.",
+    "inviteLink": "Convidar para a equipe",
     "guestProjects": "Equipes que o convidado vê",
     "saveGuest": "Salvar convidado",
     "footnote": "As integrações e as API keys agem como o dono e respeitam o mesmo acesso."
@@ -2095,7 +2095,7 @@
       "runFlowLimited": "O workspace chegou ao limite de execuções por hora. Tente mais tarde.",
       "runFlowLimitedSome": "O resto bateu no limite de execuções por hora.",
       "runFlowError": "Não foi possível rodar o flow. Tente de novo.",
-      "convertToProject": "Converter em project",
+      "convertToProject": "Converter em projeto",
       "makeCopy": "Fazer uma cópia…",
       "descriptionHistory": "Histórico da descrição…",
       "copyCreated": "{id} foi criado como cópia de {from}"
@@ -2298,13 +2298,13 @@
       "channelNone": "Sem canal",
       "channelLoading": "Carregando canais…",
       "channelEmpty": "Não há canais para escolher. Convide o bot do Track para um canal no Slack.",
-      "channelHint": "Só são publicados issues de times abertos a todo o workspace. De um time privado nada é publicado, nem o título.",
+      "channelHint": "Só são publicados issues de equipes abertas a todo o workspace. De uma equipe privada nada é publicado, nem o título.",
       "channelDisconnected": "O Slack não está conectado a este workspace.",
       "channelConnect": "Conectar o Slack",
       "channelSetDone": "Os issues novos de “{view}” vão ser publicados em #{channel}",
       "channelRemoved": "“{view}” não publica mais no Slack",
       "channelError": "Não foi possível mudar o canal do Slack",
-      "channelPrivate": "Visualizações de um time privado não podem publicar em um canal do Slack"
+      "channelPrivate": "Visualizações de uma equipe privada não podem publicar em um canal do Slack"
     },
     "filter": {
       "fields": {
@@ -2317,7 +2317,7 @@
         "relation": "Relações",
         "hierarchy": "Sub-issues",
         "team": "Equipe",
-        "project": "Project",
+        "project": "Projeto",
         "status_age": "Tempo no status",
         "release": "Release"
       },
@@ -2387,7 +2387,7 @@
       "and": "e",
       "or": "ou",
       "matchToggle": "Mudar para {next}",
-      "noProject": "Sem project",
+      "noProject": "Sem projeto",
       "days": "{count, plural, one {# dia} other {# dias}}",
       "moreThan": "Mais de {value}",
       "noRelease": "Sem release"
@@ -2467,7 +2467,7 @@
       "tabs": "Visualizações de issues",
       "favorite": "Visualização favorita",
       "settings": "Ajustes da equipe",
-      "subTeamIssues": "Issues de sub-times"
+      "subTeamIssues": "Issues de subequipes"
     },
     "bulk": {
       "more": "Mais ações",
@@ -2532,7 +2532,7 @@
     "created": {
       "offscreen": "{id} criado. A ordem desta lista o coloca em outro lugar; ele pode ficar fora da tela."
     },
-    "convertError": "Não foi possível converter o issue em project. Tente de novo."
+    "convertError": "Não foi possível converter o issue em projeto. Tente de novo."
   },
   "teamSettings": {
     "adminOnly": "Só um admin pode mudar isto.",
@@ -2554,9 +2554,9 @@
       "none": "Sem estimativas"
     },
     "ownersOnlyArea": "Nesta equipe, só os donos podem mudar isto.",
-    "parent": "Time pai",
-    "noParent": "Sem time pai",
-    "parentHelp": "Torna este um sub-time. Sem status de project próprios, usa os do seu time pai."
+    "parent": "Equipe mãe",
+    "noParent": "Sem equipe mãe",
+    "parentHelp": "Torna esta uma subequipe. Sem status de projeto próprios, usa os da sua equipe mãe."
   },
   "dnd": {
     "count": "{count, plural, one {# issue} other {# issues}}",
@@ -2577,7 +2577,7 @@
       "assignee": "Responsável",
       "priority": "Prioridade",
       "labels": "Etiquetas",
-      "project": "Mover para project",
+      "project": "Mover para projeto",
       "cycle": "Ciclo",
       "move-team": "Mover para equipe",
       "estimate": "Estimativa",
@@ -2596,7 +2596,7 @@
     "loadError": "Não foi possível carregar os issues.",
     "retry": "Tentar de novo",
     "noMilestone": "Sem milestone",
-    "noProject": "Sem project",
+    "noProject": "Sem projeto",
     "showingFirst": "Mostrando os primeiros {shown} de {total}. Adicione um filtro para reduzir."
   },
   "statusTime": {
@@ -3025,7 +3025,7 @@
       "goInbox": "Ir para a caixa de entrada",
       "goMyIssues": "Ir para Meus issues",
       "goIssues": "Ir para todos os issues",
-      "goProjects": "Ir para Projects",
+      "goProjects": "Ir para Projetos",
       "goCycles": "Ir para Ciclos",
       "goTriage": "Ir para Triage",
       "goOverview": "Ir para o resumo",
@@ -3047,7 +3047,7 @@
       "dueDate": "Definir prazo",
       "clearDueDate": "Remover prazo",
       "cycle": "Mover para um ciclo",
-      "project": "Mover para um project",
+      "project": "Mover para um projeto",
       "subscribe": "Inscrever ou cancelar inscrição",
       "moveTeam": "Mover para outra equipe",
       "parent": "Escolher issue pai",
@@ -3093,7 +3093,7 @@
     },
     "branchCopyStart": {
       "label": "Mover o issue para em andamento ao copiar o branch do git",
-      "help": "Copiar o nome do branch de um issue em backlog, a fazer ou triagem o move para o primeiro status em andamento do time."
+      "help": "Copiar o nome do branch de um issue em backlog, a fazer ou triagem o move para o primeiro status em andamento da equipe."
     },
     "branchCopyAssign": {
       "label": "Atribuir o issue a mim ao copiar o branch do git",
