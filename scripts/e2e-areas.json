@@ -70,7 +70,7 @@
     "send": { "names": ["send"], "specs": ["send", "send-*"] },
     "forms": { "names": ["forms"], "paths": ["app/[locale]/f/**"], "specs": ["forms", "forms-*"] },
     "sign": { "names": ["sign", "esign"], "specs": ["sign", "sign-images", "sign-bulk-roles", "sign-outbound", "sign-gate", "sign-abuse-report"] },
-    "time": { "names": ["time"], "specs": ["time", "time-week", "time-assign", "time-approvals"] },
+    "time": { "names": ["time"], "specs": ["time", "time-week", "time-assign", "time-approvals", "time-duration-formats"] },
     "chat": { "names": ["chat"], "specs": ["chat", "chat-gauntlet", "chat-parity", "chat-parity-*", "chat-restricted-inbox", "chat-canned-spacing"] },
     "talk": { "names": ["talk"], "specs": ["talk", "talk-*"] },
     "link": { "names": ["link", "links"], "paths": ["app/[locale]/bio/**", "app/[locale]/gate/**"], "specs": ["link-*"] },
