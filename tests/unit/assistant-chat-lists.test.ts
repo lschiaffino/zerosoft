@@ -60,10 +60,10 @@ describe('inbox_chats', () => {
     expect(all.chats).toHaveLength(2);
     expect(all.next).toBeTruthy();
     const more = await inboxChats(ctx, { state: 'inbox', limit: 2, cursor: all.next ?? undefined });
-    expect(more.chats?.map((c) => c.id)).not.toEqual(all.chats?.map((c) => c.id));
+    expect(more.chats?.map((c: { id: string }) => c.id)).not.toEqual(all.chats?.map((c: { id: string }) => c.id));
 
     const archived = await inboxChats(ctx, { state: 'archived', limit: 10 });
-    expect(archived.chats?.map((c) => c.id).sort()).toEqual(w.ids.slice(0, 2).sort());
+    expect(archived.chats?.map((c: { id: string }) => c.id).sort()).toEqual(w.ids.slice(0, 2).sort());
 
     const inFolder = await inboxChats(ctx, { folder: 'clientes', limit: 10 });
     expect(inFolder.counts?.folder).toBe(2);
@@ -84,10 +84,10 @@ describe('inbox_chats', () => {
     const asB = { ...a.u, actingUser: b.u, role: 'member', apps: '*' } as unknown as SessionUser;
     const r = await inboxChats(toolCtx(asB, 'es'), { limit: 50 });
     expect(r.counts?.inbox).toBe(5);
-    expect(r.chats?.every((c) => b.ids.includes(c.id))).toBe(true);
+    expect(r.chats?.every((c: { id: string }) => b.ids.includes(c.id))).toBe(true);
     const mine = await inboxChats(toolCtx(owner(a.u), 'es'), { limit: 50 });
     expect(mine.counts?.inbox).toBe(3);
-    expect(mine.chats?.some((c) => b.ids.includes(c.id))).toBe(false);
+    expect(mine.chats?.some((c: { id: string }) => b.ids.includes(c.id))).toBe(false);
   });
 
   it('"¿cuántos whatsapps sin archivar?" usa inbox_chats y contesta con la bandeja', async () => {
@@ -133,7 +133,7 @@ describe('lines_chats', () => {
     const after = await linesChats(ctx, { state: 'archived', limit: 10 });
     expect(after.counts?.open).toBe(2);
     expect(after.counts?.archived).toBe(1);
-    expect(after.chats?.map((c) => c.id)).toEqual([first.id]);
+    expect(after.chats?.map((c: { id: string }) => c.id)).toEqual([first.id]);
 
     const { createTeam, addMember } = await import('@/lib/teams');
     const team = (await createTeam(ws.id, 'WS')).id;
