@@ -19,6 +19,7 @@
  */
 import { z } from 'zod';
 import { delegatedIdentity } from '../mcp/identity';
+import { wrapUntrusted } from '../mcp/untrusted';
 import { inboxCounts, listFolders as listInboxFolders, listThreadsPage, type ListOptions } from '../inbox/core';
 import { loadInternalSet } from '../internal-contacts';
 import { groupsViewer, maskChat } from '../groups-access';
@@ -233,6 +234,12 @@ export async function linesChats(ctx: ToolCtx, input: z.infer<typeof linesInput>
   };
 }
 
+/** Los nombres de los chats los escriben otros (nombre de WhatsApp, asunto del grupo): van marcados como datos. */
+function untrustedNames<T extends object>(op: string, r: T): T {
+  const chats = (r as { chats?: unknown }).chats;
+  return Array.isArray(chats) ? ({ ...r, chats: wrapUntrusted(op, chats) } as T) : r;
+}
+
 // ---------------------------------------------------------------------------
 // Herramientas
 // ---------------------------------------------------------------------------
@@ -247,7 +254,7 @@ export const chatListTools: AssistantTool[] = [
     input: inboxInput,
     run: async (ctx, input: z.infer<typeof inboxInput>) => {
       if (delegatedIdentity()) return { error: 'not_available_here' };
-      return inboxChats(ctx, input);
+      return untrustedNames('inbox.chats', await inboxChats(ctx, input));
     },
   }),
   readTool({
@@ -256,6 +263,6 @@ export const chatListTools: AssistantTool[] = [
     description:
       "Count and list the Lines chats the person can see, by state, with the same lists the app shows: open (not archived), unread, waiting for a reply, mine, unassigned, flagged, closed, archived; optionally in a folder ('none' = no folder) or a line. ALWAYS use this for 'how many chats in Lines', 'how many archived', 'list the unassigned chats'. Returns exact counts plus a page of chats (name, last activity; no message text); pass `next` as cursor for more.",
     input: linesInput,
-    run: async (ctx, input: z.infer<typeof linesInput>) => linesChats(ctx, input),
+    run: async (ctx, input: z.infer<typeof linesInput>) => untrustedNames('lines.chats', await linesChats(ctx, input)),
   }),
 ];
