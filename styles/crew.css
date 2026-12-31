@@ -121,6 +121,9 @@
 .cw-facts dd { margin: 0; overflow-wrap: anywhere; }
 .cw-facts dd.num { text-align: start; font-size: inherit; }
 .cw-failure { margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--line); color: var(--bad-ink); background: color-mix(in srgb, var(--bad-ink) 7%, transparent); overflow-wrap: anywhere; }
+.cw-failure > p { margin: 0; }
+.cw-failure-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cw-failure-actions .btn { min-height: 40px; }
 .cw-share { margin: 0 0 12px; }
 .cw-prompt-box { margin: 0 0 16px; border: 1px solid var(--line); border-radius: var(--radius-1, 3px); }
 .cw-prompt-box > summary { cursor: pointer; padding: 10px 12px; min-height: 40px; box-sizing: border-box; font-weight: 600; }

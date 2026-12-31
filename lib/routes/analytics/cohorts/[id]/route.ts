@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { cohortDefinitionSchema } from '@/lib/analytics/types';
 import { deleteCohort, getCohort, updateCohort } from '@/lib/analytics/records';
 import { countPersons } from '@/lib/analytics/persons';
+import { checkCohortNesting } from '@/lib/analytics/cohort-refs';
 import { aError, analyticsActor, isResponse, readJson, recordProject } from '@/lib/analytics/http';
 
 export const runtime = 'nodejs';
@@ -31,6 +32,10 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (isResponse(project)) return project;
   const parsed = patchSchema.safeParse(await readJson(req));
   if (!parsed.success) return aError(400, 'invalid_input');
+  if (parsed.data.definition) {
+    const nesting = await checkCohortNesting(project.id, id, parsed.data.definition);
+    if (nesting) return aError(400, nesting);
+  }
   return NextResponse.json({ cohort: await updateCohort(project.id, id, parsed.data) });
 }
 

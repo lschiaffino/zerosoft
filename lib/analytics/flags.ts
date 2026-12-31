@@ -4,7 +4,7 @@
  */
 import { getDb } from '../db';
 import { evaluateFlag, type EvaluableFlag } from './flags-core';
-import { cohortSql } from './sql-build';
+import { cohortSqlFor } from './cohort-refs';
 import { cohortDefinitionSchema, type FlagGroup } from './types';
 
 const TTL_MS = 15_000;
@@ -78,7 +78,7 @@ async function cohortsOf(projectId: string, distinctId: string, ids: string[]): 
     if (!row) continue;
     const def = cohortDefinitionSchema.safeParse(parse(row.definition, {}));
     if (!def.success) continue;
-    const sub = cohortSql(projectId, def.data, Date.now(), id);
+    const sub = await cohortSqlFor(projectId, def.data, Date.now(), id);
     const hit = await db.prepare(`SELECT 1 AS ok WHERE ? IN (${sub.sql})`).get(key, ...sub.args);
     if (hit) out.add(id);
   }

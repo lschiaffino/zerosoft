@@ -807,7 +807,19 @@
     "pasteList": "Paste ids or emails, one per line",
     "addList": "Add to the list",
     "fileTooBig": "The file is over 1.5 MB.",
-    "uploaded": "{added} added, {notFound} not found"
+    "uploaded": "{added} added, {notFound} not found",
+    "cohortRefsTitle": "In other cohorts",
+    "inOrNot": "In or not in",
+    "inCohort": "In cohort",
+    "notInCohort": "Not in cohort",
+    "cohortPick": "Cohort",
+    "addCohortRef": "Add cohort",
+    "cohortRefsMax": "Up to 5 cohorts per group",
+    "noOtherCohorts": "Create another cohort first",
+    "deletedCohort": "Deleted cohort",
+    "errorCycle": "A cohort can't include itself, directly or through another cohort.",
+    "errorNotFound": "One of the cohorts no longer exists. Pick another one or remove it.",
+    "errorTooDeep": "Too many cohorts inside cohorts. Up to 5 levels."
   },
   "flags": {
     "title": "Feature flags",
