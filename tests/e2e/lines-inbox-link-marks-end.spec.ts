@@ -7,7 +7,8 @@ import { waLinkIp } from './helpers/wa-link';
  * Un link en negrita o cursiva ("*https://…/promo*") abre y muestra la vista previa de la página correcta en Lines y
  * en Inbox: la tarjeta pedía "https://…/promo*" (lib/wa-url-end.ts). La pestaña Links de la info del chat usa la
  * misma regla: conserva los paréntesis propios del link (Wikipedia) y deja afuera la marca de formato. Un link entre
- * comillas tipográficas (las que pone el iPhone, “así”) tampoco se lleva la comilla de cierre.
+ * comillas tipográficas (las que pone el iPhone, “así”) tampoco se lleva la comilla de cierre, ni uno con un emoji
+ * pegado ("…/fire🔥") se lleva el emoji.
  * WhatsApp falso; nombres inventados.
  */
 
@@ -23,6 +24,8 @@ const BODY = `*${PROMO}*`;
 const BODY2 = `read ${WIKI} and _more at https://example.com/guide_`;
 const QUOTED = 'https://example.com/quoted';
 const BODY3 = `look “${QUOTED}”`;
+const FIRE = 'https://example.com/fire';
+const BODY4 = `deal ${FIRE}🔥🔥`;
 
 async function sql(statement: string, args: string[] = []): Promise<Array<Record<string, unknown>>> {
   const db = e2eDb();
@@ -63,12 +66,15 @@ async function checkMessage(page: Page, baseURL: string, url: string, tag: strin
     const quoted = page.locator(`a[href="${QUOTED}"]`).last();
     await expect(quoted).toHaveText(QUOTED);
     await expect(page.locator(`a[href="${QUOTED}”"]`)).toHaveCount(0);
+    const fire = page.locator(`a[href="${FIRE}"]`).last();
+    await expect(fire).toHaveText(FIRE);
+    await expect(page.locator(`a[href^="${FIRE}"]:not([href="${FIRE}"])`)).toHaveCount(0);
     const side = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(side, `${tag} ${width}: scroll de costado`).toBeLessThanOrEqual(0);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/link-marks-end-${tag}-${theme}-${width}.png`, animations: 'disabled' });
   }
   await expect.poll(() => asked.includes(PROMO), { timeout: 30_000 }).toBe(true);
-  expect(asked.filter((u) => /[*_~”]$/.test(u))).toEqual([]);
+  expect(asked.filter((u) => /[*_~”]$|\p{Extended_Pictographic}|%F0/u.test(u))).toEqual([]);
 }
 
 test('Lines: un link en negrita abre la página correcta', async ({ page, request, baseURL }) => {
@@ -82,11 +88,11 @@ test('Lines: un link en negrita abre la página correcta', async ({ page, reques
     const p = phone();
     const jid = `${p}@s.whatsapp.net`;
     const name = `Marks Lines ${uid()}`;
-    const res = await request.post(new URL(webhookUrl).pathname, { data: { events: [msg(jid, p, name, BODY2, 60_000), msg(jid, p, name, BODY3, 30_000), msg(jid, p, name, BODY, 5_000)] } });
+    const res = await request.post(new URL(webhookUrl).pathname, { data: { events: [msg(jid, p, name, BODY2, 60_000), msg(jid, p, name, BODY3, 30_000), msg(jid, p, name, BODY4, 20_000), msg(jid, p, name, BODY, 5_000)] } });
     expect(res.ok(), await res.text()).toBe(true);
     const chatId = String((await sql('SELECT id FROM groups_chats WHERE number_id = ? AND provider_chat_id = ?', [numberId, jid]))[0].id);
     const shared = (await (await request.get(`/api/groups/chats/${chatId}?shared=links`)).json()) as { items: Array<{ urls?: string[] }> };
-    expect(shared.items.flatMap((i) => i.urls ?? []).sort()).toEqual([PROMO, 'https://example.com/guide', WIKI, QUOTED].sort());
+    expect(shared.items.flatMap((i) => i.urls ?? []).sort()).toEqual([PROMO, 'https://example.com/guide', WIKI, QUOTED, FIRE].sort());
     await checkMessage(page, baseURL!, `/en/app/lines/inbox/${chatId}`, 'lines');
   } finally {
     await request.delete(`/api/groups/numbers/${numberId}`).catch(() => null);
@@ -100,10 +106,10 @@ test('Inbox: un link en negrita abre la página correcta', async ({ page, reques
   const p = phone();
   const jid = `${p}@s.whatsapp.net`;
   const name = `Marks Inbox ${uid()}`;
-  const res = await request.post(`/api/inbox/webhook/${String(acc.id)}/${String(acc.webhook_secret)}`, { data: { events: [msg(jid, p, name, BODY2, 60_000), msg(jid, p, name, BODY3, 30_000), msg(jid, p, name, BODY, 5_000)] } });
+  const res = await request.post(`/api/inbox/webhook/${String(acc.id)}/${String(acc.webhook_secret)}`, { data: { events: [msg(jid, p, name, BODY2, 60_000), msg(jid, p, name, BODY3, 30_000), msg(jid, p, name, BODY4, 20_000), msg(jid, p, name, BODY, 5_000)] } });
   expect(res.ok(), await res.text()).toBe(true);
   const threadId = String((await sql('SELECT id FROM inbox_threads WHERE account_id = ? AND external_id = ?', [String(acc.id), jid]))[0].id);
   const shared = (await (await request.get(`/api/inbox/threads/${threadId}/wa?part=shared&kind=links`)).json()) as { items: Array<{ urls?: string[] }> };
-  expect(shared.items.flatMap((i) => i.urls ?? []).sort()).toEqual([PROMO, 'https://example.com/guide', WIKI, QUOTED].sort());
+  expect(shared.items.flatMap((i) => i.urls ?? []).sort()).toEqual([PROMO, 'https://example.com/guide', WIKI, QUOTED, FIRE].sort());
   await checkMessage(page, baseURL!, `/en/app/inbox?t=${threadId}`, 'inbox');
 });
