@@ -1824,6 +1824,16 @@ export async function saveDraft(owner: string, threadId: string, text: string): 
   if (res.changes === 0) throw new InboxError('not_found', 404);
 }
 
+/**
+ * Mandar un mensaje borra el borrador, pero solo si sigue siendo el que había al empezar a mandarlo: mientras salía (con
+ * WhatsApp lento, segundos) ya se pudo escribir y guardar el próximo, y ese no se pierde.
+ */
+export async function clearDraftIf(owner: string, threadId: string, expected: string): Promise<void> {
+  await getDb()
+    .prepare("UPDATE inbox_threads SET draft = '', updated_at = ? WHERE id = ? AND owner_id = ? AND removed_at IS NULL AND draft = ?")
+    .run(nowIso(), threadId, owner, expected);
+}
+
 export async function saveNotes(owner: string, threadId: string, text: string): Promise<void> {
   const res = await getDb()
     .prepare('UPDATE inbox_threads SET notes = ?, updated_at = ? WHERE id = ? AND owner_id = ? AND removed_at IS NULL')
