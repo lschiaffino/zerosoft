@@ -60,7 +60,7 @@ type Attempt =
   | { kind: 'sent'; sent: string }
   /** No hay nada que mandar (chat borrado, proveedor sin archivar, el estado cambió). */
   | { kind: 'skip'; reason: string }
-  | { kind: 'fail'; error: string; retry: boolean };
+  | { kind: 'fail'; error: string; retry: boolean; status?: number };
 
 /** Lo que hace cada app para mandar un pedido (estado actual, proveedor y mensaje de referencia). */
 interface Target {
@@ -344,7 +344,7 @@ export async function flushArchivePush(
     try {
       result = await attempt(row);
     } catch (err) {
-      result = { kind: 'fail', error: err instanceof ProviderError ? err.code : 'error', retry: true };
+      result = { kind: 'fail', error: err instanceof ProviderError ? err.code : 'error', retry: true, status: err instanceof ProviderError ? err.httpStatus : undefined };
     }
     const end = now();
     let res: { changes: number };
@@ -367,7 +367,7 @@ export async function flushArchivePush(
     } else {
       const attempts = row.attempts + 1;
       const giveUp = !result.retry || attempts > RETRY_BACKOFF_MS.length;
-      logFailure(app, giveUp ? `${result.error}, gave up` : result.error);
+      logFailure(app, `${result.error}${result.status ? ` (http ${result.status})` : ''}${giveUp ? ', gave up' : ''}`);
       res = await db
         .prepare(
           `UPDATE wa_archive_push SET attempts = ?, last_error = ?, claimed_until = NULL, next_at = ?, done_at = ?
@@ -508,6 +508,7 @@ async function attempt(row: PushRow): Promise<Attempt> {
   // 30 s después de un par así. El otro id solo se usa si el principal falla.
   const [main, alt] = await archiveJids(target.contacts, target.chatJid);
   const ref = await target.ref(main);
+  let altRef: ArchiveRef | undefined;
   try {
     try {
       // El otro id del mismo 1:1 va de dato: el último mensaje puede estar guardado bajo cualquiera de los dos.
@@ -517,11 +518,16 @@ async function attempt(row: PushRow): Promise<Attempt> {
     } catch (err) {
       if (isAppStateError(err)) throw err;
       if (!alt) throw err;
-      await provider.archiveChat(alt, want, await target.ref(alt), main);
+      altRef = await target.ref(alt);
+      await provider.archiveChat(alt, want, altRef, main);
       await target.setSyncError('').catch(() => null);
       return { kind: 'sent', sent: JSON.stringify({ jid: alt, archive: want, ts: ref?.timestamp ?? null, mainFailed: true }) };
     }
   } catch (err) {
+    // Sin ningún mensaje de referencia (ni nuestro ni de Evolution: un chat vacío, o un grupo con solo mensajes ajenos
+    // sin remitente), Evolution responde 500 ("Last message not found") o Baileys "Incomplete key". Reintentar con lo
+    // mismo no cambia nada, y el próximo mensaje del chat lo desarchiva igual en WhatsApp: no es una falla de la línea.
+    if (isNoReference(err, ref, altRef)) return { kind: 'skip', reason: NO_REFERENCE };
     // La línea no puede sincronizar el archivado (sin clave de app-state o con el estado roto): no se reintenta ni
     // se manda con otro id; queda anotado en la cuenta o el número y su configuración pide volver a vincularla.
     if (!isAppStateError(err)) throw err;
@@ -531,6 +537,14 @@ async function attempt(row: PushRow): Promise<Attempt> {
 }
 
 export const APP_STATE_UNAVAILABLE = 'app_state_unavailable';
+/** No había mensaje con el que WhatsApp pueda ubicar el chat (ver attempt). */
+export const NO_REFERENCE = 'no_reference';
+
+/** El gateway rechazó el pedido (400/500) y no teníamos referencia propia para mandar. */
+export function isNoReference(err: unknown, ref: ArchiveRef | undefined, altRef: ArchiveRef | undefined): boolean {
+  if (ref || altRef) return false;
+  return err instanceof ProviderError && err.code === 'provider_error' && (err.httpStatus === 400 || err.httpStatus === 500);
+}
 
 function isAppStateError(err: unknown): boolean {
   return err instanceof ProviderError && err.code === APP_STATE_UNAVAILABLE;
