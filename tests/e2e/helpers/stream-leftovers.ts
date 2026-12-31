@@ -27,8 +27,8 @@ export async function dropStreamLeftovers(target: Page | BrowserContext): Promis
 }
 
 /** Corre en la página, antes que sus scripts (sin nada de afuera: Playwright la manda serializada). */
-export function watchStreamLeftovers(w: Window = window): void {
-  const g = w as unknown as { $RB?: Node[]; __zsStreamLeftovers?: boolean };
+export function watchStreamLeftovers(): void {
+  const g = window as unknown as { $RB?: Node[]; __zsStreamLeftovers?: boolean };
   if (g.__zsStreamLeftovers) return;
   g.__zsStreamLeftovers = true;
   const sweep = () => {
@@ -41,5 +41,5 @@ export function watchStreamLeftovers(w: Window = window): void {
       if (!boundary.isConnected && segment.isConnected) segment.parentNode?.removeChild(segment);
     }
   };
-  new w.MutationObserver(sweep).observe(w.document, { childList: true, subtree: true });
+  new MutationObserver(sweep).observe(document, { childList: true, subtree: true });
 }

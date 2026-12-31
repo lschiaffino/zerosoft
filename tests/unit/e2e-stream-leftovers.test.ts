@@ -21,8 +21,8 @@ describe('watchStreamLeftovers', () => {
   });
 
   it('saca el segmento oculto cuando React arma el boundary en el cliente y quita el template', async () => {
-    const w = streaming();
-    watchStreamLeftovers(w);
+    streaming();
+    watchStreamLeftovers();
     // El cliente reemplaza el esqueleto (con el template) por su propia copia.
     document.querySelector('main')!.innerHTML = '<article data-testid="wa-message">hola</article>';
     await tick();
@@ -31,8 +31,8 @@ describe('watchStreamLeftovers', () => {
   });
 
   it('deja el segmento mientras su template sigue en su lugar (lo revela $RV)', async () => {
-    const w = streaming();
-    watchStreamLeftovers(w);
+    streaming();
+    watchStreamLeftovers();
     document.body.appendChild(document.createElement('span'));
     await tick();
     expect(document.getElementById('S:0')).not.toBeNull();
@@ -41,8 +41,8 @@ describe('watchStreamLeftovers', () => {
   it('sin $RB no toca nada, y se instala una sola vez', async () => {
     document.body.innerHTML = '<div hidden id="S:1"><p>x</p></div>';
     const w = window as Streamed;
-    watchStreamLeftovers(w);
-    watchStreamLeftovers(w);
+    watchStreamLeftovers();
+    watchStreamLeftovers();
     document.body.appendChild(document.createElement('span'));
     await tick();
     expect(document.getElementById('S:1')).not.toBeNull();
