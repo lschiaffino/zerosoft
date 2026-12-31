@@ -358,12 +358,26 @@ teléfono el + mide 40 px y ocupa toda la columna): ahí se usan los botones. Si
 esa. Base: cero escrituras (la nota sigue siendo un borrador del navegador hasta el seguimiento). Falta: arrastrar con
 el dedo (una pulsación larga, por ejemplo).
 
+### 2026-12-31: elegir el rango de una nota con el dedo
+
+En un teléfono o una tablet, deslizar el dedo sobre el diff sigue siendo scroll. Para elegir un rango, dejás el dedo
+quieto sobre el + de una línea un momento (450 ms, con una vibración corta donde el teléfono la tiene): la fila se marca
+y desde ahí deslizar ya no mueve la página sino que suma filas, con las mismas reglas que el mouse (sin salir del
+bloque, hasta 30 líneas, sin saltar filas). Al soltar se abre la nota con ese rango; soltar sin moverse abre la nota de
+esa línea (o la que ya tenía). Si el dedo se mueve más de 10 px antes de tiempo es scroll y no pasa nada; un toque corto
+sigue abriendo una sola línea. Mientras se elige, un `touchmove` no pasivo en el documento frena el scroll, y se saca al
+soltar, al cancelar o al desmontar. La pulsación larga no abre el menú del sistema sobre el + (`contextmenu` y
+`-webkit-touch-callout`). En la nota, la ayuda en pantallas táctiles explica el gesto (la de Shift + clic sigue solo con
+mouse). El e2e manda toques de verdad por CDP (`Input.dispatchTouchEvent`) en un contexto táctil a 390, y comprueba que
+la página no se movió. Base: cero escrituras (la nota sigue siendo un borrador del navegador hasta el seguimiento).
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
    sesión de Claude Code (`--resume`) para que recuerde su razonamiento.
 2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17), ~~rangos de líneas~~ (2026-12-26) y
-   ~~elegir el rango arrastrando~~ (2026-12-28). Pendiente: arrastrar con el dedo (hoy el dedo hace scroll).
+   ~~elegir el rango arrastrando~~ (2026-12-28) y ~~con el dedo~~ (2026-12-31, pulsación larga). Pendiente: ver las
+   notas en otro dispositivo antes de mandarlas.
 3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Pendiente: dispararlo solo al
    fallar un check y esconder los hilos resueltos.
 4. ~~Arrancar una tarea desde un issue de GitHub o de Track~~ (Track desde el 2026-12-15, GitHub el 2026-12-20,

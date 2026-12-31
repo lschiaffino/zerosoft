@@ -198,7 +198,7 @@
 }
 @media (hover: none), (pointer: coarse) {
   .cw-diff-table.has-notes .cw-dl:not(.is-hunk) td { height: 40px; vertical-align: middle; }
-  .cw-diff-table.has-notes .cw-note-add { width: 40px; height: 40px; }
+  .cw-diff-table.has-notes .cw-note-add { width: 40px; height: 40px; -webkit-touch-callout: none; -webkit-user-select: none; }
 }
 .cw-note-row > td { padding: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg-soft); }
 .cw-note { position: sticky; left: 0; box-sizing: border-box; width: min(640px, calc(100vw - 48px)); max-width: 100%; padding: 10px 12px; display: grid; gap: 8px; font-family: var(--font-ui); white-space: normal; }
@@ -224,10 +224,12 @@
 .cw-note-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .cw-note-range .cw-note-lines { flex: 1 1 auto; }
 @media (max-width: 600px) { .cw-note-range .cw-note-lines { flex-basis: 100%; } }
+.cw-note-hold { display: none; }
 .cw-note-lines { margin: 0; font-family: var(--font-data); font-size: 0.75rem; color: var(--muted); }
 @media (hover: none), (pointer: coarse) {
   .cw-note-range .btn, .cw-note-actions .btn { min-height: 40px; }
   .cw-note-shift { display: none; }
+  .cw-note-hold { display: inline; }
 }
 .cw-dl.is-hunk td { color: var(--muted); background: color-mix(in srgb, var(--ink) 5%, transparent); padding: 2px 8px; white-space: pre; }
 
