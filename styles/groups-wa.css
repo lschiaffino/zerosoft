@@ -985,6 +985,10 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-viewer-nav.is-next { right: 12px; }
 .wa-viewer-nav:disabled { visibility: hidden; }
 .wa-viewer-nav:focus-visible { outline: 2px solid var(--wa-primary); }
+/* "Foto copiada" dentro del visor: los toasts de la app (z-toast) quedan debajo de él. */
+.wa-viewer-note { position: absolute; left: 50%; bottom: 112px; z-index: 1; transform: translateX(-50%); max-width: calc(100vw - 32px); margin: 0; padding: 10px 16px; font-size: 0.875rem; line-height: 1.35; color: var(--brand-on-ink); background: var(--brand-ink); border-radius: var(--radius-1); pointer-events: none; animation: wa-fade 0.15s ease-out; }
+.wa-viewer-note[hidden] { display: none; }
+.wa-viewer-note[data-error] { background: var(--bad-ink); }
 .wa-viewer-caption { margin: 0; padding: 12px 24px 24px; text-align: center; font-size: 0.9375rem; }
 
 /* Panel de detalles con la cabecera de "info del contacto". */

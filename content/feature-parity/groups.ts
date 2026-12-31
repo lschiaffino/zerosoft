@@ -334,6 +334,14 @@ const parity: ProductParity = {
       ],
       competitorHas: false,
     }),
+    row('wa-viewer-copy-photo', 'inbox', ['Copy a photo from the media viewer', 'Copiar una foto desde el visor', 'Copiar uma foto pelo visualizador'], 'have', {
+      detail: [
+        'The Copy photo button in the viewer header (or Cmd+C or Ctrl+C) puts the photo on screen on the clipboard as PNG, as in the WhatsApp desktop app, and a notice inside the viewer says it was copied. Videos and view once photos do not have it. Tested with the fake provider',
+        'El botón Copiar foto en la cabecera del visor (o ⌘C o Ctrl+C) pone la foto que se ve en el portapapeles como PNG, como en la app de escritorio de WhatsApp, y un aviso dentro del visor dice que se copió. Los videos y las fotos de ver una vez no lo tienen. Probado con el proveedor falso',
+        'O botão Copiar foto no cabeçalho do visualizador (ou ⌘C ou Ctrl+C) coloca a foto que está na tela na área de transferência como PNG, como no app de desktop do WhatsApp, e um aviso dentro do visualizador diz que foi copiada. Vídeos e fotos de visualização única não têm a opção. Testado com o provedor falso',
+      ],
+      competitorHas: false,
+    }),
     row('wa-mention-all', 'inbox', ['@all in groups: mention everyone', '@all en grupos: mencionar a todos', '@all em grupos: mencionar todos'], 'partial', {
       detail: [
         'Type @ in a group and Everyone comes first: it writes @all (@todos in Spanish and Portuguese, both words work) and every member of the group gets notified. Also in photo, video and document captions, scheduled and recurring messages to one group, and in sends to many chats (broadcasts and recurring), where it notifies everyone in each group and is left out of one-on-one chats. Lines connected with the Cloud API have no groups, so the option is not there. Internal notes keep mentioning teammates. Tested with the fake provider; not yet tried with real WhatsApp',

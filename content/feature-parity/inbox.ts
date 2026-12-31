@@ -692,6 +692,13 @@ const parity: ProductParity = {
         'Um vídeo aberto no visualizador vai para uma janelinha flutuante com um botão (ou o controle do navegador), como no WhatsApp para desktop: o visualizador fecha e o vídeo continua tocando enquanto você lê, responde ou abre outra conversa; ao fechar a janelinha ele para. Chrome, Edge e Safari; o Firefox não tem a API de imagem em imagem',
       ],
     }),
+    row('wa-viewer-copy-photo', 'whatsapp', ['Copy a photo from the media viewer', 'Copiar una foto desde el visor', 'Copiar uma foto pelo visualizador'], 'have', {
+      detail: [
+        'The Copy photo button in the viewer header (or Cmd+C or Ctrl+C) puts the photo on screen on the clipboard as PNG, as in the WhatsApp desktop app, and a notice inside the viewer says it was copied. Videos and view once photos do not have it. Tested with the fake provider',
+        'El botón Copiar foto en la cabecera del visor (o ⌘C o Ctrl+C) pone la foto que se ve en el portapapeles como PNG, como en la app de escritorio de WhatsApp, y un aviso dentro del visor dice que se copió. Los videos y las fotos de ver una vez no lo tienen. Probado con el proveedor falso',
+        'O botão Copiar foto no cabeçalho do visualizador (ou ⌘C ou Ctrl+C) coloca a foto que está na tela na área de transferência como PNG, como no app de desktop do WhatsApp, e um aviso dentro do visualizador diz que foi copiada. Vídeos e fotos de visualização única não têm a opção. Testado com o provedor falso',
+      ],
+    }),
     row('wa-transcripts', 'whatsapp', ['Audio transcription and summary', 'Transcripción y resumen de audios', 'Transcrição e resumo de áudios'], 'better', {
       competitorHas: false,
       detail: [

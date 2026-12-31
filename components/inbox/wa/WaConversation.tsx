@@ -974,6 +974,7 @@ const WaConversation = forwardRef<
           author: m.fromMe ? w('you') : group ? names.get(m.senderHandle) || senderLabel(m.senderName, m.senderHandle) : name,
           createdAt: m.sentAt,
           avatar: m.fromMe ? undefined : group ? { src: avatars.get(m.senderHandle) ?? '', seed: m.senderHandle || m.senderName, kind: 'dm' as const } : { src: thread.avatar, seed: thread.id, kind: 'dm' as const },
+          viewOnce: Boolean(m.meta?.viewOnce),
         })),
     [messages, names, avatars, group, name, thread.avatar, thread.id, w],
   );

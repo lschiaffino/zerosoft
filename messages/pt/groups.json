@@ -2211,6 +2211,7 @@
     "download": "Baixar",
     "copyPhoto": "Copiar foto",
     "photoCopied": "Foto copiada",
+    "copyPhotoFailed": "Não foi possível copiar a foto",
     "closeViewer": "Fechar",
     "viewerShowInChat": "Mostrar na conversa",
     "previous": "Anterior",

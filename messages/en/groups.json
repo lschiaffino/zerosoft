@@ -2211,6 +2211,7 @@
     "download": "Download",
     "copyPhoto": "Copy photo",
     "photoCopied": "Photo copied",
+    "copyPhotoFailed": "Could not copy the photo",
     "closeViewer": "Close",
     "viewerShowInChat": "Show in chat",
     "previous": "Previous",
