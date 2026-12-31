@@ -5,6 +5,9 @@ import { computeParity, loc } from "@/lib/feature-parity";
 import { PRODUCT_CONFIG, PRODUCT_KEYS, isComingSoon, productHref } from "@/lib/products";
 import { SECTION_IDS } from "@/components/site/catalog";
 import SectionSign from "@/components/site/SectionSign";
+import { routing } from "@/i18n/routing";
+
+const isAppLocale = (l: string) => (routing.locales as readonly string[]).includes(l);
 
 /**
  * Tabla de paridad de todas las apps contra su competidor, calculada en vivo
@@ -45,8 +48,9 @@ export default async function ParityOverview({
       <SectionSign id={headingId} title={t("title")} sub={t("titleDim")} />
       <div className="container parity-overview">
         <p className="parity-overview-lead">
-          {/* Con separador de miles del idioma: "1,327" en inglés, "1.327" en portugués; el español no agrupa cuatro cifras. */}
-          {t("lead", { average, counted: new Intl.NumberFormat(locale).format(counted), apps: comparable.length })}
+          {/* Con separador de miles del idioma: "1,327" en inglés, "1.327" en portugués; el español no agrupa cuatro cifras.
+              Solo con un idioma de la app: una ruta como /wp-login.php llega acá como "locale" y Intl tira RangeError. */}
+          {t("lead", { average, counted: new Intl.NumberFormat(isAppLocale(locale) ? locale : routing.defaultLocale).format(counted), apps: comparable.length })}
         </p>
         <div className="parity-overview-wrap">
           <table className="parity-overview-table" aria-labelledby={headingId}>
