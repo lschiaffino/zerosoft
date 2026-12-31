@@ -89,6 +89,10 @@ test('Docs history: restore one removed block and one changed block, then undo',
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => (await content(request, id))[0].content, { timeout: 15_000 }).toBe('Intro rewritten');
   expect((await content(request, id)).map((b) => b.id)).toEqual(['a', 'x', 'b', 'c']);
+  // El panel sigue a la página: el aviso se va y el bloque deshecho se puede restaurar otra vez.
+  await expect(page.locator('.docs-versions-restored')).toHaveText('');
+  await expect(diff.locator('[data-kind="changed"]')).toContainText('Intro rewritten');
+  await expect(diff.locator('[data-kind="changed"]').getByTestId('docs-diff-restore')).toHaveCount(1);
 });
 
 test('Docs history: without edit access (locked page) there is no Restore block', async ({ page, request }) => {
