@@ -27,3 +27,16 @@ describe('CRM: deals, no negocios, en es/common.json', () => {
     for (const [, v] of kinds) expect(v).toBe('Deal');
   });
 });
+
+describe('CRM: deals, no negocios, en la página del producto (es/pages.json)', () => {
+  it('la página de CRM, su maqueta y el modo sin red dicen deals', () => {
+    const pages = read('pages');
+    const crmPage = strings(pages.products.crm).filter(([, v]) => /\bnegocios?\b/i.test(v));
+    expect(crmPage).toEqual([]);
+    expect(pages.mockups.crm.title).toBe('Deals');
+    expect(pages.mockups.crm.new).toBe('Crear deal');
+    const offline = strings(pages).filter(([k]) => k.endsWith('.offCrm'));
+    expect(offline.length).toBeGreaterThan(0);
+    for (const [, v] of offline) expect(v).not.toMatch(/\bnegocios?\b/i);
+  });
+});
