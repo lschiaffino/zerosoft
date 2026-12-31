@@ -350,6 +350,14 @@ const parity: ProductParity = {
       ],
       competitorHas: false,
     }),
+    row('wa-viewer-react', 'inbox', ['React from the media viewer', 'Reaccionar desde el visor', 'Reagir pelo visualizador'], 'have', {
+      detail: [
+        'Like the WhatsApp Web viewer, React in the header opens the quick emoji bar under the button, and its + opens every emoji. Picking one reacts without closing the viewer and the button shows your reaction; the same emoji removes it. Esc or a click outside close only the bar. Photos and videos. Tested with the fake provider',
+        'Como el visor de WhatsApp Web, Reaccionar en la cabecera abre la barra rápida de emojis bajo el botón y su + abre todos los emojis. Elegir uno reacciona sin cerrar el visor y el botón muestra tu reacción; el mismo emoji la quita. Esc o un clic afuera cierran solo la barra. Fotos y videos. Probado con el proveedor falso',
+        'Como o visualizador do WhatsApp Web, Reagir no cabeçalho abre a barra rápida de emojis sob o botão e o + dela abre todos os emojis. Escolher um reage sem fechar o visualizador e o botão mostra sua reação; o mesmo emoji a remove. Esc ou um clique fora fecham só a barra. Fotos e vídeos. Testado com o provedor falso',
+      ],
+      competitorHas: false,
+    }),
     row('wa-mention-all', 'inbox', ['@all in groups: mention everyone', '@all en grupos: mencionar a todos', '@all em grupos: mencionar todos'], 'partial', {
       detail: [
         'Type @ in a group and Everyone comes first: it writes @all (@todos in Spanish and Portuguese, both words work) and every member of the group gets notified. Also in photo, video and document captions, scheduled and recurring messages to one group, and in sends to many chats (broadcasts and recurring), where it notifies everyone in each group and is left out of one-on-one chats. Lines connected with the Cloud API have no groups, so the option is not there. Internal notes keep mentioning teammates. Tested with the fake provider; not yet tried with real WhatsApp',
