@@ -16,7 +16,7 @@ import { resetFakeProvider } from '@/lib/groups-provider-fake';
 import type { InboundEvent } from '@/lib/groups-provider';
 import { limitWebhookByIp, memoryRateLimit } from '@/lib/rate-limit';
 import { makeUser } from './helpers';
-import { recording } from './read-probe';
+import { recording, scansOf } from './read-probe';
 
 beforeEach(() => {
   vi.stubEnv('GROUPS_FAKE', '1');
@@ -173,6 +173,16 @@ describe('tildes (entregado / leído)', () => {
     expect(await row()).toEqual({ t: 'read', m: 'read' });
     expect(await rowsWritten(() => ingestWhatsappEvents(account, [ack('delivered')]))).toBe(0);
     expect(await rowsWritten(() => ingestWhatsappEvents(account, [ack('read')]))).toBe(0);
+  });
+
+  it('Inbox: una tilde no recorre los mensajes (con muchos chats frenaba la base entera)', async () => {
+    const { account } = await inboxSetup('diet-inbox-ack-plan');
+    const dm = '5491100094302@s.whatsapp.net';
+    await ingestWhatsappEvents(account, [message(dm, 'dq-1', { fromMe: true })]);
+    const played = { type: 'status', providerMessageId: 'dq-1', status: 'read', played: true } as InboundEvent;
+    const ticks = (await recording(() => ingestWhatsappEvents(account, [played]))).filter((s) => /UPDATE inbox_(messages SET (status|meta)|threads SET last_status)/.test(s.sql));
+    expect(ticks).toHaveLength(3);
+    expect(await scansOf(ticks)).toEqual([]);
   });
 
   it('Lines: la misma tilde otra vez no escribe nada; una nueva sí, con aviso', async () => {
