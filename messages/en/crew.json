@@ -603,5 +603,13 @@
     "down": "Nothing is answering on the chosen port yet. Start the dev server in a terminal tab and reload.",
     "limited": "Too many requests. Wait a minute and reload.",
     "notConfigured": "The private preview is not set up on this server."
+  },
+  "scope": {
+    "label": "Which changes",
+    "all": "All changes ({n})",
+    "last": "Last round ({n})",
+    "lastHint": "Only the files the last follow-up changed.",
+    "none": "The last follow-up didn't change any files.",
+    "reverted": "{n, plural, one {# file went back to how it was on the base branch:} other {# files went back to how they were on the base branch:}}"
   }
 }

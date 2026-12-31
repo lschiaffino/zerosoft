@@ -603,5 +603,13 @@
     "down": "Nada responde ainda na porta escolhida. Suba o dev server numa aba de terminal e recarregue.",
     "limited": "Pedidos demais. Espere um minuto e recarregue.",
     "notConfigured": "A pré-visualização privada não está configurada neste servidor."
+  },
+  "scope": {
+    "label": "Quais mudanças",
+    "all": "Todas as mudanças ({n})",
+    "last": "Última rodada ({n})",
+    "lastHint": "Só os arquivos que o último acompanhamento mudou.",
+    "none": "O último acompanhamento não mudou nenhum arquivo.",
+    "reverted": "{n, plural, one {# arquivo voltou a ficar como no branch base:} other {# arquivos voltaram a ficar como no branch base:}}"
   }
 }
