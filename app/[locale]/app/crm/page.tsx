@@ -161,13 +161,14 @@ export default async function CrmOverviewPage(
           )}
         </section>
 
-        <section className="panel chart-panel">
+        <section className="panel">
           <p className="section-label">{t('overview.wonLost')}</p>
           <WonLostChart
             data={o.wonLostByMonth}
             locale={locale}
             wonLabel={t('overview.won')}
             lostLabel={t('overview.lost')}
+            emptyLabel={t('overview.wonLostEmpty')}
           />
         </section>
       </div>
