@@ -14,6 +14,7 @@ import type { FolderDto, InboxAccountDto, InboxView, MessageDto, SnippetDto, Thr
 import { FOLDER_COLORS } from '@/lib/inbox/types';
 import MenuSelect from '@/components/ui/MenuSelect';
 import type { MessageHit } from '@/lib/inbox/message-search';
+import { LeavingRows } from '@/lib/leaving-rows';
 import { api, INBOX_CHANGED, longWhen, notifyInboxChanged, shortWhen, typingIn } from './api';
 import { aheadWhen } from '@/lib/when-presets';
 import { MUTE_ALWAYS, muteUntil } from '@/lib/mute';
@@ -420,6 +421,8 @@ export default function InboxApp(props: {
   const moreAbort = useRef<AbortController | null>(null);
   const moreRef = useRef<HTMLLIElement>(null);
   const switching = shownKey !== listKey;
+  /** Chats recién sacados de la lista: una relectura vieja no los vuelve a poner (lib/leaving-rows.ts). */
+  const leaving = useRef(new LeavingRows()).current;
 
   const showList = useCallback((key: string, page: ListPage) => {
     const L = live.current;
@@ -451,6 +454,7 @@ export default function InboxApp(props: {
       const ctrl = new AbortController();
       listAbort.current = ctrl;
       listInflight.current = url;
+      const started = Date.now();
       const r = await fetchIfChanged<ListPage>(url, L.etagUrl === url ? L.etag : null, ctrl.signal);
       if (listAbort.current === ctrl) {
         listInflight.current = null;
@@ -468,16 +472,18 @@ export default function InboxApp(props: {
         return;
       }
       setListErr(false);
+      const away = leaving.hiddenFor(key, started);
       if (r.state === 'same') return;
       L.etag = r.etag;
       L.etagUrl = url;
+      const got = away.size ? r.data.threads.filter((t) => !away.has(t.id)) : r.data.threads;
       const prev = L.shown === key ? L.threads : [];
       // Si hay más filas cargadas que las que cubre esta respuesta (se bajó más mientras llegaba, o pasan el tope),
       // las del fondo quedan como estaban y el cursor sigue siendo el de ellas.
       const ids = new Set(r.data.threads.map((t) => t.id));
       const covered = size + (r.data.pinned ?? 0);
-      const tail = r.data.next !== null && prev.length > covered ? prev.slice(covered).filter((t) => !ids.has(t.id)) : [];
-      showList(key, { threads: reuseRows(prev, tail.length ? [...r.data.threads, ...tail] : r.data.threads), next: tail.length ? L.next : r.data.next, pinned: r.data.pinned ?? 0 });
+      const tail = r.data.next !== null && prev.length > covered ? prev.slice(covered).filter((t) => !ids.has(t.id) && !away.has(t.id)) : [];
+      showList(key, { threads: reuseRows(prev, tail.length ? [...got, ...tail] : got), next: tail.length ? L.next : r.data.next, pinned: r.data.pinned ?? 0 });
     },
     [showList],
   );
@@ -933,6 +939,7 @@ export default function InboxApp(props: {
         setState((st) => ({ ...st, counts: { ...st.counts, snoozed: (st.counts.snoozed ?? 0) + newly, archived: (st.counts.archived ?? 0) + toArchive } }));
       }
       if (leaves) {
+        leaving.mark(ids, live.current.shown);
         const idx = threads.findIndex((x) => ids.includes(x.id));
         const rest = threads.filter((x) => !ids.includes(x.id));
         setThreads(rest);
@@ -952,6 +959,7 @@ export default function InboxApp(props: {
       const inPlace = !leaves && threads.some((x) => ids.includes(x.id) && optimisticThread(x, action));
       if (inPlace) setThreads((xs) => xs.map((x) => (ids.includes(x.id) ? (optimisticThread(x, action) ?? x) : x)));
       const r = await api('/api/inbox/threads', { method: 'POST', json: { ids, ...action } });
+      if (leaves) leaving.settle(ids, r.ok);
       if (!r.ok) {
         toast(errText(r.data.error), { bad: true });
         if (leaves || inPlace || action.action === 'snooze') {
@@ -968,6 +976,7 @@ export default function InboxApp(props: {
       if (!opts.silent) {
         const undo = inverse || action.action === 'addFolder' ? () => {
           const back: ThreadAction = action.action === 'addFolder' ? { action: 'removeFolder', folderId: action.folderId } : ({ action: inverse } as ThreadAction);
+          leaving.forget(ids);
           void api('/api/inbox/threads', { method: 'POST', json: { ids, ...back } }).then(() => {
             void reloadList();
             void reloadState();
