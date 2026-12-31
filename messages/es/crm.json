@@ -6827,17 +6827,23 @@
     "select": {
       "contacts": "Elegir los {count} contactos de esta vista",
       "companies": "Elegir las {count} empresas de esta vista",
-      "deals": "Elegir los {count} deals de esta vista"
+      "deals": "Elegir los {count} deals de esta vista",
+      "tickets": "Elegir los {count} tickets de esta vista",
+      "leads": "Elegir los {count} leads de esta vista"
     },
     "all": {
       "contacts": "Están elegidos los {count} contactos de esta vista.",
       "companies": "Están elegidas las {count} empresas de esta vista.",
-      "deals": "Están elegidos los {count} deals de esta vista."
+      "deals": "Están elegidos los {count} deals de esta vista.",
+      "tickets": "Están elegidos los {count} tickets de esta vista.",
+      "leads": "Están elegidos los {count} leads de esta vista."
     },
     "capped": {
       "contacts": "Están elegidos los primeros {count} de {total} contactos de esta vista (el tope de una acción masiva).",
       "companies": "Están elegidas las primeras {count} de {total} empresas de esta vista (el tope de una acción masiva).",
-      "deals": "Están elegidos los primeros {count} de {total} deals de esta vista (el tope de una acción masiva)."
+      "deals": "Están elegidos los primeros {count} de {total} deals de esta vista (el tope de una acción masiva).",
+      "tickets": "Están elegidos los primeros {count} de {total} tickets de esta vista (el tope de una acción masiva).",
+      "leads": "Están elegidos los primeros {count} de {total} leads de esta vista (el tope de una acción masiva)."
     },
     "clear": "Quitar la selección",
     "error": "No se pudieron elegir. Probá de nuevo."

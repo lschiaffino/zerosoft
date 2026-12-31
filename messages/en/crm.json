@@ -6827,17 +6827,23 @@
     "select": {
       "contacts": "Select all {count} contacts in this view",
       "companies": "Select all {count} companies in this view",
-      "deals": "Select all {count} deals in this view"
+      "deals": "Select all {count} deals in this view",
+      "tickets": "Select all {count} tickets in this view",
+      "leads": "Select all {count} leads in this view"
     },
     "all": {
       "contacts": "All {count} contacts in this view are selected.",
       "companies": "All {count} companies in this view are selected.",
-      "deals": "All {count} deals in this view are selected."
+      "deals": "All {count} deals in this view are selected.",
+      "tickets": "All {count} tickets in this view are selected.",
+      "leads": "All {count} leads in this view are selected."
     },
     "capped": {
       "contacts": "The first {count} of {total} contacts in this view are selected (the limit for one bulk action).",
       "companies": "The first {count} of {total} companies in this view are selected (the limit for one bulk action).",
-      "deals": "The first {count} of {total} deals in this view are selected (the limit for one bulk action)."
+      "deals": "The first {count} of {total} deals in this view are selected (the limit for one bulk action).",
+      "tickets": "The first {count} of {total} tickets in this view are selected (the limit for one bulk action).",
+      "leads": "The first {count} of {total} leads in this view are selected (the limit for one bulk action)."
     },
     "clear": "Clear selection",
     "error": "Couldn't select them. Try again."

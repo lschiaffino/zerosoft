@@ -37,7 +37,8 @@ test('la tabla de deals muestra los totales de lo filtrado', async ({ browser, b
     const page = await ctx.newPage();
     await page.goto(`/en/app/crm/deals?pipeline=${p}&view=table`);
     const summary = page.getByTestId('deals-table-summary');
-    await expect(page.locator('tbody tr').filter({ hasText: `Beta ${tag}` })).toBeVisible({ timeout: 60_000 });
+    // Por rol: mientras el server streamea, la misma tabla puede estar también en un <div hidden> (S:0).
+    await expect(page.getByRole('checkbox', { name: `Beta ${tag}`, exact: true })).toBeVisible({ timeout: 60_000 });
     await expect(summary).toContainText('2');
     await expect(page.getByTestId('deals-table-total')).toHaveText(/1,300/);
     await expect(summary).toContainText(/650/);
@@ -45,7 +46,7 @@ test('la tabla de deals muestra los totales de lo filtrado', async ({ browser, b
 
     // Con una búsqueda, los totales son los de lo que queda.
     await page.goto(`/en/app/crm/deals?pipeline=${p}&view=table&q=${encodeURIComponent(`Alpha ${tag}`)}`);
-    await expect(page.locator('tbody tr').filter({ hasText: `Beta ${tag}` })).toHaveCount(0, { timeout: 60_000 });
+    await expect(page.getByRole('checkbox', { name: `Beta ${tag}`, exact: true })).toHaveCount(0, { timeout: 60_000 });
     await expect(page.getByTestId('deals-table-total')).toHaveText(/1,000/);
     await expect(summary).toContainText(/500/);
     await ctx.close();
