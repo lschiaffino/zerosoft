@@ -22,6 +22,7 @@ import { assertBudget, recordUsage, taskCost } from './spend';
 import { readPrFeedback } from './pr-feedback';
 import { notifyTaskSettled } from './notify';
 import { taskMatch, taskQuery } from './task-search';
+import { lastRound, type LastRound, type StoredResult } from './last-round';
 import { aiEnabled, aiGenerateObject, AiError } from '../ai';
 import { z } from 'zod';
 import {
@@ -368,19 +369,24 @@ export async function taskForStream(actor: CrewActor, id: string): Promise<TaskR
   return readable(actor, id);
 }
 
-export async function getDiff(actor: CrewActor, id: string): Promise<{ patch: string; truncated: boolean; files: Array<{ path: string; status: string }> }> {
+export async function getDiff(
+  actor: CrewActor,
+  id: string,
+): Promise<{ patch: string; truncated: boolean; files: Array<{ path: string; status: string }>; lastRound: LastRound | null }> {
   const row = await readable(actor, id);
-  const res = (await db().prepare('SELECT patch, patch_truncated, files FROM crew_task_results WHERE task_id = ? AND workspace_id = ?').get(row.id, actor.ws)) as
-    | { patch: string; patch_truncated: number; files: string }
-    | undefined;
-  if (!res) return { patch: '', truncated: false, files: [] };
+  const res = (await db()
+    .prepare('SELECT patch, patch_truncated, files, prev_patch, prev_truncated, patch_round FROM crew_task_results WHERE task_id = ? AND workspace_id = ?')
+    .get(row.id, actor.ws)) as (StoredResult & { files: string }) | undefined;
+  if (!res) return { patch: '', truncated: false, files: [], lastRound: null };
   let files: Array<{ path: string; status: string }> = [];
   try {
     files = (JSON.parse(res.files) as ChangedFile[]).map((f) => ({ path: f.path, status: f.status }));
   } catch {
     files = [];
   }
-  return { patch: res.patch, truncated: res.patch_truncated === 1, files };
+  // Mientras corre una ronda, lo guardado es de la anterior: no hay "última ronda" que mostrar todavía.
+  const last = isActive(row.status) ? null : lastRound(res, Number(row.round) || 0);
+  return { patch: res.patch, truncated: res.patch_truncated === 1, files, lastRound: last };
 }
 
 /** ⌘K: las tareas que ve la persona y coinciden (lib/crew/task-search), las que coinciden en el título primero. */
@@ -604,13 +610,20 @@ export async function settleTask(id: string): Promise<boolean> {
   const final: CrewStatus = error ? 'failed' : 'done';
   // Lo que juntó la ronda reemplaza lo guardado aunque venga vacío (el agente deshizo todo): si no, el diff, el
   // seguimiento siguiente y el PR volverían a traer lo deshecho. Sin result.json no se sabe qué quedó y no se toca.
+  // En la misma escritura queda el patch de antes de esta ronda (prev_*), para "Última ronda" en Cambios
+  // (lib/crew/last-round). Solo si lo guardado es de una ronda anterior: cerrar dos veces la misma ronda no lo pisa.
+  // Sin fila todavía, lo de antes era la rama base (patch vacío).
   if (result?.collected) {
     await db()
       .prepare(
-        `INSERT INTO crew_task_results (task_id, workspace_id, patch, patch_truncated, files, created_at) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (task_id) DO UPDATE SET patch = excluded.patch, patch_truncated = excluded.patch_truncated, files = excluded.files`,
+        `INSERT INTO crew_task_results (task_id, workspace_id, patch, patch_truncated, files, created_at, prev_patch, prev_truncated, patch_round)
+         VALUES (?, ?, ?, ?, ?, ?, '', 0, ?)
+         ON CONFLICT (task_id) DO UPDATE SET
+           prev_patch = CASE WHEN crew_task_results.patch_round IS NULL OR crew_task_results.patch_round < excluded.patch_round THEN crew_task_results.patch ELSE crew_task_results.prev_patch END,
+           prev_truncated = CASE WHEN crew_task_results.patch_round IS NULL OR crew_task_results.patch_round < excluded.patch_round THEN crew_task_results.patch_truncated ELSE crew_task_results.prev_truncated END,
+           patch = excluded.patch, patch_truncated = excluded.patch_truncated, files = excluded.files, patch_round = excluded.patch_round`,
       )
-      .run(row.id, row.workspace_id, result.patch, result.truncated ? 1 : 0, JSON.stringify(files), ts);
+      .run(row.id, row.workspace_id, result.patch, result.truncated ? 1 : 0, JSON.stringify(files), ts, round);
   }
   // Sin resultado (la VM se fue o no llegó a juntar los cambios), quedan los números de la ronda anterior: sus cambios
   // siguen guardados.

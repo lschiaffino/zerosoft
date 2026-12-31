@@ -204,6 +204,14 @@
 .cw-note-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .cw-notes-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .cw-notes-bar .ui-help { flex: 1 1 220px; min-width: 0; margin: 0; }
+/* Cambios: todo o solo la última ronda. Lo devuelto a la rama base, debajo, con rutas largas que cortan. */
+.cw-diff-scope { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 12px; }
+.cw-diff-scope .cw-seg { flex-wrap: wrap; max-width: 100%; }
+/* El elegido se tiene que ver en los cinco aspectos (con solo el fondo suave, en Líquido oscuro no se distinguía):
+   relleno de tinta, como los atajos elegidos de los filtros (ui.css, .ui-filter-presets). */
+.cw-diff-scope .cw-seg .btn[aria-pressed='true'],
+.cw-diff-scope .cw-seg .btn[aria-pressed='true']:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.cw-diff-reverted { margin: 0; overflow-wrap: anywhere; }
 /* Rango de una nota: el canal de números de las líneas de una nota guardada va en el gris de lo elegido, y las que se
    están eligiendo, más marcadas (sin filetes de color). El + de las otras líneas del rango no se fuerza a la vista
    (quedarían pegados). Los botones para sumar líneas van arriba del texto. */
