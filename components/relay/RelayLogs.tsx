@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
@@ -20,17 +20,25 @@ export default function RelayLogs({ numbers, initial, lines }: { numbers: RelayN
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  // Solo cuenta la respuesta del último pedido: al cambiar de filtro rápido, una lenta del filtro anterior no pisa la lista.
+  const lastReq = useRef(0);
+
   const load = useCallback(async (number: string, dir: RelayDirection) => {
+    const req = ++lastReq.current;
     setBusy(true);
     setFailed(false);
+    let next: RelayMessage[] | null = null;
     try {
       const qs = new URLSearchParams({ direction: dir, ...(number ? { number } : {}) });
       const res = await fetch(`/api/relay/messages?${qs}`);
       if (!res.ok) throw new Error(String(res.status));
-      setRows(((await res.json()) as { messages: RelayMessage[] }).messages);
+      next = ((await res.json()) as { messages: RelayMessage[] }).messages;
     } catch {
-      setFailed(true);
+      next = null;
     }
+    if (req !== lastReq.current) return;
+    if (next) setRows(next);
+    else setFailed(true);
     setBusy(false);
   }, []);
 
