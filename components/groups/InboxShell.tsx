@@ -791,7 +791,7 @@ export default function InboxShell({
       setHubspotOn(data.hubspot === true);
       if (typeof data.unreadChats === 'number') setUnreadTotal(data.unreadChats);
     },
-    [showRows],
+    [showRows, leaving],
   );
   const loadRef = useRef(load);
   loadRef.current = load;

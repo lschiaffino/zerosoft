@@ -485,7 +485,7 @@ export default function InboxApp(props: {
       const tail = r.data.next !== null && prev.length > covered ? prev.slice(covered).filter((t) => !ids.has(t.id) && !away.has(t.id)) : [];
       showList(key, { threads: reuseRows(prev, tail.length ? [...got, ...tail] : got), next: tail.length ? L.next : r.data.next, pinned: r.data.pinned ?? 0 });
     },
-    [showList],
+    [showList, leaving],
   );
 
   const reloadList = useCallback(() => fetchHead(live.current.want, live.current.base), [fetchHead]);
@@ -987,7 +987,7 @@ export default function InboxApp(props: {
       }
       return true;
     },
-    [q, folder, view, threads, openId, toast, errText, t, reloadList, reloadState, loadDetail],
+    [q, folder, view, threads, openId, toast, errText, t, reloadList, reloadState, loadDetail, leaving],
   );
   // Enviar y hecho en un chat de WhatsApp (⌘⌥Enter): se llama cuando el mensaje salió, que puede ser después (Deshacer
   // envío) y con otro chat abierto; va por la última versión de runAction. Sale de la bandeja, con Deshacer.
