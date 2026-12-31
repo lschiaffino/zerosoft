@@ -1076,6 +1076,12 @@ a.track-issue-link .track-status-glyph {
 .track-saved-views-update {
   width: calc(100% - 8px);
   margin: 4px;
+  /* "Guardar los cambios en “…”" con un nombre largo baja de línea en vez de salirse del menú. */
+  justify-content: flex-start;
+  padding-block: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .track-save-view-shared {
