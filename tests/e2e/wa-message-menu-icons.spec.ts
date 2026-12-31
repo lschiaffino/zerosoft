@@ -59,6 +59,19 @@ async function checkMessageMenu(page: Page, bubble: Locator, tag: string, must: 
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
   await expect.poll(async () => (await menu.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+  // Que termine la entrada (gr-menu-in: translateY y scale 0.99, 120 ms): mientras corre, cada ícono medido de a uno
+  // queda corrido hasta ~2 px del anterior (1,72 px en Inbox, Líquido oscuro a 1280, CI del PR #2036).
+  await menu.evaluate((el) =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => {
+          const target = a.effect instanceof KeyframeEffect ? a.effect.target : null;
+          return target instanceof Element && (target.contains(el) || el.contains(target)) && Number.isFinite(Number(a.effect?.getComputedTiming().endTime));
+        })
+        .map((a) => a.finished.catch(() => null)),
+    ),
+  );
   for (const key of must) await expect(menu.locator(`[role="menuitem"][data-key="${key}"]`), `${tag}: falta ${key}`).toBeVisible();
   const items = menu.getByRole('menuitem');
   const n = await items.count();
