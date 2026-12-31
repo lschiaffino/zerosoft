@@ -2304,7 +2304,13 @@
       "channelSetDone": "Los issues nuevos de “{view}” se van a publicar en #{channel}",
       "channelRemoved": "“{view}” ya no publica en Slack",
       "channelError": "No se pudo cambiar el canal de Slack",
-      "channelPrivate": "Las vistas de un equipo privado no pueden publicar en un canal de Slack"
+      "channelPrivate": "Las vistas de un equipo privado no pueden publicar en un canal de Slack",
+      "exportCsv": "Exportar la vista a CSV",
+      "thisView": "Esta vista",
+      "exportDone": "{count, plural, one {Se exportó # issue} other {Se exportaron # issues}} a CSV",
+      "exportCapped": "Se exportaron los primeros {count} de {total} issues. Achicá los filtros para exportar el resto.",
+      "exportError": "No se pudo exportar la vista. Probá de nuevo.",
+      "exportEmpty": "No hay issues en esta vista para exportar"
     },
     "filter": {
       "fields": {

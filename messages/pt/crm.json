@@ -6831,17 +6831,23 @@
     "select": {
       "contacts": "Selecionar os {count} contatos desta visualização",
       "companies": "Selecionar as {count} empresas desta visualização",
-      "deals": "Selecionar os {count} negócios desta visualização"
+      "deals": "Selecionar os {count} negócios desta visualização",
+      "tickets": "Selecionar os {count} tickets desta visualização",
+      "leads": "Selecionar os {count} leads desta visualização"
     },
     "all": {
       "contacts": "Os {count} contatos desta visualização estão selecionados.",
       "companies": "As {count} empresas desta visualização estão selecionadas.",
-      "deals": "Os {count} negócios desta visualização estão selecionados."
+      "deals": "Os {count} negócios desta visualização estão selecionados.",
+      "tickets": "Os {count} tickets desta visualização estão selecionados.",
+      "leads": "Os {count} leads desta visualização estão selecionados."
     },
     "capped": {
       "contacts": "Os primeiros {count} de {total} contatos desta visualização estão selecionados (o limite de uma ação em massa).",
       "companies": "As primeiras {count} de {total} empresas desta visualização estão selecionadas (o limite de uma ação em massa).",
-      "deals": "Os primeiros {count} de {total} negócios desta visualização estão selecionados (o limite de uma ação em massa)."
+      "deals": "Os primeiros {count} de {total} negócios desta visualização estão selecionados (o limite de uma ação em massa).",
+      "tickets": "Os primeiros {count} de {total} tickets desta visualização estão selecionados (o limite de uma ação em massa).",
+      "leads": "Os primeiros {count} de {total} leads desta visualização estão selecionados (o limite de uma ação em massa)."
     },
     "clear": "Limpar seleção",
     "error": "Não foi possível selecionar. Tente de novo."
