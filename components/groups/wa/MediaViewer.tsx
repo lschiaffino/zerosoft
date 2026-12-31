@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { useLocale, useTranslations } from 'next-intl';
 import { parseDbUtc } from '@/lib/utils';
 import Avatar from './Avatar';
-import { Close, Download } from './icons';
+import { ChatIcon, Close, Download } from './icons';
 import { posterFrame } from './format';
 import { TOUCH_QUERY, useBackLayer, useMediaQuery } from './backLayer';
 import { MediaUnavailable, refetchMedia } from './MediaParts';
@@ -25,19 +25,24 @@ export interface ViewerItem {
 
 /**
  * Visor a pantalla completa de imágenes y videos del chat (como el de
- * WhatsApp Web): flechas o ←/→ para recorrer, Esc cierra, bajar el archivo.
+ * WhatsApp Web): flechas o ←/→ para recorrer, Esc cierra, bajar el archivo y,
+ * con `onShowInChat`, "Mostrar en el chat": cierra el visor y va al mensaje de
+ * la foto que se está viendo (también después de recorrer la tira).
  */
 export default function MediaViewer({
   items,
   index,
   onIndex,
   onClose,
+  onShowInChat,
   container,
 }: {
   items: ViewerItem[];
   index: number;
   onIndex: (i: number) => void;
   onClose: () => void;
+  /** Va al mensaje de la foto o el video (su id); sin esto no hay botón (la foto de perfil, otro chat). */
+  onShowInChat?: (id: string) => void;
   /** Dónde se monta (por defecto el body): dentro de un <dialog> modal, el dialog (fuera de él todo queda inerte). */
   container?: Element | null;
 }) {
@@ -84,6 +89,21 @@ export default function MediaViewer({
         <span className="wa-viewer-count">
           {index + 1} / {items.length}
         </span>
+        {onShowInChat && (
+          <button
+            type="button"
+            className="wa-icon-btn"
+            data-testid="viewer-show-in-chat"
+            onClick={() => {
+              onClose();
+              onShowInChat(it.id);
+            }}
+            aria-label={t('viewerShowInChat')}
+            title={t('viewerShowInChat')}
+          >
+            <ChatIcon />
+          </button>
+        )}
         <a className="wa-icon-btn" href={src} download={it.name || undefined} target="_blank" rel="noreferrer" aria-label={t('download')} title={t('download')}>
           <Download />
         </a>
