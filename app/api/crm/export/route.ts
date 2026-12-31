@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getTranslations } from 'next-intl/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { canExportCrm } from '@/lib/crm-export-access';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
@@ -190,7 +191,9 @@ export async function GET(req: NextRequest) {
     // Solo las propiedades propias que la persona ve (las ocultas no tienen columna).
     const customFields = entity === 'activities' ? [] : (await fieldAccessFor(viewer, entity)).visible;
     const t = await crmTranslations(locale, user.id);
-    const plan = readablePlan(entity, customFields, t, viewColumns);
+    // Las columnas con el texto fuera de crm.json (tableColumns.ts `ns`).
+    const tStage = entity === 'deals' ? await getTranslations({ locale, namespace: 'crmStage' }) : null;
+    const plan = readablePlan(entity, customFields, t, viewColumns, tStage ? { timeInStage: tStage('timeInStage') } : {});
     const scope = await sessionScope(user);
     const table = readableTable(entity, plan, rows, {
       t,
