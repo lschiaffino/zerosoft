@@ -3,8 +3,8 @@
     "subjectDaily": "{n, plural, one {# update nuevo} other {# updates nuevos}} en lo que seguís",
     "subjectWeekly": "{n, plural, one {# update nuevo} other {# updates nuevos}} en lo que seguís esta semana",
     "heading": "Updates de lo que seguís",
-    "introDaily": "{n, plural, one {# update nuevo} other {# updates nuevos}} en projects e iniciativas que seguís:",
-    "introWeekly": "{n, plural, one {# update nuevo} other {# updates nuevos}} en projects e iniciativas que seguís:",
+    "introDaily": "{n, plural, one {# update nuevo} other {# updates nuevos}} en proyectos e iniciativas que seguís:",
+    "introWeekly": "{n, plural, one {# update nuevo} other {# updates nuevos}} en proyectos e iniciativas que seguís:",
     "health": {
       "on_track": "En camino",
       "at_risk": "En riesgo",
@@ -365,7 +365,7 @@
     "filter": {
       "read": "Estado",
       "kind": "Tipo",
-      "project": "Project",
+      "project": "Proyecto",
       "team": "Equipo",
       "from": "De",
       "unread": "Sin leer",
@@ -393,7 +393,7 @@
     "group": {
       "none": "Sin agrupar",
       "kind": "Tipo",
-      "project": "Project",
+      "project": "Proyecto",
       "team": "Equipo"
     },
     "tabs": {
@@ -402,7 +402,7 @@
     },
     "rule": {
       "priority": "Lo que te asignaron, menciones, triage y SLAs que esperan tu acción, recordatorios y cambios de estado o prioridad en issues que seguís.",
-      "other": "Todo lo demás: comentarios, otras ediciones, sub-issues, relaciones, updates de projects y otras apps."
+      "other": "Todo lo demás: comentarios, otras ediciones, sub-issues, relaciones, updates de proyectos y otras apps."
     },
     "emptyPriority": "Nada te espera ahora",
     "markRead": "Marcar como leída",
@@ -439,7 +439,7 @@
       "sla_risk": "SLA en riesgo",
       "sla_breach": "SLA vencido",
       "agent": "{agent} publicó un update",
-      "project": "{actor} publicó un update del project",
+      "project": "{actor} publicó un update del proyecto",
       "approval": "Espera tu aprobación",
       "pulse": "Resumen de updates de lo que seguís",
       "view": "Entró a la vista {view}"
@@ -455,9 +455,9 @@
       "missing": "Este issue no se puede abrir acá. Puede que se haya borrado o que sea de otro workspace.",
       "retry": "Reintentar",
       "openPage": "Abrir la página del issue",
-      "openProject": "Abrir la página del project",
+      "openProject": "Abrir la página del proyecto",
       "openInitiative": "Abrir la página de la iniciativa",
-      "missingProject": "Este project no se puede abrir acá. Puede que se haya borrado o que no tengas acceso.",
+      "missingProject": "Este proyecto no se puede abrir acá. Puede que se haya borrado o que no tengas acceso.",
       "missingInitiative": "Esta iniciativa no se puede abrir acá. Puede que se haya borrado o que no tengas acceso."
     }
   },
@@ -994,7 +994,7 @@
       "label": "Etiqueta",
       "project": "Equipo",
       "planMilestone": "Milestone",
-      "plan": "Project",
+      "plan": "Proyecto",
       "release": "Release",
       "parent": "Issue padre",
       "focus": "Foco"
@@ -1185,7 +1185,7 @@
     "pick": "Plantilla",
     "none": "Sin plantilla",
     "subIssues": "Sub-issues",
-    "subIssuesHelp": "Se crean con cada issue hecho con esta plantilla, debajo de él, en el mismo project y ciclo.",
+    "subIssuesHelp": "Se crean con cada issue hecho con esta plantilla, debajo de él, en el mismo proyecto y ciclo.",
     "subIssueTitle": "Título del sub-issue",
     "subIssueTitlePlaceholder": "Escribir los tests",
     "addSubIssue": "Agregar sub-issue",
@@ -1400,7 +1400,7 @@
     "githubToken": "Token de GitHub",
     "githubHelp": "Un token fine-grained con lectura de Issues en ese repositorio.",
     "tokenNote": "Se usa solo para este import. Queda cifrado mientras se leen tus datos y se borra apenas termina.",
-    "linearNote": "Los equipos de Linear entran con su workflow, los projects de Linear pasan a ser projects con sus milestones y updates, y vienen los comentarios, links, relaciones y sub-issues. Podés volver a correrlo hasta que se cambien: actualiza lo que cambió en Linear y nunca duplica.",
+    "linearNote": "Los equipos de Linear entran con su workflow, los proyectos de Linear pasan a ser proyectos con sus milestones y updates, y vienen los comentarios, links, relaciones y sub-issues. Podés volver a correrlo hasta que se cambien: actualiza lo que cambió en Linear y nunca duplica.",
     "csvFile": "Archivo CSV",
     "csvTooLarge": "El CSV pasa los 4 MB. Partilo e importá cada parte.",
     "csvEmpty": "El archivo no tiene fila de encabezados.",
@@ -1432,8 +1432,8 @@
       "parent": "Issue padre",
       "type": "Tipo (como etiqueta)",
       "comments": "Comentarios",
-      "plan": "Project",
-      "planMilestone": "Milestone del project",
+      "plan": "Proyecto",
+      "planMilestone": "Milestone del proyecto",
       "creator": "Creador",
       "updatedAt": "Actualizado"
     },
@@ -1445,9 +1445,9 @@
       "labels": "Etiquetas",
       "cycles": "Ciclos",
       "milestones": "Milestones",
-      "plans": "Projects",
+      "plans": "Proyectos",
       "relations": "Relaciones",
-      "planDependencies": "Dependencias entre projects",
+      "planDependencies": "Dependencias entre proyectos",
       "attachments": "Links",
       "initiatives": "Initiatives",
       "documents": "Documentos",
@@ -1483,13 +1483,13 @@
     "sampleTitle": "Primeros issues",
     "confirm": "{count, plural, one {Importar # issue} other {Importar # issues}}",
     "stages": {
-      "issues": "Creando equipos, projects, issues y comentarios",
+      "issues": "Creando equipos, proyectos, issues y comentarios",
       "parents": "Enganchando sub-issues",
       "read_viewer": "Revisando la API key",
       "read_users": "Leyendo miembros",
       "read_teams": "Leyendo equipos y workflows",
-      "read_projects": "Leyendo projects",
-      "read_projectRelations": "Leyendo dependencias entre projects",
+      "read_projects": "Leyendo proyectos",
+      "read_projectRelations": "Leyendo dependencias entre proyectos",
       "read_cycles": "Leyendo ciclos",
       "read_issues": "Leyendo issues",
       "read_comments": "Leyendo comentarios",
@@ -1546,7 +1546,7 @@
     "alreadyUpdate": "{count, plural, one {# issue ya se importó antes.} other {# issues ya se importaron antes.}} {updated, plural, one {# cambió en la fuente desde entonces y se va a actualizar.} other {# cambiaron en la fuente desde entonces y se van a actualizar.}} El resto queda como está.",
     "triageNote": "{count, plural, one {# issue entra a Triage.} other {# issues entran a Triage.}}",
     "archivedNote": "{count, plural, one {# issue archivado entra archivado.} other {# issues archivados entran archivados.}}",
-    "plansTitle": "Projects",
+    "plansTitle": "Proyectos",
     "milestonesCount": "{count, plural, one {# milestone} other {# milestones}}",
     "updatesCount": "{count, plural, one {# update} other {# updates}}",
     "triageStatus": "Triage",
@@ -1556,7 +1556,7 @@
     "inviteFailed": "No se pudieron mandar las invitaciones. Invitalas desde Ajustes › Miembros.",
     "doneUpdated": "{count, plural, one {# issue actualizado.} other {# issues actualizados.}}",
     "doneLinks": "Se importaron {relations, plural, one {# relación} other {# relaciones}}, {attachments, plural, one {# link} other {# links}} y {updates, plural, one {# update de project} other {# updates de projects}}.",
-    "openPlan": "Abrir el project {name}",
+    "openPlan": "Abrir el proyecto {name}",
     "linearTokenNote": "Se usa solo para este import. Queda cifrada hasta que termina, para copiar los archivos que subiste a Linear, y después se borra.",
     "doneRenumbered": "{count, plural, one {Cambió # ID para que cada ID de Linear siga llevando a su issue de Linear: {list}.} other {Cambiaron # IDs para que cada ID de Linear siga llevando a su issue de Linear: {list}.}} Los issues creados en Track durante la mudanza habían tomado números que Linear ya usaba.",
     "inviteCopyLink": "Copiar link de invitación",
@@ -1668,7 +1668,7 @@
       "connecting": "Conectando…",
       "connectedTo": "Conectado a {org} como {name}.",
       "teamsTitle": "Equipos a sincronizar",
-      "teamsHelp": "Cada equipo de Linear pasa a ser un equipo de Track con su workflow, etiquetas, projects, ciclos e issues.",
+      "teamsHelp": "Cada equipo de Linear pasa a ser un equipo de Track con su workflow, etiquetas, proyectos, ciclos e issues.",
       "teamsLoading": "Cargando los equipos de Linear…",
       "teamsError": "No se pudieron leer los equipos de Linear.",
       "noTeams": "Este workspace de Linear no tiene equipos.",
@@ -2095,7 +2095,7 @@
       "runFlowLimited": "El workspace llegó al tope de corridas por hora. Probá más tarde.",
       "runFlowLimitedSome": "El resto chocó con el tope de corridas por hora.",
       "runFlowError": "No se pudo correr el flow. Probá de nuevo.",
-      "convertToProject": "Convertir en project",
+      "convertToProject": "Convertir en proyecto",
       "makeCopy": "Hacer una copia…",
       "descriptionHistory": "Historial de la descripción…",
       "copyCreated": "Se creó {id} como copia de {from}"
@@ -2317,7 +2317,7 @@
         "relation": "Relaciones",
         "hierarchy": "Sub-issues",
         "team": "Equipo",
-        "project": "Project",
+        "project": "Proyecto",
         "status_age": "Tiempo en el estado",
         "release": "Release"
       },
@@ -2387,7 +2387,7 @@
       "and": "y",
       "or": "o",
       "matchToggle": "Cambiar a {next}",
-      "noProject": "Sin project",
+      "noProject": "Sin proyecto",
       "days": "{count, plural, one {# día} other {# días}}",
       "moreThan": "Más de {value}",
       "noRelease": "Sin release"
@@ -2532,7 +2532,7 @@
     "created": {
       "offscreen": "{id} creado. El orden de esta lista lo ubica en otro lugar; puede quedar fuera de la pantalla."
     },
-    "convertError": "No se pudo convertir el issue en project. Probá de nuevo."
+    "convertError": "No se pudo convertir el issue en proyecto. Probá de nuevo."
   },
   "teamSettings": {
     "adminOnly": "Solo un admin puede cambiar esto.",
@@ -2556,7 +2556,7 @@
     "ownersOnlyArea": "En este equipo, solo sus dueños pueden cambiar esto.",
     "parent": "Equipo padre",
     "noParent": "Sin equipo padre",
-    "parentHelp": "Lo vuelve un subequipo. Sin estados de project propios, usa los de su equipo padre."
+    "parentHelp": "Lo vuelve un subequipo. Sin estados de proyecto propios, usa los de su equipo padre."
   },
   "dnd": {
     "count": "{count, plural, one {# issue} other {# issues}}",
@@ -2577,7 +2577,7 @@
       "assignee": "Asignado",
       "priority": "Prioridad",
       "labels": "Etiquetas",
-      "project": "Mover a project",
+      "project": "Mover a proyecto",
       "cycle": "Ciclo",
       "move-team": "Mover a equipo",
       "estimate": "Estimación",
@@ -2596,7 +2596,7 @@
     "loadError": "No se pudieron cargar los issues.",
     "retry": "Reintentar",
     "noMilestone": "Sin milestone",
-    "noProject": "Sin project",
+    "noProject": "Sin proyecto",
     "showingFirst": "Se ven los primeros {shown} de {total}. Sumá un filtro para acotar."
   },
   "statusTime": {
@@ -3025,7 +3025,7 @@
       "goInbox": "Ir a la bandeja",
       "goMyIssues": "Ir a Mis issues",
       "goIssues": "Ir a todos los issues",
-      "goProjects": "Ir a Projects",
+      "goProjects": "Ir a Proyectos",
       "goCycles": "Ir a Ciclos",
       "goTriage": "Ir a Triage",
       "goOverview": "Ir al resumen",
@@ -3047,7 +3047,7 @@
       "dueDate": "Poner vencimiento",
       "clearDueDate": "Quitar vencimiento",
       "cycle": "Mover a un ciclo",
-      "project": "Mover a un project",
+      "project": "Mover a un proyecto",
       "subscribe": "Suscribirme o desuscribirme",
       "moveTeam": "Mover a otro equipo",
       "parent": "Elegir issue padre",
