@@ -53,8 +53,10 @@ test('Docs: the breadcrumb "/" lists the pages next to this one and opens anothe
   await expect(menu).toBeVisible();
   // En el orden del sidebar, sin la de la papelera ni la subpágina de Beta.
   // Sin posición propia el sidebar las ordena por la última edición (lib/docs.ts): el orden se toma del API.
-  const listed = (await (await request.get(`/api/docs/pages?parent=${t.handbook}`)).json()) as { rows: Array<{ title: string }> };
+  const listed = (await (await request.get(`/api/docs/pages?parent=${t.handbook}`)).json()) as { rows: Array<{ id: string; title: string }> };
   const order = listed.rows.map((r) => r.title);
+  // La que sigue a Beta en ese orden (↓ da la vuelta al final de la lista).
+  const next = listed.rows[(order.indexOf(`Beta ${t.tag}`) + 1) % listed.rows.length];
   expect([...order].sort()).toEqual([`Alpha ${t.tag}`, `Beta ${t.tag}`, `Gamma ${t.tag}`]);
   await expect(menu.getByRole('menuitem')).toHaveText(order);
   const current = menu.getByRole('menuitem', { name: `Beta ${t.tag}` });
@@ -78,15 +80,15 @@ test('Docs: the breadcrumb "/" lists the pages next to this one and opens anothe
   await page.locator('.docs-blocks').click({ position: { x: 10, y: 10 } });
   await expect(menu).toBeHidden();
 
-  // Con el teclado: Enter abre, ↓ baja a Gamma, Enter la abre.
+  // Con el teclado: Enter abre, ↓ baja a la que sigue, Enter la abre.
   await sep.focus();
   await page.keyboard.press('Enter');
   await expect(current).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('menuitem', { name: `Gamma ${t.tag}` })).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: next.title })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`/app/docs/${t.gamma}$`));
-  await expect(page.locator('.docs-breadcrumb-current')).toHaveText(`Gamma ${t.tag}`);
+  await expect(page).toHaveURL(new RegExp(`/app/docs/${next.id}$`));
+  await expect(page.locator('.docs-breadcrumb-current')).toHaveText(next.title);
 
   // La "/" de más arriba lista lo que cuelga de Wiki: solo Handbook, marcada.
   await crumbs.getByRole('button', { name: `Pages in Wiki ${t.tag}` }).click();
@@ -138,7 +140,9 @@ test('Docs: the siblings "/" and its menu fit at 390 in the five looks, light an
         const box = await sep.boundingBox();
         expect(box!.width).toBeGreaterThanOrEqual(40);
         expect(box!.height).toBeGreaterThanOrEqual(40);
-        expect((await page.locator('.docs-breadcrumb-current').boundingBox())!.width).toBeGreaterThan(80);
+        // El título de la página no queda apretado por la "/": entra entero (un título corto mide menos de 80px).
+        const title = await page.locator('.docs-breadcrumb-current').evaluate((el) => ({ full: el.scrollWidth, shown: el.clientWidth }));
+        expect(title.shown >= title.full - 1 || title.shown > 80, JSON.stringify(title)).toBe(true);
         await sep.tap();
         const menu = page.getByRole('menu', { name: `Pages in Handbook ${t.tag}` });
         await expect(menu.getByRole('menuitem')).toHaveCount(3);
