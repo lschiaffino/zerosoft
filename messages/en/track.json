@@ -2304,7 +2304,13 @@
       "channelSetDone": "New issues in “{view}” will be posted to #{channel}",
       "channelRemoved": "“{view}” no longer posts to Slack",
       "channelError": "Could not change the Slack channel",
-      "channelPrivate": "Views of a private team cannot post to a Slack channel"
+      "channelPrivate": "Views of a private team cannot post to a Slack channel",
+      "exportCsv": "Export view as CSV",
+      "thisView": "This view",
+      "exportDone": "{count, plural, one {Exported # issue} other {Exported # issues}} to CSV",
+      "exportCapped": "Exported the first {count} of {total} issues. Narrow the filters to export the rest.",
+      "exportError": "Could not export the view. Try again.",
+      "exportEmpty": "There are no issues in this view to export"
     },
     "filter": {
       "fields": {
