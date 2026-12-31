@@ -95,28 +95,6 @@ export function parseSourceCookie(raw: string | undefined | null): SignupSource 
   return src;
 }
 
-/**
- * Guarda el origen de una cuenta nueva, una sola vez (lo primero que llegó queda). Devuelve si lo guardó. Server-only:
- * la base se importa al usarla.
- */
-export async function recordSignupSource(userId: string, raw: string | undefined | null, now = Date.now()): Promise<boolean> {
-  const src = parseSourceCookie(raw);
-  if (!src || !userId) return false;
-  const { getDb } = await import('./db');
-  const db = getDb();
-  const user = (await db.prepare('SELECT created_at FROM users WHERE id = ?').get(userId)) as { created_at: string | null } | undefined;
-  if (!user) return false;
-  const created = user.created_at ? Date.parse(user.created_at.includes('T') ? user.created_at : `${user.created_at.replace(' ', 'T')}Z`) : NaN;
-  if (!Number.isFinite(created) || now - created > SIGNUP_WINDOW_MS) return false;
-  const res = await db
-    .prepare(
-      `INSERT OR IGNORE INTO user_signup_source (user_id, referrer, utm_source, utm_medium, utm_campaign, utm_term, utm_content, click_id, ref, landing, first_seen_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(userId, src.referrer, src.utmSource, src.utmMedium, src.utmCampaign, src.utmTerm, src.utmContent, src.clickId, src.ref, src.landing, src.firstSeenAt, new Date(now).toISOString());
-  return res.changes === 1;
-}
-
 /** Del lado del navegador, al aceptar en el banner: deja zs_src con lo que anotó el script (si no estaba). */
 export function writeSourceCookieFromPage(): void {
   if (typeof document === 'undefined') return;

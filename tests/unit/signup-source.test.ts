@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import type { SessionUser } from '@/lib/session';
 import { getDb } from '@/lib/db';
-import { parseSourceCookie, recordSignupSource, SOURCE_CAPTURE_SCRIPT, SOURCE_MAX_AGE_S } from '@/lib/signup-source';
+import { parseSourceCookie, SOURCE_CAPTURE_SCRIPT, SOURCE_MAX_AGE_S } from '@/lib/signup-source';
+import { recordSignupSource } from '@/lib/signup-source-server';
 import { makeUser } from './helpers';
 
 const session = vi.hoisted(() => ({ user: null as SessionUser | null }));

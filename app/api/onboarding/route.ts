@@ -13,7 +13,8 @@ import {
 } from '@/lib/onboarding';
 import { getOnboardingState } from '@/lib/onboarding-state';
 import { rateLimit } from '@/lib/rate-limit';
-import { recordSignupSource, SOURCE_COOKIE } from '@/lib/signup-source';
+import { SOURCE_COOKIE } from '@/lib/signup-source';
+import { recordSignupSource } from '@/lib/signup-source-server';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { publicBase, requestLocale } from '@/lib/teams-http';
 import { ensureWorkspace } from '@/lib/workspace';
