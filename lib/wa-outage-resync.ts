@@ -70,7 +70,7 @@ async function resyncLines(): Promise<number> {
   const { canImport, queueImport } = await import('./groups-import');
   const rows = (await getDb()
     .prepare(`SELECT id, user_id, provider FROM groups_numbers WHERE status = 'connected' ORDER BY updated_at DESC LIMIT ${MAX_TARGETS}`)
-    .all()) as Array<{ id: string; user_id: string; provider: string }>;
+    .all()) as Array<{ id: string; user_id: string; provider: import('./groups-provider').ProviderKind }>;
   let n = 0;
   for (const r of rows) {
     if (!canImport(r.provider)) continue;
