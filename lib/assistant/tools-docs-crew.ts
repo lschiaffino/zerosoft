@@ -15,8 +15,12 @@ import { z } from 'zod';
 import { getOperation, type Operation } from '../mcp/catalog';
 import { readTool, writeTool, type AssistantTool, type ToolCtx } from './registry';
 import { runCatalog } from './tools-catalog';
+import type { InvokeResult } from '../mcp/invoke';
 
-async function op(ctx: ToolCtx, id: string, args: Record<string, unknown>, confirm = false) {
+/** Lo que devuelve una operación del catálogo: data solo viene cuando la operación corrió. */
+type OpResult = { ok: boolean; status: number; data?: unknown; error?: string; message?: string; truncated?: boolean; page?: InvokeResult['page'] };
+
+async function op(ctx: ToolCtx, id: string, args: Record<string, unknown>, confirm = false): Promise<OpResult> {
   const operation = getOperation(id) as Operation | null;
   if (!operation) return { ok: false as const, status: 500, data: undefined as unknown };
   return runCatalog(ctx, operation, args, confirm ? { confirm: true } : {});
