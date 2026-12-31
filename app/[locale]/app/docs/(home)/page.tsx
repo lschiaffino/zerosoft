@@ -293,7 +293,6 @@ export default async function DocsLandingPage(props: {
                   labels={{
                     restore: t('trash.restore'),
                     deleteForever: t('trash.deleteForever'),
-                    confirmDelete: t('trash.confirmDelete'),
                   }}
                 />
               </>

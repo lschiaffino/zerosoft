@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
 import { e2eDb } from './helpers/db';
+import { setTheme } from './responsive-audit';
 
 /**
  * CRM C3: listas y fichas en vivo (un compañero cambia algo y se ve sin
@@ -177,5 +178,51 @@ test('anterior y siguiente en la vista previa y la ficha, con los filtros de la 
   } finally {
     await owner.close();
     await member.close();
+  }
+});
+
+test('la ficha del lead recorre la tabla y el board de leads con ‹ › y j / k', async ({ browser }) => {
+  const baseURL = test.info().project.use.baseURL as string;
+  const ctx = await personContext(browser, `c3-leads-${uid()}@crm-c3-e2e.test`);
+  try {
+    await ok(ctx.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'C3 leads', locale: 'en', apps: ['crm'] } }));
+    await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } });
+    const tag = uid();
+    const ids: string[] = [];
+    for (const last of ['Alpha', 'Bravo', 'Charlie']) {
+      ids.push((await ok<{ id: string }>(ctx.request.post('/api/crm/leads', { data: { name: `LeadNav${tag} ${last}` } }))).id);
+    }
+    const page = await ctx.newPage();
+    await page.goto(`/en/app/crm/leads?q=LeadNav${tag}&sort=name`, { waitUntil: 'networkidle' });
+
+    // Tabla → vista previa → ficha: la posición y los vecinos son los de la tabla, en su orden.
+    await page.getByTestId('record-name').filter({ hasText: `LeadNav${tag} Bravo` }).click();
+    const preview = page.getByTestId('record-preview');
+    await expect(preview.getByTestId('preview-nav-pos')).toHaveText('2 of 3');
+    await preview.getByTestId('preview-open-record').click();
+    await expect(page).toHaveURL(new RegExp(`/app/crm/leads/${ids[1]}`));
+    await expect(page.getByTestId('record-nav-pos')).toHaveText('2 of 3');
+    await page.getByTestId('record-nav-next').click();
+    await expect(page).toHaveURL(new RegExp(`/app/crm/leads/${ids[2]}`));
+    await expect(page.getByTestId('record-nav-pos')).toHaveText('3 of 3');
+    await expect(page.getByTestId('record-nav-next')).toBeDisabled();
+    await page.keyboard.press('k');
+    await expect(page).toHaveURL(new RegExp(`/app/crm/leads/${ids[1]}`));
+    // Volver lleva a la lista con sus filtros.
+    await expect(page.getByTestId('record-back')).toHaveAttribute('href', new RegExp(`q=LeadNav${tag}`));
+
+    // El board también guarda sus tarjetas; a 390 en oscuro los botones están y no hay scroll lateral.
+    await setTheme(ctx, baseURL, 'dark');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/en/app/crm/leads?q=LeadNav${tag}&view=board`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('lead-card')).toHaveCount(3);
+    await page.getByTestId('lead-card-name').filter({ hasText: `LeadNav${tag} Alpha` }).click();
+    await expect(page).toHaveURL(new RegExp(`/app/crm/leads/${ids[0]}`));
+    await expect(page.getByTestId('record-nav')).toBeVisible();
+    await expect(page.getByTestId('record-back')).toHaveAttribute('href', /view=board/);
+    const sw = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(sw).toBeLessThanOrEqual(0);
+  } finally {
+    await ctx.close();
   }
 });

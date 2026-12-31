@@ -60,7 +60,7 @@ describe('en vivo: la ficha de un lead', () => {
     session.user = asMember(s.w.owner, s.w.member);
     expect((await post({ record: { kind: 'lead', id: s.theirs.id } })).status).toBe(404);
     expect((await post({ record: { kind: 'lead', id: s.mine.id } })).status).toBe(200);
-    expect((await post({ record: { kind: 'ticket', id: s.mine.id } })).status).toBe(400);
+    expect((await post({ record: { kind: 'quote', id: s.mine.id } })).status).toBe(400);
   });
 
   it('member: un campo oculto o pasar entre dos contactos que no ve no mueve la firma; un cambio visible sí', async () => {

@@ -6,7 +6,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
-import { saveTaskNav } from '@/lib/crew/task-nav';
+import { newTaskKey, saveTaskNav } from '@/lib/crew/task-nav';
 import { isNewTask, markSeen, markUnread, readOrStartSeen, writeSeen, type SeenState } from '@/lib/crew/task-seen';
 import { isActive, LIMITS, PLAN, type CrewAgent, type CrewIssuePrefill, type CrewModel, type PlanPart, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
 import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
@@ -199,8 +199,22 @@ export default function CrewHome({
   };
 
   // La página de una tarea camina con J/K por lo que se ve acá, con su pestaña y su búsqueda (lib/crew/task-nav).
+  // Con las tuyas terminadas (id → finishedAt), para que N ("siguiente nueva") sepa cuáles siguen nuevas desde la tarea.
   const shownIds = shown.map((x) => x.id).join(',');
-  useEffect(() => saveTaskNav(shownIds ? shownIds.split(',') : []), [shownIds]);
+  const shownDone = JSON.stringify(Object.fromEntries(shown.filter((x) => x.mine && x.finishedAt && !isActive(x.status)).map((x) => [x.id, x.finishedAt])));
+  useEffect(() => saveTaskNav(shownIds ? shownIds.split(',') : [], JSON.parse(shownDone) as Record<string, string>), [shownIds, shownDone]);
+  // N abre la primera nueva de lo que se ve (en la tarea, N sigue con la próxima).
+  const firstNew = newShown[0]?.id ?? null;
+  useEffect(() => {
+    if (!firstNew || formOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open], .modal-overlay') || !newTaskKey(e)) return;
+      e.preventDefault();
+      router.push(`/app/crew/t/${firstNew}`);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [firstNew, formOpen, router]);
 
   const newButton = canCreate ? (
     <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)} data-testid="crew-new">

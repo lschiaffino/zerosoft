@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useTicketPreview } from './TicketsPreview';
 import { ownerInitials } from './DealCardFields';
+import { useCrmLive } from './useCrmLive';
 import { BoardUndoToast, useBoardUndo, type BoardUndo } from './BoardUndoToast';
 import { restoreBoardItem, undoableBoardMove } from '@/lib/crm-board-undo';
 
@@ -43,6 +44,10 @@ export default function TicketsBoard({ columns: initial }: { columns: TicketBoar
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => setColumns(initial), [initial]);
+
+  // En vivo: un compañero movió o cambió un ticket que esta persona ve. Mientras arrastra, se espera.
+  const ticketIds = useMemo(() => initial.flatMap((c) => c.tickets.map((x) => x.id)), [initial]);
+  useCrmLive({ list: 'tickets', ids: ticketIds }, undefined, { enabled: !dragId });
 
   const { undo, setUndo } = useBoardUndo(runUndo);
 

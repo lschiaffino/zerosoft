@@ -106,6 +106,42 @@ test('Docs trash: search, select several, restore them and delete others forever
   expect(await isArchived(request, ids['Año viejo'])).toBe('trash');
 });
 
+test('Docs trash: Delete forever on one row asks in the app dialog with the page title, not the browser', async ({ page, request }) => {
+  const tag = uid();
+  const keep = await trashed(request, `Keep me ${tag}`);
+  const gone = await trashed(request, `Remove me ${tag}`);
+  // Before: a native confirm() (blocks the page and can't be styled). Any native dialog fails the test.
+  const native: string[] = [];
+  page.on('dialog', (d) => {
+    native.push(d.message());
+    void d.dismiss();
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openTrash(page);
+  // The bulk dialog's <dialog> is always in the page (closed): only the open one counts.
+  const dialog = page.locator('dialog.ui-modal[open]');
+
+  await row(page, `Remove me ${tag}`).getByTestId('docs-trash-delete-one').click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(`Remove me ${tag}`);
+  await shot(page, 'confirm-one-light-1280');
+  // Esc and Cancel keep the page.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await row(page, `Remove me ${tag}`).getByTestId('docs-trash-delete-one').click();
+  await page.getByTestId('confirm-dialog-cancel').click();
+  await expect(dialog).toBeHidden();
+  expect(await isArchived(request, gone)).toBe('trash');
+
+  await row(page, `Remove me ${tag}`).getByTestId('docs-trash-delete-one').click();
+  await page.getByTestId('confirm-dialog-confirm').click();
+  await expect.poll(() => isArchived(request, gone)).toBe('gone');
+  await expect(row(page, `Remove me ${tag}`)).toHaveCount(0);
+  await expect(dialog).toBeHidden();
+  expect(await isArchived(request, keep)).toBe('trash');
+  expect(native).toEqual([]);
+});
+
 test('Docs trash at 390 in the five looks, light and dark: no sideways scroll, 40px targets', async ({ browser, request }) => {
   test.setTimeout(process.env.CI ? 120_000 : 480_000);
   const tag = uid();

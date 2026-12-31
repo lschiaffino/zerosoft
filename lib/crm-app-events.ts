@@ -2,9 +2,11 @@
  * CRM: eventos de apps en el timeline de la ficha, como los timeline events de HubSpot. Server-only.
  *
  * Un sistema propio o una integración (facturación, soporte, producto, webinars) escribe por la API
- * (POST /api/v1/crm/timeline-events) un evento en un contacto, una empresa o un deal: el nombre de la
+ * (POST /api/v1/crm/timeline-events) un evento en un contacto, una empresa, un deal, un lead, un ticket o un
+ * registro de objeto propio: el nombre de la
  * app, un tipo, un título, un texto, un link de vuelta a la app y hasta 20 datos (etiqueta y valor). La
- * ficha lo muestra en el timeline con el nombre de la app (lib/crm-timeline.ts → buildRecordTimeline).
+ * ficha lo muestra en el timeline con el nombre de la app (lib/crm-timeline.ts → buildRecordTimeline en
+ * contactos, empresas y deals; recordAppEventItems en las fichas de leads, tickets y objetos propios).
  *
  * - Cada evento cuelga de un solo registro. Se ve donde se ve ese registro: no sube a la empresa ni al
  *   deal asociados (así un evento de un contacto que alguien no ve no aparece en la empresa que sí ve).
@@ -14,7 +16,7 @@
  * - Las FK con ON DELETE CASCADE hacen que la papelera lo guarde y lo devuelva con el registro.
  */
 import { getDb } from './db';
-import { canSeeRecord, type OwnerScope } from './crm-visibility';
+import { canSeeOwnedRow, canSeeRecord, type OwnerScope } from './crm-visibility';
 import { findContactByEmail } from './crm-contact-email';
 import { APP_EVENT_LIMITS, APP_EVENT_OBJECTS } from './crm-app-events-schema';
 
@@ -50,6 +52,9 @@ interface AppEventRow {
   contact_id: string | null;
   company_id: string | null;
   deal_id: string | null;
+  lead_id?: string | null;
+  ticket_id?: string | null;
+  object_record_id?: string | null;
   app: string;
   event_type: string;
   title: string;
@@ -62,16 +67,39 @@ interface AppEventRow {
   created_at: string;
 }
 
-const COLUMN: Record<AppEventObject, 'contact_id' | 'company_id' | 'deal_id'> = {
+type EventColumn = 'contact_id' | 'company_id' | 'deal_id' | 'lead_id' | 'ticket_id' | 'object_record_id';
+
+const COLUMN: Record<AppEventObject, EventColumn> = {
   contact: 'contact_id',
   company: 'company_id',
   deal: 'deal_id',
+  lead: 'lead_id',
+  ticket: 'ticket_id',
+  object_record: 'object_record_id',
 };
-const TABLE: Record<AppEventObject, 'crm_contacts' | 'crm_companies' | 'crm_deals'> = {
-  contact: 'crm_contacts',
-  company: 'crm_companies',
-  deal: 'crm_deals',
-};
+/** Columna → objeto, en el orden en que se mira cuál está puesta (cada evento tiene una sola). */
+const COLUMNS = Object.entries(COLUMN) as Array<[AppEventObject, EventColumn]>;
+
+/**
+ * ¿Quien pide ve el registro del evento? false también si no existe en el workspace. Contactos, empresas y
+ * deals con su regla (owner y pipelines ocultos); leads, tickets y registros de objetos propios por su owner.
+ */
+export async function canSeeEventRecord(ws: string, objectType: AppEventObject, id: string, scope: OwnerScope | undefined): Promise<boolean> {
+  switch (objectType) {
+    case 'contact':
+      return canSeeRecord(ws, 'crm_contacts', id, scope);
+    case 'company':
+      return canSeeRecord(ws, 'crm_companies', id, scope);
+    case 'deal':
+      return canSeeRecord(ws, 'crm_deals', id, scope);
+    case 'lead':
+      return canSeeOwnedRow(ws, 'crm_leads', id, scope);
+    case 'ticket':
+      return canSeeOwnedRow(ws, 'crm_tickets', id, scope);
+    case 'object_record':
+      return canSeeOwnedRow(ws, 'crm_object_records', id, scope);
+  }
+}
 
 export class AppEventError extends Error {
   constructor(public code: 'record_not_found' | 'not_found' | 'forbidden') {
@@ -109,11 +137,11 @@ function parseDetails(raw: string): AppEventDetail[] {
 }
 
 function toEvent(r: AppEventRow): AppEvent {
-  const object_type: AppEventObject = r.contact_id ? 'contact' : r.company_id ? 'company' : 'deal';
+  const [object_type, col] = COLUMNS.find(([, c]) => r[c]) ?? ['deal', 'deal_id'];
   return {
     id: r.id,
     object_type,
-    record_id: (r.contact_id ?? r.company_id ?? r.deal_id) as string,
+    record_id: r[col] as string,
     app: r.app,
     event_type: r.event_type,
     title: r.title,
@@ -151,7 +179,7 @@ async function resolveRecord(ws: string, input: Pick<AppEventInput, 'objectType'
   if (!id && input.objectType === 'contact' && input.email) id = (await findContactByEmail(ws, input.email))?.id ?? '';
   if (!id) throw new AppEventError('record_not_found');
   // canSeeRecord también comprueba que el registro es del workspace.
-  if (!(await canSeeRecord(ws, TABLE[input.objectType], id, scope))) throw new AppEventError('record_not_found');
+  if (!(await canSeeEventRecord(ws, input.objectType, id, scope))) throw new AppEventError('record_not_found');
   return id;
 }
 
@@ -189,13 +217,11 @@ export async function upsertAppEvent(
       // El mismo evento puede moverse de registro (la app lo corrigió): se valida el nuevo como cualquier escritura.
       await db
         .prepare(
-          `UPDATE crm_app_events SET contact_id = ?, company_id = ?, deal_id = ?, event_type = ?, title = ?, body = ?, url = ?, details = ?, occurred_at = ?
+          `UPDATE crm_app_events SET ${COLUMNS.map(([, c]) => `${c} = ?`).join(', ')}, event_type = ?, title = ?, body = ?, url = ?, details = ?, occurred_at = ?
            WHERE id = ? AND user_id = ?`,
         )
         .run(
-          col === 'contact_id' ? recordId : null,
-          col === 'company_id' ? recordId : null,
-          col === 'deal_id' ? recordId : null,
+          ...COLUMNS.map(([, c]) => (c === col ? recordId : null)),
           values.event_type,
           values.title,
           values.body,
@@ -232,7 +258,7 @@ export async function getAppEvent(ws: string, id: string): Promise<AppEvent | nu
 export async function getVisibleAppEvent(ws: string, id: string, scope: OwnerScope | undefined): Promise<AppEvent | null> {
   const ev = await getAppEvent(ws, id);
   if (!ev) return null;
-  return (await canSeeRecord(ws, TABLE[ev.object_type], ev.record_id, scope)) ? ev : null;
+  return (await canSeeEventRecord(ws, ev.object_type, ev.record_id, scope)) ? ev : null;
 }
 
 /** Eventos de un registro, del más nuevo al más viejo. Quien llama ya comprobó que la persona lo ve. */
@@ -265,7 +291,7 @@ export async function deleteAppEvent(
   const row = (await getDb().prepare('SELECT * FROM crm_app_events WHERE id = ? AND user_id = ?').get(id, ws)) as AppEventRow | undefined;
   if (!row) throw new AppEventError('not_found');
   const ev = toEvent(row);
-  if (!(await canSeeRecord(ws, TABLE[ev.object_type], ev.record_id, actor.scope))) throw new AppEventError('not_found');
+  if (!(await canSeeEventRecord(ws, ev.object_type, ev.record_id, actor.scope))) throw new AppEventError('not_found');
   if (!actor.isAdmin && row.created_by !== actor.personId) throw new AppEventError('forbidden');
   await getDb().prepare('DELETE FROM crm_app_events WHERE id = ? AND user_id = ?').run(id, ws);
 }
@@ -310,4 +336,25 @@ export function appEventTimelineItem(ev: AppEvent): AppTimelineItem {
 /** Los eventos de apps del registro como ítems del timeline (los más nuevos, hasta APP_EVENTS_PER_RECORD). */
 export async function listAppEventItems(ws: string, objectType: AppEventObject, recordId: string): Promise<AppTimelineItem[]> {
   return (await listAppEvents(ws, objectType, recordId)).map(appEventTimelineItem);
+}
+
+/**
+ * Las fichas de leads, tickets y objetos propios arman su timeline con listTimeline (lib/crm.ts): esto le suma
+ * los eventos de apps del registro y lo deja ordenado como el resto (fijadas primero, después lo más nuevo).
+ * Quien llama ya comprobó que la persona ve el registro. Si la tabla todavía no tiene la columna (deploy a
+ * medias), la ficha sale sin eventos en vez de romperse.
+ */
+export async function withRecordAppEvents<T extends { id: string; pinned: 0 | 1; due_at: string | null; created_at: string }>(
+  ws: string,
+  objectType: 'lead' | 'ticket' | 'object_record',
+  recordId: string,
+  items: T[],
+): Promise<Array<T | AppTimelineItem>> {
+  const events = await listAppEventItems(ws, objectType, recordId).catch(() => [] as AppTimelineItem[]);
+  if (!events.length) return items;
+  const key = (iso: string): string => (iso.includes('T') ? iso : iso.replace(' ', 'T'));
+  return [...items, ...events].sort((a, b) => {
+    if (a.pinned !== b.pinned) return b.pinned - a.pinned;
+    return key(b.due_at ?? b.created_at).localeCompare(key(a.due_at ?? a.created_at));
+  });
 }
