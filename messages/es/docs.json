@@ -50,6 +50,8 @@
     "copyLink": "Copiar enlace",
     "copyContents": "Copiar contenido de la página",
     "duplicate": "Duplicar",
+    "expandAllToggles": "Abrir los desplegables",
+    "collapseAllToggles": "Cerrar los desplegables",
     "archive": "Archivar",
     "smallText": "Texto pequeño",
     "stats": "{words} palabras · {characters} caracteres · {minutes} min de lectura",
@@ -85,6 +87,7 @@
       "title": "Emoji"
     },
     "blockMenu": {
+      "replace": "Reemplazar",
       "turnInto": "Convertir en",
       "duplicate": "Duplicar",
       "delete": "Eliminar",
@@ -219,6 +222,7 @@
       "inline": "En línea"
     },
     "media": {
+      "replace": "Reemplazar archivo",
       "videoLabel": "Video: {name}",
       "audioLabel": "Audio: {name}",
       "pdfLabel": "PDF: {name}",
@@ -395,6 +399,8 @@
       "moveRowDown": "Mover fila abajo",
       "moveColLeft": "Mover columna a la izquierda",
       "moveColRight": "Mover columna a la derecha",
+      "sortAsc": "Ordenar la columna de A a Z",
+      "sortDesc": "Ordenar la columna de Z a A",
       "duplicateRow": "Duplicar fila",
       "duplicateColumn": "Duplicar columna",
       "resizeColumn": "Cambiar el ancho de la columna {col}",
@@ -406,13 +412,33 @@
         "col": "Columna",
         "none": "Sin fondo"
       },
-      "format": "Formato del texto"
+      "format": "Formato del texto",
+      "cellRange": "{from} a {to}",
+      "mergeCells": "Combinar celdas",
+      "mergeRight": "Combinar con la celda de la derecha",
+      "mergeDown": "Combinar con la celda de abajo",
+      "unmergeCells": "Separar celdas",
+      "mergeHint": "Shift+clic en otra celda para elegir un rango"
     },
     "font": {
       "title": "Tipografía",
       "default": "Predeterminada",
       "serif": "Serif",
       "mono": "Mono"
+    },
+    "find": {
+      "label": "Buscar en la página",
+      "placeholder": "Buscar en la página",
+      "count": "{current}/{total}",
+      "none": "Sin resultados",
+      "previous": "Resultado anterior",
+      "next": "Resultado siguiente",
+      "close": "Cerrar",
+      "toggleReplace": "Buscar y reemplazar",
+      "replacePlaceholder": "Reemplazar con",
+      "replace": "Reemplazar",
+      "replaceAll": "Reemplazar todo",
+      "replaced": "{count, plural, =0 {Nada reemplazado} one {1 reemplazo} other {# reemplazos}}"
     }
   },
   "database": {
@@ -570,6 +596,7 @@
     "removeValue": "Quitar {name}",
     "defaults": {
       "name": "Nombre",
+      "column": "Columna {n}",
       "status": "Estado",
       "due": "Vence",
       "notStarted": "Sin empezar",
@@ -867,9 +894,23 @@
       "symbols": "Símbolos",
       "nature": "Naturaleza",
       "food": "Comida",
+      "people": "Personas",
+      "travel": "Viajes y lugares",
+      "activities": "Actividades",
+      "flags": "Banderas",
       "results": "Resultados"
     },
-    "upload": "Subir imagen"
+    "groups": "Grupos de emojis",
+    "upload": "Subir imagen",
+    "skinTone": "Tono de piel",
+    "tones": {
+      "0": "Predeterminado",
+      "1": "Claro",
+      "2": "Claro medio",
+      "3": "Medio",
+      "4": "Oscuro medio",
+      "5": "Oscuro"
+    }
   },
   "share": {
     "title": "Compartir",
@@ -983,10 +1024,21 @@
     "title": "Papelera",
     "restore": "Restaurar",
     "deleteForever": "Eliminar para siempre",
-    "confirmDelete": "¿Eliminar esta página para siempre? No se puede deshacer.",
+    "deleteOneTitle": "¿Eliminar “{title}” para siempre?",
+    "deleteOneBody": "También se borran sus subpáginas, versiones y comentarios. No se puede deshacer.",
     "help": "Las páginas en la papelera conservan sus subpáginas. Restauralas o borralas para siempre.",
     "empty": "La papelera está vacía.",
-    "count": "{count, plural, one {# página} other {# páginas}}"
+    "count": "{count, plural, one {# página} other {# páginas}}",
+    "search": "Buscar en la papelera",
+    "selectAll": "Elegir todas",
+    "selectPage": "Elegir {title}",
+    "selectedCount": "{count, plural, one {# elegida} other {# elegidas}}",
+    "clearSelection": "Quitar la selección",
+    "deleteSelectedTitle": "{count, plural, one {¿Eliminar # página para siempre?} other {¿Eliminar # páginas para siempre?}}",
+    "deleteSelectedBody": "También se borran sus subpáginas, versiones y comentarios. No se puede deshacer.",
+    "bulkFailed": "{count, plural, one {No se pudo cambiar # página. Probá de nuevo.} other {No se pudieron cambiar # páginas. Probá de nuevo.}}",
+    "noMatch": "Ninguna página de la papelera coincide con tu búsqueda.",
+    "cancel": "Cancelar"
   },
   "comments": {
     "title": "Comentarios",
@@ -1086,7 +1138,10 @@
       "removed": "Quitado",
       "changed": "Cambiado"
     },
-    "blockType": "Bloque: {type}"
+    "blockType": "Bloque: {type}",
+    "restoreBlock": "Restaurar bloque",
+    "restoreBlockLabel": "Restaurar este bloque: {text}",
+    "blockRestored": "Bloque restaurado. Deshacer (⌘Z o Ctrl+Z) lo vuelve atrás."
   },
   "export": {
     "markdown": "Exportar como Markdown",
@@ -1160,6 +1215,8 @@
         "365": "Último año"
       },
       "in": "En",
+      "by": "De",
+      "anyone": "Cualquiera",
       "anywhere": "Todos lados",
       "noTeamspace": "Fuera de los teamspaces",
       "titles": "Solo títulos",

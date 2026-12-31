@@ -238,6 +238,7 @@ export default function TrackIssueList({
       showSub: defaults.showSub ?? true,
       completed: defaults.completed ?? 'all',
       emptyGroups: defaults.emptyGroups ?? false,
+      groupTotal: 'count',
       props: defaults.props ?? ['id', 'priority', 'labels', 'cycle', 'due', 'assignee', 'project'],
     }),
     [defaults.group, defaults.subGroup, defaults.sort, defaults.layout, defaults.showSub, defaults.completed, defaults.emptyGroups, defaults.props],
@@ -590,23 +591,35 @@ export default function TrackIssueList({
     },
     [byName, allStatuses],
   );
-  const groupCounts = useMemo(() => {
-    const raw = pages.counts.groupCounts;
-    if (!pages.hasMore || !raw) return undefined;
-    if (countGroup === 'status' && byName) return countsByStatusName(raw, allStatuses, STATUS_NAME_KEY);
-    return raw;
-  }, [pages.hasMore, pages.counts.groupCounts, countGroup, byName, allStatuses]);
-  const subCounts = useMemo(() => {
-    const raw = pages.counts.subGroupCounts;
-    if (!pages.hasMore || !raw || subGroup === 'none') return undefined;
-    const out: Record<string, number> = {};
-    for (const [k, n] of Object.entries(raw)) {
-      const [g, s] = k.split(SUBGROUP_SEP);
-      const key = `${keyFor(listGroup, g)}${SUBGROUP_SEP}${keyFor(subGroup, s ?? '')}`;
-      out[key] = (out[key] ?? 0) + n;
-    }
-    return out;
-  }, [pages.hasMore, pages.counts.subGroupCounts, subGroup, listGroup, keyFor]);
+  // Totales del server (issues o suma de estimaciones) con las claves de los grupos que se ven.
+  const groupTotalsOf = useCallback(
+    (raw: Record<string, number> | undefined) => {
+      if (!pages.hasMore || !raw) return undefined;
+      if (countGroup === 'status' && byName) return countsByStatusName(raw, allStatuses, STATUS_NAME_KEY);
+      return raw;
+    },
+    [pages.hasMore, countGroup, byName, allStatuses],
+  );
+  const subTotalsOf = useCallback(
+    (raw: Record<string, number> | undefined) => {
+      if (!pages.hasMore || !raw || subGroup === 'none') return undefined;
+      const out: Record<string, number> = {};
+      for (const [k, n] of Object.entries(raw)) {
+        const [g, s] = k.split(SUBGROUP_SEP);
+        const key = `${keyFor(listGroup, g)}${SUBGROUP_SEP}${keyFor(subGroup, s ?? '')}`;
+        out[key] = (out[key] ?? 0) + n;
+      }
+      return out;
+    },
+    [pages.hasMore, subGroup, listGroup, keyFor],
+  );
+  const groupCounts = useMemo(() => groupTotalsOf(pages.counts.groupCounts), [groupTotalsOf, pages.counts.groupCounts]);
+  const subCounts = useMemo(() => subTotalsOf(pages.counts.subGroupCounts), [subTotalsOf, pages.counts.subGroupCounts]);
+  const byEstimate = prefs.groupTotal === 'estimate';
+  const groupEstimates = useMemo(
+    () => (byEstimate ? { counts: groupTotalsOf(pages.counts.groupEstimates), subCounts: subTotalsOf(pages.counts.subGroupEstimates) } : undefined),
+    [byEstimate, groupTotalsOf, subTotalsOf, pages.counts.groupEstimates, pages.counts.subGroupEstimates],
+  );
 
   // ---------- Selección, borrar y edición masiva ----------
 
@@ -971,30 +984,44 @@ export default function TrackIssueList({
     const statuses = canonicalStatuses(scopeProjects.flatMap((p) => p.statuses));
     return { issues: remapToCanonical(visible, statuses), statuses };
   }, [singleTeam, visible, scopeProjects]);
-  const boardCounts = useMemo(() => {
-    const raw = pages.counts.groupCounts;
-    if (!pages.hasMore || !raw) return undefined;
-    if (boardGroup !== 'status' || singleTeam) return raw;
-    const named = countsByStatusName(raw, allStatuses, STATUS_NAME_KEY);
-    return Object.fromEntries(board.statuses.map((s) => [s.id, named[`${STATUS_NAME_KEY}${s.name.toLowerCase()}`] ?? 0]));
-  }, [pages.hasMore, pages.counts.groupCounts, boardGroup, singleTeam, allStatuses, board.statuses]);
+  const boardTotalsOf = useCallback(
+    (raw: Record<string, number> | undefined) => {
+      if (!pages.hasMore || !raw) return undefined;
+      if (boardGroup !== 'status' || singleTeam) return raw;
+      const named = countsByStatusName(raw, allStatuses, STATUS_NAME_KEY);
+      return Object.fromEntries(board.statuses.map((s) => [s.id, named[`${STATUS_NAME_KEY}${s.name.toLowerCase()}`] ?? 0]));
+    },
+    [pages.hasMore, boardGroup, singleTeam, allStatuses, board.statuses],
+  );
   // Filas del tablero: el total real de cada fila (suma de sus celdas), aunque falte cargar páginas.
-  const laneCounts = useMemo(() => {
-    const raw = pages.counts.subGroupCounts;
-    if (!pages.hasMore || !raw || boardRows === 'none') return undefined;
-    // Filas por estado con varios teams: los estados se juntan por nombre, como las columnas.
-    const laneKey = (id: string) => {
-      if (boardRows !== 'status' || singleTeam) return id;
-      const name = allStatuses.find((x) => x.id === id)?.name.toLowerCase();
-      return board.statuses.find((x) => x.name.toLowerCase() === name)?.id ?? id;
-    };
-    const out: Record<string, number> = {};
-    for (const [k, n] of Object.entries(raw)) {
-      const key = laneKey(k.split(SUBGROUP_SEP)[1] ?? '');
-      out[key] = (out[key] ?? 0) + n;
-    }
-    return out;
-  }, [pages.hasMore, pages.counts.subGroupCounts, boardRows, singleTeam, allStatuses, board.statuses]);
+  const laneTotalsOf = useCallback(
+    (raw: Record<string, number> | undefined) => {
+      if (!pages.hasMore || !raw || boardRows === 'none') return undefined;
+      // Filas por estado con varios teams: los estados se juntan por nombre, como las columnas.
+      const laneKey = (id: string) => {
+        if (boardRows !== 'status' || singleTeam) return id;
+        const name = allStatuses.find((x) => x.id === id)?.name.toLowerCase();
+        return board.statuses.find((x) => x.name.toLowerCase() === name)?.id ?? id;
+      };
+      const out: Record<string, number> = {};
+      for (const [k, n] of Object.entries(raw)) {
+        const key = laneKey(k.split(SUBGROUP_SEP)[1] ?? '');
+        out[key] = (out[key] ?? 0) + n;
+      }
+      return out;
+    },
+    [pages.hasMore, boardRows, singleTeam, allStatuses, board.statuses],
+  );
+  const boardCounts = useMemo(() => boardTotalsOf(pages.counts.groupCounts), [boardTotalsOf, pages.counts.groupCounts]);
+  const laneCounts = useMemo(() => laneTotalsOf(pages.counts.subGroupCounts), [laneTotalsOf, pages.counts.subGroupCounts]);
+  const boardEstimates = useMemo(
+    () => (byEstimate ? { counts: boardTotalsOf(pages.counts.groupEstimates) } : undefined),
+    [byEstimate, boardTotalsOf, pages.counts.groupEstimates],
+  );
+  const laneEstimates = useMemo(
+    () => (byEstimate ? laneTotalsOf(pages.counts.subGroupEstimates) : undefined),
+    [byEstimate, laneTotalsOf, pages.counts.subGroupEstimates],
+  );
   /** Soltar en una columna de status de varios teams: el status con ese nombre en el team de cada issue. */
   const boardPatchFor = (issue: TrackIssueWithStatus, patch: IssuePatch): IssuePatch | null => {
     if (!patch.statusId) return patch;
@@ -1063,6 +1090,11 @@ export default function TrackIssueList({
       subTeams={hasSubTeams ? { show: withSubTeams, onChange: (v) => setPrefs({ subTeams: v }), label: tt('subTeamIssues') } : undefined}
       completedWindow={{ value: prefs.completed, onChange: (v: CompletedWindow) => setPrefs({ completed: v }) }}
       emptyGroups={prefs.layout === 'list' ? { show: prefs.emptyGroups, onChange: (v) => setPrefs({ emptyGroups: v }) } : undefined}
+      groupTotal={
+        prefs.layout === 'board' || (prefs.layout === 'list' && listGroup !== 'none')
+          ? { value: prefs.groupTotal ?? 'count', onChange: (v) => setPrefs({ groupTotal: v }) }
+          : undefined
+      }
       properties={prefs.layout === 'list' || prefs.layout === 'board' ? { visible: prefs.props, available: availableProps, onChange: (p) => setPrefs({ props: p }) } : undefined}
       onReset={() => {
         setPrefs({ ...fallback, filters: prefs.filters, layout: prefs.layout });
@@ -1163,6 +1195,7 @@ export default function TrackIssueList({
           statusByName={!singleTeam}
           selection={{ ...selection, label: t('bulk.select') }}
           counts={boardCounts}
+          estimates={boardEstimates}
           onLoadMore={() => void pages.loadMore()}
           labels={{
             noAssignee: t('issues.noAssignee'),
@@ -1204,6 +1237,7 @@ export default function TrackIssueList({
           }
           toggleLabel={(name: string) => tn('boardRowToggle', { name })}
           laneCounts={laneCounts}
+          laneEstimates={laneEstimates}
         />
       );
     }
@@ -1248,6 +1282,7 @@ export default function TrackIssueList({
         selection={{ ...selection, label: t('bulk.select'), allLabel: t('bulk.selectAll') }}
         counts={groupCounts}
         subCounts={subCounts}
+        estimates={groupEstimates}
         loadMore={loadMore}
         groupOrder={prefs.groupOrder?.[listGroup]}
         onReorderGroups={(keys) => setGroupOrder(listGroup, keys)}
@@ -1377,7 +1412,7 @@ export default function TrackIssueList({
       </div>
       {override ?? (
         <>
-          <div className="track-view" data-track-sort={prefs.sort} data-testid={`${testId}-view`}>
+          <div className="track-view" data-track-sort={prefs.sort} aria-busy={pages.pending || undefined} data-testid={`${testId}-view`}>
             {body()}
           </div>
           {pages.state === 'ok' && pages.hasMore && (

@@ -93,7 +93,9 @@
     "error": "Não foi possível criar a key. Tente de novo.",
     "revokeError": "Não foi possível revogar a key.",
     "mcpAccess": "Acesso ao MCP",
-    "mcpAccessHelp": "Deixa esta chave usar o endpoint MCP, dentro das permissões acima. Sem isso, a chave só serve para a API REST."
+    "mcpAccessHelp": "Deixa esta chave usar o endpoint MCP, dentro das permissões acima. Sem isso, a chave só serve para a API REST.",
+    "expires": "Expira em {date}",
+    "expired": "Expirada"
   },
   "webhooks": {
     "title": "Webhooks",
@@ -587,7 +589,8 @@
       "recorder": "Gravador de robôs",
       "designBrand": "Kit de marca",
       "designTemplates": "Modelos do Design",
-      "signTemplates": "Modelos do Sign"
+      "signTemplates": "Modelos do Sign",
+      "linesNumbers": "Números de WhatsApp no Lines"
     }
   },
   "members": {
@@ -2241,14 +2244,6 @@
     "manual": "Você tem a {current}, que não se atualiza sozinha e pode não reconhecer a permissão de Acessibilidade. Baixe a versão nova e substitua o app.",
     "download": "Baixar",
     "dismiss": "Agora não"
-  },
-  "appUpdate": {
-    "title": "Há uma versão nova do zerosoft.",
-    "body": "Recarregue para usá-la. Antes, salve o que estiver escrevendo.",
-    "reload": "Recarregar",
-    "dismiss": "Agora não",
-    "news": "Novidades: {titles}.",
-    "seeNews": "Ver novidades"
   },
   "requests": {
     "desc": "O que você pediu, ao assistente ou como ideia, e como está. Você recebe um email quando sai algo que pediu.",

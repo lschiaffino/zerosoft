@@ -1,0 +1,89 @@
+/* ============================================================
+   Perfil de WhatsApp de una línea (Lines) o de un número (Inbox), como Ajustes › Perfil de WhatsApp Web
+   (components/groups/wa/WaProfileDialog.tsx): la foto redonda arriba, y el nombre y la info con su lápiz.
+   ============================================================ */
+
+.wa-profile { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.wa-profile-loading { margin: 0; padding: 24px 0; text-align: center; }
+.wa-profile-failed { display: grid; justify-items: start; gap: 8px; }
+.wa-profile-failed .ui-error { margin: 0; }
+
+.wa-profile-photo-row { display: grid; justify-items: center; gap: 6px; padding: 4px 0 8px; }
+.wa-profile-photo {
+  position: relative;
+  display: inline-flex;
+  width: min(160px, 44vw);
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-soft);
+  cursor: pointer;
+}
+.wa-profile-photo:disabled { cursor: progress; }
+.wa-profile-photo:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.wa-profile-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wa-profile-photo-empty { width: 100%; height: 100%; background: var(--bg-soft); }
+.wa-profile-photo-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 18px;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-transform: uppercase;
+  text-align: center;
+  color: #fff;
+  background: rgba(11, 20, 26, 0.6);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+/* Sin foto, la invitación a agregar una queda a la vista. */
+.wa-profile-photo:not([data-has-photo]) .wa-profile-photo-overlay,
+.wa-profile-photo:hover .wa-profile-photo-overlay,
+.wa-profile-photo:focus-visible .wa-profile-photo-overlay { opacity: 1; }
+@media (hover: none) {
+  .wa-profile-photo-overlay { inset: auto 0 0; height: 34%; padding: 0 0 10px; justify-content: flex-end; opacity: 1; background: linear-gradient(to top, rgba(11, 20, 26, 0.6), transparent); }
+  .wa-profile-photo-overlay > span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wa-profile-photo-overlay { transition: none; }
+}
+.wa-profile-photo-row .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+.wa-profile-field { display: grid; gap: 4px; min-width: 0; }
+.wa-profile-label { font-size: 0.8125rem; color: var(--accent-ink, var(--accent)); }
+.wa-profile-show,
+.wa-profile-edit { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; }
+.wa-profile-edit { border-bottom: 2px solid var(--accent); }
+.wa-profile-value { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.wa-profile-value.is-empty { color: var(--ink-3); }
+.wa-profile-input.input { flex: 1 1 auto; min-width: 0; border: 0; box-shadow: none; background: transparent; padding-inline: 0; }
+.wa-profile-input.input:focus { outline: none; box-shadow: none; }
+.wa-profile-left { flex: none; font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.wa-profile-left.is-over { color: var(--bad-ink); }
+.wa-profile-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.wa-profile-icon:hover:not(:disabled) { background: var(--ui-hover); color: var(--ink); }
+.wa-profile-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wa-profile-icon:disabled { opacity: 0.5; cursor: default; }
+.wa-profile-help { margin: -4px 0 0; }
+.wa-profile .ui-error { margin: 0; }

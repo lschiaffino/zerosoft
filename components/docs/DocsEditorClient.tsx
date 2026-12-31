@@ -931,18 +931,20 @@ export default function DocsEditorClient({
   const openSubpage = useCallback((id: string) => router.push(`/app/docs/${id}`), [router]);
   /** Muda una subpágina a otra página (su fila soltada sobre una página del árbol). */
   const moveSubpage = useCallback(
-    async (id: string, parentId: string) => {
+    async (id: string, parentId: string, after?: string) => {
       const res = await fetch(`/api/docs/pages/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ parent_id: parentId }),
+        body: JSON.stringify(after === undefined ? { parent_id: parentId } : { parent_id: parentId, subpage_after: after }),
       }).catch(() => null);
       if (!res?.ok) return false;
       // El árbol del costado y la lista de subpáginas se ponen al día.
       router.refresh();
+      // Mudada a esta página (soltada desde otra ventana o del árbol): su fila llega con el próximo pulso, ya.
+      if (parentId === page.id) pulseNow();
       return true;
     },
-    [router],
+    [router, page.id, pulseNow],
   );
 
   const trashPage = useCallback(async () => {
@@ -1035,8 +1037,13 @@ export default function DocsEditorClient({
         onClick={() => toggle('comments')}
         data-tour="docs-comments"
         aria-pressed={side === 'comments'}
+        data-testid="docs-comments-toggle"
       >
-        {t('comments.title')}
+        {/* En el teléfono va solo el ícono (la palabra queda para los lectores de pantalla) y el título de la barra respira. */}
+        <svg className="docs-top-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        <span className="docs-top-label">{t('comments.title')}</span>
         {openComments + suggestions.length > 0 && <span className="docs-top-count">{openComments + suggestions.length}</span>}
       </button>
       {favorite !== null && <DocsFavoriteButton pageId={page.id} initial={favorite} />}
@@ -1344,6 +1351,7 @@ export default function DocsEditorClient({
             canEdit={canWrite && !locked}
             onRestored={onVersionRestored}
             getCurrent={() => editorApi.current?.snapshot().blocks ?? null}
+            applyBlocks={(blocks) => editorApi.current?.replaceBlocks(blocks)}
           />
         )}
         <div hidden={side !== 'comments'}>

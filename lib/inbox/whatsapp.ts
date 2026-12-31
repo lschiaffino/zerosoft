@@ -42,6 +42,7 @@ import { pokeLive } from '../wa-live';
 import { transientError } from '../transient-error';
 import { headerWebhookTarget, type WebhookTarget } from '../wa-webhook-secret';
 import { isOwnChat, routeSelfChat } from '../wa-self-chat';
+import { appendEditHistorySql } from '../wa-edit-history';
 
 function appBase(): string {
   return (process.env.NEXTAUTH_URL ?? 'http://localhost:3000').replace(/\/$/, '');
@@ -343,7 +344,7 @@ async function ingestMessage(account: AccountRow, e: MessageEvent, history: bool
   if (added) pokeLive('inbox', account.owner_id);
   // Un mensaje nuevo de otro (no el historial): el aviso push, si la persona lo prendió (lib/inbox/push.ts).
   if (added && !e.fromMe && !history && !e.history) {
-    const msg = { threadId: thread.id, sentAt: e.timestamp ?? new Date().toISOString(), body, kind, sender: e.senderName || senderPhone };
+    const msg = { threadId: thread.id, sentAt: e.timestamp ?? new Date().toISOString(), body, kind, sender: e.senderName || senderPhone, messageId: savedId };
     await afterResponse(() => import('./push').then((p) => p.notifyInboxMessage(account.owner_id, msg)));
     // Etiquetas por IA (lib/inbox/ai-labels.ts): a la cola, si la persona tiene alguna; el cron la vacía.
     await import('./ai-labels')
@@ -395,14 +396,19 @@ function needsBookFirst(e: InboundEvent): boolean {
 /**
  * Archivar o desarchivar desde el teléfono (WhatsApp avisa con el id del chat,
  * que puede ser su lid). Un chat que todavía no está en Inbox no se crea por
- * esto; uno que ya está así no se toca; el eco viejo de un pedido nuestro se
+ * esto: el aviso queda anotado y se aplica cuando el chat aparece; uno que ya está así no se toca; el eco viejo de un pedido nuestro se
  * ignora (lib/wa-archive-sync.ts). Nunca manda nada de vuelta a WhatsApp.
  * Desarchivarlo desde el teléfono cancela el pospuesto, como desarchivarlo acá.
  */
 export async function applyPhoneArchive(account: AccountRow, chatId: string, archived: boolean): Promise<boolean> {
   const t = await findPhoneThread(account, chatId);
   const { isArchiveEcho, isStaleUnarchive, keptUnarchiveCause, releaseKeptLater, traceArchive } = await import('../wa-archive-sync');
-  if (!t) return traceArchive('inbox', chatId, archived, 'not_found');
+  if (!t) {
+    // El chat todavía no está (llega después con el historial) o vino por un lid sin teléfono conocido: queda anotado
+    // y se aplica cuando aparece (lib/wa-archive-pending.ts).
+    await import('../wa-archive-pending').then((m) => m.rememberPhoneArchive('inbox', account.id, chatId, archived)).catch(() => null);
+    return traceArchive('inbox', chatId, archived, 'not_found');
+  }
   // En Inbox, archivado es "archivado" o "hecho" (la misma vista y el mismo botón, y así se manda a WhatsApp).
   if ((!!t.archived_at || !!t.done_at) === archived) return traceArchive('inbox', chatId, archived, 'same');
   if (await isStaleUnarchive('inbox', account.id, archived)) return traceArchive('inbox', chatId, archived, 'stale');
@@ -435,7 +441,7 @@ export async function bookChatId(account: Pick<AccountRow, 'id' | 'owner_id'>, c
 }
 
 /** El chat de un aviso de WhatsApp, que puede venir con el lid (no crea nada). */
-async function findPhoneThread(account: AccountRow, chatId: string) {
+export async function findPhoneThread(account: AccountRow, chatId: string) {
   let t = await findThread(account.id, normalizeWaJid(chatId));
   if (!t && isLidJid(chatId)) {
     const phone = await phoneForLid(inboxScope(account), lidDigits(chatId)).catch(() => '');
@@ -475,7 +481,8 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
   slice = await routeLidByKnownMessages('inbox', { ...inboxScope(account), ownerId: account.owner_id }, slice).catch(() => resolved);
   // Las respuestas y los cambios a eventos van al final: en el historial, el evento puede venir más adelante en la
   // misma tanda (y si viene en otra, la respuesta lo espera: lib/wa-event-waiting.ts; cambios: lib/wa-event-edit.ts).
-  const late = (e: InboundEvent) => e.type === 'event_response' || e.type === 'event_edit';
+  // Los mensajes de sistema también: su chat puede llegar con un mensaje más adelante en la tanda del historial.
+  const late = (e: InboundEvent) => e.type === 'event_response' || e.type === 'event_edit' || e.type === 'notice';
   if (slice.some(late)) slice = [...slice.filter((e) => !late(e)), ...slice.filter(late)];
   // Mensajes ya guardados: lo que falle después de guardarlos (el nombre del chat) no pide reintento.
   const stored = new Set<string>();
@@ -585,15 +592,42 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           await ingestInboxEventResponse(account, e);
           break;
         }
-        case 'edit':
+        case 'edit': {
+          // El texto de antes queda en las ediciones anteriores (lib/wa-edit-history.ts), en el mismo UPDATE. La misma
+          // edición otra vez (el eco de una hecha desde acá, un reintento) no cambia nada, y una más vieja que llega
+          // tarde no pisa la de ahora.
+          const body = e.body.slice(0, 100_000);
+          const when = e.at && Number.isFinite(Date.parse(e.at)) ? new Date(e.at).toISOString() : nowIso();
           await db
-            .prepare('UPDATE inbox_messages SET body = ?, edited = 1 WHERE external_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ? AND external_id IN (?, ?))')
-            .run(e.body.slice(0, 100_000), e.providerMessageId, account.id, e.chatId, botChatFor(account, e.chatId));
+            .prepare(
+              `UPDATE inbox_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, sent_at)')}, body = ?, edited = 1, edited_at = ?
+               WHERE external_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ? AND external_id IN (?, ?))
+                 AND body IS NOT ? AND (edited_at IS NULL OR edited_at <= ?)`,
+            )
+            .run(body, when, e.providerMessageId, account.id, e.chatId, botChatFor(account, e.chatId), body, when);
           break;
+        }
         case 'pin': {
           // Fijado o desfijado en WhatsApp (el teléfono o alguien del chat): lo mismo acá.
           const { ingestInboxPin } = await import('./wa-actions');
           await ingestInboxPin(account.id, [e.chatId, botChatFor(account, e.chatId)], e.providerMessageId, e.pinned, e.at, e.durationSec);
+          // Y el aviso en el chat, como en WhatsApp: "Ana fijó un mensaje".
+          const { inboxNotice, pinNotice } = await import('../wa-group-system');
+          const n = pinNotice(e);
+          if (n) await inboxNotice(account, n);
+          break;
+        }
+        case 'notice': {
+          // Un mensaje de sistema de WhatsApp (código de seguridad, mensajes temporales, link de invitación…): lib/wa-group-system.ts.
+          const { inboxNotice } = await import('../wa-group-system');
+          await inboxNotice(account, opts.history ? { ...e, history: true } : e);
+          break;
+        }
+        case 'call': {
+          // Inbox no guarda las llamadas como Lines: una perdida queda como aviso ("Llamada de voz perdida") y sube el chat.
+          if (e.status !== 'missed' || e.direction !== 'in') break;
+          const { inboxNotice } = await import('../wa-group-system');
+          await inboxNotice(account, { chatId: e.chatId, providerMessageId: `call:${e.callId}`, notice: { t: 'missedCall', v: e.isVideo ? 1 : 0 }, at: e.timestamp }, { create: true });
           break;
         }
         case 'revoke':

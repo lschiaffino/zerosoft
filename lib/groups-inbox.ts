@@ -42,6 +42,7 @@ import {
 import { PROVIDER_CAPS, ProviderError, phoneDigits, type InboundEvent } from './groups-provider';
 import { nextForwardScore, type ForwardFlag } from './wa-forward';
 import { DEFAULT_PIN_SECONDS, pinActive, pinActiveSql, pinDuration, pinUntil } from './wa-pins';
+import { appendEditHistorySql } from './wa-edit-history';
 import type { MediaInfo, MediaKind } from './groups-media';
 import {
   MAX_FORWARD_TARGETS,
@@ -234,7 +235,10 @@ export async function editMessage(ws: string, viewer: { me: string; isAdmin: boo
       throw new GroupsError(code === 'not_found' || code === 'provider_error' ? 'edit_failed_whatsapp' : code, 502);
     }
   }
-  await getDb().prepare('UPDATE groups_messages SET body = ?, edited_at = ? WHERE id = ?').run(body, nowIso(), msg.id);
+  // El texto de antes queda en las ediciones anteriores (lib/wa-edit-history.ts), en el mismo UPDATE.
+  await getDb()
+    .prepare(`UPDATE groups_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, created_at)')}, body = ?, edited_at = ? WHERE id = ? AND body IS NOT ?`)
+    .run(body, nowIso(), msg.id, body);
   await refreshChatPreview(msg.id);
   if (msg.direction === 'note') {
     const updated = (await getMessageRow(ws, msg.id)) as MessageRow;
@@ -295,6 +299,14 @@ export async function hideMessageForMember(ws: string, member: string, messageId
   await getDb()
     .prepare('INSERT OR IGNORE INTO groups_message_hidden (member_id, message_id, user_id, hidden_at) VALUES (?, ?, ?, ?)')
     .run(member, msg.id, ws, nowIso());
+}
+
+/** "Deshacer" del aviso de "Borrar para mí", como WhatsApp: el mensaje vuelve al hilo de `member` y se devuelve. */
+export async function unhideMessageForMember(ws: string, member: string, messageId: string): Promise<MessageDto> {
+  const msg = await getMessageRow(ws, messageId);
+  if (!msg || (msg.direction !== 'in' && msg.direction !== 'out')) throw new GroupsError('not_found', 404);
+  await getDb().prepare('DELETE FROM groups_message_hidden WHERE member_id = ? AND message_id = ? AND user_id = ?').run(member, msg.id, ws);
+  return freshDto(ws, msg.id);
 }
 
 /**
@@ -528,7 +540,7 @@ export function forwardMedia(url: string, msg: Pick<MessageRow, 'media_type' | '
 // Acciones en masa sobre chats
 // ======================================================================
 
-export const BULK_ACTIONS = ['close', 'reopen', 'read', 'unread', 'pin', 'unpin', 'assign', 'label_add', 'label_remove'] as const;
+export const BULK_ACTIONS = ['close', 'reopen', 'read', 'unread', 'pin', 'unpin', 'archive', 'unarchive', 'assign', 'label_add', 'label_remove'] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
 
 export async function bulkChats(
@@ -558,7 +570,11 @@ export async function bulkChats(
               ? { pinned: true }
               : action === 'unpin'
                 ? { pinned: false }
-                : { assignedTo: value || null };
+                : action === 'archive'
+                  ? { archived: true }
+                  : action === 'unarchive'
+                    ? { archived: false }
+                    : { assignedTo: value || null };
   const MAX_LABELS = 20;
   let updated = 0;
   let failed = 0;

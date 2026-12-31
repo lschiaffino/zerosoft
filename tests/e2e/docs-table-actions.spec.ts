@@ -429,6 +429,9 @@ test('Docs table: negrita, cursiva y links dentro de una celda, en el editor y e
   await expect(cell(page, 0, 1)).toBeFocused();
   await page.keyboard.type(' y más');
   await expect.poll(() => cellValue(page, 0, 1)).toBe('hola mundo y más');
+  // Guardado antes de publicar por la API: si no, el PATCH de publicar adelanta la base y el guardado pendiente
+  // (que sale recién al recargar) choca con ella y no llega a la página publicada (falló así en CI).
+  await expect.poll(async () => (await savedTable(request, doc.id))?.rows?.[0]?.[1] ?? '', { timeout: 10_000 }).toContain(' y m');
 
   // 390 px: la barra entra en la pantalla y la página no se desplaza de costado.
   await page.setViewportSize({ width: 390, height: 800 });

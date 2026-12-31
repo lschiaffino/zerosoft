@@ -167,6 +167,7 @@
     "summaryBusy": "Leyendo la conversación...",
     "close": "Cerrar",
     "reopen": "Reabrir",
+    "sentClosed": "Enviado y cerrado",
     "details": "Detalles",
     "flaggedBanner": "Un mensaje de un cliente esperó más que tu límite.",
     "waitingBanner": "Esperando respuesta.",
@@ -722,6 +723,7 @@
       "numbers": "Números",
       "labels": "Etiquetas",
       "quick": "Respuestas rápidas",
+      "catalog": "Catálogo",
       "properties": "Propiedades",
       "tickets": "Tickets y SLA",
       "api": "API y MCP",
@@ -860,7 +862,23 @@
     "openInbox": "Ir a la bandeja",
     "deleteBodyManaged": "Sus chats, grupos, mensajes y tickets se borran de Lines y se cierra la sesión vinculada en el teléfono.",
     "adminOnly": "Solo los admins del workspace, o quien un admin habilitó para conectar números, agregan y conectan números.",
-    "memberNote": "Los números que agregás son tuyos y privados: sus chats los ven solo vos y los admins del workspace hasta que los compartas desde Acceso."
+    "memberNote": "Los números que agregás son tuyos y privados: sus chats los ven solo vos y los admins del workspace hasta que los compartas desde Acceso.",
+    "twinConnected": "Este número también está conectado en {workspace}. Quedate con una conexión para que los mensajes lleguen a un solo lugar.",
+    "twinConnectedHidden": "Este número también está conectado en otro workspace. Los mensajes van a llegar a los dos.",
+    "twinDropped": "Este número está conectado en {workspace}. Traé la línea acá en vez de escanear el QR de nuevo.",
+    "twinDroppedHidden": "Este número está conectado en otro workspace del que no sos parte. Podés borrar esta copia, o escanear el QR acá también y recibir los mensajes en los dos.",
+    "twinMoveHere": "Traer la línea acá",
+    "twinKeepThere": "Dejarla en {workspace}",
+    "twinRemoveHere": "Borrar esta copia",
+    "twinScanAnyway": "Escanear el QR acá también",
+    "twinDroppedNoMove": "Este número está conectado en {workspace}, donde no podés administrar líneas. Podés borrar esta copia, o escanear el QR acá también y recibir los mensajes en los dos.",
+    "twinSameConnected": "Este número también está conectado en la línea {line}. Unilas para que los mensajes lleguen a un solo lugar.",
+    "twinSameDropped": "Este número ya está conectado en la línea {line}. Unilas: esta línea toma la conexión y los chats de {line} pasan acá, sin mensajes repetidos.",
+    "twinMerge": "Unir las líneas",
+    "twinMergeBody": "Los chats de {line} pasan a {name}, con sus notas, etiquetas y asignaciones, sin mensajes repetidos. {name} queda conectada con su nombre, su acceso y su configuración, y {line} se borra.",
+    "olderFound": "Este número ya tenía la línea {line} en este workspace, con los chats de antes. Unilas para tener todo en una sola.",
+    "olderMerge": "Unir con {line}",
+    "olderMergeBody": "Los chats de esta línea pasan a {line}, con sus notas y etiquetas, sin mensajes repetidos. {line} queda conectada con su nombre, su acceso y su configuración, y esta línea se borra."
   },
   "providers": {
     "cloud": {
@@ -1217,7 +1235,8 @@
     "join_no_access": "La línea entró al grupo, pero no tenés acceso a ese chat. Pedíselo a un admin.",
     "history_rate_limited": "Ya pediste los mensajes de este chat hace un momento. Probá de nuevo en un minuto.",
     "history_failed": "Tu teléfono no respondió. Fijate que tenga internet y probá de nuevo.",
-    "voice_too_short": "Grabá al menos un segundo para programarla."
+    "voice_too_short": "Grabá al menos un segundo para programarla.",
+    "line_not_elsewhere": "Este número ya no está conectado en otro lugar. Recargá la página."
   },
   "media": {
     "image": "Imagen",
@@ -1439,15 +1458,15 @@
   },
   "cover": {
     "label": "Organización de {name}",
+    "leadLabel": "Organización",
     "enter": "Ver como la organiza {name}",
     "exit": "Volver a mi organización",
-    "banner": "Estás viendo esta línea como la organiza {name} hoy: sus listas y sus carpetas, solo para leer. Para filtrar, mover o editar a tu manera, hacé tu copia: lo de {name} queda igual.",
+    "back": "Volver",
+    "leadOn": "Solo para leer. Para cambiarla, guardala en tus listas.",
+    "banner": "Organización de {name}, solo para leer.",
     "views": "Listas de {name}",
     "folders": "Carpetas de {name}",
-    "readOnly": "Lista de {name}, solo lectura.",
-    "copy": "Copiar a mis listas",
-    "copied": "Copiaste {name} a tus listas.",
-    "copyAll": "Hacer mi copia para cambiarla",
+    "copyAll": "Guardar en mis listas",
     "copiedAll": "Tu copia de la organización de {name} está lista: {lists, plural, =0 {ninguna lista nueva} one {# lista} other {# listas}} y {folders, plural, =0 {ninguna carpeta} one {# carpeta} other {# carpetas}}. Son tuyas: cambiá lo que quieras, lo de {name} no se toca."
   },
   "lists": {
@@ -1601,6 +1620,7 @@
     "empty": "Todavía no hay nada registrado.",
     "emptyFiltered": "Nada coincide con estos filtros.",
     "filter": {
+      "cleared": "Chat vaciado",
       "assigned": "Asignado",
       "unassigned": "Sin asignar",
       "closed": "Cerrado",
@@ -1620,6 +1640,7 @@
       "hubspot_company": "Empresa de HubSpot"
     },
     "actions": {
+      "cleared": "vació el chat ({count} mensajes)",
       "assigned": "asignó el chat a {to}",
       "unassigned": "sacó la asignación",
       "closed": "cerró el chat",
@@ -1769,6 +1790,9 @@
     "soundTitle": "Sonido",
     "soundLabel": "Sonar cuando llega un mensaje",
     "soundHelp": "En este navegador. Un tono corto cuando llega un mensaje a un chat que no está silenciado, y la cuenta de no leídos en la pestaña. Con el chat abierto y a la vista no suena.",
+    "previewsLabel": "Mostrar vistas previas",
+    "previewsHelp": "En este navegador, como en WhatsApp Web. Apagado, el aviso de un mensaje nuevo dice de qué chat es pero no lo que dice.",
+    "previewsHidden": "Mensaje nuevo",
     "pushDisabled": "Las notificaciones push no están configuradas en este servidor (claves VAPID).",
     "unsupported": "Este navegador no tiene notificaciones push.",
     "onHere": "Activadas en este navegador",
@@ -1942,6 +1966,14 @@
     "action": "Ir a la bandeja"
   },
   "wa": {
+    "clearChat": {"title": "¿Vaciar el chat con {name}?", "body": "Los mensajes se borran acá. Tu teléfono y la otra persona los siguen teniendo.", "bodyShared": "Los mensajes se borran acá para todo tu equipo. El teléfono de la línea y la otra persona los siguen teniendo. Las notas del equipo se quedan.", "keepStarred": "Conservar mensajes destacados", "action": "Vaciar chat", "menu": "Vaciar chat", "done": "Chat vaciado"},
+    "catalog": {"title": "Catálogo", "attach": "Catálogo", "introLines": "Productos para mandar en un chat, como el catálogo de WhatsApp Business: en un chat, Adjuntar › Catálogo manda la foto con el nombre, el precio, la descripción y el link. Todo el equipo comparte este catálogo.", "introInbox": "Productos para mandar en un chat, como el catálogo de WhatsApp Business: en un chat, Adjuntar › Catálogo manda la foto con el nombre, el precio, la descripción y el link. Este catálogo lo ves solo vos.", "add": "Agregar producto", "newTitle": "Producto nuevo", "editTitle": "Editar producto", "edit": "Editar", "editLabel": "Editar {name}", "delete": "Borrar", "deleteLabel": "Borrar {name}", "deleteTitle": "Borrar producto", "deleteBody": "{name} sale del catálogo. Los mensajes ya mandados quedan como están.", "name": "Nombre", "price": "Precio", "pricePlaceholder": "$ 25", "description": "Descripción", "link": "Link", "linkPlaceholder": "ejemplo.com/producto", "photo": "Foto", "photoAdd": "Agregar una foto", "photoHelp": "Una imagen de hasta 4 MB. Sale con el nombre, el precio y el link como pie.", "save": "Guardar", "cancel": "Cancelar", "retry": "Probar de nuevo", "loading": "Cargando el catálogo", "empty": "Todavía no hay productos. Sumá los que más mandás.", "loadError": "No se pudo cargar el catálogo.", "photoError": "No se pudo adjuntar la foto del producto. Probá de nuevo.", "pickTitle": "Mandar un producto", "search": "Buscar productos", "noResults": "Ningún producto coincide con esa búsqueda.", "pickEmpty": "El catálogo está vacío. Sumá productos desde Editar catálogo.", "manage": "Editar catálogo", "errors": {"invalid_input": "El producto necesita un nombre.", "invalid_url": "Revisá el link: tiene que ser una dirección web.", "too_many": "El catálogo está lleno (500 productos). Borrá algunos primero.", "not_image": "La foto tiene que ser una imagen.", "file_too_large": "La foto pesa más de 4 MB.", "not_found": "Ese producto ya no existe.", "conflict": "El producto cambió mientras tanto. Probá de nuevo.", "generic": "Algo salió mal. Probá de nuevo."}},
+    "reactionPreview": {
+      "me": "Reaccionaste con {emoji} a \"{text}\"",
+      "named": "{name} reaccionó con {emoji} a \"{text}\"",
+      "them": "Reaccionó con {emoji} a \"{text}\"",
+      "message": "Mensaje"
+    },
     "firstUp": {
       "title": "Lo primero",
       "subtitle": "Los tres chats que más te esperan: primero los que esperan hace más, con los VIP y las preguntas adelante.",
@@ -2099,7 +2131,12 @@
       "pin": "Fijar o desfijar",
       "archive": "Archivar o desarchivar",
       "mute": "Silenciar o quitar silencio",
+      "emoji": "Panel de emojis",
+      "gifs": "Panel de GIF",
+      "stickers": "Panel de stickers",
       "editLast": "Editar tu último mensaje (con el campo del mensaje vacío)",
+      "sendDone": "Enviar y cerrar el chat",
+      "sendDoneInbox": "Enviar y marcar el chat como hecho",
       "mac": "En Mac, Ctrl+Option o Cmd+Ctrl."
     },
     "readMore": "Leer más",
@@ -2145,8 +2182,9 @@
       "dateNone": "No hay mensajes ese día.",
       "dateError": "No se pudo ir a esa fecha. Probá de nuevo."
     },
+    "editHistory": {"title": "Historial de ediciones", "current": "Ahora", "previous": "{count, plural, one {Versión anterior} other {Versiones anteriores}}", "open": "Editado. Ver {count, plural, one {# versión anterior} other {# versiones anteriores}}"},
     "info": {"title": "Info del mensaje", "close": "Cerrar", "readBy": "Leído por", "deliveredTo": "Entregado a", "playedBy": "Escuchado por", "read": "Leído", "delivered": "Entregado", "played": "Escuchado", "sent": "Enviado", "by": "Enviado por", "notYet": "Todavía no", "noTime": "Sin hora informada", "more": "{count} más", "less": "Ver menos", "nobody": "Todavía no se entregó a nadie.", "unavailable": "Esta línea todavía no informa quién recibió o leyó los mensajes del grupo.", "loading": "Cargando la info del mensaje", "error": "No se pudo cargar la info del mensaje.", "retry": "Reintentar", "today": "Hoy", "yesterday": "Ayer", "at": "{day}, {time}"},
-    "events": {"someone": "Alguien", "createdMe": "Creaste el grupo «{subject}»", "created": "{by} creó el grupo «{subject}»", "createdUnknown": "Se creó el grupo «{subject}»", "createdMeNoName": "Creaste este grupo", "createdNoName": "{by} creó este grupo", "createdUnknownNoName": "Se creó este grupo", "addedYou": "{by} te agregó", "addedYouUnknown": "Te agregaron", "addedMe": "Agregaste a {who}", "added": "{by} agregó a {who}", "addedUnknown": "Se agregó a {who}", "removedYou": "{by} te sacó", "removedYouUnknown": "Te sacaron del grupo", "removedMe": "Sacaste a {who}", "removed": "{by} sacó a {who}", "removedUnknown": "Sacaron a {who}", "leftMe": "Saliste", "left": "{who} salió", "joinedMe": "Te uniste con el link de invitación", "joined": "{who} se unió con el link de invitación", "promotedYou": "Ahora sos admin", "promoted": "{who} ahora es admin", "demotedYou": "Ya no sos admin", "demoted": "{who} ya no es admin", "subjectMe": "Cambiaste el nombre del grupo a «{subject}»", "subject": "{by} cambió el nombre del grupo a «{subject}»", "subjectUnknown": "El grupo ahora se llama «{subject}»", "descriptionMe": "Cambiaste la descripción del grupo", "description": "{by} cambió la descripción del grupo", "descriptionUnknown": "Cambió la descripción del grupo", "iconMe": "Cambiaste la foto del grupo", "icon": "{by} cambió la foto del grupo", "iconUnknown": "Cambió la foto del grupo", "announceOnMe": "Cambiaste los ajustes del grupo para que solo los admins puedan mandar mensajes", "announceOn": "{by} cambió los ajustes del grupo para que solo los admins puedan mandar mensajes", "announceOnUnknown": "Ahora solo los admins pueden mandar mensajes a este grupo", "announceOffMe": "Cambiaste los ajustes del grupo para que todos puedan mandar mensajes", "announceOff": "{by} cambió los ajustes del grupo para que todos puedan mandar mensajes", "announceOffUnknown": "Ahora todos pueden mandar mensajes a este grupo", "lockedOnMe": "Cambiaste los ajustes del grupo para que solo los admins puedan editar la info del grupo", "lockedOn": "{by} cambió los ajustes del grupo para que solo los admins puedan editar la info del grupo", "lockedOnUnknown": "Ahora solo los admins pueden editar la info del grupo", "lockedOffMe": "Cambiaste los ajustes del grupo para que todos puedan editar la info del grupo", "lockedOff": "{by} cambió los ajustes del grupo para que todos puedan editar la info del grupo", "lockedOffUnknown": "Ahora todos pueden editar la info del grupo", "ephemeralOnMe": "Activaste los mensajes temporales. Los mensajes nuevos van a desaparecer de este chat {span, select, day {24 horas después de enviarse} week {7 días después de enviarse} quarter {90 días después de enviarse} other {después del tiempo elegido}}.", "ephemeralOn": "{by} activó los mensajes temporales. Los mensajes nuevos van a desaparecer de este chat {span, select, day {24 horas después de enviarse} week {7 días después de enviarse} quarter {90 días después de enviarse} other {después del tiempo elegido}}.", "ephemeralOnUnknown": "Se activaron los mensajes temporales. Los mensajes nuevos van a desaparecer de este chat {span, select, day {24 horas después de enviarse} week {7 días después de enviarse} quarter {90 días después de enviarse} other {después del tiempo elegido}}.", "ephemeralOffMe": "Desactivaste los mensajes temporales.", "ephemeralOff": "{by} desactivó los mensajes temporales.", "ephemeralOffUnknown": "Se desactivaron los mensajes temporales."},
+    "events": {"someone": "Alguien", "createdMe": "Creaste el grupo «{subject}»", "created": "{by} creó el grupo «{subject}»", "createdUnknown": "Se creó el grupo «{subject}»", "createdMeNoName": "Creaste este grupo", "createdNoName": "{by} creó este grupo", "createdUnknownNoName": "Se creó este grupo", "addedYou": "{by} te agregó", "addedYouUnknown": "Te agregaron", "addedMe": "Agregaste a {who}", "added": "{by} agregó a {who}", "addedUnknown": "Se agregó a {who}", "removedYou": "{by} te sacó", "removedYouUnknown": "Te sacaron del grupo", "removedMe": "Sacaste a {who}", "removed": "{by} sacó a {who}", "removedUnknown": "Sacaron a {who}", "leftMe": "Saliste", "left": "{who} salió", "joinedMe": "Te uniste con el link de invitación", "joined": "{who} se unió con el link de invitación", "promotedYou": "Ahora sos admin", "promoted": "{who} ahora es admin", "demotedYou": "Ya no sos admin", "demoted": "{who} ya no es admin", "subjectMe": "Cambiaste el nombre del grupo a «{subject}»", "subject": "{by} cambió el nombre del grupo a «{subject}»", "subjectUnknown": "El grupo ahora se llama «{subject}»", "descriptionMe": "Cambiaste la descripción del grupo", "description": "{by} cambió la descripción del grupo", "descriptionUnknown": "Cambió la descripción del grupo", "iconMe": "Cambiaste la foto del grupo", "icon": "{by} cambió la foto del grupo", "iconUnknown": "Cambió la foto del grupo", "announceOnMe": "Cambiaste los ajustes del grupo para que solo los admins puedan mandar mensajes", "announceOn": "{by} cambió los ajustes del grupo para que solo los admins puedan mandar mensajes", "announceOnUnknown": "Ahora solo los admins pueden mandar mensajes a este grupo", "announceOffMe": "Cambiaste los ajustes del grupo para que todos puedan mandar mensajes", "announceOff": "{by} cambió los ajustes del grupo para que todos puedan mandar mensajes", "announceOffUnknown": "Ahora todos pueden mandar mensajes a este grupo", "lockedOnMe": "Cambiaste los ajustes del grupo para que solo los admins puedan editar la info del grupo", "lockedOn": "{by} cambió los ajustes del grupo para que solo los admins puedan editar la info del grupo", "lockedOnUnknown": "Ahora solo los admins pueden editar la info del grupo", "lockedOffMe": "Cambiaste los ajustes del grupo para que todos puedan editar la info del grupo", "lockedOff": "{by} cambió los ajustes del grupo para que todos puedan editar la info del grupo", "lockedOffUnknown": "Ahora todos pueden editar la info del grupo", "ephemeralOnMe": "Activaste los mensajes temporales. Los mensajes nuevos van a desaparecer de este chat {span, select, day {24 horas después de enviarse} week {7 días después de enviarse} quarter {90 días después de enviarse} other {después del tiempo elegido}}.", "ephemeralOn": "{by} activó los mensajes temporales. Los mensajes nuevos van a desaparecer de este chat {span, select, day {24 horas después de enviarse} week {7 días después de enviarse} quarter {90 días después de enviarse} other {después del tiempo elegido}}.", "ephemeralOnUnknown": "Se activaron los mensajes temporales. Los mensajes nuevos van a desaparecer de este chat {span, select, day {24 horas después de enviarse} week {7 días después de enviarse} quarter {90 días después de enviarse} other {después del tiempo elegido}}.", "ephemeralOffMe": "Desactivaste los mensajes temporales.", "ephemeralOff": "{by} desactivó los mensajes temporales.", "ephemeralOffUnknown": "Se desactivaron los mensajes temporales.", "iconRemovedMe": "Sacaste la foto del grupo", "iconRemoved": "{by} sacó la foto del grupo", "iconRemovedUnknown": "Se sacó la foto del grupo", "inviteLinkMe": "Restableciste el link de invitación de este grupo", "inviteLink": "{by} restableció el link de invitación de este grupo", "inviteLinkUnknown": "Se restableció el link de invitación de este grupo", "approvalOnMe": "Activaste la aprobación de admins para unirse a este grupo", "approvalOn": "{by} activó la aprobación de admins para unirse a este grupo", "approvalOnUnknown": "Para unirse a este grupo hace falta la aprobación de un admin", "approvalOffMe": "Desactivaste la aprobación de admins para unirse a este grupo", "approvalOff": "{by} desactivó la aprobación de admins para unirse a este grupo", "approvalOffUnknown": "Ya no hace falta la aprobación de un admin para unirse a este grupo", "addModeAllMe": "Cambiaste los ajustes del grupo para que todos puedan agregar participantes", "addModeAll": "{by} cambió los ajustes del grupo para que todos puedan agregar participantes", "addModeAllUnknown": "Ahora todos pueden agregar participantes a este grupo", "addModeAdminsMe": "Cambiaste los ajustes del grupo para que solo los admins puedan agregar participantes", "addModeAdmins": "{by} cambió los ajustes del grupo para que solo los admins puedan agregar participantes", "addModeAdminsUnknown": "Ahora solo los admins pueden agregar participantes a este grupo", "security": "Cambió tu código de seguridad con {by}", "securityUnknown": "Cambió tu código de seguridad con un contacto de este chat", "number": "{by} cambió su número de teléfono por uno nuevo", "numberTo": "{by} cambió su número de teléfono a {who}", "numberUnknown": "Este contacto cambió su número de teléfono", "encrypted": "Los mensajes y las llamadas están cifrados de extremo a extremo. Solo las personas en este chat pueden leerlos, escucharlos o compartirlos.", "missedVoice": "Llamada de voz perdida", "missedVideo": "Videollamada perdida", "missedGroupVoice": "Llamada grupal de voz perdida", "missedGroupVideo": "Videollamada grupal perdida", "businessIntro": "Este chat es con una cuenta de empresa", "businessName": "Esta cuenta de empresa cambió de nombre", "businessStandard": "Esta cuenta de empresa ahora es una cuenta estándar", "businessMeta": "Esta empresa usa un servicio seguro de Meta para administrar este chat", "pinnedMe": "Fijaste un mensaje", "pinned": "{by} fijó un mensaje", "pinnedUnknown": "Se fijó un mensaje", "keptMe": "Guardaste un mensaje", "kept": "{by} guardó un mensaje", "keptUnknown": "Se guardó un mensaje", "blockedMe": "Bloqueaste a este contacto", "unblockedMe": "Desbloqueaste a este contacto", "changeTimer": "Cambiar duración"},
     "newGroup": {"label": "Grupo nuevo", "members": "Grupo · {n, plural, one {# miembro} other {# miembros}}", "groupOnly": "Grupo", "addMembers": "Agregar miembros", "invite": "Invitar con link", "inviteCopied": "Link de invitación copiado", "description": "Agregar descripción", "info": "Info del grupo", "hint": "Saludá para arrancar la conversación."},
     "members": {"title": "{n, plural, one {# miembro} other {# miembros}}", "add": "Agregar miembros", "invite": "Invitar con link", "search": "Buscar miembros", "you": "Vos", "admin": "Admin del grupo", "options": "Opciones de {name}", "message": "Mandarle un mensaje a {name}", "makeAdmin": "Hacer admin del grupo", "dismissAdmin": "Quitar como admin", "remove": "Quitar a {name}", "notAdmin": "Solo los admins del grupo pueden agregar miembros o cambiar admins. Este número de WhatsApp no es admin del grupo: pedile a un admin que lo haga admin.", "adding": "Agregando…", "promoted": "{name} ahora es admin del grupo", "dismissed": "{name} ya no es admin del grupo", "removed": "{name} salió del grupo", "added": "{n, plural, one {Se agregó # persona} other {Se agregaron # personas}}", "issuesTitle": "Algunos cambios no se hicieron", "dismiss": "Cerrar", "sendInvite": "{n, plural, one {Mandarle el link de invitación} other {Mandarles el link a los #}}", "inviteSent": "{n, plural, one {Link de invitación enviado} other {Link de invitación enviado a #}}", "inviteText": "Sumate al grupo de WhatsApp “{group}” con este link:", "linkCopied": "Link de invitación copiado", "linkReset": "Link nuevo. El anterior deja de andar.", "copy": "Copiar", "reset": "Cambiar link", "sampleInvite": "Es un grupo de ejemplo: no tiene link de invitación real.", "showMore": "Ver {n} más", "addTitle": "Agregar miembros", "searchContacts": "Buscá un nombre o escribí un número", "addPhone": "Agregar {phone}", "alreadyIn": "Ya está en el grupo", "noResults": "Ningún contacto coincide. Escribí el número completo con código de país.", "selected": "{n} elegidos", "unpick": "Sacar a {name} de la selección", "addN": "{n, plural, =0 {Agregar} other {Agregar #}}", "cancel": "Cancelar", "addHelp": "Podés elegir varias personas a la vez. Si la privacidad de alguien no deja que lo agreguen, le podés mandar el link de invitación.", "errors": {"privacy": "Su privacidad no deja que lo agreguen. Mandale el link de invitación.", "already_member": "Ya está en el grupo.", "recently_left": "Salió del grupo hace poco y WhatsApp todavía no deja volver a agregarlo.", "not_member": "Ya no está en el grupo.", "not_on_whatsapp": "Este número no tiene WhatsApp.", "not_group_admin": "Este número no es admin del grupo.", "own_number": "Es el mismo número conectado.", "not_found": "No encontramos ese contacto.", "invalid_phone": "Revisá el número y poné el código de país.", "failed": "WhatsApp no aceptó el cambio."}},
     "pause": "Pausar",
@@ -2171,11 +2209,15 @@
     },
     "viewer": "Visor de fotos y videos",
     "download": "Descargar",
+    "copyPhoto": "Copiar foto",
+    "photoCopied": "Foto copiada",
     "closeViewer": "Cerrar",
+    "viewerShowInChat": "Mostrar en el chat",
     "previous": "Anterior",
     "next": "Siguiente",
     "album": "Álbum, {n} fotos y videos",
     "albumMore": "{n} más, abrir el álbum",
+    "viewerPip": "Imagen en imagen",
     "openMedia": "Abrir {name}",
     "playVideo": "Reproducir video",
     "micDenied": "El navegador no dio permiso para usar el micrófono.",
@@ -2204,6 +2246,7 @@
     "openInfo": "Info de {name}",
     "loadOlder": "Cargar mensajes anteriores",
     "toEnd": "Ir al último mensaje",
+    "toMention": "{n, plural, one {Ir a la mención sin leer} other {Ir a la próxima de # menciones sin leer}}",
     "composeAs": "Escribir como",
     "typeMessage": "Escribí un mensaje",
     "recording": "Grabando nota de voz",
@@ -2349,17 +2392,22 @@
     "deletedNote": "Los chats eliminados de Lines guardan su historial. Recuperar devuelve uno a la lista; un mensaje nuevo también lo trae de vuelta. Un admin puede borrarlo del todo desde su info.",
     "restoreChat": "Recuperar chat",
     "chatRestored": "Chat recuperado",
-    "lineDropped": "{name} perdió la conexión con WhatsApp. Los mensajes nuevos no llegan hasta que la reconectes.",
+    "lineDropped": "{name} se desconectó. Reconectala para recibir mensajes.",
     "lineDelayed": "{name} está recibiendo los mensajes con demora: llegan de a tandas, hasta una hora tarde. Reconectarla sola no alcanzó. Desconectala y volvé a vincularla con el QR.",
     "relinkDelayed": "Volver a vincular",
     "lineDelayedHere": "Esta línea está recibiendo los mensajes con demora: llegan de a tandas, hasta una hora tarde, y reconectarla sola no alcanzó. Desconectala y volvé a vincularla con el QR.",
     "archiveBroken": "El archivado de WhatsApp no se está sincronizando en esta línea: lo que archivás acá no llega al teléfono y lo que archivás en el teléfono no aparece acá. Desconectá la línea y volvé a vincularla para arreglarlo.",
+    "archiveNotice": "El archivado no se está sincronizando con WhatsApp en esta línea: lo que archivás acá no llega al teléfono, ni al revés.",
+    "archiveNoticeNamed": "El archivado no se está sincronizando con WhatsApp en {name}: lo que archivás acá no llega al teléfono, ni al revés.",
+    "archiveNoticeFix": "Ver cómo arreglarlo",
+    "archiveUnsupported": "Este proveedor no sincroniza el archivado con WhatsApp: los chats que archivás acá quedan archivados solo acá.",
     "line": "Tu línea",
     "rescan": "Escanear el QR de nuevo",
     "reconnect": "Reconectar",
     "openNewWindow": "Abrir en otra ventana",
     "contactInfo": "Info del contacto",
     "copyPhone": "Copiar número",
+    "phoneChat": "Chatear con {phone}",
     "phoneCopied": "Número copiado",
     "groupInfo": "Info del grupo",
     "exportChat": "Exportar chat",
@@ -2443,6 +2491,8 @@
     "deleteSelectedForMe": "Desaparecen de este chat para vos. Las demás personas del chat los siguen teniendo.",
     "deleteSelectedForAll": "Se borran en WhatsApp para todas las personas del chat.",
     "deleteSelectedDone": "{n, plural, one {# mensaje borrado} other {# mensajes borrados}}",
+    "deletedForMe": "Mensaje borrado para vos",
+    "undoDelete": "Deshacer",
     "newSticker": "Sticker nuevo",
     "dictate": "Dictar",
     "cameraCapture": {
@@ -2818,7 +2868,20 @@
       "error": "No se pudo cargar quién reaccionó.",
       "retry": "Reintentar",
       "more": "Más emojis"
-    }
+    },
+    "lineElsewhere": "{name} está conectada en {workspace}, así que los mensajes llegan allá.",
+    "lineElsewhereHidden": "{name} está conectada en otro workspace, así que los mensajes llegan allá.",
+    "personalWorkspace": "Personal",
+    "moveHere": "Traerla acá",
+    "lineOptions": "Ver opciones",
+    "moveTitle": "¿Traer {name} acá?",
+    "moveBody": "La línea de {workspace} se borra, con sus chats de ahí, y los mensajes nuevos llegan a este workspace. Las conversaciones vuelven acá desde WhatsApp. Las notas, etiquetas y asignaciones hechas en {workspace} no se mueven.",
+    "moved": "{name} quedó conectada acá",
+    "lineSameNumber": "{name} está desconectada y su número está conectado en {line}.",
+    "mergeLines": "Unir las líneas",
+    "mergeTitle": "¿Unir {line} a {name}?",
+    "mergeBody": "Los chats de {line} pasan a {name}, con sus notas, etiquetas y asignaciones, sin mensajes repetidos. {name} queda conectada con su nombre, su acceso y su configuración, y {line} se borra.",
+    "merged": "{name} quedó unida y conectada"
   },
   "swipe": {
     "read": "Leído",
@@ -2838,6 +2901,8 @@
   "lines": {
     "selectorLabel": "Línea",
     "all": "Todas las líneas",
+    "unnamedLine": "Línea nueva",
+    "notConnected": "Sin conectar",
     "accessGroupNote": "Esta línea está en el grupo {group}: las personas y los equipos que tienen ese grupo también la ven.",
     "groupLines": "{n, plural, one {# línea} other {# líneas}}",
     "allChats": "Todos los chats",
@@ -3300,6 +3365,7 @@
     }
   },
   "slash": {
+    "catalog": {"name": "catálogo", "desc": "Mandar un producto del catálogo", "keys": "productos producto precio tienda"},
     "availability": {
       "name": "disponibilidad",
       "desc": "Compartir los horarios en que estás libre",

@@ -10,15 +10,24 @@ import PersonPicker from './PersonPicker';
 import LineGroups from './LineGroups';
 import type { LineGroupDto } from '@/lib/groups-line-groups';
 import type { ConnectState, ProviderKind } from '@/lib/groups-provider';
+import type { LineElsewhere, OlderLine } from '@/lib/groups-line-twins';
 import { Modal, api, useErrorText, useToast } from './ui';
 import PairByPhone from './wa/PairByPhone';
+import WaProfileDialog from './wa/WaProfileDialog';
+import WaBlockedDialog from './wa/WaBlockedDialog';
+import WaPrivacyDialog from './wa/WaPrivacyDialog';
 import MenuSelect from '@/components/ui/MenuSelect';
 import { LINE_COLORS } from '@/lib/line-colors';
 import LineDot from './LineDot';
+import { useLineLabel, useLineLabelWords } from './useLineLabel';
+import { lineLabel } from '@/lib/line-label';
 import { useRelativeTime } from './relative-time';
 import { parseDbUtc } from '@/lib/utils';
 import { useMounted } from '@/components/ui/useMounted';
 import { lineWarmup } from '@/lib/groups-warmup';
+
+/** Estado de la conexión y, si el número está conectado en otra línea, dónde (lib/groups-line-twins.ts). */
+type ConnectView = ConnectState & { elsewhere?: LineElsewhere; older?: OlderLine[] };
 
 const FIELDS: Record<ProviderKind, Array<{ key: string; secret?: boolean; placeholder?: string; optional?: boolean }>> = {
   cloud: [
@@ -117,6 +126,9 @@ export default function NumbersSettings({
   focus?: string | null;
 }) {
   const t = useTranslations('groups');
+  // Los nombres de las líneas como en el selector de la bandeja (lib/line-label.ts).
+  const lineText = useLineLabel();
+  const lineWords = useLineLabelWords();
   const errText = useErrorText();
   const router = useRouter();
   const [toast, showToast] = useToast();
@@ -130,8 +142,14 @@ export default function NumbersSettings({
   const [disconnecting, setDisconnecting] = useState<NumberDto | null>(null);
   const [editing, setEditing] = useState<NumberDto | null>(null);
   const [accessFor, setAccessFor] = useState<NumberDto | null>(null);
+  const [profileFor, setProfileFor] = useState<NumberDto | null>(null);
+  const tp = useTranslations('inboxWa.profile');
   const [ownerFilter, setOwnerFilter] = useState('');
   const owners = people.filter((p) => numbers.some((n) => n.ownerId === p.id));
+  const [blockedFor, setBlockedFor] = useState<NumberDto | null>(null);
+  const tb = useTranslations('inboxWa.blockedList');
+  const [privacyFor, setPrivacyFor] = useState<NumberDto | null>(null);
+  const tpv = useTranslations('inboxWa.privacySettings');
 
   const syncStatus = useCallback((id: string, status: ConnectState['status']) => {
     setNumbers((list) => (list.some((x) => x.id === id && x.status !== status) ? list.map((x) => (x.id === id ? { ...x, status } : x)) : list));
@@ -298,7 +316,7 @@ export default function NumbersSettings({
     if (!res.data) return showToast(errText(res.error), true);
     const saved = res.data;
     setNumbers((list) => list.map((x) => (x.id === n.id ? { ...x, ...saved } : x)));
-    showToast(saved.ownerName ? t('lines.ownerSaved', { name: saved.ownerName, line: n.name }) : t('lines.ownerCleared', { line: n.name }));
+    showToast(saved.ownerName ? t('lines.ownerSaved', { name: saved.ownerName, line: lineText(n) }) : t('lines.ownerCleared', { line: lineText(n) }));
     router.refresh();
   }
   const colorOptions = [
@@ -491,7 +509,7 @@ export default function NumbersSettings({
                               <>
                                 <strong className="gr-number-name" data-testid="line-name" title={n.name}>
                                   <LineDot color={n.color} />
-                                  <span className="gr-number-name-text">{n.name}</span>
+                                  <span className="gr-number-name-text">{lineLabel(n).name || lineWords.unnamed}</span>
                                 </strong>
                                 {canRename(n) && (
                                   <button type="button" className="gr-number-iconbtn gr-number-rename" onClick={() => setRenamingId(n.id)} aria-label={t('numbers.renameOf', { name: n.name })} title={t('numbers.renameOf', { name: n.name })} data-testid="line-rename-btn">
@@ -526,7 +544,7 @@ export default function NumbersSettings({
                           {isAdmin ? (
                             <PersonPicker
                               testId="line-owner"
-                              label={t('lines.ownerOf', { name: n.name })}
+                              label={t('lines.ownerOf', { name: lineText(n) })}
                               value={n.ownerId ?? ''}
                               people={people}
                               onChange={(v) => void setOwner(n, v)}
@@ -631,7 +649,7 @@ export default function NumbersSettings({
                                       <MenuSelect
                                         className={`gr-line-group-select${n.groupId ? '' : ' is-none'}`}
                                         testId="line-group-select"
-                                        label={t('lineGroups.groupOf', { name: n.name })}
+                                        label={t('lineGroups.groupOf', { name: lineText(n) })}
                                         value={n.groupId ?? ''}
                                         onChange={(v) => void setGroup(n, v)}
                                         options={groupOptions}
@@ -652,6 +670,11 @@ export default function NumbersSettings({
                               {n.archiveSyncBroken && n.provider !== 'sample' && (
                                 <p className="gr-banner is-warn" role="status" data-testid="line-archive-broken">
                                   {t('wa.archiveBroken')}
+                                </p>
+                              )}
+                              {n.status === 'connected' && !n.caps.archiveSync && n.provider !== 'sample' && (
+                                <p className="ui-help" data-testid="line-archive-unsupported">
+                                  {t('wa.archiveUnsupported')}
                                 </p>
                               )}
                               {n.deliveryDelay && (
@@ -684,9 +707,27 @@ export default function NumbersSettings({
                                       {n.status === 'connected' ? t('numbers.status') : n.status === 'disconnected' || n.status === 'error' ? t('numbers.reconnect') : t('numbers.connect')}
                                     </button>
                                   )}
+                                  {/* El perfil de WhatsApp de la línea (foto, nombre e info), como Ajustes › Perfil. */}
+                                  {n.caps.profile && n.status === 'connected' && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setProfileFor(n)} data-testid="line-profile-btn">
+                                      {tp('open')}
+                                    </button>
+                                  )}
                                   {n.caps.groups && n.status === 'connected' && n.provider !== 'sample' && (
                                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act(n, 'sync')} data-testid="line-sync-btn">
                                       {t('numbers.sync')}
+                                    </button>
+                                  )}
+                                  {/* Contactos bloqueados de la línea, como Ajustes › Privacidad de WhatsApp (la Cloud API no bloquea). */}
+                                  {n.status === 'connected' && n.provider !== 'cloud' && n.provider !== 'sample' && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBlockedFor(n)} data-testid="line-blocked-btn">
+                                      {tb('open')}
+                                    </button>
+                                  )}
+                                  {/* Ajustes › Privacidad de WhatsApp de la línea (Evolution, el QR administrado y el falso). */}
+                                  {n.status === 'connected' && (n.provider === 'evolution' || n.provider === 'managed' || n.provider === 'fake') && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPrivacyFor(n)} data-testid="line-privacy-btn">
+                                      {tpv('open')}
                                     </button>
                                   )}
                                   {n.fullControl && (n.provider === 'managed' || n.provider === 'evolution') && n.status === 'connected' && (
@@ -803,6 +844,7 @@ export default function NumbersSettings({
           router.refresh();
         }}
       />
+      <WaProfileDialog open={!!profileFor} api={`/api/groups/profile?number=${encodeURIComponent(profileFor?.id ?? '')}`} onClose={() => setProfileFor(null)} />
       <ConnectModal
         number={connecting}
         onStatus={syncStatus}
@@ -818,6 +860,8 @@ export default function NumbersSettings({
           router.refresh();
         }}
       />
+      <WaBlockedDialog open={!!blockedFor} api={`/api/groups/blocked?number=${encodeURIComponent(blockedFor?.id ?? '')}`} onClose={() => setBlockedFor(null)} />
+      <WaPrivacyDialog open={!!privacyFor} api={`/api/groups/privacy?number=${encodeURIComponent(privacyFor?.id ?? '')}`} onClose={() => setPrivacyFor(null)} />
       <ConfirmDialog
         open={!!removing}
         title={removing?.provider === 'sample' ? t('sample.clearTitle') : t('numbers.deleteTitle')}
@@ -1043,7 +1087,14 @@ function ConnectModal({
   const t = useTranslations('groups');
   const router = useRouter();
   const errText = useErrorText();
-  const [state, setState] = useState<ConnectState | null>(null);
+  const [state, setState] = useState<ConnectView | null>(null);
+  const [twinBusy, setTwinBusy] = useState(false);
+  // Mover acá y borrar esta copia borran una línea con sus chats: piden confirmación en el mismo diálogo.
+  const [twinAsk, setTwinAsk] = useState<'move' | 'remove' | null>(null);
+  // Recién vinculada y el número ya tenía una línea caída en este workspace: unirla pide confirmación.
+  const [olderAsk, setOlderAsk] = useState(false);
+  // Vincular igual aunque el número esté conectado en otra línea (la persona lo eligió).
+  const [force, setForce] = useState(false);
   const [error, setError] = useState('');
   const [webhookUrl, setWebhookUrl] = useState('');
   const [copied, setCopied] = useState(false);
@@ -1066,6 +1117,9 @@ function ConnectModal({
     if (!number) return;
     setWebhookUrl('');
     setCopied(false);
+    setForce(false);
+    setTwinAsk(null);
+    setOlderAsk(false);
     syncStarted.current = false;
     setSynced({ busy: false, n: null, error: '' });
     // El webhook del servidor administrado lo registramos nosotros: no hace falta mostrarlo.
@@ -1089,21 +1143,52 @@ function ConnectModal({
     setError('');
     setQrAt(null);
     setStartedAt(Date.now());
-    void api<ConnectState>(`/api/groups/numbers/${number.id}/connect`, { body: { action: 'connect' } }).then((r) => {
+    void api<ConnectView>(`/api/groups/numbers/${number.id}/connect`, { body: { action: 'connect', ...(force ? { force: true } : {}) } }).then((r) => {
       if (r.data) setState(r.data);
       else setError(errText(r.error));
     });
-  }, [number, errText, attempt]);
+  }, [number, errText, attempt, force]);
+
+  // El mismo número conectado en otra línea: traerla acá, borrar esta copia o (sin acceso a la otra) vincular igual.
+  async function moveHere() {
+    if (!number) return;
+    setTwinBusy(true);
+    const r = await api<ConnectView>(`/api/groups/numbers/${number.id}/connect`, { body: { action: 'move_here' } });
+    setTwinBusy(false);
+    setTwinAsk(null);
+    if (r.data) setState(r.data);
+    else setError(errText(r.error));
+  }
+  // Unir con la línea anterior: la de antes (con su nombre, acceso y configuración) toma la conexión y los chats de
+  // esta pasan a ella; esta se borra. La lista se vuelve a pedir al cerrar.
+  async function mergeIntoOlder(older: OlderLine) {
+    if (!number) return;
+    setTwinBusy(true);
+    const r = await api<ConnectView>(`/api/groups/numbers/${older.id}/connect`, { body: { action: 'move_here', twin: number.id } });
+    setTwinBusy(false);
+    setOlderAsk(false);
+    if (!r.data) return setError(errText(r.error));
+    close(true);
+  }
+  async function removeHere() {
+    if (!number) return;
+    setTwinBusy(true);
+    const r = await api(`/api/groups/numbers/${number.id}`, { method: 'DELETE' });
+    setTwinBusy(false);
+    setTwinAsk(null);
+    if (r.error) return setError(errText(r.error));
+    close(false);
+  }
 
   // Mientras espera el escaneo, consulta el estado (y el QR nuevo) cada 2 s; con la pestaña oculta
   // no consulta y, al volver, consulta en el acto. Ya conectado (o con error), deja de consultar.
-  const waiting = !!number && !!state && state.status !== 'connected' && state.status !== 'error';
+  const waiting = !!number && !!state && state.status !== 'connected' && state.status !== 'error' && !state.elsewhere;
   useEffect(() => {
     if (!waiting || !number) return;
     let alive = true;
     const poll = async () => {
       if (document.visibilityState !== 'visible') return;
-      const r = await api<ConnectState>(`/api/groups/numbers/${number.id}/connect`);
+      const r = await api<ConnectView>(`/api/groups/numbers/${number.id}/connect`);
       if (!alive) return;
       if (r.data) setState(r.data);
       setNow(Date.now());
@@ -1124,6 +1209,16 @@ function ConnectModal({
   }, [qr]);
   const stale = state?.status === 'qr' && now - startedAt > QR_STALE_MS;
   const retry = () => setAttempt((n) => n + 1);
+  const scanAnyway = () => {
+    setForce(true);
+    retry();
+  };
+  const twin = state?.elsewhere;
+  const twinWs = twin ? (twin.personal ? t('wa.personalWorkspace') : (twin.workspace ?? '')) : '';
+  const twinNamed = !!twin && (twin.personal || twin.workspace !== null);
+  // La otra línea es de este workspace: se unen (sin "otro workspace" en el texto).
+  const twinSame = !!twin?.sameWorkspace && !!twin.line;
+  const older = state?.status === 'connected' && !twin ? state.older?.[0] : undefined;
 
   return (
     <Modal
@@ -1165,6 +1260,67 @@ function ConnectModal({
           </div>
         ) : !state ? (
           <p className="ui-help">{t('numbers.connecting')}</p>
+        ) : twin ? (
+          <div className="ui-fields" data-testid="line-twin">
+            <p className="gr-banner is-warn" role="status">
+              {twinSame
+                ? state.status === 'connected'
+                  ? t('numbers.twinSameConnected', { line: twin.line ?? '' })
+                  : t('numbers.twinSameDropped', { line: twin.line ?? '' })
+                : state.status === 'connected'
+                ? twinNamed
+                  ? t('numbers.twinConnected', { workspace: twinWs })
+                  : t('numbers.twinConnectedHidden')
+                : twin.canMove
+                  ? t('numbers.twinDropped', { workspace: twinWs })
+                  : twinNamed
+                    ? t('numbers.twinDroppedNoMove', { workspace: twinWs })
+                    : t('numbers.twinDroppedHidden')}
+            </p>
+            {twinAsk ? (
+              <div className="ui-fields" data-testid="line-twin-confirm">
+                <p className="ui-help">
+                  {twinAsk === 'move'
+                    ? twinSame
+                      ? t('numbers.twinMergeBody', { line: twin.line ?? '', name: number?.name ?? '' })
+                      : t('wa.moveBody', { workspace: twinWs })
+                    : number?.provider === 'managed'
+                      ? t('numbers.deleteBodyManaged')
+                      : t('numbers.deleteBody')}
+                </p>
+                <div className="gr-twin-actions">
+                  <button type="button" className="btn btn-primary btn-sm" disabled={twinBusy} onClick={() => void (twinAsk === 'move' ? moveHere() : removeHere())}>
+                    {twinAsk === 'move' ? (twinSame ? t('numbers.twinMerge') : t('numbers.twinMoveHere')) : t('numbers.twinRemoveHere')}
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={twinBusy} onClick={() => setTwinAsk(null)}>
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              </div>
+            ) : (
+            <div className="gr-twin-actions">
+              {twin.canMove && (
+                <button type="button" className="btn btn-primary btn-sm" disabled={twinBusy} onClick={() => setTwinAsk('move')} data-testid="line-twin-move">
+                  {twinSame ? t('numbers.twinMerge') : t('numbers.twinMoveHere')}
+                </button>
+              )}
+              {twin.canMove && state.status === 'connected' ? (
+                <button type="button" className="btn btn-secondary btn-sm" disabled={twinBusy} onClick={() => setTwinAsk('remove')}>
+                  {twinSame ? t('numbers.twinRemoveHere') : t('numbers.twinKeepThere', { workspace: twinWs })}
+                </button>
+              ) : (
+                <button type="button" className="btn btn-secondary btn-sm" disabled={twinBusy} onClick={() => setTwinAsk('remove')}>
+                  {t('numbers.twinRemoveHere')}
+                </button>
+              )}
+              {!twin.canMove && state.status !== 'connected' && (
+                <button type="button" className="btn btn-ghost btn-sm" disabled={twinBusy} onClick={scanAnyway}>
+                  {t('numbers.twinScanAnyway')}
+                </button>
+              )}
+            </div>
+            )}
+          </div>
         ) : state.status === 'connected' ? (
           <div className="ui-fields">
             <p className="gr-banner is-ok" role="status">
@@ -1174,6 +1330,30 @@ function ConnectModal({
               <p className="ui-help" role="status">
                 {synced.busy ? t('numbers.syncing') : synced.error ? synced.error : synced.n !== null ? t('numbers.syncedAuto', { n: synced.n }) : ''}
               </p>
+            )}
+            {older && (
+              <div className="ui-fields" data-testid="line-older">
+                <p className="gr-banner is-warn" role="status">
+                  {t('numbers.olderFound', { line: older.name })}
+                </p>
+                {olderAsk && <p className="ui-help">{t('numbers.olderMergeBody', { line: older.name })}</p>}
+                <div className="gr-twin-actions">
+                  {olderAsk ? (
+                    <>
+                      <button type="button" className="btn btn-primary btn-sm" disabled={twinBusy} onClick={() => void mergeIntoOlder(older)} data-testid="line-older-confirm">
+                        {t('numbers.twinMerge')}
+                      </button>
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={twinBusy} onClick={() => setOlderAsk(false)}>
+                        {t('common.cancel')}
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-primary btn-sm" disabled={twinBusy} onClick={() => setOlderAsk(true)} data-testid="line-older-merge">
+                      {t('numbers.olderMerge', { line: older.name })}
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         ) : state.qr ? (

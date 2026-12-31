@@ -19,6 +19,8 @@ export interface EmailAttachment {
   content: string;
   contentType?: string;
   encoding?: 'utf8' | 'base64';
+  /** Imagen dentro del HTML (src="cid:…"): Resend la manda en línea con este Content-ID. */
+  contentId?: string;
 }
 
 interface SendOptions {
@@ -183,6 +185,7 @@ async function sendResend(opts: SendOptions): Promise<{ id?: string; ok: boolean
           filename: a.filename,
           content: a.encoding === 'base64' ? a.content : Buffer.from(a.content, 'utf8').toString('base64'),
           content_type: a.contentType,
+          ...(a.contentId ? { content_id: a.contentId } : {}),
         })),
       }),
     });
@@ -249,7 +252,8 @@ function captureEmail(opts: SendOptions): void {
       replyTo: opts.replyTo ?? null,
       subject: opts.subject,
       text: opts.text,
-      attachments: (opts.attachments ?? []).map((a) => a.filename),
+      attachments: (opts.attachments ?? []).filter((a) => !a.contentId).map((a) => a.filename),
+      ...(opts.attachments?.some((a) => a.contentId) ? { inline: opts.attachments.filter((a) => a.contentId).map((a) => a.contentId), html: opts.html ?? '' } : {}),
       at: new Date().toISOString(),
     };
     appendFileSync(file, `${JSON.stringify(line)}\n`);

@@ -52,6 +52,7 @@ import {
   fileKindForRequest,
   isFileBlockType,
   docsFileHref,
+  pasteTakesFiles,
   type DocsFileKind,
   type DocsFileSource,
 } from '@/lib/docs-files';
@@ -96,9 +97,13 @@ import {
   type DocsMarkTag,
 } from '@/lib/docs-richtext';
 import { blocksPageLinkIds, pageLinkHref, pageLinkHtml, subpageBlockTarget, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
+import { DOCS_PAGE_DRAG_TYPE, isPageDrag, parsePageDrag } from '@/lib/docs-drag';
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
+import { tableBlockToDatabase } from '@/lib/docs-table-to-database';
 import {
+  allTogglesAction,
   blockIndent,
+  collapsedAncestors,
   deleteRange,
   duplicateRange,
   expandRange,
@@ -111,6 +116,8 @@ import {
   moveRange,
   nextVisible,
   normalizeIndents,
+  replaceRange,
+  setAllToggles,
   setIndent,
   subtreeEnd,
 } from '@/lib/docs-blocks';
@@ -126,7 +133,7 @@ import {
   type DocsSnapshot,
 } from '@/lib/docs-history';
 import { DOCS_IMPORT_MAX_BYTES, docsImportKind } from '@/lib/docs-import';
-import DocsBlockEditor from './DocsBlockEditor';
+import DocsBlockEditor, { pastedBlocks } from './DocsBlockEditor';
 import { useDocsCollab, type DocsCoeditStructure, type DocsEditorApi, type DocsEditorMode } from './useDocsCollab';
 import MentionPopover from './MentionPopover';
 import UserMentionPopover, { type DateMentionOption } from './UserMentionPopover';
@@ -144,7 +151,11 @@ import DbRowPanel, { type DbRowPanelMode } from './database/DbRowPanel';
 import { rememberUploadPreview, rememberUploadSize, uploadPreview } from './DocsEditorImage';
 import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './DocsEditorPlugins';
 import EmojiShortcodePopover from './EmojiShortcodePopover';
+import DocsFindBar from './DocsFindBar';
+import { replaceAll, replaceOne, type DocsReplaceField } from '@/lib/docs-replace';
+import { loadDocsEmoji } from '@/lib/docs-emoji';
 import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
+import { readSkinTone, withSkinTone } from '@/lib/emoji-skin';
 
 /** Lo que el servidor fusionó (una automatización, una base, otra pestaña): se suma a lo que hay en pantalla. */
 export interface DocsRemoteMerge {
@@ -232,7 +243,8 @@ interface DocsEditorProps {
   /** Abre la subpágina recién creada con `/página` (como Notion: se entra a escribirla). */
   onOpenSubpage?: (id: string) => void;
   /** Muda una subpágina a otra página (soltar su fila sobre una página del árbol): true si se pudo. */
-  onMoveSubpage?: (id: string, parentId: string) => Promise<boolean>;
+  /** `after`: el bloque de la página nueva después del cual va su fila ('' = arriba; sin esto, al final). */
+  onMoveSubpage?: (id: string, parentId: string, after?: string) => Promise<boolean>;
   /** Docs: subpáginas directas de esta página. Debajo del texto se listan las que el texto todavía no linkea. */
   subpages?: Array<{ id: string; title: string; icon: string | null }>;
 }
@@ -766,7 +778,7 @@ export default function DocsEditor({
   const pageLinksEnabled = !embedded || Boolean(pageLinks);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   /** Destino del selector de archivos abierto desde el menú `/`. */
-  const uploadTarget = useRef<{ anchorId: string | null; replaceId: string | null; kind: DocsFileKind } | null>(null);
+  const uploadTarget = useRef<{ anchorId: string | null; replaceId: string | null; kind: DocsFileKind; swapId?: string } | null>(null);
   const [uploading, setUploading] = useState(0);
   /** Subidas de archivos en curso: cada una con su esqueleto en el lugar del bloque (lib/docs-upload-queue). */
   const uploadQueue = useMemo(() => createUploadQueue(), []);
@@ -1406,6 +1418,27 @@ export default function DocsEditor({
   /** Teclas del modo sugerir (se define más abajo, junto al cambio de bloque). */
   const suggestKeyDownRef = useRef<(index: number, e: React.KeyboardEvent<HTMLElement>) => boolean>(() => false);
 
+  /**
+   * Click en el espacio debajo del último bloque (como en Notion): el foco va a la línea vacía que ya
+   * está al final de la página o a una nueva. Así se sigue escribiendo después de un toggle, una
+   * imagen, una tabla o un divisor.
+   */
+  const focusLineAtEnd = useCallback(() => {
+    // Fuera del updater de setBlocks: el id nuevo tiene que ser el mismo que espera el foco.
+    const prev = blocksNow.current;
+    const last = prev[prev.length - 1];
+    if (last && last.type === 'paragraph' && blockIndent(last) === 0 && !htmlToFlatText(last.content ?? '').trim()) {
+      pendingFocusId.current = last.id;
+    } else {
+      const para: DocsBlock = { id: newId(), type: 'paragraph', content: '' };
+      const next = [...prev, para];
+      pendingFocusId.current = para.id;
+      setBlocks(next);
+      triggerSaveRef.current(next);
+    }
+    setFocusTick((v) => v + 1);
+  }, [setBlocks]);
+
   /** Línea para seguir escribiendo debajo del último bloque subido: la vacía que ya estaba ahí o una nueva, con el foco adentro. */
   const focusBelowUpload = useCallback(
     (last: string) => {
@@ -1587,6 +1620,81 @@ export default function DocsEditor({
       aborts.forEach((c) => c.abort());
     };
   }, []);
+
+  /**
+   * "Reemplazar" en una imagen, video, audio, PDF o archivo: el esqueleto ocupa
+   * su lugar mientras sube y el mismo bloque toma el archivo nuevo (mismo id,
+   * así los links y comentarios siguen; leyenda, ancho y alineación quedan).
+   */
+  const replaceFile = useCallback(
+    async (blockId: string, file: File) => {
+      if (!uploadsEnabled) return;
+      const i = blocks.findIndex((b) => b.id === blockId);
+      const target = blocks[i];
+      if (!target || !isFileBlockType(target.type)) return;
+      setUploadError(null);
+      const requested = target.type as DocsFileKind;
+      const u: PendingUpload = {
+        id: newId(),
+        group: newId(),
+        // Si el bloque se borra mientras sube, el archivo queda donde estaba.
+        anchorId: i > 0 ? blocks[i - 1].id : null,
+        beforeId: null,
+        swapId: target.id,
+        indent: blockIndent(target),
+        kind: fileKindForRequest(requested, file.type || 'application/octet-stream'),
+        requested,
+        name: cleanFileName(file.name) || t('editor.upload.untitledFile'),
+        size: file.size,
+        status: 'queued',
+        progress: 0,
+      };
+      uploadSources.current.set(u.id, file);
+      uploadQueue.add([u]);
+      if (u.kind === 'image' || u.kind === 'video') {
+        void localMediaSize(file, u.kind).then((size) => size && uploadQueue.measure(u.id, size.width, size.height));
+      }
+      const max = await uploadLimit(uploadUrl);
+      uploadMax.current = max;
+      if (uploadsDisposed.current || !uploadQueue.find(u.id)) return;
+      if (u.size > max) {
+        uploadQueue.fail(u.id, 'tooLarge', max);
+        return;
+      }
+      if (!(await runUpload(u.id))) return;
+      // El botón que se apretó ya no está: si el foco quedó suelto, vuelve al bloque (no a la página, donde corren los atajos).
+      const active = document.activeElement;
+      if (!active || active === document.body || active === fileInputRef.current) {
+        blocksWrapRef.current?.querySelector<HTMLElement>(`[data-block-anchor="${CSS.escape(target.id)}"] .docs-file-block`)?.focus();
+      }
+    },
+    [uploadsEnabled, blocks, uploadQueue, uploadUrl, runUpload, t],
+  );
+
+  /** Abre el selector para reemplazar el archivo de un bloque (uno solo, del mismo tipo salvo "archivo"). */
+  const pickReplacement = useCallback(
+    (blockId: string) => {
+      const target = blocks.find((b) => b.id === blockId);
+      const input = fileInputRef.current;
+      if (!target || !isFileBlockType(target.type) || !input) return;
+      const kind = target.type as DocsFileKind;
+      uploadTarget.current = { anchorId: null, replaceId: null, kind, swapId: target.id };
+      input.accept = acceptFor(kind);
+      input.multiple = false;
+      input.value = '';
+      // Si se cierra el selector sin elegir, el próximo "/imagen" vuelve a aceptar varios.
+      input.addEventListener(
+        'cancel',
+        () => {
+          input.multiple = true;
+          if (uploadTarget.current?.swapId) uploadTarget.current = null;
+        },
+        { once: true },
+      );
+      input.click();
+    },
+    [blocks],
+  );
 
   /** Pegar archivos en un bloque: si es un párrafo vacío, lo reemplaza. */
   const handlePasteFiles = useCallback(
@@ -2093,6 +2201,10 @@ export default function DocsEditor({
       setBlocks((prev) => {
         const next = prev.map((b, i) => {
           if (i !== index) return b;
+          // Tabla → base: las celdas pasan a filas y propiedades (no una base vacía que pisa la tabla).
+          if (b.type === 'table' && type === 'database' && !extra.linked) {
+            return tableBlockToDatabase(b, { name: t('database.defaults.name'), column: (n) => t('database.defaults.column', { n }) });
+          }
           const converted: DocsBlock = {
             ...b,
             type,
@@ -2316,6 +2428,7 @@ export default function DocsEditor({
         const input = fileInputRef.current;
         if (input) {
           input.accept = acceptFor(cmd.type as DocsFileKind);
+          input.multiple = true;
           input.value = '';
           input.click();
         }
@@ -3185,13 +3298,17 @@ export default function DocsEditor({
       const shortcode = !isCode ? matchEmojiShortcode(beforeCaret) : null;
       if (shortcode) {
         const [before, after] = splitHtmlAt(removeHtmlRange(text, shortcode.start, caret), shortcode.start);
-        updateBlock(index, { content: `${before}${shortcode.emoji}${after}` });
-        pendingCaret.current = { index, offset: shortcode.start + shortcode.emoji.length };
+        // Con el tono de piel elegido en el selector de íconos (`:wave:` da la mano de ese tono).
+        const emoji = withSkinTone(shortcode.emoji, readSkinTone());
+        updateBlock(index, { content: `${before}${emoji}${after}` });
+        pendingCaret.current = { index, offset: shortcode.start + emoji.length };
         setFocusTick((v) => v + 1);
         setEmojiPick(null);
         closeSlash();
         return;
       }
+      // Con el primer `:` se pide el conjunto completo de emojis (una vez): para cuando hay dos letras, ya está.
+      if (!isCode && beforeCaret.endsWith(':')) void loadDocsEmoji().catch(() => {});
       const emojiQuery = !isCode ? matchEmojiQuery(beforeCaret) : null;
       if (emojiQuery && emojiSuggestions(emojiQuery.query, 1).length > 0) {
         setEmojiPick({ index, query: emojiQuery.query, start: emojiQuery.start, end: caret });
@@ -3620,6 +3737,34 @@ export default function DocsEditor({
         editBlock(res.start, res.blocks);
       }
     }
+  };
+
+  /**
+   * Pegar con bloques seleccionados: lo pegado los reemplaza, como en cualquier editor de texto (en
+   * Notion no pasa nada). Se lee igual que un pegado en un párrafo; los archivos no reemplazan.
+   */
+  const handleSelectionPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (!blockSel || e.target !== e.currentTarget || mode !== 'edit') return;
+    const cd = e.clipboardData;
+    const html = cd.getData('text/html');
+    const plain = cd.getData('text/plain');
+    if (pasteTakesFiles(Array.from(cd.files ?? []), html, plain)) return;
+    // Un bloque sincronizado se pega en un bloque, no sobre una selección (no reemplaza con el código).
+    if (/^zerosoft-synced:/.test(plain.trim())) return;
+    let pasted = pastedBlocks(html, plain, 'paragraph');
+    if (!pasted) {
+      const content = html ? sanitizeRichHtml(html).replace(/\n+$/g, '') : escapeHtml(plain);
+      if (!htmlToFlatText(content).trim()) return;
+      pasted = [{ id: crypto.randomUUID(), type: 'paragraph', content }];
+    }
+    const res = replaceRange(blocks, selMin, selMax, pasted);
+    if (!res) return;
+    e.preventDefault();
+    commitBlocks(res.blocks);
+    const last = res.blocks[res.end];
+    // El cursor queda al final de lo pegado; si termina en una tabla o imagen, queda seleccionada.
+    if (last && isTextBlockType(last.type)) editBlock(res.end, res.blocks);
+    else setBlockSel({ anchor: res.end, focus: res.end });
   };
 
   /**
@@ -4173,10 +4318,26 @@ export default function DocsEditor({
 
   // Link a un bloque (#<id>, "Copiar link al bloque", un resultado de la búsqueda): al abrir la página se
   // va a ese bloque y se marca un momento.
+  // Bloque al que ir cuando se terminen de abrir los toggles que lo esconden.
+  const pendingGoto = useRef<string | null>(null);
   const goToBlock = useCallback((id: string): boolean => {
     const el = document.querySelector<HTMLElement>(`[data-block-anchor="${CSS.escape(id)}"]`);
     if (!el) return false;
     const shown = (n: HTMLElement) => n.offsetParent !== null;
+    // Quien edita: se abren los toggles plegados que lo esconden (como en Notion) y se va al bloque.
+    if (!shown(el) && mode === 'edit') {
+      const i = blocks.findIndex((b) => b.id === id);
+      const open = new Set((i === -1 ? [] : collapsedAncestors(blocks, i)).map((k) => blocks[k].id));
+      if (open.size > 0) {
+        setBlocks((prev) => {
+          const next = prev.map((b) => (open.has(b.id) ? { ...b, collapsed: false } : b));
+          triggerSave(next);
+          return next;
+        });
+        pendingGoto.current = id;
+        return true;
+      }
+    }
     // Dentro de un toggle cerrado no se ve: se marca el bloque visible que lo contiene (el toggle),
     // que es un hermano anterior o un ancestro según cómo cuelgue.
     let target: HTMLElement | null = shown(el) ? el : null;
@@ -4194,7 +4355,136 @@ export default function DocsEditor({
     mark.classList.add('is-linked');
     window.setTimeout(() => mark.classList.remove('is-linked'), 2400);
     return true;
+  }, [blocks, mode, setBlocks, triggerSave]);
+  useEffect(() => {
+    const id = pendingGoto.current;
+    if (!id) return;
+    pendingGoto.current = null;
+    goToBlock(id);
+  }, [blocks, goToBlock]);
+
+  // Buscar en la página (Cmd+F), solo en la página completa de Docs (no embebida en Notes o Talk).
+  const [find, setFind] = useState<{ query: string; focus: number } | null>(null);
+  const findOpen = useRef(false);
+  findOpen.current = find !== null;
+  const [findStep, setFindStep] = useState<{ dir: 1 | -1; n: number } | null>(null);
+  /** Dónde estaba el cursor al abrir: al cerrar con Esc vuelve ahí. */
+  const findReturn = useRef<{ el: HTMLElement | null; range: Range | null } | null>(null);
+  useEffect(() => {
+    if (embedded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      // Adentro de un diálogo (compartir, Cmd+P) el atajo es del diálogo.
+      if (e.target instanceof Element && e.target.closest('dialog, [role="dialog"]')) return;
+      const key = e.key.toLowerCase();
+      if (key === 'f' && !e.shiftKey) {
+        e.preventDefault();
+        const sel = window.getSelection();
+        const inPage = !!sel && sel.rangeCount > 0 && !!rootRef.current?.contains(sel.anchorNode);
+        const picked = inPage ? sel!.toString().trim() : '';
+        if (!findOpen.current) {
+          const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          findReturn.current = { el: active, range: inPage ? sel!.getRangeAt(0).cloneRange() : null };
+        }
+        setFind((f) => ({
+          query: picked && !picked.includes('\n') && picked.length <= 200 ? picked : f?.query ?? '',
+          focus: (f?.focus ?? 0) + 1,
+        }));
+        return;
+      }
+      if (key === 'g' && findOpen.current) {
+        e.preventDefault();
+        setFindStep((s) => ({ dir: e.shiftKey ? -1 : 1, n: (s?.n ?? 0) + 1 }));
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [embedded]);
+  const closeFind = useCallback(() => {
+    setFind(null);
+    const back = findReturn.current;
+    findReturn.current = null;
+    if (back?.el?.isConnected) back.el.focus({ preventScroll: true });
+    if (back?.range && back.range.startContainer.isConnected) {
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(back.range);
+    }
   }, []);
+  /** Reemplazar desde la barra de Cmd+F: un paso del historial (⌘Z lo deshace) y se guarda. */
+  const replaceForFind = useMemo(() => {
+    const apply = (res: { title: string; blocks: DocsBlock[] } | null) => {
+      if (!res) return;
+      const titleChanged = res.title !== titleNow.current;
+      if (titleChanged) setTitle(res.title);
+      if (res.blocks !== blocksNow.current) setBlocks(res.blocks);
+      triggerSaveRef.current(res.blocks, titleChanged ? res.title : undefined);
+    };
+    const canEdit = (i: number) => !noEditRef.current[i];
+    return {
+      one: (field: DocsReplaceField, nth: number, ofField: number, query: string, text: string) => {
+        const res = replaceOne(titleNow.current, blocksNow.current, field, nth, ofField, query, text, canEdit);
+        apply(res);
+        return !!res;
+      },
+      all: (query: string, text: string) => {
+        const res = replaceAll(titleNow.current, blocksNow.current, query, text, canEdit);
+        if (res.count) apply(res);
+        return res.count;
+      },
+    };
+  }, [setBlocks]);
+  /** Abre los toggles cerrados que esconden el bloque (como Notion); en edición queda guardado. */
+  const revealForFind = useCallback(
+    (id: string): boolean => {
+      const i = blocks.findIndex((b) => b.id === id);
+      const open = new Set((i === -1 ? [] : collapsedAncestors(blocks, i)).map((k) => blocks[k].id));
+      if (open.size === 0) return false;
+      setBlocks((prev) => {
+        const next = prev.map((b) => (open.has(b.id) ? { ...b, collapsed: false } : b));
+        if (mode === 'edit') triggerSave(next);
+        return next;
+      });
+      return true;
+    },
+    [blocks, mode, setBlocks, triggerSave],
+  );
+
+  // Abrir o cerrar todos los toggles (⌘⌥T / Ctrl+Alt+T y el menú de la página), como Notion.
+  const togglesAction = useMemo(() => allTogglesAction(blocks), [blocks]);
+  const applyAllToggles = useCallback(() => {
+    const action = allTogglesAction(blocks);
+    if (!action) return;
+    const next = setAllToggles(blocks, action === 'collapse');
+    if (next === blocks) return;
+    // Si el cursor queda adentro de un toggle que se cierra, pasa al toggle de afuera de todo.
+    const at = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('[data-block-anchor]') : null;
+    const i = at ? next.findIndex((b) => b.id === at.dataset.blockAnchor) : -1;
+    const outer = i !== -1 && hiddenBlocks(next)[i] ? collapsedAncestors(next, i)[0] : undefined;
+    setBlocks(next);
+    if (mode === 'edit') triggerSave(next);
+    if (outer !== undefined) {
+      pendingCaret.current = { index: outer, offset: htmlToFlatText(next[outer].content ?? '').length };
+      setFocusIndex(outer);
+      setFocusTick((v) => v + 1);
+    }
+  }, [blocks, mode, setBlocks, triggerSave]);
+  const applyAllTogglesRef = useRef(applyAllToggles);
+  applyAllTogglesRef.current = applyAllToggles;
+  useEffect(() => {
+    if (embedded) return;
+    const onKey = (e: KeyboardEvent) => {
+      // e.code: con Option en Mac e.key es "†". AltGr (Ctrl+Alt en Windows) escribe letras: no es el atajo.
+      const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey && !e.getModifierState('AltGraph');
+      if (!mod || !e.altKey || e.shiftKey || e.code !== 'KeyT' || e.isComposing) return;
+      if (e.target instanceof Element && e.target.closest('dialog, [role="dialog"]')) return;
+      e.preventDefault();
+      applyAllTogglesRef.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [embedded]);
+
   const hashDone = useRef(false);
   useEffect(() => {
     if (hashDone.current || embedded) return;
@@ -4207,7 +4497,8 @@ export default function DocsEditor({
     if (embedded) return;
     const onGoto = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
-      if (typeof id === 'string' && id) goToBlock(id);
+      // preventDefault: el índice de la página sabe que el editor se ocupó.
+      if (typeof id === 'string' && id && goToBlock(id)) e.preventDefault();
     };
     window.addEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
     return () => window.removeEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
@@ -4250,8 +4541,8 @@ export default function DocsEditor({
   );
 
   // Callbacks estables para los bloques (memo): siempre llaman a la versión más nueva.
-  const latest = useRef({ handleBlockChange, handleKeyDown, handleFocus, fileHref, handlePasteFiles, handlePasteBlocks, onPasteUrl, onPasteSynced, runButton, openInlineEquation, deleteBlocks, editBlock });
-  latest.current = { handleBlockChange, handleKeyDown, handleFocus, fileHref, handlePasteFiles, handlePasteBlocks, onPasteUrl, onPasteSynced, runButton, openInlineEquation, deleteBlocks, editBlock };
+  const latest = useRef({ handleBlockChange, handleKeyDown, handleFocus, fileHref, handlePasteFiles, pickReplacement, handlePasteBlocks, onPasteUrl, onPasteSynced, runButton, openInlineEquation, deleteBlocks, editBlock });
+  latest.current = { handleBlockChange, handleKeyDown, handleFocus, fileHref, handlePasteFiles, pickReplacement, handlePasteBlocks, onPasteUrl, onPasteSynced, runButton, openInlineEquation, deleteBlocks, editBlock };
   const stable = useMemo(
     () => ({
       onChange: (...a: Parameters<typeof handleBlockChange>) => latest.current.handleBlockChange(...a),
@@ -4259,6 +4550,7 @@ export default function DocsEditor({
       onFocus: (...a: Parameters<typeof handleFocus>) => latest.current.handleFocus(...a),
       fileHref: (...a: Parameters<typeof fileHref>) => latest.current.fileHref(...a),
       onPasteFiles: (...a: Parameters<typeof handlePasteFiles>) => latest.current.handlePasteFiles(...a),
+      onReplaceFile: (blockId: string) => latest.current.pickReplacement(blockId),
       onPasteBlocks: (...a: Parameters<typeof handlePasteBlocks>) => latest.current.handlePasteBlocks(...a),
       onPasteUrl: (...a: Parameters<typeof onPasteUrl>) => latest.current.onPasteUrl(...a),
       onPasteSynced: (...a: Parameters<typeof onPasteSynced>) => latest.current.onPasteSynced(...a),
@@ -4365,6 +4657,7 @@ export default function DocsEditor({
                     onTurnInto={(cmd) => convertBlock(index, cmd.type, cmd.level, undefined, 0, { toggle: cmd.toggle, linked: cmd.linked })}
                     onColor={(c) => setBlockColor(index, c)}
                     onDuplicate={() => duplicateBlocks(index, index)}
+                    onReplace={uploadsEnabled && isFileBlockType(block.type) && !noEdit[index] ? () => pickReplacement(block.id) : undefined}
                     onCopyLink={
                       embedded
                         ? undefined
@@ -4423,6 +4716,7 @@ export default function DocsEditor({
                   cellMentionPage={embedded || mode !== 'edit' ? undefined : page.id}
                   database={block.type === 'database' || block.type === 'meeting' ? dbHooks : undefined}
                   onPasteFiles={uploadsEnabled && mode === 'edit' ? stable.onPasteFiles : undefined}
+                  onReplaceFile={uploadsEnabled && mode === 'edit' && !noEdit[index] ? stable.onReplaceFile : undefined}
                   onPasteBlocks={mode === 'edit' ? stable.onPasteBlocks : undefined}
                   onPasteUrl={(embedded && !pageLinks) || mode !== 'edit' ? undefined : stable.onPasteUrl}
                   onPasteSynced={embedded || mode !== 'edit' ? undefined : stable.onPasteSynced}
@@ -4431,6 +4725,7 @@ export default function DocsEditor({
                   trail={block.type === 'breadcrumb' ? trail : undefined}
                   subpage={block.type === 'subpage' ? (subpageById.get(subpageBlockTarget(block) ?? '') ?? null) : undefined}
                   onOpenSubpage={block.type === 'subpage' ? onOpenSubpage : undefined}
+                  subpageDragFrom={block.type === 'subpage' && onMoveSubpage && mode === 'edit' ? page.id : undefined}
                   onRunButton={stable.onRunButton}
                   onDeleteBlock={mode === 'edit' ? stable.onDeleteBlock : undefined}
                   onInlineEquation={stable.onInlineEquation}
@@ -4745,7 +5040,10 @@ export default function DocsEditor({
       } else {
         // "/imagen" en una línea vacía: el esqueleto va arriba y la línea queda debajo, con el foco.
         out.push(...renderUploads(slots.before.get(b.id), i));
-        out.push(renderLeaf(b, i));
+        // Reemplazando su archivo: el esqueleto ocupa el lugar del bloque hasta que termina (o se cancela).
+        const swapping = slots.swap.get(b.id);
+        if (swapping) out.push(...renderUploads(swapping, i));
+        else out.push(renderLeaf(b, i));
         out.push(...renderUploads(slots.after.get(b.id), i));
         i++;
       }
@@ -4846,6 +5144,23 @@ export default function DocsEditor({
                     {t('editor.duplicate')}
                   </button>
                 )}
+                {togglesAction && !embedded && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="docs-menu-item"
+                    data-testid="docs-all-toggles"
+                    // El atajo va en el tooltip: al lado del texto no entra en el menú de 240px en es/pt.
+                    title={IS_MAC ? '⌘⌥T' : 'Ctrl+Alt+T'}
+                    aria-keyshortcuts={IS_MAC ? 'Meta+Alt+T' : 'Control+Alt+T'}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      applyAllToggles();
+                    }}
+                  >
+                    {t(togglesAction === 'expand' ? 'editor.expandAllToggles' : 'editor.collapseAllToggles')}
+                  </button>
+                )}
                 {menuExtra && (
                   <>
                     <hr className="docs-menu-divider" />
@@ -4930,6 +5245,19 @@ export default function DocsEditor({
         </div>
       </div>
 
+      )}
+
+      {find && (
+        <DocsFindBar
+          rootRef={rootRef}
+          version={blocks}
+          initialQuery={find.query}
+          focusSignal={find.focus}
+          step={findStep}
+          reveal={revealForFind}
+          onClose={closeFind}
+          replace={mode === 'edit' ? replaceForFind : undefined}
+        />
       )}
 
       {embedded ? null : coverUrl ? (
@@ -5076,6 +5404,7 @@ export default function DocsEditor({
         tabIndex={-1}
         aria-label={blockSel ? t('editor.selection.label', { count: selMax - selMin + 1 }) : undefined}
         onKeyDown={handleSelectionKeyDown}
+        onPaste={handleSelectionPaste}
         onMouseDown={(e) => {
           // Un click (salvo Shift+click en el asa) deja la selección de bloques.
           if (blockSel && !(e.shiftKey && (e.target as HTMLElement).closest('.docs-block-grip'))) setBlockSel(null);
@@ -5086,6 +5415,14 @@ export default function DocsEditor({
           }
         }}
         onDragOver={(e) => {
+          // Una página arrastrada desde otra página abierta o del árbol: se muestra dónde cae su fila.
+          if (isPageDrag(e.dataTransfer.types)) {
+            if (!onMoveSubpage || mode !== 'edit') return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            setFileDropLine(computeDrop(e.clientX, e.clientY, false, blocks)?.line ?? null);
+            return;
+          }
           if (!uploadsEnabled || !Array.from(e.dataTransfer.types).includes('Files')) return;
           e.preventDefault();
           e.dataTransfer.dropEffect = 'copy';
@@ -5094,7 +5431,41 @@ export default function DocsEditor({
         onDragLeave={(e) => {
           if (!blocksWrapRef.current?.contains(e.relatedTarget as Node | null)) setFileDropLine(null);
         }}
+        onDragEnd={() => setFileDropLine(null)}
         onDrop={(e) => {
+          if (isPageDrag(e.dataTransfer.types)) {
+            // Nunca entra como texto en un bloque (el navegador pegaría el link).
+            e.preventDefault();
+            e.stopPropagation();
+            setFileDropLine(null);
+            if (!onMoveSubpage || mode !== 'edit') return;
+            const drag = parsePageDrag(e.dataTransfer.getData(DOCS_PAGE_DRAG_TYPE));
+            if (!drag || drag.id === page.id) return;
+            const target = computeDrop(e.clientX, e.clientY, false, blocks);
+            const own = blocks.findIndex((b) => subpageBlockTarget(b) === drag.id);
+            if (own >= 0) {
+              // Ya es de esta página: la fila cambia de lugar.
+              setBlocks((prev) => {
+                const i = prev.findIndex((b) => subpageBlockTarget(b) === drag.id);
+                if (i < 0) return prev;
+                let to = target ? target.index : prev.length;
+                if (to === i || to === i + 1) return prev;
+                if (i < to) to -= 1;
+                const rest = prev.filter((_, k) => k !== i);
+                rest.splice(to, 0, target?.indent !== undefined ? setIndent(prev[i], target.indent) : prev[i]);
+                const out = normalizeIndents(rest);
+                triggerSave(out);
+                return out;
+              });
+              return;
+            }
+            // De otra página: se muda acá, con su fila donde se soltó (el servidor chequea que se puedan editar las dos).
+            const at = target ? target.index - 1 : blocks.length - 1;
+            void onMoveSubpage(drag.id, page.id, at >= 0 ? (blocks[at]?.id ?? '') : '').then((ok) => {
+              if (!ok) setUploadError(t('editor.subpageMoveFailed'));
+            });
+            return;
+          }
           if (!uploadsEnabled || !Array.from(e.dataTransfer.types).includes('Files')) return;
           e.preventDefault();
           setFileDropLine(null);
@@ -5121,6 +5492,20 @@ export default function DocsEditor({
             ),
         )}
       </div>
+
+      {mode === 'edit' && !embedded && (
+        // Espacio para seguir escribiendo debajo del último bloque; con teclado ya está Enter.
+        <div
+          className="docs-blocks-tail"
+          aria-hidden
+          data-testid="docs-blocks-tail"
+          onMouseDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            focusLineAtEnd();
+          }}
+        />
+      )}
 
       {looseSubpages.length > 0 && (
         <nav className="docs-subpages docs-subpages-inline" aria-label={t('share.subpages')} data-testid="docs-subpages">
@@ -5150,7 +5535,12 @@ export default function DocsEditor({
             const target = uploadTarget.current;
             uploadTarget.current = null;
             e.target.value = '';
+            e.target.multiple = true;
             if (files.length === 0) return;
+            if (target?.swapId) {
+              void replaceFile(target.swapId, files[0]);
+              return;
+            }
             void uploadFiles(files, target ? target.anchorId : blocks[blocks.length - 1]?.id ?? null, {
               replaceId: target?.replaceId,
               kind: target?.kind,

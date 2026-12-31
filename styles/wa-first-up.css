@@ -31,6 +31,9 @@
   padding: 0 5px; line-height: 1.5; border-radius: var(--radius-1);
   color: var(--wa-chip-on-ink, var(--ink-2)); background: var(--wa-chip-bg, transparent);
 }
+/* Retro: la etiqueta (VIP, Pregunta, Tuyo) es un rótulo en relieve como las fechas del chat y los .badge del aspecto.
+   Su cara gris sobre la tarjeta (gris en Inbox claro) no se distinguía y quedaba texto suelto. */
+html[data-look='retro'] .wa-firstup-tag { padding: 0 6px; color: var(--ink); background: var(--rt-face); border-radius: 0; box-shadow: var(--rt-raised); }
 .wa-firstup-done { flex: none; min-width: 32px; min-height: 32px; padding-inline: 6px; color: var(--wa-icon, var(--ink-2)); }
 .wa-firstup-done:hover { color: var(--wa-primary-ink, var(--ink)); }
 .wa-firstup-msg { margin: 0; padding: 12px 14px; font-size: 0.8125rem; color: var(--wa-text-2, var(--ink-2)); }

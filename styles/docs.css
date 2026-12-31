@@ -222,6 +222,8 @@
   line-height: 1.1;
 }
 .docs-cell-page { display: inline-flex; align-items: center; gap: 8px; }
+/* El ícono (emoji, imagen o el documento genérico) ocupa siempre lo mismo: los títulos quedan alineados. */
+.docs-cell-page > :first-child { flex: none; display: inline-flex; justify-content: center; width: 18px; line-height: 1; }
 .docs-inline-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .docs-inline-link:hover { color: var(--accent-ink); }
 
@@ -391,6 +393,7 @@
 }
 .docs-save-status.is-error { color: var(--bad-ink); white-space: normal; }
 .docs-top-btn[aria-pressed='true'] { background: var(--ui-hover); }
+.docs-top-icon { display: none; flex: none; }
 .docs-top-count {
   display: inline-flex;
   align-items: center;
@@ -492,7 +495,10 @@
   line-height: 1.04;
   letter-spacing: -0.005em;
   color: var(--ink);
-  text-wrap: balance;
+  /* Corte normal, como en Notion: un título largo llena el ancho de la columna y al escribir las líneas de arriba
+     no saltan. balance (y pretty, que en Chrome rearma las últimas 4 líneas) lo dejaban en líneas de ~60% del ancho
+     que se volvían a repartir en cada tecla. */
+  text-wrap: wrap;
   overflow-wrap: anywhere;
   outline: none;
   caret-color: var(--ink);
@@ -504,6 +510,8 @@
 /* ---------- 5. Bloques (edición) ---------- */
 
 .docs-blocks { position: relative; display: flex; flex-direction: column; min-width: 0; }
+/* Debajo del último bloque: un click sigue escribiendo ahí (DocsEditor › focusLineAtEnd). */
+.docs-blocks-tail { flex: none; height: 96px; margin-bottom: -96px; cursor: text; }
 .docs-block-outer { position: relative; min-width: 0; }
 .docs-block { display: flex; align-items: flex-start; gap: 10px; padding: 1px 0; min-width: 0; }
 
@@ -1032,6 +1040,11 @@
 /* Mientras se arrastra: lo que se lleva queda marcado y una línea muestra dónde va a caer. */
 .docs-table td.is-moving,
 .docs-table th.is-moving { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+/* Rango elegido con Shift+clic para combinar: un velo y un borde de tinta, sin tapar el color de la celda. */
+.docs-table td.is-in-range,
+.docs-table th.is-in-range { box-shadow: inset 0 0 0 2px var(--ink); }
+.docs-table td.is-in-range .docs-table-cell,
+.docs-table th.is-in-range .docs-table-cell { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .docs-table .drop-above { box-shadow: inset 0 2px 0 var(--ink); }
 .docs-table .drop-below { box-shadow: inset 0 -2px 0 var(--ink); }
 .docs-table .drop-left { box-shadow: inset 2px 0 0 var(--ink); }
@@ -1411,8 +1424,49 @@
 }
 .emoji-picker-top { display: flex; gap: 6px; }
 .emoji-picker-search { flex: 1; min-width: 0; }
-.emoji-picker-body { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-.emoji-picker-category { display: flex; flex-direction: column; gap: 6px; }
+.emoji-picker-body { position: relative; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.emoji-picker-category { display: flex; flex-direction: column; gap: 6px; flex: none; }
+/* Atajos a cada grupo: una fila que se desplaza de costado dentro del selector si no entra. */
+.emoji-picker-groups { display: flex; gap: 2px; flex: none; overflow-x: auto; scrollbar-width: none; }
+.emoji-picker-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.emoji-picker-group:hover { background: var(--brand-enamel); }
+.emoji-picker-group:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* Tono de piel: un botón al lado de la búsqueda y, al tocarlo, una fila con los seis tonos. */
+.emoji-picker-tone-btn,
+.emoji-picker-tone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  font-size: 1.0625rem;
+  cursor: pointer;
+}
+.emoji-picker-tones { display: flex; gap: 2px; flex: none; }
+.emoji-picker-tone { flex: 1 1 0; width: auto; }
+.emoji-picker-tone-btn:hover,
+.emoji-picker-tone:hover,
+.emoji-picker-tone.sel { background: var(--brand-enamel); }
+.emoji-picker-tone.sel { box-shadow: inset 0 0 0 1px var(--ink); }
+.emoji-picker-tone-btn:focus-visible,
+.emoji-picker-tone:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .emoji-picker-cat-name { font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
 .emoji-picker-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
 .emoji-picker-item {
@@ -1432,6 +1486,14 @@
 .emoji-picker-item.sel { box-shadow: inset 0 0 0 1px var(--ink); }
 .emoji-picker-item:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .emoji-picker-empty { padding: 10px; font-size: 0.8125rem; color: var(--brand-gray-2); text-align: center; }
+/* En pantallas táctiles cada emoji y cada atajo miden 40 px o más: el selector se ensancha y lleva 7 por fila. */
+@media (hover: none) {
+  .emoji-picker-popover { width: min(340px, calc(100vw - 16px)); }
+  .emoji-picker-grid { grid-template-columns: repeat(7, 1fr); }
+  .emoji-picker-group { flex-basis: 40px; height: 40px; }
+  .emoji-picker-tone-btn { width: 40px; height: 40px; }
+  .emoji-picker-tone { height: 40px; }
+}
 
 /* ---------- 8. Panel lateral: comentarios y versiones ---------- */
 
@@ -1792,6 +1854,21 @@ dialog.docs-share { width: min(560px, calc(100vw - 32px)); }
   .docs-save-status { display: none; }
   .docs-save-status.is-error { display: inline-flex; }
   .docs-published { display: none; }
+  /* Barra de la página en el teléfono: botones de 40px para el dedo, y Comentarios como ícono (con la palabra
+     para lectores de pantalla) para que el título de la página no quede en tres letras. */
+  .docs-page-actions { gap: 2px; }
+  .docs-page-actions .btn-sm { min-height: 40px; }
+  .docs-page-actions .btn-icon,
+  .docs-page-actions .docs-top-btn:has(.docs-top-icon) { min-width: 40px; justify-content: center; }
+  .docs-top-icon { display: block; }
+  .docs-top-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
   .docs-breadcrumb-segment:not(:last-child) { display: none; }
   .docs-breadcrumb-segment:last-child::before { content: none; }
   .docs-trash-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; }
@@ -2203,6 +2280,22 @@ dialog.docs-share { width: min(560px, calc(100vw - 32px)); }
 .docs-media-tool:hover,
 .docs-media-tool.active { background: var(--ui-hover); color: var(--ink); }
 .docs-media-tool:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+/* Sin hover (teléfono), la barra y las asas invisibles no toman toques: antes, tocar la
+   esquina de una imagen la bajaba o abría Reemplazar sin que se viera nada. El primer
+   toque enfoca el bloque y las muestra; el segundo usa el botón. */
+@media (hover: none) {
+  .docs-file-block:not(:focus-within) .docs-media-toolbar,
+  .docs-file-block:not(:focus-within) .docs-media-handle { pointer-events: none; }
+}
+/* Para el dedo, botones de 40 px. La barra no pasa del ancho del bloque. En audio va
+   arriba, junto al nombre, y no tapa el reproductor. */
+@media (pointer: coarse) {
+  .docs-media-toolbar { max-width: calc(100% - 12px); flex-wrap: wrap; justify-content: flex-end; }
+  .docs-media-tool { width: 40px; height: 40px; }
+  .docs-file-block-file .docs-file-card { min-height: 52px; }
+  .docs-file-block-audio .docs-media-toolbar { top: 6px; transform: none; }
+  .docs-file-block-audio .docs-audio-name { display: flex; align-items: center; min-height: 40px; padding-right: 140px; }
+}
 .docs-media-caption { margin-top: 6px; font-size: 0.875rem; color: var(--brand-gray-2); min-height: 1.4em; }
 .docs-media-align-center .docs-media-caption { text-align: center; }
 .docs-media-align-right .docs-media-caption { text-align: right; }
@@ -2667,6 +2760,15 @@ blockquote.docs-comment-quote { cursor: default; white-space: normal; }
 .docs-diff-run { margin: 4px 0 10px; font-size: 0.75rem; color: var(--ink-3); }
 .docs-diff-empty { color: var(--ink-3); }
 .docs-versions-first { margin-top: 8px; }
+/* Restaurar un solo bloque (vista "Comparar con la actual"). */
+.docs-diff-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
+.docs-diff-restore { flex: none; margin: -4px 0; }
+@media (pointer: coarse) {
+  .docs-diff-restore { --btn-h: 40px; min-height: 40px; margin: 0; }
+}
+.docs-versions-restored { margin: 0 0 8px; }
+.docs-versions-restored:empty { margin: 0; }
+.docs-versions-restored:focus { outline: none; }
 
 /* Teamspaces en el sidebar. */
 .docs-teamspaces { margin: 8px 0; }
@@ -2882,7 +2984,8 @@ body:has(.docs-touchbar) .docs-editor { padding-bottom: 220px; }
 .docs-shared-first-meta { flex-shrink: 0; color: var(--ink-2); font-size: 0.8125rem; }
 
 /* Conteo de palabras al final del menú "…" de la página. */
-.docs-menu-stats { padding: 6px 10px; font-size: 0.75rem; color: var(--brand-gray-2); }
+/* Balanceado: "1 min read" no queda solo en la segunda línea. */
+.docs-menu-stats { padding: 6px 10px; font-size: 0.75rem; color: var(--brand-gray-2); text-wrap: balance; }
 
 /* Imagen que no se pudo cargar del almacenamiento: aviso en lugar del ícono roto. */
 .docs-image-error { display: grid; gap: 2px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: var(--radius-1); background: var(--brand-enamel); font-size: 0.875rem; color: var(--ink); }
@@ -2925,3 +3028,30 @@ body:has(.docs-touchbar) .docs-editor { padding-bottom: 220px; }
 .docs-menu-font[data-font='serif'] .docs-menu-font-sample { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; }
 .docs-menu-font[data-font='mono'] .docs-menu-font-sample { font-family: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; }
 @media (pointer: coarse) { .docs-menu-font { min-height: 44px; } }
+
+/* Buscar en la página (Cmd+F): flota arriba a la derecha, debajo de la barra de la página. */
+.docs-find-wrap { position: sticky; top: calc(var(--band-h) + 48px); z-index: 29; height: 0; display: flex; align-items: flex-start; justify-content: flex-end; padding: 0 16px; pointer-events: none; }
+.docs-find { pointer-events: auto; display: flex; align-items: center; gap: 2px; margin-top: 8px; width: min(360px, 100%); padding: 0 4px 0 0; border: 1px solid var(--ink); border-radius: var(--radius-1); background: var(--bg); color: var(--ink); }
+.docs-find-input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: 0.875rem; outline: none; }
+.docs-find:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
+.docs-find-count { flex: none; min-width: 3.5em; text-align: right; font-size: 0.8125rem; color: var(--brand-gray-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.docs-find-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius-1); background: none; color: inherit; cursor: pointer; }
+.docs-find-btn:hover:not(:disabled) { background: var(--ui-hover); }
+.docs-find-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.docs-find-btn:disabled { opacity: 0.35; cursor: default; }
+.docs-find-btn[aria-expanded='true'] { background: var(--ui-hover); }
+/* Reemplazar: una segunda fila adentro del mismo recuadro. */
+.docs-find.is-replacing { flex-wrap: wrap; width: min(420px, 100%); }
+/* Los campos ceden ancho antes de que un botón pase de fila. */
+.docs-find.is-replacing .docs-find-input { flex-basis: 0; }
+.docs-find-replace { flex: 1 0 100%; display: flex; align-items: center; gap: 2px; min-width: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); }
+.docs-find-text-btn { flex: none; height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius-1); background: none; color: inherit; font: inherit; font-size: 0.8125rem; white-space: nowrap; cursor: pointer; }
+.docs-find-text-btn:hover:not(:disabled) { background: var(--ui-hover); }
+.docs-find-text-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.docs-find-text-btn:disabled { opacity: 0.35; cursor: default; }
+::highlight(docs-find) { background-color: color-mix(in srgb, #f5c518 35%, transparent); color: inherit; }
+::highlight(docs-find-current) { background-color: color-mix(in srgb, #f59e0b 75%, transparent); color: inherit; }
+@media (max-width: 720px) {
+  .docs-find-wrap { padding: 0 8px; }
+  .docs-find { width: 100%; }
+}

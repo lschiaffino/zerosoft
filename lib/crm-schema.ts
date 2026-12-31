@@ -343,6 +343,8 @@ export const dealMoveSchema = z.object({
     .optional(),
   /** Solo pregunta qué propiedades faltarían para entrar a la etapa; no mueve nada. */
   dryRun: z.boolean().optional(),
+  /** "Deshacer" de un movimiento recién hecho: además de mover, borra del historial de etapas el paso equivocado. */
+  undo: z.boolean().optional(),
 });
 
 // ---------- Activities ----------
@@ -983,8 +985,13 @@ export const objectRecordCreateSchema = z.object({
 export const objectRecordUpdateSchema = objectRecordCreateSchema.partial();
 
 export const objectLinkSchema = z.object({
-  entity: z.enum(['contact', 'company', 'deal']),
+  entity: z.enum(['contact', 'company', 'deal', 'lead', 'ticket', 'record']),
   entityId: id,
+});
+
+/** Las etiquetas de un vínculo de registro de objeto propio (PATCH /api/crm/records/:id/links). */
+export const objectLinkLabelsSchema = objectLinkSchema.extend({
+  labels: z.array(z.string().trim().max(80)).max(10),
 });
 
 export const leadStageKind = z.enum(['open', 'qualified', 'disqualified']);

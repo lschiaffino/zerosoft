@@ -1,7 +1,7 @@
 'use client';
 
 import LocalText from '@/components/ui/LocalText';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { DocsBlock, DocsVersionSummary } from '@/lib/docs-types';
 import { formatDateTime, formatTimeAgo } from '@/lib/datetime';
@@ -9,6 +9,7 @@ import DocsBlocksView from './DocsBlocksView';
 import DocsDiffView from './DocsDiffView';
 import Icon from '@/components/app/icons';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { restorableIds, restoreBlock } from '@/lib/docs-restore-block';
 
 interface VersionDetail extends DocsVersionSummary {
   content: DocsBlock[];
@@ -26,6 +27,7 @@ export default function VersionsPanel({
   fileHref,
   showTitle = true,
   getCurrent,
+  applyBlocks,
 }: {
   pageId: string;
   canEdit: boolean;
@@ -38,6 +40,8 @@ export default function VersionsPanel({
   showTitle?: boolean;
   /** Contenido actual de la página (para "Comparar con la actual"). */
   getCurrent?: () => DocsBlock[] | null;
+  /** Pone bloques en el editor como un paso propio (restaurar un solo bloque; ⌘Z lo deshace). */
+  applyBlocks?: (blocks: DocsBlock[]) => void;
 }) {
   const base = apiBase ?? `/api/docs/pages/${pageId}`;
   const t = useTranslations('docs.versions');
@@ -53,6 +57,10 @@ export default function VersionsPanel({
   const [saved, setSaved] = useState(false);
 
   const [loadError, setLoadError] = useState(false);
+  /** Página después de restaurar un bloque (el editor la pinta en el próximo render). */
+  const [restoredTo, setRestoredTo] = useState<DocsBlock[] | null>(null);
+  const restoredNote = useRef<HTMLParagraphElement | null>(null);
+  const restorable = useMemo(() => (preview ? restorableIds(preview.content) : new Set<string>()), [preview]);
 
   const load = useCallback(async () => {
     setLoadError(false);
@@ -91,6 +99,7 @@ export default function VersionsPanel({
     if (!res.ok) return;
     setPreview((await res.json()) as VersionDetail);
     setView('changes');
+    setRestoredTo(null);
     // La anterior en la lista (más vieja): base del "qué cambió".
     const i = rows?.findIndex((r) => r.id === id) ?? -1;
     const prevId = i >= 0 ? rows?.[i + 1]?.id : undefined;
@@ -115,6 +124,17 @@ export default function VersionsPanel({
     } finally {
       setBusy(false);
     }
+  }
+
+  function restoreOne(blockId: string) {
+    const now = getCurrent?.();
+    if (!preview || !now || !applyBlocks) return;
+    const next = restoreBlock(now, preview.content, blockId);
+    if (!next) return;
+    applyBlocks(next);
+    setRestoredTo(next);
+    // El botón se va con el bloque restaurado: el foco pasa al aviso.
+    requestAnimationFrame(() => restoredNote.current?.focus());
   }
 
   const who = (v: DocsVersionSummary) => v.author_name || v.author_email || t('unknownAuthor');
@@ -152,7 +172,16 @@ export default function VersionsPanel({
             {t('viewChanges')}
           </button>
           {getCurrent && (
-            <button type="button" role="tab" aria-selected={view === 'current'} className={`docs-comments-tab${view === 'current' ? ' active' : ''}`} onClick={() => setView('current')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'current'}
+              className={`docs-comments-tab${view === 'current' ? ' active' : ''}`}
+              onClick={() => {
+                setRestoredTo(null);
+                setView('current');
+              }}
+            >
               {t('viewCurrent')}
             </button>
           )}
@@ -166,7 +195,17 @@ export default function VersionsPanel({
             <DocsBlocksView blocks={preview.content} pageId={pageId} fileHref={fileHref} className="docs-prose" />
           ) : view === 'current' ? (
             // De esta versión a la actual: lo que se agregó después y lo que se quitó.
-            <DocsDiffView before={preview.content} after={getCurrent?.() ?? preview.content} />
+            <>
+              <p className="ui-help docs-versions-restored" role="status" tabIndex={-1} ref={restoredNote}>
+                {restoredTo ? t('blockRestored') : ''}
+              </p>
+              <DocsDiffView
+                before={preview.content}
+                after={restoredTo ?? getCurrent?.() ?? preview.content}
+                canRestore={canEdit && applyBlocks ? (id) => restorable.has(id) : undefined}
+                onRestore={canEdit && applyBlocks ? restoreOne : undefined}
+              />
+            </>
           ) : (
             <DocsDiffView before={previous?.content ?? []} after={preview.content} />
           )}

@@ -25,7 +25,7 @@
       }
     },
     "footTitle": "Quer a versão completa?",
-    "footBody": "Vinte e um apps open source que substituem HubSpot, Zapier, Calendly, Linear, Notion, Evernote, Miro, PostHog e Bitly. Plano grátis na zerosoft Cloud, sem cartão."
+    "footBody": "Vinte e dois apps open source que substituem HubSpot, Zapier, Calendly, Linear, Notion, Evernote, Miro, PostHog e Bitly. Plano grátis na zerosoft Cloud, sem cartão."
   },
   "common": {
     "label": "Ferramentas grátis",
@@ -565,7 +565,7 @@
       "title": "Calculadora de custos SaaS",
       "sub": "Escolha as ferramentas que sua equipe paga e quantos usuários. Veja a conta anual a preço de tabela, e quanto custa com a zerosoft.",
       "ctaTitle": "As mesmas ferramentas, zero licença",
-      "ctaBody": "A zerosoft são vinte e um apps open source (AGPLv3). No seu servidor o core custa $0; na zerosoft Cloud você começa num plano grátis e paga pelo uso.",
+      "ctaBody": "A zerosoft são vinte e dois apps open source (AGPLv3). No seu servidor o core custa $0; na zerosoft Cloud você começa num plano grátis e paga pelo uso.",
       "faq": [
         {
           "q": "De onde vêm os preços?",
@@ -710,10 +710,40 @@
     "website-grader": {
       "name": "Análise de sites",
       "short": "Dê nota ao seu site em velocidade, SEO, segurança, mobile e acessibilidade.",
-      "metaTitle": "Análise de site grátis: SEO, velocidade e segurança",
-      "metaDescription": "Dê uma nota de 0 a 100 ao seu site: HTTPS, velocidade, peso, meta tags, Open Graph, robots.txt, sitemap, viewport e texto alt, com como corrigir.",
+      "metaTitle": "Análise de site grátis: avalie seu site online",
+      "metaDescription": "Analise seu site online: nota de 0 a 100 em SEO, velocidade, segurança, mobile e acessibilidade, e um guia do que corrigir primeiro.",
       "title": "Análise de sites",
       "sub": "Digite sua URL e receba uma nota de 0 a 100 em segurança, desempenho, SEO, mobile e acessibilidade, com uma correção concreta para cada problema.",
+      "guide": {
+        "title": "Como analisar seu site e o que corrigir primeiro",
+        "intro": "A análise leva alguns segundos. O que leva tempo é decidir por onde começar. Esta é a ordem para seguir com o relatório na mão.",
+        "steps": [
+          {
+            "h": "Analise a página que mais importa",
+            "p": "Cada URL é analisada separadamente. Além da home, teste a página para onde vão seus anúncios, a de preços ou o artigo que mais traz visitas. Uma home bem-feita não diz nada sobre uma landing com um script pesado ou sem meta description."
+          },
+          {
+            "h": "Leia a nota por categoria",
+            "p": "O total vem de cinco categorias com pesos diferentes: SEO vale 30 pontos, desempenho 25, segurança 20, acessibilidade 15 e mobile 10. De 80 para cima está sólido, entre 55 e 79 há espaço claro para melhorar, e abaixo de 55 comece pelo que está em vermelho. Um item aprovado vale o peso inteiro e um “a melhorar”, a metade."
+          },
+          {
+            "h": "Primeiro, que o Google consiga indexar",
+            "p": "Um “noindex” na meta tag robots ou no header X-Robots-Tag tira a página dos resultados mesmo que todo o resto esteja perfeito. Confira isso antes de tudo. Depois, veja se existe robots.txt na raiz, se há um sitemap.xml (ou uma linha no robots.txt dizendo onde ele está) e se a página declara sua URL canônica."
+          },
+          {
+            "h": "Depois, o que aparece no resultado de busca",
+            "p": "O título (de 10 a 70 caracteres) e a meta description (de 50 a 170) são o que as pessoas leem antes de clicar. Escreva os dois para aquela página, com as palavras que seu cliente procura. Use um único H1 que diga do que trata a página, e as tags og:title, og:description e og:image para o link aparecer bem no WhatsApp ou no LinkedIn."
+          },
+          {
+            "h": "A velocidade se resolve quase toda no servidor",
+            "p": "A análise mede quanto seu servidor demora para devolver o HTML (o ideal é menos de 800 ms), se comprime com Brotli ou gzip, se envia headers de cache e se o HTML tem menos de 150 KB. Quase tudo se ajusta na configuração da hospedagem ou do CDN, sem mexer no design. Scripts no head sem async nem defer atrasam a primeira renderização: mova ou marque esses scripts."
+          },
+          {
+            "h": "Mobile e acessibilidade, e analise de novo",
+            "p": "Uma meta viewport com width=device-width deixa o site legível no celular. O atributo lang, o texto alt nas imagens, um aria-label nos links que são só um ícone e um label em cada campo de formulário ajudam quem usa leitor de tela. Quando terminar, analise de novo a mesma URL para confirmar a mudança."
+          }
+        ]
+      },
       "ctaTitle": "Saiba onde seus visitantes clicam",
       "ctaBody": "Compartilhe links curtos com o zerosoft Link e veja os cliques por origem, país e dispositivo, sem cookies.",
       "faq": [
@@ -724,6 +754,14 @@
         {
           "q": "É o mesmo que o Google PageSpeed?",
           "a": "Não. Verificamos o HTML e os headers que seu servidor retorna: é rápido e pega quase todo o básico. O PageSpeed roda um navegador completo para medir o desempenho em detalhe."
+        },
+        {
+          "q": "Qual é uma boa nota?",
+          "a": "De 80 para cima, o site está sólido. Entre 55 e 79 ele funciona, com melhorias claras a fazer. Abaixo de 55, comece pelos itens reprovados, que perdem o peso inteiro de cada verificação."
+        },
+        {
+          "q": "Por que a nota muda se eu analiso duas vezes?",
+          "a": "O tempo de resposta do servidor varia de uma requisição para outra, principalmente se a hospedagem precisa acordar ou o cache estava vazio. As outras verificações dependem do HTML e dos headers, então só mudam se você mudar algo no site."
         },
         {
           "q": "Dá para analisar páginas com login?",

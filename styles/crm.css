@@ -1298,6 +1298,9 @@ tr:hover .cell-quick { opacity: 0.8; }
 
 .imp-done { font-weight: 500; }
 .imp-result-cards { grid-template-columns: repeat(3, 1fr); }
+/* Varios objetos: qué pasó con cada uno (ImportPanel). */
+.imp-objects { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.imp-object-name { font-weight: 500; }
 
 .imp-errors .label { margin-bottom: 8px; }
 .imp-error-list {
@@ -2073,7 +2076,7 @@ tr:hover .cell-quick { opacity: 0.8; }
   flex-wrap: wrap;
 }
 
-.filter-builder-prop { min-width: 170px; }
+.filter-builder-prop { min-width: 170px; max-width: 100%; }
 .filter-builder-op { min-width: 130px; }
 .filter-builder-value { flex: 1; min-width: 150px; }
 
@@ -4422,3 +4425,6 @@ a.crm-ws-meta:hover { color: var(--ink); }
   .pg-move { flex: 1 1 100%; }
   .pg-move select { flex: 1 1 auto; min-width: 0; }
 }
+
+/* Firma de email: la imagen (un logo) se ve al tamaño con el que sale en el email. */
+.sig-editor .track-rte-content img { max-width: min(240px, 100%); max-height: 120px; width: auto; height: auto; display: block; }

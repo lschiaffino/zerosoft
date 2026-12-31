@@ -2,6 +2,7 @@
 
 import LocalText from '@/components/ui/LocalText';
 import { shouldFollowEnd } from '@/lib/scroll-anchor';
+import { chatSpot, readChatSpot, restoreChatSpot, saveChatSpot } from '@/lib/chat-spot';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { exportQuery } from '@/lib/chat-export-text';
@@ -18,11 +19,13 @@ import { MENTION_ALL, mentionAllWord } from '@/lib/wa-mention-all';
 import { TRANSLATE_LANGS, messageActions } from '@/lib/groups-inbox-rules';
 import { useGroupsInbox } from './InboxShell';
 import { fetchIfChanged, withTimeout } from '@/lib/conditional-fetch';
+import { optimisticChatPatch, revertOf, type OptimisticChat } from '@/lib/groups-optimistic-patch';
 import { onPageReturn } from '@/lib/page-return-client';
 import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/wa-live-client';
 import { syncPinned, type PinDuration } from '@/lib/wa-pins';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
 import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, restoreLinesPreviews, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
+import EditHistory from './wa/EditHistory';
 import PhoneCopy from './wa/PhoneCopy';
 import { visiblePhone } from '@/lib/wa-contact-phone';
 import { useLinesPersonSheet } from './person-sheet';
@@ -38,6 +41,8 @@ import { linesCompose, linesQuickReplies } from './ai-compose';
 import LinesInstantReplies from './LinesInstantReplies';
 import { useSlashMenu } from '@/components/ui/useSlashMenu';
 import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
+import CatalogPicker from './wa/CatalogPicker';
+import { catalogCaption, catalogPhotoUrl, type CatalogProductDto } from './wa/catalog-client';
 import { SlashIcon } from '@/components/ui/SlashMenu';
 import { useLinesSlashCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
@@ -76,7 +81,7 @@ import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, MuteDialog
 import { muteUntil, type MuteChoice } from '@/lib/mute';
 import { ChatDetails, TaskModal, preloadLinesParts } from './lazy-parts';
 import type { GifItem } from './wa/GifPanel';
-import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
+import { MAX_TRAY, filesFrom, hasFiles, pastedFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
 import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa/voice-later';
 import { chatLabel, colorIndex, dayLabel, extensionOf, lastSeenText, linkify, localDayKey, emojiCount, previewUrl } from './wa/format';
 import { phoneLabel } from '@/components/inbox/wa/util';
@@ -146,11 +151,14 @@ import {
   Download,
   Search as SearchIcon,
 } from './wa/icons';
+import { CLEAR_CHAT_EVENT } from './wa/clear-chat-event';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView, type JumpToDateFn } from './wa/ChatSearch';
 import { useWaShortcuts } from './wa/wa-shortcuts';
+import { useExpressionShortcuts } from './wa/useExpressionShortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
 import { orderMessageMenu } from './wa/message-menu-order';
 import { withMessageMenuIcons } from './wa/message-menu-icons';
+import { canCopyImage, copyImage, copyableImageUrl } from './wa/copy-image';
 import SelectionBar from './wa/SelectionBar';
 import { QuoteKindIcon, QuoteThumb } from './wa/QuoteParts';
 import { EventCard, editDraftOf, waEventOf } from './wa/EventCard';
@@ -160,7 +168,8 @@ import { useBackLayer } from './wa/backLayer';
 import { swipeAndHold } from '@/components/inbox/wa/gestures';
 import { NewGroupCard } from './wa/GroupEvent';
 import { adminsOnlyFor, parseEvent } from '@/lib/wa-group-events';
-import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
+import { enterSends, keepFocus, tapClosesKeyboard } from './wa/keyboard';
+import { typedEmoticon } from '@/lib/emoticons';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
 import type { PollDraft } from './wa/PollDialog';
 import type { EventDraft } from '@/lib/wa-event';
@@ -175,6 +184,7 @@ import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent, useOnChatSent } from '@/lib/ui/chat-sent';
 import { forwardedMany } from '@/lib/wa-forward';
 import { groupSubtitle } from '@/lib/wa-group-subtitle';
+import { PhoneActionsProvider, type PhoneActions } from './wa/PhoneLink';
 import { unreadMarkFor, unreadMarkShown } from '@/lib/wa-unread-mark';
 import { showDetailsTab } from './wa/DetailsTabs';
 import { markScrollIntent, markStuckDays, personScrolling } from './wa/stuck-days';
@@ -184,6 +194,8 @@ import { LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
 import { isPlainArrowUp, lastOwnEditable } from '@/lib/wa-edit-last';
 import { setLoadedThread } from './thread-loaded';
 import { linesChatUrl } from '@/lib/chat-link';
+import { MentionJumpButton, useMentionJump } from './wa/MentionJump';
+import { mentionsAccount } from '@/lib/wa-mention-jump';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const TRANSLATE_STORE = 'zs-groups-translate';
@@ -280,6 +292,7 @@ export default function ChatThread(props: ThreadProps) {
   const { refresh } = inbox;
   const [toast, showToast] = useToast();
   const tsm = useTranslations('common.savedMedia');
+  const tcat = useTranslations('groups.wa.catalog');
   const router = useRouter();
   // Otro chat: en la bandeja, sin pedir la página (InboxShell); fuera de ella, la navegación de siempre.
   const openChat = (id: string) => (inbox.openChat ? inbox.openChat(id) : router.push(`/app/lines/inbox/${id}${window.location.search}`));
@@ -376,6 +389,11 @@ export default function ChatThread(props: ThreadProps) {
     };
     requestAnimationFrame(focus);
   }
+  // "Cambiar duración" en el aviso de mensajes temporales: lleva al ajuste del panel, solo si la línea puede cambiarlo.
+  const changeTimer =
+    chat.kind === 'group' && props.caps.groups && props.caps.ephemeral && !chat.leftAt && !props.sample && (chat.selfRole !== 'member' || !chat.locked)
+      ? () => openDetailsAt('ephemeral')
+      : undefined;
   /** "Copiar link al chat" (como Front y Missive): la dirección de este chat en Lines, para el equipo. */
   async function copyChatLink() {
     const ok = await navigator.clipboard?.writeText(linesChatUrl(chat.id)).then(() => true, () => false);
@@ -406,6 +424,7 @@ export default function ChatThread(props: ThreadProps) {
   const [later, setLater] = useState(false);
   const whenLabels = useWhenLabels();
   const [pollOpen, setPollOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
   const [availOpen, setAvailOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -632,11 +651,18 @@ export default function ChatThread(props: ThreadProps) {
       target.classList.add('is-target');
       return;
     }
+    // Sin un mensaje pedido ni nada sin leer: donde se estaba leyendo la última vez (lib/chat-spot.ts), si sigue cargado.
+    const spot = !hash.startsWith('m-') && !unreadMark ? chatSpot(`lines:${props.chat.id}`) : null;
+    if (spot && box && restoreChatSpot(box, spot)) {
+      stickRef.current = false;
+      setAtBottom(false);
+      return;
+    }
     scrollToEnd();
     // Un mensaje más viejo que lo cargado (un resultado de la búsqueda de la bandeja, un destacado): se cargan los
     // anteriores hasta llegar a él, como al elegir un resultado de la búsqueda del chat.
     if (hash.startsWith('m-')) void jumpToHitRef.current({ id: hash.slice(2), sentAt: '', fromMe: false, senderName: '', snippet: '' }, false);
-  }, [scrollToEnd, unreadMark]);
+  }, [scrollToEnd, unreadMark, props.chat.id]);
 
   // Lo nuevo al final: si estábamos abajo se sigue abajo; si no, el botón cuenta lo que llegó.
   // Lo viejo arriba (cargar más): se mantiene lo que se estaba mirando.
@@ -826,6 +852,8 @@ export default function ChatThread(props: ThreadProps) {
     const bottom = fromEnd < 80;
     stickRef.current = bottom;
     if (bottom !== atBottom) setAtBottom(bottom);
+    // Para volver acá al abrirlo de nuevo; abajo de todo no se anota (abre al final, como siempre).
+    saveChatSpot(`lines:${chat.id}`, bottom ? null : readChatSpot(box));
     if (bottom && bottomAt !== latestAt.current) setBottomAt(latestAt.current);
     if (box.scrollTop < 240) void loadOlder();
   }
@@ -849,12 +877,20 @@ export default function ChatThread(props: ThreadProps) {
     let etag = '';
     const pollOnce = async () => {
       // Con ETag: si no cambió nada desde la última consulta, no se vuelve a armar ni a dibujar el hilo.
-      const r = await fetchIfChanged<{ messages: MessageDto[]; presence?: ChatPresence | null; lastSeenAt?: string | null }>(`/api/groups/chats/${chat.id}/messages?limit=60`, etag);
+      const r = await fetchIfChanged<{
+        messages: MessageDto[];
+        presence?: ChatPresence | null;
+        lastSeenAt?: string | null;
+        waiting?: { awaitingSince: string | null; flagged: boolean };
+      }>(`/api/groups/chats/${chat.id}/messages?limit=60`, etag);
       if (r.state !== 'fresh') return;
       etag = r.etag;
       const res = { data: r.data };
       setPresence(res.data.presence ?? null);
       setLastSeenAt(res.data.lastSeenAt ?? null);
+      // El aviso de "espera respuesta" como está en el servidor (la lista y los contadores leen lo mismo).
+      const w = res.data.waiting;
+      if (w) setChat((c) => (c.awaitingSince === w.awaitingSince && c.flagged === w.flagged ? c : { ...c, awaitingSince: w.awaitingSince, flagged: w.flagged }));
       const fresh = res.data.messages.filter((m) => !knownIds.current.has(m.id));
       merge(res.data.messages);
       // Un pin hecho en el teléfono o por otra persona del chat: la franja de arriba también (lib/wa-pins.ts).
@@ -912,6 +948,15 @@ export default function ChatThread(props: ThreadProps) {
 
   const patchChat = useCallback(
     async (body: Record<string, unknown>) => {
+      // Lo que el cambio deja (cerrar, atendido, asignar, fijar...) se ve en el acto; la respuesta lo confirma y,
+      // si el servidor no lo hizo, vuelve a como estaba.
+      const ahead = optimisticChatPatch(body);
+      let undo: OptimisticChat | null = null;
+      if (ahead)
+        setChat((c) => {
+          undo = revertOf(c, ahead);
+          return { ...c, ...ahead };
+        });
       const res = await api<ChatDto>(`/api/groups/chats/${chat.id}`, { method: 'PATCH', body });
       if (res.data) {
         setChat(res.data);
@@ -919,7 +964,11 @@ export default function ChatThread(props: ThreadProps) {
         // El historial (asignado, cerrado) aparece en el hilo.
         const fresh = await api<{ messages: MessageDto[] }>(`/api/groups/chats/${chat.id}/messages?limit=20`);
         if (fresh.data) merge(fresh.data.messages);
-      } else showToast(errText(res.error), true);
+      } else {
+        const back = undo;
+        if (back) setChat((c) => ({ ...c, ...(back as OptimisticChat) }));
+        showToast(errText(res.error), true);
+      }
       return res.data;
     },
     [chat.id, refresh, showToast, errText, merge],
@@ -1070,6 +1119,7 @@ export default function ChatThread(props: ThreadProps) {
     openPoll: () => setPollOpen(true),
     openAvailability: () => setAvailOpen(true),
     openContact: () => setContactOpen(true),
+    openCatalog: props.sample ? undefined : () => setCatalogOpen(true),
     openEmoji: () => setEmojiOpen(true),
     toggleMute: () => void toggleMute(),
     toggleUnread: () => void toggleUnread(),
@@ -1110,6 +1160,27 @@ export default function ChatThread(props: ThreadProps) {
         if (caption) setText('');
       },
       () => showToast(tsm('loadError'), true),
+    );
+  }
+
+  /**
+   * Adjuntar › Catálogo (como WhatsApp Business): la foto del producto entra en la bandeja con el nombre, el precio, la
+   * descripción y el link como pie; sin foto, ese texto va al campo. Se revisa y se manda como cualquier adjunto.
+   */
+  function sendProduct(p: CatalogProductDto) {
+    setCatalogOpen(false);
+    const caption = catalogCaption(p);
+    if (!p.media) {
+      const next = text.trim() ? `${text.replace(/\s+$/, '')}\n${caption}` : caption;
+      setText(next);
+      setCaret(next.length);
+      pendingCaret.current = next.length;
+      requestAnimationFrame(() => inputRef.current?.focus());
+      return;
+    }
+    void fetchSavedMedia(catalogPhotoUrl('/api/groups/catalog', p), p.media).then(
+      (file) => void tray.add([file], caption),
+      () => showToast(tcat('photoError'), true),
     );
   }
 
@@ -1156,16 +1227,17 @@ export default function ChatThread(props: ThreadProps) {
    * un archivo que todavía se está subiendo se manda igual y sigue subiendo
    * desde su burbuja. El composer queda libre para lo próximo.
    */
-  async function send() {
+  /** Manda lo del campo y la bandeja. true si salió algo (o quedó en la cola sin red). */
+  async function send(): Promise<boolean> {
     const pending = mode === 'note' ? [] : tray.items;
     // Lo que falló al subirse queda en la bandeja (reintentar o sacar); lo demás sale, subido o subiéndose. Sin red
     // todo sale a la cola (la subida falló por la red): se guarda en el navegador y se sube cuando vuelva la conexión.
     const offline = isOffline();
     const files = pending.filter((f) => f.status !== 'error' || offline);
-    if (sending) return;
-    if (!text.trim() && files.length === 0) return;
+    if (sending) return false;
+    if (!text.trim() && files.length === 0) return false;
     // Ya se está abriendo otro chat: no se manda (el texto queda como borrador de este chat).
-    if (isLeavingChat(chat.id) || !window.location.pathname.includes(`/${chat.id}`)) return;
+    if (isLeavingChat(chat.id) || !window.location.pathname.includes(`/${chat.id}`)) return false;
     setSendError('');
     // Mandado a WhatsApp (no una nota interna): la lista sale de la búsqueda, como WhatsApp.
     if (mode !== 'note') notifyChatSent(chat.id);
@@ -1200,7 +1272,7 @@ export default function ChatThread(props: ThreadProps) {
       setSending(true);
       const ok = Boolean(await post({ ...base, body: text, media: null }));
       setSending(false);
-      if (!ok) return;
+      if (!ok) return false;
     } else {
       // Texto solo: la burbuja aparece ya y el envío sigue por detrás (el composer queda libre para el próximo).
       // En un grupo, "@Nombre" sale como "@<teléfono>" con la lista de mencionados: WhatsApp avisa y muestra el nombre.
@@ -1220,6 +1292,20 @@ export default function ChatThread(props: ThreadProps) {
     ai.clearUndo();
     refresh();
     inputRef.current?.focus();
+    return true;
+  }
+
+  /**
+   * ⌘⌥Enter (Ctrl+Alt+Enter): manda y cierra el chat, como "Enviar y archivar" de Front y "Enviar y hecho" del correo
+   * de Inbox. Mandar no reabre un chat (solo lo que entra), así que se cierra ya, sin esperar a que salga; el aviso
+   * trae Deshacer (lo reabre). Un chat ya cerrado solo manda.
+   */
+  async function sendAndClose() {
+    if (mode !== 'reply' || editing || sending) return;
+    const wasOpen = chat.status === 'open';
+    if (!(await send()) || !wasOpen) return;
+    const res = await patchChat({ status: 'closed' });
+    if (res) showToast(t('thread.sentClosed'), false, { label: t('drafts.undo'), onClick: () => void patchChat({ status: 'open' }) });
   }
 
   /**
@@ -1400,7 +1486,14 @@ export default function ChatThread(props: ThreadProps) {
         return;
       }
     }
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+    // ⌘⌥Enter (Ctrl+Alt+Enter): enviar y cerrar el chat.
+    if (e.key === 'Enter' && e.altKey && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      if (!editing) void sendAndClose();
+      return;
+    }
+    // En el teléfono Enter hace un renglón nuevo y se manda con el botón (keyboard.ts enterSends).
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && enterSends(e, chatDisplay.enterSends)) {
       e.preventDefault();
       if (editing) void saveEdit();
       else void send();
@@ -1813,6 +1906,15 @@ export default function ChatThread(props: ThreadProps) {
     return 'ok';
   };
 
+  async function copyPhoto(url: string) {
+    try {
+      await copyImage(url);
+      showToast(t('wa.photoCopied'));
+    } catch {
+      showToast(errText('generic'), true);
+    }
+  }
+
   async function copyText(m: MessageDto) {
     try {
       await navigator.clipboard.writeText(waText(m));
@@ -2026,6 +2128,9 @@ export default function ChatThread(props: ThreadProps) {
     mute: () => void toggleMute(),
     archive: () => void patchChat({ archived: !chat.archived }).then((res) => res && showToast(res.archived ? t('wa.archived') : t('wa.unarchived'))),
   });
+  // Ctrl+Alt+E, G y S abren el panel de emojis, GIF o stickers, como WhatsApp Web, con el campo del mensaje a la vista.
+  const composerBar = !selecting && !recording && !((chat.leftAt || adminsOnlyFor(chat.kind === 'group' && chat.announce, chat.selfRole)) && mode === 'reply' && !editing);
+  const expression = useExpressionShortcuts(emojiOpen, setEmojiOpen, { gifs: mode === 'reply', stickers: mode === 'reply' }, composerBar);
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -2087,6 +2192,9 @@ export default function ChatThread(props: ThreadProps) {
     if (can.pin) items.push({ key: 'pin', label: m.pinnedAt ? t('thread.unpin') : t('thread.pin'), onSelect: () => void togglePin(m) });
     if (can.forward) items.push({ key: 'forward', label: t('thread.forward'), onSelect: () => selection.startForward(m.id) });
     if (m.body.trim() && !m.deletedAt) items.push({ key: 'copy', label: t('thread.copy'), onSelect: () => void copyText(m) });
+    // Copiar foto, como la app de escritorio de WhatsApp: la foto va al portapapeles para pegarla en otro lado.
+    if (m.media?.kind === 'image' && copyableImageUrl(m.media.url) && !m.media.pending && !m.media.viewOnce && !m.deletedAt && canCopyImage())
+      items.push({ key: 'copyImage', label: t('wa.copyPhoto'), onSelect: () => void copyPhoto(m.media!.url) });
     if (can.edit) items.push({ key: 'edit', label: t('thread.edit'), onSelect: () => startEdit(m) });
     if (m.media?.kind === 'sticker' && m.media.url && !m.media.pending && !m.deletedAt) items.push({ key: 'stickerFav', label: t('wa.stickers.addFavorite'), onSelect: () => void favoriteSticker(m.id) });
     // Grupo, mensaje de otra persona: escribirle por privado (con la cita o sin ella), como en WhatsApp.
@@ -2136,6 +2244,17 @@ export default function ChatThread(props: ThreadProps) {
       onOpen: (id) => openChat(id),
     };
   }
+
+  /** Un teléfono escrito en un mensaje (./wa/PhoneLink.tsx): "Chatear con" abre su chat 1:1 en la línea del chat (se crea si no existe). */
+  const phoneActions: PhoneActions = {
+    chatWith: async (phone) => {
+      const numberId = chat.lines?.find((l) => l.chatId === (via || chat.id))?.lineId ?? chat.numberId;
+      const res = await api<{ id: string }>('/api/groups/chats', { body: { numberId, phone } });
+      if (!res.data) return showToast(errText(res.error), true);
+      openChat(res.data.id);
+    },
+    onCopied: () => showToast(t('wa.phoneCopied')),
+  };
 
   /** "Mensaje a <persona>" o "Responder en privado": su chat 1:1 en la misma línea (se crea si no existe). */
   async function openPrivateChat(m: MessageDto, quote: boolean) {
@@ -2194,14 +2313,28 @@ export default function ChatThread(props: ThreadProps) {
     a.remove();
   }
 
-  /** "Borrar para mí": sale del hilo enseguida; si el servidor no lo guarda, vuelve con el error. */
+  /**
+   * "Borrar para mí": sale del hilo enseguida; si el servidor no lo guarda, vuelve con el error. Como WhatsApp, el
+   * aviso trae "Deshacer": el mensaje vuelve a su lugar (y a la barra de fijados, si estaba).
+   */
   async function hideForMe(m: MessageDto) {
     setMessages((all) => all.filter((x) => x.id !== m.id));
     setPinned((all) => all.filter((p) => p.id !== m.id));
     const res = await api<{ ok: boolean }>(`/api/groups/messages/${m.id}`, { body: { action: 'hide' } });
-    if (res.data) return;
-    merge([m]);
-    showToast(errText(res.error), true);
+    if (!res.data) {
+      merge([m]);
+      showToast(errText(res.error), true);
+      return;
+    }
+    showToast(t('wa.deletedForMe'), false, { label: t('wa.undoDelete'), onClick: () => void unhideForMe(m) });
+  }
+
+  async function unhideForMe(m: MessageDto) {
+    const res = await api<MessageDto>(`/api/groups/messages/${m.id}`, { body: { action: 'unhide' } });
+    if (!res.data) return showToast(errText(res.error), true);
+    const back = res.data;
+    merge([back]);
+    setPinned((list) => syncPinned(list, [back]));
   }
 
   async function toggleStar(m: MessageDto) {
@@ -2415,7 +2548,7 @@ export default function ChatThread(props: ThreadProps) {
     }
     const rows = days[days.length - 1].items;
     if (m.direction === 'system') {
-      rows.push(<SystemLine key={m.id} m={m} nameOf={nameOf} />);
+      rows.push(<SystemLine key={m.id} m={m} nameOf={nameOf} onChangeTimer={changeTimer} />);
       prev = null;
       continue;
     }
@@ -2854,7 +2987,7 @@ export default function ChatThread(props: ThreadProps) {
             {starred && <span className="wa-star" role="img" aria-label={t('wa.starred')}>★</span>}
             {m.pinnedAt && <PinIcon size={12} label={t('thread.pinned')} />}
             {!!(m.meta as Record<string, unknown>).reported && <FlagIcon size={12} label={t('wa.report.reported')} data-testid="msg-reported" />}
-            {m.editedAt && !m.deletedAt && <span className="wa-edited">{t('thread.edited')}</span>}
+            {m.editedAt && !m.deletedAt && <EditHistory label={t('thread.edited')} versions={m.editHistory} current={m.body} currentAt={m.editedAt} />}
             <time dateTime={m.createdAt} title={lineNames.size > 1 ? lineNames.get(m.chatId) : undefined}>
               <LocalText>{time}</LocalText>
             </time>
@@ -2951,6 +3084,21 @@ export default function ChatThread(props: ThreadProps) {
 
   const canSend = Boolean(text.trim() || (mode === 'reply' && tray.items.length > 0));
   const unseen = atBottom ? 0 : messages.filter((m) => m.direction === 'in' && m.createdAt > bottomAt).length;
+  // El "@" de WhatsApp: las menciones a la línea (o respuestas a un mensaje suyo) sin leer, de a una (./wa/MentionJump.tsx).
+  const myPhone = chat.kind === 'group' ? (props.members.find((mb) => mb.me)?.phone ?? '') : '';
+  const mentionItems = useMemo(() => {
+    const outIds = new Set(messages.filter((m) => m.direction === 'out').map((m) => m.id));
+    return messages.map((m) => ({
+      id: m.id,
+      own: m.direction === 'out',
+      mention:
+        chat.kind === 'group' &&
+        m.direction === 'in' &&
+        !m.deletedAt &&
+        (Boolean(m.replyToId && outIds.has(m.replyToId)) || m.replyQuote?.direction === 'out' || mentionsAccount({ body: m.body, mentions: m.meta?.mentions, mentionNames: m.mentionNames }, myPhone)),
+    }));
+  }, [messages, chat.kind, myPhone]);
+  const mentionJump = useMentionJump({ chatKey: chat.id, markId: openUnreadMark?.id, items: mentionItems, atBottom, scroller: boxRef });
   const viewerItems = messages
     .filter((m) => m.media?.url && /^(image|video)\//.test(m.media.type) && m.media.kind !== 'sticker')
     .map((m) => {
@@ -2987,7 +3135,7 @@ export default function ChatThread(props: ThreadProps) {
   }
 
   return (
-    <>
+    <PhoneActionsProvider value={phoneActions}>
       <section
         className={`gr-thread wa-thread${dragging ? ' is-dragging' : ''}${searchOpen ? ' has-search' : ''}`}
         aria-label={chat.name}
@@ -3147,6 +3295,10 @@ export default function ChatThread(props: ThreadProps) {
                 ...(props.isAdmin && !props.sample
                   ? [{ key: 'export', glyph: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(chat.id)}&${exportQuery(locale)}`) }]
                   : []),
+                // Vaciar chat (como WhatsApp): para todo el equipo, solo admins; pregunta la lista (InboxShell).
+                ...(props.isAdmin && !props.sample
+                  ? [{ key: 'clear', glyph: <Ban size={18} />, label: t('wa.clearChat.menu'), danger: true, onSelect: () => window.dispatchEvent(new CustomEvent(CLEAR_CHAT_EVENT, { detail: { id: chat.id, name: chat.name } })) }]
+                  : []),
                 ...(narrow
                   ? [
                       { key: 'assign', glyph: <UserPlus size={18} />, label: chat.assignedTo === props.me ? t('wa.unassignMe') : t('wa.assignMe'), divider: true, onSelect: () => void patchChat({ assignedTo: chat.assignedTo === props.me ? null : props.me }) },
@@ -3164,7 +3316,7 @@ export default function ChatThread(props: ThreadProps) {
         </header>
 
         {(chat.flagged || chat.awaitingSince) && (
-          <div className={`gr-banner wa-strip${chat.flagged ? ' is-bad' : ''}`} role="status">
+          <div className={`gr-banner wa-strip${chat.flagged ? ' is-bad' : ''}`} role="status" data-testid="chat-waiting-banner" data-flagged={chat.flagged ? 'true' : 'false'}>
             {chat.flagged ? t('thread.flaggedBanner') : t('thread.waitingBanner')}
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => void patchChat({ flagged: false })}>
               {t('thread.clearFlag')}
@@ -3235,6 +3387,15 @@ export default function ChatThread(props: ThreadProps) {
             {rows}
             <div ref={endRef} />
           </div>
+          <MentionJumpButton
+            count={mentionJump.pending.length}
+            raised={!atBottom}
+            onJump={() => {
+              const id = mentionJump.take();
+              const target = id ? messages.find((x) => x.id === id) : undefined;
+              if (target) jumpTo(target);
+            }}
+          />
           {!atBottom && (
             <button type="button" className="wa-to-end" onClick={() => scrollToEnd(true)} aria-label={t('wa.toEnd')} title={t('wa.toEnd')} data-testid="to-end">
               {unseen > 0 && <span className="wa-to-end-n" data-testid="to-end-count">{unseen}</span>}
@@ -3255,6 +3416,7 @@ export default function ChatThread(props: ThreadProps) {
           className={`gr-composer wa-composer${editing ? '' : ' has-mode'}${mode === 'note' ? ' is-note' : ''}`}
           data-voice-off
           data-tour="lines-composer"
+          data-testid="lines-composer"
         >
           {/* A dónde va lo que se escribe: al chat de WhatsApp o a una nota que solo ve el equipo. Dos solapas;
               las flechas (y Inicio/Fin) pasan de una a otra, como en cualquier lista de pestañas. */}
@@ -3462,6 +3624,9 @@ export default function ChatThread(props: ThreadProps) {
                 </button>
                 {emojiOpen && (
                   <EmojiPicker
+                    key={expression.key}
+                    initialPanel={expression.initialPanel}
+                    onPanelChange={expression.onPanelChange}
                     stickers={mode === 'reply' ? { api: '/api/groups/stickers', line: stickerLine, onSend: (s) => sendSticker(s.id) } : undefined}
                     gifs={mode === 'reply' ? { api: '/api/groups/gifs', onSend: sendGif } : undefined}
                     onPick={(e) => {
@@ -3483,6 +3648,7 @@ export default function ChatThread(props: ThreadProps) {
                   onPoll={props.caps.polls ? () => setPollOpen(true) : undefined}
                   onEvent={props.caps.events && !props.sample ? () => setEventOpen(true) : undefined}
                   onNewSticker={(f) => void newSticker(f)}
+                  onCatalog={props.sample ? undefined : () => setCatalogOpen(true)}
                   extra={[
                     ...(aiAllowed ? [{ key: 'ai', glyph: <PencilSparkle size={18} />, label: tc('open'), onSelect: ai.openBar }] : []),
                     { key: 'dictate', glyph: <Mic size={18} />, label: t('wa.dictate'), onSelect: dictate },
@@ -3496,6 +3662,7 @@ export default function ChatThread(props: ThreadProps) {
                 ref={inputRef}
                 className="textarea gr-input wa-input"
                 data-testid="composer-input"
+                spellCheck={chatDisplay.spellCheck}
                 adornment={aiAllowed ? <AiComposeChip ai={ai} /> : null}
                 rows={1}
                 highlights={editing ? [] : mentionHits}
@@ -3506,8 +3673,10 @@ export default function ChatThread(props: ThreadProps) {
                     setEditing({ ...editing, text: e.target.value });
                     return;
                   }
-                  setText(e.target.value);
-                  setCaret(e.target.selectionStart ?? e.target.value.length);
+                  // "Reemplazar texto por emojis" (Ajustes › Visualización › Teclado): ":)" → 🙂 mientras se escribe.
+                  const v = typedEmoticon(e.target, (e.nativeEvent as InputEvent).inputType, chatDisplay.emojiReplace);
+                  setText(v);
+                  setCaret(e.target.selectionStart ?? v.length);
                   setMentionIndex(0);
                   if (mentionClosedAt !== null && !e.target.value.slice(mentionClosedAt).startsWith('@')) setMentionClosedAt(null);
                 }}
@@ -3524,7 +3693,7 @@ export default function ChatThread(props: ThreadProps) {
                 {...slash.inputProps}
                 aria-label={editing ? t('thread.editLabel') : mode === 'note' ? t('thread.modeNote') : t('thread.modeReply')}
                 onPaste={(e) => {
-                  const files = filesFrom(e.clipboardData);
+                  const files = pastedFiles(e.clipboardData);
                   if (files.length && mode === 'reply') {
                     e.preventDefault();
                     addFiles(files);
@@ -3683,14 +3852,11 @@ export default function ChatThread(props: ThreadProps) {
           aiUnread={unreadMark?.n ?? 0}
           aiUnreadFrom={unreadMark?.id}
           onJumpToMessage={(id) => {
-            const m = messages.find((x) => x.id === id);
-            if (!m) {
-              showToast(t('thread.pinnedOld'));
-              return;
-            }
             // En el teléfono la info tapa el chat: se cierra para ver el mensaje.
             if (!side.wide) setDetailsOpen(false);
-            window.setTimeout(() => jumpTo(m), 0);
+            // Un destacado, una nota o un archivo más viejo que lo cargado: se cargan los anteriores hasta llegar, como
+            // con un resultado de la búsqueda (si no aparece, el aviso de siempre).
+            void jumpToHit({ id, sentAt: '', fromMe: false, senderName: '', snippet: '' }, false);
           }}
         />
       </aside>
@@ -3981,6 +4147,7 @@ export default function ChatThread(props: ThreadProps) {
           onClose={() => setInfoFor(null)}
         />
       )}
+      <CatalogPicker open={catalogOpen} api="/api/groups/catalog" manageHref="/app/lines/settings?tab=catalog" onClose={() => setCatalogOpen(false)} onPick={sendProduct} />
       <ContactPicker
         open={contactOpen}
         chatId={via || chat.id}
@@ -3992,7 +4159,18 @@ export default function ChatThread(props: ThreadProps) {
           refresh();
         }}
       />
-      {viewerIndex >= 0 && <MediaViewer items={viewerItems} index={viewerIndex} onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)} onClose={() => setViewerAt(null)} />}
+      {viewerIndex >= 0 && (
+        <MediaViewer
+          items={viewerItems}
+          index={viewerIndex}
+          onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)}
+          onClose={() => setViewerAt(null)}
+          onShowInChat={(id) => {
+            const m = messages.find((x) => x.id === id);
+            if (m) window.setTimeout(() => jumpTo(m), 0);
+          }}
+        />
+      )}
       {photoOpen && chat.pictureUrl && (
         <MediaViewer
           items={[{ id: 'photo', url: chat.pictureUrl, type: 'image/jpeg', name: chat.name, caption: '', author: chat.name, createdAt: new Date().toISOString() }]}
@@ -4002,7 +4180,7 @@ export default function ChatThread(props: ThreadProps) {
         />
       )}
       {toast}
-    </>
+    </PhoneActionsProvider>
   );
 }
 

@@ -81,7 +81,7 @@ const SELECT = `
     u.name AS author_name,
     i.identifier, i.title AS issue_title, i.priority, s.name AS status_name, s.category AS status_category
   FROM track_customer_requests r
-  JOIN track_issues i ON i.id = r.issue_id
+  JOIN track_issues_live i ON i.id = r.issue_id
   LEFT JOIN track_statuses s ON s.id = i.status_id
   LEFT JOIN crm_companies c ON c.id = r.company_id
   LEFT JOIN crm_contacts ct ON ct.id = r.contact_id
@@ -162,7 +162,7 @@ export async function listCustomerRequests(
     .all(...args)) as Array<RequestRow & { project_id?: string }>;
   const projectOf = (await getDb()
     .prepare(
-      `SELECT id, project_id FROM track_issues WHERE id IN (${rows.map(() => '?').join(', ') || "''"})`,
+      `SELECT id, project_id FROM track_issues_live WHERE id IN (${rows.map(() => '?').join(', ') || "''"})`,
     )
     .all(...rows.map((r) => r.issue_id))) as Array<{ id: string; project_id: string }>;
   const pmap = new Map(projectOf.map((p) => [p.id, p.project_id]));

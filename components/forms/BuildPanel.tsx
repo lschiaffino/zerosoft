@@ -233,7 +233,7 @@ export function Field({ label, id, help, children }: { label: string; id: string
   );
 }
 
-function ChoiceList({ items, onChange, label, withPoints, withExclusive, idPrefix }: { items: Choice[]; onChange: (c: Choice[]) => void; label: string; withPoints?: boolean; withExclusive?: boolean; idPrefix: string }) {
+function ChoiceList({ items, onChange, label, withPoints, withExclusive, withPinned, idPrefix }: { items: Choice[]; onChange: (c: Choice[]) => void; label: string; withPoints?: boolean; withExclusive?: boolean; withPinned?: boolean; idPrefix: string }) {
   const t = useTranslations('forms.builder');
   return (
     <fieldset className="fm-choices-edit">
@@ -244,22 +244,38 @@ function ChoiceList({ items, onChange, label, withPoints, withExclusive, idPrefi
             {String.fromCharCode(65 + i)}
           </span>
           <input className="input" aria-label={`${label} ${i + 1}`} value={c.label} maxLength={300} onChange={(e) => onChange(items.map((x) => (x.id === c.id ? { ...x, label: e.target.value } : x)))} />
-          {withPoints && (
-            <input
-              className="input fm-points"
-              type="number"
-              aria-label={t('points', { n: i + 1 })}
-              title={t('pointsHelp')}
-              value={c.points ?? ''}
-              placeholder="0"
-              onChange={(e) => onChange(items.map((x) => (x.id === c.id ? { ...x, points: e.target.value === '' ? undefined : Number(e.target.value) } : x)))}
-            />
-          )}
-          {withExclusive && (
-            <label className="fm-exclusive" title={t('exclusiveHelp')}>
-              <input type="checkbox" data-testid={`fm-choice-exclusive-${i}`} checked={!!c.exclusive} onChange={(e) => onChange(items.map((x) => (x.id === c.id ? { ...x, exclusive: e.target.checked || undefined } : x)))} />
-              <span>{t('exclusive')}</span>
-            </label>
+          {(withPoints || withExclusive || withPinned) && (
+            <div className="fm-choice-extras">
+              {withPoints && (
+                <input
+                  className="input fm-points"
+                  type="number"
+                  aria-label={t('points', { n: i + 1 })}
+                  title={t('pointsHelp')}
+                  value={c.points ?? ''}
+                  placeholder="0"
+                  onChange={(e) => onChange(items.map((x) => (x.id === c.id ? { ...x, points: e.target.value === '' ? undefined : Number(e.target.value) } : x)))}
+                />
+              )}
+              {withExclusive && (
+                <label className="fm-exclusive" title={t('exclusiveHelp')}>
+                  <input type="checkbox" data-testid={`fm-choice-exclusive-${i}`} checked={!!c.exclusive} onChange={(e) => onChange(items.map((x) => (x.id === c.id ? { ...x, exclusive: e.target.checked || undefined } : x)))} />
+                  <span>{t('exclusive')}</span>
+                </label>
+              )}
+              {withPinned && (
+                <label className="fm-exclusive" title={t(c.exclusive ? 'pinnedExclusiveHelp' : 'pinnedHelp')}>
+                  <input
+                    type="checkbox"
+                    data-testid={`fm-choice-pinned-${i}`}
+                    checked={!!(c.pinned || c.exclusive)}
+                    disabled={!!c.exclusive}
+                    onChange={(e) => onChange(items.map((x) => (x.id === c.id ? { ...x, pinned: e.target.checked || undefined } : x)))}
+                  />
+                  <span>{t('pinned')}</span>
+                </label>
+              )}
+            </div>
           )}
           <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t('removeOption', { n: i + 1 })} onClick={() => onChange(items.filter((x) => x.id !== c.id))} disabled={items.length <= 1}>
             ×
@@ -391,7 +407,7 @@ function QuestionEditor({ q, index, total, onPatch, onMove, onRemove, onDuplicat
           <span>{t('randomize')}</span>
         </label>
       )}
-      {CHOICE_TYPES.includes(q.type) && <ChoiceList items={q.choices ?? []} onChange={(c) => onPatch({ choices: c })} label={t('options')} withPoints={q.type === 'choice' || q.type === 'multi_choice'} withExclusive={q.type === 'multi_choice'} idPrefix="c" />}
+      {CHOICE_TYPES.includes(q.type) && <ChoiceList items={q.choices ?? []} onChange={(c) => onPatch({ choices: c })} label={t('options')} withPoints={q.type === 'choice' || q.type === 'multi_choice'} withExclusive={q.type === 'multi_choice'} withPinned={!!q.randomize} idPrefix="c" />}
       {q.type === 'matrix' && (
         <div className="ui-fields-2">
           <ChoiceList items={q.rows ?? []} onChange={(c) => onPatch({ rows: c })} label={t('rows')} idPrefix="r" />

@@ -26,10 +26,10 @@ import ContactsTable, { type ContactRow } from '@/components/crm/ContactsTable';
 import type { BulkEditField } from '@/components/crm/BulkEditControls';
 import { customBulkFields } from '@/components/crm/bulkFields';
 import { customCells, customColumns, customFilterTypes, extraSortOptions } from '@/components/crm/customFieldViews';
-import { isExtraSort, type ExtraSort } from '@/lib/crm-list-sort';
+import { isExtraSort, thenBySort, type ExtraSort } from '@/lib/crm-list-sort';
 import { formatActivityDate } from '@/lib/crm-activity-dates';
 import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
-import { associatedFilterSets, contactFilterFields, filterFieldShapes } from '@/components/crm/advancedFilterFields';
+import { associatedFilterSets, contactFilterFields, filterFieldShapes, objectAssocFilterFields, objectAssocSources } from '@/components/crm/advancedFilterFields';
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
 import { listFilterModel } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
@@ -46,6 +46,8 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import { crmTranslations } from '@/lib/crm-property-labels';
+import { assocFilterLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocFilterContext } from '@/lib/crm-assoc-filter-context';
 
 export const dynamic = 'force-dynamic';
 
@@ -94,7 +96,9 @@ export default async function ContactsPage(props: ContactsPageProps) {
   // Para filtrar por la empresa y los deals asociados: industrias y pipelines que ve quien mira.
   const industriesP = scopeP.then((scope) => listIndustries(user.id, scope));
   const pipelinesP = scopeP.then((scope) => listPipelinesWithStages(user.id, scope));
-  for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP, industriesP, pipelinesP]) p?.catch(() => {});
+  const assocLabelsP = listAssociationLabels(user.id);
+  const assocCtxP = assocFilterContext(sessionFieldViewer(user), user.id, 'contacts');
+  for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP, industriesP, pipelinesP, assocLabelsP, assocCtxP]) p?.catch(() => {});
   const scope = await scopeP;
   // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
   const t = await crmTranslations(locale, user.id);
@@ -131,6 +135,8 @@ export default async function ContactsPage(props: ContactsPageProps) {
     SORTS.includes(sortParam as ContactSort) || isExtraSort(sortParam, customTypes)
       ? (sortParam as ContactSort)
       : 'newest';
+  // "Después por": otro orden de otra columna que desempata el primero (con Más nuevos/antiguos no hay empates).
+  const sort2 = thenBySort(sort, state.sort2, (v) => SORTS.includes(v as ContactSort) || isExtraSort(v, customTypes));
 
   // Las propiedades del panel de filtros avanzados se arman antes de consultar: el filtro de la URL
   // se valida contra ellas (una regla que el panel no ofrece ni se aplica ni aparece como chip).
@@ -167,9 +173,9 @@ export default async function ContactsPage(props: ContactsPageProps) {
         })),
     ],
   });
-  const [assocIndustries, assocPipelines] = await Promise.all([industriesP, pipelinesP]);
+  const [assocIndustries, assocPipelines, assocLabelRows, assocCtx] = await Promise.all([industriesP, pipelinesP, assocLabelsP, assocCtxP]);
   filterFields.push(
-    ...associatedFilterSets((k) => t(k), ['company', 'deal'], {
+    ...associatedFilterSets((k) => t(k), ['company', 'deal', 'lead', 'ticket'], {
       owners,
       lifecycles: crmOpts.all('lifecycle'),
       leadStatuses: crmOpts.all('leadStatus'),
@@ -177,12 +183,18 @@ export default async function ContactsPage(props: ContactsPageProps) {
       priorities: crmOpts.all('priority'),
       industries: assocIndustries.map((ind) => ({ value: ind, label: ind })),
       pipelines: assocPipelines,
+      labels: assocFilterLabelOptions('contacts', assocLabelRows, (k) => t(`enums.contactCompanyLabel.${k}`)),
+      customDefs: assocCtx.customDefs,
+      leadStages: assocCtx.leadStages,
+      ticketPipelines: assocCtx.ticketPipelines,
     }),
   );
+  // Los registros de los objetos propios asociados (un grupo por objeto).
+  filterFields.push(...objectAssocFilterFields((k) => t(k), objectAssocSources(assocCtx.objects, (k, v) => t(k, v)), owners));
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).
   const filterModel = listFilterModel(rawFilters, 'contacts', {
     customTypes,
-    env: { viewerId: realUserId(user), timeZone, strictCustom: true },
+    env: { viewerId: realUserId(user), timeZone, strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     shapes: filterFieldShapes(filterFields),
   });
   const advancedCount = countFilterRules(filterModel);
@@ -206,11 +218,12 @@ export default async function ContactsPage(props: ContactsPageProps) {
       ? Object.fromEntries(Object.entries(custom).filter(([k]) => customFieldDefs.some((d) => d.name === k)))
       : undefined,
     filters: advancedCount ? filterModel : undefined,
-    filterEnv: { viewerId: realUserId(user), timeZone, strictCustom: true },
+    filterEnv: { viewerId: realUserId(user), timeZone, strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     customTypes,
     // Con campos ocultos: orden y filtros por el score que la persona ve.
     scoreRules: scoreSqlRules(fieldAccess.hidden),
     sort: sort as ContactFilter['sort'],
+    sort2: sort2 || undefined,
     page,
     pageSize,
   });
@@ -306,6 +319,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
   });
   if (filtersParam) query.filters = filtersParam;
   if (sort !== 'newest') query.sort = sort;
+  if (sort2) query.sort2 = sort2;
   // Estado de la vista (para guardarla) y params que conservan los links del listado.
   const viewState = { ...query };
   if (qf) {
@@ -389,6 +403,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
         custom={custom}
         advanced={filtersParam || undefined}
         sort={sort}
+        sort2={sort2}
         owners={owners}
         customFields={customFields}
         keep={keep}

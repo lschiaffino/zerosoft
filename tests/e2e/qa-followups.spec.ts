@@ -256,7 +256,11 @@ test.describe('horas en la zona de quien mira', () => {
     const lead = await (await request.post('/api/crm/leads', { data: { name: leadName } })).json() as { id: string };
     await sql('UPDATE crm_leads SET created_at = ? WHERE id = ?', [instant, lead.id]);
     await page.goto('/en/app/docs', { waitUntil: 'networkidle' });
-    await expect(page.locator('tr', { hasText: title }).first()).toContainText('Mar 16, 2030');
+    // "Últimas páginas" dice hace cuánto se editó (relativo, sin día ni año); el día de
+    // Tokio se mira en Leads, que sigue con la fecha completa.
+    const docRow = page.locator('section[aria-labelledby="docs-recent"]').getByRole('row').filter({ hasText: title });
+    await expect(docRow).toBeVisible();
+    await expect(docRow).not.toContainText('2030');
     await page.goto('/en/app/crm/leads', { waitUntil: 'networkidle' });
     await expect(page.locator('tr', { hasText: leadName }).first()).toContainText('Mar 16, 2030');
     for (const url of ['/en/app/link', '/en/app/voice', '/en/app/board']) {

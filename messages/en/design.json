@@ -301,6 +301,7 @@
     "insert": "Add {name}",
     "brandColors": "Brand colors",
     "brandNoColors": "No brand colors yet.",
+    "docColors": "Colors in this design",
     "applyColor": "Apply {color}",
     "brandFonts": "Brand fonts",
     "brandFontUnset": "Default",
@@ -347,6 +348,7 @@
     "bold": "Bold",
     "italic": "Italic",
     "underline": "Underline",
+    "strike": "Strikethrough",
     "uppercase": "Uppercase",
     "align": "Alignment: {value}",
     "aligns": {
@@ -535,6 +537,7 @@
     "selectAll": "Select all",
     "group": "Group and ungroup",
     "order": "Forward and backward (with Shift: to front and back)",
+    "strike": "Strikethrough text",
     "lock": "Lock or unlock",
     "nudge": "Move 1 px (10 px with Shift)",
     "delete": "Delete",

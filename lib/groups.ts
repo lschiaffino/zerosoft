@@ -18,6 +18,7 @@ import { openWire, sealWire } from './wa-media-wire-seal';
 import { publicLink, storeLinkHq, type StoredLink } from './wa-link-thumb';
 import { linesSortKey } from './schema/inbox-lines-perf-migration';
 import { chatNameHit, chatNameRank, type SearchRank } from './chat-search-rank';
+import { excerptAround } from './lines-search-hits';
 import { chatKey, lineRefs, siblingsByKey, type SiblingRow } from './groups-same-chat';
 import { collapseSameChats, dedupeLineMessages, firstBy, mergedUnread } from './same-chat';
 import { open, seal } from './secret-box';
@@ -88,6 +89,8 @@ import { delayNotice, restartableProvider } from './wa-delivery-delay';
 import { MUTE_ALWAYS, parseMuteUntil } from './mute';
 import { pinActive } from './wa-pins';
 import { ackApplies } from './wa-ack';
+import { lastReactionField, nextLastReaction, type LastReactionDto } from './wa-reaction-preview';
+import { appendEditHistorySql, parseEditHistory, type EditVersion } from './wa-edit-history';
 
 export { mediaKind, propertyText };
 
@@ -120,6 +123,10 @@ export interface NumberRow {
   last_error: string;
   /** No puede sincronizar el archivado con WhatsApp ('app_state_unavailable'; lib/wa-archive-sync.ts). */
   archive_sync_error?: string;
+  /** Lo que vio el chequeo de salud del archivado ('' = bien; lib/wa-archive-health.ts). */
+  archive_health?: string;
+  /** El último aviso de archivado del teléfono, con una hora de resolución (lib/wa-archive-health.ts). */
+  last_archive_event_at?: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -205,7 +212,7 @@ export function toNumberDto(row: NumberRow): NumberDto {
     phone: row.phone,
     status: row.status,
     lastError: row.last_error,
-    archiveSyncBroken: !!row.archive_sync_error,
+    archiveSyncBroken: !!row.archive_sync_error || !!row.archive_health,
     deliveryDelay: row.status === 'connected' ? delayNotice(row.wa_delay, Date.now(), restartableProvider(row.provider)) : null,
     caps: PROVIDER_CAPS[row.provider],
     configured,
@@ -315,16 +322,20 @@ export async function listNumbers(ws: string, viewer?: GroupsViewer): Promise<Nu
  * Líneas caídas: tenían chats (estuvieron conectadas) y ahora piden QR, se
  * desconectaron o dan error. La bandeja muestra un aviso para reconectarlas.
  */
-export async function droppedNumbers(ws: string, viewer?: GroupsViewer): Promise<Array<{ id: string; name: string; phone: string; status: string; qr: boolean }>> {
+export async function droppedNumbers(
+  ws: string,
+  viewer?: GroupsViewer,
+): Promise<Array<{ id: string; name: string; phone: string; status: string; qr: boolean; provider: ProviderKind; owner_id: string | null }>> {
   const access = numberAccessSql(viewer, 'n');
   const rows = (await getDb()
     .prepare(
-      `SELECT n.id, n.name, n.phone, n.status, n.provider FROM groups_numbers n
+      `SELECT n.id, n.name, n.phone, n.status, n.provider, n.owner_id FROM groups_numbers n
        WHERE n.user_id = ? AND n.status IN ('qr', 'disconnected', 'error')${access ? ` AND ${access.sql}` : ''}
          AND EXISTS (SELECT 1 FROM groups_chats c WHERE c.number_id = n.id) ORDER BY n.created_at`,
     )
-    .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string; status: string; provider: ProviderKind }>;
-  return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone, status: r.status, qr: PROVIDER_CAPS[r.provider]?.qr ?? false }));
+    .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string; status: string; provider: ProviderKind; owner_id: string | null }>;
+  // provider y owner_id son para el servidor (lib/groups-line-twins.ts withElsewhere los saca antes de responder).
+  return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone, status: r.status, qr: PROVIDER_CAPS[r.provider]?.qr ?? false, provider: r.provider, owner_id: r.owner_id ?? null }));
 }
 
 /**
@@ -345,6 +356,20 @@ export async function delayedNumbers(ws: string, viewer?: GroupsViewer): Promise
     const d = delayNotice(r.wa_delay, now, restartableProvider(r.provider));
     return d ? [{ id: r.id, name: r.name, phone: r.phone, maxMin: d.maxMin }] : [];
   });
+}
+
+/**
+ * Líneas conectadas que no pueden sincronizar el archivado con WhatsApp (archive_sync_error; lib/wa-archive-sync.ts):
+ * la bandeja lo avisa arriba de la lista, no solo en Ajustes. La línea de prueba (sample) no cuenta.
+ */
+export async function archiveBrokenNumbers(ws: string, viewer?: GroupsViewer): Promise<Array<{ id: string; name: string; phone: string }>> {
+  const access = numberAccessSql(viewer, 'n');
+  return (await getDb()
+    .prepare(
+      `SELECT n.id, n.name, n.phone FROM groups_numbers n
+       WHERE n.user_id = ? AND (n.archive_sync_error <> '' OR n.archive_health <> '') AND n.status = 'connected' AND n.provider <> 'sample'${access ? ` AND ${access.sql}` : ''} ORDER BY n.created_at`,
+    )
+    .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string }>;
 }
 
 export async function getNumberRow(ws: string, id: string): Promise<NumberRow | null> {
@@ -429,7 +454,11 @@ export async function updateNumber(
   return toNumberDto((await getNumberRow(ws, id)) as NumberRow);
 }
 
-export async function deleteNumber(ws: string, id: string): Promise<boolean> {
+/**
+ * Borra la línea con sus chats. Con `keepSession`, la sesión de WhatsApp no se cierra ni se borra: la tomó otra
+ * línea (lib/groups-line-twins.ts, "Mover acá").
+ */
+export async function deleteNumber(ws: string, id: string, opts: { keepSession?: boolean } = {}): Promise<boolean> {
   const row = await getNumberRow(ws, id);
   if (!row) return false;
   // El número de ejemplo se lleva todo lo suyo (tickets, tareas, etiquetas que creó).
@@ -437,7 +466,9 @@ export async function deleteNumber(ws: string, id: string): Promise<boolean> {
     const { clearSampleData } = await import('./groups-sample');
     return clearSampleData(ws);
   }
-  if (row.provider === 'managed') {
+  if (opts.keepSession) {
+    // Nada que cerrar: la sesión sigue viva en la línea que la tomó.
+  } else if (row.provider === 'managed') {
     // Sin la config del servidor no se puede borrar la instancia: no se borra el número a ciegas.
     if (!managedAvailable()) throw new GroupsError('bridge_unavailable', 503);
     const session = String(readConfig(row).session ?? '');
@@ -644,6 +675,8 @@ export interface ChatRow {
   unread_count: number;
   last_message_at: string | null;
   last_message_preview: string;
+  /** La última reacción del chat, para la fila de la lista (JSON de lib/wa-reaction-preview.ts). */
+  last_reaction?: string | null;
   awaiting_since: string | null;
   flagged_at: string | null;
   pinned_at?: string | null;
@@ -763,6 +796,8 @@ export interface ChatDto {
   /** Duración (segundos) si el último fue audio o nota de voz; tipo de media o "deleted". */
   lastDuration?: number | null;
   lastKind?: string | null;
+  /** Lo último del chat es una reacción: la fila la muestra en lugar del último mensaje, como WhatsApp. */
+  lastReaction?: LastReactionDto;
   /** Fragmento del mensaje que coincide con la búsqueda. */
   match?: string;
   /** Los mensajes del chat que coinciden con la búsqueda, del más nuevo al más viejo (hasta SEARCH_HITS_PER_CHAT). */
@@ -1019,6 +1054,11 @@ export interface ChatQuery {
   /** Solo los archivados (sin esto, la lista los deja afuera salvo al buscar). */
   archived?: boolean;
   /**
+   * Solo los chats que quien mira bloqueó (lib/chat-lock.ts). Sin esto, esos chats no salen nunca: ni en la lista,
+   * ni al buscar, ni en los filtros. La ruta pide antes que la carpeta esté abierta con el PIN.
+   */
+  locked?: boolean;
+  /**
    * Solo los eliminados con "Eliminar chat" (con historial; los chats nuevos que nacen ocultos y sin mensajes
    * no cuentan): la lista para recuperarlos, dentro de Archivados.
    */
@@ -1166,10 +1206,17 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
   const args: Array<string | number> = [ws];
   const filter = query.filter ?? 'all';
   // Como WhatsApp: los archivados van aparte, pero la búsqueda los encuentra. Los eliminados, solo en su lista.
-  if (query.hidden) {
-    /* eliminados: abiertos o cerrados, archivados o no */
+  if (query.hidden || query.locked) {
+    /* eliminados o bloqueados: abiertos o cerrados, archivados o no */
   } else if (query.archived) where.push('c.archived_at IS NOT NULL');
   else if (!(query.q ?? '').trim()) where.push('c.archived_at IS NULL');
+  // Los chats bloqueados de quien mira van solo en su carpeta (como "Chats bloqueados" de WhatsApp).
+  {
+    const { lockedSql } = await import('./chat-lock');
+    const lk = lockedSql('lines', me, 'c', Boolean(query.locked));
+    where.push(lk.sql);
+    args.push(...lk.args);
+  }
   if (query.filters) {
     // Estado, tipo, líneas, asignación, etiquetas, sí o no, fechas y propiedades. El acceso de quien mira va aparte, más abajo.
     const { linesFiltersSql } = await import('./groups-filters');
@@ -1458,7 +1505,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
       const sender = rest.join('|');
       const match = (r.match ?? snippets?.get(r.id)?.body) ? named[i * 2 + 1] : null;
       const matches = hitRows.flatMap(({ chat, hit }, k): ChatMatch[] =>
-        chat.id === r.id ? [{ id: hit.id, at: hit.at, out: hit.direction === 'out', note: hit.direction === 'note', sender: hit.direction === 'in' && r.kind === 'group' ? hit.sender : '', text: matchExcerpt(named[texts.length + k], q) }] : [],
+        chat.id === r.id ? [{ id: hit.id, at: hit.at, out: hit.direction === 'out', note: hit.direction === 'note', sender: hit.direction === 'in' && r.kind === 'group' ? hit.sender : '', text: excerptAround(named[texts.length + k], q) }] : [],
       );
       return maskChat(query.viewer, {
         ...toChatDto(r, labels.get(r.id) ?? [], locale),
@@ -1470,8 +1517,9 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
         lastSender: sender || null,
         lastDuration: Number(dur) || null,
         lastKind: lastKind || null,
+        ...lastReactionField(r.last_reaction, r.last_message_at, r.kind === 'group'),
         ...(presences.has(r.id) ? { presence: presences.get(r.id) } : {}),
-        ...(match ? { match: matchExcerpt(match, q) } : {}),
+        ...(match ? { match: excerptAround(match, q) } : {}),
         ...(matches.length ? { matches } : {}),
         ...(r.hubspot_name ? { hubspotName: r.hubspot_name } : {}),
         ...(r.kind === 'dm' && isInternalHandle(internal, r.phone || r.provider_chat_id) ? { internal: true } : {}),
@@ -1489,16 +1537,6 @@ function sameChatFields(kind: string, siblings: SiblingRow[] | undefined, viewer
   const lines = lineRefs(siblings, viewer);
   if (!lines.length) return {};
   return { lines, unread: mergedUnread(kind, lines), markedUnread: (siblings ?? []).some((s) => Boolean(s.marked_unread)) };
-}
-
-/** El fragmento del mensaje alrededor de lo buscado (160 caracteres), para que la coincidencia se vea. */
-function matchExcerpt(body: string, q: string): string {
-  if (body.length <= 160) return body;
-  const first = q.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
-  const at = first ? body.toLowerCase().indexOf(first) : -1;
-  if (at < 100) return body.slice(0, 160);
-  const from = Math.max(0, at - 40);
-  return `…${body.slice(from, from + 159)}`;
 }
 
 /** Quién escribe en los grupos de la página con presencia vigente: una consulta para todos (antes, una por grupo). */
@@ -1543,6 +1581,12 @@ async function presenceNames(rows: ChatRow[]): Promise<Map<string, ChatPresence 
 export async function countUnreadChats(ws: string, viewer?: GroupsViewer): Promise<number> {
   const where = ["c.user_id = ?", "c.status = 'open'", 'c.unread_count > 0', '(c.muted_until IS NULL OR c.muted_until < ?)', 'c.hidden_at IS NULL', 'c.archived_at IS NULL'];
   const args: Array<string | number> = [ws, nowIso()];
+  if (viewer?.me) {
+    const { lockedSql } = await import('./chat-lock');
+    const lk = lockedSql('lines', viewer.me, 'c', false);
+    where.push(lk.sql);
+    args.push(...lk.args);
+  }
   const access = chatAccessSql(viewer);
   if (access) {
     where.push(access.sql);
@@ -1572,6 +1616,12 @@ export async function countHiddenChats(ws: string, viewer?: GroupsViewer): Promi
 export async function countArchivedChats(ws: string, viewer?: GroupsViewer): Promise<{ total: number; unread: number }> {
   const where = ['c.user_id = ?', 'c.archived_at IS NOT NULL', 'c.hidden_at IS NULL'];
   const args: Array<string | number> = [ws];
+  if (viewer?.me) {
+    const { lockedSql } = await import('./chat-lock');
+    const lk = lockedSql('lines', viewer.me, 'c', false);
+    where.push(lk.sql);
+    args.push(...lk.args);
+  }
   const access = chatAccessSql(viewer);
   if (access) {
     where.push(access.sql);
@@ -1911,6 +1961,8 @@ export interface MessageRow {
   poll?: string;
   created_at: string;
   edited_at?: string | null;
+  /** Ediciones anteriores (JSON, lib/wa-edit-history.ts). */
+  edit_history?: string | null;
   deleted_at?: string | null;
   pinned_at?: string | null;
   pinned_until?: string | null;
@@ -1958,6 +2010,8 @@ export interface MessageDto {
   createdAt: string;
   ticketId?: string | null;
   editedAt: string | null;
+  /** Los textos que tuvo antes de cada edición, del más viejo al más nuevo (solo si hay; lib/wa-edit-history.ts). */
+  editHistory?: EditVersion[];
   /** Borrado para todos (el texto queda para el equipo). */
   deletedAt: string | null;
   pinnedAt: string | null;
@@ -2066,6 +2120,7 @@ export function toMessageDto(row: MessageRow & { ticket_id?: string | null; poll
     createdAt: row.created_at,
     ticketId: row.ticket_id ?? null,
     editedAt: row.edited_at ?? null,
+    ...(row.edited_at && row.edit_history ? { editHistory: parseEditHistory(row.edit_history) } : {}),
     deletedAt: row.deleted_at ?? null,
     // Un pin vencido (24 horas, 7 o 30 días, como WhatsApp) ya no está fijado.
     pinnedAt: pinActive(row.pinned_at, row.pinned_until) ? (row.pinned_at ?? null) : null,
@@ -2313,14 +2368,23 @@ export async function insertMessage(m: InsertMessage): Promise<MessageRow | null
   return row ?? null;
 }
 
-/** Después de responder: el chat deja de esperar y los tickets abiertos toman su primera respuesta. */
-export async function markAnswered(chatId: string, at: string): Promise<void> {
-  await dbBatch(answeredStatements(chatId, at));
+/**
+ * Después de responder: el chat deja de esperar y los tickets abiertos toman su primera respuesta. `fromWebhook`: la
+ * respuesta llegó de WhatsApp con su hora (desde el teléfono o de alguien del equipo); si es más vieja que el mensaje
+ * del cliente que hace esperar al chat (un eco que llegó tarde), no responde a ese mensaje y el chat sigue esperando.
+ */
+export async function markAnswered(chatId: string, at: string, opts: { fromWebhook?: boolean } = {}): Promise<void> {
+  await dbBatch(answeredStatements(chatId, at, opts.fromWebhook));
 }
 
-function answeredStatements(chatId: string, at: string): BatchStatement[] {
+function answeredStatements(chatId: string, at: string, onlyIfAfterWait = false): BatchStatement[] {
   return [
-    { sql: 'UPDATE groups_chats SET awaiting_since = NULL, flagged_at = NULL, updated_at = ? WHERE id = ?', args: [at, chatId] },
+    onlyIfAfterWait
+      ? {
+          sql: 'UPDATE groups_chats SET awaiting_since = NULL, flagged_at = NULL, updated_at = ? WHERE id = ? AND (awaiting_since IS NULL OR awaiting_since <= ?)',
+          args: [at, chatId, at],
+        }
+      : { sql: 'UPDATE groups_chats SET awaiting_since = NULL, flagged_at = NULL, updated_at = ? WHERE id = ?', args: [at, chatId] },
     {
       sql: "UPDATE groups_tickets SET first_response_at = ?, updated_at = ? WHERE chat_id = ? AND first_response_at IS NULL AND status IN ('open', 'in_progress')",
       args: [at, at, chatId],
@@ -3075,7 +3139,8 @@ export async function reactToMessage(ws: string, actor: string, messageId: strin
   } catch (err) {
     throw new GroupsError(providerErrorCode(err), 502);
   }
-  await applyReaction(msg, { emoji: clean, by: actor, fromMe: true, at: new Date().toISOString() });
+  const at = new Date().toISOString();
+  if (await applyReaction(msg, { emoji: clean, by: actor, fromMe: true, at })) await recordLastReaction(msg, { emoji: clean, by: 'me', name: '', at });
   if (clean) await maybeTicketFromReaction(ws, msg, clean, actor);
   return toMessageDto((await getMessageRow(ws, messageId)) as MessageRow);
 }
@@ -3094,6 +3159,29 @@ export async function applyReaction(msg: MessageRow, r: Reaction): Promise<boole
   if (r.emoji) list.push(r);
   await getDb().prepare('UPDATE groups_messages SET reactions = ? WHERE id = ?').run(JSON.stringify(list.slice(-50)), msg.id);
   return true;
+}
+
+/**
+ * La reacción pasa a la fila de la lista si es lo último del chat (lib/wa-reaction-preview.ts). Compare-and-set
+ * sobre el valor leído: dos reacciones a la vez no se pisan (la que pierde no cambia nada). `by`: "me" para la
+ * línea (desde la app o el teléfono), si no el teléfono de quien reaccionó.
+ */
+async function recordLastReaction(msg: MessageRow, r: { emoji: string; by: string; name: string; at: string }): Promise<void> {
+  const db = getDb();
+  const chat = (await db.prepare('SELECT last_reaction, last_message_at FROM groups_chats WHERE id = ?').get(msg.chat_id)) as
+    | { last_reaction: string | null; last_message_at: string | null }
+    | undefined;
+  if (!chat) return;
+  // Sin texto: el tipo ("[image]" → image) o el nombre del documento, como la vista previa de la lista.
+  const p = msg.body.trim() ? '' : previewOfRow(msg);
+  const token = /^\[([a-zA-Z]+)\]$/.exec(p);
+  const next = nextLastReaction(
+    chat.last_reaction,
+    { ...r, target: { body: msg.deleted_at ? '' : msg.body.trim() || (token ? '' : p), kind: msg.deleted_at ? 'deleted' : (token?.[1] ?? ''), fromMe: msg.direction === 'out' } },
+    chat.last_message_at,
+  );
+  if (next === undefined) return;
+  await db.prepare('UPDATE groups_chats SET last_reaction = ? WHERE id = ? AND last_reaction IS ?').run(next, msg.chat_id, chat.last_reaction);
 }
 
 async function maybeTicketFromReaction(ws: string, msg: MessageRow, emoji: string, actor: string | null): Promise<void> {
@@ -3468,7 +3556,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
             // cuenta como respuesta (el chat deja de esperar y los tickets abiertos toman su primera respuesta), y no
             // abre tickets ni pasa por el modo "preguntas".
             internal = fromInternal;
-            if (internal) await markAnswered(chat.id, at);
+            if (internal) await markAnswered(chat.id, at, { fromWebhook: true });
             // Modo "preguntas": el chat espera recién cuando la AI dice que el mensaje pide respuesta (lib/groups-flag.ts).
             else if (st.flagMode === 'questions') {
               await getDb().prepare('UPDATE groups_chats SET awaiting_since = NULL WHERE id = ? AND awaiting_since = ?').run(chat.id, at);
@@ -3482,8 +3570,9 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
               await createTicket(ws, null, { chatId: chat.id, messageId: row.id, source: 'keyword' });
             }
           } else {
-            // Respondido desde el teléfono: el chat deja de esperar. Antes de responder, por lo mismo.
-            await markAnswered(chat.id, at);
+            // Respondido desde el teléfono (o desde otra app con el mismo número): el chat deja de esperar. Antes de
+            // responder, por lo mismo.
+            await markAnswered(chat.id, at, { fromWebhook: true });
           }
         })().catch(logAfterError);
         post.push(async () => {
@@ -3528,6 +3617,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
           res.ignored++;
           continue;
         }
+        await recordLastReaction(msg, { emoji: ev.emoji, by: ev.fromMe ? 'me' : ev.senderPhone || ev.senderName || '?', name: ev.fromMe ? '' : ev.senderName ?? '', at: ev.at || new Date().toISOString() });
         if (ev.emoji) await maybeTicketFromReaction(ws, msg, ev.emoji, null);
       } else if (ev.type === 'poll_vote') {
         // Un voto por persona (el último reemplaza al anterior); el de la línea, también el eco de uno mandado desde
@@ -3588,7 +3678,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
           // Con la hora de la edición: una más vieja que la que ya está (un reintento que llega tarde) no la pisa.
           const when = ev.at && Number.isFinite(Date.parse(ev.at)) ? new Date(ev.at).toISOString() : nowIso();
           const r = await getDb()
-            .prepare('UPDATE groups_messages SET body = ?, edited_at = ? WHERE id = ? AND (edited_at IS NULL OR edited_at <= ?) AND body IS NOT ?')
+            .prepare(`UPDATE groups_messages SET edit_history = ${appendEditHistorySql('COALESCE(edited_at, created_at)')}, body = ?, edited_at = ? WHERE id = ? AND (edited_at IS NULL OR edited_at <= ?) AND body IS NOT ?`)
             .run(ev.body.slice(0, 8000), when, msg.id, when, ev.body.slice(0, 8000));
           if (r.changes === 0) {
             res.ignored++;
@@ -3602,6 +3692,16 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         // Fijado o desfijado en WhatsApp (el teléfono o alguien del chat): lo mismo en Lines.
         const { ingestPin } = await import('./groups-inbox');
         if (!(await ingestPin(number, ev))) res.ignored++;
+        else {
+          // Y el aviso en el chat, como en WhatsApp: "Ana fijó un mensaje".
+          const { linesNotice, pinNotice } = await import('./wa-group-system');
+          const n = pinNotice(ev);
+          if (n) await linesNotice(number, n).catch((err: unknown) => console.error('[groups] aviso de pin', err instanceof Error ? err.name : 'error'));
+        }
+      } else if (ev.type === 'notice') {
+        // Un mensaje de sistema de WhatsApp (código de seguridad, mensajes temporales, link de invitación…): lib/wa-group-system.ts.
+        const { linesNotice } = await import('./wa-group-system');
+        if (!(await linesNotice(number, ev))) res.ignored++;
       } else if (ev.type === 'call') {
         const { ingestCall } = await import('./groups-inbox');
         await ingestCall(number, ev);
@@ -3717,7 +3817,12 @@ export async function applyPhoneArchive(number: Pick<NumberRow, 'id' | 'user_id'
   const db = getDb();
   const chat = await findPhoneChat(number, chatId);
   const { isArchiveEcho, isStaleUnarchive, keptUnarchiveCause, releaseKeptLater, traceArchive } = await import('./wa-archive-sync');
-  if (!chat || chat.hidden_at) return traceArchive('lines', chatId, archived, chat ? 'hidden' : 'not_found');
+  if (chat?.hidden_at) return traceArchive('lines', chatId, archived, 'hidden');
+  if (!chat) {
+    // El chat todavía no está o vino por un lid sin teléfono conocido: se aplica cuando aparece (lib/wa-archive-pending.ts).
+    await import('./wa-archive-pending').then((m) => m.rememberPhoneArchive('lines', number.id, chatId, archived)).catch(() => null);
+    return traceArchive('lines', chatId, archived, 'not_found');
+  }
   if (!!chat.archived_at === archived) return traceArchive('lines', chatId, archived, 'same');
   if (await isStaleUnarchive('lines', number.id, archived)) return traceArchive('lines', chatId, archived, 'stale');
   // "Mantener archivado": el desarchivado que WhatsApp hace por un mensaje se ignora (lo re-archivamos); el que hizo la
@@ -3742,7 +3847,7 @@ export async function applyPhoneArchive(number: Pick<NumberRow, 'id' | 'user_id'
 }
 
 /** El chat de un aviso de WhatsApp, que puede venir con el otro sufijo o con el lid (no crea nada). */
-async function findPhoneChat(number: Pick<NumberRow, 'id'>, chatId: string): Promise<ChatRow | undefined> {
+export async function findPhoneChat(number: Pick<NumberRow, 'id'>, chatId: string): Promise<ChatRow | undefined> {
   const db = getDb();
   const find = (jid: string) =>
     db.prepare('SELECT * FROM groups_chats WHERE number_id = ? AND provider_chat_id = ?').get(number.id, jid) as Promise<ChatRow | undefined>;

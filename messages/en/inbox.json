@@ -23,7 +23,8 @@
     "done": "Archived",
     "archived": "Archived",
     "nofolder": "No folder",
-    "removed": "Removed from Inbox"
+    "removed": "Removed from Inbox",
+    "locked": "Locked chats"
   },
   "tabs": { "inbox": "All", "whatsapp": "WhatsApp", "email": "Email", "groups": "Groups", "unread": "Unread", "favorites": "Favorites", "vip": "VIP", "calendar": "Calendar", "newsletters": "Newsletters" },
   "when": {
@@ -127,6 +128,8 @@
     "waDelayed": "Your WhatsApp is receiving messages late: they arrive in batches, up to an hour behind, and reconnecting it automatically didn’t help. Link it again with the QR code.",
     "waDelayedNumber": "WhatsApp {phone} is receiving messages late: they arrive in batches, up to an hour behind, and reconnecting it automatically didn’t help. Link it again with the QR code.",
     "waRelink": "Link again",
+    "waArchive": "Archiving isn't syncing with WhatsApp: what you archive here doesn't reach your phone, and what you archive there doesn't show up here.",
+    "waArchiveNumber": "Archiving isn't syncing with WhatsApp {phone}: what you archive here doesn't reach your phone, and what you archive there doesn't show up here.",
     "awayOn": "Automatic reply is on",
     "awayOnUntil": "Automatic reply is on until {when}",
     "awayOnAccount": "Automatic reply is on for {address}",
@@ -367,7 +370,8 @@
       "archived": "Nothing archived. Archive a chat from its menu.",
       "nofolder": "Every chat is in a folder",
       "folder": "This folder is empty. Press V on a chat to add it.",
-      "removed": "Nothing removed. Chats you remove from Inbox stay here for 30 days."
+      "removed": "Nothing removed. Chats you remove from Inbox stay here for 30 days.",
+      "locked": "No locked chats. Lock a chat from its menu: it leaves the list and opens only with your PIN."
     }
   },
   "help": {
@@ -396,6 +400,7 @@
       "snippet": "Insert a snippet",
       "commands": "Commands, while you write a message",
       "send": "Send",
+      "sendDone": "Send and mark done (email and WhatsApp)",
       "undo": "Undo the last action",
       "help": "Show shortcuts"
     }
@@ -648,6 +653,9 @@
       "help": "On this browser and the others where you turned notifications on, with the chat name and the message. Muted chats do not notify. Tapping a notification opens the chat.",
       "soundLabel": "Play a sound when a WhatsApp message arrives",
       "soundHelp": "On this browser. A short tone when a WhatsApp message arrives in a chat that is not muted, and the unread count on the tab. With the chat open in front of you it stays quiet.",
+      "previewsLabel": "Show previews",
+      "previewsHelp": "On this browser, like WhatsApp Web. Turned off, a new message notification says which chat it is from but not what it says.",
+      "previewsHidden": "New message",
       "serverOff": "This server has no push notifications set up.",
       "denied": "The browser blocked notifications. Allow them for this site and try again.",
       "unsupported": "This browser cannot receive notifications. On iPhone, add zerosoft to the home screen first.",
@@ -721,6 +729,9 @@
       "resyncBody": "WhatsApp only sends chat history when a device is linked. To bring it in, Inbox ends the current session and shows a new QR code: scan it from WhatsApp › Linked devices. Chats already here stay. History can take a few minutes to show up.",
       "resyncYes": "Show new QR",
       "addAnother": "Link another number",
+      "archiveSyncTitle": "Archive sync with WhatsApp",
+      "archiveSyncDesc": "Archiving goes both ways: a chat you archive on your phone shows archived in Inbox, and one you archive in Inbox archives on your phone. A new message brings it back, like on WhatsApp.",
+      "archiveSyncMore": "If archiving stops syncing, Inbox shows a notice above the list and on the number in Settings; Re-sync on that number fixes it. Some connection types do not sync archiving, and Settings says so on the number. An archive that arrives before its chat is applied as soon as the chat shows up.",
       "archiveBroken": "WhatsApp archiving is not syncing on this number: archiving here doesn't reach the phone, and archiving on the phone doesn't show up here. Use Sync again to link it again and fix it.",
       "archiveShort": "Archiving is not syncing on this number",
       "archiveWhy": "Why, and how to fix it"
@@ -909,6 +920,7 @@
     "count": "{n, plural, one {# message} other {# messages}}"
   },
   "slash": {
+    "catalog": {"name": "catalog", "desc": "Send a product from the catalog", "keys": "products product price shop store"},
     "trash": {
       "name": "trash",
       "desc": "Move this email to the trash",
@@ -1177,7 +1189,13 @@
     "ownerOrderHelp": "What each person has pinned comes first, with the folder they keep it in. Only for the conversations they shared with you.",
     "ownerPinned": "Pinned by {name}",
     "ownerFolders": "{n, plural, one {Folder} other {Folders}}: {names}",
-    "ownerCopy": "Copy to my own order to change it",
+    "ownerCopy": "Save to my order",
+    "orderMenu": "Order",
+    "orderMenuOn": "Order: sharer's",
+    "copyTitle": "Replace your order?",
+    "copyBody": "What you pinned for yourself will match the sharer's. Theirs stays as it is.",
+    "copyConfirm": "Replace",
+    "cancel": "Cancel",
     "ownerCopied": "Done: your order now matches the sharer's. Change it whenever you want, theirs stays as it is.",
     "pinMine": "Pin {name} in my order",
     "unpinMine": "Unpin {name} from my order",

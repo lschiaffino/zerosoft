@@ -24,7 +24,7 @@ async function connect(request: APIRequestContext, repo = 'acme/web') {
   await ok(request.post('/api/fleet/connections', { data: { kind: 'github', token: `fake-${uid()}`, repos: [repo] } }));
 }
 
-async function createWs(request: APIRequestContext, name: string, agent: 'claude-code' | 'shell' = 'claude-code') {
+async function createWs(request: APIRequestContext, name: string, agent: 'claude-code' | 'codex' | 'opencode' | 'amp' | 'shell' = 'claude-code') {
   const { workspace } = await ok<{ workspace: { id: string } }>(request.post('/api/crew/workspaces', { data: { repo: 'acme/web', name, agent } }));
   await expect
     .poll(async () => ((await (await request.get(`/api/crew/workspaces/${workspace.id}`)).json()) as { workspace?: { status: string } }).workspace?.status, { timeout: 30_000 })
@@ -86,13 +86,18 @@ test('crear un workspace, hablarle al agente, ver los cambios con notas y abrir 
   const changes = view(page, id).getByTestId('crew-changes');
   await expect(changes.getByTestId('crew-changes-summary')).toHaveText('1 changed file');
   await expect(changes.getByTestId('crew-diff')).toBeVisible();
+  // Una nota sobre dos líneas (la primera y la de abajo): el pedido dice dónde empieza y dónde termina.
   await changes.getByTestId('crew-note-add').first().click();
+  await changes.getByTestId('crew-note-grow-down').click();
+  await expect(changes.getByTestId('crew-note-lines')).toHaveAttribute('data-to', '2');
   await changes.getByTestId('crew-note-input').fill('Say how to run the tests');
   await changes.getByTestId('crew-note-save').click();
+  await expect(changes.getByTestId('crew-note')).toHaveAttribute('data-from', '1');
   await changes.getByTestId('crew-notes-send').click();
   // Vuelve a la pestaña del agente con las notas pegadas como un solo pedido.
   await expect(agent).toBeVisible();
   await expect(agent).toContainText('Address these review notes', { timeout: 15_000 });
+  await expect(agent).toContainText('from line 1 to line 2');
   await expect(changes.getByTestId('crew-notes-send')).toHaveCount(0);
 
   // Pull request: abrirlo desde el servidor con el GitHub de Fleet.
@@ -360,7 +365,7 @@ test('fuera de la página: el agente que pasa a esperarte avisa una vez en la ba
   expect(bad.status()).toBe(404);
 });
 
-test('vista previa: elegir el puerto, ver el dev server en el marco, aviso de link público, recargar y dejar de compartir', async ({ page }) => {
+test('vista previa privada: elegir el puerto, verla por el host propio con un pase, recargar, apagarla; afuera no entra', async ({ page, browser }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
   const id = await createWs(page.request, `Preview ${uid()}`, 'shell');
@@ -370,28 +375,46 @@ test('vista previa: elegir el puerto, ver el dev server en el marco, aviso de li
   await page.getByRole('menuitem', { name: 'Preview' }).click();
   const preview = view(page, id).getByTestId('crew-preview');
   await expect(preview).toBeVisible();
-  // Apagada: cómo levantar el dev server y el puerto propuesto.
-  // next dev compila la ruta la primera vez.
-  await expect(preview).toContainText('--host 0.0.0.0', { timeout: 60_000 });
+  // Apagada: cómo levantar el dev server y el puerto propuesto. next dev compila la ruta la primera vez.
+  await expect(preview).toContainText('npm run dev', { timeout: 60_000 });
   await expect(preview.getByTestId('crew-preview-port')).toHaveValue('3000');
   await expect(preview.getByTestId('crew-preview-frame')).toHaveCount(0);
 
-  // Un puerto del sistema no; uno bueno muestra el marco y el aviso de que el link es público.
+  // Un puerto del sistema no; uno bueno muestra el marco por el host privado, con el aviso de que solo lo ves vos.
   await preview.getByTestId('crew-preview-port').fill('80');
   await preview.getByTestId('crew-preview-show').click();
   await expect(preview.getByRole('alert')).toContainText('1024');
   await preview.getByTestId('crew-preview-port').fill('5173');
+  const entered = page.waitForResponse((r) => r.url().includes('/__zs_preview/enter'));
   await preview.getByTestId('crew-preview-show').click();
-  await expect(preview).toHaveAttribute('data-port', '5173', { timeout: 15_000 });
-  await expect(preview.getByTestId('crew-preview-public')).toBeVisible();
-  await expect(page.frameLocator(`[data-ws="${id}"] [data-testid="crew-preview-frame"]`).getByRole('heading')).toHaveText('Preview on port 5173');
+  // next dev compila las rutas la primera vez (en CI, con build, es enseguida).
+  await expect(preview).toHaveAttribute('data-port', '5173', { timeout: 60_000 });
+  await expect(preview.getByTestId('crew-preview-private')).toBeVisible();
+  const frame = preview.getByTestId('crew-preview-frame');
+  const src = (await frame.getAttribute('src')) ?? '';
+  expect(src).toMatch(/^http:\/\/crew-preview\.localhost:\d+\/__zs_preview\/enter\?t=/);
+  expect(src).not.toContain('vercel.run');
+  expect(await frame.getAttribute('sandbox')).toContain('allow-scripts');
+  // La entrada deja la cookie del host de la vista previa y ya trae la CSP con sandbox (ningún header de la app la pisa).
+  const enter = await entered;
+  expect(enter.status()).toBe(303);
+  expect((await enter.allHeaders())['content-security-policy']).toContain('sandbox allow-scripts');
+  await expect(page.frameLocator(`[data-ws="${id}"] [data-testid="crew-preview-frame"]`).getByRole('heading')).toHaveText('Preview on port 5173', { timeout: 60_000 });
   await expect(preview.getByTestId('crew-preview-show')).toHaveText('Reload');
+
+  // Otra persona con la dirección del host de la vista previa (sin la cookie): 401; el pase ya usado tampoco entra.
+  const origin = new URL(src).origin;
+  const outsider = await browser.newContext();
+  const stranger = await outsider.newPage();
+  expect((await stranger.goto(`${origin}/`))?.status()).toBe(401);
+  expect((await stranger.goto(src))?.status()).toBe(401);
+  await outsider.close();
 
   // Queda en la VM: al volver a la página sigue prendida.
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(view(page, id).getByTestId('crew-preview')).toHaveAttribute('data-port', '5173', { timeout: 60_000 });
 
-  // Dejar de compartir la apaga.
+  // Apagarla.
   await view(page, id).getByTestId('crew-preview-stop').click();
   await expect(view(page, id).getByTestId('crew-preview')).toHaveAttribute('data-port', '');
   await expect(view(page, id).getByTestId('crew-preview-frame')).toHaveCount(0);
@@ -399,7 +422,7 @@ test('vista previa: elegir el puerto, ver el dev server en el marco, aviso de li
   expect(got.preview).toBeNull();
   // Solo puertos válidos y solo en un workspace propio.
   expect((await page.request.put(`/api/crew/workspaces/${id}/preview`, { data: { port: 22 } })).status()).toBe(400);
-  expect((await page.request.put('/api/crew/workspaces/not-mine/preview', { data: { port: 3000 } })).status()).toBe(404);
+  expect((await page.request.put('/api/crew/workspaces/not-mine/preview', { data: { port: 3000 } })).status()).toBe(403);
 });
 
 test('chat: la conversación del agente como mensajes, escribirle desde el chat sin cambiar de pestaña', async ({ page }) => {
@@ -419,7 +442,13 @@ test('chat: la conversación del agente como mensajes, escribirle desde el chat 
   // next dev compila la ruta la primera vez.
   await expect(msgs.first()).toBeVisible({ timeout: 60_000 });
   await expect(msgs.and(page.locator('[data-role="user"]')).first()).toContainText('Add a getting started section');
-  await expect(msgs.and(page.locator('[data-role="tool"]')).first()).toHaveText('Edit README.md');
+  const tool = msgs.and(page.locator('[data-role="tool"]')).first();
+  await expect(tool.locator('.cw-chat-tool')).toHaveText('Edit README.md');
+  // El diff de la edición, cerrado con el archivo y lo que sumó; abierto, la línea agregada.
+  const diff = tool.getByTestId('crew-chat-diff');
+  await expect(diff).toContainText('+1');
+  await diff.locator('summary').click();
+  await expect(diff.locator('tr.is-add')).toContainText('Add a getting started section');
   await expect(msgs.and(page.locator('[data-role="agent"]')).first()).toContainText('Done. Changed README.md.');
 
   // Escribirle desde el chat: va a la terminal del agente y la respuesta aparece acá, sin salir del chat.
@@ -431,11 +460,119 @@ test('chat: la conversación del agente como mensajes, escribirle desde el chat 
   await expect(msgs.and(page.locator('[data-role="agent"]'))).toHaveCount(2, { timeout: 20_000 });
   await expect(chat).toBeVisible();
 
+  // Una sesión anterior: se lee (con su diff, sin el cuadro para escribir) y se retoma en una pestaña de agente nueva.
+  const picker = chat.getByTestId('crew-chat-session');
+  await expect(picker.locator('option')).toHaveCount(3, { timeout: 20_000 });
+  const old = await picker.locator('option', { hasText: 'Fix the typo' }).getAttribute('value');
+  await picker.selectOption(old ?? '');
+  await expect(chat).toHaveAttribute('data-session', old ?? 'x');
+  await expect(msgs.and(page.locator('[data-role="user"]'))).toHaveCount(1, { timeout: 20_000 });
+  await expect(msgs.and(page.locator('[data-role="user"]'))).toContainText('Fix the typo in the README title');
+  await expect(chat.getByTestId('crew-chat-input')).toHaveCount(0);
+  await chat.getByTestId('crew-chat-diff').locator('summary').click();
+  await expect(chat.getByTestId('crew-chat-diff').locator('tr.is-del')).toContainText('# Projct');
+  await chat.getByTestId('crew-chat-resume').click();
+  const resumed = view(page, id).locator(`[data-testid="crew-term"][data-resume="${old}"]`);
+  await expect(resumed).toContainText(`Resumed session ${(old ?? '').slice(0, 8)}`, { timeout: 30_000 });
+  // De vuelta al chat: la sesión actual otra vez, con el cuadro para escribir.
+  await view(page, id).locator('[data-testid="crew-tab"][data-kind="chat"] [role="tab"]').click();
+  await chat.getByTestId('crew-chat-back').click();
+  await expect(chat.getByTestId('crew-chat-input')).toBeVisible();
+
   // Sin scroll lateral en el teléfono con el chat abierto.
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  // Solo la dueña.
+  // Solo la dueña, y solo ids de sesión válidos.
   expect((await page.request.get('/api/crew/workspaces/not-mine/chat')).status()).toBe(404);
+  expect((await page.request.get(`/api/crew/workspaces/${id}/chat?session=../etc`)).status()).toBe(400);
+});
+
+test('archivos: la lista del repo, editar y guardar, vista previa de Markdown, imágenes y PDFs; sin pisar lo del agente', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const id = await createWs(page.request, `Files ${uid()}`);
+  await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
+  // Con next dev la vista se vuelve a pintar mientras compila: reintentar abrir el menú si el ítem se desprendió.
+  await expect(async () => {
+    await view(page, id).getByTestId('crew-add-tab').click();
+    await page.getByRole('menuitem', { name: 'Files' }).click({ timeout: 5_000 });
+  }).toPass({ timeout: 90_000 });
+  const files = view(page, id).getByTestId('crew-files');
+  const items = files.getByTestId('crew-files-item');
+  // next dev compila la ruta la primera vez.
+  await expect(items.first()).toBeVisible({ timeout: 60_000 });
+  await files.getByTestId('crew-files-filter').fill('read');
+  await expect(items).toHaveText(['README.md']);
+
+  // Un Markdown abre en vista previa (HTML seguro), se edita y se guarda con Cmd/Ctrl+S.
+  await items.first().click();
+  await expect(files.getByTestId('crew-files-md').locator('h1')).toHaveText('Project', { timeout: 20_000 });
+  await files.getByTestId('crew-files-edit').click();
+  const editor = files.getByTestId('crew-files-editor');
+  await expect(editor).toHaveValue(/# Project/);
+  await editor.fill(`${await editor.inputValue()}\n## Saved from Crew\n`);
+  await editor.press('ControlOrMeta+s');
+  await expect(files.getByTestId('crew-files-saved')).toBeVisible({ timeout: 20_000 });
+  await files.getByTestId('crew-files-preview').click();
+  await expect(files.getByTestId('crew-files-md').locator('h2').last()).toHaveText('Saved from Crew');
+  // Lo guardado está en el repo: recargar lo trae de nuevo.
+  await files.getByTestId('crew-files-reload').click();
+  await expect(files.getByTestId('crew-files-md')).toContainText('Saved from Crew');
+
+  // Guardar con una versión vieja (el agente lo cambió en el medio): 409 y no se pisa.
+  const read = await (await page.request.get(`/api/crew/workspaces/${id}/files?path=README.md`)).json();
+  expect((await page.request.put(`/api/crew/workspaces/${id}/files`, { data: { path: 'README.md', content: 'x', base: read.file.sha } })).status()).toBe(200);
+  expect((await page.request.put(`/api/crew/workspaces/${id}/files`, { data: { path: 'README.md', content: 'y', base: read.file.sha } })).status()).toBe(409);
+  expect((await page.request.get(`/api/crew/workspaces/${id}/files?path=../../etc/passwd`)).status()).toBe(400);
+  expect((await page.request.get('/api/crew/workspaces/not-mine/files')).status()).toBe(404);
+
+  // Una imagen se ve.
+  await files.getByTestId('crew-files-filter').fill('logo');
+  await items.first().click();
+  await expect(files.getByTestId('crew-files-image')).toHaveAttribute('src', /^data:image\/png;base64,/, { timeout: 20_000 });
+
+  // Un PDF se dibuja con pdf.js, una página por canvas, y se puede descargar.
+  await files.getByTestId('crew-files-filter').fill('guide.pdf');
+  await items.first().click();
+  const pdf = files.getByTestId('crew-files-pdf');
+  await expect(pdf).toHaveAttribute('data-pages', '2', { timeout: 60_000 });
+  await expect(pdf.locator('[data-testid="crew-files-pdf-canvas"][data-drawn="true"]').first()).toBeVisible({ timeout: 30_000 });
+  await expect(files.getByTestId('crew-files-download')).toHaveAttribute('download', 'guide.pdf');
+  // Un archivo que se llama .pdf pero no lo es no se manda ni se dibuja.
+  await files.getByTestId('crew-files-filter').fill('fake.pdf');
+  await items.first().click();
+  await expect(files.getByTestId('crew-files-path')).toHaveText('docs/fake.pdf', { timeout: 20_000 });
+  await expect(files.getByTestId('crew-files-pdf')).toHaveCount(0);
+  await files.getByTestId('crew-files-filter').fill('guide.pdf');
+  await items.first().click();
+  await expect(pdf).toHaveAttribute('data-pages', '2', { timeout: 20_000 });
+
+  // En el teléfono: el archivo o la lista, sin scroll lateral; Todos los archivos vuelve a la lista.
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(files.getByTestId('crew-files-filter')).toBeHidden();
+  const back = files.getByTestId('crew-files-back');
+  await expect(back).toBeVisible();
+  expect((await back.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40);
+  await back.click();
+  await expect(files.getByTestId('crew-files-filter')).toBeVisible();
+});
+
+test('más agentes: OpenCode y Amp en el formulario, con su pestaña y su nombre', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await page.getByTestId('crew-ws-new').first().click();
+  await expect(page.getByTestId('crew-ws-agent').locator('option')).toHaveText(['Claude Code', 'Codex', 'OpenCode', 'Amp', 'Terminal only']);
+  await page.keyboard.press('Escape');
+  for (const [agent, name] of [['opencode', 'OpenCode'], ['amp', 'Amp']] as const) {
+    const id = await createWs(page.request, `${name} ${uid()}`, agent);
+    await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
+    const term = view(page, id).locator('[data-testid="crew-term"][data-kind="agent"]');
+    await expect(term).toContainText(name, { timeout: 60_000 });
+    await expect(view(page, id).locator('[data-testid="crew-tab"][data-kind="agent"]')).toContainText(name);
+  }
+  // Un agente que no existe: 400.
+  expect((await page.request.post('/api/crew/workspaces', { data: { repo: 'acme/web', agent: 'cursor' } })).status()).toBe(400);
 });
 
 test('renombrar, archivar, reabrir y borrar desde el menú de la fila (Esc y clic afuera cierran)', async ({ page }) => {

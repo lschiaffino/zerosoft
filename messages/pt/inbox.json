@@ -23,7 +23,8 @@
     "done": "Arquivados",
     "archived": "Arquivadas",
     "nofolder": "Sem pasta",
-    "removed": "Removidos do Inbox"
+    "removed": "Removidos do Inbox",
+    "locked": "Conversas trancadas"
   },
   "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "E-mail", "groups": "Grupos", "unread": "Não lidos", "favorites": "Favoritos", "vip": "VIP", "calendar": "Calendário", "newsletters": "Newsletters" },
   "when": {
@@ -127,6 +128,8 @@
     "waDelayed": "Seu WhatsApp está recebendo as mensagens com atraso: chegam em lotes, até uma hora depois, e reconectar automaticamente não resolveu. Vincule de novo com o QR.",
     "waDelayedNumber": "O WhatsApp {phone} está recebendo as mensagens com atraso: chegam em lotes, até uma hora depois, e reconectar automaticamente não resolveu. Vincule de novo com o QR.",
     "waRelink": "Vincular de novo",
+    "waArchive": "O arquivamento não está sincronizando com o WhatsApp: o que você arquiva aqui não chega ao celular, e o que você arquiva lá não aparece aqui.",
+    "waArchiveNumber": "O arquivamento não está sincronizando com o WhatsApp {phone}: o que você arquiva aqui não chega ao celular, e o que você arquiva lá não aparece aqui.",
     "awayOn": "A resposta automática está ligada",
     "awayOnUntil": "A resposta automática está ligada até {when}",
     "awayOnAccount": "A resposta automática está ligada em {address}",
@@ -367,7 +370,8 @@
       "archived": "Nada arquivado. Arquive uma conversa pelo menu dela.",
       "nofolder": "Todas as conversas estão em uma pasta",
       "folder": "Esta pasta está vazia. Aperte V em uma conversa para adicioná-la.",
-      "removed": "Nada removido. As conversas que você remove do Inbox ficam aqui por 30 dias."
+      "removed": "Nada removido. As conversas que você remove do Inbox ficam aqui por 30 dias.",
+      "locked": "Nenhuma conversa trancada. Tranque uma conversa pelo menu dela: ela sai da lista e só abre com o seu PIN."
     }
   },
   "help": {
@@ -396,6 +400,7 @@
       "snippet": "Inserir um snippet",
       "commands": "Comandos, enquanto você escreve uma mensagem",
       "send": "Enviar",
+      "sendDone": "Enviar e marcar como feito (e-mail e WhatsApp)",
       "undo": "Desfazer a última ação",
       "help": "Ver atalhos"
     }
@@ -648,6 +653,9 @@
       "help": "Neste navegador e nos outros onde você ligou as notificações, com o nome da conversa e a mensagem. Conversas silenciadas não avisam. Tocar na notificação abre a conversa.",
       "soundLabel": "Tocar um som quando chega um WhatsApp",
       "soundHelp": "Neste navegador. Um tom curto quando chega um WhatsApp em uma conversa que não está silenciada, e a contagem de não lidas na aba. Com a conversa aberta e à vista não toca.",
+      "previewsLabel": "Mostrar prévias",
+      "previewsHelp": "Neste navegador, como no WhatsApp Web. Desligado, o aviso de uma mensagem nova diz de qual conversa é, mas não o que ela diz.",
+      "previewsHidden": "Nova mensagem",
       "serverOff": "Este servidor não tem notificações push configuradas.",
       "denied": "O navegador bloqueou as notificações. Permita para este site e tente de novo.",
       "unsupported": "Este navegador não recebe notificações. No iPhone, adicione o zerosoft à tela de início primeiro.",
@@ -721,6 +729,9 @@
       "resyncBody": "O WhatsApp só envia o histórico de conversas quando um aparelho é conectado. Para trazê-lo, o Inbox encerra a sessão atual e mostra um QR novo: escaneie em WhatsApp › Aparelhos conectados. As conversas que já estão aqui continuam. O histórico pode levar alguns minutos para aparecer.",
       "resyncYes": "Mostrar QR novo",
       "addAnother": "Vincular outro número",
+      "archiveSyncTitle": "Arquivamento sincronizado com o WhatsApp",
+      "archiveSyncDesc": "O arquivamento vale nos dois sentidos: uma conversa que você arquiva no celular aparece arquivada no Inbox, e uma que você arquiva no Inbox é arquivada no celular. Uma mensagem nova a traz de volta, como no WhatsApp.",
+      "archiveSyncMore": "Se o arquivamento parar de sincronizar, o Inbox avisa acima da lista e no número em Ajustes; Sincronizar de novo nesse número resolve. Alguns tipos de conexão não sincronizam o arquivamento, e Ajustes informa isso no número. Um arquivamento que chega antes da conversa é aplicado assim que a conversa aparece.",
       "archiveBroken": "O arquivamento do WhatsApp não está sincronizando neste número: o que você arquiva aqui não chega ao celular e o que você arquiva no celular não aparece aqui. Use Sincronizar de novo para vincular outra vez e corrigir.",
       "archiveShort": "O arquivamento não está sincronizando neste número",
       "archiveWhy": "Por que e como resolver"
@@ -909,6 +920,7 @@
     "count": "{n, plural, one {# mensagem} other {# mensagens}}"
   },
   "slash": {
+    "catalog": {"name": "catálogo", "desc": "Enviar um produto do catálogo", "keys": "produtos produto preço loja"},
     "trash": {
       "name": "lixeira",
       "desc": "Mover este e-mail para a lixeira",
@@ -1177,7 +1189,13 @@
     "ownerOrderHelp": "Primeiro o que cada pessoa tem fixado, com a pasta onde guardou. Só das conversas que ela compartilhou com você.",
     "ownerPinned": "Fixado por {name}",
     "ownerFolders": "{n, plural, one {Pasta} other {Pastas}}: {names}",
-    "ownerCopy": "Copiar para a minha ordem para mudar",
+    "ownerCopy": "Salvar na minha ordem",
+    "orderMenu": "Ordem",
+    "orderMenuOn": "Ordem: de quem compartilhou",
+    "copyTitle": "Substituir a sua ordem?",
+    "copyBody": "O que você fixou para si fica igual ao de quem compartilhou. O dela não é alterado.",
+    "copyConfirm": "Substituir",
+    "cancel": "Cancelar",
     "ownerCopied": "Pronto: a sua ordem ficou igual à de quem compartilhou. Mude quando quiser, a dela não é alterada.",
     "pinMine": "Fixar {name} na minha ordem",
     "unpinMine": "Soltar {name} da minha ordem",

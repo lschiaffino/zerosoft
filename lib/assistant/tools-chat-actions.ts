@@ -20,6 +20,7 @@ import { getDb } from '../db';
 import { delegatedIdentity } from '../mcp/identity';
 import { GroupsError, getChatRow, getNumberRow, listLabels, listPeople, sendMessage, type ChatRow } from '../groups';
 import { canSeeChat, chatAccessSql, groupsViewer, maskPhone, maskedChatName, type GroupsViewer } from '../groups-access';
+import { lineLabelText } from '../line-label';
 import { wrapUntrusted } from '../mcp/untrusted';
 import enMessages from '../../messages/en/assistant.json';
 import esMessages from '../../messages/es/assistant.json';
@@ -95,7 +96,7 @@ async function searchLinesChats(ctx: ToolCtx, viewer: GroupsViewer, query: strin
     id: r.id,
     key: chatKey(r) || r.id,
     name: maskedChatName(viewer, r),
-    line: r.line_name || (r.line_phone ? (viewer.mask ? maskPhone(r.line_phone) : `+${r.line_phone}`) : ''),
+    line: lineLabelText({ name: r.line_name, phone: r.line_phone, status: 'connected' }, undefined, { mask: viewer.mask }),
     group: r.kind === 'group',
     phone: r.kind === 'group' || !r.phone ? '' : viewer.mask ? maskPhone(r.phone) : `+${r.phone}`,
     unread: Number(r.unread_count) || 0,
@@ -267,7 +268,7 @@ async function prepareLines(ctx: ToolCtx, input: z.infer<typeof linesInput>) {
     }
     const chat = found.chat;
     const number = await getNumberRow(ctx.workspaceId, chat.number_id);
-    const lineName = number ? number.name || (number.phone ? (viewer.mask ? maskPhone(number.phone) : `+${number.phone}`) : '') : '';
+    const lineName = number ? lineLabelText(number, undefined, { mask: viewer.mask }) : '';
     const name = maskedChatName(viewer, chat);
     const where = chatWhere(viewer, chat, lineName, t);
     const p: LinesPlanned = { chatId: chat.id, name, where, do: a.do, line: lineName };
@@ -331,7 +332,7 @@ async function prepareLines(ctx: ToolCtx, input: z.infer<typeof linesInput>) {
       for (const id of others) {
         const row = await getChatRow(ctx.workspaceId, id);
         const n = row ? await getNumberRow(ctx.workspaceId, row.number_id) : null;
-        const ln = n ? n.name || (n.phone ? (viewer.mask ? maskPhone(n.phone) : `+${n.phone}`) : '') : '';
+        const ln = n ? lineLabelText(n, undefined, { mask: viewer.mask }) : '';
         if (ln && !lines.includes(ln)) lines.push(ln);
       }
       if (others.length) {

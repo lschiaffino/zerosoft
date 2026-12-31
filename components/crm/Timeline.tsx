@@ -11,7 +11,8 @@ import { Link, useRouter } from '@/i18n/navigation';
 import type { EmailThreadView } from '@/lib/crm-email';
 import { replyRecipients, resolveRecipients } from '@/lib/crm-email-recipients';
 import { forwardBody, forwardSubject } from '@/lib/crm-email-forward';
-import { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES } from '@/lib/crm-email-attachments-shared';
+import { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES, EMAIL_BODY_IMAGES_MAX } from '@/lib/crm-email-attachments-shared';
+import type { UploadResult } from '@/components/track/RichEditor';
 import { FOLLOW_UP_DEFAULT, FOLLOW_UP_OPTIONS, followUpDueDate, isFollowUpOption, type FollowUpOption } from '@/lib/crm-followup';
 import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
 import EmailThread from './EmailThread';
@@ -338,6 +339,8 @@ export default function Timeline({
   // Un ticket manda emails a sus contactos: hace falta que tenga uno con dirección (llega en `defaultEmail`).
   const canEmail = recordType !== 'lead' && recordType !== 'objectRecord' && (recordType !== 'ticket' || defaultEmail !== '');
   const recordKind = recordType === 'contact' || recordType === 'company' || recordType === 'deal' ? recordType : null;
+  // Las fichas con el composer de email completo (adjuntos, enviar más tarde, borradores, insertar link): también el ticket.
+  const emailKind = recordKind ?? (recordType === 'ticket' ? ('ticket' as const) : null);
   const hasAssociated = recordType === 'company' || recordType === 'deal';
   const tabs: TimelineTab[] = ['all', 'note', ...(canEmail ? (['email'] as const) : []), 'call', 'task', 'meeting'];
 
@@ -553,6 +556,9 @@ export default function Timeline({
   const [assocSkipped, setAssocSkipped] = useState<string[]>([]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  /** El cuerpo de ahora, para lo que el editor llama más tarde (subir una imagen). */
+  const bodyRef = useRef(body);
+  bodyRef.current = body;
   const [emailTo, setEmailTo] = useState(defaultEmail);
   /** Email: con copia y con copia oculta. Los campos aparecen al pedirlos (o si ya tienen algo). */
   const [emailCc, setEmailCc] = useState('');
@@ -566,6 +572,9 @@ export default function Timeline({
   /** Email: archivos adjuntos. Se suben a los Archivos del registro (como en HubSpot) y el email lleva sus ids. */
   const [emailFiles, setEmailFiles] = useState<Array<{ id: string; filename: string; size: number }>>([]);
   const [attaching, setAttaching] = useState(false);
+  /** Se está subiendo una imagen para el cuerpo del email (botón Insertar imagen). */
+  const [imaging, setImaging] = useState(false);
+  const imageRef = useRef<HTMLInputElement>(null);
   const attachRef = useRef<HTMLInputElement>(null);
   /** Los archivos que el registro ya tiene, para adjuntar uno sin subirlo de nuevo (null = todavía no se pidieron). */
   const [recordFiles, setRecordFiles] = useState<FileItem[] | null>(null);
@@ -645,7 +654,7 @@ export default function Timeline({
     };
   }, [composing, signature]);
 
-  const filesEndpoint = `/api/crm/${recordType === 'contact' ? 'contacts' : recordType === 'company' ? 'companies' : 'deals'}/${recordId}/files`;
+  const filesEndpoint = `/api/crm/${recordType === 'contact' ? 'contacts' : recordType === 'company' ? 'companies' : recordType === 'ticket' ? 'tickets' : 'deals'}/${recordId}/files`;
   /** Los archivos del registro, pedidos recién cuando se abre el composer de email (y de nuevo después de subir uno). */
   const loadRecordFiles = useCallback(async (): Promise<FileItem[]> => {
     const res = await fetch(filesEndpoint, { cache: 'no-store' }).catch(() => null);
@@ -656,8 +665,8 @@ export default function Timeline({
   }, [filesEndpoint]);
   const emailOpen = composing === 'email';
   useEffect(() => {
-    if (emailOpen && recordKind) void loadRecordFiles();
-  }, [emailOpen, recordKind, loadRecordFiles]);
+    if (emailOpen && emailKind) void loadRecordFiles();
+  }, [emailOpen, emailKind, loadRecordFiles]);
 
   // ---------- Borrador guardado ----------
   const draftQuery = `recordType=${recordType}&recordId=${encodeURIComponent(recordId)}`;
@@ -720,7 +729,7 @@ export default function Timeline({
   // Al abrir el composer de email se pide el borrador (una lectura por apertura). Si el composer está en blanco se
   // restaura; si ya tiene algo (una respuesta, un reenvío), se ofrece traerlo sin pisar lo escrito.
   useEffect(() => {
-    if (!emailOpen || !recordKind) return;
+    if (!emailOpen || !emailKind) return;
     // Ya se guardó o se restauró en esta visita: lo que está en el composer es el borrador.
     if (savedDraft.current !== null) {
       if (!composerBlank.current) setDraftStatus('saved');
@@ -738,11 +747,11 @@ export default function Timeline({
     return () => {
       alive = false;
     };
-  }, [emailOpen, recordKind, draftQuery]);
+  }, [emailOpen, emailKind, draftQuery]);
 
   /** Guarda el borrador (una escritura, solo si cambió algo). `quiet`: al cerrar el composer, sin avisos. */
   async function saveDraft(quiet = false): Promise<void> {
-    if (!recordKind || !draftWorthSaving || body.length > EMAIL_BODY_MAX) return;
+    if (!emailKind || !draftWorthSaving || body.length > EMAIL_BODY_MAX) return;
     const draft = currentDraft();
     const snapshot = JSON.stringify(draft);
     if (snapshot === savedDraft.current) {
@@ -830,6 +839,47 @@ export default function Timeline({
     void loadRecordFiles();
     // La tarjeta Archivos de la ficha muestra lo recién subido.
     refresh();
+  }
+
+  /**
+   * Sube una imagen para el cuerpo del email (pegada, soltada o elegida): queda guardada para este registro y viaja
+   * dentro del email. Mismas reglas que la imagen de la firma: PNG, JPG, GIF o WebP de hasta 1 MB.
+   */
+  async function uploadBodyImage(file: File): Promise<UploadResult | null> {
+    setEmailError(null);
+    if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
+      setEmailError(errorText('email_image_type'));
+      return null;
+    }
+    if (file.size > 1024 * 1024) {
+      setEmailError(errorText('email_image_too_large'));
+      return null;
+    }
+    if ((bodyRef.current.match(/!\[[^\]\n]*\]\([^()\s]+\)/g) ?? []).length >= EMAIL_BODY_IMAGES_MAX) {
+      setEmailError(errorText('email_images_max'));
+      return null;
+    }
+    const form = new FormData();
+    form.append('file', file);
+    form.append('recordType', recordType);
+    form.append('recordId', recordId);
+    const res = await fetch('/api/crm/emails/images', { method: 'POST', body: form }).catch(() => null);
+    const data = (await res?.json().catch(() => null)) as { url?: string; filename?: string; error?: string } | null;
+    if (!res?.ok || !data?.url) {
+      setEmailError(errorText(data?.error));
+      return null;
+    }
+    return { url: data.url, filename: data.filename ?? file.name, image: true };
+  }
+  /** El botón Insertar imagen: la deja al final del cuerpo. */
+  async function insertBodyImage(file: File | undefined) {
+    if (imageRef.current) imageRef.current.value = '';
+    if (!file || imaging) return;
+    setImaging(true);
+    const done = await uploadBodyImage(file);
+    setImaging(false);
+    if (!done) return;
+    setBody((prev) => `${prev.replace(/\s+$/, '')}${prev.trim() ? '\n\n' : ''}![${done.filename.replace(/[[\]\n]/g, ' ')}](${done.url})`);
   }
 
   function focusComposer() {
@@ -1051,7 +1101,7 @@ export default function Timeline({
       ? body.trim() !== '' && body.length <= NOTE_MD_MAX
       : composing === 'email'
         ? // La firma tiene que haber llegado: si no, un envío rápido saldría sin ella.
-          !attaching && signature !== null && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
+          !attaching && !imaging && signature !== null && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
         : subject.trim() !== '' || body.trim() !== '' || (composing === 'call' && outcome !== ''));
 
   function resetComposer() {
@@ -1642,6 +1692,7 @@ export default function Timeline({
               ariaLabel={t('common.body')}
               testId="timeline-email-editor"
               onSubmit={() => wrapRef.current?.querySelector<HTMLFormElement>('.tl-composer')?.requestSubmit()}
+              onUpload={emailKind ? uploadBodyImage : undefined}
             />
           </div>
         ) : MENTION_TYPES.has(type) && people.length > 1 ? (
@@ -1688,7 +1739,7 @@ export default function Timeline({
             )}
           </div>
         )}
-        {composing === 'email' && recordKind && (
+        {composing === 'email' && emailKind && (
           <div className="em-attach" data-testid="timeline-email-attachments">
             {emailFiles.length > 0 && (
               <ul className="em-attach-list" aria-label={t('email.attachments')}>
@@ -1721,6 +1772,18 @@ export default function Timeline({
                 data-testid="timeline-email-attach-input"
               />
             </label>
+            <label className={`btn btn-ghost btn-small file-upload-label em-image-btn${imaging ? ' is-busy' : ''}`}>
+              {imaging ? t('tasks.detail.uploading') : t('email.insertImage')}
+              <input
+                ref={imageRef}
+                type="file"
+                accept="image/png,image/jpeg,image/gif,image/webp"
+                className="file-upload-input"
+                disabled={imaging || posting}
+                onChange={(e) => void insertBodyImage(e.currentTarget.files?.[0])}
+                data-testid="timeline-email-image-input"
+              />
+            </label>
             {(() => {
               // Los archivos que el registro ya tiene y todavía no están en este email.
               const available = (recordFiles ?? []).filter((f) => !emailFiles.some((x) => x.id === f.id));
@@ -1746,7 +1809,7 @@ export default function Timeline({
             <span className="em-attach-hint muted">{t('email.attachHint')}</span>
           </div>
         )}
-        {composing === 'email' && recordKind && !emailTools && <div className="em-tools">{insertLinkMenu}</div>}
+        {composing === 'email' && emailKind && !emailTools && <div className="em-tools">{insertLinkMenu}</div>}
         {composing === 'email' && emailTools && (
           <div className="em-tools">
             {templates.length > 0 && (
@@ -1765,7 +1828,7 @@ export default function Timeline({
                 ))}
               </select>
             )}
-            {recordKind && insertLinkMenu}
+            {emailKind && insertLinkMenu}
             {emailTools.aiEnabled && emailTools.contactId && (
               <button type="button" className="btn btn-ghost btn-small" onClick={() => setAiOpen((v) => !v)} aria-expanded={aiOpen}>
                 {t('email.aiDraft')}
@@ -1861,7 +1924,7 @@ export default function Timeline({
         )}
         <div className="tl-composer-actions">
           <div className="tl-composer-extras atl-fields">
-            {composing === 'email' && recordKind && (
+            {composing === 'email' && emailKind && (
               <>
                 <label className="atl-field">
                   <span>{t('email.sendWhen')}</span>
@@ -1998,7 +2061,7 @@ export default function Timeline({
             )}
           </div>
           <div className="tl-composer-buttons">
-          {composing === 'email' && recordKind && (
+          {composing === 'email' && emailKind && (
             <button
               type="button"
               className="btn btn-small em-save-draft"
@@ -2400,202 +2463,205 @@ export default function Timeline({
 
   return (
     <div className="timeline-wrap atl" ref={wrapRef}>
-      <div className="atl-tabs" role="tablist" aria-label={tl('tabsLabel')}>
-        {visibleTabs.map((v) => (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={tab === v}
-            className="atl-tab"
-            data-testid={`timeline-tab-${v}`}
-            onClick={() => setTab(v)}
-          >
-            {tl(`tabs.${v}`)}
-            {counts[v] > 0 && <span className="tl-count">{counts[v]}</span>}
-          </button>
-        ))}
-      </div>
+      {/* Pestañas y barra: en la ficha de tres columnas quedan fijas arriba al bajar por el timeline (styles/crm-timeline.css). */}
+      <div className="atl-head" data-testid="timeline-head">
+        <div className="atl-tabs" role="tablist" aria-label={tl('tabsLabel')}>
+          {visibleTabs.map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={tab === v}
+              className="atl-tab"
+              data-testid={`timeline-tab-${v}`}
+              onClick={() => setTab(v)}
+            >
+              {tl(`tabs.${v}`)}
+              {counts[v] > 0 && <span className="tl-count">{counts[v]}</span>}
+            </button>
+          ))}
+        </div>
 
-      <div className="atl-toolbar">
-        <label className="atl-search">
-          <CrmIcon name="search" />
-          <input type="search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tl('search')} aria-label={tl('search')} data-testid="timeline-search" />
-        </label>
-        {tab === 'all' || hasAssociated ? (
-          <TimelineMenu
-            label={tl('filterActivity')}
-            button={
-              <>
-                <CrmIcon name="filter" />
-                <span>{typesFiltered ? tl('filterActive', { count: typesOnCount }) : tl('filterActivity')}</span>
-              </>
-            }
-            buttonClassName={`btn btn-secondary btn-sm atl-tool${typesFiltered || (hasAssociated && !associated) ? ' is-active' : ''}`}
-            testId="timeline-filter"
-          >
-            {() => (
-              <>
-                {tab === 'all' && (
-                  <>
-                    <p className="atl-menu-label">{tl('types')}</p>
-                    <button
-                      type="button"
-                      role="menuitemcheckbox"
-                      aria-checked={allTypesOn}
-                      className="atl-menu-item atl-check"
-                      onClick={() => {
-                        chooseTypes(allTypesOn ? [] : [...TIMELINE_TYPES]);
-                        if (hasChanges) chooseChanges(!allTypesOn);
-                        if (hasApps) chooseApps(!allTypesOn);
-                      }}
-                    >
-                      <Check on={allTypesOn} />
-                      {tl('selectAll')}
-                    </button>
-                    {typeOptions.map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={types.includes(v)}
-                        className="atl-menu-item atl-check"
-                        data-testid={`timeline-filter-${v}`}
-                        onClick={() => chooseTypes(types.includes(v) ? types.filter((x) => x !== v) : [...types, v])}
-                      >
-                        <Check on={types.includes(v)} />
-                        {tl(`tabs.${v}`)}
-                      </button>
-                    ))}
-                    {hasChanges && (
-                      <button
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={showChanges}
-                        className="atl-menu-item atl-check"
-                        data-testid="timeline-filter-changes"
-                        onClick={() => chooseChanges(!showChanges)}
-                      >
-                        <Check on={showChanges} />
-                        {tl('changes')}
-                      </button>
-                    )}
-                    {hasApps && (
-                      <button
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={showApps}
-                        className="atl-menu-item atl-check"
-                        data-testid="timeline-filter-apps"
-                        onClick={() => chooseApps(!showApps)}
-                      >
-                        <Check on={showApps} />
-                        {tl('appEvents')}
-                      </button>
-                    )}
-                  </>
-                )}
-                {hasAssociated && (
-                  <>
-                    {tab === 'all' && <hr className="atl-menu-rule" />}
-                    <button
-                      type="button"
-                      role="menuitemcheckbox"
-                      aria-checked={associated}
-                      className="atl-menu-item atl-check"
-                      data-testid="timeline-associated"
-                      onClick={() => chooseAssociated(!associated)}
-                    >
-                      <Check on={associated} />
-                      <span>
-                        {tl('associated')}
-                        <small className="atl-menu-hint">{recordType === 'deal' ? tl('associatedHintDeal') : tl('associatedHint')}</small>
-                      </span>
-                    </button>
-                  </>
-                )}
-              </>
-            )}
-          </TimelineMenu>
-        ) : null}
-        {authors.length > 0 && (
-          <TimelineMenu
-            label={tl('users')}
-            button={
-              <>
-                <CrmIcon name="user" />
-                <span>{users ? tl('usersCount', { count: users.length }) : tl('allUsers')}</span>
-              </>
-            }
-            buttonClassName={`btn btn-secondary btn-sm atl-tool${users ? ' is-active' : ''}`}
-            testId="timeline-users"
-          >
-            {() => (
-              <>
-                <button type="button" role="menuitemcheckbox" aria-checked={users === null} className="atl-menu-item atl-check" onClick={() => setUsers(null)}>
-                  <Check on={users === null} />
-                  {tl('allUsers')}
-                </button>
-                {authors.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={!!users?.includes(a.id)}
-                    className="atl-menu-item atl-check"
-                    data-testid={`timeline-user-${a.id}`}
-                    onClick={() => {
-                      const cur = users ?? [];
-                      const next = cur.includes(a.id) ? cur.filter((x) => x !== a.id) : [...cur, a.id];
-                      setUsers(next.length ? next : null);
-                    }}
-                  >
-                    <Check on={!!users?.includes(a.id)} />
-                    {a.name || '—'}
-                  </button>
-                ))}
-              </>
-            )}
-          </TimelineMenu>
-        )}
-        <button type="button" className="btn btn-ghost btn-sm atl-tool" onClick={() => setAllOpen(collapsedAll)} data-testid="timeline-collapse-all">
-          {collapsedAll ? tl('expandAll') : tl('collapseAll')}
-        </button>
-        <div className="atl-create">
-          {tab === 'all' ? (
+        <div className="atl-toolbar">
+          <label className="atl-search">
+            <CrmIcon name="search" />
+            <input type="search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tl('search')} aria-label={tl('search')} data-testid="timeline-search" />
+          </label>
+          {tab === 'all' || hasAssociated ? (
             <TimelineMenu
-              label={tl('createMenu')}
+              label={tl('filterActivity')}
               button={
                 <>
-                  <CrmIcon name="plus" />
-                  <span>{tl('createMenu')}</span>
+                  <CrmIcon name="filter" />
+                  <span>{typesFiltered ? tl('filterActive', { count: typesOnCount }) : tl('filterActivity')}</span>
                 </>
               }
-              buttonClassName="btn btn-solid btn-sm atl-tool"
-              align="end"
-              testId="timeline-create"
+              buttonClassName={`btn btn-secondary btn-sm atl-tool${typesFiltered || (hasAssociated && !associated) ? ' is-active' : ''}`}
+              testId="timeline-filter"
             >
-              {(close) =>
-                createKinds.map((k) => (
-                  <button key={k} type="button" role="menuitem" className="atl-menu-item" data-testid={`timeline-create-${k}`} onClick={() => { close(); openComposer(k); }}>
-                    {tl(`create.${k}`)}
-                  </button>
-                ))
-              }
+              {() => (
+                <>
+                  {tab === 'all' && (
+                    <>
+                      <p className="atl-menu-label">{tl('types')}</p>
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={allTypesOn}
+                        className="atl-menu-item atl-check"
+                        onClick={() => {
+                          chooseTypes(allTypesOn ? [] : [...TIMELINE_TYPES]);
+                          if (hasChanges) chooseChanges(!allTypesOn);
+                          if (hasApps) chooseApps(!allTypesOn);
+                        }}
+                      >
+                        <Check on={allTypesOn} />
+                        {tl('selectAll')}
+                      </button>
+                      {typeOptions.map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked={types.includes(v)}
+                          className="atl-menu-item atl-check"
+                          data-testid={`timeline-filter-${v}`}
+                          onClick={() => chooseTypes(types.includes(v) ? types.filter((x) => x !== v) : [...types, v])}
+                        >
+                          <Check on={types.includes(v)} />
+                          {tl(`tabs.${v}`)}
+                        </button>
+                      ))}
+                      {hasChanges && (
+                        <button
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked={showChanges}
+                          className="atl-menu-item atl-check"
+                          data-testid="timeline-filter-changes"
+                          onClick={() => chooseChanges(!showChanges)}
+                        >
+                          <Check on={showChanges} />
+                          {tl('changes')}
+                        </button>
+                      )}
+                      {hasApps && (
+                        <button
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked={showApps}
+                          className="atl-menu-item atl-check"
+                          data-testid="timeline-filter-apps"
+                          onClick={() => chooseApps(!showApps)}
+                        >
+                          <Check on={showApps} />
+                          {tl('appEvents')}
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {hasAssociated && (
+                    <>
+                      {tab === 'all' && <hr className="atl-menu-rule" />}
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={associated}
+                        className="atl-menu-item atl-check"
+                        data-testid="timeline-associated"
+                        onClick={() => chooseAssociated(!associated)}
+                      >
+                        <Check on={associated} />
+                        <span>
+                          {tl('associated')}
+                          <small className="atl-menu-hint">{recordType === 'deal' ? tl('associatedHintDeal') : tl('associatedHint')}</small>
+                        </span>
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
             </TimelineMenu>
-          ) : (
-            createKinds.map((k, i) => (
-              <button
-                key={k}
-                type="button"
-                className={`btn ${i === 0 ? 'btn-solid' : 'btn-secondary'} btn-sm`}
-                data-testid={`timeline-create-${k}`}
-                onClick={() => openComposer(k)}
-              >
-                {tl(`create.${k}`)}
-              </button>
-            ))
+          ) : null}
+          {authors.length > 0 && (
+            <TimelineMenu
+              label={tl('users')}
+              button={
+                <>
+                  <CrmIcon name="user" />
+                  <span>{users ? tl('usersCount', { count: users.length }) : tl('allUsers')}</span>
+                </>
+              }
+              buttonClassName={`btn btn-secondary btn-sm atl-tool${users ? ' is-active' : ''}`}
+              testId="timeline-users"
+            >
+              {() => (
+                <>
+                  <button type="button" role="menuitemcheckbox" aria-checked={users === null} className="atl-menu-item atl-check" onClick={() => setUsers(null)}>
+                    <Check on={users === null} />
+                    {tl('allUsers')}
+                  </button>
+                  {authors.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={!!users?.includes(a.id)}
+                      className="atl-menu-item atl-check"
+                      data-testid={`timeline-user-${a.id}`}
+                      onClick={() => {
+                        const cur = users ?? [];
+                        const next = cur.includes(a.id) ? cur.filter((x) => x !== a.id) : [...cur, a.id];
+                        setUsers(next.length ? next : null);
+                      }}
+                    >
+                      <Check on={!!users?.includes(a.id)} />
+                      {a.name || '—'}
+                    </button>
+                  ))}
+                </>
+              )}
+            </TimelineMenu>
           )}
+          <button type="button" className="btn btn-ghost btn-sm atl-tool" onClick={() => setAllOpen(collapsedAll)} data-testid="timeline-collapse-all">
+            {collapsedAll ? tl('expandAll') : tl('collapseAll')}
+          </button>
+          <div className="atl-create">
+            {tab === 'all' ? (
+              <TimelineMenu
+                label={tl('createMenu')}
+                button={
+                  <>
+                    <CrmIcon name="plus" />
+                    <span>{tl('createMenu')}</span>
+                  </>
+                }
+                buttonClassName="btn btn-solid btn-sm atl-tool"
+                align="end"
+                testId="timeline-create"
+              >
+                {(close) =>
+                  createKinds.map((k) => (
+                    <button key={k} type="button" role="menuitem" className="atl-menu-item" data-testid={`timeline-create-${k}`} onClick={() => { close(); openComposer(k); }}>
+                      {tl(`create.${k}`)}
+                    </button>
+                  ))
+                }
+              </TimelineMenu>
+            ) : (
+              createKinds.map((k, i) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`btn ${i === 0 ? 'btn-solid' : 'btn-secondary'} btn-sm`}
+                  data-testid={`timeline-create-${k}`}
+                  onClick={() => openComposer(k)}
+                >
+                  {tl(`create.${k}`)}
+                </button>
+              ))
+            )}
+          </div>
         </div>
       </div>
 
@@ -2605,8 +2671,8 @@ export default function Timeline({
           {notice}
         </p>
       )}
-      {recordKind && canEmail && (
-        <ScheduledEmails recordType={recordKind} recordId={recordId} locale={locale} version={scheduledVersion} onSent={refresh} />
+      {emailKind && canEmail && (
+        <ScheduledEmails recordType={emailKind} recordId={recordId} locale={locale} version={scheduledVersion} onSent={refresh} />
       )}
 
       {all.length === 0 ? (

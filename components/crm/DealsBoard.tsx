@@ -17,6 +17,7 @@ import { parseRequiredFields } from '@/lib/crm-stage-rules';
 import ApprovalDialog, { readApproval, type ApprovalInfo } from './ApprovalDialog';
 import DealCardFields, { type CardCustomDef } from './DealCardFields';
 import { DEFAULT_CARD_PROPERTIES } from '@/lib/crm-layouts-shared';
+import { createEdgeScroller, type EdgeScroller } from './boardEdgeScroll';
 import StageRequirementsDialog, {
   checkStageMove,
   readRequirements,
@@ -83,6 +84,37 @@ interface DragState {
   originNextId: string | null;
 }
 
+/** Último paso entre dos etapas abiertas: el toast "Deshacer" (o ⌘Z) lo revierte por unos segundos. */
+interface UndoMove {
+  dealId: string;
+  label: string;
+  fromStageId: string;
+  /** La card que tenía debajo en la etapa de origen: vuelve al mismo lugar. */
+  fromNextId: string | null;
+  at: number;
+}
+
+/** Lo que dura el toast "Deshacer" (como el de Track). */
+const UNDO_MS = 8000;
+
+function isOpenStage(stage: BoardStage['stage']): boolean {
+  return !stage.is_won && !stage.is_lost;
+}
+
+function isTypingTarget(el: EventTarget | null): boolean {
+  const node = el as HTMLElement | null;
+  if (!node || typeof node.closest !== 'function') return false;
+  // El <select> "Move to…" de la card no cuenta: ⌘Z no hace nada en un select y el foco queda ahí después de mover.
+  return node.isContentEditable || Boolean(node.closest('input, textarea, [contenteditable="true"]'));
+}
+
+/** Hay un diálogo modal abierto. Los <dialog> cerrados (el ConfirmDialog vive montado) no cuentan. */
+function hasOpenModal(): boolean {
+  return Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"], [role="alertdialog"]')).some(
+    (el) => !(el instanceof HTMLDialogElement && !el.open) && el.getClientRects().length > 0,
+  );
+}
+
 interface PendingMove {
   dealId: string;
   stageId: string;
@@ -118,7 +150,10 @@ function applyMove(cols: BoardStage[], dealId: string, stageId: string, beforeId
   const fromCol = cols.find((c) => c.deals.some((d) => d.id === dealId));
   const moved = fromCol?.deals.find((d) => d.id === dealId);
   if (!fromCol || !moved) return cols;
-  const movedDeal: BoardDeal = { ...moved, stage_id: stageId };
+  const toCol = cols.find((c) => c.stage.id === stageId);
+  // Otra etapa: el tiempo en la etapa vuelve a cero (nada en ganada o perdida) hasta que llegue el del server.
+  const stageDays = fromCol.stage.id === stageId ? moved.stage_days : toCol && (toCol.stage.is_won || toCol.stage.is_lost) ? null : 0;
+  const movedDeal: BoardDeal = { ...moved, stage_id: stageId, stage_days: stageDays };
   return cols.map((col) => {
     const remaining = col.deals.filter((d) => d.id !== dealId);
     if (col.stage.id !== stageId) return recompute({ ...col, deals: remaining });
@@ -148,6 +183,7 @@ export default function DealsBoard({
   const [addStageId, setAddStageId] = useState<string | null>(null);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
+  const [undoMove, setUndoMove] = useState<UndoMove | null>(null);
   const [lostReasonKey, setLostReasonKey] = useState('');
   const [lostText, setLostText] = useState('');
   const [lostError, setLostError] = useState<string | null>(null);
@@ -168,6 +204,8 @@ export default function DealsBoard({
 
   const dragRef = useRef<DragState | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
+  /** Auto-scroll del board con la card cerca de un borde (solo durante el drag). */
+  const edgeRef = useRef<EdgeScroller | null>(null);
   /** Columna visible en el teléfono (la barra de etapas la marca). */
   const [activeStageId, setActiveStageId] = useState<string | null>(stages[0]?.stage.id ?? null);
   const suppressClickRef = useRef(false);
@@ -288,6 +326,24 @@ export default function DealsBoard({
     setCols(stages);
   }, [stages]);
 
+  // El toast "Deshacer" se va solo; mientras está, ⌘Z / Ctrl+Z (fuera de los campos y de los diálogos) deshace.
+  useEffect(() => {
+    if (!undoMove) return;
+    const at = undoMove.at;
+    const timer = window.setTimeout(() => setUndoMove((u) => (u?.at === at ? null : u)), UNDO_MS);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+      if (isTypingTarget(e.target) || hasOpenModal()) return;
+      e.preventDefault();
+      runUndoRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [undoMove]);
+
   // El foco sigue a la card que se movió con el teclado.
   useEffect(() => {
     const id = focusAfterRef.current;
@@ -344,6 +400,8 @@ export default function DealsBoard({
   // ---------- Drag & drop (pointer events, sin deps) ----------
 
   function cleanupDragDom(d: DragState | null) {
+    edgeRef.current?.stop();
+    edgeRef.current = null;
     if (!d) return;
     d.ghostEl?.remove();
     d.cardEl?.classList.remove('dragging');
@@ -398,9 +456,15 @@ export default function DealsBoard({
     // Card que originalmente seguía a la arrastrada (para detectar no-op).
     const next = cardEl.nextElementSibling;
     d.originNextId = next instanceof HTMLElement ? (next.dataset.dealId ?? null) : null;
+    // Después de cada scroll la card apunta a lo que quedó debajo del puntero.
+    if (boardRef.current) {
+      edgeRef.current = createEdgeScroller(boardRef.current, (clientX, clientY) => {
+        if (dragRef.current === d) updateDrag(d, { clientX, clientY });
+      });
+    }
   }
 
-  function updateDrag(d: DragState, e: ReactPointerEvent<HTMLElement>) {
+  function updateDrag(d: DragState, e: { clientX: number; clientY: number }) {
     if (d.ghostEl) {
       d.ghostEl.style.left = `${e.clientX - d.offsetX}px`;
       d.ghostEl.style.top = `${e.clientY - d.offsetY}px`;
@@ -443,6 +507,7 @@ export default function DealsBoard({
       startDrag(d, e);
     }
     updateDrag(d, e);
+    edgeRef.current?.move(e.clientX, e.clientY);
   }
 
   function handlePointerUp(e: ReactPointerEvent<HTMLElement>) {
@@ -511,7 +576,7 @@ export default function DealsBoard({
     });
   }
 
-  async function doMove(dealId: string, stageId: string, beforeId: string | null, lostReason?: string) {
+  async function doMove(dealId: string, stageId: string, beforeId: string | null, lostReason?: string, opts: { undo?: boolean } = {}) {
     setBoardError(null);
     // Si la etapa pide propiedades, se pregunta antes: el diálogo se abre sin un 422 de por medio.
     const target = cols.find((c) => c.stage.id === stageId);
@@ -531,16 +596,32 @@ export default function DealsBoard({
         stageId,
         beforeId,
         ...(lostReason !== undefined ? { lostReason } : {}),
+        ...(opts.undo ? { undo: true } : {}),
       }),
     }).catch(() => null);
     if (isQueuedResponse(res)) {
+      setUndoMove(null);
       // Sin red: el deal queda en la etapa nueva y se guarda al volver la conexión.
       announceQueued(`/api/crm/deals/${dealId}/move`);
       return;
     }
     if (res && res.ok) {
       const deal = snapshot.flatMap((c) => c.deals).find((d) => d.id === dealId);
-      if (deal && target) setAnnounce(t('deals.keyboard.moved', { deal: deal.name, stage: target.stage.name }));
+      const from = snapshot.find((c) => c.deals.some((d) => d.id === dealId));
+      if (opts.undo) {
+        if (deal && target) setAnnounce(t('deals.undoMove.done', { deal: deal.name, stage: target.stage.name }));
+        setUndoMove(null);
+      } else if (deal && target) {
+        const label = t('deals.keyboard.moved', { deal: deal.name, stage: target.stage.name });
+        setAnnounce(label);
+        // Solo entre etapas abiertas: ganado y perdido ya piden confirmar en un diálogo.
+        if (from && from.stage.id !== stageId && isOpenStage(from.stage) && isOpenStage(target.stage)) {
+          const idx = from.deals.findIndex((d) => d.id === dealId);
+          setUndoMove({ dealId, label, fromStageId: from.stage.id, fromNextId: from.deals[idx + 1]?.id ?? null, at: Date.now() });
+        } else {
+          setUndoMove(null);
+        }
+      }
       router.refresh();
       return;
     }
@@ -561,6 +642,17 @@ export default function DealsBoard({
     const code = body?.error ?? 'generic';
     setBoardError(t(KNOWN_ERRORS.has(code) ? `errors.${code}` : 'errors.generic'));
   }
+
+  /** Vuelve el deal a la etapa y al lugar de antes; el servidor borra del historial el paso equivocado. */
+  function runUndo() {
+    const u = undoMove;
+    if (!u) return;
+    setUndoMove(null);
+    focusAfterRef.current = u.dealId;
+    void doMove(u.dealId, u.fromStageId, u.fromNextId, undefined, { undo: true });
+  }
+  const runUndoRef = useRef(runUndo);
+  runUndoRef.current = runUndo;
 
   function confirmLost() {
     if (!pendingMove) return;
@@ -870,6 +962,20 @@ export default function DealsBoard({
                 {t('common.cancel')}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {undoMove && (
+        <div className="ui-toasts kb-undo-toasts">
+          <div className="ui-toast" data-testid="board-undo-toast">
+            <span>{undoMove.label}</span>
+            <button type="button" className="ui-toast-action" onClick={runUndo} aria-keyshortcuts="Meta+Z Control+Z" data-testid="board-undo">
+              {t('deals.undoMove.action')}
+            </button>
+            <button type="button" className="ui-toast-action kb-undo-close" onClick={() => setUndoMove(null)} aria-label={t('deals.undoMove.dismiss')}>
+              ×
+            </button>
           </div>
         </div>
       )}

@@ -13,8 +13,10 @@ import { contactsByEmails } from './crm-contact-email';
 import { resolveRecipients } from './crm-email-recipients';
 import { parseStoredAttachments, type OutgoingAttachment, type StoredEmailAttachment } from './crm-email-attachments';
 import { withSignature } from './crm-email-signature-shared';
+import { signatureInlineImages, withoutMarkdownImages, type SignatureInlineImage } from './crm-email-signature-image';
+import { keepMarkdownImages } from './crm-email-body-images';
 import { noteMarkdownToText, plainToMarkdown, sanitizeNoteMarkdown } from './crm-note-format';
-import { renderTrackMarkdown } from './track-markdown';
+import { hexTextColor, renderTrackMarkdown, TEXT_FONT_STACKS, TEXT_FONTS, type TextFont } from './track-markdown';
 import { fieldsHiddenForAnyone, hiddenFieldsFor, redactCustomJson, type FieldViewer } from './crm-field-perms';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 import { sendEmail } from './email';
@@ -453,7 +455,10 @@ const RICH_STYLES: Record<string, string> = {
   th: 'border:1px solid #ddd;padding:4px 8px;text-align:left',
   td: 'border:1px solid #ddd;padding:4px 8px',
 };
-const RICH_TAGS = ['p', 'br', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'blockquote', 'a', 'h1', 'h2', 'h3', 'pre', 'code', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td'];
+/** Color, tamaño y tipografía de un tramo ([texto]{color=red size=large font=georgia}) en el email: los de la lista, legibles sobre blanco, o un color libre (#rrggbb). */
+const EMAIL_TEXT_COLORS: Record<string, string> = { red: '#c62828', orange: '#b45309', green: '#0c7a3d', blue: '#1d4ed8', purple: '#7c3aed', gray: '#6b7280' };
+const EMAIL_TEXT_SIZES: Record<string, string> = { small: '12px', large: '18px' };
+const RICH_TAGS = ['p', 'br', 'span', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'blockquote', 'a', 'h1', 'h2', 'h3', 'pre', 'code', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td'];
 
 /**
  * Markdown del composer con formato (negrita, cursiva, listas, links con texto, citas) → HTML del email.
@@ -462,22 +467,59 @@ const RICH_TAGS = ['p', 'br', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'blockquo
  */
 export function markdownToEmailHtml(
   markdown: string,
-  opts: { token?: string | null; tracking?: boolean; unsubscribeLabel?: string | null; base?: string } = {},
+  opts: {
+    token?: string | null;
+    tracking?: boolean;
+    unsubscribeLabel?: string | null;
+    base?: string;
+    /** Imágenes que viajan dentro del email (la de la firma): su `![…](url)` sale como <img src="cid:…">. El resto de las imágenes no va. */
+    inlineImages?: Array<Pick<SignatureInlineImage, 'cid' | 'url' | 'width' | 'height'>>;
+  } = {},
 ): string {
   const base = opts.base ?? appBase();
+  const inline = new Map((opts.inlineImages ?? []).map((img) => [img.url, img]));
   const styled = (tagName: string) => (_tag: string, _attribs: sanitizeHtml.Attributes) => ({ tagName, attribs: { style: RICH_STYLES[tagName] } });
-  const inner = sanitizeHtml(renderTrackMarkdown(markdown), {
-    allowedTags: RICH_TAGS,
-    allowedAttributes: { a: ['href'], ...Object.fromEntries(Object.keys(RICH_STYLES).map((tag) => [tag, ['style']])) },
+  // El render envuelve cada imagen propia en un link a su archivo de la app: en el email va la imagen sola si viaja
+  // adentro, y nada si no (un link a /api/files no le sirve a quien lo recibe).
+  const rendered = renderTrackMarkdown(markdown).replace(/<a\b[^>]*\bclass="track-md-image"[^>]*>(<img\b[^>]*>)<\/a>/g, (_all, img: string) => (inline.size ? img : ''));
+  const inner = sanitizeHtml(rendered, {
+    allowedTags: inline.size ? [...RICH_TAGS, 'img'] : RICH_TAGS,
+    allowedAttributes: { a: ['href'], span: ['style'], img: ['src', 'alt', 'width', 'height', 'style'], ...Object.fromEntries(Object.keys(RICH_STYLES).map((tag) => [tag, ['style']])) },
     allowedSchemes: ['http', 'https', 'mailto'],
+    allowedSchemesByTag: { img: ['cid'] },
     disallowedTagsMode: 'discard',
     // Lo que no es formato de un email (casillas de tareas, imágenes, diagramas) se va con su contenido.
-    nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript', 'input', 'img', 'svg', 'button'],
+    nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript', 'input', ...(inline.size ? [] : ['img']), 'svg', 'button'],
+    // Una imagen que no viaja adentro (sin su Content-ID) se descarta.
+    exclusiveFilter: (frame) => frame.tag === 'img' && !(frame.attribs.src ?? '').startsWith('cid:'),
     transformTags: {
       ...Object.fromEntries(Object.keys(RICH_STYLES).map((tag) => [tag, styled(tag)])),
       b: 'strong',
       i: 'em',
       s: 'del',
+      // Un tramo con color, tamaño o tipografía lleva su estilo en línea; cualquier otro <span> (una mención) queda sin atributos.
+      span: (tagName, attribs) => {
+        const color = EMAIL_TEXT_COLORS[attribs['data-color'] ?? ''] ?? hexTextColor(attribs['data-color']);
+        const size = EMAIL_TEXT_SIZES[attribs['data-size'] ?? ''];
+        const font = TEXT_FONTS.includes(attribs['data-font'] as TextFont) ? TEXT_FONT_STACKS[attribs['data-font'] as TextFont] : '';
+        const style = [color ? `color:${color}` : '', size ? `font-size:${size}` : '', font ? `font-family:${font}` : ''].filter(Boolean).join(';');
+        const out: sanitizeHtml.Attributes = style ? { style } : {};
+        return { tagName, attribs: out };
+      },
+      // Solo las imágenes que van dentro del email; cualquier otra se descarta (no hay imágenes remotas ni de la app).
+      img: (_tag, attribs) => {
+        const hit = inline.get(attribs.src ?? '');
+        if (!hit) return { tagName: 'img', attribs: {} };
+        return {
+          tagName: 'img',
+          attribs: {
+            src: `cid:${hit.cid}`,
+            alt: '',
+            ...(hit.width && hit.height ? { width: String(hit.width), height: String(hit.height) } : {}),
+            style: 'display:block;border:0;max-width:100%;height:auto;margin:8px 0 0',
+          },
+        };
+      },
       a: (tagName, attribs) => {
         const href = attribs.href ?? '';
         const tracked = opts.tracking && opts.token && /^https?:\/\//i.test(href);
@@ -714,6 +756,11 @@ export interface SendCrmEmailInput {
   bodyFormat?: 'text' | 'md';
   /** Agrega al final la firma de quien envía (lib/crm-email-signature.ts). Las secuencias y los workflows no la piden. */
   signature?: boolean;
+  /**
+   * Imágenes del cuerpo ya resueltas (lib/crm-email-body-images.ts: las subidas para el registro desde el que se manda).
+   * Viajan dentro del email y quedan en lo registrado; cualquier otra imagen del cuerpo queda como su texto.
+   */
+  bodyImages?: SignatureInlineImage[];
   /** Archivos del registro ya resueltos (lib/crm-email-attachments.ts): los bytes para mandar y lo que queda guardado. */
   attachments?: { files: OutgoingAttachment[]; stored: StoredEmailAttachment[] };
   /** Override por email; además manda el setting del workspace. */
@@ -721,6 +768,8 @@ export interface SendCrmEmailInput {
   /** Responder en un thread existente (Gmail threadId + Message-ID original). */
   threadId?: string | null;
   inReplyTo?: string | null;
+  /** Los Message-ID del hilo, del más viejo al más nuevo (header References). Sin esto, solo el de In-Reply-To. */
+  references?: string | null;
   /** Secuencias: exige Gmail y agrega link de baja. */
   requireGmail?: boolean;
   unsubscribeLabel?: string | null;
@@ -764,15 +813,29 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
   // La firma de quien envía va al final del cuerpo: sale en el email y queda en lo registrado.
   // La firma puede tener formato (negrita, links): en un email con formato va tal cual; en uno de texto plano, sin marcas.
   const saved = input.signature ? await (await import('./crm-email-signature')).getEmailSignatureParts(userId, input.senderId) : null;
-  const signatureMd = !saved?.body ? '' : saved.format === 'md' ? saved.body : plainToMarkdown(saved.body);
-  const signature = !saved?.body ? '' : saved.format === 'md' ? emailMarkdownToText(saved.body) : saved.body;
+  // La imagen de la firma (un logo) viaja dentro del email con formato. En lo registrado y en el texto plano no va:
+  // es de quien firma y nadie más la abre desde la app.
+  const signatureFull = !saved?.body ? '' : saved.format === 'md' ? saved.body : plainToMarkdown(saved.body);
+  const signatureImages =
+    saved?.format === 'md' && input.bodyFormat === 'md' && saved.body.includes('![') ? await signatureInlineImages(userId, input.senderId, saved.body) : [];
+  // Las imágenes del cuerpo también viajan adentro, pero esas sí quedan en lo registrado: son del registro, y las abre quien lo ve.
+  const bodyImages = input.bodyFormat === 'md' ? (input.bodyImages ?? []) : [];
+  const inlineImages = [...signatureImages, ...bodyImages];
+  const signatureMd = saved?.format === 'md' ? withoutMarkdownImages(signatureFull) : signatureFull;
+  const signature = !saved?.body ? '' : saved.format === 'md' ? emailMarkdownToText(signatureMd) : saved.body;
   // Con formato: el markdown (sin HTML crudo ni links peligrosos) es la fuente; de él salen el HTML y el texto plano.
-  const bodyMd = input.bodyFormat === 'md' ? withSignature(sanitizeNoteMarkdown(input.body, BODY_MD_MAX), signatureMd) : '';
-  const bodyText = bodyMd ? withSignature(emailMarkdownToText(sanitizeNoteMarkdown(input.body, BODY_MD_MAX)), signature) : withSignature(input.body, signature);
+  const cleanBody = input.bodyFormat === 'md' ? keepMarkdownImages(sanitizeNoteMarkdown(input.body, BODY_MD_MAX), new Set(bodyImages.map((img) => img.url))) : '';
+  const bodyMd = input.bodyFormat === 'md' ? withSignature(cleanBody, signatureMd) : '';
+  const bodyText = input.bodyFormat === 'md' ? withSignature(emailMarkdownToText(cleanBody), signature) : withSignature(input.body, signature);
   const htmlOpts = { token, tracking, unsubscribeLabel: input.unsubscribeLabel ?? null };
-  const html = bodyMd ? markdownToEmailHtml(bodyMd, htmlOpts) : textToEmailHtml(bodyText, htmlOpts);
+  const html =
+    input.bodyFormat === 'md'
+      ? markdownToEmailHtml(signatureImages.length ? withSignature(cleanBody, signatureFull) : bodyMd, { ...htmlOpts, inlineImages })
+      : textToEmailHtml(bodyText, htmlOpts);
   const files = input.attachments?.files ?? [];
   const sentAt = dbNow();
+  // Responder en el hilo: In-Reply-To y References con Message-ID bien formados (vienen de emails de afuera).
+  const replyHeaders = threadHeaders(input.inReplyTo, input.references);
 
   let via: 'gmail' | 'outlook' | 'system';
   let gmailId = emailId;
@@ -795,7 +858,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
           .get(userId, input.threadId)) as { gmail_id: string } | undefined)
       : undefined;
     try {
-      const sent = await graphSendMail(outlook.token, { to, cc, bcc, subject: input.subject, html, replyToId: last?.gmail_id ?? null, attachments: files });
+      const sent = await graphSendMail(outlook.token, { to, cc, bcc, subject: input.subject, html, replyToId: last?.gmail_id ?? null, attachments: [...inlineImages.map((img) => ({ filename: img.filename, mimetype: img.mimetype, data: img.data, contentId: img.cid })), ...files] });
       gmailId = sent.id || emailId;
       threadId = sent.conversationId || threadId || `zs-${emailId}`;
       messageId = sent.internetMessageId;
@@ -813,8 +876,9 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       text: bodyText,
       html,
       ...(files.length ? { attachments: files } : {}),
-      inReplyTo: input.inReplyTo || undefined,
-      references: input.inReplyTo || undefined,
+      ...(inlineImages.length ? { inline: inlineImages.map((img) => ({ cid: img.cid, filename: img.filename, mimetype: img.mimetype, data: img.data })) } : {}),
+      inReplyTo: replyHeaders.inReplyTo || undefined,
+      references: replyHeaders.references || undefined,
       headers: {
         // Gmail toma los destinatarios de los headers: Cc a la vista, Bcc lo saca antes de entregar.
         ...(cc ? { Cc: cc } : {}),
@@ -858,9 +922,16 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       subject: input.subject,
       text: bodyText,
       html,
-      ...(files.length
-        ? { attachments: files.map((f) => ({ filename: f.filename, content: f.data.toString('base64'), contentType: f.mimetype, encoding: 'base64' as const })) }
+      ...(files.length || inlineImages.length
+        ? {
+            attachments: [
+              ...inlineImages.map((img) => ({ filename: img.filename, content: img.data.toString('base64'), contentType: img.mimetype, encoding: 'base64' as const, contentId: img.cid })),
+              ...files.map((f) => ({ filename: f.filename, content: f.data.toString('base64'), contentType: f.mimetype, encoding: 'base64' as const })),
+            ],
+          }
         : {}),
+      // La respuesta lleva los headers del hilo: el programa de correo de quien la recibe la agrupa con lo anterior.
+      ...(replyHeaders.inReplyTo ? { headers: { 'In-Reply-To': replyHeaders.inReplyTo, References: replyHeaders.references } } : {}),
       outbound: { ownerId: userId, source: 'crm' },
     });
     if (!sent.ok) {
@@ -898,7 +969,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       sentAt,
       sentAt,
       messageId,
-      input.inReplyTo ?? '',
+      replyHeaders.inReplyTo,
       input.senderId,
       token,
       input.enrollmentId ?? null,
@@ -985,27 +1056,91 @@ export async function threadHasHiddenEmail(userId: string, threadId: string, sco
   return !!row;
 }
 
+/** Un Message-ID bien formado (`<algo@algo>`, sin espacios ni saltos de línea; sin los <> se le agregan) o ''. Los de emails recibidos los escribe quien manda. */
+export function cleanMessageId(raw: string | null | undefined): string {
+  const v = (raw ?? '').trim();
+  if (!v || v.length > 500) return '';
+  const id = v.startsWith('<') ? v : `<${v}>`;
+  return /^<[^<>\s@]+@[^<>\s@]+>$/.test(id) ? id : '';
+}
+
+/** Cuántos Message-ID entran en References: el primero del hilo y los últimos, como hacen los programas de correo. */
+const REFERENCES_MAX = 20;
+
 /**
- * Datos para responder en un thread del workspace (Message-ID del último
- * mensaje). Con alcance, solo un thread cuyos emails ve todos quien responde
- * (`personId`: los suyos cuentan como vistos); si no, null, como uno que no
- * existe. El chequeo y la lectura van en la misma consulta.
+ * Headers para que una respuesta quede dentro del hilo en Gmail, Outlook y los demás (RFC 5322): In-Reply-To es el
+ * Message-ID del email que se responde y References, los del hilo del más viejo al más nuevo, terminando en ese.
+ * Lo que no es un Message-ID bien formado se descarta.
+ */
+export function threadHeaders(inReplyTo: string | null | undefined, references?: string | null): { inReplyTo: string; references: string } {
+  const parent = cleanMessageId(inReplyTo);
+  if (!parent) return { inReplyTo: '', references: '' };
+  const chain: string[] = [];
+  for (const raw of (references ?? '').split(/\s+/)) {
+    const id = cleanMessageId(raw);
+    if (id && id !== parent && !chain.includes(id)) chain.push(id);
+  }
+  const kept = chain.length > REFERENCES_MAX - 1 ? [chain[0], ...chain.slice(-(REFERENCES_MAX - 2))] : chain;
+  return { inReplyTo: parent, references: [...kept, parent].join(' ') };
+}
+
+/**
+ * Datos para responder en un thread del workspace: el Message-ID del último mensaje que tiene uno (In-Reply-To) y los
+ * del hilo en orden (References). Con alcance, solo un thread cuyos emails ve todos quien responde (`personId`: los
+ * suyos cuentan como vistos); si no, null, como uno que no existe. El chequeo y la lectura van en la misma consulta.
  */
 export async function threadReplyInfo(
   userId: string,
   threadId: string,
   scope: OwnerScope | undefined,
   personId: string,
-): Promise<{ threadId: string; inReplyTo: string; subject: string } | null> {
+): Promise<{ threadId: string; inReplyTo: string; references: string; subject: string } | null> {
   const all = threadAllVisibleSql('te', scope, personId);
-  const last = (await getDb()
+  const rows = (await getDb()
     .prepare(
       `SELECT te.thread_id, te.message_id, te.subject FROM crm_emails te WHERE te.user_id = ? AND te.thread_id = ? AND ${all.sql}
-       ORDER BY te.sent_at DESC LIMIT 1`,
+       ORDER BY te.sent_at DESC, te.id DESC LIMIT 200`,
     )
-    .get(userId, threadId, ...all.args)) as { thread_id: string; message_id: string; subject: string } | undefined;
+    .all(userId, threadId, ...all.args)) as Array<{ thread_id: string; message_id: string; subject: string }>;
+  const last = rows[0];
   if (!last) return null;
-  return { threadId: last.thread_id, inReplyTo: last.message_id, subject: last.subject };
+  // Lo mandado por el envío del sistema no guarda Message-ID: se responde al último mensaje que sí tiene.
+  const ids = rows.map((r) => cleanMessageId(r.message_id)).filter(Boolean);
+  const headers = threadHeaders(ids[0], [...ids].reverse().join(' '));
+  return { threadId: last.thread_id, inReplyTo: headers.inReplyTo, references: headers.references, subject: last.subject };
+}
+
+/**
+ * Los hilos de los emails mandados desde un ticket (`activityIds`: las actividades de email de su timeline, ya
+ * filtradas por quien mira), con todos sus mensajes que la persona ve: lo que respondió el contacto llega con la
+ * sincronización de Gmail u Outlook y queda en el mismo hilo. `activityIds` de vuelta: las actividades que ya salen
+ * dentro de un hilo y no van como tarjeta suelta.
+ */
+export async function listTicketEmailThreads(
+  userId: string,
+  activityIds: string[],
+  scope: OwnerScope | undefined,
+  personId: string,
+): Promise<{ threads: EmailThreadView[]; activityIds: string[] }> {
+  const ids = [...new Set(activityIds)].slice(0, 500);
+  if (!ids.length) return { threads: [], activityIds: [] };
+  const vis = emailVisibleSql(scope, personId);
+  const marks = ids.map(() => '?').join(',');
+  const rows = (await getDb()
+    .prepare(
+      `SELECT e.* FROM crm_emails e
+       WHERE e.user_id = ? AND ${THREAD_KEY} IN (
+         SELECT COALESCE(NULLIF(te.thread_id, ''), te.id) FROM crm_emails te WHERE te.user_id = ? AND te.activity_id IN (${marks}))
+         AND ${vis.sql}
+       ORDER BY e.sent_at DESC, e.id DESC LIMIT 2000`,
+    )
+    .all(userId, userId, ...ids, ...vis.args)) as CrmEmailRow[];
+  if (!rows.length) return { threads: [], activityIds: [] };
+  // Un hilo entra solo si la persona ve en él un email del ticket (no por otro email del mismo hilo).
+  const fromTicket = new Set(ids);
+  const keep = new Set(rows.filter((r) => r.activity_id && fromTicket.has(r.activity_id)).map((r) => r.thread_id || r.id));
+  const kept = rows.filter((r) => keep.has(r.thread_id || r.id));
+  return { threads: await threadsFromRows(kept), activityIds: kept.map((r) => r.activity_id).filter((v): v is string => Boolean(v)) };
 }
 
 // ---------- Threads para el timeline ----------

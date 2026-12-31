@@ -70,7 +70,7 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   un pedido, avisa en vez de cortarlas. Mientras no salen son un borrador de ese navegador (`localStorage` por tarea y
   ronda): cero escrituras en la base hasta el seguimiento, que ya escribía una. Quien la ve compartida no ve el +.
   Diferencia con Orca: Orca guarda las notas en el workspace y se le pueden mandar al agente que sigue vivo; acá
-  viajan con una ronda nueva. Falta: notas sobre un rango de líneas y verlas en otro dispositivo antes de mandarlas.
+  viajan con una ronda nueva. Falta: verlas en otro dispositivo antes de mandarlas (los rangos llegaron el 2026-12-26).
 
 - **2026-12-18 · Uso y tope de gasto** (desde la rutina de Track). Cada ronda guarda su costo en `crew_usage`; la
   tarea muestra lo que costó, los ajustes el gasto del mes, y dueñas y admins ponen un tope mensual que frena tareas
@@ -276,11 +276,94 @@ sigue vivo para juntar lo que hicieron los workers; acá reparte un modelo con l
 su propio PR. Falta: juntar los resultados (un PR que reúna las ramas, o un agente que las integre) y repartir un
 workspace.
 
+### 2026-12-26: OpenCode y Amp en workspaces
+
+Un workspace ahora puede arrancar con OpenCode (`opencode-ai`) o Amp (`@sourcegraph/amp`), además de Claude Code y
+Codex. Se instalan por npm en /tmp/crew-tools como los otros (una tabla `WS_CLI` con paquete, binario, de qué clave
+propia toman y si reciben el pedido del issue). OpenCode usa la clave propia de Anthropic del workspace si hay; Amp no
+toma ninguna y se entra con la cuenta de Amp en la terminal. Los dos arrancan sin el pedido del issue como argumento
+(las banderas para eso cambian entre versiones y no hay VM para probarlas), y la pestaña Chat, que lee sesiones de
+Claude Code y Codex, lo avisa. Cursor CLI no entra: se instala con `curl https://cursor.com/install | bash`, no por npm.
+
+### 2026-12-26: diffs en el chat y sesiones anteriores
+
+Como la vista de chat de Orca, cada edición del agente se ve en el chat con su diff: Edit, MultiEdit y Write de
+Claude Code (lo viejo contra lo nuevo) y `apply_patch` de Codex (como herramienta propia o por el shell), cerrado con el
+archivo y `+n −m`, abierto con las líneas (hasta 120 por mensaje y 300 caracteres por línea, con las claves tapadas).
+Arriba del chat, una lista con las 20 sesiones guardadas del agente en la VM (la fecha y el primer pedido, leídos en la
+VM con el mismo `node -e`): elegir una la muestra entera, sin el cuadro para escribir, y "Retomar en una pestaña de
+agente nueva" abre una pestaña que arranca `claude --resume <id>` (o `codex resume <id>`); el id es un UUID que se
+valida en el navegador, en la API y antes de armar el comando. Base: cero escrituras (la pestaña nueva vive en el árbol
+de paneles, en el navegador). Falta: imágenes del chat.
+
+### 2026-12-26: pestaña Archivos (editor, imágenes y Markdown)
+
+Como el editor de Orca, una pestaña Archivos lista el repo de la VM (`git ls-files -co --exclude-standard`, hasta 5000,
+con filtro) y abre el elegido. Los de texto (hasta 512 KB) se editan en un área de texto y se guardan con Cmd/Ctrl+S.
+Para guardar se manda el sha256 de lo que abriste: si el agente lo cambió en el medio, 409 y no se pisa nada. Los
+Markdown abren en Vista previa con el mismo render seguro de Track (sin HTML crudo, links solo http/mailto/relativos).
+Las imágenes (hasta 2 MB) se ven como data: URL. Los binarios y los muy grandes avisan. Seguridad: el camino se valida
+en la API (relativo, sin `..`, sin `.git/`) y otra vez en la VM, que resuelve enlaces simbólicos y se niega si el
+archivo cae fuera del repo. Solo se puede guardar un archivo que ya existe y no es un enlace. Base: cero escrituras.
+Falta: resaltado de sintaxis, crear y renombrar archivos, PDFs.
+
+### 2026-12-27: PDFs en la pestaña Archivos
+
+Como el visor de Orca, un `.pdf` del repo abre en la pestaña Archivos con todas sus páginas, una abajo de la otra, y
+un botón Descargar. La VM lo manda en base64 solo si tiene la cabecera `%PDF-` en el primer KB (si no, es binario y no
+sale nada) y hasta 3 MB, para que la respuesta quede debajo del tope de 4,5 MB de una función. El navegador lo dibuja
+con pdf.js en canvas (el mismo paquete que usa Sign): sin capa de texto ni anotaciones, sin XFA y sin ejecutar el
+JavaScript del archivo; nada de `<object>` ni `<embed>` (la app tiene `object-src 'none'`). Las páginas se dibujan al
+acercarse a la vista. Base: cero escrituras. Falta: zoom y buscar texto dentro del PDF.
+
+### 2026-12-25: la vista previa pasa a ser privada
+
+La dirección `*.vercel.run` de la VM ya no llega nunca al navegador, y lo único que la VM publica es un portero
+(`lib/crew/preview-gate.ts`, un proxy chico de Node en el puerto 47613) que sin la clave de esa VM (derivada de
+`NEXTAUTH_SECRET`, solo la conoce el servidor) responde 404. El marco carga un host aparte, `CREW_PREVIEW_HOST`
+(`crew-preview.<dominio>`, o `*.crew-preview.<dominio>` con un subdominio por workspace), que solo sirve el proxy
+(`lib/crew/preview-proxy.ts`): la API del workspace le da a la dueña un pase firmado de un minuto y de un solo uso, el
+proxy lo cambia por una cookie propia de ese host (httpOnly, `__Host-`, 8 horas) y en cada pedido revisa en la base,
+con caché de 30 s y sin escribir, que el workspace sea de esa persona, que siga en el equipo y que su sesión de
+zerosoft.ai siga abierta. Afuera: 401; un compañero o alguien de otro workspace: 403. Aislamiento: la sesión de
+zerosoft.ai no llega a ese host; al dev server solo le llegan sus propias cookies (guardadas como `zsp_*`, sin
+Domain); toda respuesta va con `Content-Security-Policy: sandbox …` (origen opaco si el host es un subdominio de la
+app) y `private, no-store`. Pasa HTTP y WebSockets (HMR) con `upgradeWebSocket` de Vercel Functions; en `next dev`
+local, solo HTTP. Límite en memoria por instancia (3000 pedidos por minuto por persona, 120 por IP sin cookie). Base:
+cero escrituras por pedido. El dev server ya no necesita `--host 0.0.0.0` (el portero entra por localhost). Falta:
+compartir la vista previa con alguien del equipo, modo diseño y que el agente levante el dev server solo.
+
+### 2026-12-26: notas sobre un rango de líneas del diff
+
+Como un comentario de revisión de varias líneas en GitHub. En Cambios (de una tarea o de un workspace), una nota puede
+abarcar líneas seguidas del mismo bloque: Shift + clic en el + de otra línea arma el rango desde la primera que
+tocaste, y dentro de la nota "Sumar la línea de arriba", "Sumar la línea de abajo" y "Solo una línea" lo cambian sin
+teclado (en el teléfono, botones de 40 px). Hasta 30 líneas por nota; las elegidas se marcan con el gris de selección
+en la columna de números y la nota queda debajo de la última. La nota guarda la última línea (su identidad, como antes) y `from` con
+la primera; el código viaja con su marca (`+`, `-` o espacio) línea por línea. Al agente le llega
+`README.md, from added line 4 to added line 7:` con cada línea citada. El servidor vuelve a validar el rango
+(`cleanNotes`: un comienzo inválido o igual al final deja una nota común) y lo recorta. Base: cero escrituras (siguen
+siendo un borrador del navegador hasta el seguimiento). De paso: la miga de arriba decía "Workspaces" en la página de
+una tarea; ahora dice "Tareas". Falta: arrastrar el + para elegir el rango.
+
+### 2026-12-28: elegir el rango de una nota arrastrando el +
+
+Como en GitHub: con el mouse o un lápiz, apretás el + de una línea, lo arrastrás hasta otra y al soltar se abre la nota
+con ese rango, con el foco en el texto. Mientras arrastrás, las filas elegidas se marcan con el gris de selección. La
+fila se elige por la altura del puntero (entre medio puede haber una nota guardada; fuera de la tabla vale la primera o
+la última), y el rango se corta en el borde del bloque y en el tope de 30 líneas, sin saltar filas
+(`lib/crew/diff-drag.ts`, con su prueba unitaria). Un clic sin moverse sigue abriendo una sola línea; Shift + clic y los
+botones de sumar línea siguen igual. En una pantalla táctil el arrastre queda para el scroll de la página (en el
+teléfono el + mide 40 px y ocupa toda la columna): ahí se usan los botones. Si la última línea ya tenía nota, se edita
+esa. Base: cero escrituras (la nota sigue siendo un borrador del navegador hasta el seguimiento). Falta: arrastrar con
+el dedo (una pulsación larga, por ejemplo).
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
    sesión de Claude Code (`--resume`) para que recuerde su razonamiento.
-2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17). Pendiente: rangos de líneas.
+2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17), ~~rangos de líneas~~ (2026-12-26) y
+   ~~elegir el rango arrastrando~~ (2026-12-28). Pendiente: arrastrar con el dedo (hoy el dedo hace scroll).
 3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Pendiente: dispararlo solo al
    fallar un check y esconder los hilos resueltos.
 4. ~~Arrancar una tarea desde un issue de GitHub o de Track~~ (Track desde el 2026-12-15, GitHub el 2026-12-20,
@@ -289,18 +372,19 @@ workspace.
 5. ~~Aviso cuando termina o te necesita~~ (hecho el 2026-12-19: bandeja de la suite y push del navegador; en
    workspaces el 2026-12-25, con la pestaña abierta). Pendiente: con la pestaña cerrada (hooks del agente en la VM) y
    WhatsApp a vos mismo como Fleet.
-6. **Más agentes**: Gemini CLI hecho el 2026-12-23. Faltan OpenCode, Cursor CLI y Amp. Elegir modelo por tarea: hecho
+6. **Más agentes**: Gemini CLI hecho el 2026-12-23; OpenCode y Amp en workspaces el 2026-12-26. Falta Cursor CLI (se instala con un script `curl | bash` de cursor.com, no por npm: queda para decidir). Elegir modelo por tarea: hecho
    el 2026-12-22.
 7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la
    clave propia del workspace.
 8. ~~Terminal interactiva~~ (hecho el 2026-12-19, con workspaces) y ~~vista de chat de la sesión~~ (2026-12-25).
-   Pendiente: diffs de cada edición dentro del chat.
-9. ~~Vista previa del dev server~~ (hecho el 2026-12-25, con link público mientras está prendida). Pendiente: proxy
-   autenticado y modo diseño.
+   ~~Diffs de cada edición dentro del chat y retomar sesiones viejas~~ (2026-12-26).
+9. ~~Vista previa del dev server~~ (hecho el 2026-12-25) y ~~privada, por un proxy con la sesión~~ (2026-12-25).
+   Pendiente: compartirla con alguien del equipo y modo diseño.
 10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
     Pendiente: disparar al abrirse un PR o al fallar un check, y esperar el resultado dentro del flow.
 11. ~~Coordinador que reparte el trabajo en varias tareas~~ (hecho el 2026-12-25: reparto con modelo, editable, en
     paralelo, con vista del grupo). Pendiente: juntar los resultados en un PR y repartir workspaces.
 12. ~~Uso y costo por tarea y límites por workspace~~ (hecho el 2026-12-18). Pendiente: minutos de VM.
 13. **Bots desde Talk, Slack o GitHub** (pedir una tarea mencionando a Crew).
-14. Editar archivos a mano en una pestaña de editor, vista previa de imágenes y Markdown, CLI y app del teléfono (los paneles divididos se hicieron el 2026-12-19).
+14. ~~Editar archivos a mano en una pestaña de editor, vista previa de imágenes y Markdown~~ (2026-12-26) y ~~PDFs~~
+    (2026-12-27); falta CLI y app del teléfono (los paneles divididos se hicieron el 2026-12-19).

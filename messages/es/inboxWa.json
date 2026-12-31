@@ -48,6 +48,8 @@
   "info": "Info. del mensaje",
   "deleteForMe": "Eliminar para mí",
   "copied": "Copiado",
+  "copyPhoto": "Copiar foto",
+  "photoCopied": "Foto copiada",
   "forwarded": "Reenviado",
   "forwardedMany": "Reenviado muchas veces",
   "youDeleted": "Eliminaste este mensaje",
@@ -111,7 +113,8 @@
     "invalid_contact": "Ese contacto no está en tu CRM.",
     "invalid_company": "Esa empresa no está en tu CRM.",
     "invalid_image": "Usá una imagen PNG, JPG o WebP.",
-    "snippet_media": "No se pudo adjuntar el archivo de ese snippet. Probá de nuevo."
+    "snippet_media": "No se pudo adjuntar el archivo de ese snippet. Probá de nuevo.",
+    "catalog_photo": "No se pudo adjuntar la foto del producto. Probá de nuevo."
   },
   "groupEdit": {
     "editName": "Editar el nombre del grupo",
@@ -272,6 +275,13 @@
       "nameHelp": "Si lo dejás vacío, usa tu primer nombre."
     },
     "groupAvatars": "Mostrar las fotos al lado de los mensajes en grupos",
+    "keyboard": {
+      "label": "Teclado",
+      "enterSends": "Enter manda el mensaje",
+      "enterSendsHelp": "Apagado, Enter hace un renglón nuevo y se manda con el botón o con ⌘/Ctrl+Enter.",
+      "spellCheck": "Revisar la ortografía mientras escribís",
+      "emojiReplace": "Reemplazar texto por emojis mientras escribís, como :) por 🙂"
+    },
     "sample": {
       "author": "Ana",
       "in": "¿Viste la nueva página de precios? La subimos hoy con los planes anuales.",
@@ -616,5 +626,199 @@
     "remind": "Recordarme el {when}",
     "dismiss": "Descartar",
     "taskReminded": "Tarea creada para el {when}"
+  },
+  "chatLock": {
+    "folder": "Chats bloqueados",
+    "lockChat": "Bloquear chat",
+    "unlockChat": "Desbloquear chat",
+    "lockedToast": "Chat bloqueado. Está en Chats bloqueados.",
+    "unlockedToast": "Chat desbloqueado. Volvió a la lista.",
+    "relock": "Cerrar chats bloqueados",
+    "changePin": "Cambiar PIN",
+    "note": "Solo vos ves estos chats acá. No salen en la lista, en la búsqueda ni en los contadores, y sus avisos no dicen quién escribió ni qué. El equipo sigue viendo los chats compartidos como siempre.",
+    "empty": "No hay chats bloqueados. Bloqueá un chat desde su menú: sale de la lista y se abre solo con tu PIN.",
+    "gateTitle": "Este chat está bloqueado",
+    "gateBody": "Ingresá tu PIN para abrirlo.",
+    "back": "Volver a los chats",
+    "pin": "PIN",
+    "newPin": "PIN nuevo",
+    "again": "Repetí el PIN",
+    "current": "PIN actual",
+    "cancel": "Cancelar",
+    "forgot": "¿Olvidaste el PIN?",
+    "resetTitle": "¿Desbloquear todos los chats?",
+    "resetBody": "Tus chats bloqueados vuelven a la lista y se borra tu PIN. No se borra nada de los chats. Podés bloquearlos de nuevo con un PIN nuevo.",
+    "resetConfirm": "Desbloquear todos",
+    "title": {
+      "set": "Poné un PIN para los chats bloqueados",
+      "unlock": "Chats bloqueados",
+      "change": "Cambiar PIN"
+    },
+    "help": {
+      "set": "Usá de 4 a 12 dígitos. Lo vas a necesitar para abrir tus chats bloqueados, en Lines y en Inbox.",
+      "unlock": "Ingresá tu PIN para ver tus chats bloqueados.",
+      "change": "Ingresá tu PIN actual y el nuevo."
+    },
+    "submit": {
+      "set": "Guardar PIN",
+      "unlock": "Desbloquear",
+      "change": "Guardar PIN"
+    },
+    "errors": {
+      "invalid_pin": "El PIN tiene que tener de 4 a 12 dígitos.",
+      "mismatch": "Los dos PIN no coinciden.",
+      "wrong_pin": "PIN incorrecto.",
+      "rate_limited": "Demasiados intentos. Esperá unos minutos y probá de nuevo.",
+      "no_pin": "Primero poné un PIN.",
+      "pin_exists": "Ya tenés un PIN. Cambialo desde Chats bloqueados.",
+      "generic": "Algo salió mal. Probá de nuevo."
+    }
+  },
+  "searchKinds": {
+    "label": "Buscar por tipo",
+    "kinds": {
+      "photos": "Fotos",
+      "videos": "Videos",
+      "links": "Links",
+      "audio": "Audio",
+      "docs": "Documentos"
+    },
+    "one": {
+      "photos": "Foto",
+      "videos": "Video",
+      "links": "Link",
+      "audio": "Audio",
+      "docs": "Documento"
+    },
+    "results": "{kind} de todos los chats",
+    "back": "Volver a los chats",
+    "loading": "Cargando",
+    "loadError": "No se pudieron cargar.",
+    "retry": "Reintentar",
+    "more": "Cargar más",
+    "you": "Vos",
+    "noMatch": "Nada de este tipo coincide con la búsqueda.",
+    "empty": {
+      "photos": "Todavía no hay fotos en tus chats.",
+      "videos": "Todavía no hay videos en tus chats.",
+      "links": "Todavía no hay links en tus chats.",
+      "audio": "Todavía no hay audios ni notas de voz en tus chats.",
+      "docs": "Todavía no hay documentos en tus chats."
+    }
+  },
+  "profile": {
+    "open": "Perfil de WhatsApp",
+    "title": "Perfil",
+    "photoAlt": "Foto de perfil",
+    "changePhoto": "Cambiar la foto de perfil",
+    "addPhoto": "Agregar foto de perfil",
+    "removePhoto": "Sacar la foto",
+    "name": "Tu nombre",
+    "nameHelp": "No es tu nombre de usuario ni un PIN. Este nombre lo ven tus contactos de WhatsApp.",
+    "about": "Info.",
+    "aboutEmpty": "Sin info",
+    "phone": "Teléfono",
+    "edit": "Editar {field}",
+    "save": "Guardar {field}",
+    "cancel": "Cancelar",
+    "left": "Quedan {count} caracteres",
+    "loading": "Leyendo el perfil de WhatsApp",
+    "loadError": "No se pudo leer el perfil de WhatsApp.",
+    "retry": "Reintentar",
+    "saved": "Guardado en WhatsApp",
+    "photoSaved": "Foto de perfil cambiada",
+    "photoRemoved": "Foto de perfil sacada",
+    "close": "Cerrar",
+    "note": "Los cambios van directo al WhatsApp de este número, como si los hicieras en el teléfono.",
+    "errors": {
+      "name_required": "El nombre no puede quedar vacío.",
+      "too_long": "Es más largo de lo que deja WhatsApp.",
+      "invalid_image": "Elegí una foto JPEG, PNG o WebP.",
+      "not_connected": "Este WhatsApp no está conectado. Vinculalo de nuevo y probá.",
+      "unsupported": "Este servidor de WhatsApp no puede cambiar el perfil.",
+      "send_failed": "WhatsApp no tomó el cambio. Probá de nuevo.",
+      "generic": "Algo salió mal. Probá de nuevo."
+    }
+  },
+  "blockedList": {
+    "open": "Contactos bloqueados",
+    "title": "Contactos bloqueados",
+    "loading": "Cargando…",
+    "loadError": "No se pudieron cargar los contactos bloqueados.",
+    "retry": "Reintentar",
+    "add": "Agregar contacto bloqueado",
+    "listLabel": "Contactos bloqueados",
+    "candidatesLabel": "Chats que podés bloquear",
+    "empty": "No hay contactos bloqueados",
+    "help": "Los contactos bloqueados no pueden llamarte ni mandarte mensajes. La lista muestra a quienes bloqueaste desde zerosoft: WhatsApp no le pasa la lista del teléfono a los dispositivos vinculados.",
+    "unsupported": "La conexión de WhatsApp de este número no puede bloquear contactos.",
+    "block": "Bloquear",
+    "unblock": "Desbloquear",
+    "blockName": "Bloquear a {name}",
+    "unblockName": "Desbloquear a {name}",
+    "blockedStatus": "{name} quedó bloqueado",
+    "unblockedStatus": "{name} quedó desbloqueado",
+    "back": "Volver a los contactos bloqueados",
+    "searchLabel": "Buscar chats para bloquear",
+    "searchPlaceholder": "Buscar nombre o número",
+    "noMatch": "Ningún chat coincide.",
+    "noChats": "No hay chats para bloquear.",
+    "unknown": "Contacto de WhatsApp",
+    "close": "Cerrar",
+    "errors": {
+      "not_connected": "El número no está conectado. Reconectalo y probá de nuevo.",
+      "unsupported": "La conexión de WhatsApp de este número no puede bloquear contactos.",
+      "not_found": "Ese chat ya no está.",
+      "forbidden": "No podés administrar este número.",
+      "generic": "Algo salió mal. Probá de nuevo."
+    }
+  },
+  "privacySettings": {
+    "open": "Privacidad",
+    "title": "Privacidad",
+    "lead": "Quién puede ver tu información personal en este número de WhatsApp. Los cambios van directo a WhatsApp, como si los hicieras en el teléfono.",
+    "loading": "Leyendo la privacidad de WhatsApp",
+    "loadError": "No se pudo leer la privacidad de WhatsApp.",
+    "retry": "Reintentar",
+    "close": "Cerrar",
+    "back": "Volver a privacidad",
+    "saved": "Guardado en WhatsApp",
+    "rows": {
+      "last": "Última vez y en línea",
+      "profile": "Foto del perfil",
+      "status": "Info",
+      "groupadd": "Grupos",
+      "readreceipts": "Confirmaciones de lectura"
+    },
+    "legends": {
+      "last": "Quién puede ver mi última vez",
+      "online": "Quién puede ver cuándo estoy en línea",
+      "profile": "Quién puede ver mi foto del perfil",
+      "status": "Quién puede ver mi info",
+      "groupadd": "Quién puede agregarme a grupos"
+    },
+    "values": {
+      "all": "Todos",
+      "contacts": "Mis contactos",
+      "contact_blacklist": "Mis contactos, excepto algunos",
+      "none": "Nadie",
+      "online_all": "Todos",
+      "online_match_last_seen": "Igual que la última vez"
+    },
+    "lastAndOnline": "{last}, en línea visible para todos",
+    "readHelp": "Si las desactivás, no vas a enviar ni recibir confirmaciones de lectura. En los grupos siempre se envían.",
+    "onlineHelp": "Si no compartís tu última vez o cuándo estás en línea, no vas a poder ver la de otras personas.",
+    "groupaddHelp": "Los admins que no puedan agregarte a un grupo igual pueden invitarte por privado.",
+    "exceptHelp": "La lista de excepciones se elige en el teléfono. Elegí otra opción para reemplazarla.",
+    "errors": {
+      "not_connected": "Este WhatsApp no está conectado. Vinculalo de nuevo y probá.",
+      "unsupported": "La conexión de WhatsApp de este número no puede cambiar la privacidad.",
+      "unknown_current": "WhatsApp no dijo la privacidad actual. Probá de nuevo en un momento.",
+      "send_failed": "WhatsApp no tomó el cambio. Probá de nuevo.",
+      "invalid_input": "Esa opción no está disponible.",
+      "forbidden": "No podés administrar este número.",
+      "not_found": "Este número ya no está.",
+      "generic": "Algo salió mal. Probá de nuevo."
+    }
   }
 }

@@ -47,9 +47,19 @@ const CATS: Array<{ key: 'recent' | EmojiCategory; icon: string }> = [
 // Recientes y alias de búsqueda viven en ./emoji-recent (los usa el composer sin cargar el panel).
 export { ALIASES, RECENT_KEY, readRecent, saveRecent } from './emoji-recent';
 
-type Panel = 'emoji' | 'gifs' | 'stickers';
+export type ExpressionPanel = 'emoji' | 'gifs' | 'stickers';
+type Panel = ExpressionPanel;
 
-function readPanel(has: { gifs: boolean; stickers: boolean }): Panel {
+function readPanel(has: { gifs: boolean; stickers: boolean }, asked?: Panel): Panel {
+  // Un atajo (Ctrl+Alt+E, G o S, como WhatsApp Web) abre en su pestaña si este campo la tiene.
+  if (asked && (asked === 'emoji' || has[asked])) {
+    try {
+      window.localStorage.setItem(PANEL_KEY, asked);
+    } catch {
+      // Sin storage: igual abre en esa pestaña.
+    }
+    return asked;
+  }
   try {
     const v = window.localStorage.getItem(PANEL_KEY);
     return v === 'stickers' && has.stickers ? 'stickers' : v === 'gifs' && has.gifs ? 'gifs' : 'emoji';
@@ -70,16 +80,22 @@ export default function EmojiPicker({
   onClose,
   stickers,
   gifs,
+  initialPanel,
+  onPanelChange,
 }: {
   onPick: (emoji: string) => void;
   /** 'escape' (el foco vuelve al campo), 'outside' (un toque afuera: el foco queda ahí) o 'pick' (mandó un GIF). */
   onClose: (reason: 'escape' | 'outside' | 'pick') => void;
   stickers?: StickerTab;
   gifs?: GifTab;
+  /** La pestaña con la que abre (un atajo de teclado); sin esto, la última que se usó. */
+  initialPanel?: Panel;
+  /** La pestaña que muestra, al abrir y cada vez que cambia. */
+  onPanelChange?: (panel: Panel) => void;
 }) {
   const t = useTranslations('groups.wa');
   const ref = useRef<HTMLDivElement>(null);
-  const [panel, setPanel] = useState<Panel>(() => readPanel({ gifs: Boolean(gifs), stickers: Boolean(stickers) }));
+  const [panel, setPanel] = useState<Panel>(() => readPanel({ gifs: Boolean(gifs), stickers: Boolean(stickers) }, initialPanel));
   const choosePanel = (p: Panel) => {
     setPanel(p);
     try {
@@ -88,6 +104,7 @@ export default function EmojiPicker({
       // Sin storage: abre en Emoji.
     }
   };
+  useEffect(() => onPanelChange?.(panel), [panel, onPanelChange]);
   const searchRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<Record<EmojiCategory, Array<[string, string]>> | null>(null);
@@ -153,7 +170,7 @@ export default function EmojiPicker({
 
   if (gifs && panel === 'gifs') {
     return (
-      <div className="wa-emoji is-gifs" data-voice-off role="dialog" aria-label={t('gifs.tab')} ref={ref} onKeyDown={onKey}>
+      <div className="wa-emoji is-gifs" data-testid="expression-panel" data-voice-off role="dialog" aria-label={t('gifs.tab')} ref={ref} onKeyDown={onKey}>
         {panelTabs}
         <GifPanel api={gifs.api} onSend={gifs.onSend} onSent={() => onClose('pick')} />
       </div>
@@ -162,7 +179,7 @@ export default function EmojiPicker({
 
   if (stickers && panel === 'stickers') {
     return (
-      <div className="wa-emoji is-stickers" data-voice-off role="dialog" aria-label={t('stickers.tab')} ref={ref} onKeyDown={onKey}>
+      <div className="wa-emoji is-stickers" data-testid="expression-panel" data-voice-off role="dialog" aria-label={t('stickers.tab')} ref={ref} onKeyDown={onKey}>
         {panelTabs}
         {/* Una colección por línea: al cambiar de línea el panel arranca de nuevo con la de esa. */}
         <StickerPanel key={`${stickers.api}|${stickers.line}`} api={stickers.api} line={stickers.line} onSend={stickers.onSend} />
@@ -171,7 +188,7 @@ export default function EmojiPicker({
   }
 
   return (
-    <div className="wa-emoji" data-voice-off role="dialog" aria-label={t('emoji')} ref={ref} onKeyDown={onKey}>
+    <div className="wa-emoji" data-testid="expression-panel" data-voice-off role="dialog" aria-label={t('emoji')} ref={ref} onKeyDown={onKey}>
       {panelTabs}
       <div className="wa-emoji-tabs" role="tablist" aria-label={t('emojiCategories')}>
         {CATS.map((c) => (

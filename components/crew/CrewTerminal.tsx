@@ -45,7 +45,7 @@ interface Sink {
  * Corredor de prueba: la salida se pide con GET desde la posición vista (seguido mientras algo pasa, nada si está
  * quieta) y lo que se escribe va con POST, en orden.
  */
-function fakeTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', sink: Sink): Transport {
+function fakeTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', resume: string, sink: Sink): Transport {
   let since = -1;
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -55,7 +55,7 @@ function fakeTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', si
   let sendTimer: ReturnType<typeof setTimeout> | null = null;
   let exited = false;
   const post = (body: Record<string, unknown>) =>
-    fetch('/api/crew/term', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w: wsId, tab, kind, ...body }) }).then(
+    fetch('/api/crew/term', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w: wsId, tab, kind, ...(resume ? { resume } : {}), ...body }) }).then(
       () => undefined,
       () => undefined,
     );
@@ -66,7 +66,7 @@ function fakeTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', si
     inflight = true;
     let got = false;
     try {
-      const r = await fetch(`/api/crew/term?w=${encodeURIComponent(wsId)}&tab=${tab}&kind=${kind}&since=${since}`, { cache: 'no-store' });
+      const r = await fetch(`/api/crew/term?w=${encodeURIComponent(wsId)}&tab=${tab}&kind=${kind}&since=${since}${resume ? `&resume=${resume}` : ''}`, { cache: 'no-store' });
       if (r.ok) {
         const m = (await r.json()) as { out: string; seq: number; reset: boolean; exited: boolean };
         sink.status('open');
@@ -123,7 +123,7 @@ function fakeTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', si
 }
 
 /** VMs de verdad: WebSocket a /api/crew/pty (el servidor hace de puente con la PTY de la VM; cada pestaña es una sesión de tmux). */
-function wsTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', size: () => { cols: number; rows: number }, sink: Sink): Transport {
+function wsTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', resume: string, size: () => { cols: number; rows: number }, sink: Sink): Transport {
   let ws: WebSocket | null = null;
   let closed = false;
   let retry: ReturnType<typeof setTimeout> | null = null;
@@ -134,7 +134,7 @@ function wsTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', size
     sink.status('connecting');
     const { cols, rows } = size();
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    ws = new WebSocket(`${proto}//${window.location.host}/api/crew/pty?w=${encodeURIComponent(wsId)}&tab=${tab}&kind=${kind}&cols=${cols}&rows=${rows}`);
+    ws = new WebSocket(`${proto}//${window.location.host}/api/crew/pty?w=${encodeURIComponent(wsId)}&tab=${tab}&kind=${kind}&cols=${cols}&rows=${rows}${resume ? `&resume=${resume}` : ''}`);
     ws.binaryType = 'arraybuffer';
     const dec = new TextDecoder();
     ws.onopen = () => {
@@ -223,6 +223,7 @@ export default function CrewTerminal({
   wsId,
   tabId,
   kind,
+  resume = '',
   fake,
   visible,
   onActivity,
@@ -231,6 +232,8 @@ export default function CrewTerminal({
   wsId: string;
   tabId: string;
   kind: 'agent' | 'terminal';
+  /** Pestaña de agente que retoma una sesión guardada (su UUID). */
+  resume?: string;
   /** Corredor de prueba (GET + POST) o VM de verdad (WebSocket). */
   fake: boolean;
   /** Se ve en pantalla (su workspace está abierto y su pestaña activa): solo entonces se ajusta el tamaño. */
@@ -295,7 +298,7 @@ export default function CrewTerminal({
         },
         status: (s) => el.setAttribute('data-conn', s),
       };
-      const transport = fake ? fakeTransport(wsId, tabId, kind, sink) : wsTransport(wsId, tabId, kind, () => ({ cols: term.cols, rows: term.rows }), sink);
+      const transport = fake ? fakeTransport(wsId, tabId, kind, resume, sink) : wsTransport(wsId, tabId, kind, resume, () => ({ cols: term.cols, rows: term.rows }), sink);
       const input = term.onData((d) => {
         typed = true;
         transport.send(d);
@@ -347,7 +350,7 @@ export default function CrewTerminal({
       fitRef.current = null;
       cleanup();
     };
-  }, [wsId, tabId, kind, fake]);
+  }, [wsId, tabId, kind, resume, fake]);
 
   useEffect(() => {
     if (visible) requestAnimationFrame(() => fitRef.current?.());
@@ -362,6 +365,7 @@ export default function CrewTerminal({
       data-testid="crew-term"
       data-kind={kind}
       data-tab={tabId}
+      data-resume={resume || undefined}
     />
   );
 }

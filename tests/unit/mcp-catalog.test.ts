@@ -5,7 +5,7 @@ import { EXCLUDED, getOperation, getWebOnly, OPERATIONS, WEB_ONLY, webOnlyMessag
 import { ROUTE_TABLE } from '@/lib/mcp/route-table.generated';
 import { DIRECT_TOOLS } from '@/lib/mcp/server';
 import { excludeReason, NO_SESSION_OK } from '@/lib/mcp/excludes.mjs';
-import { PRODUCT_KEYS } from '@/lib/products';
+import { PRODUCT_KEYS, isNativeApp } from '@/lib/products';
 
 const ROOT = process.cwd();
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -72,9 +72,15 @@ describe('cobertura del catálogo', () => {
     for (const o of OPERATIONS) expect(excludeReason(o.path, o.method), o.path).toBeNull();
   });
 
-  it('todas las apps tienen operaciones (salvo Inbox, privada de la persona)', () => {
+  it('todas las apps tienen operaciones (salvo las nativas sin API, como el navegador)', () => {
     const apps = new Set(OPERATIONS.map((o) => o.app));
-    for (const k of PRODUCT_KEYS) expect(apps.has(k), k).toBe(k !== 'inbox');
+    for (const k of PRODUCT_KEYS) expect(apps.has(k), k).toBe(!isNativeApp(k));
+  });
+
+  it('de Inbox (privada de la persona) solo están sus webhooks personales, nunca los mensajes', () => {
+    const inbox = OPERATIONS.filter((o) => o.app === 'inbox').map((o) => o.path);
+    expect(inbox.length).toBeGreaterThan(0);
+    for (const p of inbox) expect(p, p).toMatch(/^\/api\/v1\/inbox\/webhooks(\/|$)/);
   });
 
   it('los ids son únicos y cada operación tiene su handler en la tabla', () => {
@@ -94,7 +100,7 @@ describe('cobertura del catálogo', () => {
 
 describe('lo que nunca entra', () => {
   const forbidden = [
-    /^\/api\/auth/, /^\/api\/keys/, /^\/api\/oauth/, /^\/api\/cron/, /^\/api\/ingest/, /^\/api\/mcp/, /^\/api\/v1\/[^/]+\/mcp$/,
+    /^\/api\/auth/, /^\/api\/oauth/, /^\/api\/cron/, /^\/api\/ingest/, /^\/api\/mcp/, /^\/api\/v1\/[^/]+\/mcp$/,
     /\/(books|shop)\/webhooks\//, /stripe-webhook/, /^\/api\/groups\/webhook\//, /^\/api\/roadmap\/ingest$/, /^\/api\/desktop\/(login|token)$/, /\/public\//, /\/transfer$/, /^\/api\/teams\/switch$/,
     /^\/api\/gate$/,
   ];

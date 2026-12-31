@@ -1,3 +1,5 @@
+import { getEmailSettings, listEmailTemplates, listTicketEmailThreads, mergeTimelineWithThreads } from '@/lib/crm-email';
+import { aiEnabled } from '@/lib/ai';
 import { getTranslations } from 'next-intl/server';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { notFound } from 'next/navigation';
@@ -12,30 +14,36 @@ import { ensureTicketPipelines, getTicket } from '@/lib/crm-tickets';
 import { listTimeline, parseCustom } from '@/lib/crm';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { ownerOptions } from '@/lib/crm-owners';
-import { withActivityFiles } from '@/lib/crm-files';
+import { listRecordFiles, toView, withActivityFiles } from '@/lib/crm-files';
+import { withRecordAppEvents } from '@/lib/crm-app-events';
+import FilesPanel from '@/components/crm/FilesPanel';
 import LocalDate from '@/components/ui/LocalDate';
 import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
 import RecordTitle from '@/components/crm/RecordTitle';
 import DangerDelete from '@/components/crm/DangerDelete';
 import Timeline from '@/components/crm/Timeline';
 import { listTicketContacts, TICKET_CONTACTS_MAX } from '@/lib/crm-ticket-contacts';
+import { listTicketCompanies, TICKET_COMPANIES_MAX } from '@/lib/crm-ticket-companies';
+import { assocRoomLeft } from '@/lib/crm-assoc-limits';
 import NextTaskBanner from '@/components/crm/NextTaskBanner';
 import PropertiesPanel from '@/components/crm/PropertiesPanel';
 import AssociationPanel from '@/components/crm/AssociationPanel';
 import { LeadStagePath } from '@/components/crm/LeadActions';
 import { customFieldSections, customPropFields } from '@/components/crm/customPropFields';
 import {
-  clearTicketCompany,
+  addTicketCompanyAction,
   addTicketContactAction,
   clearTicketDeal,
-  setTicketCompany,
+  primaryTicketCompanyAction,
   primaryTicketContactAction,
+  removeTicketCompanyAction,
   removeTicketContactAction,
   setTicketDeal,
 } from '@/components/crm/ticketServerActions';
 import PrivateRecord from '@/components/crm/PrivateRecord';
 import RecordColumns, { RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
 import RecordCard from '@/components/crm/RecordCard';
+import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import PropertySearch from '@/components/crm/PropertySearch';
 import { COMPOSE_TYPES, layoutTabHref, parseCompose, parseLayoutTab, recentCommunications, type ComposeType } from '@/components/crm/recordLayout';
 import { ticketPropFields } from '@/components/crm/ticketFields';
@@ -44,13 +52,14 @@ import { lockFields } from '@/lib/crm-record-access-shared';
 
 export const dynamic = 'force-dynamic';
 
-/** Un ticket no manda emails desde su timeline (todavía): las acciones rápidas son las demás. */
+/** Un ticket sin un contacto con dirección no tiene a quién escribirle: las acciones rápidas son las demás. */
 const TICKET_QUICK: readonly ComposeType[] = COMPOSE_TYPES.filter((x) => x !== 'email');
 
 /**
  * Ficha de un ticket en tres columnas, como leads y negocios: propiedades a
  * la izquierda, Resumen / Actividad en el medio (con el camino de etapas
- * arriba) y contacto, empresa y negocio a la derecha.
+ * arriba) y contacto, empresa, negocio y registros de objetos propios a la
+ * derecha.
  */
 export default async function TicketPage(props: {
   params: Promise<{ locale: string; id: string }>;
@@ -68,7 +77,7 @@ export default async function TicketPage(props: {
   const viewer = sessionFieldViewer(user);
   const db = getDb();
   const chatReader = await sessionChatReader(user, locale);
-  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone, writeAccess, ticketContacts] = await Promise.all([
+  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone, writeAccess, ticketContacts, ticketFiles, ticketCompanies, emailTemplates, emailSettings] = await Promise.all([
     ensureTicketPipelines(user.id),
     ownerOptions(user),
     fieldAccessFor(viewer, 'tickets'),
@@ -84,9 +93,17 @@ export default async function TicketPage(props: {
     recordWriteAccess(sessionViewer(user), 'ticket', ticket.id),
     // Todos los contactos del ticket (el principal y los demás), solo los que la persona ve.
     listTicketContacts(user.id, ticket.id, scope ?? undefined),
+    // Los archivos del ticket (los que el email del ticket adjunta).
+    listRecordFiles(user.id, 'ticket', ticket.id),
+    // Todas las empresas del ticket (la principal y las demás), solo las que la persona ve.
+    listTicketCompanies(user.id, ticket.id, scope ?? undefined),
+    // Plantillas, snippets y el seguimiento de aperturas: el composer de email del ticket los usa como el de un contacto.
+    listEmailTemplates(user.id),
+    getEmailSettings(user.id),
   ]);
   // Email desde el ticket: a su contacto principal si tiene dirección, o al primero que la tenga. Sin ninguno, no hay Email.
-  const ticketEmail = (ticketContacts.contacts.find((c) => c.primary && c.email) ?? ticketContacts.contacts.find((c) => c.email))?.email ?? '';
+  const emailContact = ticketContacts.contacts.find((c) => c.primary && c.email) ?? ticketContacts.contacts.find((c) => c.email);
+  const ticketEmail = emailContact?.email ?? '';
   const tab = parseLayoutTab(sp.tab, 'overview');
   const ownerLabel = owners.find((o) => o.value === (ticket.owner_id ?? user.id))?.label ?? '—';
   // Las etapas del pipeline del ticket (el camino y el selector de etapa); el pipeline se cambia aparte.
@@ -168,7 +185,16 @@ export default async function TicketPage(props: {
   // ---------- Medio: Resumen y Actividad ----------
   // Sin la cola ni el recordatorio de las tareas (la cola puede ser privada de otra persona).
   const timeline = rawTimeline.map((a) => ({ ...a, queue_id: null, reminder_at: null, reminder_sent_at: null }));
-  const items = await withActivityFiles(timeline);
+  // Los emails mandados desde el ticket salen como hilo (con lo que respondió el contacto y el botón Responder), no
+  // como una tarjeta suelta por email. Solo los emails que la persona ve.
+  const emailThreads = await listTicketEmailThreads(
+    user.id,
+    timeline.filter((a) => a.type === 'email').map((a) => a.id),
+    scope ?? undefined,
+    user.actingUser?.id ?? user.id,
+  );
+  // Con los eventos que las apps escribieron en el ticket por la API (lib/crm-app-events.ts).
+  const items = await withRecordAppEvents(user.id, 'ticket', ticket.id, mergeTimelineWithThreads(await withActivityFiles(timeline), emailThreads));
   const open = timeline
     .filter((a) => a.type === 'task' && !a.done)
     .sort((a, b) => (a.due_at ?? '9999').localeCompare(b.due_at ?? '9999'))[0];
@@ -251,6 +277,25 @@ export default async function TicketPage(props: {
         mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: o.email }))}
         locale={locale}
         currentPersonId={user.actingUser?.id ?? user.id}
+        // Plantillas, snippets, borrador con IA y seguimiento, con las variables del contacto al que se le escribe.
+        emailTools={
+          emailContact
+            ? {
+                templates: emailTemplates.map((x) => ({
+                  id: x.id,
+                  kind: x.kind,
+                  name: x.name,
+                  subject: x.subject,
+                  body: x.body,
+                  bodyFormat: x.body_format === 'md' ? ('md' as const) : ('text' as const),
+                })),
+                aiEnabled: aiEnabled(),
+                trackingDefault: emailSettings.trackingEnabled,
+                contactId: emailContact.id,
+                ...(ticket.deal_id ? { dealId: ticket.deal_id } : {}),
+              }
+            : undefined
+        }
       />
     </>
   );
@@ -258,12 +303,14 @@ export default async function TicketPage(props: {
   // Workflows de tickets en los que entró (como la tarjeta de contactos, empresas y deals).
   const workflowEnrollments = await listRecordEnrollments(user.id, 'ticket', ticket.id, 20, viewer);
 
-  // ---------- Derecha: contacto, empresa y negocio del ticket ----------
+  // ---------- Derecha: contacto, empresa, negocio y registros de objetos propios del ticket ----------
   const contactName = (c: { first_name: string; last_name: string; email: string }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
   // Sin permiso de edición no se agregan asociados (quitar también lo rechaza el servidor).
   // Un ticket lleva varios contactos (como en HubSpot): se puede seguir agregando mientras haya permiso de edición.
-  const contactFull = !writeAccess.edit || ticketContacts.contacts.length + ticketContacts.hidden >= TICKET_CONTACTS_MAX;
-  const companyFull = !writeAccess.edit || !!ticket.company_id || !!ticket.company_private;
+  // También lleno si llegó al límite por par de Ajustes › Datos (lib/crm-assoc-limits.ts).
+  const [contactRoom, companyRoom] = await Promise.all([assocRoomLeft(user.id, 'ticket', ticket.id, 'contact'), assocRoomLeft(user.id, 'ticket', ticket.id, 'company')]);
+  const contactFull = !writeAccess.edit || ticketContacts.contacts.length + ticketContacts.hidden >= TICKET_CONTACTS_MAX || contactRoom === 0;
+  const companyFull = !writeAccess.edit || ticketCompanies.companies.length + ticketCompanies.hidden >= TICKET_COMPANIES_MAX || companyRoom === 0;
   const dealFull = !writeAccess.edit || !!ticket.deal_id || !!ticket.deal_private;
   const right = (
     <>
@@ -294,18 +341,32 @@ export default async function TicketPage(props: {
           </p>
         )}
       </RecordCard>
-      <RecordCard id="ticket.company" label={t('tickets.form.company')} count={ticket.company_id ? 1 : 0}>
+      <RecordCard id="ticket.company" label={t('tickets.form.company')} count={ticketCompanies.companies.length + ticketCompanies.hidden}>
         <AssociationPanel
           searchType={companyFull ? undefined : 'company'}
-          records={ticket.company_id ? [{ id: ticket.company_id, name: ticket.company_name ?? '', href: `/app/crm/companies/${ticket.company_id}` }] : []}
-          options={companyFull ? [] : companies.map((c) => ({ id: c.id, value: c.name }))}
-          onAssociate={setTicketCompany.bind(null, ticket.id)}
-          onRemove={clearTicketCompany.bind(null, ticket.id)}
+          records={ticketCompanies.companies.map((c) => ({
+            id: c.id,
+            name: c.name,
+            href: `/app/crm/companies/${c.id}`,
+            meta: c.domain && c.domain !== c.name ? c.domain : undefined,
+            // Con una sola empresa no hace falta decir cuál es la principal.
+            ...(ticketCompanies.companies.length > 1 ? { primary: c.primary } : {}),
+          }))}
+          options={companyFull ? [] : companies.filter((c) => !ticketCompanies.companies.some((x) => x.id === c.id)).map((c) => ({ id: c.id, value: c.name }))}
+          exclude={ticketCompanies.companies.map((c) => c.id)}
+          onAssociate={addTicketCompanyAction.bind(null, ticket.id)}
+          onRemove={removeTicketCompanyAction.bind(null, ticket.id)}
+          onSetPrimary={writeAccess.edit ? primaryTicketCompanyAction.bind(null, ticket.id) : undefined}
           addLabel={t('objects.pickCompany')}
-          emptyLabel={ticket.company_private ? t('common.privateRecord') : t('tickets.none')}
+          emptyLabel={ticketCompanies.hidden ? t('common.privateRecord') : t('tickets.none')}
           full={companyFull}
           testId="ticket-assoc-company"
         />
+        {ticketCompanies.hidden > 0 && ticketCompanies.companies.length > 0 && (
+          <p className="muted assoc-hidden" data-testid="ticket-companies-hidden">
+            {t('tickets.hiddenCompanies', { count: ticketCompanies.hidden })}
+          </p>
+        )}
       </RecordCard>
       <RecordCard id="ticket.deal" label={t('tickets.form.deal')} count={ticket.deal_id ? 1 : 0}>
         <AssociationPanel
@@ -319,6 +380,11 @@ export default async function TicketPage(props: {
           full={dealFull}
           testId="ticket-assoc-deal"
         />
+      </RecordCard>
+      {/* Registros de objetos propios asociados al ticket: una tarjeta por objeto, como en el lead. */}
+      <RelatedObjectRecords workspaceId={user.id} entity="ticket" entityId={ticket.id} scope={scope} locale={locale} readOnly={!writeAccess.edit} />
+      <RecordCard id="ticket.files" label={t('files.title')} count={ticketFiles.length}>
+        <FilesPanel endpoint={`${endpoint}/files`} files={ticketFiles.map(toView)} readOnly={!writeAccess.edit} />
       </RecordCard>
       <RecordCard id="ticket.workflows" label={t('workflows.recordCard.title')} count={workflowEnrollments.length}>
         <RecordWorkflows enrollments={workflowEnrollments} canEdit={isWorkspaceAdmin(user)} />

@@ -37,6 +37,7 @@ export default async function ComingSoonPage(props: { params: Promise<{ locale: 
     waitlistLabels(locale, name, person.email),
     joinedApps(person.email),
   ]);
+  // El staff abre la vista previa interna; la del navegador (app de Mac) es su página de descarga.
   const preview = isStaff(person.email) && userCanUseApp(user, app);
   const others = APP_SWITCHER_ORDER.filter((k) => isComingSoon(k) && k !== app);
 

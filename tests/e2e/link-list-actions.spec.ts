@@ -66,3 +66,31 @@ for (const width of [1280, 1024]) {
     expect(clipped).toBe(false);
   });
 }
+
+// En el teléfono (pointer: coarse) el destino era inline-flex para llegar a 40px de alto, y el texto de un flex
+// no se corta con …: un destino largo estiraba la fila a ~1070px y la lista scrolleaba de costado a 390px.
+test.describe('Link: destino largo en el teléfono', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('el destino se corta con … sin scroll lateral y con 40px de alto', async ({ request, page }) => {
+    const slug = `dest-${uid()}`;
+    const res = await request.post('/api/links', {
+      data: { url: `https://example.com/a/very/long/destination/path/that/keeps/going?utm_source=newsletter&utm_campaign=${slug}`, slug },
+    });
+    expect(res.status(), await res.text()).toBe(201);
+
+    await page.goto(`/en/app/links?q=${slug}`, { waitUntil: 'networkidle' });
+    const dest = page.locator('a.lk-dest').first();
+    await expect(dest).toBeVisible();
+    const m = await dest.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { right: r.right, height: r.height, cut: el.scrollWidth > el.clientWidth, overflow: getComputedStyle(el).textOverflow };
+    });
+    expect(m.right).toBeLessThanOrEqual(390);
+    expect(m.height).toBeGreaterThanOrEqual(40);
+    expect(m.cut).toBe(true);
+    expect(m.overflow).toBe('ellipsis');
+    const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(sw).toBeLessThanOrEqual(390);
+  });
+});

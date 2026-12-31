@@ -4,6 +4,26 @@
    Solo tokens: los cinco aspectos (styles/looks*.css) dibujan botones, campos y menús (role="menu"). */
 
 .atl { gap: 12px; min-width: 0; }
+/* Pestañas + barra. En la ficha de tres columnas (las dos de los costados ya son sticky) quedan fijas bajo la
+   banda al bajar por un historial largo, como pide la gente de HubSpot. En una columna (tablet y teléfono)
+   ocuparían media pantalla: ahí siguen con la página. Los menús que abren desde acá quedan sobre las tarjetas. */
+.atl-head { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (min-width: 1240px) {
+  .rec3 .atl-head {
+    position: sticky;
+    top: var(--band-h, 48px);
+    z-index: 3;
+    margin-top: -8px;
+    padding: 8px 0 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  /* Retro pinta la página con su cara, no con --bg (styles/looks-retro.css). */
+  :root[data-look='retro'] .rec3 .atl-head { background: var(--rt-face); }
+  /* El foco, abrir el composer (scrollIntoView) y los anclajes dejan libre la banda y la cabeza fija
+     (pestañas + barra en dos filas en la columna del medio), no solo la banda (styles/app.css). */
+  html.has-app-frame:has(.rec3 .rec3-panel:not([hidden]) .atl-head) { scroll-padding-top: calc(48px + 176px); }
+}
 /* Pestañas de texto con subrayado, como las de HubSpot: entran en la columna del medio. */
 .atl-tabs { display: flex; flex-wrap: wrap; gap: 0 16px; border-bottom: 1px solid var(--line); min-width: 0; }
 .atl-tab {
@@ -153,6 +173,10 @@
 .em-signature-rich > :first-child { margin-top: 0; }
 .em-signature-rich > :last-child { margin-bottom: 0; }
 .em-signature-rich p { margin: 0; }
+.em-signature-rich img { max-width: min(240px, 100%); max-height: 48px; width: auto; height: auto; display: block; }
+/* Imágenes dentro del cuerpo del email: en el editor y en el hilo nunca se salen de su columna. */
+.em-body-editor .track-rte-content img { max-width: 100%; max-height: 240px; width: auto; height: auto; }
+.em-body-rich img { max-width: 100%; max-height: 480px; width: auto; height: auto; display: block; }
 .em-attach { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 .em-attach-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; min-width: 0; }
 .em-attach-item { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); }
@@ -196,7 +220,7 @@
   .em-signature-add { min-height: 40px; display: inline-flex; align-items: center; }
   .atl-followup .filter-select { min-height: 40px; }
   .em-scheduled-actions .btn, .em-scheduled-edit .btn, .em-scheduled-edit .input { min-height: 40px; }
-  .em-attach-btn { min-height: 40px; display: inline-flex; align-items: center; }
+  .em-attach-btn, .em-image-btn { min-height: 40px; display: inline-flex; align-items: center; }
   .em-attach-remove { min-width: 40px; min-height: 40px; }
   .em-attach-existing { min-height: 40px; }
   .em-replying .link-btn { min-height: 40px; }

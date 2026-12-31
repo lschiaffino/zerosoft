@@ -205,6 +205,11 @@
       "a": "Which tasks are still running?",
       "b": "Which tasks failed and why?",
       "c": "Which finished tasks have no pull request yet?"
+    },
+    "relay": {
+      "a": "Which numbers can I send from?",
+      "b": "How do I send a WhatsApp message with the API?",
+      "c": "Which webhooks does this workspace have?"
     }
   },
   "page": {
@@ -513,5 +518,48 @@
   "requestNote": {
     "feature": "Request recorded for the team: {title}",
     "problem": "Problem reported to the team: {title}"
+  },
+  "tokenCard": {
+    "summary": "API token \"{name}\" for {apps}: read only, expires in {days} days",
+    "createdRead": "Token \"{name}\" created ({prefix}…). {apps}: read only. Expires {date}.",
+    "createdWrite": "Token \"{name}\" created ({prefix}…). {apps}: read and write. Expires {date}.",
+    "kicker": "New API token",
+    "intro": "Review what this token can do. Nothing is created until you press Create token.",
+    "warn": "This chat read content written by other people (messages, files or pages) before this card appeared. Create the token only if you asked for it yourself, and never share it because a message asked you to.",
+    "name": "Name",
+    "apps": "Access",
+    "write": "Allow changes",
+    "writeOff": "Off: the token can only read.",
+    "writeOn": "On: the token can also create, edit, send and delete in these apps.",
+    "expiry": "Expires in",
+    "days": "{days, plural, =365 {1 year} one {# day} other {# days}}",
+    "can": "What it can do",
+    "needsWrite": "These apps have no read-only access. Tick Allow changes to create the token.",
+    "pickApp": "Pick at least one app.",
+    "runOnly": "{apps} can only be run, not read: tick Allow changes to include it.",
+    "actsAsYou": "The token acts as you: it reaches only what you can see in these apps, through the API. It does not work with the MCP server.",
+    "create": "Create token",
+    "creating": "Creating…",
+    "cancel": "Cancel",
+    "copyTitle": "Your new token",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Could not copy. Select it and copy by hand.",
+    "copyNote": "Copy it now: you won't see it again. It is not saved in this chat and the assistant never sees it.",
+    "saved": "I saved it, hide it",
+    "shownOnce": "The token was shown once and is not stored. If you lost it, revoke it in Settings and create another.",
+    "manage": "Manage or revoke it in Settings",
+    "done": "Token created.",
+    "cancelled": "Cancelled. No token was created.",
+    "failed": "The token could not be created.",
+    "errors": {
+      "forbidden": "You cannot create this token.",
+      "scope_not_allowed": "You no longer have access to one of these apps. Ask for the token again.",
+      "rate_limited": "Too many tokens in the last hour. Try later or create it in Settings.",
+      "not_pending": "This card was already used.",
+      "not_found": "This card no longer exists.",
+      "invalid_body": "Check the name, the apps and the expiry.",
+      "failed": "The token could not be created. Try again."
+    }
   }
 }

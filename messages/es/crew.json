@@ -9,13 +9,34 @@
     "desc": "Agentes de código trabajando en paralelo, cada uno en su propia VM y su propia rama.",
     "emptyTitle": "Todavía no hay tareas",
     "emptyBody": "Escribí qué tiene que hacer el agente, elegí un repositorio y empieza a trabajar en su propia rama. Podés correr varias a la vez.",
-    "search": "Buscar por título, repositorio o rama",
+    "search": "Buscá por título, pedido o #PR",
+    "repoFilter": "Filtrar por repositorio",
+    "allRepos": "Todos los repositorios",
+    "markSeen": "{n, plural, one {Marcar # tarea nueva como vista} other {Marcar # tareas nuevas como vistas}}",
+    "newSince": "Nueva desde la última vez que la miraste",
     "noMatch": "Ninguna tarea coincide.",
     "loadError": "No pudimos actualizar la lista. Lo intenta de nuevo en unos segundos.",
     "view": {
       "all": "Todas",
       "active": "Trabajando",
-      "finished": "Terminadas"
+      "finished": "Terminadas",
+      "archived": "Archivadas"
+    },
+    "archiveTask": "Archivar {title}",
+    "unarchiveTask": "Desarchivar {title}",
+    "allArchived": "Todas las tareas están archivadas. Las encontrás en Archivadas.",
+    "bulk": {
+      "label": "Tareas elegidas",
+      "selected": "{n, plural, one {# elegida} other {# elegidas}}",
+      "all": "Elegir las {n}",
+      "clear": "Soltar",
+      "pick": "Elegir {title}",
+      "archived": "{n, plural, one {Archivaste # tarea} other {Archivaste # tareas}}",
+      "unarchived": "{n, plural, one {Desarchivaste # tarea} other {Desarchivaste # tareas}}",
+      "undo": "Deshacer",
+      "dismiss": "Cerrar aviso",
+      "markUnread": "Marcar como no leídas",
+      "markRead": "Marcar como leídas"
     }
   },
   "status": {
@@ -29,7 +50,9 @@
   "agent": {
     "claude-code": "Claude Code",
     "codex": "Codex",
-    "gemini": "Gemini CLI"
+    "gemini": "Gemini CLI",
+    "opencode": "OpenCode",
+    "amp": "Amp"
   },
   "time": {
     "now": "recién",
@@ -105,6 +128,13 @@
     "cancel": "Cancelar tarea",
     "rerun": "Correr de nuevo",
     "rerunning": "Arrancando…",
+    "nav": {
+      "label": "Tareas de la lista",
+      "prev": "Tarea anterior",
+      "next": "Tarea siguiente",
+      "position": "{n} de {total}",
+      "nextNew": "Siguiente nueva ({n})"
+    },
     "rename": "Renombrar",
     "delete": "Borrar",
     "deleteTitle": "¿Borrar esta tarea?",
@@ -131,7 +161,11 @@
     "trackIssue": "Issue de Track",
     "workspaceKey": "clave del workspace",
     "cost": "Costo",
-    "ghIssue": "Issue de GitHub"
+    "ghIssue": "Issue de GitHub",
+    "archive": "Archivar",
+    "unarchive": "Desarchivar",
+    "archived": "archivada",
+    "markUnread": "Marcar como no leída"
   },
   "diff": {
     "truncated": "El diff es demasiado largo para mostrarlo entero: esto es el principio.",
@@ -143,7 +177,11 @@
       "modified": "cambiado",
       "deleted": "borrado",
       "renamed": "renombrado"
-    }
+    },
+    "viewed": "Visto",
+    "viewedFile": "Visto: {path}",
+    "seen": "{n} de {total} {total, plural, one {archivo visto} other {archivos vistos}}",
+    "changedSince": "cambios nuevos desde que lo viste"
   },
   "settings": {
     "title": "Ajustes de Crew",
@@ -224,7 +262,10 @@
     "ai_quota": "Este workspace usó sus tokens de IA del mes. Escribí el texto a mano.",
     "draft_failed": "El modelo no pudo redactarlo. Probá de nuevo o escribilo a mano.",
     "model_not_available": "Ese modelo no está disponible para este agente.",
-    "plan_too_small": "Hacen falta al menos dos partes con pedido."
+    "plan_too_small": "Hacen falta al menos dos partes con pedido.",
+    "file_changed": "El archivo cambió en el workspace desde que lo abriste (puede que lo haya editado el agente). Recargalo para ver la versión nueva.",
+    "file_not_found": "Ese archivo ya no está en el workspace.",
+    "preview_not_configured": "La vista previa privada todavía no está configurada en este servidor. Un admin tiene que agregar el dominio de la vista previa."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -263,7 +304,13 @@
     "pending": "{n, plural, one {# nota en el diff va con tu próximo pedido.} other {# notas en el diff van con tu próximo pedido.}}",
     "write": "Escribir el pedido",
     "discard": "Descartar notas",
-    "hint": "Dejá notas en líneas del diff: van al agente con tu próximo pedido, y las podés mandar sin texto."
+    "hint": "Dejá notas en líneas del diff: van al agente con tu próximo pedido, y las podés mandar sin texto.",
+    "range": "Líneas {from} a {to}",
+    "line": "Línea {line}",
+    "growUp": "Sumar la línea de arriba",
+    "growDown": "Sumar la línea de abajo",
+    "single": "Solo una línea",
+    "shift": "Arrastrá el + por varias líneas, o Shift + clic en otro +, para anotar un rango."
   },
   "keys": {
     "title": "Claves del modelo",
@@ -377,7 +424,8 @@
       "changes": "Cambios",
       "pr": "Pull request",
       "preview": "Vista previa",
-      "chat": "Chat"
+      "chat": "Chat",
+      "files": "Archivos"
     },
     "status": {
       "creating": "Armándose",
@@ -431,11 +479,12 @@
       "show": "Mostrar vista previa",
       "reload": "Recargar",
       "open": "Abrir en otra pestaña",
-      "stop": "Dejar de compartir",
+      "stop": "Apagar",
       "badPort": "Usá un puerto entre {min} y {max}.",
-      "publicNote": "Cualquiera con este link puede abrir la app mientras la vista previa está prendida. Dejá de compartir cuando termines.",
       "frameTitle": "Vista previa del puerto {port}",
-      "emptyBody": "Levantá el dev server en una pestaña de terminal, escuchando en todas las interfaces (por ejemplo npm run dev -- --host 0.0.0.0), y mostrá su puerto acá. Prender la vista previa hace que ese puerto se pueda abrir con un link público hasta que dejes de compartirlo."
+      "emptyBody": "Levantá el dev server en una pestaña de terminal (por ejemplo npm run dev) y mostrá su puerto acá. Solo vos ves la vista previa, adentro de este workspace.",
+      "privateNote": "Solo vos podés abrir esta vista previa. Pasa por zerosoft con tu sesión y la dirección de la VM queda oculta.",
+      "notConfigured": "La vista previa privada todavía no está configurada en este servidor. Un admin tiene que agregar el dominio de la vista previa."
     },
     "chat": {
       "label": "Conversación con el agente",
@@ -444,7 +493,36 @@
       "placeholder": "Escribile al agente",
       "send": "Mandar",
       "emptyBody": "Todavía nada. Lo que le pidas al agente, acá o en su terminal, aparece como conversación, con sus respuestas y las herramientas que usó.",
-      "shellBody": "Este workspace no tiene agente, solo terminales."
+      "shellBody": "Este workspace no tiene agente, solo terminales.",
+      "otherAgentBody": "La pestaña Chat lee sesiones de Claude Code y de Codex. Con este agente, usá su pestaña de terminal.",
+      "session": "Sesión",
+      "current": "Sesión actual",
+      "untitled": "Sin título",
+      "resume": "Retomar en una pestaña de agente nueva",
+      "backToCurrent": "Volver a la actual",
+      "moreLines": "{n} líneas más que no se muestran."
+    },
+    "files": {
+      "label": "Archivos del workspace",
+      "filter": "Filtrar archivos",
+      "empty": "Ningún archivo coincide.",
+      "more": "Se ven los primeros {n}. Escribí para achicar la lista.",
+      "pick": "Elegí un archivo para verlo o editarlo.",
+      "save": "Guardar",
+      "saved": "Guardado",
+      "revert": "Descartar cambios",
+      "reload": "Recargar",
+      "edit": "Editar",
+      "preview": "Vista previa",
+      "back": "Todos los archivos",
+      "binary": "Este archivo no es texto, así que no se puede mostrar acá.",
+      "tooLarge": "Este archivo es demasiado grande para abrirlo acá ({size}). Usá una pestaña de terminal.",
+      "unsaved": "Tenés cambios sin guardar en {file}. ¿Los descartás?",
+      "editor": "Contenido de {file}",
+      "loading": "Cargando…",
+      "pdfError": "No se pudo dibujar este PDF. Descargalo para abrirlo.",
+      "pdfPage": "Página {n} de {total}",
+      "download": "Descargar"
     }
   },
   "notify": {
@@ -516,5 +594,14 @@
     "back": "Volver al pedido",
     "start": "{n, plural, one {Arrancar # tarea} other {Arrancar # tareas}}",
     "single": "El coordinador no encontró partes que se puedan hacer por separado. Arrancalo como una sola tarea."
+  },
+  "previewProxy": {
+    "title": "Vista previa de Crew",
+    "unauthorized": "Abrí esta vista previa desde su workspace en Crew. El link dura un minuto y sirve solo para vos.",
+    "forbidden": "Esta vista previa es de un workspace que no podés ver.",
+    "off": "La vista previa está apagada. Prendela desde el workspace en Crew.",
+    "down": "Todavía no contesta nada en el puerto elegido. Levantá el dev server en una pestaña de terminal y recargá.",
+    "limited": "Demasiados pedidos. Esperá un minuto y recargá.",
+    "notConfigured": "La vista previa privada no está configurada en este servidor."
   }
 }

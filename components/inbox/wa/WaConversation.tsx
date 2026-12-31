@@ -2,6 +2,7 @@
 
 import { lastOwnEditable } from '@/lib/wa-edit-last';
 import { type MouseEvent as ReactMouseEvent, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import EditHistory from '@/components/groups/wa/EditHistory';
 import { PromiseCue } from '@/components/groups/wa/PromiseCue';
 import { useLocale, useTranslations } from 'next-intl';
 import { exportQuery } from '@/lib/chat-export-text';
@@ -11,6 +12,8 @@ import { useRouter } from '@/i18n/navigation';
 import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
 import { useScrollAnchor } from '@/components/ui/useScrollAnchor';
 import { atBottom as isAtBottom } from '@/lib/scroll-anchor';
+import { chatSpot, readChatSpot, restoreChatSpot, saveChatSpot } from '@/lib/chat-spot';
+import { PhoneActionsProvider, type PhoneActions } from '@/components/groups/wa/PhoneLink';
 import Avatar from '@/components/groups/wa/Avatar';
 import { useNamedLidMembers } from '@/components/groups/wa/useNamedLidMembers';
 import RichText from '@/components/groups/wa/RichText';
@@ -31,10 +34,12 @@ import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
 import { withMessageMenuIcons } from '@/components/groups/wa/message-menu-icons';
+import { canCopyImage, copyImage } from '@/components/groups/wa/copy-image';
 import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, emojiCount } from '@/components/groups/wa/format';
 import { ArchiveIcon, ArrowDown, ArrowLeft, Ban, Bell, ChatIcon, CheckCircle, Chevron, ClockIcon, CopyIcon, DisplayIcon, Download, FolderIcon, Forwarded, GroupIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, Note, FlagIcon, PencilIcon, PinIcon, Plus, ReadIcon, Retry, Search as SearchIcon, Smiley, Sparkle, StarIcon, Ticks, Trash, UnreadIcon, UserPlus, VipIcon } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../team-tab';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
+import { canEditGroupInfo } from './GroupSettings';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type JumpToDateFn } from '@/components/groups/wa/ChatSearch';
 import { parseDbUtc } from '@/lib/utils';
 import type { MessageHit } from '@/lib/inbox/message-search';
@@ -95,6 +100,8 @@ import { groupSenderName } from '@/lib/wa-sender-name';
 import { unreadMarkShown, unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
 import { useChatCommands } from '@/components/ui/useChatCommands';
 import { inboxThreadUrl } from '@/lib/chat-link';
+import { MentionJumpButton, useMentionJump } from '@/components/groups/wa/MentionJump';
+import { mentionsAccount } from '@/lib/wa-mention-jump';
 
 export interface WaThreadDetail {
   thread: ThreadDto;
@@ -150,11 +157,14 @@ const WaConversation = forwardRef<
     onBack: () => void;
     onAction: (action: string) => void;
     onSent: (messages: MessageDto[]) => void;
+    /** ⌘⌥Enter en el campo: el mensaje salió y el chat se marca hecho. */
+    onSendDone?: (threadId: string) => void;
     /** `file`: un archivo de la vista previa (sale con el texto como pie); `onScheduled` cierra la vista previa. */
     onSendLater: (text: string, mentions?: WaMentionPick[], withFile?: { file: File; onScheduled: () => void }) => void;
     onScheduledChange: () => void;
     onError: (code: string) => void;
-    onToast: (text: string) => void;
+    /** `undo`: el aviso trae "Deshacer" (también ⌘Z). */
+    onToast: (text: string, opts?: { undo?: () => void }) => void;
     onToggleInfo: () => void;
     onRename: (title: string) => void;
     onRefresh: () => void;
@@ -163,7 +173,7 @@ const WaConversation = forwardRef<
     /** Abrir otro chat de Inbox (el 1:1 de alguien del grupo, un grupo en común). */
     onOpenThread?: (id: string) => void;
     /** Abrir (o crear) el chat 1:1 con un teléfono. */
-    onStartChat?: (phone: string) => Promise<void>;
+    onStartChat?: (phone: string, accountId?: string) => Promise<void>;
     /** "Mensaje a <persona>" o "Responder en privado" (con la cita) desde un grupo. */
     onMessagePerson?: (phone: string, threadId: string | null, quote?: { message: MessageDto; chat: { id: string; title: string } }) => Promise<void>;
     /** Respuesta en privado pendiente: si es para este chat, se abre respondiendo al mensaje del grupo. */
@@ -218,6 +228,7 @@ const WaConversation = forwardRef<
   const readOnly = left || adminsOnly;
   const name = chatName(thread, w('group'));
   const tg = useTranslations('groups.wa.newGroup');
+  const tev = useTranslations('groups.wa.events');
   // El aviso de creación del grupo (para la tarjeta del grupo sin mensajes: quién lo creó).
   const createdEvent = useMemo(() => {
     for (const m of messages) {
@@ -480,8 +491,16 @@ const WaConversation = forwardRef<
   useLayoutEffect(() => {
     const last = messages[messages.length - 1];
     if (!scroller.current || !last) return;
-    // Por chat (no por mensaje): cambiar de chat abre el nuevo abajo de todo en el mismo render.
-    if (openedFor.current !== thread.id) anchor.toBottom();
+    // Por chat (no por mensaje): cambiar de chat abre el nuevo abajo de todo en el mismo render. Sin un mensaje
+    // buscado ni nada sin leer, vuelve a donde se estaba leyendo la última vez (lib/chat-spot.ts), si sigue cargado.
+    if (openedFor.current !== thread.id) {
+      const spot = !props.unreadMark && !detail.focus ? chatSpot(`inbox:${thread.id}`) : null;
+      anchor.unstick();
+      if (spot && restoreChatSpot(scroller.current, spot)) {
+        anchor.capture();
+        setAtBottom(false);
+      } else anchor.toBottom();
+    }
     openedFor.current = thread.id;
   }, [messages, thread.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -498,7 +517,9 @@ const WaConversation = forwardRef<
     const sep = box.querySelector<HTMLElement>('#wa-unread');
     if (!sep) return;
     unreadJumped.current = key;
-    if (!isAtBottom(box)) return;
+    // Abajo de todo o todavía pegada abajo: algo que apareció mientras abría (la barra de "Prometiste" arriba del campo)
+    // achica la lista y la deja lejos del final un momento, sin que nadie la haya movido.
+    if (!isAtBottom(box) && !anchor.stuck()) return;
     const top = sep.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     if (box.scrollHeight - top <= box.clientHeight) return;
     anchor.unstick();
@@ -523,6 +544,19 @@ const WaConversation = forwardRef<
     if (atBottom) setSeenId(lastId);
   }, [atBottom, lastId]);
   const unseen = atBottom ? 0 : unseenAfter(messages, seenId, (m) => !m.fromMe && m.mediaType !== 'system');
+  // El "@" de WhatsApp: las menciones a la cuenta (o respuestas a un mensaje tuyo) sin leer, de a una
+  // (components/groups/wa/MentionJump.tsx).
+  const myPhone = wa?.myPhone ?? '';
+  const mentionItems = useMemo(
+    () =>
+      messages.map((m) => ({
+        id: m.id,
+        own: m.fromMe && m.mediaType !== 'system',
+        mention: group && !m.fromMe && !m.revoked && m.mediaType !== 'system' && (Boolean(m.reply?.fromMe) || mentionsAccount({ body: m.body, mentions: m.meta?.mentions, mentionNames: m.mentionNames }, myPhone)),
+      })),
+    [messages, group, myPhone],
+  );
+  const mentionJump = useMentionJump({ chatKey: thread.id, markId: props.unreadMark?.id, items: mentionItems, atBottom, scroller });
 
 
   // La fecha fija arriba ("Hoy", "Ayer") se ve solo mientras se desplaza, como en WhatsApp y en Lines (styles/groups-wa.css).
@@ -535,6 +569,8 @@ const WaConversation = forwardRef<
     if (!el) return;
     anchor.capture();
     setAtBottom(isAtBottom(el));
+    // Para volver acá al abrirlo de nuevo; abajo de todo no se anota (abre al final, como siempre).
+    saveChatSpot(`inbox:${thread.id}`, isAtBottom(el) ? null : readChatSpot(el));
     markStuckDays(el);
     // Solo mientras la persona desplaza: abrir el chat abajo de todo no la muestra (components/groups/wa/stuck-days.ts).
     if (!personScrolling(el)) return;
@@ -709,6 +745,15 @@ const WaConversation = forwardRef<
     }
   };
 
+  const copyPhoto = async (url: string) => {
+    try {
+      await copyImage(url);
+      props.onToast(w('photoCopied'));
+    } catch {
+      onError('generic');
+    }
+  };
+
   const favoriteSticker = async (m: MessageDto) => {
     const r = await api('/api/inbox/stickers', { method: 'POST', json: { action: 'favoriteMessage', messageId: m.id } });
     if (r.ok) props.onToast(ws('favorited'));
@@ -784,6 +829,8 @@ const WaConversation = forwardRef<
       // Texto y cualquier archivo (audios incluidos), como WhatsApp; "ver una vez" no.
       if (canForwardMsg(m)) items.push({ key: 'forward', label: w('forward'), onSelect: () => selection.startForward(m.id) });
       if (m.body) items.push({ key: 'copy', label: w('copy'), onSelect: () => void copy(m) });
+      // Copiar foto, como la app de escritorio de WhatsApp (igual que en Lines).
+      if (m.mediaType === 'image' && url && canCopyImage()) items.push({ key: 'copyImage', label: w('copyPhoto'), onSelect: () => void copyPhoto(url) });
       if (canEdit(m) && !readOnly) items.push({ key: 'edit', label: w('edit'), onSelect: () => startEdit(m) });
       if (m.mediaType === 'sticker' && m.hasMedia) items.push({ key: 'stickerFav', label: ws('addFavorite'), onSelect: () => void favoriteSticker(m) });
       // Grupo, mensaje de otra persona: escribirle por privado (con la cita o sin ella), como en WhatsApp.
@@ -869,10 +916,28 @@ const WaConversation = forwardRef<
     const list = selectedMsgs();
     setDeletingSel(false);
     setSelecting(null);
-    let ok = 0;
-    for (const m of list) if ((await api(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: 'hide' } })).ok) ok++;
+    await hideForMe(list);
+  };
+  /**
+   * "Borrar para mí" de uno o de los elegidos. Como WhatsApp, el aviso trae "Deshacer": vuelven al chat. Si alguno no
+   * se borró, el aviso lo dice (y no deshace nada: lo que quedó, quedó).
+   */
+  const hideForMe = async (list: MessageDto[]) => {
+    const done: MessageDto[] = [];
+    let error = '';
+    for (const m of list) {
+      const r = await api(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: 'hide' } });
+      if (r.ok) done.push(m);
+      else error ||= r.data.error ?? 'generic';
+    }
     onRefresh();
-    props.onToast(gw('deleteSelectedDone', { n: ok }));
+    if (!done.length) return onError(error || 'generic');
+    const undo = async () => {
+      for (const m of done) await api(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: 'unhide' } });
+      onRefresh();
+    };
+    const text = list.length === 1 ? gw('deletedForMe') : gw('deleteSelectedDone', { n: done.length });
+    props.onToast(text, { undo: () => void undo() });
   };
   const heldMsg = held ? (messages.find((m) => m.id === held.id) ?? null) : null;
   /** En el teléfono, el menú del toque largo también deja elegir varios (si el menú no lo trae ya). */
@@ -929,6 +994,27 @@ const WaConversation = forwardRef<
     subtitle = groupSubtitle(members, w('you'), wa?.participants.length ? wa.size : 0) || w('clickGroupInfo');
   } else subtitle = w('clickInfo');
 
+  // "Cambiar duración" en el aviso de mensajes temporales de un grupo: abre la info del grupo en el ajuste, solo si
+  // el servidor lo puede cambiar y la cuenta tiene permiso (components/inbox/wa/GroupSettings.tsx).
+  const changeTimer =
+    group && !left && wa?.settings?.canEphemeral && canEditGroupInfo(wa.settings)
+      ? {
+          label: tev('changeTimer'),
+          onSelect: () => {
+            showDetailsTab('info');
+            if (!props.infoOpen) props.onToggleInfo();
+            let tries = 0;
+            const focus = () => {
+              const el = document.querySelector<HTMLElement>('[data-testid="group-ephemeral"]');
+              if (el) {
+                el.scrollIntoView({ block: 'center' });
+                el.focus();
+              } else if (tries++ < 30) requestAnimationFrame(focus);
+            };
+            requestAnimationFrame(focus);
+          },
+        }
+      : undefined;
   // Notas del chat: la pestaña Notas del panel de info (components/inbox/wa/ThreadNotes.tsx).
   const openNotes = () => {
     showDetailsTab('notes');
@@ -1084,7 +1170,7 @@ const WaConversation = forwardRef<
     // Aviso del grupo ("Ana te agregó", "Beto salió"): una línea centrada, sin burbuja ni menú.
     const sys = m.mediaType === 'system' ? parseEvent(m.meta?.sys) : null;
     if (m.mediaType === 'system') {
-      if (sys) days[days.length - 1].items.push(<GroupEventLine key={m.id} e={sys} id={m.id} />);
+      if (sys) days[days.length - 1].items.push(<GroupEventLine key={m.id} e={sys} id={m.id} action={sys.t === 'ephemeral' ? changeTimer : undefined} />);
       prev = null;
       continue;
     }
@@ -1394,7 +1480,7 @@ const WaConversation = forwardRef<
             )}
             {m.pinnedAt && <PinIcon size={12} label={gt('pinned')} />}
             {m.meta?.reported && <FlagIcon size={12} label={gw('report.reported')} data-testid="msg-reported" />}
-            {m.edited && !m.revoked && <span className="wa-edited">{w('edited')}</span>}
+            {m.edited && !m.revoked && <EditHistory label={w('edited')} versions={m.editHistory} current={m.body} currentAt={m.editedAt} />}
             <time dateTime={m.sentAt} title={lineNames.size > 1 ? lineNames.get(lineOf(m)) : undefined}>
               {time}
             </time>
@@ -1494,8 +1580,14 @@ const WaConversation = forwardRef<
   ) : null;
 
   const targets = props.threads.filter((x) => x.channel === 'whatsapp' && x.id !== thread.id).slice(0, 50);
+  // Un teléfono escrito en un mensaje (groups/wa/PhoneLink.tsx): "Chatear con" abre su chat 1:1 en la cuenta de este chat.
+  const phoneActions: PhoneActions = {
+    chatWith: props.onStartChat ? (phone) => props.onStartChat?.(phone, thread.accountId) : undefined,
+    onCopied: () => props.onToast(gw('phoneCopied')),
+  };
 
   return (
+    <PhoneActionsProvider value={phoneActions}>
     <section
       className={`gr-thread wa-thread ib-wa-thread${dragging ? ' is-dragging' : ''}${searchOpen ? ' has-search' : ''}`}
       aria-label={name}
@@ -1630,6 +1722,14 @@ const WaConversation = forwardRef<
             </section>
           ))}
         </div>
+        <MentionJumpButton
+          count={mentionJump.pending.length}
+          raised={!atBottom}
+          onJump={() => {
+            const id = mentionJump.take();
+            if (id) jumpTo(id);
+          }}
+        />
         {!atBottom && (
           <button type="button" className="wa-to-end" aria-label={w('toEnd')} onClick={() => anchor.toBottom()} data-testid="to-end">
             {unseen > 0 && (
@@ -1717,7 +1817,7 @@ const WaConversation = forwardRef<
           }
           editing={editing}
           replyToId={replyTo?.id ?? null}
-          attach={(extra) => (
+          attach={(extra, tools) => (
             <AttachButton
               ref={attachRef}
               onFiles={tray.add}
@@ -1726,6 +1826,7 @@ const WaConversation = forwardRef<
               onPoll={() => setPollOpen(true)}
               onEvent={() => setEventOpen(true)}
               onNewSticker={(f) => void newSticker(f)}
+              onCatalog={tools.openCatalog}
               extra={extra}
             />
           )}
@@ -1741,6 +1842,7 @@ const WaConversation = forwardRef<
             setReplyTo(null);
           }}
           onSent={sentHere}
+          onSendDone={props.onSendDone}
           onSaveEdit={async (m, body) => act(m, { action: 'edit', body })}
           onSendLater={props.onSendLater}
           onError={onError}
@@ -1785,7 +1887,15 @@ const WaConversation = forwardRef<
           </span>
         </div>
       )}
-      {viewerIndex >= 0 && <MediaViewer items={viewerItems} index={viewerIndex} onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)} onClose={() => setViewerAt(null)} />}
+      {viewerIndex >= 0 && (
+        <MediaViewer
+          items={viewerItems}
+          index={viewerIndex}
+          onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)}
+          onClose={() => setViewerAt(null)}
+          onShowInChat={(id) => window.setTimeout(() => jumpTo(id), 0)}
+        />
+      )}
       <ContactPicker open={contactOpen} chatId={thread.id} onClose={() => setContactOpen(false)} source={contactSource} />
       <EventDialog
         open={eventOpen}
@@ -1930,7 +2040,7 @@ const WaConversation = forwardRef<
         onForMe={() => {
           const m = deleteAsk?.m;
           setDeleteAsk(null);
-          if (m) void act(m, { action: 'hide' });
+          if (m) void hideForMe([m]);
         }}
         onForEveryone={() => {
           const m = deleteAsk?.m;
@@ -1983,6 +2093,7 @@ const WaConversation = forwardRef<
         />
       )}
     </section>
+    </PhoneActionsProvider>
   );
 });
 

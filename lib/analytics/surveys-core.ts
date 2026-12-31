@@ -15,6 +15,7 @@ import {
   type SurveyQuestionResult,
   type SurveyTargeting,
 } from './more-types';
+import { fromLocal, offsetMsAt, type Tz } from './tz';
 
 export const defaultAppearance = (): SurveyAppearance => surveyAppearanceSchema.parse({});
 export const defaultTargeting = (): SurveyTargeting => surveyTargetingSchema.parse({});
@@ -64,17 +65,20 @@ export function surveyIsLive(s: Pick<SurveyDto, 'status' | 'startAt' | 'endAt'>,
   return surveyDisplayStatus(s, now) === 'running';
 }
 
-/** Día 'YYYY-MM-DD' en la zona del proyecto → ms (comienzo o fin de ese día). */
-export function dayToMs(day: string, offsetMin: number, edge: 'start' | 'end'): number | null {
+/**
+ * Día 'YYYY-MM-DD' en la zona del proyecto → ms (comienzo o fin de ese día).
+ * La zona puede ser IANA (con horario de verano) o un desfase fijo en minutos.
+ */
+export function dayToMs(day: string, tz: Tz, edge: 'start' | 'end'): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const t = Date.parse(`${day}T00:00:00Z`);
   if (!Number.isFinite(t)) return null;
-  return t - offsetMin * 60_000 + (edge === 'end' ? 86_400_000 - 1 : 0);
+  return edge === 'end' ? fromLocal(t + 86_400_000, tz) - 1 : fromLocal(t, tz);
 }
 
-export function msToDay(ms: number | null, offsetMin: number): string {
+export function msToDay(ms: number | null, tz: Tz): string {
   if (ms === null) return '';
-  return new Date(ms + offsetMin * 60_000).toISOString().slice(0, 10);
+  return new Date(ms + offsetMsAt(tz, ms)).toISOString().slice(0, 10);
 }
 
 export interface SurveyEventRow {

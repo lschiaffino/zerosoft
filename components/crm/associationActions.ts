@@ -13,6 +13,7 @@ import {
 } from '@/lib/crm-assoc';
 import { CrmRefError } from '@/lib/crm-refs';
 import { getDb } from '@/lib/db';
+import { assertAssocLimit } from '@/lib/crm-assoc-limits';
 
 /**
  * Visibilidad por owner: no se asocia ni desasocia un registro (o tarea) que
@@ -65,6 +66,31 @@ async function labelResult(p: Promise<void>): Promise<{ error?: string } | undef
   }
 }
 
+/** ¿El contacto ya tiene a la empresa? Hacerla primaria o cambiar la etiqueta no crea la asociación. */
+async function contactHasCompany(workspaceId: string, contactId: string, companyId: string): Promise<boolean> {
+  return !!(await getDb()
+    .prepare('SELECT 1 FROM crm_contact_companies WHERE contact_id = ? AND company_id = ? AND user_id = ?')
+    .get(contactId, companyId, workspaceId));
+}
+
+/**
+ * Asociación nueva desde una ficha: respeta los límites por par (Ajustes › Datos). Pasarse vuelve como { error }
+ * (crm.errors.assoc_limit_*) para que el panel lo muestre.
+ */
+async function withinLimit(
+  workspaceId: string,
+  a: { type: 'contact' | 'company' | 'deal'; id: string },
+  b: { type: 'contact' | 'company' | 'deal'; id: string },
+): Promise<{ error: string } | null> {
+  try {
+    await assertAssocLimit(workspaceId, a, b);
+    return null;
+  } catch (err) {
+    if (err instanceof CrmRefError) return { error: err.code };
+    throw err;
+  }
+}
+
 async function requireActor() {
   const user = await getCurrentUser();
   if (!user) throw new Error('unauthorized');
@@ -75,6 +101,10 @@ async function requireActor() {
 export async function setContactCompany(contactId: string, companyId: string | null) {
   const user = await requireActor();
   await guardVisible(user, [['contact', contactId], ['company', companyId]]);
+  if (companyId && !(await contactHasCompany(user.id, contactId, companyId))) {
+    const over = await withinLimit(user.id, { type: 'contact', id: contactId }, { type: 'company', id: companyId });
+    if (over) return over;
+  }
   const updated = await updateContact(
     user.id,
     contactId,
@@ -88,6 +118,10 @@ export async function setContactCompany(contactId: string, companyId: string | n
 export async function addDealContact(dealId: string, contactId: string) {
   const user = await requireActor();
   await guardVisible(user, [['deal', dealId], ['contact', contactId]]);
+  if (!(await dealHasContact(user.id, dealId, contactId))) {
+    const over = await withinLimit(user.id, { type: 'deal', id: dealId }, { type: 'contact', id: contactId });
+    if (over) return over;
+  }
   const updated = await updateDeal(
     user.id,
     dealId,
@@ -113,6 +147,10 @@ export async function removeDealContact(dealId: string, contactId: string) {
 export async function addCompanyToDeal(dealId: string, companyId: string) {
   const user = await requireActor();
   await guardVisible(user, [['deal', dealId], ['company', companyId]]);
+  if (!(await dealHasCompany(user.id, dealId, companyId))) {
+    const over = await withinLimit(user.id, { type: 'deal', id: dealId }, { type: 'company', id: companyId });
+    if (over) return over;
+  }
   await associateDealCompany(user.id, dealId, companyId, {});
 }
 
@@ -170,6 +208,10 @@ export async function setTaskDeal(taskId: string, dealId: string | null) {
 export async function associateCompanyToContact(contactId: string, companyId: string) {
   const user = await requireActor();
   await guardVisible(user, [['contact', contactId], ['company', companyId]]);
+  if (!(await contactHasCompany(user.id, contactId, companyId))) {
+    const over = await withinLimit(user.id, { type: 'contact', id: contactId }, { type: 'company', id: companyId });
+    if (over) return over;
+  }
   await associateContactCompany(user.id, contactId, companyId, {});
 }
 

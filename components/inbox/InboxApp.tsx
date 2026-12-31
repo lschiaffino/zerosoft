@@ -5,6 +5,8 @@ import { INBOX_LAYOUT, inboxPanelsKey } from '@/lib/groups-panels';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
+import { useChatLock } from '@/components/chat-lock/useChatLock';
+import ChatLockGate from '@/components/chat-lock/ChatLockGate';
 import EmptyState from '@/components/ui/EmptyState';
 import { useMounted } from '@/components/ui/useMounted';
 import type { ThreadAction } from '@/lib/inbox/core';
@@ -21,13 +23,18 @@ import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
 import InboxFirstUp from './InboxFirstUp';
 import { StarredAllButton } from '@/components/groups/wa/StarredAll';
+import { SearchKindChips, SearchKindResults, useSearchKindFocus, type KindLoader } from '@/components/groups/wa/SearchKinds';
+import { SEARCH_KIND_PAGE, inboxKindQuery, linksIn, plainSnippet, type SearchKind } from '@/lib/wa-search-kinds';
+import ClearChatDialog from '@/components/groups/wa/ClearChatDialog';
 import { MarkAllReadBar } from '@/components/groups/wa/MarkAllRead';
+import { snippetParts } from '@/components/groups/wa/rich';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
-import { ArchiveIcon, ArrowLeft, Ban, Bell, Chevron, ClockIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, PinIcon, ReadIcon, Search, Trash, UnreadIcon, VipIcon, WindowIcon } from '@/components/groups/wa/icons';
+import { ArchiveIcon, ArrowLeft, Ban, Bell, Chevron, ClockIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, Lock, MuteIcon, PinIcon, ReadIcon, Search, Trash, UnreadIcon, VipIcon, WindowIcon } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
 import { PRESENCE_EXPIRY_MS, useExpiry, useWaLive, useWaLiveChat } from '@/lib/wa-live-client';
 import { isTempId } from '@/lib/optimistic-send';
+import { optimisticThread } from '@/lib/inbox/optimistic-action';
 import { applyPending, keepPending, pendingSends, showQueued, unsentInbox, withoutStale } from './wa/pending';
 import { inboxOutbox, restoreInboxPreviews } from './wa/outbox';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
@@ -45,6 +52,7 @@ import WhenDialog, { type WhenKind } from './WhenDialog';
 import ScheduleDialog, { type ScheduleTarget } from './ScheduleDialog';
 import ImportBanner from './ImportBanner';
 import WaDelayBanner from './WaDelayBanner';
+import WaArchiveBanner from './WaArchiveBanner';
 import AwayBanner from './AwayBanner';
 import DailyBrief, { useDailyBrief } from '@/components/groups/DailyBrief';
 import type { BriefPayload } from '@/lib/daily-brief';
@@ -68,6 +76,7 @@ import { speedSinceInput, speedSinceLoad } from '@/lib/speed/client';
 import { Conversation, ContactPanel, EmailPersonPanel, InboxNewChat, SubscriptionsDialog, ZeroDialog, preloadInboxParts } from './lazy-parts';
 import { HubspotDock, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
 import { inboxThreadUrl } from '@/lib/chat-link';
+import { useToastLift } from '@/lib/toast-lift';
 
 export interface InboxStateDto {
   accounts: InboxAccountDto[];
@@ -150,12 +159,15 @@ interface CachedList extends ListPage {
 }
 type Detail = WaThreadDetail & { focus?: string; cursor?: string | null };
 
-/** Texto de un resultado con lo encontrado resaltado (marcas \u0002…\u0003 del servidor; nunca HTML). */
-function Highlighted({ text }: { text: string }) {
-  const parts = text.split(/(\u0002[^\u0003]*\u0003)/);
+/**
+ * Texto de un resultado con lo encontrado resaltado (marcas \u0002…\u0003 del servidor; nunca HTML). De WhatsApp, sin
+ * los *asteriscos* del formato, como la fila.
+ */
+function Highlighted({ text, wa }: { text: string; wa: boolean }) {
+  const parts = wa ? snippetParts(text) : text.split(/(\u0002[^\u0003]*\u0003)/).map((p) => (p.startsWith('\u0002') ? { text: p.slice(1, -1), hit: true } : { text: p, hit: false }));
   return (
     <>
-      {parts.map((p, i) => (p.startsWith('\u0002') ? <mark key={i}>{p.slice(1, -1)}</mark> : <span key={i}>{p}</span>))}
+      {parts.map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
     </>
   );
 }
@@ -208,6 +220,17 @@ export default function InboxApp(props: {
   const pathname = usePathname();
   const route = useMemo(() => parseInboxPath(pathname), [pathname]);
   const view = route ? route.view : props.view;
+  const tl = useTranslations('inboxWa.chatLock');
+  // "Chats bloqueados" (como WhatsApp): la vista que pide el PIN de la persona (lib/chat-lock.ts).
+  // Entrar y salir de la carpeta cambia la lista acá mismo, como las otras vistas (pushUrl, sin ir al servidor): con
+  // router.push, después de un pushState de la bandeja, a veces la navegación no llegaba y la carpeta no se abría.
+  const goView = (v: InboxView) => pushUrl(inboxUrl({ view: v, folderId: null }, new URLSearchParams(window.location.search).get('t')));
+  const chatLock = useChatLock('inbox', {
+    onOpen: () => goView('locked'),
+    onReset: () => {
+      if (view === 'locked') goView('inbox');
+    },
+  });
   const folderId = route ? route.folderId : (props.folder?.id ?? null);
   const folder = useMemo(
     () => (folderId ? (state.folders.find((f) => f.id === folderId) ?? (props.folder?.id === folderId ? props.folder : null)) : null),
@@ -226,6 +249,37 @@ export default function InboxApp(props: {
   const [detailErr, setDetailErr] = useState('');
   const [listErr, setListErr] = useState(false);
   const [q, setQ] = useState('');
+  // Buscar por tipo (components/groups/wa/SearchKinds.tsx), lo mismo que en Lines: la búsqueda de mensajes con has:.
+  const [searchKind, setSearchKind] = useState<SearchKind | null>(null);
+  const kindFocus = useSearchKindFocus();
+  const loadKind = useCallback<KindLoader>(async (kind, text, before) => {
+    const sp = new URLSearchParams({ q: inboxKindQuery(kind, text), limit: String(SEARCH_KIND_PAGE) });
+    if (before) sp.set('before', before);
+    const r = await api<{ messages: MessageHit[]; more: boolean }>(`/api/inbox/search?${sp}`);
+    if (!r.ok) return null;
+    const media = kind === 'photos' || kind === 'videos';
+    return {
+      more: r.data.more,
+      items: r.data.messages.map((h) => {
+        const body = plainSnippet(h.snippet);
+        return {
+          id: h.id,
+          chatId: h.threadId,
+          chatName: h.threadTitle,
+          group: h.kind === 'group',
+          fromMe: h.fromMe,
+          senderName: h.kind === 'group' && !h.fromMe ? h.senderName : '',
+          body: body === h.mediaName ? '' : body,
+          name: h.mediaName,
+          // Las fotos y videos de WhatsApp se sirven por /api/inbox/media (como en la pestaña Archivos del chat).
+          url: media && h.channel === 'whatsapp' ? `/api/inbox/media/${h.id}` : '',
+          video: kind === 'videos',
+          ...(kind === 'links' ? { links: linksIn(body) } : {}),
+          sentAt: h.sentAt,
+        };
+      }),
+    };
+  }, []);
   // En el teléfono no hay tecla "/": el campo dice solo "Buscar".
   const touch = useMediaQuery(TOUCH_QUERY);
   // Resumen del día (lib/daily-brief.ts): se pide una vez; la tarjeta va donde esté la lista.
@@ -233,6 +287,9 @@ export default function InboxApp(props: {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [when, setWhen] = useState<{ kind: WhenKind; ids: string[]; text?: string } | null>(null);
   const [moveIds, setMoveIds] = useState<string[] | null>(null);
+  // "Vaciar chat" de WhatsApp (lib/inbox/clear.ts): el chat que se pregunta.
+  const [clearing, setClearing] = useState<{ id: string; name: string } | null>(null);
+  const [clearBusy, setClearBusy] = useState(false);
   const [plan, setPlan] = useState<ScheduleTarget | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   // "Más" abierto desde una fila (deslizar o toque largo): actúa sobre ese chat y no sobre el abierto.
@@ -294,6 +351,8 @@ export default function InboxApp(props: {
   const [qrOpen, setQrOpen] = useState(false);
   const [folderEdit, setFolderEdit] = useState<FolderDto | 'new' | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  // En el teléfono, los avisos se paran arriba de la caja de escribir del chat abierto (no la tapan).
+  const toastLift = useToastLift<HTMLDivElement>(toasts, toasts.length > 0);
   const lastUndo = useRef<(() => void) | null>(null);
   const seq = useRef(0);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -889,10 +948,13 @@ export default function InboxApp(props: {
         }
         setCursor(Math.min(Math.max(idx, 0), Math.max(rest.length - 1, 0)));
       }
+      // Lo que deja el chat en la lista (fijar, favorito, VIP, leído) también se ve al instante; la relectura confirma.
+      const inPlace = !leaves && threads.some((x) => ids.includes(x.id) && optimisticThread(x, action));
+      if (inPlace) setThreads((xs) => xs.map((x) => (ids.includes(x.id) ? (optimisticThread(x, action) ?? x) : x)));
       const r = await api('/api/inbox/threads', { method: 'POST', json: { ids, ...action } });
       if (!r.ok) {
         toast(errText(r.data.error), { bad: true });
-        if (leaves || action.action === 'snooze') {
+        if (leaves || inPlace || action.action === 'snooze') {
           void reloadList();
           void reloadState();
         }
@@ -917,6 +979,17 @@ export default function InboxApp(props: {
       return true;
     },
     [q, folder, view, threads, openId, toast, errText, t, reloadList, reloadState, loadDetail],
+  );
+  // Enviar y hecho en un chat de WhatsApp (⌘⌥Enter): se llama cuando el mensaje salió, que puede ser después (Deshacer
+  // envío) y con otro chat abierto; va por la última versión de runAction. Sale de la bandeja, con Deshacer.
+  const runActionRef = useRef(runAction);
+  runActionRef.current = runAction;
+  const sendDone = useCallback(
+    (id: string) =>
+      void runActionRef.current([id], { action: 'done' }, { silent: true }).then((ok) =>
+        toast(t('toast.sentDone'), ok ? { undo: () => void runActionRef.current([id], { action: 'undone' }, { silent: true }) } : {}),
+      ),
+    [toast, t],
   );
 
   /**
@@ -1139,11 +1212,36 @@ export default function InboxApp(props: {
   }, [cursor]);
   closeRef.current = closeConvo;
 
+  /**
+   * Bloquear (o desbloquear, en "Chats bloqueados") un chat de WhatsApp: sale de la lista en el acto, se olvida su
+   * copia y, si estaba abierto, se cierra. La primera vez pide poner el PIN (lib/chat-lock.ts).
+   */
+  const toggleLocked = async (th: ThreadDto) => {
+    const on = view !== 'locked';
+    const ok = on ? await chatLock.lock([th.id]) : await chatLock.unlockChats([th.id]);
+    if (!ok) return;
+    const gone = new Set([th.id, ...(th.lines ?? []).map((l) => l.chatId)]);
+    setThreads((xs) => xs.filter((x) => !gone.has(x.id)));
+    for (const id of gone) detailCache.delete(id);
+    if (openId && gone.has(openId)) closeConvo();
+    toast(on ? tl('lockedToast') : tl('unlockedToast'));
+    void reloadState();
+  };
+
+  /** Salir de "Chats bloqueados": la carpeta se cierra (la próxima vez pide el PIN de nuevo). */
+  const leaveLocked = () => {
+    if (openId && threads.some((x) => x.id === openId)) closeConvo();
+    goView('inbox');
+    void chatLock.relock();
+  };
+
   const moreAction = async (a: MoreAction) => {
     setMoreOpen(false);
     setMoreConfirm(false);
     const th = (moreFor ? threads.find((x) => x.id === moreFor) : null) ?? detail?.thread ?? current;
     if (!th) return;
+    if (a === 'lock') return void toggleLocked(th);
+    if (a === 'clear') return setClearing({ id: th.id, name: chatName(th, w('group')) });
     if (a === 'delete') {
       const r = await api(`/api/inbox/threads/${th.id}`, { method: 'DELETE' });
       if (!r.ok) {
@@ -1208,8 +1306,8 @@ export default function InboxApp(props: {
     open(id);
   };
   /** Abre (o crea) el chat 1:1 de WhatsApp con un teléfono (participantes de un grupo, su ficha). */
-  const startChatWith = async (phone: string) => {
-    const r = await api<{ thread: ThreadDto }>('/api/inbox/compose', { method: 'POST', json: { channel: 'whatsapp', to: phone } });
+  const startChatWith = async (phone: string, accountId?: string) => {
+    const r = await api<{ thread: ThreadDto }>('/api/inbox/compose', { method: 'POST', json: { channel: 'whatsapp', to: phone, ...(accountId ? { accountId } : {}) } });
     if (!r.ok) {
       toast(errText(r.data.error), { bad: true });
       return;
@@ -1507,6 +1605,8 @@ export default function InboxApp(props: {
       // VIP es la persona: 1:1 y correos con dirección o teléfono (un chat por lid sin teléfono no tiene a quién marcar).
       ...(th.kind !== 'group' && th.handle ? [{ key: 'vip', icon: <VipIcon size={18} />, label: th.vip ? t('rowMenu.unvip') : t('rowMenu.vip'), onSelect: () => void runAction([id], { action: th.vip ? 'unvip' : 'vip' }) }] : []),
       { key: 'move', icon: <FolderIcon size={18} />, label: t('rowMenu.move'), onSelect: () => setMoveIds([id]) },
+      // Bloquear el chat (como WhatsApp): sale de la lista y queda en "Chats bloqueados", que pide el PIN.
+      ...(th.channel === 'whatsapp' ? [{ key: 'lock', icon: <Lock size={18} />, label: view === 'locked' ? tl('unlockChat') : tl('lockChat'), onSelect: () => void toggleLocked(th) }] : []),
     ];
     if (th.channel === 'whatsapp') {
       items.push({
@@ -1530,12 +1630,13 @@ export default function InboxApp(props: {
         { key: 'spam', icon: <Ban size={18} />, label: t('more.spam'), onSelect: () => void binThreads([id], 'spam') },
       );
     }
+    // Vaciar chat, como WhatsApp: solo chats de WhatsApp.
+    if (th.channel === 'whatsapp') items.push({ key: 'clear', icon: <Ban size={18} />, label: gw('clearChat.menu'), danger: true, divider: true, onSelect: () => setClearing({ id, name: chatName(th, w('group')) }) });
     items.push({
       key: 'delete',
       icon: <Trash size={18} />,
       label: t('more.delete'),
       danger: true,
-      divider: th.channel === 'whatsapp',
       onSelect: () => {
         setMoreFor(id);
         setMoreConfirm(true);
@@ -1543,6 +1644,18 @@ export default function InboxApp(props: {
       },
     });
     return items;
+  };
+  /** Vaciar chat: los mensajes se borran acá (los destacados se pueden conservar) y el chat sigue en la bandeja. */
+  const clearChat = async (id: string, keepStarred: boolean) => {
+    setClearBusy(true);
+    const r = await api(`/api/inbox/threads/${id}`, { method: 'PATCH', json: { clear: true, keepStarred } });
+    setClearBusy(false);
+    setClearing(null);
+    if (!r.ok) return toast(errText(r.data.error), { bad: true });
+    detailCache.delete(id);
+    if (openId === id) void loadDetail(id);
+    toast(gw('clearChat.done'));
+    void reloadList();
   };
   const openMoreFor = (id: string) => {
     setMoreFor(id);
@@ -1766,7 +1879,16 @@ export default function InboxApp(props: {
                 maxLength={200}
                 clearLabel={gw('clearSearch')}
                 onCommit={setQ}
+                // Con un tipo elegido, Esc vuelve a los chats sin borrar lo escrito.
+                clearOnEscape={!searchKind}
+                {...kindFocus.bind}
                 onKeyDown={(e) => {
+                  if (e.key === 'Escape' && searchKind) {
+                    // Con un tipo elegido, Esc vuelve a los chats (y deja lo escrito).
+                    e.preventDefault();
+                    setSearchKind(null);
+                    return;
+                  }
                   if (e.key === 'Escape') {
                     e.preventDefault();
                     setQ('');
@@ -1802,6 +1924,8 @@ export default function InboxApp(props: {
             <AgendaButton />
             </div>
           )}
+          {/* Mientras se busca, los filtros por tipo del buscador de WhatsApp (Fotos, Videos, Links, Audio, Documentos). */}
+          {(kindFocus.focused || q.trim() !== '' || searchKind) && view !== 'removed' && <SearchKindChips value={searchKind} onChange={setSearchKind} bind={kindFocus.bind} />}
           {tabView && !q && (
             <nav ref={tabsEdges} className="ui-tabs ib-tabs" aria-label={t('list.filters')} data-tour={noAccounts ? undefined : 'inbox-filters'}>
               {tabs.map((v) => (
@@ -1825,7 +1949,7 @@ export default function InboxApp(props: {
                 go(kind === 'f' ? { view: 'inbox', folderId: id } : { view: id as InboxView, folderId: null });
               }}
             >
-              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...mailTabs, 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
+              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...mailTabs, 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'archived', ...(view === 'removed' ? ['removed'] : []), ...(view === 'locked' ? ['locked'] : [])] as InboxView[]).map((v) => (
                 <option key={v} value={`v:${v}`}>
                   {t(`views.${v}`)}
                 </option>
@@ -1873,9 +1997,32 @@ export default function InboxApp(props: {
         {!q && <ImportBanner />}
         {/* Un WhatsApp que recibe en tandas atrasadas y no se curó solo (lib/wa-delivery-delay.ts). */}
         {!q && <WaDelayBanner accounts={accounts} onLinked={() => void reloadState()} />}
+        {!q && <WaArchiveBanner accounts={accounts} onLinked={() => void reloadState()} />}
         {/* La respuesta automática de ausencia contestando (lib/inbox/away.ts), con Apagar. */}
         {!q && <AwayBanner accounts={accounts} onChanged={() => void reloadState()} />}
-        {!q && !folder && view !== 'archived' && view !== 'nofolder' && (state.counts.archived ?? 0) > 0 && (
+        {/* "Chats bloqueados" (como WhatsApp): arriba de todo en la bandeja, solo si hay alguno. Abre con el PIN. */}
+        {!q && !folder && view === 'inbox' && (state.counts.locked ?? 0) > 0 && (
+          <button type="button" className="ib-archived-entry ib-locked-entry" onClick={() => void chatLock.openFolder()} data-testid="chat-lock-entry">
+            <Lock size={20} />
+            <span>{tl('folder')}</span>
+            <span className="ib-archived-n">{state.counts.locked}</span>
+          </button>
+        )}
+        {view === 'locked' && !folder && (
+          // El mismo encabezado que en Lines (InboxShell): flecha para cerrar la carpeta, su nombre y "Cambiar PIN".
+          <div className="ib-locked-head" data-testid="chat-lock-head">
+            <button type="button" className="wa-icon-btn" onClick={leaveLocked} aria-label={tl('relock')} title={tl('relock')} data-testid="chat-lock-back">
+              <ArrowLeft size={22} />
+            </button>
+            <h3 className="ib-locked-title">{tl('folder')}</h3>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={chatLock.changePin} data-testid="chat-lock-change-pin">
+              {tl('changePin')}
+            </button>
+          </div>
+        )}
+        {/* Qué quiere decir que esté acá, como en Lines. */}
+        {view === 'locked' && !folder && <p className="wa-deleted-note ib-locked-note">{tl('note')}</p>}
+        {!q && !folder && view !== 'archived' && view !== 'nofolder' && view !== 'locked' && (state.counts.archived ?? 0) > 0 && (
           <Link href={viewHref('archived')} prefetch={false} className="ib-archived-entry" data-testid="inbox-archived-entry">
             <ArchiveIcon size={20} />
             <span>{t('list.archivedEntry')}</span>
@@ -1902,7 +2049,18 @@ export default function InboxApp(props: {
             <span>{t('removed.back')}</span>
           </Link>
         )}
-        {view === 'removed' && !folder ? (
+        {searchKind && view !== 'removed' ? (
+          <SearchKindResults
+            kind={searchKind}
+            q={q}
+            load={loadKind}
+            onOpen={(it) => openHit({ threadId: it.chatId, id: it.id })}
+            onBack={() => {
+              setSearchKind(null);
+              searchRef.current?.focus();
+            }}
+          />
+        ) : view === 'removed' && !folder ? (
           listErr && threads.length === 0 ? (
             <div className="ib-list-msg" role="alert" data-testid="inbox-list-error">
               <p>{t('errors.list')}</p>
@@ -2026,7 +2184,7 @@ export default function InboxApp(props: {
                         <span className="ib-hit-text">
                           <span className="ib-dim">{h.fromMe ? t('list.you') : h.kind === 'group' && h.senderName ? `${nameOrPhone(h.senderName)}: ` : ''} </span>
                           {h.mediaName && !h.snippet.includes(HIT_MARK_START) && <span className="ib-tag">{h.mediaName}</span>}
-                          <Highlighted text={h.snippet} />
+                          <Highlighted text={h.snippet} wa={h.channel === 'whatsapp'} />
                         </span>
                       </button>
                     </li>
@@ -2048,7 +2206,10 @@ export default function InboxApp(props: {
         </p>
       </div>
       <div className="ib-convo-pane">
-        {openId && detailErr ? (
+        {openId && detailErr === 'locked' ? (
+          // Un chat que la persona bloqueó, con la carpeta cerrada: el candado en lugar del chat (lib/chat-lock.ts).
+          <ChatLockGate app="inbox" className="ib-convo-msg" onUnlocked={() => void loadDetail(openId)} onBack={closeConvo} />
+        ) : openId && detailErr ? (
           <div className="ib-convo-msg" role="alert" data-testid="inbox-convo-error">
             <p>{errText(detailErr)}</p>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadDetail(openId)}>
@@ -2084,6 +2245,7 @@ export default function InboxApp(props: {
             onBack={closeConvo}
             onAction={act}
             onSent={sentTo(detail.thread.id)}
+            onSendDone={sendDone}
             onSendLater={(text, mentions, withFile) =>
               setPlan({ threadId: detail.thread.id, channel: detail.thread.channel, text, ...(mentions?.length ? { mentions } : {}), ...(withFile ? { file: withFile.file, onScheduled: withFile.onScheduled } : {}) })
             }
@@ -2093,7 +2255,7 @@ export default function InboxApp(props: {
               void reloadList();
             }}
             onError={(code) => toast(errText(code), { bad: true })}
-            onToast={(text) => toast(text)}
+            onToast={(text, opts) => toast(text, opts)}
             onToggleInfo={() => setInfoOpen((v) => !v)}
             onRename={async (title) => {
               const r = await api(`/api/inbox/threads/${detail.thread.id}`, { method: 'PATCH', json: { title } });
@@ -2294,6 +2456,18 @@ export default function InboxApp(props: {
           void reloadList();
         }}
       />
+      <ClearChatDialog
+        open={!!clearing}
+        name={clearing?.name ?? ''}
+        shared={false}
+        busy={clearBusy}
+        onConfirm={({ keepStarred }) => {
+          if (clearing) void clearChat(clearing.id, keepStarred);
+        }}
+        onCancel={() => setClearing(null)}
+      />
+      {/* El PIN de "Chats bloqueados" (ponerlo, abrir la carpeta, cambiarlo). */}
+      {chatLock.dialogs}
       <MoveDialog
         open={!!moveIds}
         folders={state.folders}
@@ -2333,6 +2507,10 @@ export default function InboxApp(props: {
         }}
         startConfirm={moreConfirm}
         onAction={(a) => void moreAction(a)}
+        lockLabel={(() => {
+          const th = (moreFor ? threads.find((x) => x.id === moreFor) : null) ?? detail?.thread ?? current;
+          return th?.channel === 'whatsapp' ? (view === 'locked' ? tl('unlockChat') : tl('lockChat')) : undefined;
+        })()}
       />
       <InboxNewChat
         open={newChat}
@@ -2428,7 +2606,7 @@ export default function InboxApp(props: {
       />
       {gestures.layer}
       <ContextMenu anchor={rowMenu.open?.anchor ?? null} items={rowMenu.open ? rowMenuItems(rowMenu.open.id) : []} onClose={rowMenu.close} />
-      <div className="ui-toasts" role="status" aria-live="polite">
+      <div ref={toastLift} className="ui-toasts" role="status" aria-live="polite">
         {toasts.map((x) => (
           <div key={x.id} className={`ui-toast${x.bad ? ' ui-toast-bad' : ''} ib-toast`}>
             <span>{x.text}</span>

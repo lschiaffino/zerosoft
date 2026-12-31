@@ -21,6 +21,7 @@ import { workspaceModelKeys } from './keys';
 import { assertBudget, recordUsage, taskCost } from './spend';
 import { readPrFeedback } from './pr-feedback';
 import { notifyTaskSettled } from './notify';
+import { taskMatch, taskQuery } from './task-search';
 import { aiEnabled, aiGenerateObject, AiError } from '../ai';
 import { z } from 'zod';
 import {
@@ -127,6 +128,7 @@ interface TaskRow {
   group_parts?: number;
   setup?: string;
   key_source?: string;
+  archived_at?: string | null;
   claimed_at: string | null;
   started_at: string | null;
   finished_at: string | null;
@@ -138,7 +140,7 @@ interface TaskRow {
 
 const COLS = `t.id, t.workspace_id, t.person_id, t.connection_id, t.repo, t.base_branch, t.base_sha, t.branch, t.title, t.prompt, t.agent, t.model,
   t.status, t.shared, t.sandbox_name, t.command_id, t.exit_code, t.error, t.files_changed, t.additions, t.deletions, t.pr_url,
-  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.gh_issue, t.group_id, t.group_title, t.group_part, t.group_parts, t.key_source, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
+  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.gh_issue, t.group_id, t.group_title, t.group_part, t.group_parts, t.key_source, t.archived_at, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
 
 export function agentOf(v: string): CrewAgent {
   return (CREW_AGENTS as readonly string[]).includes(v) ? (v as CrewAgent) : 'claude-code';
@@ -175,6 +177,7 @@ export function taskDto(r: TaskRow, actor: Pick<CrewActor, 'person'>): TaskDto {
     ghIssue: r.gh_issue == null || !(Number(r.gh_issue) > 0) ? null : Number(r.gh_issue),
     group: r.group_id && Number(r.group_parts) > 0 ? { id: r.group_id, title: r.group_title ?? '', part: Number(r.group_part) || 0, parts: Number(r.group_parts) || 0 } : null,
     keySource: (r.key_source === 'workspace' || r.key_source === 'server' ? r.key_source : '') as KeySource,
+    archivedAt: r.archived_at || null,
     startedAt: r.started_at,
     finishedAt: r.finished_at,
     createdAt: r.created_at,
@@ -380,12 +383,14 @@ export async function getDiff(actor: CrewActor, id: string): Promise<{ patch: st
   return { patch: res.patch, truncated: res.patch_truncated === 1, files };
 }
 
+/** ⌘K: las tareas que ve la persona y coinciden (lib/crew/task-search), las que coinciden en el título primero. */
 export async function searchTasks(actor: CrewActor, q: string): Promise<Array<{ id: string; label: string; meta: string; href: string }>> {
-  const needle = q.trim().toLowerCase();
-  if (!needle) return [];
+  const terms = taskQuery(q);
+  if (!terms.length) return [];
   const tasks = await listTasks(actor);
-  return tasks
-    .filter((t) => `${t.title} ${t.repo} ${t.branch}`.toLowerCase().includes(needle))
+  const hits = tasks.map((t) => ({ t, at: taskMatch(t, terms) })).filter((x) => x.at !== null);
+  return [...hits.filter((x) => x.at === 'title'), ...hits.filter((x) => x.at === 'other')]
+    .map((x) => x.t)
     .slice(0, 8)
     .map((t) => ({ id: t.id, label: t.title, meta: `${t.repo} · ${t.branch}`, href: `/app/crew/t/${t.id}` }));
 }
@@ -597,7 +602,9 @@ export async function settleTask(id: string): Promise<boolean> {
             : '';
   // Un PR con archivos de menos sería peor que ninguno: si algo no entró, la tarea falla (el diff se puede mirar igual).
   const final: CrewStatus = error ? 'failed' : 'done';
-  if (result && (result.patch || files.length)) {
+  // Lo que juntó la ronda reemplaza lo guardado aunque venga vacío (el agente deshizo todo): si no, el diff, el
+  // seguimiento siguiente y el PR volverían a traer lo deshecho. Sin result.json no se sabe qué quedó y no se toca.
+  if (result?.collected) {
     await db()
       .prepare(
         `INSERT INTO crew_task_results (task_id, workspace_id, patch, patch_truncated, files, created_at) VALUES (?, ?, ?, ?, ?, ?)
@@ -605,8 +612,9 @@ export async function settleTask(id: string): Promise<boolean> {
       )
       .run(row.id, row.workspace_id, result.patch, result.truncated ? 1 : 0, JSON.stringify(files), ts);
   }
-  // Sin resultado (la VM se fue), quedan los números de la ronda anterior: sus cambios siguen guardados.
-  const keep = !result && round > 0;
+  // Sin resultado (la VM se fue o no llegó a juntar los cambios), quedan los números de la ronda anterior: sus cambios
+  // siguen guardados.
+  const keep = !result?.collected && round > 0;
   const closed = await db()
     .prepare(
       `UPDATE crew_tasks SET status = ?, error = ?, exit_code = ?, files_changed = ?, additions = ?, deletions = ?, log_tail = ?, finished_at = ?,
@@ -750,7 +758,7 @@ export async function followUpTask(
   const up = await db()
     .prepare(
       `UPDATE crew_tasks SET status = 'queued', round = ?, follow_up = ?, turns = ?, model = ?, error = '', exit_code = NULL, log_tail = '',
-         sandbox_name = '', command_id = '', claimed_at = NULL, started_at = NULL, finished_at = NULL, updated_at = ?
+         sandbox_name = '', command_id = '', claimed_at = NULL, started_at = NULL, finished_at = NULL, archived_at = NULL, updated_at = ?
        WHERE id = ? AND workspace_id = ? AND person_id = ? AND round = ? AND status IN ('done', 'failed', 'canceled')`,
     )
     .run(round + 1, prompt, JSON.stringify(turns), model, ts, id, actor.ws, actor.person, round);
@@ -771,6 +779,25 @@ export async function cancelTask(actor: CrewActor, id: string): Promise<TaskDto>
     )
     .run(ts, ts, id, actor.ws, actor.person);
   await stopRun({ sandboxName: row.sandbox_name });
+  return taskDto((await loadRow(actor.ws, id))!, actor);
+}
+
+/**
+ * Archivar o desarchivar (solo quien la creó). Archivada sale de la lista de todos los que la ven y queda en
+ * Archivadas; una que corre no se archiva (primero se cancela o se espera). Un seguimiento la desarchiva.
+ * Escribe solo si cambia.
+ */
+export async function archiveTask(actor: CrewActor, id: string, archived: boolean): Promise<TaskDto> {
+  const row = await readable(actor, id, true);
+  if (archived && isActive(row.status)) throw new CrewError('still_running', 409);
+  if (archived !== Boolean(row.archived_at)) {
+    const ts = nowIso();
+    await db()
+      .prepare(
+        `UPDATE crew_tasks SET archived_at = ?, updated_at = ? WHERE id = ? AND workspace_id = ? AND person_id = ?${archived ? " AND status IN ('done', 'failed', 'canceled')" : ''}`,
+      )
+      .run(archived ? ts : null, ts, id, actor.ws, actor.person);
+  }
   return taskDto((await loadRow(actor.ws, id))!, actor);
 }
 
@@ -796,7 +823,7 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
   const conn = await ownConnection(actor, row);
   // Desde un issue de Track: "Fixes <id>" para que la integración de GitHub de Track lo vincule y lo cierre al mergear.
   const issue = row.track_issue_id
-    ? ((await db().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
+    ? ((await db().prepare('SELECT identifier FROM track_issues_live WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
     : undefined;
   const body = prBodyFor({ prompt: row.prompt, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier, ghIssue: row.gh_issue == null ? null : Number(row.gh_issue), text: opts.body });
   if (row.pr_url) {

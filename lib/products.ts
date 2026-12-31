@@ -34,6 +34,15 @@ interface ProductEntry {
    * disponible. Pasarla a GA es borrar este campo.
    */
   status?: 'coming_soon';
+  /**
+   * App nativa (no corre en el navegador ni en el servidor de zerosoft): la
+   * página del sitio lleva a su propio código en vez de ofrecer self-host, y no
+   * tiene páginas /compare (hablan de servidor y de zerosoft Cloud). Hoy solo
+   * el navegador (Mac).
+   */
+  native?: 'mac';
+  /** Repositorio propio de la app, si no vive en el de zerosoft. */
+  source?: string;
 }
 
 export const PRODUCT_CONFIG = {
@@ -68,6 +77,9 @@ export const PRODUCT_CONFIG = {
   time: { name: 'Time', launch: '/app/time', path: 'time', color: '#c05621', category: 'run', audience: 'team', status: 'coming_soon' },
   fleet: { name: FLEET_NAME, launch: '/app/fleet', path: 'fleet', color: '#2f9e44', category: 'build', audience: 'personal' },
   crew: { name: 'Crew', launch: '/app/crew', path: 'crew', color: '#087f5b', category: 'build', audience: 'team', status: 'coming_soon' },
+  relay: { name: 'Relay', launch: '/app/relay', path: 'relay', color: '#c2255c', category: 'build', audience: 'team' },
+  // El navegador para Mac, en desarrollo. El nombre que se ve sale de acá (name), en todo el sitio.
+  browser: { name: 'Browser', launch: '/app/browser', path: 'browser', color: '#8a50c8', category: 'daily', audience: 'personal', status: 'coming_soon', native: 'mac', source: 'https://github.com/lschiaffino/zerosoft-browser' },
 } as const satisfies Record<string, ProductEntry>;
 
 /**
@@ -90,6 +102,7 @@ export const APP_SWITCHER_ORDER = [
   'cal',
   'chat',
   'groups',
+  'relay',
   'social',
   'flow',
   'notes',
@@ -106,6 +119,7 @@ export const APP_SWITCHER_ORDER = [
   'robots',
   'analytics',
   'pulse',
+  'browser',
 ] as const satisfies readonly (keyof typeof PRODUCT_CONFIG)[];
 
 /** Todas las apps de la suite. */
@@ -185,6 +199,16 @@ export function isComingSoon(key: string): boolean {
 /** Página de lista de espera de una app "Próximamente" (dentro de la app). */
 export function comingSoonHref(key: ProductKey): string {
   return `/app/soon/${key}`;
+}
+
+/** ¿Es una app nativa (el navegador), sin self-host ni páginas /compare? */
+export function isNativeApp(key: string): boolean {
+  return isProductKey(key) && (PRODUCT_CONFIG[key] as ProductEntry).native !== undefined;
+}
+
+/** Repositorio con el código de la app: el suyo si tiene uno propio (el navegador), si no null (el de zerosoft). */
+export function productSource(key: ProductKey): string | null {
+  return (PRODUCT_CONFIG[key] as ProductEntry).source ?? null;
 }
 
 /** Apps que se pueden usar hoy (las que cuentan en el sitio, los precios y la paridad). */

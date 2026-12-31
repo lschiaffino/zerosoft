@@ -2,7 +2,9 @@
  * Inbox: tipos y funciones puras (sin base ni red). Las comparte el cliente.
  */
 
+import type { EditVersion } from '../wa-edit-history';
 import type { QuoteKind } from '../wa-quote';
+import type { LastReactionDto } from '../wa-reaction-preview';
 import type { WaEventInfo } from '../wa-event';
 import type { PublicUnsub, UnsubMethod } from './unsubscribe-header';
 
@@ -20,7 +22,7 @@ export type AccountStatus = 'disconnected' | 'pending' | 'qr' | 'connected' | 'e
  * `sent` son los chats donde escribiste, por tu último mensaje (como Enviados de Superhuman y Gmail), en cualquier lugar.
  * `nofolder` ("Sin carpeta") son los chats de la bandeja que no están en ninguna carpeta (ni a mano ni por regla).
  */
-export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'calendar', 'newsletters', 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'done', 'archived', 'nofolder', 'removed'] as const;
+export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'calendar', 'newsletters', 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'done', 'archived', 'nofolder', 'removed', 'locked'] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];
 
 export function isInboxView(v: unknown): v is InboxView {
@@ -126,6 +128,8 @@ export interface ThreadDto {
   lastSender: string;
   /** Tipo de media del último mensaje (image, video, audio, voice, document, sticker, location, contact, poll). */
   lastKind: string;
+  /** Lo último del chat es una reacción: la fila la muestra en lugar del último mensaje, como WhatsApp (y Lines). */
+  lastReaction?: LastReactionDto;
   /** Tildes del último mensaje propio (sent, delivered, read, failed). */
   lastStatus: string;
   /**
@@ -329,6 +333,10 @@ export interface MessageDto {
   receipt?: { opens: number; firstOpenAt: string | null; lastOpenAt: string | null };
   status: string;
   edited: boolean;
+  /** Cuándo fue la última edición (los editados antes de guardarla no la tienen). */
+  editedAt?: string;
+  /** Los textos que tuvo antes de cada edición, del más viejo al más nuevo (solo si hay; lib/wa-edit-history.ts). */
+  editHistory?: EditVersion[];
   revoked: boolean;
   sentAt: string;
   /** Mensaje citado (respuesta), si se encuentra en el chat. */
@@ -581,6 +589,7 @@ export const SHORTCUTS: ReadonlyArray<{ keys: string; id: string }> = [
   { keys: ';', id: 'snippet' },
   { keys: '/', id: 'commands' },
   { keys: '⌘Enter', id: 'send' },
+  { keys: '⌘⌥Enter', id: 'sendDone' },
   { keys: 'z', id: 'undo' },
   { keys: '?', id: 'help' },
 ];

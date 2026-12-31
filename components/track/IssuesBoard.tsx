@@ -15,6 +15,8 @@ import type { IssueDraft } from './useIssueStore';
 import type { IssueSelection } from './BulkEdit';
 import StatusBadge from './StatusBadge';
 import TrackIcon from './TrackIcon';
+import EstimateTotal from './EstimateTotal';
+import { estimateSum } from '@/lib/track-issue-list';
 import { openCommandMenu } from '@/lib/cmdk-context';
 import { AssigneeMenu, DueDateMenu, PriorityIcon, PriorityMenu, QuickAdd, StatusDot, StatusToggle } from './InlineEditors';
 import { isPendingIssue } from './useIssueStore';
@@ -38,6 +40,8 @@ interface IssuesBoardProps {
   statusTotals?: Record<string, number>;
   /** Total real de cada columna (clave de la columna), para cualquier agrupado. */
   counts?: Record<string, number>;
+  /** Display › Group totals › Estimate: las columnas suman estimaciones (`counts` del server si falta cargar). */
+  estimates?: { counts?: Record<string, number> };
   /** Trae la página siguiente (columnas incompletas). */
   onLoadMore?: () => void;
   /** Mover varios issues a la vez (la selección arrastrada a una columna). */
@@ -122,6 +126,7 @@ export default function IssuesBoard({
   show: showProps = DEFAULT_DISPLAY_PROPS,
   statusTotals,
   counts: countsProp,
+  estimates,
   onLoadMore,
   onMoveMany,
   selection,
@@ -160,7 +165,7 @@ export default function IssuesBoard({
   const inLane = lane?.part === 'cells' ? new Set(issues.map((i) => i.id)) : null;
   const columns = !lane
     ? ordered
-    : ordered.map((c) => ({ ...c, total: c.issues.length, issues: inLane ? c.issues.filter((i) => inLane.has(i.id)) : [] }));
+    : ordered.map((c) => ({ ...c, total: c.issues.length, estimate: estimateSum(c.issues), issues: inLane ? c.issues.filter((i) => inLane.has(i.id)) : [] }));
   const headersOnly = lane?.part === 'headers';
   const cellsOnly = lane?.part === 'cells';
   const reorder = useGroupReorder(
@@ -252,6 +257,8 @@ export default function IssuesBoard({
         const ownDrop = canDrag && !drop;
         const loaded = lane ? ((column as { total?: number }).total ?? 0) : colIssues.length;
         const total = counts && !cellsOnly ? Math.max(counts[colKey] ?? 0, loaded) : loaded;
+        const loadedEstimate = lane ? ((column as { estimate?: number }).estimate ?? 0) : estimateSum(colIssues);
+        const estimate = estimates?.counts && !cellsOnly ? Math.max(estimates.counts[colKey] ?? 0, loadedEstimate) : loadedEstimate;
         return (
           <div
             key={colKey || 'none'}
@@ -287,7 +294,7 @@ export default function IssuesBoard({
                 </span>
               )}
               <span className="track-board-count" data-testid="track-board-count">
-                {total}
+                {estimates ? <EstimateTotal value={estimate} /> : total}
               </span>
               <GroupReorderControls
                 part="menu"

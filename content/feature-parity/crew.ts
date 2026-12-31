@@ -19,12 +19,12 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
  * Crew contra Orca (Stably AI, github.com/stablyai/orca, MIT), el IDE de escritorio para correr muchos agentes de
  * código en paralelo, cada uno en su worktree. También se miraron Conductor (Mac, agentes en worktrees) y los
  * background agents de Cursor (agentes en VMs en la nube que abren PRs), que es lo más cercano a Crew por correr en
- * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-25.
+ * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-26.
  */
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-25',
+  lastReviewed: '2026-12-31',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -46,9 +46,9 @@ const parity: ProductParity = {
     row('agents-supported', 'tasks', ['Choice of coding agent', 'Elegir el agente de código', 'Escolher o agente de código'], 'partial', {
       weight: 2,
       detail: [
-        'Claude Code, Codex and Gemini CLI. Orca runs any CLI agent (Grok, Cursor, Copilot, OpenCode, Amp and more)',
-        'Claude Code, Codex y Gemini CLI. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp y más)',
-        'Claude Code, Codex e Gemini CLI. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp e mais)',
+        'Tasks: Claude Code, Codex and Gemini CLI. Workspaces: Claude Code, Codex, OpenCode and Amp. Orca runs any CLI agent (Grok, Cursor, Copilot and more)',
+        'Tareas: Claude Code, Codex y Gemini CLI. Workspaces: Claude Code, Codex, OpenCode y Amp. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot y más)',
+        'Tarefas: Claude Code, Codex e Gemini CLI. Workspaces: Claude Code, Codex, OpenCode e Amp. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot e mais)',
       ],
     }),
     row('model-per-task', 'tasks', ['Pick the model for each task', 'Elegir el modelo de cada tarea', 'Escolher o modelo de cada tarefa'], 'have', {
@@ -68,9 +68,16 @@ const parity: ProductParity = {
     row('live-status', 'tasks', ['Task list with live status', 'Lista de tareas con estado en vivo', 'Lista de tarefas com status ao vivo'], 'have', {
       weight: 2,
       detail: [
-        'Repos with their workspaces, each marked working, waiting for you or done from what its terminals print; bold when something happened while you looked elsewhere',
-        'Repos con sus workspaces, cada uno marcado trabajando, te espera o terminó según lo que imprimen sus terminales; en negrita si pasó algo mientras mirabas otro',
-        'Repos com seus workspaces, cada um marcado trabalhando, esperando você ou terminou pelo que os terminais imprimem; em negrito se algo aconteceu enquanto você olhava outro',
+        'Repos with their workspaces, each marked working, waiting for you or done from what its terminals print; bold when something happened while you looked elsewhere. In the task list, tasks that finished since you last opened them are marked new until you open them or mark them as seen. Mark a task as unread (Shift+U, or several at once) to come back to it. N, or "Next new" on a task, opens the next one still new to you',
+        'Repos con sus workspaces, cada uno marcado trabajando, te espera o terminó según lo que imprimen sus terminales; en negrita si pasó algo mientras mirabas otro. En la lista de tareas, las que terminaron desde la última vez que las abriste se marcan como nuevas hasta que las abrís o las marcás como vistas. Marcá una tarea como no leída (Shift+U, o varias a la vez) para volver a ella. N, o "Siguiente nueva" en una tarea, abre la próxima que sigue nueva para vos',
+        'Repos com seus workspaces, cada um marcado trabalhando, esperando você ou terminou pelo que os terminais imprimem; em negrito se algo aconteceu enquanto você olhava outro. Na lista de tarefas, as que terminaram desde a última vez que você as abriu ficam marcadas como novas até você abrir ou marcar como vistas. Marque uma tarefa como não lida (Shift+U, ou várias de uma vez) para voltar a ela. N, ou "Próxima nova" numa tarefa, abre a próxima que ainda é nova para você',
+      ],
+    }),
+    row('archive', 'tasks', ['Archive finished tasks and workspaces', 'Archivar tareas y workspaces terminados', 'Arquivar tarefas e workspaces terminados'], 'have', {
+      detail: [
+        'From the row, the task page, or several at once (Shift-click picks a range), always with Undo; archived ones leave the list for an Archived view with everything intact. Unarchive or a follow-up brings a task back',
+        'Desde la fila, la página de la tarea o varias a la vez (Shift + clic elige un rango), siempre con Deshacer; las archivadas salen de la lista y quedan en Archivadas con todo intacto. Desarchivar o un seguimiento trae de vuelta la tarea',
+        'Pela linha, pela página da tarefa ou várias de uma vez (Shift + clique seleciona um intervalo), sempre com Desfazer; as arquivadas saem da lista e ficam em Arquivadas com tudo intacto. Desarquivar ou um acompanhamento traz a tarefa de volta',
       ],
     }),
     row('terminal', 'tasks', ["Live terminal output of each agent", 'Salida de la terminal de cada agente en vivo', 'Saída do terminal de cada agente ao vivo'], 'have', {
@@ -84,17 +91,17 @@ const parity: ProductParity = {
     row('chat-agent', 'tasks', ['Talk to a running agent (chat or terminal input)', 'Hablarle a un agente que corre (chat o terminal)', 'Falar com um agente rodando (chat ou terminal)'], 'have', {
       weight: 2,
       detail: [
-        'You type into Claude Code or Codex in its terminal, or in a Chat tab that shows the same session as messages (your requests, its replies and the tools it used)',
-        'Le escribís a Claude Code o a Codex en su terminal, o en una pestaña Chat que muestra la misma sesión como mensajes (tus pedidos, sus respuestas y las herramientas que usó)',
-        'Você escreve para o Claude Code ou o Codex no terminal dele, ou numa aba Chat que mostra a mesma sessão como mensagens (seus pedidos, as respostas e as ferramentas que ele usou)',
+        'You type into Claude Code or Codex in its terminal, or in a Chat tab that shows the same session as messages (your requests, its replies, the tools it used and the diff of each edit). You can read past sessions there and resume one in a new agent tab',
+        'Le escribís a Claude Code o a Codex en su terminal, o en una pestaña Chat que muestra la misma sesión como mensajes (tus pedidos, sus respuestas, las herramientas que usó y el diff de cada edición). Ahí podés leer sesiones anteriores y retomar una en una pestaña de agente nueva',
+        'Você escreve para o Claude Code ou o Codex no terminal dele, ou numa aba Chat que mostra a mesma sessão como mensagens (seus pedidos, as respostas, as ferramentas que ele usou e o diff de cada edição). Ali você lê sessões anteriores e retoma uma numa nova aba de agente',
       ],
     }),
     row('follow-up', 'tasks', ['Follow-up prompts on the same workspace', 'Pedidos de seguimiento en el mismo espacio', 'Pedidos de acompanhamento no mesmo espaço'], 'have', {
       weight: 2,
       detail: [
-        'Same branch and changes, in a new VM with the earlier requests. New changes go to the open PR as another commit',
-        'Misma rama y mismos cambios, en una VM nueva con los pedidos anteriores. Lo nuevo sube al PR abierto como otro commit',
-        'Mesmo branch e mesmas mudanças, numa VM nova com os pedidos anteriores. O novo sobe ao PR aberto como outro commit',
+        'Same branch and changes, in a new VM with the earlier requests. New changes go to the open PR as another commit. A follow-up you start writing stays in your browser until you send it',
+        'Misma rama y mismos cambios, en una VM nueva con los pedidos anteriores. Lo nuevo sube al PR abierto como otro commit. Un seguimiento a medio escribir queda en tu navegador hasta que lo mandás',
+        'Mesmo branch e mesmas mudanças, numa VM nova com os pedidos anteriores. O novo sobe ao PR aberto como outro commit. Um acompanhamento escrito pela metade fica no seu navegador até você enviar',
       ],
     }),
     row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'partial', {
@@ -120,7 +127,14 @@ const parity: ProductParity = {
     }),
 
     // Revisión y git
-    row('diff', 'review', ['Diff of the changes, file by file', 'Diff de los cambios, archivo por archivo', 'Diff das alterações, arquivo por arquivo'], 'have', { weight: 2 }),
+    row('diff', 'review', ['Diff of the changes, file by file', 'Diff de los cambios, archivo por archivo', 'Diff das alterações, arquivo por arquivo'], 'have', {
+      weight: 2,
+      detail: [
+        'Mark each file as viewed to fold it, with a count of how many are left. After a follow-up, files the agent changed again come back open with a notice, and the rest stay viewed',
+        'Marcá cada archivo como visto para plegarlo, con la cuenta de cuántos faltan. Después de un seguimiento, los archivos que el agente volvió a cambiar vuelven abiertos con un aviso, y el resto sigue visto',
+        'Marque cada arquivo como visto para recolhê-lo, com a contagem de quantos faltam. Depois de um acompanhamento, os arquivos que o agente mudou de novo voltam abertos com um aviso, e o resto continua visto',
+      ],
+    }),
     row('open-pr', 'review', ['Open a pull request from the app', 'Abrir un pull request desde la app', 'Abrir um pull request pelo app'], 'have', {
       weight: 2,
       detail: ['Commit, branch and PR created with your GitHub account from the server', 'Commit, rama y PR creados con tu cuenta de GitHub desde el servidor', 'Commit, branch e PR criados com sua conta do GitHub a partir do servidor'],
@@ -128,9 +142,9 @@ const parity: ProductParity = {
     row('diff-notes', 'review', ['Notes on diff lines sent back to the agent', 'Notas en líneas del diff que vuelven al agente', 'Notas em linhas do diff enviadas de volta ao agente'], 'have', {
       weight: 2,
       detail: [
-        'A note on any line of the diff, sent with the next follow-up on the same branch, with or without text',
-        'Una nota en cualquier línea del diff, que sale con el próximo seguimiento en la misma rama, con o sin texto',
-        'Uma nota em qualquer linha do diff, enviada com o próximo acompanhamento no mesmo branch, com ou sem texto',
+        'A note on any line of the diff or on a range of lines in a row (drag the + or Shift + click), sent with the next follow-up on the same branch, with or without text',
+        'Una nota en cualquier línea del diff o sobre varias líneas seguidas (arrastrando el + o con Shift + clic), que sale con el próximo seguimiento en la misma rama, con o sin texto',
+        'Uma nota em qualquer linha do diff ou sobre várias linhas seguidas (arrastando o + ou com Shift + clique), enviada com o próximo acompanhamento no mesmo branch, com ou sem texto',
       ],
     }),
     row('commit-message', 'review', ['Drafted commit message and PR description', 'Mensaje de commit y descripción del PR redactados', 'Mensagem de commit e descrição do PR redigidas'], 'have', {
@@ -148,16 +162,20 @@ const parity: ProductParity = {
         'Jobs do Actions falhando com o final do log, outros checks falhando e os comentários do PR; você escolhe quais vão com o próximo acompanhamento no mesmo branch',
       ],
     }),
-    row('edit-files', 'review', ['Edit files yourself in the workspace', 'Editar archivos vos mismo en el espacio', 'Editar arquivos você mesmo no espaço'], 'partial', {
-      detail: ['From a terminal tab (vi, sed, git). No editor tab yet', 'Desde una pestaña de terminal (vi, sed, git). Todavía sin pestaña de editor', 'Por uma aba de terminal (vi, sed, git). Ainda sem aba de editor'],
+    row('edit-files', 'review', ['Edit files yourself in the workspace', 'Editar archivos vos mismo en el espacio', 'Editar arquivos você mesmo no espaço'], 'have', {
+      detail: [
+        'A Files tab lists the repo, filters it and edits text files (Cmd/Ctrl+S saves). It never overwrites a file the agent changed after you opened it. Plain text area, no syntax highlighting yet',
+        'Una pestaña Archivos lista el repo, lo filtra y edita archivos de texto (Cmd/Ctrl+S guarda). Nunca pisa un archivo que el agente cambió después de que lo abriste. Un área de texto simple, todavía sin resaltado de sintaxis',
+        'Uma aba Arquivos lista o repo, filtra e edita arquivos de texto (Cmd/Ctrl+S salva). Nunca sobrescreve um arquivo que o agente mudou depois que você abriu. Uma área de texto simples, ainda sem destaque de sintaxe',
+      ],
     }),
 
     // Espacio de trabajo
     row('browser', 'workspace', ['Embedded browser and design mode', 'Navegador embebido y modo diseño', 'Navegador embutido e modo design'], 'partial', {
       detail: [
-        "A Preview tab shows the dev server running in the workspace's VM, on the port you choose, inside a pane (reload, open in a new tab, stop sharing). The link is public while it is on. No design mode yet",
-        'Una pestaña Vista previa muestra el dev server que corre en la VM del workspace, en el puerto que elijas, dentro de un panel (recargar, abrir en otra pestaña, dejar de compartir). El link es público mientras está prendida. Todavía sin modo diseño',
-        'Uma aba Pré-visualização mostra o dev server que roda na VM do workspace, na porta que você escolher, dentro de um painel (recarregar, abrir em outra aba, parar de compartilhar). O link é público enquanto está ligada. Ainda sem modo design',
+        "A Preview tab shows the dev server running in the workspace's VM, on the port you choose, inside a pane (reload, open in a new tab, turn off). It is private: only you can open it, through zerosoft with your session, and the VM address is never shown. No design mode yet",
+        'Una pestaña Vista previa muestra el dev server que corre en la VM del workspace, en el puerto que elijas, dentro de un panel (recargar, abrir en otra pestaña, apagar). Es privada: solo vos la abrís, por zerosoft con tu sesión, y la dirección de la VM nunca se muestra. Todavía sin modo diseño',
+        'Uma aba Pré-visualização mostra o dev server que roda na VM do workspace, na porta que você escolher, dentro de um painel (recarregar, abrir em outra aba, desligar). É privada: só você abre, pelo zerosoft com a sua sessão, e o endereço da VM nunca aparece. Ainda sem modo design',
       ],
     }),
     row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'have', {
@@ -176,9 +194,19 @@ const parity: ProductParity = {
       ],
     }),
     row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', {
-      detail: ['Ctrl/Cmd+J jumps to a workspace, Cmd+K finds workspaces and tasks, Alt+Shift shortcuts for tabs, panes and workspaces', 'Ctrl/Cmd+J salta a un workspace, Cmd+K encuentra workspaces y tareas, atajos con Alt+Shift para pestañas, paneles y workspaces', 'Ctrl/Cmd+J vai para um workspace, Cmd+K encontra workspaces e tarefas, atalhos com Alt+Shift para abas, painéis e workspaces'],
+      detail: [
+        'Ctrl/Cmd+J jumps to a workspace, Cmd+K finds workspaces and tasks, Alt+Shift shortcuts for tabs, panes and workspaces. Task search looks at the title, request and follow-ups (any word order, accents ignored, #123 for a PR or issue), and the task list filters by repository. From a task, J and K go to the next and previous one in the list',
+        'Ctrl/Cmd+J salta a un workspace, Cmd+K encuentra workspaces y tareas, atajos con Alt+Shift para pestañas, paneles y workspaces. La búsqueda de tareas mira el título, el pedido y los seguimientos (en cualquier orden, sin importar acentos, #123 para un PR o issue), y la lista filtra por repositorio. Desde una tarea, J y K van a la siguiente y a la anterior de la lista',
+        'Ctrl/Cmd+J vai para um workspace, Cmd+K encontra workspaces e tarefas, atalhos com Alt+Shift para abas, painéis e workspaces. A busca de tarefas olha o título, o pedido e os acompanhamentos (em qualquer ordem, sem ligar para acentos, #123 para um PR ou issue), e a lista filtra por repositório. De uma tarefa, J e K vão para a próxima e a anterior da lista',
+      ],
     }),
-    row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'missing'),
+    row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'have', {
+      detail: [
+        'In the Files tab: images (up to 2 MB), PDFs (up to 3 MB, every page, drawn without running anything in the file) and Markdown (rendered safely, with Edit and Preview)',
+        'En la pestaña Archivos: imágenes (hasta 2 MB), PDFs (hasta 3 MB, todas las páginas, dibujadas sin ejecutar nada del archivo) y Markdown (render seguro, con Editar y Vista previa)',
+        'Na aba Arquivos: imagens (até 2 MB), PDFs (até 3 MB, todas as páginas, desenhadas sem executar nada do arquivo) e Markdown (render seguro, com Editar e Pré-visualização)',
+      ],
+    }),
     row('remote', 'workspace', ['Runs when your laptop sleeps', 'Sigue corriendo con la laptop dormida', 'Continua rodando com o laptop dormindo'], 'better', {
       detail: ['Every task runs in the cloud. Orca needs a remote server or an SSH host for that', 'Toda tarea corre en la nube. Orca necesita un servidor remoto o un host SSH para eso', 'Toda tarefa roda na nuvem. O Orca precisa de um servidor remoto ou um host SSH para isso'],
     }),

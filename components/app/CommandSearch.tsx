@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/navigation';
@@ -27,6 +27,8 @@ import { comingSoonHref, hrefAllowed, isComingSoon, PRODUCT_CONFIG, PRODUCT_KEYS
 import { RIVALS } from '@/components/site/catalog';
 import { IMPORT_SOURCES, importHubHref } from '@/lib/import-registry';
 import { focusReturnTarget, useLayer } from '@/lib/ui/layers';
+import { getCurrentTrackTeam, subscribeCurrentTrackTeam } from '@/lib/track-current-team';
+import { RECENT_URL, recentCmdkItems, syncRecent } from '@/components/track/recentIssues';
 
 interface ResultItem {
   group: string;
@@ -174,6 +176,7 @@ function useGroupOrder() {
         'calls',
         'fleet',
         'crew',
+        'relay',
         'timeProjects',
         'links',
         'docs',
@@ -184,6 +187,7 @@ function useGroupOrder() {
         'designFolders',
         'tasks',
         'crmMeetings',
+        'crmCalls',
         'playbooks',
         'crmForms',
         'crmQuotes',
@@ -257,7 +261,16 @@ function useGroupLabel(t: (key: string) => string) {
  * evento 'zs:open-search' (botón de la sidebar). Busca en todos los productos
  * usando la API unificada /api/search.
  */
-export default function CommandSearch({ allowedApps = '*', staff = false }: { allowedApps?: AllowedApps; staff?: boolean }) {
+export default function CommandSearch({
+  allowedApps = '*',
+  staff = false,
+  userId,
+}: {
+  allowedApps?: AllowedApps;
+  staff?: boolean;
+  /** Persona real (no la que se imita): de quién son los issues vistos hace poco de este navegador. */
+  userId?: string;
+}) {
   const t = useTranslations('common.sidebar');
   const locale = useLocale();
   const tNotes = useTranslations('notes');
@@ -274,7 +287,11 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
   const inTrack = pathname.startsWith('/app/track');
   const inDocs = pathname.startsWith('/app/docs');
   const inCrm = pathname.startsWith('/app/crm');
+  // El team abierto en Track (su página o un issue suyo), solo si la persona lo ve (lib/track-current-team).
+  const trackTeam = useSyncExternalStore(subscribeCurrentTrackTeam, getCurrentTrackTeam, () => null);
   const [open, setOpen] = useState(false);
+  // Issues vistos hace poco que ⌘K muestra arriba en Track sin tipear (se piden al abrir).
+  const [recentItems, setRecentItems] = useState<ResultItem[]>([]);
   const [q, setQ] = useState('');
   const [items, setItems] = useState<ResultItem[]>([]);
   // Lo tipeado a lo que corresponden `items`: mientras no coincide con `q`, la lista es vieja.
@@ -352,6 +369,18 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group: 'track', label: tTrack('cmdk.apiMcp'), meta: '', href: '/app/track/settings?tab=api' },
       { group: 'track', label: tTrack('cmdk.access'), meta: '', href: '/app/track/settings?tab=access' },
       { group: 'track', label: tTrack('cmdk.audit'), meta: '', href: '/app/track/settings?tab=audit' },
+      // "Borrados hace poco" del team abierto (como Linear): solo en Track y solo si la persona ve ese team.
+      ...(inTrack && trackTeam && pathname !== `${trackTeam.href}/deleted`
+        ? [
+            {
+              group: 'track',
+              label: tTrack('cmdk.recentlyDeleted', { team: trackTeam.name }),
+              meta: '',
+              href: `${trackTeam.href}/deleted`,
+              keywords: 'trash,bin,deleted,restore,papelera,borrados,restaurar,lixeira,excluídos',
+            },
+          ]
+        : []),
       // La hoja de atajos (components/track/TrackShortcutsHelp) vive en el layout de Track: solo ahí.
       ...(inTrack ? [{ group: 'track', label: tTrack('cmdk.shortcuts'), meta: '?', href: '/app/track', event: 'zs:track-shortcuts-help', keywords: 'keyboard shortcuts hotkeys keys help atajos teclado atalhos' }] : []),
     ];
@@ -400,7 +429,7 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group, label: tVoice('dictation'), meta: '', href: '/app/voice/dictation' },
     ];
     return inTrack ? [...track, ...rest] : [...rest, ...track];
-  }, [t, tNotes, tBoard, tTrack, tPlanning, tVoice, inTrack, inCrm, inDocs, pathname]);
+  }, [t, tNotes, tBoard, tTrack, tPlanning, tVoice, inTrack, inCrm, inDocs, pathname, trackTeam]);
 
   // Las apps (y el inicio): "crm", "hubspot" o "vender" llevan a la app. Solo al buscar.
   const appItems = useMemo<ResultItem[]>(
@@ -610,7 +639,7 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
   const shownItems = context && inTrack && !q.trim() ? items.filter((i) => i.group === 'track') : items;
   const visible: ResultItem[] = pageItems
     ? pageItems.map((a) => ({ group: 'context', label: a.label, meta: a.meta ?? '', href: '', action: a }))
-    : [...contextItems, ...shownItems];
+    : [...contextItems, ...(!q.trim() && !context ? recentItems : []), ...shownItems];
 
   const search = useCallback(
     async (query: string) => {
@@ -674,6 +703,27 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
     },
     [appItems, actionItems, settingsItems, groupOrder, locale, allowedApps, inDocs, t],
   );
+
+  // En Track, sin tipear, primero los issues vistos hace poco (como el menú de comandos de Linear). Se piden al
+  // abrir la paleta, no al cargar la página: así está el issue que se acaba de dejar. Viven en el servidor: también
+  // los abiertos en otros dispositivos.
+  useEffect(() => {
+    if (!(open && inTrack && userId)) {
+      setRecentItems([]);
+      return;
+    }
+    let alive = true;
+    syncRecent(userId)
+      .then(() => fetch(RECENT_URL))
+      .then((r) => (r.ok ? r.json() : { rows: [] }))
+      .then((data: { rows?: Array<{ id: string; identifier: string; title: string }> }) => {
+        if (alive) setRecentItems(recentCmdkItems(data.rows ?? []));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open, inTrack, userId]);
 
   useEffect(() => {
     latestQ.current = q;
@@ -844,7 +894,7 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
               const header =
                 item.group !== lastGroup && !pageItems ? (
                   <p className="cmdk-group" key={`g-${item.group}`} role="presentation">
-                    {item.group === 'context' ? (context?.title ?? '') : groupLabel(item.group)}
+                    {item.group === 'context' ? (context?.title ?? '') : item.group === 'trackRecent' ? tTrack('cmdk.recentIssues') : groupLabel(item.group)}
                   </p>
                 ) : null;
               lastGroup = item.group;

@@ -4,6 +4,7 @@
  * las consultas filtran por él: no hay forma de pedir datos de otra persona,
  * tampoco siendo admin del workspace.
  */
+import { parseEditHistory } from '../wa-edit-history';
 import { resolveFrom, sendAsAddresses } from './send-as';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { dbBatch, getDb, type BatchStatement } from '../db';
@@ -26,6 +27,7 @@ import { awayActive } from './away-rules';
 import { MUTE_ALWAYS } from '../mute';
 import { pinActive, pinActiveSql } from '../wa-pins';
 import { mediaOf } from '../saved-reply-media';
+import { lastReactionField } from '../wa-reaction-preview';
 import {
   InboxError,
   LIMITS,
@@ -86,6 +88,10 @@ export interface AccountRow {
   privacy_at?: string | null;
   /** WhatsApp: no puede sincronizar el archivado ('app_state_unavailable'; lib/wa-archive-sync.ts). */
   archive_sync_error?: string;
+  /** WhatsApp: lo que vio el chequeo de salud del archivado ('' = bien; lib/wa-archive-health.ts). */
+  archive_health?: string;
+  /** WhatsApp: el último aviso de archivado del teléfono, con una hora de resolución (lib/wa-archive-health.ts). */
+  last_archive_event_at?: string | null;
   /** WhatsApp: cuándo se empezó a vincular por última vez (el QR). NULL en las cuentas vinculadas antes de guardarlo. */
   linked_at?: string | null;
   /** Gmail: la firma que se agrega al final de lo que se manda (lib/inbox/email-format.ts). */
@@ -155,7 +161,7 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     error: r.error,
     lastSyncAt: r.last_sync_at,
     backfilling,
-    archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
+    archiveSyncBroken: r.kind === 'whatsapp' && (!!r.archive_sync_error || !!r.archive_health),
     ...(r.kind === 'whatsapp' ? { deliveryDelay: delayNotice(r.wa_delay, Date.now(), restartableProvider(r.provider)) } : {}),
     ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0), autoDrafts: Number(r.auto_drafts ?? 0) === 1, away: awayDto(r), ...sendAsDto(r) } : {}),
   };
@@ -288,6 +294,8 @@ export interface ThreadRow {
   info_at?: string | null;
   last_sender?: string;
   last_kind?: string;
+  /** La última reacción del chat, para la fila de la lista (JSON de lib/wa-reaction-preview.ts). */
+  last_reaction?: string | null;
   last_status?: string;
   presence?: string;
   presence_who?: string;
@@ -554,6 +562,15 @@ function noteNewest(thread: ThreadRow, m: NewMessage, sentAt: string): void {
 }
 
 /**
+ * Webhooks personales de Inbox (lib/inbox/webhooks.ts): un mensaje de otro que entra en vivo avisa a los de la dueña.
+ * Después de responder; nunca frena ni rompe la ingesta.
+ */
+function notifyInboxWebhooks(thread: ThreadRow, id: string, m: NewMessage, sentAt: string): void {
+  if (m.fromMe || m.history) return;
+  void import('./webhooks').then((w) => w.emitInboxMessageLater(thread, id, m, sentAt)).catch(() => null);
+}
+
+/**
  * Guarda un mensaje y lo que le cambia a su chat en la lista, en una sola ida
  * a la base (todo o nada). false si ya estaba (mismo id del proveedor en el
  * chat): el chat no se toca.
@@ -574,6 +591,7 @@ export async function addMessage(thread: ThreadRow, m: NewMessage): Promise<bool
     threadTouch(m, sentAt, 'id = ? AND EXISTS (SELECT 1 FROM inbox_messages WHERE id = ?)', [thread.id, id], true),
   ]);
   if (res[0].changes === 0) return false;
+  notifyInboxWebhooks(thread, id, m, sentAt);
   // "Mantener archivado": WhatsApp lo saca de Archivados en el teléfono con este mensaje; se vuelve a archivar
   // (una vez por chat cada 20 s, después de responder; lib/wa-archive-sync.ts). Nunca falla.
   if (!m.history && thread.channel === 'whatsapp' && thread.keep_archived === 1) await reArchiveKept('inbox', thread.id);
@@ -623,6 +641,7 @@ export async function addMessageToChat(
   const added = res[2].changes > 0;
   if (added && !m.history && thread.channel === 'whatsapp' && thread.keep_archived === 1) await reArchiveKept('inbox', thread.id);
   if (added) noteNewest(thread, m, sentAt);
+  if (added) notifyInboxWebhooks(thread, id, m, sentAt);
   return { thread, added, id };
 }
 
@@ -686,7 +705,7 @@ const LAST_DURATION_SQL = `CASE WHEN t.last_kind = 'voice' THEN (SELECT json_ext
 const LIST_COLS = [
   'id', 'account_id', 'channel', 'kind', 'external_id', 'title', 'handle', 'preview', 'last_message_at', 'last_from_me', 'unread', 'pinned_at', 'favorite_at', 'done_at',
   'archived_at', 'keep_archived', 'snoozed_until', 'woke_at', 'woke_reason', 'follow_up_at', 'muted_until', 'draft', 'avatar_url', 'last_sender', 'last_kind', 'last_status',
-  'presence', 'presence_who', 'presence_at', 'last_seen_at',
+  'last_reaction', 'presence', 'presence_who', 'presence_at', 'last_seen_at',
 ]
   .map((c) => `t.${c}`)
   .join(', ');
@@ -939,7 +958,17 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       case 'archived':
         where.push('(t.archived_at IS NOT NULL OR t.done_at IS NOT NULL)');
         break;
+      // "Chats bloqueados": todos los que la persona bloqueó, en cualquier estado (abajo). La ruta pide el PIN antes.
+      case 'locked':
+        break;
     }
+  }
+  // Los chats bloqueados de la persona van solo en su vista, también al buscar y en las carpetas (lib/chat-lock.ts).
+  {
+    const { lockedSql } = await import('../chat-lock');
+    const lk = lockedSql('inbox', owner, 't', view === 'locked' && !opts.folderId);
+    where.push(lk.sql);
+    args.push(...lk.args);
   }
   // Orden: una sola clave más el id (desempate estable para el cursor). Los fijados van aparte, primero.
   const plain = !q && !opts.folderId;
@@ -1125,6 +1154,7 @@ export function threadDto(
     avatar: r.avatar_url ? `/api/inbox/avatar/${r.id}?v=${avatarVersion(r.avatar_url)}` : '',
     lastSender: r.last_sender ?? '',
     lastKind: r.last_kind ?? '',
+    ...(r.channel === 'whatsapp' ? lastReactionField(r.last_reaction, r.last_message_at, r.kind === 'group') : {}),
     lastStatus: r.last_status ?? '',
     // 1:1 con las confirmaciones de lectura apagadas en el teléfono: solo cambia la explicación de las tildes
     // azules (el estado sigue siendo el real; lib/wa-privacy.ts).
@@ -1272,6 +1302,8 @@ interface MessageRow {
   media_ref: string;
   status: string;
   edited: number;
+  edited_at?: string | null;
+  edit_history?: string | null;
   revoked_at: string | null;
   sent_at: string;
   reply_to?: string;
@@ -1331,6 +1363,8 @@ function messageDto(r: MessageRow, reply: MessageQuote | null = null): MessageDt
     hasMedia: !!r.media_ref,
     status: r.status,
     edited: r.edited === 1,
+    ...(r.edited === 1 && r.edited_at ? { editedAt: r.edited_at } : {}),
+    ...(r.edited === 1 && r.edit_history ? { editHistory: parseEditHistory(r.edit_history) } : {}),
     revoked: !!r.revoked_at,
     sentAt: r.sent_at,
   };
@@ -1834,6 +1868,8 @@ export async function inboxCounts(owner: string, now = new Date(), internal?: In
     archived: Number(r?.archived ?? 0),
     scheduled: Number(r?.scheduled ?? 0),
     removed: Number(r?.removed ?? 0),
+    // Los que la persona bloqueó (la fila "Chats bloqueados", lib/chat-lock.ts).
+    locked: await import('../chat-lock').then((m) => m.lockedCount('inbox', owner, owner)).catch(() => 0),
   };
 }
 

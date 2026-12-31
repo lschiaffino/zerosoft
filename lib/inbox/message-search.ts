@@ -221,6 +221,13 @@ export async function searchMessages(
   if (threads.length) {
     where.push(`m.thread_id IN (${threads.map(() => '?').join(',')})`);
     args.push(...threads);
+  } else {
+    // Los chats bloqueados de la persona no salen en la búsqueda de la bandeja (lib/chat-lock.ts). Adentro de un chat
+    // abierto sí: para abrirlo hizo falta el PIN.
+    const { lockedSql } = await import('../chat-lock');
+    const lk = lockedSql('inbox', owner, 't', false);
+    where.push(lk.sql);
+    args.push(...lk.args);
   }
   const f = filterSql(p);
   where.push(...f.where);

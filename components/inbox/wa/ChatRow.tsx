@@ -12,6 +12,7 @@ import { chatName, formatPhone, nameOrPhone, previewKind, previewText } from './
 import { useDraft } from '@/components/ui/useDraft';
 import { useGroupEventText } from '@/components/groups/wa/GroupEvent';
 import { decodeSysPreview } from '@/lib/wa-group-events';
+import ReactionPreview from '@/components/groups/wa/ReactionPreview';
 
 const KIND_ICON = PREVIEW_KIND_ICON;
 
@@ -39,6 +40,8 @@ export function PreviewLine({ th, thumb = true }: { th: ThreadDto; thumb?: boole
   // Lo último del grupo es un aviso ("Creaste el grupo", "Ana te agregó"): esa es la vista previa, como en WhatsApp.
   const sys = th.lastKind === 'system' ? decodeSysPreview(th.preview) : null;
   const sysText = useGroupEventText();
+  // Lo último del chat es una reacción: "Reaccionaste con 👍 a "…"", como WhatsApp (y Lines).
+  if (th.lastReaction) return <ReactionPreview reaction={th.lastReaction} className="wa-row-text" />;
   if (sys) return <span className="wa-row-text wa-row-sys">{sysText(sys)}</span>;
   // Un correo resumido en una línea (y sin correos nuevos después): el resumen en lugar del último correo, como Superhuman.
   if (th.channel === 'gmail' && th.summary && !th.summaryStale) {

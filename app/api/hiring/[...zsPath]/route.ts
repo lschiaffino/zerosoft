@@ -22,9 +22,10 @@ import * as m16 from '@/lib/routes/hiring/jobs/[id]/share-link/route';
 import * as m17 from '@/lib/routes/hiring/jobs/[id]/stages/route';
 import * as m18 from '@/lib/routes/hiring/jobs/[id]/team/route';
 import * as m19 from '@/lib/routes/hiring/offers/[id]/route';
-import * as m20 from '@/lib/routes/hiring/public/[handle]/feed/route';
-import * as m21 from '@/lib/routes/hiring/public/[handle]/sitemap/route';
-import * as m22 from '@/lib/routes/hiring/templates/[id]/route';
+import * as m20 from '@/lib/routes/hiring/public/[handle]/embed/route';
+import * as m21 from '@/lib/routes/hiring/public/[handle]/feed/route';
+import * as m22 from '@/lib/routes/hiring/public/[handle]/sitemap/route';
+import * as m23 from '@/lib/routes/hiring/templates/[id]/route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,9 +51,10 @@ const d = createDispatcher('zsPath', [
   { pattern: 'jobs/[id]/stages', mod: m17 }, // lib/routes/hiring/jobs/[id]/stages
   { pattern: 'jobs/[id]/team', mod: m18 }, // lib/routes/hiring/jobs/[id]/team
   { pattern: 'offers/[id]', mod: m19 }, // lib/routes/hiring/offers/[id]
-  { pattern: 'public/[handle]/feed', mod: m20 }, // lib/routes/hiring/public/[handle]/feed
-  { pattern: 'public/[handle]/sitemap', mod: m21 }, // lib/routes/hiring/public/[handle]/sitemap
-  { pattern: 'templates/[id]', mod: m22 }, // lib/routes/hiring/templates/[id]
+  { pattern: 'public/[handle]/embed', mod: m20 }, // lib/routes/hiring/public/[handle]/embed
+  { pattern: 'public/[handle]/feed', mod: m21 }, // lib/routes/hiring/public/[handle]/feed
+  { pattern: 'public/[handle]/sitemap', mod: m22 }, // lib/routes/hiring/public/[handle]/sitemap
+  { pattern: 'templates/[id]', mod: m23 }, // lib/routes/hiring/templates/[id]
 ]);
 
 export const GET = d.GET;

@@ -2,6 +2,12 @@
   "subGrouping": "Sub-grouping",
   "boardRows": "Rows",
   "boardRowToggle": "Show or hide the row {name}",
+  "groupTotal": "Group totals",
+  "groupTotals": {
+    "count": "Issues",
+    "estimate": "Estimate"
+  },
+  "estimateTotal": "Estimate total: {n}",
   "search": {
     "title": "Search",
     "label": "Search issues",
@@ -20,5 +26,8 @@
     "fuzzy": "No issue has “{query}” as written. These match with one typo per word.",
     "recent": "Recently viewed",
     "recentClear": "Clear"
+  },
+  "filterOnly": {
+    "hint": "{alt}-click: only this one"
   }
 }

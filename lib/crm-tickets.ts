@@ -19,6 +19,8 @@ import { trashRecords } from './crm-trash';
 import { ownerScopeSql, type OwnerScope, scopeAnd } from './crm-visibility';
 import { maskPrivateRef, maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
 import { changedFields } from './crm-workflow-rules';
+import { appendAdvancedFilters, scopedListFilterFields } from './crm';
+import type { FilterEnv, FilterFieldType, FilterModel } from './crm-filters';
 import {
   CRM_TICKET_PRIORITIES,
   DEFAULT_TICKET_STAGES,
@@ -344,6 +346,10 @@ export interface TicketFilter {
   dealId?: string;
   /** Miembro de esta lista estática de tickets (el filtro "Miembro de la lista" del índice). */
   listId?: string;
+  /** Filtro avanzado (grupos de reglas, lib/crm-filter-model.ts), ya validado contra lo que quien mira ve. */
+  filters?: FilterModel;
+  filterEnv?: FilterEnv & { strictCustom?: boolean };
+  customTypes?: Record<string, FilterFieldType>;
   ownerScope?: OwnerScope;
   sort?: (typeof TICKET_SORTS)[number];
   page?: number;
@@ -353,11 +359,11 @@ export interface TicketFilter {
 const PRIORITY_RANK = `CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END`;
 
 const TICKET_ORDER: Record<NonNullable<TicketFilter['sort']>, string> = {
-  newest: 't.created_at DESC, t.id',
-  oldest: 't.created_at ASC, t.id',
+  newest: 't.created_at DESC, t.rowid DESC',
+  oldest: 't.created_at ASC, t.rowid ASC',
   name: 't.name COLLATE NOCASE ASC, t.id',
   last_activity: 'last_activity_at IS NULL, last_activity_at DESC, t.created_at DESC',
-  priority: `${PRIORITY_RANK}, t.created_at DESC, t.id`,
+  priority: `${PRIORITY_RANK}, t.created_at DESC, t.rowid DESC`,
 };
 
 function ticketWhere(workspaceId: string, f: TicketFilter): { where: string; args: Array<string | number> } {
@@ -413,14 +419,20 @@ function ticketWhere(workspaceId: string, f: TicketFilter): { where: string; arg
   }
   if (f.companyId) {
     const fco = scopeAnd('fco', f.ownerScope);
-    where.push(`t.company_id = ? AND EXISTS (SELECT 1 FROM crm_companies fco WHERE fco.id = t.company_id AND fco.user_id = t.user_id${fco.sql})`);
-    args.push(f.companyId, ...fco.args);
+    // La empresa principal del ticket o una de las demás asociadas (crm_ticket_companies).
+    where.push(
+      `(t.company_id = ? OR EXISTS (SELECT 1 FROM crm_ticket_companies xtco WHERE xtco.ticket_id = t.id AND xtco.company_id = ? AND xtco.user_id = t.user_id))
+       AND EXISTS (SELECT 1 FROM crm_companies fco WHERE fco.id = ? AND fco.user_id = t.user_id${fco.sql})`,
+    );
+    args.push(f.companyId, f.companyId, f.companyId, ...fco.args);
   }
   if (f.dealId) {
     const fd = scopeAnd('fd', f.ownerScope);
     where.push(`t.deal_id = ? AND EXISTS (SELECT 1 FROM crm_deals fd WHERE fd.id = t.deal_id AND fd.user_id = t.user_id${fd.sql})`);
     args.push(f.dealId, ...fd.args);
   }
+  // Filtros avanzados: propiedades del ticket, las propias y las de sus asociados (solo los que quien mira ve).
+  appendAdvancedFilters(where, args, 't', scopedListFilterFields('tickets', f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
   const scope = ownerScopeSql('t', f.ownerScope);
   if (scope.sql) {
     where.push(scope.sql);
@@ -494,7 +506,7 @@ export interface TicketBoardStage extends CrmTicketStageRow {
 /** Tablero de un pipeline (sin `pipelineId`, el primero) por etapa: hasta 100 tickets por columna, por posición. */
 export async function listTicketsForBoard(
   workspaceId: string,
-  f: Pick<TicketFilter, 'q' | 'owner' | 'priority' | 'ownerScope' | 'pipelineId' | 'listId'> = {},
+  f: Pick<TicketFilter, 'q' | 'owner' | 'priority' | 'ownerScope' | 'pipelineId' | 'listId' | 'filters' | 'filterEnv' | 'customTypes'> = {},
   db: Db = getDb(),
 ): Promise<TicketBoardStage[]> {
   const pipelines = await ensureTicketPipelines(workspaceId, {}, db);

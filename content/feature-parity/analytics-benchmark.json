@@ -386,7 +386,7 @@
         "es": "Parámetros de campaña personalizados",
         "pt": "Parâmetros de campanha personalizados"
       },
-      "status": "missing",
+      "status": "have",
       "competitorHas": true
     },
     {
@@ -397,8 +397,13 @@
         "es": "IDs de clic de anuncios en sesiones",
         "pt": "IDs de clique de anúncios em sessões"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "partial",
+      "competitorHas": true,
+      "detail": {
+        "en": "The snippet saves gclid, fbclid, msclkid and other ad click IDs on every event; they are not yet stored on the session",
+        "es": "El snippet guarda gclid, fbclid, msclkid y otros IDs de clic de anuncios en cada evento; todavía no se guardan en la sesión",
+        "pt": "O snippet salva gclid, fbclid, msclkid e outros IDs de clique de anúncios em cada evento; ainda não são salvos na sessão"
+      }
     },
     {
       "id": "geoip-enrichment",
@@ -2417,7 +2422,12 @@
         "es": "Usuarios por paso",
         "pt": "Usuários por etapa"
       },
-      "status": "missing",
+      "detail": {
+        "en": "The count of each step-to-step link and each most common path opens the people behind it, with save as cohort and CSV. Not from a node of the diagram, no list of who dropped off at a node, and no recordings from the list",
+        "es": "La cantidad de cada enlace entre pasos y de cada camino más común abre las personas detrás, con guardar como cohorte y CSV. No desde un nodo del diagrama, sin lista de quién abandonó en un nodo y sin grabaciones desde la lista",
+        "pt": "A quantidade de cada ligação entre etapas e de cada caminho mais comum abre as pessoas por trás, com salvar como coorte e CSV. Não a partir de um nó do diagrama, sem lista de quem desistiu em um nó e sem gravações a partir da lista"
+      },
+      "status": "partial",
       "competitorHas": true
     },
     {

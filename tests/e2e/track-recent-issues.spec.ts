@@ -1,11 +1,16 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { ownWorkspace } from './helpers/own-workspace';
 import { PHONE, settle } from './responsive-audit';
 
 /**
- * Track › Search sin búsqueda muestra los issues vistos hace poco en este navegador, el último primero (como
- * "Recently viewed" de Linear). Se abren con clic o con J y Enter, "Clear" los saca, y al buscar dejan de mostrarse.
- * A 390 sin scroll lateral y con el botón de 40px; capturas en los cinco aspectos, claro y oscuro.
+ * Track › Search sin búsqueda muestra los issues vistos hace poco, el último primero (como "Recently viewed" de
+ * Linear), también los abiertos en otro dispositivo. Se abren con clic o con J y Enter, "Clear" los saca, y al buscar
+ * dejan de mostrarse. A 390 sin scroll lateral y con el botón de 40px; capturas en los cinco aspectos, claro y oscuro.
+ * Workspace propio: la lista vive también en el servidor (por persona) y otros specs abren issues con el usuario demo.
  */
+
+const EMAIL = ownWorkspace('track-recent');
+test.describe.configure({ mode: 'serial' });
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
@@ -38,19 +43,19 @@ async function view(page: Page, issue: Issue) {
   await expect(page.getByText(issue.title).first()).toBeVisible();
 }
 
+/** Vacía la lista de la persona (vive en el servidor). */
 async function clearRecent(page: Page) {
+  const res = await page.request.delete('/api/track/issues/recent');
+  expect(res.ok(), await res.text()).toBe(true);
   await page.goto('/en/app/track/search', { waitUntil: 'networkidle' });
-  await page.evaluate(() => {
-    for (const k of Object.keys(window.localStorage)) if (k.startsWith('zs.track.recent.')) window.localStorage.removeItem(k);
-  });
 }
 
 test.beforeEach(() => {
   test.slow();
 });
 
-test('los issues abiertos salen en Search, el último primero; se abren con teclado y Clear los saca', async ({ page, request }) => {
-  const s = await seed(request);
+test('los issues abiertos salen en Search, el último primero; se abren con teclado y Clear los saca', async ({ page }) => {
+  const s = await seed(page.request);
   await page.setViewportSize({ width: 1280, height: 800 });
   await clearRecent(page);
   await page.reload({ waitUntil: 'networkidle' });
@@ -97,8 +102,8 @@ test('los issues abiertos salen en Search, el último primero; se abren con tecl
   await expect(recent(page)).toHaveCount(0);
 });
 
-test('vistos hace poco a 390 sin scroll lateral, Clear de 40px y en los cinco aspectos', async ({ page, request }) => {
-  const s = await seed(request);
+test('vistos hace poco a 390 sin scroll lateral, Clear de 40px y en los cinco aspectos', async ({ page }) => {
+  const s = await seed(page.request);
   await page.setViewportSize({ width: 1280, height: 800 });
   await clearRecent(page);
   await view(page, s.a);
@@ -125,4 +130,39 @@ test('vistos hace poco a 390 sin scroll lateral, Clear de 40px y en los cinco as
     await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
     await page.emulateMedia({ colorScheme: 'light' });
   }
+});
+
+test('los vistos siguen a la persona a otro dispositivo, y Clear los borra en todos', async ({ page, browser }) => {
+  const s = await seed(page.request);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await clearRecent(page);
+  await view(page, s.a);
+  await view(page, s.b);
+  // Los abiertos se suben en tandas (no una escritura por issue): al salir del issue va lo pendiente.
+  await page.goto('/en/app/track/search', { waitUntil: 'networkidle' });
+  await expect(hits(page)).toHaveCount(2);
+
+  // Otro navegador de la misma persona: sin nada en su localStorage, igual ve los dos, el último primero.
+  const baseURL = test.info().project.use.baseURL!;
+  const other = await browser.newContext({ baseURL, viewport: PHONE });
+  try {
+    await other.addCookies([{ name: 'zs_e2e_as', value: EMAIL, url: baseURL }]);
+    const phone = await other.newPage();
+    await phone.goto('/en/app/track/search', { waitUntil: 'networkidle' });
+    expect(await phone.evaluate(() => Object.keys(window.localStorage).filter((k) => k.startsWith('zs.track.recent.')).length)).toBe(0);
+    await expect(hits(phone)).toHaveCount(2);
+    await expect(hits(phone).nth(0)).toContainText(s.b.identifier);
+    await expect(hits(phone).nth(1)).toContainText(s.a.identifier);
+
+    // Clear en el teléfono los borra también en la compu.
+    const cleared = phone.waitForResponse((r) => r.url().includes('/api/track/issues/recent') && r.request().method() === 'DELETE');
+    await phone.getByTestId('track-search-recent-clear').click();
+    expect((await cleared).ok()).toBe(true);
+    await expect(recent(phone)).toHaveCount(0);
+  } finally {
+    await other.close();
+  }
+  await page.goto('/en/app/track/search', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('track-search-hint')).toBeVisible();
+  await expect(recent(page)).toHaveCount(0);
 });

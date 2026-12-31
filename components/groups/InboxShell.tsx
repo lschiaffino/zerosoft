@@ -46,26 +46,32 @@ import { MuteDialog } from './wa/lazy-dialogs';
 import { ScheduledAllButton, useWhenLabels } from './Scheduled';
 import { StarredAllButton, jumpToLoadedMessage, unstarLinesMessage } from './wa/StarredAll';
 import { MarkAllReadBar } from './wa/MarkAllRead';
+import LinesZeroDialog from './wa/LinesZeroDialog';
 import { useMessageCue } from './wa/useMessageCue';
 import SearchHits from './wa/SearchHits';
+import { SearchKindChips, SearchKindResults, useSearchKindFocus, type KindLoader } from './wa/SearchKinds';
+import type { KindItem, SearchKind } from '@/lib/wa-search-kinds';
 import { highlightParts, LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRelativeTime, useSwitchingTo, useToast } from './ui';
 import Avatar from './wa/Avatar';
 import { useGroupEventText } from './wa/GroupEvent';
 import { decodeSysPreview } from '@/lib/wa-group-events';
+import ReactionPreview from './wa/ReactionPreview';
 import { chatLabel, duration, listTime } from './wa/format';
 import { nameOrPhone } from '@/components/inbox/wa/util';
 import { plainWa } from './wa/rich';
 import { previewKind, withoutPollMark } from './wa/preview-kind';
 import { PREVIEW_KIND_ICON } from './wa/PreviewKindIcon';
-import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
+import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, Lock, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
 import { MessageMenu, type MenuItem } from './ThreadParts';
 import type { ImportStatus } from '@/lib/groups-import';
 import LinesImportNotices from './LinesImportNotices';
+import LineDroppedBanner, { type DroppedLine } from './LineDroppedBanner';
 import DailyBrief, { useDailyBrief } from './DailyBrief';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { EMPTY_FOLDERS, FOLDERS_CHANGED, FolderSelect, LineBadge, LineDot, LineSelector, MoveToFolderModal, lineGroupOf, notifyFoldersChanged, type LineFoldersResponse, type LineGroupOption, type LineOption } from './LineFolders';
+import { useLineLabel } from './useLineLabel';
 import { useChatGestures, type SwipeActions } from '@/components/ui/chat-gestures';
 import { ContextMenu, openInNewWindow, useRowContextMenu, type ContextMenuItem } from '@/components/ui/ContextMenu';
 import { requestChatInfo } from '@/lib/chat-info-request';
@@ -78,13 +84,17 @@ import NewChatDialog from './NewChatDialog';
 import { useDetailsHidden } from './details-hidden';
 import { useConversationZoom } from './wa/useConversationZoom';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
+import { optimisticChatPatch } from '@/lib/groups-optimistic-patch';
 import { onPageReturn } from '@/lib/page-return-client';
 import { useWaLive } from '@/lib/wa-live-client';
 import { linesDraftKey, linesOutbox, unsentLines } from './optimistic';
 import { asDraft } from '@/lib/draft-store';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
 import ClientChat, { preloadChatThread } from './ClientChat';
-import { prefetchChat } from './chat-cache';
+import { forgetChat, prefetchChat } from './chat-cache';
+import ClearChatDialog from './wa/ClearChatDialog';
+import { CLEAR_CHAT_EVENT } from './wa/clear-chat-event';
+import { useChatLock } from '@/components/chat-lock/useChatLock';
 import { titleWithUnread } from '@/lib/wa-message-cue';
 import { useNearEnd } from '@/components/app/useNearEnd';
 import DebouncedInput from '@/components/app/DebouncedInput';
@@ -169,7 +179,11 @@ interface ListData {
   dropped?: DroppedNumber[];
   /** Líneas conectadas que reciben en tandas atrasadas y no se curaron solas (lib/wa-delivery-delay.ts). */
   delayed?: DelayedNumber[];
+  /** Líneas conectadas que no pueden sincronizar el archivado con WhatsApp (lib/wa-archive-sync.ts). */
+  archiveBroken?: ArchiveBrokenNumber[];
   hubspot?: boolean;
+  /** Chats que bloqueó quien mira (la fila "Chats bloqueados", lib/chat-lock.ts). */
+  locked?: number;
 }
 /** Una lista ya vista (por carpeta, línea, filtros y búsqueda): sus filas, el cursor para seguir y dónde quedó el scroll. */
 interface CachedList {
@@ -187,19 +201,20 @@ interface InboxCtx {
 }
 const Ctx = createContext<InboxCtx>({ rows: [], refresh: () => {}, openChat: null });
 
-interface DroppedNumber {
-  id: string;
-  name: string;
-  phone: string;
-  status: string;
-  qr: boolean;
-}
+type DroppedNumber = DroppedLine;
 interface DelayedNumber {
   id: string;
   name: string;
   phone: string;
   maxMin: number;
 }
+interface ArchiveBrokenNumber {
+  id: string;
+  name: string;
+  phone: string;
+}
+/** Avisos de archivado cerrados en esta pestaña (vuelven a aparecer en la próxima sesión). */
+const ARCHIVE_CLOSED_KEY = 'zs-lines-archive-closed';
 export const useGroupsInbox = () => useContext(Ctx);
 
 /** Los filtros que quedaron puestos en esta pestaña del navegador (también los guardados con el formato anterior). */
@@ -247,6 +262,13 @@ const IMPORTS_CLOSED_KEY = 'zs-lines-imports-closed';
 /** Cubrir una línea: en este navegador se recuerda, por línea, que se la está viendo como la organiza su dueña. */
 const coverKey = (lineId: string) => `zs-lines-cover:${lineId}`;
 
+/** La flecha de los renglones de la franja de Filtros (como la de los campos). */
+const LEAD_GO = (
+  <svg className="ui-filter-lead-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+);
+
 export default function InboxShell({
   labels,
   people = [],
@@ -291,6 +313,7 @@ export default function InboxShell({
   const t = useTranslations('groups');
   const tf = useTranslations('common.ui.filter');
   const tAll = useTranslations('inboxWa.markAllRead');
+  const tZero = useTranslations('inbox.zero');
   // Las pestañas de filtro se deslizan de costado: el borde con más para ver se esfuma.
   const filtersEdges = useScrollEdges<HTMLDivElement>();
   const { style: chatStyle } = useChatStyle();
@@ -302,6 +325,21 @@ export default function InboxShell({
   const locale = useLocale();
   const [imports, setImports] = useState<ImportStatus[]>([]);
   const [archivedView, setArchivedView] = useState(false);
+  // "Chats bloqueados" (como WhatsApp): la carpeta que pide el PIN de la persona (lib/chat-lock.ts).
+  const [lockedView, setLockedView] = useState(false);
+  const [lockedTotal, setLockedTotal] = useState(0);
+  const tl = useTranslations('inboxWa.chatLock');
+  const chatLock = useChatLock('lines', {
+    onOpen: () => {
+      setArchivedView(false);
+      setDeletedView(false);
+      setLockedView(true);
+    },
+    onReset: () => {
+      setLockedView(false);
+      setLockedTotal(0);
+    },
+  });
   const [kanban, setKanban] = useKanbanView(initialKanban);
   const [snoozeFor, setSnoozeFor] = useState<ChatDto | null>(null);
   const laterLabels = useWhenLabels();
@@ -312,11 +350,36 @@ export default function InboxShell({
   const [hiddenTotal, setHiddenTotal] = useState(0);
   const [dropped, setDropped] = useState<DroppedNumber[]>([]);
   const [delayed, setDelayed] = useState<DelayedNumber[]>([]);
+  const [archiveBroken, setArchiveBroken] = useState<ArchiveBrokenNumber[]>([]);
+  const [archiveClosed, setArchiveClosed] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(window.sessionStorage.getItem(ARCHIVE_CLOSED_KEY) ?? '[]') as unknown;
+      if (Array.isArray(raw)) setArchiveClosed(raw.filter((x): x is string => typeof x === 'string').slice(-20));
+    } catch {
+      /* vale para esta vista */
+    }
+  }, []);
+  const closeArchiveNotice = (id: string) => {
+    const next = [...archiveClosed.filter((x) => x !== id), id].slice(-20);
+    setArchiveClosed(next);
+    try {
+      window.sessionStorage.setItem(ARCHIVE_CLOSED_KEY, JSON.stringify(next));
+    } catch {
+      /* queda cerrado en esta vista */
+    }
+  };
   const [hiding, setHiding] = useState<ChatDto | null>(null);
+  // "Vaciar chat" (lib/groups-clear.ts): el chat que se pregunta, y un número que cambia para volver a montar el abierto.
+  const [clearing, setClearing] = useState<{ id: string; name: string } | null>(null);
+  const [clearBusy, setClearBusy] = useState(false);
+  const [clearedTick, setClearedTick] = useState(0);
   // Silenciar: el cuadro de WhatsApp Web (8 horas, 1 semana o siempre) para este chat.
   const [muting, setMuting] = useState<ChatDto | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
+  // Llegar a cero (archivar lo viejo de la lista de una vez), como en Inbox.
+  const [zeroOpen, setZeroOpen] = useState(false);
   const [unreadTotal, setUnreadTotal] = useState<number | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p.name || p.email])), [people]);
@@ -377,7 +440,9 @@ export default function InboxShell({
   const [moveIds, setMoveIds] = useState<string[] | null>(null);
   // La pregunta antes de sacar chats de una carpeta del equipo (para todos).
   const [unfileAsk, setUnfileAsk] = useState<{ ids: string[]; team: boolean; name: string } | null>(null);
-  const lineNames = useMemo(() => new Map(numbers.map((n) => [n.id, n.name])), [numbers]);
+  // El nombre de cada línea como en el selector (lib/line-label.ts): "Lauta ···3736", el teléfono o "Sin conectar".
+  const lineText = useLineLabel();
+  const lineNames = useMemo(() => new Map(numbers.map((n) => [n.id, lineText(n)])), [numbers, lineText]);
   const lineColors = useMemo(() => new Map(numbers.map((n) => [n.id, n.color ?? ''])), [numbers]);
   // Los filtros de la lista (pestañas y panel) y, aparte, lo escrito en la búsqueda.
   const [filters, setFilters] = useState<LinesFilters>({});
@@ -392,6 +457,15 @@ export default function InboxShell({
   // HubSpot conectado en el workspace: la bandeja ofrece el filtro de vinculados.
   const [hubspotOn, setHubspotOn] = useState(false);
   const [debounced, setDebounced] = useState('');
+  // Buscar por tipo (components/groups/wa/SearchKinds.tsx): Fotos, Videos, Links, Audio o Documentos de todos los chats.
+  const [searchKind, setSearchKind] = useState<SearchKind | null>(null);
+  const kindFocus = useSearchKindFocus();
+  const loadKind = useCallback<KindLoader>(async (kind, text, before) => {
+    const sp = new URLSearchParams({ kind });
+    if (text) sp.set('q', text);
+    if (before) sp.set('before', before);
+    return (await api<{ items: KindItem[]; more: boolean }>(`/api/groups/search-kind?${sp}`)).data ?? null;
+  }, []);
   // Mandar un mensaje desde un chat encontrado con la búsqueda vuelve a la bandeja (como WhatsApp).
   useOnChatSent(() => {
     setQ('');
@@ -542,7 +616,15 @@ export default function InboxShell({
     }
     setCoverOn(on);
   }, [coverLineId]);
-  const covering = Boolean(coverOn && coverOrg && !listId && !folderSel && !archivedView && !deletedView);
+  // La carpeta se cerró sola (venció o se cerró en otra pestaña): la lista de bloqueados da error y se vuelve a la común.
+  useEffect(() => {
+    if (!lockedView || !error) return;
+    void chatLock.refresh().then((st) => {
+      if (st && !st.unlocked) setLockedView(false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lockedView, error]);
+  const covering = Boolean(coverOn && coverOrg && !listId && !folderSel && !archivedView && !deletedView && !lockedView);
   useEffect(() => {
     wasCovering.current = covering;
   }, [covering]);
@@ -602,7 +684,8 @@ export default function InboxShell({
     if (filtersKey) p.set('f', filtersKey);
     // "Hoy" y "esta semana" empiezan a la medianoche de quien mira.
     if (filters.lastMessage || filters.created) p.set('tz', String(-new Date().getTimezoneOffset()));
-    if (deletedView) p.set('hidden', '1');
+    if (lockedView) p.set('locked', '1');
+    else if (deletedView) p.set('hidden', '1');
     else if (archivedView) p.set('archived', '1');
     if (lineGroupOf(line)) p.set('linegroup', lineGroupOf(line));
     else if (line !== 'all') p.set('number', line);
@@ -614,7 +697,7 @@ export default function InboxShell({
     if (debounced) p.set('q', debounced);
     return p.toString();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtersKey, debounced, archivedView, deletedView, line, folderSel, covering, coverLineId, coverActiveFolder]);
+  }, [filtersKey, debounced, archivedView, deletedView, lockedView, line, folderSel, covering, coverLineId, coverActiveFolder]);
   live.current.unreadOnly = filters.unread === 'yes';
   live.current.current = current;
   const switching = loaded && shownKey !== query;
@@ -696,8 +779,10 @@ export default function InboxShell({
       setImports((cur) => (JSON.stringify(cur) === JSON.stringify(data.imports ?? []) ? cur : (data.imports ?? [])));
       if (data.archived) setArchivedInfo((cur) => (cur.total === data.archived!.total && cur.unread === data.archived!.unread ? cur : data.archived!));
       if (typeof data.hidden === 'number') setHiddenTotal(data.hidden);
+      if (typeof data.locked === 'number') setLockedTotal(data.locked);
       setDropped((cur) => (JSON.stringify(cur) === JSON.stringify(data.dropped ?? []) ? cur : (data.dropped ?? [])));
       setDelayed((cur) => (JSON.stringify(cur) === JSON.stringify(data.delayed ?? []) ? cur : (data.delayed ?? [])));
+      setArchiveBroken((cur) => (JSON.stringify(cur) === JSON.stringify(data.archiveBroken ?? []) ? cur : (data.archiveBroken ?? [])));
       setHubspotOn(data.hubspot === true);
       if (typeof data.unreadChats === 'number') setUnreadTotal(data.unreadChats);
     },
@@ -1014,6 +1099,26 @@ export default function InboxShell({
     showToast(res.complete ? tAll('done', { n: ids.length }) : tAll('more', { n: ids.length }), false, ids.length ? { label: t('swipe.undo'), onClick: () => void undo() } : undefined);
   }
 
+  /**
+   * Llegar a cero (como el de Inbox): la lista abierta con sus filtros, página por página, para que el diálogo cuente y
+   * archive en tandas de 200 (app/api/groups/chats/bulk). Deshacer los desarchiva.
+   */
+  const zeroFetchPage = async (cursor: string) => {
+    const r = await api<ListData>(`/api/groups/chats?${query}&cursor=${encodeURIComponent(cursor)}&limit=200&meta=0`);
+    return r.data ? { rows: r.data.rows, next: r.data.next } : null;
+  };
+  function zeroDone(ids: string[], more: boolean, failed: boolean) {
+    setZeroOpen(false);
+    setSelected(new Set());
+    void load(true);
+    const undo = async () => {
+      for (const part of inBatches(ids, 200)) await api('/api/groups/chats/bulk', { body: { ids: part, action: 'unarchive' } });
+      void load(true);
+    };
+    const text = failed ? tZero('error') : more ? tZero('toastMore', { n: ids.length }) : tZero('toast', { n: ids.length });
+    showToast(text, failed, ids.length ? { label: t('swipe.undo'), onClick: () => void undo() } : undefined);
+  }
+
 
   // Disponible/ausente se cambia en el menú de la cuenta: al cambiar, la lista se recarga (puede haber asignaciones nuevas).
   useEffect(() => {
@@ -1037,11 +1142,44 @@ export default function InboxShell({
   useMessageCue({ rows: cueRows, unread: unreadChats, openId: current });
 
   async function rowAction(c: ChatDto, body: Record<string, unknown>): Promise<boolean> {
+    // La fila cambia en el acto (fijar, silenciar, favorito, leído...); la relectura de abajo la confirma o la deja
+    // como está en el servidor si no se pudo.
+    const ahead = optimisticChatPatch(body);
+    if (ahead) setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, ...ahead } : r)));
     const res = await api(`/api/groups/chats/${c.id}`, { method: 'PATCH', body });
     if (!res.data) showToast(errText(res.error), true);
     void load(true);
     return Boolean(res.data);
   }
+
+  /**
+   * Vaciar chat: los mensajes se borran (los destacados se pueden conservar) y el chat sigue en la lista. Si es el
+   * abierto, se vuelve a montar sin su copia vieja.
+   */
+  async function clearChat(c: { id: string }, keepStarred: boolean) {
+    setClearBusy(true);
+    const res = await api<{ removed: number }>(`/api/groups/chats/${c.id}`, { method: 'POST', body: { action: 'clear', keepStarred } });
+    setClearBusy(false);
+    setClearing(null);
+    if (!res.data) return showToast(errText(res.error), true);
+    forgetChat(c.id);
+    if (c.id === current) {
+      if (serverChat === c.id) setLeftServerChat(c.id);
+      setClearedTick((n) => n + 1);
+    }
+    showToast(t('wa.clearChat.done'));
+    void load(true);
+  }
+
+  // "Vaciar chat" desde el menú ⋯ del chat abierto (ChatThread): la misma pregunta de acá.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; name: string }>).detail;
+      if (d?.id) setClearing({ id: d.id, name: d.name });
+    };
+    window.addEventListener(CLEAR_CHAT_EVENT, on);
+    return () => window.removeEventListener(CLEAR_CHAT_EVENT, on);
+  }, []);
 
   /** Favoritos, como la lista de WhatsApp: sumar o sacar el chat, con Deshacer. */
   async function toggleFavorite(c: ChatDto) {
@@ -1131,6 +1269,30 @@ export default function InboxShell({
     [showToast, t], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  /**
+   * Bloquear (o desbloquear, adentro de "Chats bloqueados") un chat, como WhatsApp: sale de la lista en el acto, se
+   * olvida su copia en la pestaña y, si estaba abierto, se cierra. La primera vez pide poner el PIN.
+   */
+  async function toggleLocked(c: ChatDto) {
+    const on = !lockedView;
+    const ok = on ? await chatLock.lock([c.id]) : await chatLock.unlockChats([c.id]);
+    if (!ok) return;
+    setRows((rs) => rs.filter((r) => r.id !== c.id));
+    setLockedTotal((n) => Math.max(0, n + (on ? 1 : -1)));
+    if (on) {
+      forgetChat(c.id);
+      if (c.id === current) router.push(`/app/lines/inbox${listSuffix}`);
+    }
+    showToast(on ? tl('lockedToast') : tl('unlockedToast'));
+  }
+
+  /** Salir de "Chats bloqueados": la carpeta se cierra (la próxima vez pide el PIN de nuevo). */
+  function leaveLocked() {
+    setLockedView(false);
+    if (current && rowsRef.current.some((r) => r.id === current)) router.push(`/app/lines/inbox${listSuffix}`);
+    void chatLock.relock();
+  }
+
   /** Recuperar un chat eliminado: vuelve a la lista con su historial. */
   function restoreChat(c: ChatDto) {
     void rowAction(c, { hidden: false }).then(() => showToast(t('wa.chatRestored')));
@@ -1163,7 +1325,10 @@ export default function InboxShell({
       { key: 'unread', glyph: c.unread > 0 ? <ReadIcon size={18} /> : <UnreadIcon size={18} />, label: c.unread > 0 ? t('thread.markRead') : t('thread.markUnread'), onSelect: () => void rowAction(c, { read: c.unread > 0 }) },
       { key: 'assign', glyph: <UserPlus size={18} />, label: c.assignedTo === me ? t('wa.unassignMe') : t('wa.assignMe'), onSelect: () => void rowAction(c, { assignedTo: c.assignedTo === me ? null : me }) },
       { key: 'folder', glyph: <FolderIcon size={18} />, label: t('lines.moveToFolder'), onSelect: () => setMoveIds([c.id]) },
-      { key: 'hide', glyph: <Trash size={18} />, label: t('wa.deleteChat'), danger: true, divider: true, onSelect: () => setHiding(c) },
+      { key: 'lock', glyph: <Lock size={18} />, label: lockedView ? tl('unlockChat') : tl('lockChat'), onSelect: () => void toggleLocked(c) },
+      // Vaciar chat (como WhatsApp): borra los mensajes para todo el equipo, así que es de admins (el servidor también lo frena).
+      ...(canExport ? [{ key: 'clear', glyph: <Ban size={18} />, label: t('wa.clearChat.menu'), danger: true, divider: true, onSelect: () => setClearing(c) }] : []),
+      { key: 'hide', glyph: <Trash size={18} />, label: t('wa.deleteChat'), danger: true, divider: !canExport, onSelect: () => setHiding(c) },
     ];
   }
 
@@ -1197,6 +1362,7 @@ export default function InboxShell({
       ...from('close'),
       ...from('assign'),
       ...from('folder'),
+      ...from('lock'),
       {
         key: 'info',
         icon: <InfoIcon size={18} />,
@@ -1209,7 +1375,8 @@ export default function InboxShell({
       },
       // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins (el servidor también lo frena). El CSV, en Detalles.
       ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(c.id)}&${exportQuery(locale)}`) }] : []),
-      ...from('hide', { divider: true }),
+      ...from('clear', { divider: true }),
+      ...from('hide', { divider: !by.clear }),
     ];
   }
 
@@ -1373,7 +1540,7 @@ export default function InboxShell({
               <span className="gr-row-preview">
                 {opts.snippet && c.match ? (
                   // Cada palabra buscada va marcada (no solo la frase entera), igual que en las filas de abajo.
-                  <span>{highlightParts(c.match, debounced).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</span>
+                  <span>{highlightParts(plainWa(c.match), debounced).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</span>
                 ) : draft ? (
                   <>
                     <span className="gr-row-draft">{t('wa.draft')}</span>
@@ -1385,6 +1552,9 @@ export default function InboxShell({
                       ? t(c.presence.state === 'recording' ? 'wa.recordingBy' : 'wa.typingBy', { name: c.presence.name })
                       : t(c.presence.state === 'recording' ? 'wa.recordingAudio' : 'wa.typing')}
                   </span>
+                ) : c.lastReaction ? (
+                  // Lo último del chat es una reacción: "Reaccionaste con 👍 a "…"", como WhatsApp (e Inbox).
+                  <ReactionPreview reaction={c.lastReaction} />
                 ) : decodeSysPreview(c.lastMessagePreview) ? (
                   <span className="gr-row-sys">{sysText(decodeSysPreview(c.lastMessagePreview)!)}</span>
                 ) : c.lastKind === 'deleted' || c.lastMessagePreview === '[deleted]' ? (
@@ -1474,7 +1644,7 @@ export default function InboxShell({
   }
   // Fila "Archivados" arriba de la lista (como WhatsApp), solo en la vista común. También con solo eliminados: ahí adentro está "Eliminados".
   const archivedRow =
-    !archivedView && !debounced && !activeList && isEmptyFilters(filters) && (archivedInfo.total > 0 || hiddenTotal > 0) ? (
+    !archivedView && !lockedView && !debounced && !activeList && isEmptyFilters(filters) && (archivedInfo.total > 0 || hiddenTotal > 0) ? (
       <button type="button" className="wa-archived-row" onClick={() => setArchivedView(true)}>
         <span className="wa-archived-icon">
           <ArchiveIcon size={20} />
@@ -1483,7 +1653,18 @@ export default function InboxShell({
         {archivedInfo.unread > 0 && <span className="wa-archived-count">{archivedInfo.unread}</span>}
       </button>
     ) : null;
-  const agentsRowEl = agentsRow && !archivedView && !debounced && !activeList && isEmptyFilters(filters) ? <AgentsRow {...agentsRow} /> : null;
+  // Fila "Chats bloqueados" arriba de todo (como WhatsApp), solo si la persona bloqueó alguno. Abre con el PIN.
+  const lockedRow =
+    !archivedView && !lockedView && !debounced && !activeList && isEmptyFilters(filters) && lockedTotal > 0 ? (
+      <button type="button" className="wa-archived-row wa-locked-row" onClick={() => void chatLock.openFolder()} data-testid="chat-lock-entry">
+        <span className="wa-archived-icon">
+          <Lock size={20} />
+        </span>
+        <span className="wa-archived-label">{tl('folder')}</span>
+        <span className="wa-archived-count wa-locked-count">{lockedTotal}</span>
+      </button>
+    ) : null;
+  const agentsRowEl = agentsRow && !archivedView && !lockedView && !debounced && !activeList && isEmptyFilters(filters) ? <AgentsRow {...agentsRow} /> : null;
   // Lo que guarda una lista: los filtros puestos más la búsqueda.
   const listFilters: SavedListFilters = parseLinesFilters({ ...filters, q: debounced });
   const dirty = activeList ? serializeLinesFilters(listFilters) !== serializeLinesFilters(activeList.filters) : false;
@@ -1557,7 +1738,7 @@ export default function InboxShell({
         category: 'channel',
         label: t('fp.lines'),
         keywords: t('fp.kw.lines'),
-        options: numbers.map((n) => ({ id: n.id, label: n.name, hint: n.ownerName || undefined })),
+        options: numbers.map((n) => ({ id: n.id, label: lineNames.get(n.id) ?? n.name, hint: n.ownerName || undefined })),
       });
     }
     out.push(
@@ -1620,7 +1801,7 @@ export default function InboxShell({
       });
     }
     return out;
-  }, [t, people, me, teams, numbers, labels, properties, hubspotOn, filters.teams, filters.lines, filters.props, filters.hubspot, filters.hsProps]);
+  }, [t, people, me, teams, numbers, lineNames, labels, properties, hubspotOn, filters.teams, filters.lines, filters.props, filters.hubspot, filters.hsProps]);
   const values = useMemo(() => filtersToValues(filters, propKinds), [filters, propKinds]);
   const chipStrings = useMemo<ChipStrings>(() => {
     const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -1664,7 +1845,9 @@ export default function InboxShell({
   }
   const emptyText = debounced
     ? t('inbox.noResults')
-    : deletedView
+    : lockedView
+      ? tl('empty')
+      : deletedView
       ? t('wa.deletedEmpty')
       : archivedView
       ? t('wa.archivedEmpty')
@@ -1746,18 +1929,6 @@ export default function InboxShell({
     setCoverList(null);
     setCoverFolder(id);
   };
-  // "Copiar a mis listas": una lista propia y privada con los mismos filtros, fija en esta línea. La de la dueña no se toca.
-  async function copyCoverList() {
-    if (!coverActiveList) return;
-    const name = coverActiveList.name;
-    const r = await api<SavedListDto>('/api/groups/lists', { body: { name, shared: false, filters: { ...coverActiveList.filters, lines: [coverLineId] } } });
-    if (!r.data) return showToast(errText(r.error), true);
-    const created = r.data;
-    setLists((ls) => [...ls, created]);
-    notifyListsChanged();
-    showToast(t('cover.copied', { name }));
-  }
-
   // "Mi copia": la organización de la dueña pasa a listas y carpetas propias, para cambiarlas sin tocar las de ella
   // (lib/groups-cover.ts copyLineOrganization). Un clic, una escritura; después se vuelve a la organización propia.
   const [copyingCover, setCopyingCover] = useState(false);
@@ -1825,27 +1996,18 @@ export default function InboxShell({
                 </button>
               </div>
             )}
-            {coverOrg && !covering && !archivedView && !deletedView && (
-              <p className="gr-cover-offer">
-                <button type="button" className="btn btn-secondary btn-sm gr-cover-btn" aria-pressed={false} onClick={enterCover} data-testid="lines-cover-enter">
-                  {t('cover.enter', { name: coverOrg.owner.name })}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" disabled={copyingCover} onClick={() => void copyCoverAll()} data-testid="lines-cover-copy-all">
-                  {t('cover.copyAll')}
-                </button>
-              </p>
-            )}
+            {/* Mirando lo de la dueña: un renglón que avisa que es solo para leer y un "Volver" chico. Entrar, guardarlo
+                como propio y volver están en Filtros, para no sumar botones a la bandeja. */}
             {covering && coverOrg && (
               <section className="gr-cover" aria-label={t('cover.label', { name: coverOrg.owner.name })} data-testid="lines-cover">
-                <p className="gr-cover-note ui-help" data-testid="lines-cover-note">
-                  {t('cover.banner', { name: coverOrg.owner.name })}
+                <p className="gr-cover-head">
+                  <span className="gr-cover-note ui-help" data-testid="lines-cover-note">
+                    {t('cover.banner', { name: coverOrg.owner.name })}
+                  </span>
+                  <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" onClick={exitCover} aria-label={t('cover.exit')} data-testid="lines-cover-exit">
+                    {t('cover.back')}
+                  </button>
                 </p>
-                <button type="button" className="btn btn-secondary btn-sm gr-cover-btn" aria-pressed={true} onClick={exitCover} data-testid="lines-cover-exit">
-                  {t('cover.exit')}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" disabled={copyingCover} onClick={() => void copyCoverAll()} data-testid="lines-cover-copy-all">
-                  {t('cover.copyAll')}
-                </button>
                 <nav className="gr-list-views" aria-label={t('cover.views', { name: coverOrg.owner.name })} data-testid="lines-cover-views">
                   <button type="button" className={`gr-view${!coverActiveList && !coverActiveFolder ? ' is-on' : ''}`} aria-pressed={!coverActiveList && !coverActiveFolder} onClick={() => pickCoverList(null)} data-testid="lines-cover-all">
                     {t('lists.allChats')}
@@ -1866,14 +2028,6 @@ export default function InboxShell({
                       </button>
                     ))}
                   </nav>
-                )}
-                {coverActiveList && (
-                  <p className="gr-list-meta ui-help">
-                    {t('cover.readOnly', { name: coverOrg.owner.name })}
-                    <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" onClick={() => void copyCoverList()} data-testid="lines-cover-copy">
-                      {t('cover.copy')}
-                    </button>
-                  </p>
                 )}
               </section>
             )}
@@ -1953,8 +2107,12 @@ export default function InboxShell({
                 setDebounced(v.trim());
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
+                if (e.key !== 'Escape') return;
+                // Con un tipo elegido, Esc vuelve a los chats; si no, deja el buscador.
+                if (searchKind) setSearchKind(null);
+                else (e.target as HTMLInputElement).blur();
               }}
+              {...kindFocus.bind}
               placeholder={touch ? t('inbox.searchPlaceholderTouch') : t('inbox.searchPlaceholder')}
               aria-label={t('inbox.search')}
             />
@@ -1986,6 +2144,7 @@ export default function InboxShell({
               aria-pressed={selectMode}
               aria-label={t('wa.selectChats')}
               title={t('wa.selectChats')}
+              data-testid="lines-select-mode"
               onClick={() => {
                 setSelectMode((v) => !v);
                 setSelected(new Set());
@@ -1994,10 +2153,17 @@ export default function InboxShell({
               <CheckIcon size={20} />
             </button>
             </div>
+            {/* Mientras se busca, los filtros por tipo del buscador de WhatsApp (Fotos, Videos, Links, Audio, Documentos). */}
+            {(kindFocus.focused || debounced !== '' || searchKind) && !archivedView && !deletedView && (
+              <SearchKindChips value={searchKind} onChange={setSearchKind} bind={kindFocus.bind} />
+            )}
             <FilterChips chips={chips} onRemove={removeChip} onClear={() => applyFilters({})} onOpen={(id) => openPanel(id)}>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSaving('new')}>
-                {t('lists.save')}
-              </button>
+              {/* Mirando lo de la dueña, guardar va por Filtros › "Guardar en mis listas". */}
+              {!covering && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSaving('new')}>
+                  {t('lists.save')}
+                </button>
+              )}
             </FilterChips>
             {/* Cada pestaña es un atajo de un campo del panel: marcada cuando ese filtro está puesto, también si se puso desde el panel. */}
             <div ref={filtersEdges} className="gr-filters" role="tablist" aria-multiselectable="true" aria-label={t('inbox.filters')} data-tour="lines-filters">
@@ -2012,6 +2178,16 @@ export default function InboxShell({
             </div>
             {/* En No leídos: "Marcar todo como leído", como el menú de la lista de WhatsApp Web. */}
             {filters.unread === 'yes' && !archivedView && !deletedView && rows.some((r) => r.unread > 0 || r.markedUnread) && <MarkAllReadBar onRun={markAllRead} />}
+            {/* Llegar a cero: al elegir chats (sin ninguno marcado todavía), en la bandeja, sus carpetas y listas, sin búsqueda.
+                Va en su propia fila para no achicar el buscador; en Archivados y Eliminados no hay nada que archivar. */}
+            {selectMode && visibleSelected.length === 0 && !archivedView && !deletedView && !debounced && (
+              <div className="wa-allread" data-testid="lines-zero-bar">
+                <button type="button" className="btn btn-ghost btn-sm wa-allread-btn" onClick={() => setZeroOpen(true)} aria-haspopup="dialog" data-testid="lines-zero-button">
+                  <ArchiveIcon size={16} />
+                  <span>{tZero('button')}</span>
+                </button>
+              </div>
+            )}
           </div>
           {visibleSelected.length > 0 && (
             <div className="gr-bulkbar" role="toolbar" aria-label={t('bulkInbox.label')}>
@@ -2102,15 +2278,16 @@ export default function InboxShell({
           )}
           {/* Con una línea elegida, solo sus avisos: los de otra línea no son de esta vista. */}
           {dropped.filter((n) => inLine(n.id) && !importsClosed.includes(`drop:${n.id}`)).map((n) => (
-            <div key={n.id} className="wa-import is-bad wa-dropped" role="alert">
-              <span>{t('wa.lineDropped', { name: n.name || (n.phone ? `+${n.phone}` : t('wa.line')) })}</span>
-              <Link className="btn btn-secondary btn-sm" href={`/app/lines/settings?tab=numbers&reconnect=${n.id}`}>
-                {n.qr ? t('wa.rescan') : t('wa.reconnect')}
-              </Link>
-              <button type="button" className="wa-icon-btn wa-import-close" onClick={() => closeImport(`drop:${n.id}`)} aria-label={t('common.close')} title={t('common.close')}>
-                <Close size={16} />
-              </button>
-            </div>
+            <LineDroppedBanner
+              key={n.id}
+              line={n}
+              onClose={() => closeImport(`drop:${n.id}`)}
+              onMoved={() => {
+                refresh();
+                router.refresh();
+              }}
+              toast={showToast}
+            />
           ))}
           {/* Una línea conectada que recibe en tandas atrasadas y no se curó sola (lib/wa-delivery-delay.ts). */}
           {delayed.filter((n) => inLine(n.id) && !importsClosed.includes(`late:${n.id}`)).map((n) => (
@@ -2124,7 +2301,31 @@ export default function InboxShell({
               </button>
             </div>
           ))}
-          {archivedView && !deletedView && (
+          {/* Una línea que no puede sincronizar el archivado con WhatsApp (lib/wa-archive-sync.ts): se cierra por sesión. */}
+          {archiveBroken.filter((n) => inLine(n.id) && !archiveClosed.includes(n.id)).map((n) => (
+            <div key={`arch-${n.id}`} className="wa-import is-bad wa-dropped wa-archive-notice" role="status" data-testid="lines-archive-notice" data-number={n.id}>
+              <span>{archiveBroken.length > 1 ? t('wa.archiveNoticeNamed', { name: n.name || (n.phone ? `+${n.phone}` : t('wa.line')) }) : t('wa.archiveNotice')}</span>
+              <Link className="btn btn-secondary btn-sm" href={`/app/lines/settings?tab=numbers&relink=${n.id}`} data-testid="lines-archive-fix">
+                {t('wa.archiveNoticeFix')}
+              </Link>
+              <button type="button" className="wa-icon-btn wa-import-close" onClick={() => closeArchiveNotice(n.id)} aria-label={t('common.close')} title={t('common.close')} data-testid="lines-archive-close">
+                <Close size={16} />
+              </button>
+            </div>
+          ))}
+          {lockedView && (
+            <div className="wa-archived-head wa-locked-head" data-testid="chat-lock-head">
+              <button type="button" className="wa-icon-btn" onClick={leaveLocked} aria-label={tl('relock')} title={tl('relock')} data-testid="chat-lock-back">
+                <ArrowLeft size={22} />
+              </button>
+              <h3>{tl('folder')}</h3>
+              <button type="button" className="btn btn-ghost btn-sm wa-locked-pin" onClick={chatLock.changePin} data-testid="chat-lock-change-pin">
+                {tl('changePin')}
+              </button>
+            </div>
+          )}
+          {lockedView && <p className="wa-deleted-note">{tl('note')}</p>}
+          {archivedView && !deletedView && !lockedView && (
             <div className="wa-archived-head">
               <button
                 type="button"
@@ -2172,10 +2373,22 @@ export default function InboxShell({
               </button>
             </div>
           )}
-          {kanban ? (
+          {searchKind && !archivedView && !deletedView ? (
+            <SearchKindResults
+              kind={searchKind}
+              q={debounced}
+              load={loadKind}
+              onOpen={(it) => jumpToLoadedMessage(it.id) || pickSearchHit(it.chatId, it.id)}
+              onBack={() => {
+                setSearchKind(null);
+                searchRef.current?.focus();
+              }}
+            />
+          ) : kanban ? (
             <>
               {briefCard('div', true)}
               {agentsRowEl}
+              {lockedRow}
               {archivedRow}
               <InboxKanban query={query} listRows={rows} current={current} listSuffix={listSuffix} numbers={numbers} people={people} manyLines={manyLines && numbers.length > 1} emptyText={emptyText} />
             </>
@@ -2190,6 +2403,7 @@ export default function InboxShell({
             <>
               {briefCard('div')}
               {agentsRowEl}
+              {lockedRow}
               {archivedRow}
               <p className="gr-list-empty">{emptyText}</p>
             </>
@@ -2197,6 +2411,7 @@ export default function InboxShell({
             <ul ref={rowsBox} className={`gr-rows${visibleSelected.length > 0 || selectMode ? ' is-selecting' : ''}${switching ? ' is-stale' : ''}`} aria-busy={switching || undefined} data-list={shownKey} data-chat-list data-tour="lines-chat-list">
               {briefCard('li')}
               {agentsRowEl && <li>{agentsRowEl}</li>}
+              {lockedRow && <li>{lockedRow}</li>}
               {archivedRow && <li>{archivedRow}</li>}
               {debounced ? (
                 <>
@@ -2227,7 +2442,7 @@ export default function InboxShell({
           )}
         </section>
         {/* El chat de la página (la primera carga o una navegación del servidor) o el abierto desde la lista. */}
-        {serverChatShown ? children : <ClientChat key={current} id={current!} refresh={serverTick} />}
+        {serverChatShown ? children : <ClientChat key={`${current}:${clearedTick}`} id={current!} refresh={serverTick} />}
         <PanelSplitters me={me} hasDetails={!detailsHidden} labels={{ list: t('inbox.resizeList'), details: t('inbox.resizeDetails'), hint: t('inbox.resizeHint') }} />
       </div>
       <FilterPanel
@@ -2247,14 +2462,71 @@ export default function InboxShell({
         renderCustom={(field, value, onChange) =>
           field.id === 'hsProps' ? <HubspotFilter immediate value={Array.isArray(value) ? (value as HubspotPropFilter[]) : NO_HS} onChange={(next) => onChange(next.length ? next : undefined)} /> : null
         }
-        extraAction={{
-          label: t('lists.save'),
-          onClick: (next) => {
-            setPanelOpen(false);
-            applyFilters(valuesToFilters(next));
-            setSaving('new');
-          },
-        }}
+        // Mirando lo de la dueña no hay "Guardar como lista" en el pie: guardar su organización va en la franja de arriba.
+        extraAction={
+          covering
+            ? undefined
+            : {
+                label: t('lists.save'),
+                onClick: (next) => {
+                  setPanelOpen(false);
+                  applyFilters(valuesToFilters(next));
+                  setSaving('new');
+                },
+              }
+        }
+        lead={
+          coverOrg && (covering || (!archivedView && !deletedView && !lockedView)) ? (
+            <>
+              <p className="ui-filter-lead-label">{covering ? t('cover.label', { name: coverOrg.owner.name }) : t('cover.leadLabel')}</p>
+              {covering ? (
+                <>
+                  <p className="ui-filter-lead-text">{t('cover.leadOn', { name: coverOrg.owner.name })}</p>
+                  <div className="ui-filter-lead-actions">
+                    <button
+                      type="button"
+                      className="ui-filter-item ui-filter-lead-item"
+                      disabled={copyingCover}
+                      data-testid="lines-cover-copy-all"
+                      onClick={() => {
+                        setPanelOpen(false);
+                        void copyCoverAll();
+                      }}
+                    >
+                      <span className="ui-filter-item-name">{t('cover.copyAll')}</span>
+                      {LEAD_GO}
+                    </button>
+                    <button
+                      type="button"
+                      className="ui-filter-item ui-filter-lead-item"
+                      data-testid="lines-cover-leave"
+                      onClick={() => {
+                        setPanelOpen(false);
+                        exitCover();
+                      }}
+                    >
+                      <span className="ui-filter-item-name">{t('cover.exit')}</span>
+                      {LEAD_GO}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="ui-filter-item ui-filter-lead-item"
+                  data-testid="lines-cover-enter"
+                  onClick={() => {
+                    setPanelOpen(false);
+                    enterCover();
+                  }}
+                >
+                  <span className="ui-filter-item-name">{t('cover.enter', { name: coverOrg.owner.name })}</span>
+                  {LEAD_GO}
+                </button>
+              )}
+            </>
+          ) : null
+        }
       />
       <SaveListModal
         mode={saving}
@@ -2276,6 +2548,16 @@ export default function InboxShell({
           if (c) void muteChat(c, choice);
         }}
         onCancel={() => setMuting(null)}
+      />
+      <ClearChatDialog
+        open={!!clearing}
+        name={clearing?.name ?? ''}
+        shared
+        busy={clearBusy}
+        onConfirm={({ keepStarred }) => {
+          if (clearing) void clearChat(clearing, keepStarred);
+        }}
+        onCancel={() => setClearing(null)}
       />
       <ConfirmDialog
         open={!!hiding}
@@ -2354,7 +2636,19 @@ export default function InboxShell({
       />
       {gestures.layer}
       <ContextMenu anchor={ctxMenu.open?.anchor ?? null} items={ctxMenu.open ? ctxItems(ctxMenu.open.id) : []} onClose={ctxMenu.close} />
+      {zeroOpen && (
+        <LinesZeroDialog
+          open
+          where={activeList ? activeList.name : t('inbox.title')}
+          listKey={query}
+          fetchPage={zeroFetchPage}
+          archive={async (ids) => Boolean((await api('/api/groups/chats/bulk', { body: { ids, action: 'archive' } })).data)}
+          onClose={() => setZeroOpen(false)}
+          onDone={zeroDone}
+        />
+      )}
       {toast}
+      {chatLock.dialogs}
     </Ctx.Provider>
   );
 }

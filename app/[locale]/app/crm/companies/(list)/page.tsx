@@ -18,7 +18,7 @@ import {
 import type { BulkEditField } from '@/components/crm/BulkEditControls';
 import { customBulkFields } from '@/components/crm/bulkFields';
 import { customCells, customColumns, customFilterTypes, extraSortOptions } from '@/components/crm/customFieldViews';
-import { isExtraSort, type ExtraSort } from '@/lib/crm-list-sort';
+import { isExtraSort, thenBySort, type ExtraSort } from '@/lib/crm-list-sort';
 import { formatActivityDate } from '@/lib/crm-activity-dates';
 import { listMembers } from '@/lib/teams';
 import { optionHelpersFor } from '@/lib/crm-property-options';
@@ -27,7 +27,7 @@ import CompanyFilters from '@/components/crm/CompanyFilters';
 import CompaniesTable, { type CompanyRow } from '@/components/crm/CompaniesTable';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
-import { associatedFilterSets, companyFilterFields, filterFieldShapes } from '@/components/crm/advancedFilterFields';
+import { associatedFilterSets, companyFilterFields, filterFieldShapes, objectAssocFilterFields, objectAssocSources } from '@/components/crm/advancedFilterFields';
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
 import { listFilterModel } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
@@ -42,6 +42,8 @@ import CrmPager from '@/components/crm/CrmPager';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { crmTranslations } from '@/lib/crm-property-labels';
+import { assocFilterLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocFilterContext } from '@/lib/crm-assoc-filter-context';
 
 export const dynamic = 'force-dynamic';
 
@@ -109,6 +111,8 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
     COMPANY_SORTS.includes(sortParam ?? '') || isExtraSort(sortParam, customTypes)
       ? (sortParam as NonNullable<CompanyFilter['sort']>)
       : 'newest';
+  // "Después por": otro orden de otra columna que desempata el primero (con Más nuevos/antiguos no hay empates).
+  const sort2 = thenBySort(sort, state.sort2, (v) => COMPANY_SORTS.includes(v) || isExtraSort(v, customTypes));
 
   // Industrias presentes para el filtro (select): solo las de empresas que la persona ve.
   const industries = await listIndustries(user.id, scope);
@@ -137,9 +141,10 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
     industries: industries.map((ind) => ({ value: ind, label: ind })),
     lifecycles,
   });
-  // Filtrar por los contactos y los deals asociados (los pipelines que ve quien mira).
+  // Filtrar por los contactos, los deals y los leads asociados (los pipelines que ve quien mira).
+  const assocCtx = await assocFilterContext(sessionFieldViewer(user), user.id, 'companies');
   filterFields.push(
-    ...associatedFilterSets((k) => t(k), ['contact', 'deal'], {
+    ...associatedFilterSets((k) => t(k), ['contact', 'deal', 'lead', 'ticket'], {
       owners,
       lifecycles,
       leadStatuses: crmOpts.all('leadStatus'),
@@ -147,12 +152,18 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
       priorities: crmOpts.all('priority'),
       industries: [],
       pipelines: await listPipelinesWithStages(user.id, scope),
+      labels: assocFilterLabelOptions('companies', await listAssociationLabels(user.id), (k) => t(`enums.contactCompanyLabel.${k}`)),
+      customDefs: assocCtx.customDefs,
+      leadStages: assocCtx.leadStages,
+      ticketPipelines: assocCtx.ticketPipelines,
     }),
   );
+  // Los registros de los objetos propios asociados (un grupo por objeto).
+  filterFields.push(...objectAssocFilterFields((k) => t(k), objectAssocSources(assocCtx.objects, (k, v) => t(k, v)), owners));
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).
   const filterModel = listFilterModel(rawFilters, 'companies', {
     customTypes,
-    env: { viewerId: realUserId(user), timeZone, strictCustom: true },
+    env: { viewerId: realUserId(user), timeZone, strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     shapes: filterFieldShapes(filterFields),
   });
   const advancedCount = countFilterRules(filterModel);
@@ -175,9 +186,10 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
       ? Object.fromEntries(Object.entries(custom).filter(([k]) => customFieldDefs.some((d) => d.name === k)))
       : undefined,
     filters: advancedCount ? filterModel : undefined,
-    filterEnv: { viewerId: realUserId(user), timeZone, strictCustom: true },
+    filterEnv: { viewerId: realUserId(user), timeZone, strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     customTypes,
     sort,
+    sort2: sort2 || undefined,
     page,
     pageSize,
   });
@@ -278,6 +290,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
   });
   if (filtersParam) query.filters = filtersParam;
   if (sort !== 'newest') query.sort = sort;
+  if (sort2) query.sort2 = sort2;
   // Estado de la vista (para guardarla) y params que conservan los links del listado.
   const viewState = { ...query };
   if (qf) {
@@ -360,6 +373,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
         custom={custom}
         advanced={filtersParam || undefined}
         sort={sort}
+        sort2={sort2}
         industries={industries}
         lifecycles={lifecycles}
         owners={owners}

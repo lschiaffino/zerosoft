@@ -305,6 +305,8 @@ tr:hover .hs-open, .hs-open:focus-visible { opacity: 1; }
   /* La búsqueda cede espacio antes de que las acciones pasen a otra línea (nunca se salen de la pantalla). */
   .deals-filter-bar .filter-toolbar .filter-search { flex: 1 1 160px; min-width: 160px; max-width: 280px; }
   .deals-filter-bar .filter-right { flex-wrap: nowrap; flex: none; }
+  /* Con "Después por" hay un select más: si no entra, las acciones bajan de línea dentro del grupo. */
+  .deals-filter-bar .filter-right:has(.filter-sort2) { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 }
 /* Filtros rápidos: del ancho de lo que dicen (no del nombre más largo de la lista), como en HubSpot. */
 .filter-quick .filter-select:not(.filter-btn) { width: auto; max-width: 220px; field-sizing: content; padding-right: 30px; }

@@ -50,6 +50,8 @@
     "copyLink": "Copiar link",
     "copyContents": "Copiar conteúdo da página",
     "duplicate": "Duplicar",
+    "expandAllToggles": "Abrir os recolhíveis",
+    "collapseAllToggles": "Fechar os recolhíveis",
     "archive": "Arquivar",
     "smallText": "Texto pequeno",
     "stats": "{words} palavras · {characters} caracteres · {minutes} min de leitura",
@@ -85,6 +87,7 @@
       "title": "Emoji"
     },
     "blockMenu": {
+      "replace": "Substituir",
       "turnInto": "Transformar em",
       "duplicate": "Duplicar",
       "delete": "Excluir",
@@ -219,6 +222,7 @@
       "inline": "Em linha"
     },
     "media": {
+      "replace": "Substituir arquivo",
       "videoLabel": "Vídeo: {name}",
       "audioLabel": "Áudio: {name}",
       "pdfLabel": "PDF: {name}",
@@ -395,6 +399,8 @@
       "moveRowDown": "Mover linha para baixo",
       "moveColLeft": "Mover coluna para a esquerda",
       "moveColRight": "Mover coluna para a direita",
+      "sortAsc": "Ordenar a coluna de A a Z",
+      "sortDesc": "Ordenar a coluna de Z a A",
       "duplicateRow": "Duplicar linha",
       "duplicateColumn": "Duplicar coluna",
       "resizeColumn": "Mudar a largura da coluna {col}",
@@ -406,13 +412,33 @@
         "col": "Coluna",
         "none": "Sem fundo"
       },
-      "format": "Formato do texto"
+      "format": "Formato do texto",
+      "cellRange": "{from} até {to}",
+      "mergeCells": "Mesclar células",
+      "mergeRight": "Mesclar com a célula à direita",
+      "mergeDown": "Mesclar com a célula abaixo",
+      "unmergeCells": "Desfazer mesclagem",
+      "mergeHint": "Shift+clique em outra célula para escolher um intervalo"
     },
     "font": {
       "title": "Fonte",
       "default": "Padrão",
       "serif": "Serif",
       "mono": "Mono"
+    },
+    "find": {
+      "label": "Buscar na página",
+      "placeholder": "Buscar na página",
+      "count": "{current}/{total}",
+      "none": "Nenhum resultado",
+      "previous": "Resultado anterior",
+      "next": "Próximo resultado",
+      "close": "Fechar",
+      "toggleReplace": "Localizar e substituir",
+      "replacePlaceholder": "Substituir por",
+      "replace": "Substituir",
+      "replaceAll": "Substituir tudo",
+      "replaced": "{count, plural, =0 {Nada substituído} one {1 substituição} other {# substituições}}"
     }
   },
   "database": {
@@ -570,6 +596,7 @@
     "removeValue": "Remover {name}",
     "defaults": {
       "name": "Nome",
+      "column": "Coluna {n}",
       "status": "Status",
       "due": "Prazo",
       "notStarted": "Não iniciado",
@@ -867,9 +894,23 @@
       "symbols": "Símbolos",
       "nature": "Natureza",
       "food": "Comida",
+      "people": "Pessoas",
+      "travel": "Viagens e lugares",
+      "activities": "Atividades",
+      "flags": "Bandeiras",
       "results": "Resultados"
     },
-    "upload": "Enviar imagem"
+    "groups": "Grupos de emojis",
+    "upload": "Enviar imagem",
+    "skinTone": "Tom de pele",
+    "tones": {
+      "0": "Padrão",
+      "1": "Claro",
+      "2": "Médio-claro",
+      "3": "Médio",
+      "4": "Médio-escuro",
+      "5": "Escuro"
+    }
   },
   "share": {
     "title": "Compartilhar",
@@ -983,10 +1024,21 @@
     "title": "Lixeira",
     "restore": "Restaurar",
     "deleteForever": "Excluir para sempre",
-    "confirmDelete": "Excluir esta página para sempre? Esta ação não pode ser desfeita.",
+    "deleteOneTitle": "Excluir “{title}” para sempre?",
+    "deleteOneBody": "Suas subpáginas, versões e comentários também são excluídos. Não é possível desfazer.",
     "help": "Páginas na lixeira mantêm suas subpáginas. Restaure-as ou exclua para sempre.",
     "empty": "A lixeira está vazia.",
-    "count": "{count, plural, one {# página} other {# páginas}}"
+    "count": "{count, plural, one {# página} other {# páginas}}",
+    "search": "Buscar na lixeira",
+    "selectAll": "Selecionar todas",
+    "selectPage": "Selecionar {title}",
+    "selectedCount": "{count, plural, one {# selecionada} other {# selecionadas}}",
+    "clearSelection": "Limpar a seleção",
+    "deleteSelectedTitle": "{count, plural, one {Excluir # página para sempre?} other {Excluir # páginas para sempre?}}",
+    "deleteSelectedBody": "Suas subpáginas, versões e comentários também são excluídos. Esta ação não pode ser desfeita.",
+    "bulkFailed": "{count, plural, one {Não foi possível alterar # página. Tente de novo.} other {Não foi possível alterar # páginas. Tente de novo.}}",
+    "noMatch": "Nenhuma página da lixeira corresponde à sua busca.",
+    "cancel": "Cancelar"
   },
   "comments": {
     "title": "Comentários",
@@ -1086,7 +1138,10 @@
       "removed": "Removido",
       "changed": "Alterado"
     },
-    "blockType": "Bloco: {type}"
+    "blockType": "Bloco: {type}",
+    "restoreBlock": "Restaurar bloco",
+    "restoreBlockLabel": "Restaurar este bloco: {text}",
+    "blockRestored": "Bloco restaurado. Desfazer (⌘Z ou Ctrl+Z) volta atrás."
   },
   "export": {
     "markdown": "Exportar como Markdown",
@@ -1160,6 +1215,8 @@
         "365": "Último ano"
       },
       "in": "Em",
+      "by": "De",
+      "anyone": "Qualquer pessoa",
       "anywhere": "Todos os lugares",
       "noTeamspace": "Fora dos teamspaces",
       "titles": "Só títulos",

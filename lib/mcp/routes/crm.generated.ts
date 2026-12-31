@@ -28,6 +28,7 @@ import * as r_crm_apps_e2856b from "@/app/api/crm/apps/route";
 import * as r_crm_assignment_166bf2 from "@/app/api/crm/assignment/route";
 import * as r_crm_assignment_availability_4bec32 from "@/app/api/crm/assignment/availability/route";
 import * as r_crm_association_labels_ad63e4 from "@/app/api/crm/association-labels/route";
+import * as r_crm_association_limits_574df1 from "@/app/api/crm/association-limits/route";
 import * as r_crm_associations_aab74e from "@/app/api/crm/associations/route";
 import * as r_crm_associations_search_cf1bb3 from "@/app/api/crm/associations/search/route";
 import * as r_crm_audit_e80cc9 from "@/app/api/crm/audit/route";
@@ -82,11 +83,13 @@ import * as r_crm_documents_id_links_ebe6e3 from "@/lib/routes/crm/documents/[id
 import * as r_crm_email_drafts_aed192 from "@/app/api/crm/email-drafts/route";
 import * as r_crm_email_settings_cf1795 from "@/app/api/crm/email-settings/route";
 import * as r_crm_email_settings_personal_063977 from "@/app/api/crm/email-settings/personal/route";
+import * as r_crm_email_settings_personal_image_5d3e57 from "@/app/api/crm/email-settings/personal/image/route";
 import * as r_crm_email_templates_2f72b2 from "@/app/api/crm/email-templates/route";
 import * as r_crm_email_templates_id_f189f8 from "@/lib/routes/crm/email-templates/[id]/route";
 import * as r_crm_email_templates_preview_86a0df from "@/app/api/crm/email-templates/preview/route";
 import * as r_crm_emails_d7a823 from "@/app/api/crm/emails/route";
 import * as r_crm_emails_draft_3af3c6 from "@/app/api/crm/emails/draft/route";
+import * as r_crm_emails_images_5ccff1 from "@/app/api/crm/emails/images/route";
 import * as r_crm_emails_scheduled_aa9f17 from "@/app/api/crm/emails/scheduled/route";
 import * as r_crm_exchange_rates_e5e3ee from "@/app/api/crm/exchange-rates/route";
 import * as r_crm_export_033fd1 from "@/app/api/crm/export/route";
@@ -124,6 +127,8 @@ import * as r_crm_lead_stages_5959d2 from "@/app/api/crm/lead-stages/route";
 import * as r_crm_lead_stages_id_a78667 from "@/lib/routes/crm/lead-stages/[id]/route";
 import * as r_crm_leads_50b7f7 from "@/app/api/crm/leads/route";
 import * as r_crm_leads_id_d1b033 from "@/lib/routes/crm/leads/[id]/route";
+import * as r_crm_leads_id_companies_769f31 from "@/lib/routes/crm/leads/[id]/companies/route";
+import * as r_crm_leads_id_contacts_dde63d from "@/lib/routes/crm/leads/[id]/contacts/route";
 import * as r_crm_leads_id_convert_750fd7 from "@/lib/routes/crm/leads/[id]/convert/route";
 import * as r_crm_list_folders_7d3137 from "@/app/api/crm/list-folders/route";
 import * as r_crm_lists_157a5c from "@/app/api/crm/lists/route";
@@ -198,7 +203,9 @@ import * as r_crm_ticket_stages_0eae18 from "@/app/api/crm/ticket-stages/route";
 import * as r_crm_ticket_stages_id_5fa714 from "@/lib/routes/crm/ticket-stages/[id]/route";
 import * as r_crm_tickets_f7117d from "@/app/api/crm/tickets/route";
 import * as r_crm_tickets_id_74796a from "@/lib/routes/crm/tickets/[id]/route";
+import * as r_crm_tickets_id_companies_519f06 from "@/lib/routes/crm/tickets/[id]/companies/route";
 import * as r_crm_tickets_id_contacts_2912bc from "@/lib/routes/crm/tickets/[id]/contacts/route";
+import * as r_crm_tickets_id_files_d964f9 from "@/lib/routes/crm/tickets/[id]/files/route";
 import * as r_crm_tickets_export_2d77d7 from "@/app/api/crm/tickets/export/route";
 import * as r_crm_timeline_552e5a from "@/app/api/crm/timeline/route";
 import * as r_crm_trash_b347bb from "@/app/api/crm/trash/route";
@@ -256,6 +263,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/assignment": r_crm_assignment_166bf2,
   "/api/crm/assignment/availability": r_crm_assignment_availability_4bec32,
   "/api/crm/association-labels": r_crm_association_labels_ad63e4,
+  "/api/crm/association-limits": r_crm_association_limits_574df1,
   "/api/crm/associations": r_crm_associations_aab74e,
   "/api/crm/associations/search": r_crm_associations_search_cf1bb3,
   "/api/crm/audit": r_crm_audit_e80cc9,
@@ -310,11 +318,13 @@ export const routes: Record<string, unknown> = {
   "/api/crm/email-drafts": r_crm_email_drafts_aed192,
   "/api/crm/email-settings": r_crm_email_settings_cf1795,
   "/api/crm/email-settings/personal": r_crm_email_settings_personal_063977,
+  "/api/crm/email-settings/personal/image": r_crm_email_settings_personal_image_5d3e57,
   "/api/crm/email-templates": r_crm_email_templates_2f72b2,
   "/api/crm/email-templates/[id]": r_crm_email_templates_id_f189f8,
   "/api/crm/email-templates/preview": r_crm_email_templates_preview_86a0df,
   "/api/crm/emails": r_crm_emails_d7a823,
   "/api/crm/emails/draft": r_crm_emails_draft_3af3c6,
+  "/api/crm/emails/images": r_crm_emails_images_5ccff1,
   "/api/crm/emails/scheduled": r_crm_emails_scheduled_aa9f17,
   "/api/crm/exchange-rates": r_crm_exchange_rates_e5e3ee,
   "/api/crm/export": r_crm_export_033fd1,
@@ -352,6 +362,8 @@ export const routes: Record<string, unknown> = {
   "/api/crm/lead-stages/[id]": r_crm_lead_stages_id_a78667,
   "/api/crm/leads": r_crm_leads_50b7f7,
   "/api/crm/leads/[id]": r_crm_leads_id_d1b033,
+  "/api/crm/leads/[id]/companies": r_crm_leads_id_companies_769f31,
+  "/api/crm/leads/[id]/contacts": r_crm_leads_id_contacts_dde63d,
   "/api/crm/leads/[id]/convert": r_crm_leads_id_convert_750fd7,
   "/api/crm/list-folders": r_crm_list_folders_7d3137,
   "/api/crm/lists": r_crm_lists_157a5c,
@@ -426,7 +438,9 @@ export const routes: Record<string, unknown> = {
   "/api/crm/ticket-stages/[id]": r_crm_ticket_stages_id_5fa714,
   "/api/crm/tickets": r_crm_tickets_f7117d,
   "/api/crm/tickets/[id]": r_crm_tickets_id_74796a,
+  "/api/crm/tickets/[id]/companies": r_crm_tickets_id_companies_519f06,
   "/api/crm/tickets/[id]/contacts": r_crm_tickets_id_contacts_2912bc,
+  "/api/crm/tickets/[id]/files": r_crm_tickets_id_files_d964f9,
   "/api/crm/tickets/export": r_crm_tickets_export_2d77d7,
   "/api/crm/timeline": r_crm_timeline_552e5a,
   "/api/crm/trash": r_crm_trash_b347bb,

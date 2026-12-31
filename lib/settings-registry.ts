@@ -112,12 +112,13 @@ const PLATFORM: SettingDef[] = [
 const LINES = '/app/lines/settings';
 const lines = (tab: string) => `${LINES}?tab=${tab}`;
 const LINES_ADMIN_TABS = new Set(['access', 'internal', 'audit', 'exports', 'integrations', 'migrate']);
-const LINES_TABS = ['numbers', 'labels', 'quick', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'exports', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
+const LINES_TABS = ['numbers', 'labels', 'quick', 'catalog', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'exports', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
 const linesTab = (tab: string): MsgRef => (tab === 'appearance' ? 'inboxWa:display.tab' : `groups:settings.tabs.${tab}`);
 
 const LINES_TAB_KW: Partial<Record<string, SettingDef['kw']>> = {
   numbers: { en: 'whatsapp numbers, phone, connect number, QR', es: 'números de whatsapp, teléfono, conectar número, QR', pt: 'números do whatsapp, telefone, conectar número, QR' },
   quick: { en: 'canned responses, templates, snippets', es: 'respuestas rápidas, plantillas', pt: 'respostas rápidas, modelos' },
+  catalog: { en: 'catalog, products, prices, WhatsApp Business', es: 'catálogo, productos, precios, WhatsApp Business', pt: 'catálogo, produtos, preços, WhatsApp Business' },
   integrations: { en: 'hubspot, slack, webhooks, MCP', es: 'hubspot, slack, webhooks, MCP', pt: 'hubspot, slack, webhooks, MCP' },
   migrate: { en: 'periskope, periscope, import, migrate, chat history, message history', es: 'periskope, periscope, importar, migrar, historial de chats, historial de mensajes', pt: 'periskope, periscope, importar, migrar, histórico de conversas, histórico de mensagens' },
   internal: { en: 'internal, team numbers, teammates, company domain, org members', es: 'internos, números del equipo, compañeros, dominio de la empresa', pt: 'internos, números da equipe, colegas, domínio da empresa' },
@@ -177,18 +178,30 @@ function CHAT_STYLE_KW(): SettingDef['kw'] {
   return { en: 'whatsapp look, bubbles, chat theme', es: 'estilo whatsapp, burbujas, tema del chat', pt: 'estilo whatsapp, balões, tema do chat' };
 }
 function CHAT_DISPLAY_KW(): SettingDef['kw'] {
-  return { en: 'text size, font size, density, wallpaper, link previews, undo send, signature, sign messages, agent name', es: 'tamaño de letra, densidad, fondo, vista previa de links, deshacer envío, firma, firmar mensajes, nombre del agente', pt: 'tamanho da fonte, densidade, papel de parede, prévia de links, desfazer envio, assinatura, assinar mensagens, nome do agente' };
+  return { en: 'text size, font size, density, wallpaper, link previews, undo send, signature, sign messages, agent name, enter is send, enter key, spell check, replace text with emoji, emoticons', es: 'tamaño de letra, densidad, fondo, vista previa de links, deshacer envío, firma, firmar mensajes, nombre del agente, enter para enviar, tecla enter, ortografía, corrector, reemplazar texto por emojis, emoticones', pt: 'tamanho da fonte, densidade, papel de parede, prévia de links, desfazer envio, assinatura, assinar mensagens, nome do agente, enter para enviar, tecla enter, ortografia, corretor, substituir texto por emojis, emoticons' };
 }
 
 
 const INBOX = '/app/inbox/settings';
 const INBOX_DEFS: SettingDef[] = [
   { id: 'inbox-accounts', area: 'inbox', href: INBOX, title: 'inbox:settings.accounts', kw: { en: 'whatsapp, gmail, hubspot, connect account, QR', es: 'whatsapp, gmail, hubspot, conectar cuenta, QR', pt: 'whatsapp, gmail, hubspot, conectar conta, QR' } },
+  {
+    id: 'inbox-archive-sync',
+    area: 'inbox',
+    href: INBOX,
+    title: 'inbox:settings.whatsapp.archiveSyncTitle',
+    desc: 'inbox:settings.whatsapp.archiveSyncDesc',
+    more: ['inbox:settings.whatsapp.archiveSyncMore'],
+    // El estado del archivado vive en cada número de la sección Cuentas.
+    anchor: 'inbox-accounts',
+    kw: { en: 'archive, archived, sync, phone, whatsapp archive, two-way', es: 'archivar, archivados, archivado, sincronizar, teléfono, sync, dos sentidos', pt: 'arquivar, arquivadas, sincronizar, celular, dois sentidos' },
+  },
   { id: 'inbox-notifications', area: 'inbox', href: INBOX, title: 'inbox:settings.push.title', kw: { en: 'push, alerts, new message, phone, desktop', es: 'push, avisos, notificaciones, mensaje nuevo, teléfono', pt: 'push, alertas, avisos, mensagem nova, celular' } },
   { id: 'inbox-chat-style', area: 'inbox', href: INBOX, title: 'inboxWa:chatStyle.title', desc: 'inboxWa:chatStyle.help', anchor: 'chat-style', kw: CHAT_STYLE_KW() },
   { id: 'inbox-chat-display', area: 'inbox', href: INBOX, title: 'inboxWa:display.title', anchor: 'chat-display', kw: CHAT_DISPLAY_KW() },
   { id: 'inbox-folders', area: 'inbox', href: INBOX, title: 'inbox:folders.title', kw: { en: 'labels, organize', es: 'carpetas, etiquetas, organizar', pt: 'pastas, etiquetas, organizar' } },
   { id: 'inbox-snippets', area: 'inbox', href: INBOX, title: 'inbox:settings.snippets.title', kw: { en: 'quick replies, canned responses, templates', es: 'respuestas rápidas, plantillas', pt: 'respostas rápidas, modelos' } },
+  { id: 'inbox-catalog', area: 'inbox', href: INBOX, title: 'groups:wa.catalog.title', desc: 'groups:wa.catalog.introInbox', kw: { en: 'catalog, products, prices, WhatsApp Business', es: 'catálogo, productos, precios, WhatsApp Business', pt: 'catálogo, produtos, preços, WhatsApp Business' } },
   { id: 'inbox-auto-replies', area: 'inbox', href: INBOX, title: 'inboxWa:autoReplies.title', desc: 'inboxWa:autoReplies.introInbox', kw: { en: 'away message, greeting message, out of office, business hours, auto reply, whatsapp', es: 'mensaje de ausencia, mensaje de bienvenida, fuera de la oficina, horario de atención, respuesta automática, whatsapp', pt: 'mensagem de ausência, mensagem de saudação, fora do escritório, horário de atendimento, resposta automática, whatsapp' } },
   { id: 'inbox-chat-link', area: 'inbox', href: INBOX, title: 'inboxWa:chatLink.title', desc: 'inboxWa:chatLink.introInbox', kw: { en: 'short link, wa.me, QR code, click to chat, share number, whatsapp', es: 'link corto, wa.me, código QR, click para chatear, compartir número, whatsapp', pt: 'link curto, wa.me, código QR, clique para conversar, compartilhar número, whatsapp' } },
   { id: 'inbox-import', area: 'inbox', href: INBOX, title: 'inbox:settings.import.title', desc: 'inbox:settings.import.help', kw: { en: 'history, old chats, import, inbox-zero', es: 'historial, chats viejos, importar, inbox-zero', pt: 'histórico, conversas antigas, importar, inbox-zero' } },
@@ -222,6 +235,7 @@ const CRM_DEFS: SettingDef[] = [
   crmDef('crm-preview-layout', 'data', 'crm:layouts.previewSettingsTitle', 'crm:layouts.previewSettingsDesc', { en: 'preview sidebar, record preview, customize preview', es: 'vista previa, panel lateral, personalizar vista previa', pt: 'pré-visualização, painel lateral, personalizar' }),
   crmDef('crm-record-layout', 'data', 'crm:recordLayout.title', 'crm:recordLayout.desc', { en: 'record customization, record page layout, cards, columns, about card, team views', es: 'personalizar la ficha, diseño del registro, tarjetas, columnas, acerca de, vistas por equipo', pt: 'personalizar o registro, layout da página, cartões, colunas, sobre, visualizações por equipe' }),
   crmDef('crm-field-permissions', 'data','crm:fieldPerms.title', 'crm:fieldPerms.desc'),
+  crmDef('crm-assoc-limits', 'data', 'crm:assocLimits.title', 'crm:assocLimits.desc', { en: 'association limits, max associations, one company per deal', es: 'límites de asociaciones, máximo de asociaciones, una empresa por deal', pt: 'limites de associações, máximo de associações, uma empresa por negócio' }),
   crmDef('crm-tags', 'data', 'crm:settings.tags', 'crm:settings.tagsDesc', { en: 'labels', es: 'etiquetas', pt: 'etiquetas' }),
   { ...crmDef('crm-access', 'access', 'crm:access.title', 'crm:access.desc', { en: 'visibility, who sees what, sales teams', es: 'visibilidad, quién ve qué, equipos de ventas', pt: 'visibilidade, quem vê o quê, equipes de vendas' }) },
   crmDef('crm-assignment', 'automation', 'crm:assignment.title', 'crm:assignment.desc', { en: 'round robin, lead routing', es: 'reparto de leads, round robin', pt: 'rodízio, distribuição de leads' }),

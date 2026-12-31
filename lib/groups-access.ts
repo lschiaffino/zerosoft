@@ -370,6 +370,7 @@ export function maskChat<
     lastSender?: string | null;
     lastDirection?: string | null;
     presence?: { name: string } | null;
+    lastReaction?: { name: string; quote: string };
   },
 >(
   viewer: GroupsViewer | null | undefined,
@@ -399,6 +400,8 @@ export function maskChat<
       : {}),
     // Quien escribe en un grupo, si solo se sabe su teléfono ("+<teléfono>").
     ...(chat.presence?.name ? { presence: { ...chat.presence, name: maskPhoneText(chat.presence.name) } } : {}),
+    // La última reacción: quién (si su nombre es un teléfono) y el texto citado, sin teléfonos.
+    ...(chat.lastReaction ? { lastReaction: { ...chat.lastReaction, name: maskPhoneText(chat.lastReaction.name), quote: maskPhoneText(chat.lastReaction.quote) } } : {}),
   };
 }
 
@@ -463,6 +466,7 @@ export function maskMessage(viewer: GroupsViewer | null | undefined, m: MessageD
     ...m,
     // Una nota interna es texto del equipo, como las notas de una tarea: sin los teléfonos que alguien escribió.
     ...(m.direction === 'note' && m.body ? { body: maskPhoneText(m.body) } : {}),
+    ...(m.direction === 'note' && m.editHistory ? { editHistory: m.editHistory.map((v) => ({ ...v, body: maskPhoneText(v.body) })) } : {}),
     senderPhone: m.senderPhone ? maskField(m.senderPhone) : '',
     reactions: m.reactions.map((r) => ({ ...r, by: /^\d{6,}$/.test(r.by) ? maskPhone(r.by) : r.by })),
     // Tarjetas de contacto: los teléfonos también van ocultos ("Mensaje" usa el mensaje y la tarjeta, no el número).

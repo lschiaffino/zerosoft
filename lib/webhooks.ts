@@ -73,7 +73,7 @@ export function signPayload(secret: string, body: string, timestamp = Math.floor
 
 export async function listWebhooks(userId: string): Promise<WebhookDto[]> {
   const rows = (await getDb()
-    .prepare('SELECT * FROM webhooks WHERE user_id = ? ORDER BY created_at DESC')
+    .prepare("SELECT * FROM webhooks WHERE user_id = ? AND scope = '' ORDER BY created_at DESC")
     .all(userId)) as WebhookRow[];
   const out: WebhookDto[] = [];
   for (const r of rows) {
@@ -123,6 +123,8 @@ export async function createWebhook(
     createdBy?: string;
     linkFilter?: LinkWebhookFilter | null;
     crmFilter?: CrmWebhookFilter | null;
+    /** 'inbox': webhook personal de Inbox (lib/inbox/webhooks.ts), fuera de la lista del workspace. */
+    scope?: '' | 'inbox';
   },
 ): Promise<{ id: string; secret: string }> {
   await assertPublicUrl(input.url);
@@ -130,7 +132,7 @@ export async function createWebhook(
   const secret = `whsec_${randomBytes(24).toString('base64url')}`;
   await getDb()
     .prepare(
-      'INSERT INTO webhooks (id, user_id, url, events, secret, created_by, filters, crm_filter) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO webhooks (id, user_id, url, events, secret, created_by, filters, crm_filter, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
     .run(
       id,
@@ -141,6 +143,7 @@ export async function createWebhook(
       input.createdBy ?? userId,
       input.linkFilter ? JSON.stringify(input.linkFilter) : null,
       input.crmFilter ? JSON.stringify(input.crmFilter) : null,
+      input.scope ?? '',
     );
   return { id, secret };
 }
@@ -156,7 +159,7 @@ export async function updateWebhook(
   const sets: string[] = [];
   const args: Array<string | number | null> = [];
   if (actorId && (patch.url !== undefined || patch.events !== undefined)) {
-    const cur = (await getDb().prepare('SELECT created_by, url, events FROM webhooks WHERE id = ? AND user_id = ?').get(id, userId)) as
+    const cur = (await getDb().prepare("SELECT created_by, url, events FROM webhooks WHERE id = ? AND user_id = ? AND scope = ''").get(id, userId)) as
       | { created_by: string | null; url: string; events: string }
       | undefined;
     const changes = cur && ((patch.url !== undefined && patch.url !== cur.url) || (patch.events !== undefined && JSON.stringify(patch.events) !== cur.events));
@@ -183,10 +186,10 @@ export async function updateWebhook(
     args.push(patch.crmFilter ? JSON.stringify(patch.crmFilter) : null);
   }
   if (!sets.length) {
-    return !!(await getDb().prepare('SELECT 1 FROM webhooks WHERE id = ? AND user_id = ?').get(id, userId));
+    return !!(await getDb().prepare("SELECT 1 FROM webhooks WHERE id = ? AND user_id = ? AND scope = ''").get(id, userId));
   }
   const res = await getDb()
-    .prepare(`UPDATE webhooks SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`)
+    .prepare(`UPDATE webhooks SET ${sets.join(', ')} WHERE id = ? AND user_id = ? AND scope = ''`)
     .run(...args, id, userId);
   return res.changes > 0;
 }
@@ -216,7 +219,7 @@ export interface WebhookDeliveryDto {
  * (Docs con teamspaces privados, canales privados, reuniones de Voice, pedidos de Shop): su cuerpo solo lo ve esa persona.
  */
 export function isRestrictedEvent(event: string): boolean {
-  return event.startsWith('page.') || event.startsWith('database.') || event.startsWith('talk.') || event.startsWith('voice.') || event.startsWith('call.') || event.startsWith('shop.');
+  return event.startsWith('inbox.') || event.startsWith('page.') || event.startsWith('database.') || event.startsWith('talk.') || event.startsWith('voice.') || event.startsWith('call.') || event.startsWith('shop.');
 }
 
 /** Eventos de Track que pueden ser de un equipo privado (se mira el proyecto del cuerpo). */
@@ -242,7 +245,7 @@ export async function restrictedDelivery(event: string, payload: string): Promis
 }
 
 export async function listDeliveries(userId: string, webhookId: string, limit = 50, viewerId?: string): Promise<WebhookDeliveryDto[] | null> {
-  const owns = await getDb().prepare('SELECT 1 FROM webhooks WHERE id = ? AND user_id = ?').get(webhookId, userId);
+  const owns = await getDb().prepare("SELECT 1 FROM webhooks WHERE id = ? AND user_id = ? AND scope = ''").get(webhookId, userId);
   if (!owns) return null;
   const rows = (await getDb()
     .prepare(
@@ -285,7 +288,7 @@ export async function resendDelivery(userId: string, deliveryId: string, personI
   const row = (await getDb()
     .prepare(
       `SELECT d.webhook_id, d.event, d.payload, d.captured_by FROM webhook_deliveries d JOIN webhooks w ON w.id = d.webhook_id
-       WHERE d.id = ? AND w.user_id = ?`,
+       WHERE d.id = ? AND w.user_id = ? AND w.scope = ''`,
     )
     .get(deliveryId, userId)) as { webhook_id: string; event: string; payload: string; captured_by: string | null } | undefined;
   if (!row) return null;
@@ -298,7 +301,7 @@ export async function resendDelivery(userId: string, deliveryId: string, personI
 }
 
 export async function deleteWebhook(userId: string, id: string): Promise<boolean> {
-  const res = await getDb().prepare('DELETE FROM webhooks WHERE id = ? AND user_id = ?').run(id, userId);
+  const res = await getDb().prepare("DELETE FROM webhooks WHERE id = ? AND user_id = ? AND scope = ''").run(id, userId);
   return res.changes > 0;
 }
 
@@ -368,7 +371,10 @@ async function attempt(deliveryId: string, opts: { force?: boolean } = {}): Prom
     }
     const capturedBy = row.captured_by ?? null;
     let allowed = !capturedBy || capturedBy === row.w_creator;
-    if (allowed && row.event.startsWith('talk.')) {
+    if (allowed && row.event.startsWith('inbox.')) {
+      // Inbox es personal: solo el webhook de la dueña de la bandeja, el mismo con cuyo acceso se armó.
+      allowed = !!capturedBy && capturedBy === row.w_creator;
+    } else if (allowed && row.event.startsWith('talk.')) {
       const { talkDeliveryAllowed } = await import('./talk');
       allowed = await talkDeliveryAllowed(row.w_user, row.w_creator, data);
     } else if (allowed && row.event.startsWith('voice.')) {
@@ -478,7 +484,7 @@ export async function emitWebhook(
 ): Promise<void> {
   try {
     let hooks = (await getDb()
-      .prepare('SELECT id, events, filters, crm_filter, created_by FROM webhooks WHERE user_id = ? AND active = 1')
+      .prepare("SELECT id, events, filters, crm_filter, created_by FROM webhooks WHERE user_id = ? AND active = 1 AND scope = ''")
       .all(userId)) as Array<{ id: string; events: string; filters: string | null; crm_filter: string | null; created_by: string | null }>;
     // Contenido restringido: solo los webhooks de quien puede verlo.
     if (audience) {
@@ -518,6 +524,26 @@ export async function emitWebhook(
 }
 
 /**
+ * Entrega un evento a webhooks ya elegidos (los personales de Inbox, lib/inbox/webhooks.ts): misma firma, log y
+ * reintentos que emitWebhook. `capturedBy`: la persona con cuyo acceso se armó el cuerpo. Nunca lanza.
+ */
+export async function deliverToWebhooks(hookIds: string[], event: string, data: unknown, capturedBy: string): Promise<void> {
+  try {
+    const payload = JSON.stringify({ id: crypto.randomUUID(), type: event, createdAt: new Date().toISOString(), data });
+    const ids: string[] = [];
+    for (const h of hookIds) {
+      const id = crypto.randomUUID();
+      ids.push(id);
+      await insertDelivery(id, h, event, payload, capturedBy);
+    }
+    await Promise.all(ids.map((id) => attempt(id).catch(() => {})));
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('[webhooks] deliver failed', err instanceof Error ? err.message : 'error');
+  }
+}
+
+/**
  * Reintentos vencidos (cron de cada minuto y tick horario). Cada entrega se
  * reclama con compare-and-set antes de intentarla: dos corridas a la vez no
  * mandan la misma entrega dos veces.
@@ -543,7 +569,7 @@ export async function retryDueWebhooks(limit = 50, now = new Date()): Promise<nu
 
 /** Entrega de prueba para el botón "Enviar prueba" del panel. */
 export async function sendTestWebhook(userId: string, id: string): Promise<boolean> {
-  const hook = (await getDb().prepare('SELECT * FROM webhooks WHERE id = ? AND user_id = ?').get(id, userId)) as
+  const hook = (await getDb().prepare("SELECT * FROM webhooks WHERE id = ? AND user_id = ? AND scope = ''").get(id, userId)) as
     | WebhookRow
     | undefined;
   if (!hook) return false;

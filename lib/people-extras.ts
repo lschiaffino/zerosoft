@@ -348,8 +348,10 @@ export function nextOccurrence(monthDay: string, from: string): string {
  * Lo que viene en los próximos días. Cumpleaños y aniversarios respetan la
  * visibilidad de Ajustes: si el campo no se ve, la fecha tampoco. El cumpleaños de quien lo
  * ocultó solo le aparece a esa persona. Nunca sale el año de nacimiento.
+ * Sin `asOf`, cuenta desde el día de quien mira en su zona de Cal (como whoIsOut).
  */
-export async function celebrations(ctx: PeopleCtx, days = 30, asOf = today()): Promise<Celebration[]> {
+export async function celebrations(ctx: PeopleCtx, days = 30, asOf?: string): Promise<Celebration[]> {
+  asOf ??= zonedToday(await personTz(ctx.personId));
   const rows = (await db().prepare("SELECT id, name, photo_url, updated_at, start_date, personal, birthday_hidden FROM people_employees WHERE workspace_id = ? AND status IN ('active', 'offboarding')").all(ctx.ws)) as Array<
     Record<string, string | number | null>
   >;

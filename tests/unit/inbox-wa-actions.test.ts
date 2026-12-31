@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { getDb } from '@/lib/db';
 import { listMessages, listThreads, upsertThread, type AccountRow } from '@/lib/inbox/core';
 import { connectWhatsapp, ingestWhatsappEvents } from '@/lib/inbox/whatsapp';
-import { deleteForEveryone, editOwnMessage, forwardMessage, hideMessage, markChatReadOnWhatsapp, reactToMessage, sendWaMessage, sendWaReply, starMessage } from '@/lib/inbox/wa-actions';
+import { deleteForEveryone, editOwnMessage, forwardMessage, hideMessage, markChatReadOnWhatsapp, reactToMessage, sendWaMessage, sendWaReply, starMessage, unhideMessage } from '@/lib/inbox/wa-actions';
 import { linkPreviewOf } from '@/lib/groups-provider-bridge';
 import { isInboxBlobUrl, sendWhatsappMedia } from '@/lib/inbox/wa-media';
 import { fakeSent } from '@/lib/groups-provider-fake';
@@ -103,8 +103,12 @@ describe('acciones de mensaje', () => {
     expect((await listMessages(owner, target.th.id)).messages.at(-1)).toMatchObject({ fromMe: true, body: 'La clave del wifi es pruebas123', forwarded: true });
     await hideMessage(owner, msg.id);
     expect((await listMessages(owner, th.id)).messages.some((x) => x.id === msg.id)).toBe(false);
+    // "Deshacer" del aviso: vuelve al chat.
+    await unhideMessage(owner, msg.id);
+    expect((await listMessages(owner, th.id)).messages.some((x) => x.id === msg.id)).toBe(true);
     // Una persona no toca mensajes de otra.
     const stranger = await makeUser('ibwa-act-other');
+    await expect(unhideMessage(stranger.id, msg.id)).rejects.toMatchObject({ code: 'not_found' });
     await expect(starMessage(stranger.id, target.msg.id, true)).rejects.toMatchObject({ code: 'not_found' });
     await expect(reactToMessage(stranger.id, target.msg.id, '👍')).rejects.toMatchObject({ code: 'not_found' });
   });

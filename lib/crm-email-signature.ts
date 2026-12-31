@@ -52,7 +52,8 @@ export async function setEmailSignature(workspaceId: string, personId: string, b
   // Con formato: sin HTML crudo ni links peligrosos (lo mismo que el cuerpo del email).
   const clean = (format === 'md' ? tightSignatureLines(normalizeSignature(sanitizeNoteMarkdown(normalized, SIGNATURE_MAX))) : normalized).slice(0, SIGNATURE_MAX);
   const db = getDb();
-  if (!clean || (format === 'md' && !noteMarkdownToText(clean).trim())) {
+  // Vacía: sin texto y sin imagen (una firma puede ser solo un logo).
+  if (!clean || (format === 'md' && !noteMarkdownToText(clean).trim() && !/!\[[^\]\n]*\]\(/.test(clean))) {
     await db.prepare('DELETE FROM crm_email_signatures WHERE workspace_id = ? AND person_id = ?').run(workspaceId, personId);
     return '';
   }

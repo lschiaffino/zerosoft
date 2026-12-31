@@ -6,7 +6,7 @@
     "unavailable": "This diagram could not be drawn right now. Its code is below."
   },
   "meta": {
-    "tagline": "Twenty-one open-source apps for your team.",
+    "tagline": "Twenty-two open-source apps for your team.",
     "description": "Open-source business apps: CRM, support chat, AI agents, automations, docs and more. Run them on your server for $0 or use zerosoft Cloud.",
     "homeTitle": "zerosoft: open-source business apps, from CRM to docs"
   },
@@ -58,7 +58,9 @@
       "calls": "Record sales calls and see what moves deals",
       "fleet": "See and answer your coding agents, PRs and deploys",
       "time": "Track hours by project and see what you can bill",
-      "crew": "Run coding agents in parallel, each in its own VM and branch"
+      "crew": "Run coding agents in parallel, each in its own VM and branch",
+      "relay": "Send WhatsApp from your code with an API, webhooks and a log",
+      "browser": "A private Mac browser with an agent that asks first"
     },
     "building": "Coming soon",
     "downloadMac": "Download for Mac",
@@ -219,6 +221,11 @@
     "groupAnalyticsSurveys": "Pulse surveys",
     "groupAnalyticsCohorts": "Pulse cohorts",
     "groupAnalyticsProjects": "Pulse projects",
+    "groupAnalyticsActions": "Pulse actions",
+    "groupAnalyticsErrors": "Pulse errors",
+    "groupAnalyticsExperiments": "Pulse experiments",
+    "groupAnalyticsAlerts": "Pulse alerts",
+    "groupAnalyticsSubscriptions": "Pulse subscriptions",
     "groupSocialPosts": "Social posts",
     "groupSocialLibrary": "Social library",
     "yourApps": "Your apps",
@@ -244,6 +251,7 @@
     "groupFleet": "Agent sessions",
     "groupTimeProjects": "Time projects",
     "groupCrew": "Crew tasks",
+    "groupRelay": "Relay keys and webhooks",
     "preview": "Preview",
     "comingSoon": "Coming soon",
     "disabledApps": "Turned off for this account",
@@ -261,11 +269,12 @@
     "presenceHelp": "Lines: only people online get new chats. Away keeps their chats; Offline can hand them to others if a rule says so.",
     "groupTrackReleases": "Releases",
     "groupCrmMeetings": "Meetings",
+    "groupCrmCalls": "CRM calls",
     "openWorkspace": "Open the sales workspace"
   },
   "manifesto": {
     "p1": "A team of ten pays <strong>$6,000 a year</strong> for a CRM, $1,440 to book meetings and $420 to shorten links. Those prices are set per head or per plan.",
-    "p2": "Running that software costs far less. All twenty-one zerosoft apps fit in <strong>one container and one SQLite file</strong> on a small server.",
+    "p2": "Running that software costs far less. All twenty-two zerosoft apps fit in <strong>one container and one SQLite file</strong> on a small server.",
     "p3": "So we publish the code. The core of every app is AGPLv3: you can read it, change it and run it on your server without paying us.",
     "final": "Why we build zerosoft.",
     "p4": "If you would rather we run it, zerosoft Cloud bills per workspace, by usage. Adding someone to the team does not change the bill.",
@@ -364,6 +373,12 @@
     },
     "crew": {
       "desc": "Give Claude Code, Codex or Gemini CLI tasks on your GitHub repositories: each runs in its own VM on its own branch, with a live terminal, the diff and a pull request."
+    },
+    "relay": {
+      "desc": "A messaging API on top of your Lines numbers: send WhatsApp messages from your code, get the events on your webhooks and check every delivery in the log."
+    },
+    "browser": {
+      "desc": "A native Mac browser in development: your history and address bar suggestions stay on your Mac, trackers are blocked, and the agent treats every page as untrusted data."
     }
   },
   "model": {
@@ -520,6 +535,7 @@
     "blog": "Blog",
     "allProducts": "All products",
     "freeTools": "Free tools",
+    "allTools": "All free tools",
     "oss": "Open source under AGPLv3. Enterprise features in /ee under a commercial license.",
     "starCta": "Star on GitHub",
     "feedback": "Feedback",
@@ -537,9 +553,9 @@
   },
   "home": {
     "hero": {
-      "title1": "<nb>Twenty-one</nb> apps for your team.",
+      "title1": "<nb>Twenty-two</nb> apps for your team.",
       "title2": "Zero licenses.",
-      "sub": "Open-source alternatives to HubSpot, Calendly, Linear, Notion, Bitly and 14 more products your team pays for every month. Run them on your server for $0 or use them on zerosoft Cloud.",
+      "sub": "Open-source alternatives to HubSpot, Calendly, Linear, Notion, Bitly and {more} more products your team pays for every month. Run them on your server for $0 or use them on zerosoft Cloud.",
       "ctaStart": "Start free",
       "ctaSelfHost": "Self-host",
       "note1": "No credit card",
@@ -594,7 +610,7 @@
         "b3": "Templates, comments and sharing"
       },
       "one": {
-        "title": "One account for all twenty-one apps.",
+        "title": "One account for all twenty-two apps.",
         "desc": "Invite your team once. Find contacts, companies, deals, links, docs and tasks from a single search bar, and jump between apps without changing tools."
       },
       "replaces": "Replaces {rival}",
@@ -673,8 +689,14 @@
       "crew": {
         "line": "Run coding agents in parallel and open their pull requests."
       },
+      "relay": {
+        "line": "Send WhatsApp from your code and follow every delivery."
+      },
       "analytics": {
         "line": "Questions, SQL and dashboards over your data."
+      },
+      "browser": {
+        "line": "A private Mac browser with an agent that asks before it acts."
       }
     },
     "stack": {
@@ -689,7 +711,7 @@
       "total": "Total per year",
       "zeroTitle": "zerosoft, on your server",
       "footnote": "List prices as cited on our product pages, billed monthly, for 10 users (Bitly Core is a flat plan). Vendors change their prices, so check their sites. zerosoft is not affiliated with any of these companies.",
-      "rApps": "All twenty-one apps",
+      "rApps": "All twenty-two apps",
       "rSeats": "Users",
       "rLicense": "License",
       "rData": "Your data",
@@ -834,7 +856,7 @@
   },
   "appHome": {
     "title": "Your apps",
-    "lead": "The twenty-one apps in your workspace. Pick one to get started.",
+    "lead": "The twenty-two apps in your workspace. Pick one to get started.",
     "apps": "Apps",
     "open": "Open {name}",
     "linkSummary": "Link overview",
@@ -1019,7 +1041,7 @@
   "notFound": {
     "sign": "Error 404",
     "title": "This page does not exist.",
-    "body": "The link may have a typo or the page moved. The home page takes you to all twenty-one apps.",
+    "body": "The link may have a typo or the page moved. The home page takes you to all twenty-two apps.",
     "cta": "Go to the home page",
     "meta": "Page not found"
   },
@@ -1169,6 +1191,15 @@
     "openPreview": "Open the internal preview of {name}",
     "previewTag": "Internal preview",
     "previewBanner": "{name} isn't available to customers yet. You see it because you're on the zerosoft team."
+  },
+  "browserDownload": {
+    "title": "ZeroBrowser for Mac",
+    "lead": "Internal preview for the zerosoft team. Needs macOS 14 or later on a Mac with Apple silicon.",
+    "download": "Download for Mac",
+    "releases": "All versions",
+    "version": "v{version}",
+    "unavailable": "We couldn't find the latest build right now. The releases page has every version.",
+    "note": "Apple hasn't notarized it yet. The first time, right-click the app and choose Open, or run <code>xattr -dr com.apple.quarantine ZeroBrowser.app</code>."
   },
   "desktop": {
     "pickLabel": "Your computer",

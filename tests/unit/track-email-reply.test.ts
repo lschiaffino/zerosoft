@@ -12,6 +12,7 @@ import { getDb } from '@/lib/db';
 import { realUserId, type SessionUser } from '@/lib/session';
 import { addMember, createTeam } from '@/lib/teams';
 import { createIssue, createProject, deleteIssue, getProject, listIssueComments, updateProject } from '@/lib/track-data';
+import { purgeDeletedIssue } from '@/lib/track-trash';
 import { runAsTrackViewer, setGuest, setProjectVisibility } from '@/lib/track-access';
 import { setTeamRole } from '@/lib/track-team-roles';
 import { createIntakeAddress, parseTrackAddress, processTrackInbound, updateIntakeAddress, type TrackInboundEmail } from '@/lib/track-email-intake';
@@ -261,11 +262,13 @@ describe('responder por email al remitente', () => {
     expect(await count('Deploying now.')).toBe(1);
   });
 
-  it('borrar el issue borra al remitente y sus envíos', async () => {
+  it('borrar el issue del todo borra al remitente y sus envíos; en la papelera siguen, para restaurarlo entero', async () => {
     const s = await setup();
     await call(s.as(s.dev), () => route.POST(req(URL_, 'POST', { issueId: s.issueId, body: 'Hi', nonce: nonce() })));
     expect(await getRequester(s.issueId)).toBeTruthy();
     await deleteIssue(s.issueId);
+    expect(await getRequester(s.issueId)).toBeTruthy();
+    expect(await purgeDeletedIssue(s.project.id, s.issueId)).toBe(1);
     expect(await getRequester(s.issueId)).toBeUndefined();
     const sends = (await getDb().prepare('SELECT COUNT(*) AS n FROM track_email_reply_sends WHERE issue_id = ?').get(s.issueId)) as { n: number };
     expect(Number(sends.n)).toBe(0);

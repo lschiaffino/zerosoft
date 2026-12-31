@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
   const visible = trackVisibleSql('p', realUserId(user));
   const rows = (await getDb()
     .prepare(
-      `SELECT i.id FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+      `SELECT i.id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        WHERE ${scopeSql} AND ${visible.sql} AND (i.id = ? OR UPPER(i.identifier) = ?) LIMIT 2`,
     )
     .all(teamId ?? user.id, ...visible.args, b.issue, b.issue.toUpperCase())) as Array<{ id: string }>;

@@ -224,11 +224,54 @@ function validDate(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
+const GROUPED = (sep: string) => new RegExp(`^\\d{1,3}(\\${sep}\\d{3})+$`);
+
+/**
+ * Número escrito a mano, con separadores de miles: "1.500,50" y "1,500.50"
+ * dan 1500.5 y "1.500.000" da 1500000. Un solo separador antes de tres
+ * dígitos ("1.500", "1,500") es ambiguo: se lee como miles si es el
+ * separador de miles del idioma de la respuesta (punto en es/pt, coma en en);
+ * sin idioma, como decimal. Grupos que no son de a tres dan NaN.
+ */
+export function parseNumberAnswer(input: string, lang?: string): number {
+  const s = input.trim().replace(/(\d)[\s'\u2019]+(?=\d)/g, '$1');
+  const m = /^([+-]?)(\d[\d.,]*)$/.exec(s);
+  if (!m) return Number(s.replace(',', '.'));
+  const [, sign, body] = m;
+  const dot = body.lastIndexOf('.');
+  const comma = body.lastIndexOf(',');
+  let int: string;
+  let frac = '';
+  if (dot >= 0 && comma >= 0) {
+    const decAt = Math.max(dot, comma);
+    const thousands = decAt === dot ? ',' : '.';
+    int = body.slice(0, decAt);
+    frac = body.slice(decAt + 1);
+    if (!GROUPED(thousands).test(int) || /[.,]/.test(frac)) return NaN;
+    int = int.split(thousands).join('');
+  } else if (dot >= 0 || comma >= 0) {
+    const sep = dot >= 0 ? '.' : ',';
+    const parts = body.split(sep);
+    const langThousands = lang === 'es' || lang === 'pt' ? '.' : lang === 'en' ? ',' : '';
+    const asThousands = parts.length > 2 || (sep === langThousands && GROUPED(sep).test(body) && !parts[0].startsWith('0'));
+    if (asThousands) {
+      if (!GROUPED(sep).test(body)) return NaN;
+      int = parts.join('');
+    } else {
+      [int, frac] = parts;
+    }
+  } else {
+    int = body;
+  }
+  return Number(`${sign}${int}${frac ? `.${frac}` : ''}`);
+}
+
 /**
  * Valida una respuesta y la devuelve normalizada (o el error). Una respuesta
  * vacía es válida si la pregunta no es obligatoria (devuelve undefined).
+ * `lang` (el idioma en que se responde) solo decide cómo leer "1.500".
  */
-export function checkAnswer(q: Question, raw: unknown): { value?: AnswerValue; error?: AnswerError } {
+export function checkAnswer(q: Question, raw: unknown, lang?: string): { value?: AnswerValue; error?: AnswerError } {
   if (NO_ANSWER_TYPES.includes(q.type)) return {};
   const empty = raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '') || (Array.isArray(raw) && raw.length === 0);
   if (empty) return q.required ? { error: 'required' } : {};
@@ -258,7 +301,7 @@ export function checkAnswer(q: Question, raw: unknown): { value?: AnswerValue; e
       return isHttpUrl(v) ? { value: v } : { error: 'invalid_url' };
     }
     case 'number': {
-      const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.replace(',', '.')) : NaN;
+      const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? parseNumberAnswer(raw, lang) : NaN;
       if (!Number.isFinite(n)) return { error: 'invalid_number' };
       if (q.min !== undefined && n < q.min) return { error: 'too_small' };
       if (q.max !== undefined && n > q.max) return { error: 'too_large' };
@@ -462,10 +505,10 @@ export interface CheckedResponse {
  * preguntas del camino (las que quedaron fuera por una rama no se exigen ni se
  * guardan) y vuelve a recorrer con los valores limpios.
  */
-export function checkResponse(def: FormDefinition, raw: Record<string, unknown>, hidden: Record<string, string> = {}): CheckedResponse {
+export function checkResponse(def: FormDefinition, raw: Record<string, unknown>, hidden: Record<string, string> = {}, lang?: string): CheckedResponse {
   const clean: Answers = {};
   for (const q of def.questions) {
-    const r = checkAnswer({ ...q, required: false }, raw[q.id]);
+    const r = checkAnswer({ ...q, required: false }, raw[q.id], lang);
     if (r.value !== undefined) clean[q.id] = r.value;
   }
   const { path } = computePath(def, clean, hidden);
@@ -473,7 +516,7 @@ export function checkResponse(def: FormDefinition, raw: Record<string, unknown>,
   const errors: Record<string, AnswerError> = {};
   for (const qid of path) {
     const q = def.questions.find((x) => x.id === qid)!;
-    const r = checkAnswer(q, raw[qid]);
+    const r = checkAnswer(q, raw[qid], lang);
     if (r.error) errors[qid] = r.error;
     else if (r.value !== undefined) answers[qid] = r.value;
   }
@@ -482,11 +525,11 @@ export function checkResponse(def: FormDefinition, raw: Record<string, unknown>,
 }
 
 /** Respuestas parciales: solo valores válidos de preguntas que existen (nada se exige). */
-export function cleanPartial(def: FormDefinition, raw: Record<string, unknown>): Answers {
+export function cleanPartial(def: FormDefinition, raw: Record<string, unknown>, lang?: string): Answers {
   const out: Answers = {};
   for (const q of def.questions) {
     if (q.type === 'file_upload' || q.type === 'signature') continue;
-    const r = checkAnswer({ ...q, required: false }, raw[q.id]);
+    const r = checkAnswer({ ...q, required: false }, raw[q.id], lang);
     if (r.value !== undefined) out[q.id] = r.value;
   }
   return out;
@@ -560,9 +603,11 @@ export function shuffleChoices(def: FormDefinition, seed: number): FormDefinitio
     ...def,
     questions: def.questions.map((q) => {
       if (!q.randomize || !q.choices || q.choices.length < 2) return q;
-      // Las exclusivas ("Ninguna de las anteriores") quedan al final, en su orden.
-      const c = q.choices.filter((x) => !x.exclusive);
-      const tail = q.choices.filter((x) => x.exclusive);
+      // Las fijas ("Otro", "No sé") y las exclusivas ("Ninguna de las anteriores")
+      // quedan al final, en el orden en que están en el formulario.
+      const last = (x: { exclusive?: boolean; pinned?: boolean }) => !!(x.exclusive || x.pinned);
+      const c = q.choices.filter((x) => !last(x));
+      const tail = q.choices.filter(last);
       for (let i = c.length - 1; i > 0; i--) {
         const j = Math.floor(rnd() * (i + 1));
         [c[i], c[j]] = [c[j], c[i]];

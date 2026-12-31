@@ -12,6 +12,7 @@ import { conditionalJson } from '@/lib/etag';
 import { sameChatIds } from '@/lib/groups-same-chat';
 import { searchChatMessages } from '@/lib/groups-chat-search';
 import { speedTimer } from '@/lib/speed/collector';
+import { chatLockBlocks } from '@/lib/chat-lock-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,8 +36,10 @@ export async function GET(req: Request, ctx: Ctx) {
     // de lo leído sale si quien mira no ve el chat.
     const [viewer, chat] = await Promise.all([sessionViewer(s), getChatRow(s.ws, id)]);
     if (!chat) return groupsError(404, 'not_found');
-    const [visible, chatIds] = await Promise.all([canSeeChat(viewer, id), sameChatIds(s.ws, viewer, chat)]);
+    const [visible, chatIds, lockBlocks] = await Promise.all([canSeeChat(viewer, id), sameChatIds(s.ws, viewer, chat), chatLockBlocks('lines', s.me, id)]);
     if (!visible) return groupsError(404, 'not_found');
+    // Un chat que quien mira bloqueó: sus mensajes, solo con la carpeta abierta con el PIN (lib/chat-lock.ts).
+    if (lockBlocks) return groupsError(423, 'locked');
     const guard = { viewer };
     const p = new URL(req.url).searchParams;
     // ?q=: buscar en el chat (la lupa de la cabecera). ?before= pagina con la fecha del último resultado.
@@ -60,6 +63,9 @@ export async function GET(req: Request, ctx: Ctx) {
       presence: maskPresence(guard.viewer, presence),
       // 1:1: "últ. vez" (llega con el aviso de que se fue, que también despierta al hilo abierto).
       ...(chat.kind === 'dm' && chat.last_seen_at ? { lastSeenAt: chat.last_seen_at } : {}),
+      // Si el chat espera respuesta: el aviso de arriba del hilo se actualiza con cada relectura (una respuesta desde el
+      // teléfono, de otra persona o de alguien del equipo lo saca sin volver a abrir el chat).
+      waiting: { awaitingSince: chat.awaiting_since, flagged: Boolean(chat.flagged_at) },
     });
   })().finally(speed);
 }

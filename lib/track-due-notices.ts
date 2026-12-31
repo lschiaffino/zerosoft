@@ -94,7 +94,7 @@ export async function runDueDateNotices(opts: { now?: Date; limit?: number } = {
     .prepare(
       `SELECT i.id AS issue_id, i.identifier, i.title, substr(i.due_date, 1, 10) AS due_date, i.assignee_id AS user_id,
               p.name AS project_name, np.timezone, cu.timezone AS cal_timezone
-       FROM track_issues i
+       FROM track_issues_live i
        JOIN track_projects p ON p.id = i.project_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        LEFT JOIN track_notify_prefs np ON np.user_id = i.assignee_id

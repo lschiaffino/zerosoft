@@ -23,6 +23,7 @@ import { isWorkspaceAdmin } from './session';
 import { userCanUseApp } from './workspace';
 import { canSeeRecord, sessionScope } from './crm-visibility';
 import { canSeeChat, groupsViewer, maskChat, maskLidMember, maskMember, maskMessage, type GroupsViewer } from './groups-access';
+import { lineLabelText } from './line-label';
 
 /** Quién mira en una página de Groups (acceso por etiqueta y teléfonos ocultos). */
 export function pageViewer(user: SessionUser): Promise<GroupsViewer> {
@@ -133,7 +134,8 @@ export async function loadChatPage(user: SessionUser, chatId: string) {
     isAdmin: isWorkspaceAdmin(user),
     pinned: pinned.map((m) => maskMessage(viewer, m)),
     teams: teams.map((t) => ({ id: t.id, name: t.name })),
-    numberName: number ? number.name || (number.phone ? `+${number.phone}` : '') : '',
+    // Como en el selector de líneas (lib/line-label.ts): el nombre propio con sus últimos dígitos, o el teléfono.
+    numberName: number ? lineLabelText(number, undefined, { mask: viewer.mask }) : '',
     numberConnected: number ? number.status === 'connected' : false,
     caps: number ? PROVIDER_CAPS[number.provider] : PROVIDER_CAPS.cloud,
     sample: number?.provider === 'sample',

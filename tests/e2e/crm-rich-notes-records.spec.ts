@@ -1,4 +1,5 @@
 import { expect as baseExpect, test, type Browser, type Page } from '@playwright/test';
+import { switchLook } from './helpers/look';
 
 /**
  * CRM: las notas con formato (negrita, listas, links) también en leads, tickets y objetos propios, como en HubSpot.
@@ -116,7 +117,7 @@ test('el editor de notas del ticket en los cinco aspectos a 390: sin scroll late
   try {
     const page = await ws.ctx.newPage();
     for (const look of LOOKS) {
-      await ok(ws.ctx.request.put('/api/profile/look', { data: { look } }));
+      await switchLook(page, look, ws.ctx.request);
       for (const kind of ['ticket', 'lead'] as const) {
         await page.goto(ws.records[kind].path, { waitUntil: 'networkidle' });
         await expect(page.locator('html')).toHaveAttribute('data-look', look);

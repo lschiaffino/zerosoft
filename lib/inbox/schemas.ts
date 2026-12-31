@@ -46,6 +46,8 @@ export const threadPatchSchema = z.union([
   z.object({ draft: z.string().max(LIMITS.draft) }),
   z.object({ notes: z.string().max(LIMITS.notes) }),
   z.object({ title: z.string().min(1).max(200) }),
+  /** "Vaciar chat" de WhatsApp (lib/inbox/clear.ts): borra los mensajes acá; con keepStarred se quedan los destacados. */
+  z.object({ clear: z.literal(true), keepStarred: z.boolean().optional() }),
 ]);
 
 /** Archivos subidos (/api/inbox/upload o directo al storage) para mandar con un correo: hasta 10. */
@@ -118,7 +120,7 @@ export const sendCardSchema = z.union([
 export const messageActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('react'), emoji: z.string().max(16) }),
   z.object({ action: z.literal('edit'), body: z.string().min(1).max(LIMITS.message) }),
-  z.object({ action: z.enum(['star', 'unstar', 'hide', 'unpin']) }),
+  z.object({ action: z.enum(['star', 'unstar', 'hide', 'unhide', 'unpin']) }),
   // Fijar por 24 horas, 7 días (sin duration) o 30 días, como en WhatsApp. En segundos.
   z.object({ action: z.literal('pin'), duration: z.union([z.literal(86400), z.literal(604800), z.literal(2592000)]).optional() }),
   z.object({ action: z.literal('forward'), to: z.array(id).min(1).max(5) }),

@@ -41,7 +41,7 @@ for (const phone of [false, true]) {
       const auto = page.getByTestId('lifecycle-auto');
       await expect(auto).toBeChecked();
       // Las etiquetas y los tags propios son campos editables: se mira su valor.
-      const ownLabels = page.getByTestId('assoc-labels-contact_company').locator('.assoc-labels-row input');
+      const ownLabels = page.getByTestId('assoc-labels-contact_company').locator('.assoc-labels-row input.assoc-labels-name');
       await expect(ownLabels).toHaveCount(0);
       const tagNames = page.locator('.tags-manager input.tags-name');
       await expect(tagNames).toHaveCount(0);

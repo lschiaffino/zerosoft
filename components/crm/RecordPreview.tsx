@@ -10,7 +10,15 @@ import AssociationPanel, { type AssociationOption } from './AssociationPanel';
 import PreviewActions, { RecentActivity, type RecentItem } from './PreviewActions';
 import { useCrmAdmin, useCrmOptions } from './CrmViewer';
 import { customLayoutName, defaultPreviewLayout, type LayoutEntity, type PreviewLayout } from '@/lib/crm-layouts-shared';
-import { clearLeadCompany, clearLeadContact, setLeadCompany, setLeadContact } from './leadServerActions';
+import {
+  addLeadCompanyAction,
+  addLeadContactAction,
+  primaryLeadCompanyAction,
+  primaryLeadContactAction,
+  removeLeadCompanyAction,
+  removeLeadContactAction,
+} from './leadServerActions';
+import { LEAD_ASSOC_MAX as LEAD_ASSOC_LIMIT } from '@/lib/crm-lead-assoc-shared';
 import PhoneTouch from './PhoneTouch';
 import LeadActions from './LeadActions';
 import PropertiesPanel, { type PropField } from './PropertiesPanel';
@@ -146,6 +154,9 @@ interface PreviewLead {
   deal_name: string | null;
   deal_private?: boolean;
   custom: string;
+  /** Todos sus contactos y empresas (el principal y los demás), los que la persona ve; `hidden` cuenta los que no. */
+  associations?: Record<'contacts' | 'companies', { records: Array<{ id: string; name: string; meta: string; primary: boolean }>; hidden: number }>;
+  access?: { edit?: boolean };
 }
 
 /** Etapa del pipeline de leads (GET /api/crm/lead-stages). */
@@ -332,9 +343,8 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
   // El lead no tiene firma de ficha: se firma como una lista de uno (lib/crm-live.ts).
   const [gone, setGone] = useState(false);
   useEffect(() => setGone(false), [type, id]);
-  // Los registros de objetos propios todavía no tienen firma en vivo (tampoco su ficha).
   useCrmLive(
-    type === 'object' ? null : type === 'lead' ? { list: 'leads', ids: [id] } : { record: { kind: type, id } },
+    type === 'lead' ? { list: 'leads', ids: [id] } : { record: { kind: type, id } },
     () => {
       void reload();
       if (showRecent) void loadRecent();
@@ -887,29 +897,41 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
     );
   }
 
-  /** Contacto o empresa del lead: uno solo, como en su ficha (las mismas server actions). */
+  /** Contactos o empresas del lead: varios, con uno principal, como en su ficha (las mismas server actions). */
   function leadRefCard(sid: 'contacts' | 'companies', l: PreviewLead) {
     const isContact = sid === 'contacts';
-    const refId = isContact ? l.contact_id : l.company_id;
-    const hidden = isContact ? l.contact_private : l.company_private;
-    const name = isContact ? (l.contact_name ?? l.contact_email ?? '') : (l.company_name ?? '');
-    const meta = isContact ? (l.contact_name ? l.contact_email ?? undefined : undefined) : (l.company_domain ?? undefined);
-    const records = refId ? [{ id: refId, name, meta, href: `/app/crm/${sid}/${refId}` }] : [];
-    return section(sid, t(isContact ? 'leads.summaryContact' : 'leads.summaryCompany'), records.length,
-      <AssociationPanel
-        records={records}
-        options={[]}
-        onAssociate={(otherId) => (isContact ? setLeadContact(id, otherId) : setLeadCompany(id, otherId))}
-        onRemove={() => (isContact ? clearLeadContact(id) : clearLeadCompany(id))}
-        addLabel={t(isContact ? 'previewActions.addContact' : 'previewActions.addCompany')}
-        emptyLabel={hidden ? t('common.privateRecord') : t('leads.none')}
-        full={!!refId || !!hidden}
-        // Un lead tiene un contacto y una empresa: con uno puesto (o uno privado), no se agrega otro.
-        search={refId || hidden ? undefined : loaders[sid].search}
-        loadOptions={refId || hidden ? undefined : loaders[sid].load}
-        onChanged={() => void reload()}
-        testId={`preview-assoc-${sid}`}
-      />,
+    const list = l.associations?.[sid] ?? { records: [], hidden: 0 };
+    const canEdit = l.access?.edit !== false;
+    const full = !canEdit || list.records.length + list.hidden >= LEAD_ASSOC_LIMIT;
+    const records = list.records.map((r) => ({
+      id: r.id,
+      name: r.name,
+      meta: r.meta && r.meta !== r.name ? r.meta : undefined,
+      href: `/app/crm/${sid}/${r.id}`,
+      // Con uno solo no hace falta decir cuál es el principal.
+      ...(list.records.length > 1 ? { primary: r.primary } : {}),
+    }));
+    return section(sid, t(isContact ? 'leads.contactsCard' : 'leads.companiesCard'), list.records.length + list.hidden,
+      <>
+        <AssociationPanel
+          records={records}
+          options={[]}
+          exclude={list.records.map((r) => r.id)}
+          onAssociate={(otherId) => (isContact ? addLeadContactAction(id, otherId) : addLeadCompanyAction(id, otherId))}
+          onRemove={(otherId) => (isContact ? removeLeadContactAction(id, otherId) : removeLeadCompanyAction(id, otherId))}
+          onSetPrimary={canEdit ? (otherId) => (isContact ? primaryLeadContactAction(id, otherId) : primaryLeadCompanyAction(id, otherId)) : undefined}
+          addLabel={t(isContact ? 'previewActions.addContact' : 'previewActions.addCompany')}
+          emptyLabel={list.hidden ? t('common.privateRecord') : t('leads.none')}
+          full={full}
+          search={full ? undefined : loaders[sid].search}
+          loadOptions={full ? undefined : loaders[sid].load}
+          onChanged={() => void reload()}
+          testId={`preview-assoc-${sid}`}
+        />
+        {list.hidden > 0 && list.records.length > 0 && (
+          <p className="muted assoc-hidden">{t(isContact ? 'leads.hiddenContacts' : 'leads.hiddenCompanies', { count: list.hidden })}</p>
+        )}
+      </>,
     );
   }
 

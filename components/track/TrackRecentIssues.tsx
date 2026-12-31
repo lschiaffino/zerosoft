@@ -4,25 +4,21 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { StatusDot } from './glyphs';
-import { clearRecent, readRecent } from './recentIssues';
+import { clearRecent, RECENT_URL, syncRecent } from './recentIssues';
 import type { RecentIssue } from '@/lib/track-recent';
 
 /**
- * Track › Search sin búsqueda: los issues que la persona abrió hace poco en este navegador (como "Recently viewed"
- * de Linear). Las filas usan el mismo testid que los resultados, así J/K y las flechas las recorren igual.
+ * Track › Search sin búsqueda: los issues que la persona abrió hace poco, en cualquiera de sus dispositivos (como
+ * "Recently viewed" de Linear). Las filas usan el mismo testid que los resultados, así J/K y las flechas las recorren igual.
  */
 export default function TrackRecentIssues({ userId }: { userId: string }) {
   const t = useTranslations('trackList');
   const [rows, setRows] = useState<RecentIssue[] | null>(null);
 
   useEffect(() => {
-    const ids = readRecent(userId);
-    if (!ids.length) {
-      setRows([]);
-      return;
-    }
     const ctrl = new AbortController();
-    fetch(`/api/track/issues/recent?ids=${encodeURIComponent(ids.join(','))}`, { signal: ctrl.signal })
+    syncRecent(userId)
+      .then(() => fetch(RECENT_URL, { signal: ctrl.signal }))
       .then((r) => (r.ok ? (r.json() as Promise<{ rows: RecentIssue[] }>) : { rows: [] }))
       .then((d) => setRows(d.rows))
       .catch(() => {
@@ -43,8 +39,8 @@ export default function TrackRecentIssues({ userId }: { userId: string }) {
           className="btn btn-ghost btn-sm track-find-recent-clear"
           data-testid="track-search-recent-clear"
           onClick={() => {
-            clearRecent(userId);
             setRows([]);
+            void clearRecent(userId);
             // El botón desaparece con la lista: el foco vuelve al campo de búsqueda en vez de caer al body.
             document.querySelector<HTMLInputElement>('[data-testid="track-search-input"]')?.focus();
           }}

@@ -445,6 +445,8 @@ export interface CreateDocPageInput {
 export async function createDocPage(
   ownerId: string,
   input: CreateDocPageInput,
+  /** `actorId`: la persona que la crea (no el workspace). Queda en `created_by` para buscar por persona. */
+  opts: { actorId?: string | null } = {},
 ): Promise<DocsPage> {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -472,10 +474,10 @@ export async function createDocPage(
 
   await getDb()
     .prepare(
-      `INSERT INTO docs_pages (id, user_id, parent_id, title, icon, cover_url, content, teamspace_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO docs_pages (id, user_id, parent_id, title, icon, cover_url, content, teamspace_id, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, ownerId, parentId, title, icon, coverUrl, content, teamspaceId, now, now);
+    .run(id, ownerId, parentId, title, icon, coverUrl, content, teamspaceId, opts.actorId ?? null, now, now);
 
   const row = (await getDb().prepare('SELECT * FROM docs_pages WHERE id = ?').get(id)) as DocsPageRow;
   // Subpágina de una página sincronizada con Notion: se crea allá también.
@@ -495,6 +497,8 @@ export interface UpdateDocPageInput {
   cover_url?: string | null;
   content?: DocsBlock[];
   parent_id?: string | null;
+  /** Al mudarla: el bloque de la página nueva después del cual va su fila ('' = arriba de todo; sin esto, al final). */
+  subpage_after?: string;
   is_public?: boolean;
   published?: boolean;
   archived?: boolean;
@@ -575,14 +579,17 @@ async function dropSubpageBlock(ownerId: string, parentId: string, childId: stri
   await updateDocPage(ownerId, parentId, { content: next }, { actorId });
 }
 
-/** Deja la fila de la subpágina `childId` al final de `parentId` (si todavía no la tiene). */
-async function addSubpageBlock(ownerId: string, parentId: string, childId: string, title: string, actorId: string | null): Promise<void> {
+/**
+ * Deja la fila de la subpágina `childId` en `parentId` (si todavía no la tiene): después del bloque
+ * `after` si se soltó en un lugar de la página ('' = arriba de todo), o al final.
+ */
+async function addSubpageBlock(ownerId: string, parentId: string, childId: string, title: string, actorId: string | null, after?: string): Promise<void> {
   const parent = (await getDb().prepare('SELECT content, archived FROM docs_pages WHERE id = ? AND user_id = ?').get(parentId, ownerId)) as
     | { content: string | null; archived: number }
     | undefined;
   if (!parent || parent.archived === 1) return;
   const blocks = parseBlocks(parent.content);
-  const next = withSubpageBlock(blocks, childId, title.trim() || 'Untitled', crypto.randomUUID());
+  const next = withSubpageBlock(blocks, childId, title.trim() || 'Untitled', crypto.randomUUID(), after);
   if (next === blocks) return;
   await updateDocPage(ownerId, parentId, { content: next }, { actorId });
 }
@@ -865,7 +872,7 @@ export async function updateDocPage(
   if (input.parent_id !== undefined && input.parent_id !== row.parent_id) {
     if (row.parent_id) await dropSubpageBlock(ownerId, row.parent_id, pageId, opts.actorId ?? null).catch(() => undefined);
     if (input.parent_id) {
-      await addSubpageBlock(ownerId, input.parent_id, pageId, fields.title ?? row.title, opts.actorId ?? null).catch(() => undefined);
+      await addSubpageBlock(ownerId, input.parent_id, pageId, fields.title ?? row.title, opts.actorId ?? null, input.subpage_after).catch(() => undefined);
     }
   }
 
@@ -1654,13 +1661,14 @@ export async function renameDocWorkspaceTemplate(
 export async function createDocPageFromWorkspaceTemplate(
   workspaceId: string,
   templateId: string,
+  actorId?: string | null,
 ): Promise<DocsPage | null> {
   const row = (await getDb()
     .prepare('SELECT * FROM docs_templates WHERE id = ? AND workspace_id = ?')
     .get(templateId, workspaceId)) as DocsTemplateRow | undefined;
   if (!row) return null;
   const content = parseBlocks(row.content).map((b) => ({ ...b, id: crypto.randomUUID() }));
-  return createDocPage(workspaceId, { title: row.title, icon: row.icon, content });
+  return createDocPage(workspaceId, { title: row.title, icon: row.icon, content }, { actorId });
 }
 
 // ---------- Search / mentions ----------
@@ -1708,8 +1716,15 @@ export async function searchDocPagesContent(
     sql:
       hidden.sql +
       (since ? ' AND updated_at >= ?' : '') +
-      (filters.teamspace === 'none' ? ' AND teamspace_id IS NULL' : filters.teamspace ? ' AND teamspace_id = ?' : ''),
-    args: [...hidden.args, ...(since ? [since] : []), ...(filters.teamspace && filters.teamspace !== 'none' ? [filters.teamspace] : [])],
+      (filters.teamspace === 'none' ? ' AND teamspace_id IS NULL' : filters.teamspace ? ' AND teamspace_id = ?' : '') +
+      // Por persona: la que creó la página o la última que editó el texto.
+      (filters.person ? ' AND (created_by = ? OR content_by = ?)' : ''),
+    args: [
+      ...hidden.args,
+      ...(since ? [since] : []),
+      ...(filters.teamspace && filters.teamspace !== 'none' ? [filters.teamspace] : []),
+      ...(filters.person ? [filters.person, filters.person] : []),
+    ],
   };
   const titleOnly = filters.titleOnly;
   type Row = Pick<DocsPageRow, 'id' | 'parent_id' | 'title' | 'icon' | 'content' | 'created_at' | 'updated_at' | 'verified_at' | 'verified_until'>;
@@ -1834,6 +1849,7 @@ export async function searchSharedDocPages(
   const hits: DocsSearchHit[] = [];
   for (const r of rows) {
     if (since && r.updated_at < since) continue;
+    if (filters.person && r.created_by !== filters.person && r.content_by !== filters.person) continue;
     if (!(await getDocAccess(r, actor))) continue;
     const base = { id: r.id, parent_id: null, title: r.title, icon: r.icon ?? null, created_at: r.created_at, updated_at: r.updated_at };
     if (matchesAll(r.title, tokens)) {

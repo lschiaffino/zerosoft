@@ -17,12 +17,14 @@
  * consulta a la VM; core.ts escribe solo cuando algo cambia.
  *
  * CREW_RUNNER_FAKE=1 (e2e y modo offline): un corredor de mentira, sin red, que "trabaja" unos segundos, imprime
- * unas líneas y deja un cambio en README.md. Un prompt con "[fail]" termina con error; un entorno con "[fail]" en su
+ * unas líneas y deja un cambio en README.md. Un prompt con "[fail]" termina con error, uno con "[revert]" termina sin
+ * cambios (deshizo los de las rondas anteriores); un entorno con "[fail]" en su
  * comando de preparación termina con setup_failed (código 92) sin correr el agente. Cada ronda que llega a correr el
  * agente gasta FAKE_COST_USD (con Codex, como estimación por tokens), para probar el gasto y el tope del mes.
  */
+import { isSessionId } from './chat';
 import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, GEMINI_FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT, TOOLS_DIR } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, isPreviewPort, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState, type WorkspacePreview } from './types';
+import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, isPreviewPort, modelFor, PREVIEW_GATE_PORT, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState, WS_CLI, isWsCli, type WsAgent } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -237,6 +239,11 @@ function fakeFailed(prompt: string): boolean {
   return prompt.includes('[fail]');
 }
 
+/** Un pedido con "[revert]" termina bien pero sin cambios: el agente deshizo todo lo de las rondas anteriores. */
+function fakeReverted(prompt: string): boolean {
+  return prompt.includes('[revert]');
+}
+
 function fakeSetupFailed(setup = ''): boolean {
   return setup.includes('[fail]');
 }
@@ -368,6 +375,11 @@ export interface RunResult {
   logTail: string;
   /** Lo que gastó la ronda (null si el agente no llegó a informarlo). */
   usage: RunUsage | null;
+  /**
+   * collect.cjs corrió y dejó result.json. Con true y sin archivos, la ronda terminó sin cambios (deshizo todo); con
+   * false no se sabe qué quedó en el árbol y los cambios guardados de las rondas anteriores no se tocan.
+   */
+  collected: boolean;
 }
 
 /** Lo que dejó el agente (result.json) y la cola de su salida. Null si no dejó nada. */
@@ -375,11 +387,12 @@ export async function collectRun(task: FakeTask & { sandboxName: string; command
   if (crewFake() || task.sandboxName.startsWith('fake-')) {
     const logTail = fakeLines(task).join('\n');
     const usage = fakeUsage(task);
-    if (fakeExit(task) !== 0) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
+    if (fakeExit(task) !== 0) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage, collected: false };
+    if (fakeReverted(task.prompt)) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage, collected: true };
     const round = task.round ?? 0;
     const readme = fakeReadme(round);
     const content = Buffer.from(['# Project', '', 'A small example project.', '', ...readme, ''].join('\n')).toString('base64');
-    return { patch: fakePatch(round), truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: readme.length + 1, deletions: 0, filesChanged: 1, logTail, usage };
+    return { patch: fakePatch(round), truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: readme.length + 1, deletions: 0, filesChanged: 1, logTail, usage, collected: true };
   }
   const secrets = knownSecrets([], task.keys);
   const sbx = await getSandbox(task.sandboxName);
@@ -400,7 +413,7 @@ export async function collectRun(task: FakeTask & { sandboxName: string; command
     usage = null;
   }
   const buf = await sbx.readFileToBuffer({ path: `${CREW_DIR}/result.json` }).catch(() => null);
-  if (!buf) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
+  if (!buf) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage, collected: false };
   try {
     const r = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
     const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
@@ -414,9 +427,10 @@ export async function collectRun(task: FakeTask & { sandboxName: string; command
       filesChanged: n(r.filesChanged),
       logTail,
       usage,
+      collected: true,
     };
   } catch {
-    return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
+    return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage, collected: false };
   }
 }
 
@@ -439,12 +453,14 @@ export async function stopRun(handle: Pick<RunHandle, 'sandboxName'>): Promise<v
  * eso), así que la clave del servidor no entra. Sin clave propia, el agente pide iniciar sesión con la cuenta de la
  * persona (su suscripción, como en Orca).
  */
-export function workspaceAgentEnv(agent: CrewAgent | 'shell', keys: ModelKeys = {}): Record<string, string> {
-  if (agent === 'shell') return {};
-  const own = keys[PROVIDER_OF[agent]];
-  const base: Record<string, string> = agent === 'codex' ? {} : { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+export function workspaceAgentEnv(agent: WsAgent, keys: ModelKeys = {}): Record<string, string> {
+  if (!isWsCli(agent)) return {};
+  const cli = WS_CLI[agent];
+  const own = cli.provider ? keys[cli.provider] : undefined;
+  const base: Record<string, string> =
+    agent === 'claude-code' ? { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' } : agent === 'opencode' ? { OPENCODE_DISABLE_AUTOUPDATE: '1' } : {};
   if (!own) return base;
-  return agent === 'codex' ? { OPENAI_API_KEY: own } : { ...base, ANTHROPIC_API_KEY: own };
+  return cli.provider === 'openai' ? { ...base, OPENAI_API_KEY: own } : { ...base, ANTHROPIC_API_KEY: own };
 }
 
 /** La terminal interactiva con VMs de verdad: WebSocket del navegador → /api/crew/pty → PTY de la VM (openWorkspacePty). */
@@ -481,11 +497,12 @@ export function workspaceEnvFile(env: Record<string, string>): string {
  * sigue en algún lado), rama propia, el agente instalado y el entorno del repo preparado. Vuelve con la VM lista.
  */
 export async function startWorkspaceVm(
-  ws: { id: string; repo: string; baseBranch: string; branch: string; agent: CrewAgent | 'shell'; setup?: string; seed?: string },
+  ws: { id: string; repo: string; baseBranch: string; branch: string; agent: WsAgent; setup?: string; seed?: string },
   githubToken: string,
   keys: ModelKeys = {},
 ): Promise<WorkspaceVm> {
-  const seed = ws.agent === 'shell' ? '' : (ws.seed ?? '').trim();
+  // Solo los agentes que reciben el pedido como argumento: a los demás no se les deja un seed.txt que nadie lee.
+  const seed = isWsCli(ws.agent) && WS_CLI[ws.agent].seed === 'arg' ? (ws.seed ?? '').trim() : '';
   if (crewFake()) {
     if (seed) (await import('./term-fake')).fakeSeed(ws.id, seed);
     // Un momento "creando" para que se vea la fila de progreso, como con una VM de verdad.
@@ -538,8 +555,8 @@ export async function startWorkspaceVm(
 }
 
 /** Instala el agente (fuera del repo) y corre el entorno del repo, sin la clave del modelo y con tope de tiempo. */
-function WORKSPACE_PREP_SCRIPT(agent: CrewAgent | 'shell'): string {
-  const pkg = agent === 'codex' ? '@openai/codex@latest' : agent === 'claude-code' ? '@anthropic-ai/claude-code@latest' : '';
+function WORKSPACE_PREP_SCRIPT(agent: WsAgent): string {
+  const pkg = isWsCli(agent) ? WS_CLI[agent].pkg : '';
   return `set -u
 mkdir -p ${TOOLS_DIR}
 ${pkg ? `npm install --prefix ${TOOLS_DIR} --no-audit --no-fund --loglevel=error ${pkg} >/dev/null 2>&1 || echo "agent install failed"` : ''}
@@ -579,14 +596,18 @@ export async function collectWorkspace(
 }
 
 /**
- * Busca la sesión más nueva del agente en la VM (en su carpeta de sesiones, fuera del repo) e imprime sus últimos
- * 512 KB. Corre con `node -e`, así sirve también en VMs armadas antes de que existiera.
+ * Las sesiones del agente en la VM (en su carpeta de sesiones, fuera del repo). Corre con `node -e`, así sirve también
+ * en VMs armadas antes de que existiera. Sin variables: imprime los últimos 512 KB de la más nueva. Con
+ * CREW_CHAT_SESSION=<uuid>: los de esa. Con CREW_CHAT_LIST=1: una línea JSON por sesión (las 20 más nuevas) con su
+ * id, cuándo cambió y el primer pedido (leído de sus primeros 64 KB).
  */
 const SESSION_SCRIPT = `'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const codex = process.env.CREW_CHAT_AGENT === 'codex';
+const want = process.env.CREW_CHAT_SESSION || '';
 const root = codex ? path.join(os.homedir(), '.codex', 'sessions') : path.join(os.homedir(), '.claude', 'projects');
-let best = null;
+const UUID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\.jsonl$/;
+const all = [];
 const walk = (d, depth) => {
   if (depth > 5) return;
   let es;
@@ -594,32 +615,151 @@ const walk = (d, depth) => {
   for (const e of es) {
     const p = path.join(d, e.name);
     if (e.isDirectory()) walk(p, depth + 1);
-    else if (e.name.endsWith('.jsonl')) { const m = fs.statSync(p).mtimeMs; if (!best || m > best.m) best = { p, m }; }
+    else { const m = UUID.exec(e.name); if (m) all.push({ p, id: m[1], m: fs.statSync(p).mtimeMs }); }
   }
 };
 walk(root, 0);
-if (best) {
-  const size = fs.statSync(best.p).size, start = Math.max(0, size - 512 * 1024);
-  const buf = Buffer.alloc(size - start), fd = fs.openSync(best.p, 'r');
-  fs.readSync(fd, buf, 0, buf.length, start);
-  let s = buf.toString('utf8');
-  if (start > 0) s = s.slice(s.indexOf('\\n') + 1);
-  process.stdout.write(s);
+all.sort((a, b) => b.m - a.m);
+const read = (p, from, max) => {
+  const size = fs.statSync(p).size, start = from === 'end' ? Math.max(0, size - max) : 0, len = Math.min(max, size - start);
+  const buf = Buffer.alloc(len), fd = fs.openSync(p, 'r');
+  fs.readSync(fd, buf, 0, len, start);
+  fs.closeSync(fd);
+  return { s: buf.toString('utf8'), cut: start > 0 };
+};
+const firstAsk = (p) => {
+  for (const line of read(p, 'start', 64 * 1024).s.split('\\n')) {
+    let o; try { o = JSON.parse(line); } catch { continue; }
+    let t = '';
+    if (o && o.type === 'user' && o.message && !o.isMeta) { const c = o.message.content; t = typeof c === 'string' ? c : Array.isArray(c) ? (c.find((x) => x && x.type === 'text') || {}).text || '' : ''; }
+    const it = o && o.type === 'response_item' ? o.payload : o;
+    if (!t && it && it.type === 'message' && it.role === 'user' && Array.isArray(it.content)) t = (it.content.find((x) => x && x.type === 'input_text') || {}).text || '';
+    t = String(t || '').trim();
+    if (t && !t.startsWith('<')) return t.slice(0, 200);
+  }
+  return '';
+};
+if (process.env.CREW_CHAT_LIST === '1') {
+  for (const f of all.slice(0, 20)) process.stdout.write(JSON.stringify({ id: f.id, m: f.m, title: firstAsk(f.p) }) + '\\n');
+} else {
+  const best = want ? all.find((f) => f.id === want) : all[0];
+  if (best) {
+    const r = read(best.p, 'end', 512 * 1024);
+    process.stdout.write(r.cut ? r.s.slice(r.s.indexOf('\\n') + 1) : r.s);
+  }
 }
 `;
 
-/** El JSONL de la sesión del agente del workspace (vacío si todavía no habló). Se lee al mirarlo; nada se guarda. */
-export async function workspaceSessionLog(ws: { id: string; sandboxName: string; agent: string }): Promise<string> {
-  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./term-fake')).fakeSessionLog(ws.id);
-  if (ws.agent === 'shell') return '';
+async function runSessionScript(ws: { sandboxName: string; agent: string }, env: Record<string, string>): Promise<string> {
   try {
     const sbx = await getSandbox(ws.sandboxName);
-    const run = await sbx.runCommand({ cmd: 'node', args: ['-e', SESSION_SCRIPT], env: { CREW_CHAT_AGENT: ws.agent }, cwd: REPO_DIR });
+    const run = await sbx.runCommand({ cmd: 'node', args: ['-e', SESSION_SCRIPT], env: { CREW_CHAT_AGENT: ws.agent, ...env }, cwd: REPO_DIR });
     if (run.exitCode !== 0) return '';
     return (await run.stdout().catch(() => '')).slice(0, 600 * 1024);
   } catch {
     throw new CrewError('sandbox_gone', 409);
   }
+}
+
+// ---------- Archivos del repo del workspace (pestaña Archivos) ----------
+
+type FileWs = { id: string; sandboxName: string };
+
+async function filesScript(ws: FileWs, env: Record<string, string>): Promise<{ code: number; out: string }> {
+  const { FILES_SCRIPT } = await import('./files');
+  try {
+    const sbx = await getSandbox(ws.sandboxName);
+    const run = await sbx.runCommand({ cmd: 'node', args: ['-e', FILES_SCRIPT], env, cwd: REPO_DIR });
+    return { code: run.exitCode ?? 1, out: await run.stdout().catch(() => '') };
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+}
+
+/** Los archivos del repo (versionados y nuevos, sin los ignorados), en orden. */
+export async function workspaceFileList(ws: FileWs): Promise<{ files: string[]; more: number }> {
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./files-fake')).fakeListFiles(ws.id);
+  const { isRepoPath } = await import('./files');
+  const r = await filesScript(ws, { CREW_FILES_OP: 'list' });
+  if (r.code !== 0) throw new CrewError('sandbox_error', 502);
+  try {
+    const o = JSON.parse(r.out) as { files?: unknown; more?: unknown };
+    const files = Array.isArray(o.files) ? o.files.filter(isRepoPath) : [];
+    return { files, more: Number(o.more) || 0 };
+  } catch {
+    throw new CrewError('sandbox_error', 502);
+  }
+}
+
+/** Un archivo del repo: texto, imagen o PDF (data: URL), binario o demasiado grande. */
+export async function workspaceFileRead(ws: FileWs, path: string): Promise<import('./files').RepoFile> {
+  const { mediaOf, isRepoPath } = await import('./files');
+  if (!isRepoPath(path)) throw new CrewError('invalid_input', 400);
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./files-fake')).fakeReadFile(ws.id, path);
+  const media = mediaOf(path);
+  const r = await filesScript(ws, { CREW_FILES_OP: 'read', CREW_FILE: path, CREW_MEDIA: media?.kind ?? '' });
+  if (r.code === 5) throw new CrewError('file_not_found', 404);
+  if (r.code !== 0) throw new CrewError('invalid_input', 400);
+  try {
+    const o = JSON.parse(r.out) as { kind?: string; size?: number; sha?: string; text?: string; b64?: string };
+    const base = { path, size: Number(o.size) || 0, sha: typeof o.sha === 'string' ? o.sha : '' };
+    if (media && o.kind === media.kind && typeof o.b64 === 'string') return { ...base, kind: media.kind, dataUrl: `data:${media.mime};base64,${o.b64}` };
+    if (o.kind === 'text' && typeof o.text === 'string') return { ...base, kind: 'text', text: o.text };
+    return { ...base, kind: o.kind === 'too_large' ? 'too_large' : 'binary' };
+  } catch {
+    throw new CrewError('sandbox_error', 502);
+  }
+}
+
+/** Guarda un archivo de texto que ya existe, solo si nadie lo cambió desde que se abrió (`base`, su sha256). */
+export async function workspaceFileWrite(ws: FileWs, path: string, content: string, base: string): Promise<{ sha: string }> {
+  const { isRepoPath } = await import('./files');
+  if (!isRepoPath(path) || !/^[0-9a-f]{64}$/.test(base)) throw new CrewError('invalid_input', 400);
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./files-fake')).fakeWriteFile(ws.id, path, content, base);
+  const src = `${CREW_DIR}/edit-${Date.now().toString(36)}.tmp`;
+  try {
+    await (await getSandbox(ws.sandboxName)).writeFiles([{ path: src, content: Buffer.from(content) }]);
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+  const r = await filesScript(ws, { CREW_FILES_OP: 'write', CREW_FILE: path, CREW_BASE: base, CREW_SRC: src });
+  if (r.code === 3) throw new CrewError('file_changed', 409);
+  if (r.code === 5) throw new CrewError('file_not_found', 404);
+  if (r.code !== 0) throw new CrewError('invalid_input', 400);
+  try {
+    const o = JSON.parse(r.out) as { sha?: unknown };
+    return { sha: typeof o.sha === 'string' ? o.sha : '' };
+  } catch {
+    return { sha: '' };
+  }
+}
+
+/**
+ * El JSONL de una sesión del agente del workspace: la más nueva, o la de `session` (vacío si no hay). Se lee al
+ * mirarlo; nada se guarda.
+ */
+export async function workspaceSessionLog(ws: { id: string; sandboxName: string; agent: string }, session = ''): Promise<string> {
+  if (session && !isSessionId(session)) throw new CrewError('invalid_input', 400);
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./term-fake')).fakeSessionLog(ws.id, session);
+  if (ws.agent !== 'claude-code' && ws.agent !== 'codex') return '';
+  return runSessionScript(ws, session ? { CREW_CHAT_SESSION: session } : {});
+}
+
+/** Las sesiones guardadas del agente del workspace, de la más nueva a la más vieja (sin los textos: el título va crudo). */
+export async function workspaceSessionList(ws: { id: string; sandboxName: string; agent: string }): Promise<Array<{ id: string; updatedAt: string; title: string }>> {
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./term-fake')).fakeSessionList(ws.id);
+  if (ws.agent !== 'claude-code' && ws.agent !== 'codex') return [];
+  const out: Array<{ id: string; updatedAt: string; title: string }> = [];
+  for (const line of (await runSessionScript(ws, { CREW_CHAT_LIST: '1' })).split('\n')) {
+    try {
+      const o = JSON.parse(line) as { id?: unknown; m?: unknown; title?: unknown };
+      if (!isSessionId(o.id) || typeof o.m !== 'number') continue;
+      out.push({ id: o.id, updatedAt: new Date(o.m).toISOString(), title: typeof o.title === 'string' ? o.title : '' });
+    } catch {
+      // línea rota
+    }
+  }
+  return out.slice(0, 20);
 }
 
 /** Detiene la VM de un workspace (archivar): la próxima vez que se use vuelve con sus archivos. Nunca falla. */
@@ -632,50 +772,154 @@ export async function stopWorkspaceVm(sandboxName: string): Promise<void> {
   }
 }
 
-/** El puerto que muestra la vista previa de cada VM de prueba (en memoria, como las rutas de una VM de verdad). */
+/** El puerto que muestra la vista previa de cada VM de prueba (en memoria, como el portero de una VM de verdad). */
 const fakePreviews = ((globalThis as unknown as { __crewFakePreviews?: Map<string, number> }).__crewFakePreviews ??= new Map());
 
-function fakePreviewUrl(port: number): string {
-  const html = `<!doctype html><meta charset="utf-8"><title>Preview</title><body style="font:16px system-ui;margin:24px"><h1>Preview on port ${port}</h1><p>Test runner</p></body>`;
-  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+/** El puerto de la vista previa de una VM de prueba (para el proxy en modo de prueba). */
+export function fakePreviewPort(sandboxName: string): number | null {
+  return fakePreviews.get(sandboxName) ?? null;
+}
+
+/** Dirección del portero de cada VM (la de la plataforma, *.vercel.run), por instancia: pedirla a la API cuesta. */
+const gateDomains = new Map<string, { domain: string; until: number }>();
+const GATE_DOMAIN_TTL_MS = 5 * 60_000;
+
+async function gateStatus(domain: string, key: string): Promise<number | null> {
+  try {
+    const r = await fetch(`${domain}/__zs_gate/status`, { headers: { 'x-zs-gate': key }, signal: AbortSignal.timeout(4000), cache: 'no-store' });
+    if (!r.ok || r.headers.get('x-zs-gate') !== '1') return null;
+    const target = Number(((await r.json()) as { target?: unknown }).target);
+    return isPreviewPort(target) ? target : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Arranca (o reinicia) el portero apuntando a `port`, y lo guarda en la VM para volver a levantarlo si se detiene. */
+async function startGate(sbx: SandboxInstance, port: number): Promise<void> {
+  const { gateKey } = await import('./preview-auth');
+  const { GATE_PORT_FILE, GATE_SCRIPT, GATE_SCRIPT_PATH, gateStopScript } = await import('./preview-gate');
+  await sbx.writeFiles([
+    { path: GATE_SCRIPT_PATH, content: Buffer.from(GATE_SCRIPT) },
+    { path: GATE_PORT_FILE, content: Buffer.from(String(port)) },
+  ]);
+  await sbx.runCommand({ cmd: 'bash', args: ['-c', gateStopScript()] });
+  await sbx.runCommand({
+    cmd: 'node',
+    args: [GATE_SCRIPT_PATH],
+    env: { CREW_GATE_KEY: gateKey(sbx.name), CREW_GATE_PORT: String(PREVIEW_GATE_PORT), CREW_GATE_TARGET: String(port) },
+    detached: true,
+  });
 }
 
 /**
- * La vista previa de un workspace: el puerto que la VM expone ahora (uno solo) y su dirección pública, o null. Sin
- * escrituras en la base: el puerto vive en la configuración de la VM.
+ * La vista previa de un workspace: el puerto del dev server que muestra ahora, o null. Sin escrituras en la base:
+ * el puerto vive en la VM (el portero y un archivo). Si la VM publica otro puerto (vistas previas de antes del
+ * portero, con link público), lo cierra.
  */
-export async function workspacePreview(sandboxName: string): Promise<WorkspacePreview | null> {
+export async function workspacePreview(sandboxName: string): Promise<{ port: number } | null> {
   if (crewFake() || sandboxName.startsWith('fake-')) {
     const port = fakePreviews.get(sandboxName);
-    return port ? { port, url: fakePreviewUrl(port) } : null;
+    return port ? { port } : null;
   }
   try {
     const sbx = await getSandbox(sandboxName);
-    const route = sbx.routes[0];
-    return route ? { port: route.port, url: sbx.domain(route.port) } : null;
-  } catch {
+    const routes = sbx.routes;
+    if (routes.some((r) => r.port !== PREVIEW_GATE_PORT)) {
+      await sbx.update({ ports: routes.some((r) => r.port === PREVIEW_GATE_PORT) ? [PREVIEW_GATE_PORT] : [] });
+    }
+    if (!routes.some((r) => r.port === PREVIEW_GATE_PORT)) return null;
+    const domain = sbx.domain(PREVIEW_GATE_PORT);
+    gateDomains.set(sandboxName, { domain, until: Date.now() + GATE_DOMAIN_TTL_MS });
+    const { gateKey } = await import('./preview-auth');
+    const live = await gateStatus(domain, gateKey(sandboxName));
+    if (live) return { port: live };
+    const port = await reviveGate(sbx);
+    return port ? { port } : null;
+  } catch (err) {
+    if (err instanceof CrewError) throw err;
     throw new CrewError('sandbox_gone', 409);
   }
 }
 
+/** El portero no contesta (la VM se detuvo y volvió): lo vuelve a levantar con el puerto guardado. */
+async function reviveGate(sbx: SandboxInstance): Promise<number | null> {
+  const { GATE_PORT_FILE } = await import('./preview-gate');
+  const read = await sbx.runCommand({ cmd: 'cat', args: [GATE_PORT_FILE] });
+  const port = Number((await read.stdout().catch(() => '')).trim());
+  if (read.exitCode !== 0 || !isPreviewPort(port)) return null;
+  await startGate(sbx, port);
+  return port;
+}
+
+const revived = new Map<string, number>();
+
 /**
- * Expone un puerto de la VM (reemplaza al que hubiera) o deja de exponer con null. La dirección es pública mientras
- * está prendida: la persona lo elige con un botón y lo apaga con otro.
+ * Para el proxy: la dirección del portero de la VM (con caché). `revive`: el portero no contestó, levantarlo de
+ * nuevo (a lo sumo una vez cada 20 segundos por VM e instancia). null si la VM ya no publica la vista previa.
  */
-export async function setWorkspacePreview(sandboxName: string, port: number | null): Promise<WorkspacePreview | null> {
+export async function previewUpstream(sandboxName: string, opts: { revive?: boolean } = {}): Promise<{ domain: string; key: string } | null> {
+  const { gateKey } = await import('./preview-auth');
+  const key = gateKey(sandboxName);
+  const now = Date.now();
+  const hit = gateDomains.get(sandboxName);
+  if (hit && hit.until > now && !opts.revive) return { domain: hit.domain, key };
+  try {
+    const sbx = await getSandbox(sandboxName);
+    if (!sbx.routes.some((r) => r.port === PREVIEW_GATE_PORT)) {
+      gateDomains.delete(sandboxName);
+      return null;
+    }
+    const domain = sbx.domain(PREVIEW_GATE_PORT);
+    gateDomains.set(sandboxName, { domain, until: now + GATE_DOMAIN_TTL_MS });
+    if (opts.revive && (revived.get(sandboxName) ?? 0) + 20_000 < now) {
+      revived.set(sandboxName, now);
+      await reviveGate(sbx);
+    }
+    return { domain, key };
+  } catch {
+    return null;
+  }
+}
+
+/** La VM sigue prendida mientras alguien mira la vista previa: a lo sumo un pedido cada 4 minutos por VM e instancia. */
+const kept = new Map<string, number>();
+export function keepPreviewVm(sandboxName: string): void {
+  const now = Date.now();
+  if ((kept.get(sandboxName) ?? 0) + 4 * 60_000 > now) return;
+  kept.set(sandboxName, now);
+  void getSandbox(sandboxName)
+    .then((sbx) => sbx.extendTimeout(5 * 60_000))
+    .catch(() => {});
+}
+
+/**
+ * Muestra un puerto de la VM en la vista previa (reemplaza al que hubiera) o la apaga con null. Lo único que se
+ * publica es el portero (PREVIEW_GATE_PORT), que sin la clave del servidor no deja pasar nada.
+ */
+export async function setWorkspacePreview(sandboxName: string, port: number | null): Promise<{ port: number } | null> {
   if (port !== null && !isPreviewPort(port)) throw new CrewError('invalid_input', 400);
   if (crewFake() || sandboxName.startsWith('fake-')) {
     if (port === null) fakePreviews.delete(sandboxName);
     else fakePreviews.set(sandboxName, port);
     return workspacePreview(sandboxName);
   }
+  gateDomains.delete(sandboxName);
   try {
     const sbx = await getSandbox(sandboxName);
-    await sbx.update({ ports: port === null ? [] : [port] });
-  } catch {
+    if (port === null) {
+      const { GATE_PORT_FILE, gateStopScript } = await import('./preview-gate');
+      await sbx.update({ ports: [] });
+      await sbx.runCommand({ cmd: 'bash', args: ['-c', `${gateStopScript().replace(/exit 0\n$/, '')}rm -f ${GATE_PORT_FILE}\nexit 0\n`] });
+      return null;
+    }
+    await startGate(sbx, port);
+    await sbx.update({ ports: [PREVIEW_GATE_PORT] });
+  } catch (err) {
+    if (err instanceof CrewError) throw err;
     throw new CrewError('sandbox_gone', 409);
   }
-  return port === null ? null : workspacePreview(sandboxName);
+  return { port };
 }
 
 /** Borra la VM de un workspace y sus instantáneas. Nunca falla. */
@@ -691,13 +935,25 @@ export async function deleteWorkspaceVm(sandboxName: string): Promise<void> {
 // ---------- Terminal interactiva de un workspace (PTY de la VM) ----------
 
 /** El comando de una pestaña: una sesión de tmux con su id (reconectar la retoma) que corre el agente o un shell. */
-export function ptyCommand(tab: string, kind: 'agent' | 'terminal', agent: string): string[] {
+export function ptyCommand(tab: string, kind: 'agent' | 'terminal', agent: string, resume = ''): string[] {
   if (!/^[a-z][a-z0-9]{1,39}$/.test(tab)) throw new CrewError('invalid_input', 400);
-  const bin = agent === 'codex' ? `${TOOLS_DIR}/node_modules/.bin/codex` : `${TOOLS_DIR}/node_modules/.bin/claude`;
+  if (resume && !isSessionId(resume)) throw new CrewError('invalid_input', 400);
+  const cli = isWsCli(agent) ? WS_CLI[agent] : null;
+  const bin = `${TOOLS_DIR}/node_modules/.bin/${cli?.bin ?? 'claude'}`;
   // El pedido del issue (si el workspace salió de uno) entra como primer mensaje de la primera sesión del agente que
-  // arranca, y el archivo se borra: una sola vez, sin pasar por el navegador.
+  // arranca, y el archivo se borra: una sola vez, sin pasar por el navegador. Los agentes sin `seed: 'arg'` arrancan
+  // vacíos.
   const seed = `${CREW_DIR}/seed.txt`;
-  const inner = kind === 'agent' && agent !== 'shell' ? `p=$(cat ${seed} 2>/dev/null); rm -f ${seed}; if [ -n "$p" ]; then ${bin} "$p"; else ${bin}; fi; exec bash -l` : 'bash -l';
+  // Retomar una sesión guardada (desde el chat): `claude --resume <id>` o `codex resume <id>`; el id es un UUID.
+  const again = resume && (agent === 'claude-code' || agent === 'codex') ? (agent === 'codex' ? `${bin} resume ${resume}` : `${bin} --resume ${resume}`) : '';
+  const inner =
+    kind !== 'agent' || !cli
+      ? 'bash -l'
+      : again
+        ? `${again}; exec bash -l`
+        : cli.seed === 'arg'
+          ? `p=$(cat ${seed} 2>/dev/null); rm -f ${seed}; if [ -n "$p" ]; then ${bin} "$p"; else ${bin}; fi; exec bash -l`
+          : `${bin}; exec bash -l`;
   // Las variables del agente (solo la clave propia del workspace) se cargan en la sesión; nada viaja en el pedido.
   const script = `set -a; [ -f ${CREW_DIR}/agent.env ] && . ${CREW_DIR}/agent.env; set +a; cd ${REPO_DIR}; exec tmux new-session -A -s ${tab} ${shellQuote(inner)}`;
   return ['bash', '-lc', script];
@@ -731,7 +987,7 @@ type WsLike = {
  * abierto, estira el tiempo de la VM de a 5 minutos. Termina cuando se cierra cualquiera de los dos lados.
  */
 export async function openWorkspacePty(
-  opts: { sandboxName: string; tab: string; kind: 'agent' | 'terminal'; agent: string; cols: number; rows: number },
+  opts: { sandboxName: string; tab: string; kind: 'agent' | 'terminal'; agent: string; cols: number; rows: number; resume?: string },
   client: WsLike,
 ): Promise<void> {
   const OPEN = 1;
@@ -741,7 +997,7 @@ export async function openWorkspacePty(
   };
   let sbx: SandboxInstance;
   let pty: { url: string; token: string };
-  const [cmd, ...args] = ptyCommand(opts.tab, opts.kind, opts.agent);
+  const [cmd, ...args] = ptyCommand(opts.tab, opts.kind, opts.agent, opts.resume ?? '');
   try {
     sbx = await getSandbox(opts.sandboxName);
     pty = await sbx.openInteractive();

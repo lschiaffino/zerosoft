@@ -494,7 +494,11 @@
     "totals": {
       "open": "Open deals",
       "openAmount": "Open amount",
-      "forecast": "Weighted forecast"
+      "forecast": "Weighted forecast",
+      "count": "Deals",
+      "amount": "Total amount",
+      "weighted": "Weighted amount",
+      "won": "Won"
     },
     "ageDays": "{days}d old",
     "rotting": "No activity in {days} days",
@@ -579,6 +583,11 @@
     "addStageConfirm": "Add stage",
     "bulkSelected": "{count} selected",
     "bulkConfirmDelete": "Move {count} deals to the recycle bin?",
+    "undoMove": {
+      "action": "Undo",
+      "dismiss": "Dismiss",
+      "done": "{deal} is back in {stage}"
+    },
     "keyboard": {
       "hint": "Keyboard: arrows move between cards, Shift + left or right arrow changes the stage, Enter opens the preview, M opens the stage menu.",
       "cardLabel": "{deal}, in {stage}",
@@ -1016,7 +1025,8 @@
       "required": "Fill in this field.",
       "fields": "Fill in the marked fields in the actions.",
       "criteria": "Add at least one criterion with a property.",
-      "filterList": "Pick the list of each list membership filter."
+      "filterList": "Pick the list of each list membership filter.",
+      "filterActivity": "Each activity filter needs a number of days from 1 to 365."
     },
     "saving": "Saving…",
     "saved": "Changes saved",
@@ -1120,7 +1130,20 @@
       "kindList": "List membership",
       "isMember": "is a member of",
       "isNotMember": "is not a member of",
-      "listUnavailable": "List not available"
+      "listUnavailable": "List not available",
+      "kindActivity": "Activity",
+      "hadActivity": "had",
+      "hadNoActivity": "had no",
+      "activityType": "Activity",
+      "activityDays": "In the last (days)",
+      "activityTypes": {
+        "any": "activity of any type",
+        "call": "call",
+        "meeting": "meeting",
+        "email": "email",
+        "note": "note",
+        "task": "completed task"
+      }
     },
     "notify": {
       "recipients": "Notify",
@@ -1264,7 +1287,7 @@
     "criteria": {
       "title": "Enrollment criteria",
       "entity": "Records",
-      "hint": "A record enrolls when it meets every criterion below. It is checked each time the record is created, one of its properties changes, or it joins or leaves a static list.",
+      "hint": "A record enrolls when it meets every criterion below. It is checked each time the record is created, one of its properties changes, or it joins or leaves a static list, and also when its contact or company changes a property in the criteria.",
       "none": "Add at least one criterion. Records that meet all of them enroll.",
       "filtersHint": "A record enrolls when it meets every criterion.",
       "add": "Add criterion",
@@ -1649,7 +1672,11 @@
     "signatureDesc": "Your sign-off for emails you send from a contact, company, deal or ticket. Each person has their own. You can leave it out of a single email from the composer.",
     "signatureLabel": "Your signature",
     "signaturePlaceholder": "Your name\nYour role, your company\nYour phone",
-    "signatureHelp": "Bold, italics and links with text. Each line goes right under the one before. Sequences and workflow emails do not add it.",
+    "signatureHelp": "Bold, italics, links with text and an image such as your logo (PNG, JPG, GIF or WebP, up to 1 MB). Each line goes right under the one before. Sequences and workflow emails do not add it.",
+    "signatureImageAdd": "Add image",
+    "signatureImageUploading": "Uploading…",
+    "signatureImageTooLarge": "The image can weigh up to 1 MB.",
+    "signatureImageType": "Use a PNG, JPG, GIF or WebP image.",
     "signatureTooLong": "The signature can have up to {max} characters."
   },
   "importP": {
@@ -1746,7 +1773,8 @@
       "companies": "Companies are matched by domain. A parent company column links an existing company as parent.",
       "deals": "Pipeline and stage are matched by name (defaults to the first pipeline and stage). Companies are linked or created; contacts are matched by email and created if missing.",
       "tickets": "Each row creates a ticket; a Record ID updates that ticket instead. The pipeline is matched by name and the stage by name within it (defaults to its first open stage), and priority and source by name. The contact is matched by email and created if missing; the company is linked or created.",
-      "activities": "Each row creates a note, call, meeting, task or email (from the type column, or a note if there is none); a Record ID updates that activity instead. It is associated with a contact (record ID or email), a company (record ID, domain or name) and a deal (record ID or name) that already exist. A row with none of them is skipped, except tasks. The date is when it happened, when the meeting starts or when the task is due."
+      "activities": "Each row creates a note, call, meeting, task or email (from the type column, or a note if there is none); a Record ID updates that activity instead. It is associated with a contact (record ID or email), a company (record ID, domain or name) and a deal (record ID or name) that already exist. A row with none of them is skipped, except tasks. The date is when it happened, when the meeting starts or when the task is due.",
+      "multi": "Map each column to a contact, company, deal or ticket property. Each row creates or updates those records and associates them: the contact, the deal and the ticket with the row's company, and the deal and the ticket with the row's contact. Contacts are matched by email, companies by domain or name, and deals by name; each row with ticket columns creates a ticket. Each object is saved as its own import in the history."
     },
     "stepsLabel": "Import steps",
     "presets": {
@@ -1769,6 +1797,9 @@
     },
     "matchBy": "Find existing records by",
     "matchHint": "A Record ID column always wins. Rows without this value use the usual match.",
+    "entityMulti": "Several objects (contacts, companies, deals and tickets)",
+    "multiField": "{object}: {field}",
+    "objectCounts": "{created} created, {updated} updated, {skipped} skipped",
     "matchDefault": {
       "contacts": "Email",
       "companies": "Company domain",
@@ -1918,10 +1949,21 @@
     "delete_not_allowed": "You can see this record but you can’t delete it. Ask an admin.",
     "too_many_attachments": "An email takes up to 10 files.",
     "attachments_too_large": "The attached files add up to more than 15 MB.",
+    "email_image_too_large": "The image can weigh up to 1 MB.",
+    "email_image_type": "Use a PNG, JPG, GIF or WebP image.",
+    "email_images_max": "An email takes up to 5 images in the body.",
     "attachment_not_found": "One of the attached files is no longer in this record. Remove it and attach it again.",
     "attachment_unavailable": "One of the attached files could not be read. Try again.",
     "too_many_contacts": "This ticket already has the most contacts it can have (50).",
-    "ticket_email_unsupported": "Emails from a ticket cannot be scheduled or carry attachments yet. Send it now, without files."
+    "too_many_companies": "This ticket already has the most companies it can have (50).",
+    "lead_too_many_contacts": "This lead already has the most contacts it can have (50).",
+    "lead_too_many_companies": "This lead already has the most companies it can have (50).",
+    "assoc_limit_contact": "This record already has the most contacts the limit allows. An admin can change it in CRM › Settings › Data.",
+    "assoc_limit_company": "This record already has the most companies the limit allows. An admin can change it in CRM › Settings › Data.",
+    "assoc_limit_deal": "This record already has the most deals the limit allows. An admin can change it in CRM › Settings › Data.",
+    "assoc_limit_ticket": "This record already has the most tickets the limit allows. An admin can change it in CRM › Settings › Data.",
+    "assoc_limit_lead": "This record already has the most leads the limit allows. An admin can change it in CRM › Settings › Data.",
+    "assoc_limit_record": "This record already has the most records of that object the limit allows. An admin can change it in CRM › Settings › Data."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -2066,13 +2108,37 @@
     "assoc": {
       "company": "Associated company",
       "contact": "Associated contact",
-      "deal": "Associated deal"
+      "deal": "Associated deal",
+      "lead": "Associated lead",
+      "ticket": "Associated ticket"
     },
     "groupAssoc": {
       "company": "Associated company properties",
       "contact": "Associated contact properties",
-      "deal": "Associated deal properties"
-    }
+      "deal": "Associated deal properties",
+      "lead": "Associated lead properties",
+      "ticket": "Associated ticket properties"
+    },
+    "assocLabel": "Association label",
+    "assocObject": "Associated {name}",
+    "groupAssocObject": "Associated {plural}",
+    "assocCountObject": "Number of associated {plural}",
+    "assocCount": {
+      "company": "Number of associated companies",
+      "contact": "Number of associated contacts",
+      "deal": "Number of associated deals",
+      "lead": "Number of associated leads",
+      "ticket": "Number of associated tickets"
+    },
+    "quantifier": {
+      "label": "Which associated records",
+      "any": "Any associated record",
+      "all": "All associated records",
+      "chip": "(all) {op}"
+    },
+    "groupTicket": "Ticket properties",
+    "groupLead": "Lead properties",
+    "groupObject": "{name} properties"
   },
   "meetings": {
     "book": "Book meeting",
@@ -2308,7 +2374,8 @@
     "scheduledLoadError": "Could not load your scheduled emails.",
     "scheduledRetry": "Try again",
     "attach": "Attach file",
-    "attachHint": "Up to 10 files, 15 MB in total. They are also saved in the record's files.",
+    "attachHint": "Up to 10 files, 15 MB in total. They are also saved in the record's files. Up to 5 images in the body, 1 MB each.",
+    "insertImage": "Insert image",
     "removeAttachment": "Remove {name}",
     "scheduledFiles": "{count, plural, one {# attached file} other {# attached files}}",
     "bodyTooLong": "The email is too long. Shorten it to send it.",
@@ -3390,7 +3457,10 @@
     "ownerAsc": "Owner (A to Z)",
     "ownerDesc": "Owner (Z to A)",
     "fieldAsc": "{label} (ascending)",
-    "fieldDesc": "{label} (descending)"
+    "fieldDesc": "{label} (descending)",
+    "thenBy": "Then by",
+    "thenByNone": "Then by…",
+    "thenByOption": "Then by {label}"
   },
   "migrate": {
     "loading": "Loading imports…",
@@ -3822,6 +3892,12 @@
     "pickContact": "Associate a contact",
     "pickCompany": "Associate a company",
     "pickDeal": "Associate a deal",
+    "assocLeads": "Leads",
+    "assocTickets": "Tickets",
+    "noLeads": "No associated leads.",
+    "noTickets": "No associated tickets.",
+    "pickLead": "Associate a lead",
+    "pickTicket": "Associate a ticket",
     "relatedTitle": "{plural}",
     "pickRecord": "Associate a {singular}",
     "noRecords": "No associated {plural}.",
@@ -3975,7 +4051,13 @@
       "lastActivity": "Last activity",
       "created": "Created",
       "updated": "Last modified"
-    }
+    },
+    "ownerMe": "Me",
+    "contactsCard": "Contacts",
+    "companiesCard": "Companies",
+    "andMore": "{count, plural, one {+# more} other {+# more}}",
+    "hiddenContacts": "{count, plural, one {And # contact you cannot see.} other {And # contacts you cannot see.}}",
+    "hiddenCompanies": "{count, plural, one {And # company you cannot see.} other {And # companies you cannot see.}}"
   },
   "tickets": {
     "title": "Tickets",
@@ -4105,7 +4187,8 @@
       "defaultName": "Support",
       "all": "All pipelines"
     },
-    "hiddenContacts": "{count, plural, one {And # contact you cannot see.} other {And # contacts you cannot see.}}"
+    "hiddenContacts": "{count, plural, one {And # contact you cannot see.} other {And # contacts you cannot see.}}",
+    "hiddenCompanies": "{count, plural, one {And # company you cannot see.} other {And # companies you cannot see.}}"
   },
   "fieldPerms": {
     "title": "Field permissions",
@@ -5998,8 +6081,36 @@
     "placeholders": {
       "contact_company": "For example, Billing contact",
       "deal_contact": "For example, Decision maker",
-      "deal_company": "For example, Reseller"
-    }
+      "deal_company": "For example, Reseller",
+      "object": "For example, Owner"
+    },
+    "objectPair": "{plural} to any record",
+    "inversePlaceholders": {
+      "contact_company": "Optional, for example, Billed company",
+      "deal_contact": "Optional, for example, Deal they decide",
+      "deal_company": "Optional, for example, Resold deal",
+      "object": "Optional, for example, Owned vehicle"
+    },
+    "sides": {
+      "contact_company": {
+        "name": "Name for the contact",
+        "inverse": "Name for the company"
+      },
+      "deal_contact": {
+        "name": "Name for the contact",
+        "inverse": "Name for the deal"
+      },
+      "deal_company": {
+        "name": "Name for the company",
+        "inverse": "Name for the deal"
+      },
+      "object": {
+        "name": "Name for the associated record",
+        "inverse": "Name for the {singular}"
+      }
+    },
+    "sameName": "Same name",
+    "paired": "Give a label a second name to see a different one from each side, like Manager of and Reports to. Leave it empty to use the same name on both sides."
   },
   "createForm": {
     "title": "Create form",
@@ -6084,7 +6195,10 @@
       "allCalls": "All calls",
       "myCalls": "My calls",
       "callsToday": "Today",
-      "callsThisWeek": "This week"
+      "callsThisWeek": "This week",
+      "allLeads": "All leads",
+      "myOpenLeads": "My open leads",
+      "openLeads": "Open leads"
     },
     "columns": {
       "button": "Edit columns",
@@ -6113,7 +6227,8 @@
         "tasks": "Tasks",
         "meetings": "Meetings",
         "tickets": "Tickets",
-        "calls": "Calls"
+        "calls": "Calls",
+        "leads": "Leads"
       },
       "you": "You",
       "formerMember": "Former member",
@@ -6673,6 +6788,7 @@
       "call": "What was said"
     },
     "send": "Send",
+    "scheduled": "Scheduled for {when}. Cancel it or change the time from the record's activity.",
     "save": "Save",
     "viewActivity": "View all activity",
     "noActivity": "No activity yet.",
@@ -7073,6 +7189,7 @@
         "contact": "Contact",
         "company": "Company",
         "deal": "Deal",
+        "objects": "Custom objects",
         "highlights": "Highlights",
         "communications": "Recent communications"
       },
@@ -7083,6 +7200,9 @@
         "contacts": "Contacts",
         "companies": "Companies",
         "deals": "Deals",
+        "leads": "Leads",
+        "tickets": "Tickets",
+        "objects": "Custom objects",
         "highlights": "Highlights",
         "communications": "Recent communications",
         "summaryContacts": "Contacts summary",
@@ -7191,7 +7311,10 @@
     "contact": "Contact",
     "company": "Company",
     "deal": "Deal",
-    "created": "Created"
+    "created": "Created",
+    "companyLabels": "Company association labels",
+    "contactLabels": "Contact association labels",
+    "dealLabels": "Deal association labels"
   },
   "notifyPrefs": {
     "title": "Your CRM notifications",
@@ -7761,6 +7884,71 @@
     "bulkLabel": "Selected calls",
     "bulkSelected": "{count, plural, one {# call selected} other {# calls selected}}",
     "bulkConfirmDelete": "{count, plural, one {Delete # call?} other {Delete # calls?}}",
-    "bulkExport": "Export"
+    "bulkExport": "Export",
+    "recordingPlay": "Play recording",
+    "recordingClose": "Close recording",
+    "recordingRegion": "Call recording",
+    "focusOne": "Showing one call.",
+    "focusMissing": "This call was not found or you cannot see it.",
+    "focusShowAll": "Show all calls"
+  },
+  "assocLimits": {
+    "title": "Association limits",
+    "desc": "Cap how many records of one object a record can have, like one company per deal. Records that already have more keep them; only new associations are blocked.",
+    "show": "Limits per pair of objects",
+    "count": "{count, plural, =0 {None set} one {# set} other {# set}}",
+    "help": "Leave a box empty for no limit. Limits apply when someone associates records from a record page, a preview or the API.",
+    "none": "No limit",
+    "saved": "Saved",
+    "invalid": "Type a whole number from 1 to {max}, or leave it empty.",
+    "groups": {
+      "contact": "On each contact",
+      "company": "On each company",
+      "deal": "On each deal",
+      "ticket": "On each ticket",
+      "lead": "On each lead"
+    },
+    "pairs": {
+      "contact": {
+        "company": "Companies per contact",
+        "deal": "Deals per contact",
+        "ticket": "Tickets per contact",
+        "lead": "Leads per contact"
+      },
+      "company": {
+        "contact": "Contacts per company",
+        "deal": "Deals per company",
+        "ticket": "Tickets per company",
+        "lead": "Leads per company"
+      },
+      "deal": {
+        "contact": "Contacts per deal",
+        "company": "Companies per deal"
+      },
+      "ticket": {
+        "contact": "Contacts per ticket",
+        "company": "Companies per ticket"
+      },
+      "lead": {
+        "contact": "Contacts per lead",
+        "company": "Companies per lead"
+      }
+    },
+    "objects": {
+      "contact": "Contacts",
+      "company": "Companies",
+      "deal": "Deals",
+      "ticket": "Tickets",
+      "lead": "Leads"
+    },
+    "customPer": "{objects} per {record}",
+    "groupCustom": "On each {object}",
+    "singular": {
+      "contact": "contact",
+      "company": "company",
+      "deal": "deal",
+      "lead": "lead",
+      "ticket": "ticket"
+    }
   }
 }

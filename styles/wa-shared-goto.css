@@ -1,0 +1,8 @@
+/* "Mostrar en el chat" en los documentos y links de la pestaña Archivos (components/groups/wa/SharedMedia.tsx), en
+   Lines y en Inbox. Hoja aparte de groups-wa.css; la cargan app/[locale]/app/lines/layout.tsx y
+   app/[locale]/app/inbox/layout.tsx. La fila sigue siendo el link (abrir o bajar); el botón va al final. */
+
+.wa-shared-item { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.wa-shared-item > .wa-sheet-row { flex: 1 1 auto; min-width: 0; }
+.wa-shared-goto.wa-icon-btn { --wa-btn: 40px; color: var(--wa-text-2, var(--ink-2)); }
+.wa-shared-goto.wa-icon-btn:hover { color: var(--wa-icon); }

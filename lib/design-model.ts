@@ -93,6 +93,7 @@ export interface TextEl extends BaseEl {
   weight: number;
   italic?: boolean;
   underline?: boolean;
+  strike?: boolean;
   uppercase?: boolean;
   color: string;
   align: Align;
@@ -207,6 +208,7 @@ const textSchema = z.object({
   weight: num(100, 900),
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
+  strike: z.boolean().optional(),
   uppercase: z.boolean().optional(),
   color,
   align: z.enum(['left', 'center', 'right']),
@@ -334,6 +336,34 @@ export function docFileIds(doc: DesignDoc): string[] {
     for (const el of p.elements) if (el.type === 'image' && el.src) out.add(el.src);
   }
   return [...out];
+}
+
+/**
+ * Colores que ya usa el diseño (fondos, texto, íconos, rellenos y bordes de
+ * todas las páginas), de más a menos usado; a igual uso, el primero que
+ * aparece. Sin transparente, sin sombras y sin bordes de grosor 0.
+ */
+export function docColors(doc: DesignDoc, limit = 12): string[] {
+  const count = new Map<string, number>();
+  const add = (c: string) => {
+    let v = c.trim().toLowerCase();
+    if (!COLOR_RE.test(v) || v === 'transparent') return;
+    if (v.length === 4) v = `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`;
+    if (v.length === 9 && v.endsWith('00')) return;
+    count.set(v, (count.get(v) ?? 0) + 1);
+  };
+  for (const p of doc.pages) {
+    add(p.background.color);
+    for (const el of p.elements) {
+      if (el.type === 'text' || el.type === 'icon') add(el.color);
+      else if (el.type === 'shape') {
+        add(el.fill);
+        if (el.strokeWidth > 0) add(el.stroke);
+      } else if (el.type === 'line') add(el.stroke);
+    }
+  }
+  // Map conserva el orden de inserción y sort es estable: a igual uso gana el primero.
+  return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([c]) => c);
 }
 
 // ---------- Geometría ----------

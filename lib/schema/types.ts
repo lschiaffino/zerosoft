@@ -142,7 +142,8 @@ export interface ApiKeyRow {
   revoked: 0 | 1;
   created_by: string | null;
   /** '*' = todos; si no, scopes separados por espacio (lib/api-scopes.ts). */
-  scopes: string;
+  scopes: string;  /** Vencimiento (ISO, UTC). null = no vence (las keys de Ajustes). */
+  expires_at?: string | null;
 }
 
 // ---------- CRM ----------
@@ -381,6 +382,7 @@ export interface CrmRecordFileRow {
   contact_id: string | null;
   company_id: string | null;
   deal_id: string | null;
+  ticket_id?: string | null;
   filename: string;
   content_type: string;
   size: number;
@@ -1073,6 +1075,8 @@ export interface DocsPageRow {
   synced_base?: string | null;
   /** Quién guardó el contenido por última vez (migración 094). */
   content_by?: string | null;
+  /** Quién creó la página (la persona). NULL en las páginas anteriores a la columna. */
+  created_by?: string | null;
   is_public: 0 | 1;
   archived: 0 | 1;
   /** Orden manual entre hermanos (NULL = sin orden manual). */

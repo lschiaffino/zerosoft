@@ -16,6 +16,11 @@ export interface AssociationRecord {
   primary?: boolean;
   /** Etiquetas de la asociación, en orden (la primera es la principal; [] = ninguna). */
   labels?: string[];
+  /**
+   * Las etiquetas de esta fila, si no son las de la tarjeta: una pareada entre
+   * dos registros del mismo objeto se nombra según quién guardó el vínculo.
+   */
+  labelOptions?: Array<{ value: string; label: string }>;
 }
 
 export interface AssociationOption {
@@ -206,7 +211,7 @@ export default function AssociationPanel({
                     <AssocLabelsPicker
                       name={r.name}
                       value={r.labels ?? []}
-                      options={labelOptions}
+                      options={r.labelOptions ?? labelOptions}
                       disabled={busyNow}
                       onChange={(next) => wrap(() => onSetLabel(r.id, next), r.id)}
                     />

@@ -116,16 +116,41 @@ test('sin scroll horizontal a 390 px (claro y oscuro)', async ({ browser }) => {
 });
 
 test('una herramienta con guía la muestra como pasos con su propio h3, en los tres idiomas', async ({ page }) => {
-  for (const locale of LOCALES) {
-    await page.goto(`/${locale}/tools/business-name-generator`, { waitUntil: 'domcontentloaded' });
-    const guide = page.getByTestId('tool-guide');
-    await expect(guide.getByRole('heading', { level: 2 })).toHaveCount(1);
-    await expect(guide.getByRole('listitem')).toHaveCount(5);
-    await expect(guide.getByRole('heading', { level: 3 })).toHaveCount(5);
+  const guides = [
+    { slug: 'business-name-generator', steps: 5 },
+    { slug: 'website-grader', steps: 6 },
+  ];
+  for (const { slug, steps } of guides) {
+    for (const locale of LOCALES) {
+      await page.goto(`/${locale}/tools/${slug}`, { waitUntil: 'domcontentloaded' });
+      const guide = page.getByTestId('tool-guide');
+      await expect(guide.getByRole('heading', { level: 2 })).toHaveCount(1);
+      await expect(guide.getByRole('listitem')).toHaveCount(steps);
+      await expect(guide.getByRole('heading', { level: 3 })).toHaveCount(steps);
+    }
   }
   // Una herramienta sin guía no muestra la sección vacía.
   await page.goto('/en/tools/qr-code-generator', { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('tool-guide')).toHaveCount(0);
+});
+
+test('el footer enlaza las herramientas más buscadas y el índice, en el idioma de la página', async ({ page }) => {
+  for (const locale of LOCALES) {
+    await page.goto(`/${locale}/blog`, { waitUntil: 'domcontentloaded' });
+    const hrefs = await page
+      .getByTestId('footer-tools')
+      .locator('a')
+      .evaluateAll((els) => els.map((e) => new URL((e as HTMLAnchorElement).href).pathname));
+    expect(hrefs).toEqual([
+      `/${locale}/tools/website-grader`,
+      `/${locale}/tools/business-name-generator`,
+      `/${locale}/tools/privacy-policy-generator`,
+      `/${locale}/tools/utm-builder`,
+      `/${locale}/tools`,
+    ]);
+  }
+  await page.goto('/es', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('footer-tools').getByRole('link', { name: 'Analizador de sitios web' })).toBeVisible();
 });
 
 test('los temas del índice son indexables y están en el sitemap', async ({ page, request }) => {

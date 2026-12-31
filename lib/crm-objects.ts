@@ -4,26 +4,31 @@
  * El admin define un objeto (nombre singular y plural, label de la propiedad
  * primaria) y sus propiedades son custom fields de entidad `obj:<id>` (mismos
  * tipos que los campos propios de contactos). Cada registro tiene nombre
- * (la propiedad primaria), owner y `custom`; se asocia a contactos, empresas
- * y deals (crm_object_links) y tiene notas y tareas en su timeline
+ * (la propiedad primaria), owner y `custom`; se asocia a contactos, empresas,
+ * deals, leads, tickets y otros registros (crm_object_links) y tiene notas y tareas en su timeline
  * (crm_activities.object_record_id).
  */
 import { getDb, type CrmContactRow, type CrmCustomFieldRow, type CrmObjectRecordRow, type CrmObjectRow, type Db } from './db';
-import { appendAdvancedFilters, parseCustom, type AdvancedFieldDef, type FilterFieldType, type FilterRule } from './crm';
+import { appendAdvancedFilters, parseCustom, recordAssocFilterFields, type AdvancedFieldDef, type FilterFieldType, type FilterRule } from './crm';
+import type { FilterEnv, FilterModel } from './crm-filters';
 import { assertRefs, CrmRefError } from './crm-refs';
-import { filterByScope, ownerScopeSql, type OwnerScope } from './crm-visibility';
+import { canSeeEntity, canSeeOwnedRow, filterByScope, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { deleteFieldPermissions } from './crm-field-perms';
 import { coerceCustomFieldValue } from './crm-custom-fields';
 import { purgeObjectTrash, trashRecords } from './crm-trash';
+import { forgetObjectLinks } from './crm-object-link-cleanup';
+import { customLabelIds, customLabelValue, MAX_LABELS_PER_ASSOC, objectLabelPair, parseLinkLabels } from './crm-assoc-labels';
+import { assertAssocLimit, forgetObjectLimits } from './crm-assoc-limits';
 
-export const OBJECT_LINK_ENTITIES = ['contact', 'company', 'deal'] as const;
+/** Con qué se asocia un registro: contactos, empresas, deals, leads, tickets y otros registros de objetos propios. */
+export const OBJECT_LINK_ENTITIES = ['contact', 'company', 'deal', 'lead', 'ticket', 'record'] as const;
 export type ObjectLinkEntity = (typeof OBJECT_LINK_ENTITIES)[number];
 
 /** Tope de objetos por workspace (HubSpot Enterprise permite 10). */
 export const MAX_OBJECTS = 20;
 
 /** Entidad de custom fields de un objeto. */
-export function objectEntity(objectId: string): string {
+export function objectEntity(objectId: string): `obj:${string}` {
   return `obj:${objectId}`;
 }
 
@@ -147,6 +152,10 @@ export async function deleteObject(workspaceId: string, id: string, db: Db = get
   await db.prepare('DELETE FROM crm_custom_fields_archived WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
   // Sus registros en la papelera se descartan: sin objeto no tienen dónde volver.
   await purgeObjectTrash(workspaceId, id, db);
+  // Su juego de etiquetas de asociación y los vínculos de otros registros con los suyos (el borrado es definitivo).
+  await forgetObjectLinks(workspaceId, id, db);
+  // Y sus límites de asociaciones (Ajustes › Datos), en las dos puntas.
+  await forgetObjectLimits(workspaceId, id, db);
   // La ficha configurada para el objeto (Ajustes › Datos › Ficha de registro) se va con él.
   await db.prepare('DELETE FROM crm_record_layouts WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
   await db
@@ -164,8 +173,11 @@ export async function deleteObject(workspaceId: string, id: string, db: Db = get
 export interface RecordFilter {
   q?: string;
   owner?: string;
-  filters?: FilterRule[];
+  /** El modelo con grupos del panel de filtros (o la lista plana de antes: todas sus reglas con AND). */
+  filters?: FilterRule[] | FilterModel;
   customTypes?: Record<string, FilterFieldType>;
+  /** Quien mira ("Yo" en los owners), su zona y las propiedades propias que ve de cada asociado. */
+  filterEnv?: FilterEnv & { strictCustom?: boolean };
   ownerScope?: OwnerScope;
   sort?: 'newest' | 'oldest' | 'name' | 'name_desc';
   page?: number;
@@ -176,13 +188,19 @@ export type RecordListRow = CrmObjectRecordRow & { owner_name: string | null };
 
 const RECORD_FIELDS: Record<string, AdvancedFieldDef> = {
   name: { expr: 'r.name', type: 'text' },
-  owner: { expr: 'r.owner_id', type: 'select' },
-  created: { expr: 'r.created_at', type: 'date' },
+  owner: { expr: 'r.owner_id', type: 'select', owner: true },
+  created: { expr: 'r.created_at', type: 'date', date: 'utc' },
+  updated: { expr: 'r.updated_at', type: 'date', date: 'utc' },
 };
 
+/** Lo que admite el filtro avanzado del listado de un objeto (alias r): sus propiedades y las de sus asociados que ve quien mira. */
+export function recordFilterFields(scope: OwnerScope | undefined): Record<string, AdvancedFieldDef> {
+  return { ...RECORD_FIELDS, ...recordAssocFilterFields(scope) };
+}
+
 const RECORD_ORDER: Record<NonNullable<RecordFilter['sort']>, string> = {
-  newest: 'r.created_at DESC, r.id',
-  oldest: 'r.created_at ASC, r.id',
+  newest: 'r.created_at DESC, r.rowid DESC',
+  oldest: 'r.created_at ASC, r.rowid ASC',
   name: 'r.name COLLATE NOCASE ASC, r.id',
   name_desc: 'r.name COLLATE NOCASE DESC, r.id',
 };
@@ -198,7 +216,8 @@ function recordWhere(workspaceId: string, objectId: string, f: RecordFilter): { 
     where.push('r.owner_id = ?');
     args.push(f.owner);
   }
-  appendAdvancedFilters(where, args, 'r', RECORD_FIELDS, f.filters, f.customTypes);
+  // Además de las propias, las de sus asociados (`assoc.<objeto>.*`, `assoc.obj:<id>.*`): solo cuentan los que quien mira ve.
+  appendAdvancedFilters(where, args, 'r', recordFilterFields(f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
   const scope = ownerScopeSql('r', f.ownerScope);
   if (scope.sql) {
     where.push(scope.sql);
@@ -345,8 +364,22 @@ export async function deleteRecord(workspaceId: string, id: string, db: Db = get
 
 // ---------- Asociaciones ----------
 
-const LINK_TABLE: Record<ObjectLinkEntity, string> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
+const LINK_TABLE: Record<ObjectLinkEntity, string> = {
+  contact: 'crm_contacts',
+  company: 'crm_companies',
+  deal: 'crm_deals',
+  lead: 'crm_leads',
+  ticket: 'crm_tickets',
+  record: 'crm_object_records',
+};
 
+/**
+ * Asocia el registro con un contacto, empresa, deal, lead, ticket u otro
+ * registro de objeto propio. Un par de registros se guarda una sola vez (en la
+ * dirección en que se asoció) y se lee desde las dos puntas; un registro no se
+ * asocia consigo mismo. Una asociación nueva respeta los límites por par de
+ * Ajustes › Datos (CrmRefError `assoc_limit_*`); la que ya existe no se mueve.
+ */
 export async function linkRecord(
   workspaceId: string,
   recordId: string,
@@ -354,9 +387,27 @@ export async function linkRecord(
   entityId: string,
   db: Db = getDb(),
 ): Promise<boolean> {
-  if (!(await getRecord(workspaceId, recordId, db))) return false;
-  const ref = await db.prepare(`SELECT 1 FROM ${LINK_TABLE[entity]} WHERE id = ? AND user_id = ?`).get(entityId, workspaceId);
+  const record = await getRecord(workspaceId, recordId, db);
+  if (!record) return false;
+  if (entity === 'record' && entityId === recordId) throw new CrmRefError('invalid_record');
+  const ref = (await db.prepare(`SELECT * FROM ${LINK_TABLE[entity]} WHERE id = ? AND user_id = ?`).get(entityId, workspaceId)) as
+    | { object_id?: string }
+    | undefined;
   if (!ref) throw new CrmRefError(`invalid_${entity}`);
+  const linked = await db
+    .prepare(
+      `SELECT 1 FROM crm_object_links WHERE user_id = ? AND (
+         (record_id = ? AND entity = ? AND entity_id = ?)${entity === 'record' ? " OR (record_id = ? AND entity = 'record' AND entity_id = ?)" : ''}
+       ) LIMIT 1`,
+    )
+    .get(workspaceId, recordId, entity, entityId, ...(entity === 'record' ? [entityId, recordId] : []));
+  if (linked) return true;
+  await assertAssocLimit(
+    workspaceId,
+    { type: objectEntity(record.object_id), id: recordId },
+    { type: entity === 'record' ? objectEntity(String(ref.object_id)) : entity, id: entityId },
+    db,
+  );
   await db
     .prepare('INSERT OR IGNORE INTO crm_object_links (record_id, user_id, entity, entity_id) VALUES (?, ?, ?, ?)')
     .run(recordId, workspaceId, entity, entityId);
@@ -370,50 +421,160 @@ export async function unlinkRecord(
   entityId: string,
   db: Db = getDb(),
 ): Promise<boolean> {
-  return (
-    (await db
+  // Un par de registros puede estar guardado en cualquiera de las dos direcciones.
+  const reverse =
+    entity === 'record'
+      ? (await db
+          .prepare("DELETE FROM crm_object_links WHERE record_id = ? AND user_id = ? AND entity = 'record' AND entity_id = ?")
+          .run(entityId, workspaceId, recordId)).changes
+      : 0;
+  const direct = (
+    await db
       .prepare('DELETE FROM crm_object_links WHERE record_id = ? AND user_id = ? AND entity = ? AND entity_id = ?')
-      .run(recordId, workspaceId, entity, entityId)).changes > 0
-  );
-}
-
-export interface RecordLinks {
-  contacts: Array<Pick<CrmContactRow, 'id' | 'first_name' | 'last_name' | 'email' | 'owner_id' | 'user_id'>>;
-  companies: Array<{ id: string; name: string; domain: string; owner_id: string | null; user_id: string }>;
-  deals: Array<{ id: string; name: string; amount: number; currency: string; owner_id: string | null; user_id: string }>;
+      .run(recordId, workspaceId, entity, entityId)
+  ).changes;
+  return direct + reverse > 0;
 }
 
 /**
- * Contactos, empresas y deals vinculados al registro. Con `scope`, solo los
- * que la persona ve (los demás no salen ni por id ni por nombre).
+ * Cambia las etiquetas de un vínculo (como los labels de HubSpot). Valen las
+ * del objeto del registro y, entre dos registros, también las del objeto de la
+ * otra punta. Devuelve la lista guardada o null si el vínculo no existe. Lanza
+ * CrmRefError('invalid_label' | 'too_many_labels').
+ */
+export async function setRecordLinkLabels(
+  workspaceId: string,
+  recordId: string,
+  entity: ObjectLinkEntity,
+  entityId: string,
+  raw: readonly string[],
+  db: Db = getDb(),
+): Promise<string[] | null> {
+  const record = await getRecord(workspaceId, recordId, db);
+  if (!record) return null;
+  // Un par de registros se guarda en la dirección en que se asoció.
+  const link = (await db
+    .prepare(
+      `SELECT rowid AS rid FROM crm_object_links WHERE user_id = ? AND (
+         (record_id = ? AND entity = ? AND entity_id = ?)${entity === 'record' ? " OR (record_id = ? AND entity = 'record' AND entity_id = ?)" : ''}
+       ) LIMIT 1`,
+    )
+    .get(workspaceId, recordId, entity, entityId, ...(entity === 'record' ? [entityId, recordId] : []))) as { rid: number } | undefined;
+  if (!link) return null;
+  const values = [...new Set(raw.map((v) => v.trim()).filter(Boolean))];
+  if (values.length > MAX_LABELS_PER_ASSOC) throw new CrmRefError('too_many_labels');
+  const objectIds = new Set([record.object_id]);
+  if (entity === 'record') {
+    const other = await getRecord(workspaceId, entityId, db);
+    if (other) objectIds.add(other.object_id);
+  }
+  const allowed = new Set<string>();
+  for (const o of objectIds) for (const id of await customLabelIds(workspaceId, objectLabelPair(o), db)) allowed.add(customLabelValue(id));
+  for (const v of values) if (!allowed.has(v)) throw new CrmRefError('invalid_label');
+  await db.prepare('UPDATE crm_object_links SET labels = ? WHERE rowid = ?').run(values.length ? JSON.stringify(values) : '', link.rid);
+  return values;
+}
+
+/** ¿La persona ve la otra punta de una asociación? false si no existe en el workspace. */
+export async function canSeeLinkTarget(
+  workspaceId: string,
+  entity: ObjectLinkEntity,
+  entityId: string,
+  scope: OwnerScope | undefined,
+  db: Db = getDb(),
+): Promise<boolean> {
+  if (entity === 'contact' || entity === 'company' || entity === 'deal') return canSeeEntity(workspaceId, entity, entityId, scope);
+  if (!scope) return !!(await db.prepare(`SELECT 1 FROM ${LINK_TABLE[entity]} WHERE id = ? AND user_id = ?`).get(entityId, workspaceId));
+  return canSeeOwnedRow(workspaceId, LINK_TABLE[entity] as 'crm_leads' | 'crm_tickets' | 'crm_object_records', entityId, scope, db);
+}
+
+/** Las etiquetas del vínculo (valores `custom:<id>`). */
+type WithLabels = { labels: string[] };
+type LinkedOwnedRow = { id: string; name: string; owner_id: string | null; user_id: string } & WithLabels;
+
+export interface RecordLinks {
+  contacts: Array<Pick<CrmContactRow, 'id' | 'first_name' | 'last_name' | 'email' | 'owner_id' | 'user_id'> & WithLabels>;
+  companies: Array<{ id: string; name: string; domain: string; owner_id: string | null; user_id: string } & WithLabels>;
+  deals: Array<{ id: string; name: string; amount: number; currency: string; owner_id: string | null; user_id: string } & WithLabels>;
+  leads: LinkedOwnedRow[];
+  tickets: LinkedOwnedRow[];
+  /** Otros registros de objetos propios, de cualquier objeto (con el slug para armar el link). */
+  records: Array<LinkedOwnedRow & { object_id: string; slug: string; singular: string }>;
+}
+
+/**
+ * Contactos, empresas, deals, leads, tickets y registros vinculados al
+ * registro. Con `scope`, solo los que la persona ve (los demás no salen ni por
+ * id ni por nombre).
  */
 export async function recordLinks(workspaceId: string, recordId: string, scope?: OwnerScope, db: Db = getDb()): Promise<RecordLinks> {
-  const [contacts, companies, deals] = await Promise.all([
-    db
+  // Las filas traen `labels` como la lista JSON guardada: sale como lista.
+  const labeled = async <T,>(p: Promise<unknown>): Promise<T[]> =>
+    ((await p) as Array<{ labels: string }>).map((r) => ({ ...r, labels: parseLinkLabels(r.labels) })) as unknown as T[];
+  const owned = (table: 'crm_leads' | 'crm_tickets', entity: 'lead' | 'ticket') =>
+    labeled<LinkedOwnedRow>(db
       .prepare(
-        `SELECT c.id, c.first_name, c.last_name, c.email, c.owner_id, c.user_id FROM crm_object_links l
+        `SELECT x.id, x.name, x.owner_id, x.user_id, l.labels FROM crm_object_links l
+         JOIN ${table} x ON x.id = l.entity_id AND x.user_id = l.user_id
+         WHERE l.record_id = ? AND l.user_id = ? AND l.entity = '${entity}' ORDER BY l.created_at, l.rowid`,
+      )
+      .all(recordId, workspaceId));
+  const [leads, tickets, records] = await Promise.all([
+    owned('crm_leads', 'lead'),
+    owned('crm_tickets', 'ticket'),
+    labeled<RecordLinks['records'][number]>(db
+      .prepare(
+        `SELECT r.id, r.name, r.owner_id, r.user_id, r.object_id, o.slug, o.singular, ${PAIR_LABELS} AS labels FROM crm_object_records r
+         JOIN crm_objects o ON o.id = r.object_id
+         WHERE r.user_id = ? AND r.id != ? AND r.id IN (${LINKED_RECORD_IDS})
+         ORDER BY r.name COLLATE NOCASE`,
+      )
+      .all(recordId, recordId, workspaceId, recordId, workspaceId, recordId, workspaceId, recordId)),
+  ]);
+  const [contacts, companies, deals] = await Promise.all([
+    labeled<RecordLinks['contacts'][number]>(db
+      .prepare(
+        `SELECT c.id, c.first_name, c.last_name, c.email, c.owner_id, c.user_id, l.labels FROM crm_object_links l
          JOIN crm_contacts c ON c.id = l.entity_id
          WHERE l.record_id = ? AND l.user_id = ? AND l.entity = 'contact' ORDER BY l.created_at`,
       )
-      .all(recordId, workspaceId) as Promise<RecordLinks['contacts']>,
-    db
+      .all(recordId, workspaceId)),
+    labeled<RecordLinks['companies'][number]>(db
       .prepare(
-        `SELECT co.id, co.name, co.domain, co.owner_id, co.user_id FROM crm_object_links l
+        `SELECT co.id, co.name, co.domain, co.owner_id, co.user_id, l.labels FROM crm_object_links l
          JOIN crm_companies co ON co.id = l.entity_id
          WHERE l.record_id = ? AND l.user_id = ? AND l.entity = 'company' ORDER BY l.created_at`,
       )
-      .all(recordId, workspaceId) as Promise<RecordLinks['companies']>,
-    db
+      .all(recordId, workspaceId)),
+    labeled<RecordLinks['deals'][number]>(db
       .prepare(
-        `SELECT d.id, d.name, d.amount, d.currency, d.owner_id, d.user_id FROM crm_object_links l
+        `SELECT d.id, d.name, d.amount, d.currency, d.owner_id, d.user_id, l.labels FROM crm_object_links l
          JOIN crm_deals d ON d.id = l.entity_id
          WHERE l.record_id = ? AND l.user_id = ? AND l.entity = 'deal' ORDER BY l.created_at`,
       )
-      .all(recordId, workspaceId) as Promise<RecordLinks['deals']>,
+      .all(recordId, workspaceId)),
   ]);
-  if (!scope) return { contacts, companies, deals };
-  return { contacts: filterByScope(contacts, scope), companies: filterByScope(companies, scope), deals: filterByScope(deals, scope) };
+  if (!scope) return { contacts, companies, deals, leads, tickets, records };
+  return {
+    contacts: filterByScope(contacts, scope),
+    companies: filterByScope(companies, scope),
+    deals: filterByScope(deals, scope),
+    leads: filterByScope(leads, scope),
+    tickets: filterByScope(tickets, scope),
+    records: filterByScope(records, scope),
+  };
 }
+
+/** Ids de los registros asociados a uno (las dos direcciones de un par). Argumentos: workspace, registro, workspace, registro. */
+const LINKED_RECORD_IDS = `SELECT entity_id FROM crm_object_links WHERE user_id = ? AND record_id = ? AND entity = 'record'
+  UNION SELECT record_id FROM crm_object_links WHERE user_id = ? AND entity = 'record' AND entity_id = ?`;
+
+/**
+ * Las etiquetas del vínculo entre el registro `r` y otro (dos argumentos: el
+ * otro registro, dos veces), en la dirección en que esté guardado.
+ */
+const PAIR_LABELS = `COALESCE((SELECT pl.labels FROM crm_object_links pl WHERE pl.user_id = r.user_id AND pl.entity = 'record'
+  AND ((pl.record_id = ? AND pl.entity_id = r.id) OR (pl.record_id = r.id AND pl.entity_id = ?)) LIMIT 1), '')`;
 
 export interface LinkedRecord {
   id: string;
@@ -421,23 +582,49 @@ export interface LinkedRecord {
   object_id: string;
   owner_id: string | null;
   user_id: string;
+  /** Las etiquetas del vínculo (valores `custom:<id>`). */
+  labels: string[];
+  /**
+   * Entre dos registros: el vínculo sale del registro de la ficha (lo guardó
+   * él). Decide qué nombre de una etiqueta pareada ve cada punta cuando los
+   * dos son del mismo objeto (objectLabelSide).
+   */
+  outgoing?: boolean;
 }
 
-/** Registros de objetos propios asociados a un contacto, empresa o deal. */
+/** Registros de objetos propios asociados a un contacto, empresa, deal, lead, ticket u otro registro. */
 export async function recordsLinkedTo(
   workspaceId: string,
   entity: ObjectLinkEntity,
   entityId: string,
   db: Db = getDb(),
 ): Promise<LinkedRecord[]> {
-  return (await db
-    .prepare(
-      `SELECT r.id, r.name, r.object_id, r.owner_id, r.user_id FROM crm_object_links l
-       JOIN crm_object_records r ON r.id = l.record_id
-       WHERE l.user_id = ? AND l.entity = ? AND l.entity_id = ?
-       ORDER BY r.name COLLATE NOCASE`,
-    )
-    .all(workspaceId, entity, entityId)) as LinkedRecord[];
+  const parse = (rows: unknown) => (rows as Array<Omit<LinkedRecord, 'labels'> & { labels: string }>).map((r) => ({ ...r, labels: parseLinkLabels(r.labels) }));
+  if (entity === 'record') {
+    return (
+      parse(
+        await db
+          .prepare(
+            `SELECT r.id, r.name, r.object_id, r.owner_id, r.user_id, ${PAIR_LABELS} AS labels,
+               EXISTS (SELECT 1 FROM crm_object_links ol WHERE ol.user_id = r.user_id AND ol.record_id = ? AND ol.entity = 'record' AND ol.entity_id = r.id) AS outgoing
+             FROM crm_object_records r
+             WHERE r.user_id = ? AND r.id != ? AND r.id IN (${LINKED_RECORD_IDS})
+             ORDER BY r.name COLLATE NOCASE`,
+          )
+          .all(entityId, entityId, entityId, workspaceId, entityId, workspaceId, entityId, workspaceId, entityId),
+      ) as Array<LinkedRecord & { outgoing: unknown }>
+    ).map((r) => ({ ...r, outgoing: Number(r.outgoing) === 1 }));
+  }
+  return parse(
+    await db
+      .prepare(
+        `SELECT r.id, r.name, r.object_id, r.owner_id, r.user_id, l.labels FROM crm_object_links l
+         JOIN crm_object_records r ON r.id = l.record_id
+         WHERE l.user_id = ? AND l.entity = ? AND l.entity_id = ?
+         ORDER BY r.name COLLATE NOCASE`,
+      )
+      .all(workspaceId, entity, entityId),
+  );
 }
 
 /** Búsqueda de Cmd+K: registros de todos los objetos por nombre. */

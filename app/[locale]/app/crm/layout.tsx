@@ -48,7 +48,7 @@ export default async function CrmLayout(props: { children: ReactNode; params: Pr
       ])
     : [undefined, undefined, undefined];
   return (
-    <ClientMessages locale={locale} namespaces={['crm', 'trackTriage.customers', 'track.ux.editor']} overrides={labelOverrides}>
+    <ClientMessages locale={locale} namespaces={['crm', 'crmStage', 'trackTriage.customers', 'track.ux.editor']} overrides={labelOverrides}>
       <Suspense fallback={null}>
         <OfflineSync />
       </Suspense>

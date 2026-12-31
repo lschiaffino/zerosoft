@@ -7,8 +7,11 @@ import { ownWorkspace } from './helpers/own-workspace';
  * aserciones de comportamiento.
  *
  * - Cada vista carga (Resumen, issues del team, cycles, un cycle, projects, un
- *   project, un issue, My issues, roadmap): su contenido aparece, sin la página
- *   de error, sin errores de JS y sin scroll lateral.
+ *   project, un issue, My issues, roadmap, Search, triage): su contenido
+ *   aparece, sin la página de error, sin errores de JS y sin scroll lateral.
+ *   Con E2E_SHOTS_DIR (en CI, e2e-results/shots) deja una captura de cada vista
+ *   y del tablero, para mirar en el artefacto de CI la pasada visual.
+ * - En el Resumen a 1280 el project favorito está en Favoritos del sidebar.
  * - En el Resumen a 1280 el team está en "Your teams" del sidebar.
  * - Menús del team: Filter y Display cierran con Esc (el foco vuelve al botón)
  *   y con un clic afuera; abiertos con el teclado, el foco se ve.
@@ -26,6 +29,11 @@ test.describe.configure({ mode: 'serial' });
 
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 const WIDTHS = [1280, 390] as const;
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
+
+async function shot(page: Page, name: string) {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-gauntlet-${name}.png` });
+}
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -70,6 +78,9 @@ async function seedOnce(page: Page): Promise<Seed> {
     );
     issues.push(is.id);
   }
+  // Favoritos del sidebar y la pestaña de triage (vacía) del team.
+  await ok(page, page.request.put('/api/track/favorites', { data: { kind: 'plan', id: plan.id, favorite: true } }));
+  await ok(page, page.request.patch(`/api/track/projects/${t.id}`, { data: { triageEnabled: true } }));
   seed = { team: t.id, key: t.slug.toUpperCase(), cycle: cycle.id, plan: plan.id, issues };
   return seed;
 }
@@ -87,6 +98,8 @@ function views(s: Seed): View[] {
     { name: 'issue', url: `/en/app/track/issues/${s.issues[0]}`, ready: (p) => p.locator(`[data-track-issue-id="${s.issues[0]}"]`) },
     { name: 'my-issues', url: '/en/app/track/my-tasks', ready: (p) => p.getByTestId('track-my-tabs'), phoneAttachedOnly: true },
     { name: 'roadmap', url: '/en/app/track/roadmap', ready: (p) => p.getByTestId('tp-bar').first(), phoneAttachedOnly: true },
+    { name: 'search', url: `/en/app/track/search?q=${encodeURIComponent('Gauntlet issue')}`, ready: (p) => p.getByTestId('track-search-hit').first() },
+    { name: 'triage', url: `/en/app/track/team/${s.key}?tab=triage`, ready: (p) => p.getByTestId('track-triage') },
   ];
 }
 
@@ -161,6 +174,11 @@ async function teamMenus(page: Page, label: string) {
   await page.getByTestId('track-view-board').click();
   await expect(page.getByTestId('track-board-column').first(), `${label}: el tablero no cargó`).toBeVisible();
   expect(await sideScroll(page), `${label}: scroll lateral en el tablero`).toBeLessThanOrEqual(1);
+  if (SHOTS) {
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await shot(page, `${label.replace(/ /g, '-')}-board`);
+  }
   if (!(await panel.isVisible())) await display.click();
   await page.getByTestId('track-view-list').click();
   await page.keyboard.press('Escape');
@@ -230,7 +248,9 @@ LOOKS.forEach((look, i) => {
           expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
           if (v.name === 'overview' && width === 1280) {
             await expect(page.locator(`#side-branch [data-track-drop="team:${s.team}"]`), `${where}: el team no está en "Your teams"`).toBeVisible();
+            await expect(page.locator('#side-branch-favorites'), `${where}: Favoritos no está en el sidebar`).toBeVisible();
           }
+          await shot(page, `${look}-${theme}-${width}-${v.name}`);
         }
         await page.goto(`/en/app/track/team/${s.key}`, { waitUntil: 'networkidle' });
         await expect(page.locator(`[data-issue-key="${s.issues[0]}"]`).first()).toBeVisible();

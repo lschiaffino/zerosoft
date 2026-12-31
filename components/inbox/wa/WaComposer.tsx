@@ -18,8 +18,11 @@ import { findMentionHits, mentionQueryAt, mentionText } from '@/lib/crm-mentions
 import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionId, waMentionLid, waMentionables, waMentionPicks, waMentionSuggestions, type WaMentionPick } from '@/lib/wa-compose-mentions';
 import { MENTION_ALL } from '@/lib/wa-mention-all';
 import { useEmojiSuggest } from '@/components/groups/wa/useEmojiSuggest';
+import { useExpressionShortcuts } from '@/components/groups/wa/useExpressionShortcuts';
 import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
+import { enterSends } from '@/components/groups/wa/keyboard';
+import { typedEmoticon } from '@/lib/emoticons';
 import { CalendarCheck, CheckIcon, ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
 import { AvailabilityDialog } from '@/components/groups/wa/lazy-dialogs';
 import { insertBlock } from '@/lib/availability';
@@ -38,6 +41,7 @@ import { useInboxComposerCommands } from '../slash-commands';
 import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent } from '@/lib/ui/chat-sent';
 import { keepFocus } from '@/components/groups/wa/keyboard';
+import { pastedFiles } from '@/components/groups/wa/attachments';
 import { phoneLabel } from './util';
 import UndoSendBar from '@/components/chat-style/UndoSendBar';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
@@ -45,6 +49,8 @@ import { signBody, signatureOf } from '@/lib/chat-display';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import InstantReplies from '../InstantReplies';
 import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
+import CatalogPicker from '@/components/groups/wa/CatalogPicker';
+import { catalogCaption, catalogPhotoUrl, type CatalogProductDto } from '@/components/groups/wa/catalog-client';
 import { SavedMediaTag } from '@/components/ui/SavedMediaField';
 
 /**
@@ -72,10 +78,15 @@ const WaComposer = forwardRef<
     above?: ReactNode;
     editing: MessageDto | null;
     replyToId: string | null;
-    /** Adjuntar (lo agrega la conversación cuando hay envío de archivos). Recibe lo que el composer suma a ese menú. */
-    attach?: (extra: MenuItem[]) => ReactNode;
+    /**
+     * Adjuntar (lo agrega la conversación cuando hay envío de archivos). Recibe lo que el composer suma a ese menú y
+     * `openCatalog` (Adjuntar › Catálogo, que el composer resuelve: la foto a la bandeja o el texto al campo).
+     */
+    attach?: (extra: MenuItem[], tools: { openCatalog?: () => void }) => ReactNode;
     onCancelBanner: () => void;
     onSent: (messages: MessageDto[]) => void;
+    /** ⌘⌥Enter: el mensaje salió y el chat se marca hecho (lo hace la bandeja, con el id del chat al que se mandó). */
+    onSendDone?: (threadId: string) => void;
     /** "Responder desde": el chat de otra cuenta por el que sale (vacío: este). */
     via?: string;
     /** La cuenta de WhatsApp por la que sale la respuesta: la pestaña Stickers muestra los de esa. */
@@ -100,17 +111,20 @@ const WaComposer = forwardRef<
     /** Flecha arriba con el campo vacío: editar el último mensaje propio (lib/wa-edit-last.ts). true si empezó a editar. */
     onEditLast?: () => boolean;
   }
->(function WaComposer({ thread, via, stickerLine, snippets, disabled, paused, banner, above, editing, replyToId, attach, onCancelBanner, onSent, onSaveEdit, onSendLater, onError, onMic, onPasteFiles, mentionables, mentionAll, onTyping, commands, quickLast, onEditLast }, ref) {
+>(function WaComposer({ thread, via, stickerLine, snippets, disabled, paused, banner, above, editing, replyToId, attach, onCancelBanner, onSent, onSendDone, onSaveEdit, onSendLater, onError, onMic, onPasteFiles, mentionables, mentionAll, onTyping, commands, quickLast, onEditLast }, ref) {
   const t = useTranslations('inbox.composer');
   const w = useTranslations('inboxWa');
   const tav = useTranslations('groups.wa.availability');
   // Un composer por chat (WaConversation lo monta con key): abre con el borrador más nuevo, el local o el del servidor.
   const [text, setText] = useState(() => initialDraft('inbox', thread.id, thread.draft));
   const [caret, setCaret] = useState(0);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const tc = useTranslations('common.aiCompose');
   const ts = useTranslations('common.slash');
   const [busy, setBusy] = useState<'' | 'send'>('');
   const [emoji, setEmoji] = useState(false);
+  // Ctrl+Alt+E, G y S abren el panel de emojis, GIF o stickers, como WhatsApp Web y Lines (GIF y stickers no al editar).
+  const expression = useExpressionShortcuts(emoji, setEmoji, { gifs: !editing, stickers: !editing }, !disabled);
   const [availOpen, setAvailOpen] = useState(false);
   const [snipQ, setSnipQ] = useState<string | null>(null);
   const [snipIdx, setSnipIdx] = useState(0);
@@ -251,7 +265,11 @@ const WaComposer = forwardRef<
     });
   };
 
-  const send = useCallback(async () => {
+  // ⌘⌥Enter: enviar y marcar hecho. Se marca cuando el mensaje salió: guardarlo saca el chat de Archivados (como
+  // WhatsApp), así que marcarlo antes lo volvería a traer.
+  const sendDone = useRef(onSendDone);
+  sendDone.current = onSendDone;
+  const send = useCallback(async (andDone = false) => {
     const body = text.trim();
     if (!body || busy || disabled || paused) return;
     if (editing) {
@@ -330,6 +348,7 @@ const WaComposer = forwardRef<
         }
         // Salió: la provisoria se va y entra la página del servidor de ese chat, que ya trae el mensaje guardado.
         pendingSends.emit({ type: 'sent', threadId, messages: r.data.messages, id: temp.id });
+        if (andDone) sendDone.current?.(threadId);
       });
       if (undoMs <= 0) {
         sendNow();
@@ -385,6 +404,7 @@ const WaComposer = forwardRef<
     ai.clearUndo();
     if (replyToId) onCancelBanner();
     onSent(r.data.messages);
+    if (andDone) sendDone.current?.(thread.id);
   }, [text, busy, disabled, editing, thread.id, via, replyToId, onSaveEdit, onCancelBanner, onSent, onError, ai.clearUndo, linkPv.linkPreview, linkPv.reset, mentionPool, undoMs, signature]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Un sticker del panel de emojis (pestaña Stickers): sale por la cola del chat, como respuesta si hay una cita. */
@@ -431,7 +451,7 @@ const WaComposer = forwardRef<
 
   // Comandos con "/": las acciones del chat (las pasa la conversación), las del campo, los snippets y la AI.
   // Con el menú abierto no se muestran las menciones, los snippets de ";" ni los emojis de ":".
-  const fieldCommands = useInboxComposerCommands({ onLater: () => busy === '' && later(), openEmoji: () => setEmoji(true), dictate, availability: () => setAvailOpen(true) });
+  const fieldCommands = useInboxComposerCommands({ onLater: () => busy === '' && later(), openEmoji: () => setEmoji(true), dictate, availability: () => setAvailOpen(true), catalog: attach && onPasteFiles ? () => setCatalogOpen(true) : undefined });
   const aiCommands = useAiSlashCommands(ai);
   const slash = useSlashMenu({
     text,
@@ -462,6 +482,29 @@ const WaComposer = forwardRef<
         if (caption) setText('');
       },
       () => onError('snippet_media'),
+    );
+  };
+
+  /**
+   * Adjuntar › Catálogo (como WhatsApp Business): la foto del producto va a la vista previa de adjuntos con el nombre,
+   * el precio, la descripción y el link como pie; sin foto, ese texto va al campo. Se revisa y se manda como siempre.
+   */
+  const sendProduct = (p: CatalogProductDto) => {
+    setCatalogOpen(false);
+    const caption = catalogCaption(p);
+    if (!p.media || !onPasteFiles) {
+      const next = text.trim() ? `${text.replace(/\s+$/, '')}\n${caption}` : caption;
+      setText(next);
+      setCaret(next.length);
+      requestAnimationFrame(() => {
+        area.current?.focus();
+        area.current?.setSelectionRange(next.length, next.length);
+      });
+      return;
+    }
+    void fetchSavedMedia(catalogPhotoUrl('/api/inbox/catalog', p), p.media).then(
+      (file) => onPasteFiles([file], caption),
+      () => onError('catalog_photo'),
     );
   };
 
@@ -630,6 +673,9 @@ const WaComposer = forwardRef<
           </button>
           {emoji && (
             <EmojiPicker
+              key={expression.key}
+              initialPanel={expression.initialPanel}
+              onPanelChange={expression.onPanelChange}
               stickers={editing ? undefined : { api: '/api/inbox/stickers', line: stickerLine, onSend: (s) => sendSticker(s.id) }}
               gifs={editing ? undefined : { api: '/api/inbox/gifs', onSend: sendGif }}
               onPick={(e) => insertAtCaret(e)}
@@ -641,7 +687,7 @@ const WaComposer = forwardRef<
             />
           )}
         </span>
-        {attach ? attach(toolItems) : <MessageMenu label={w('moreTools')} items={toolItems} trigger={<Plus size={24} />} className="wa-icon-btn wa-attach" align="left" />}
+        {attach ? attach(toolItems, { openCatalog: editing ? undefined : () => setCatalogOpen(true) }) : <MessageMenu label={w('moreTools')} items={toolItems} trigger={<Plus size={24} />} className="wa-icon-btn wa-attach" align="left" />}
         <label className="sr-only" htmlFor={`ib-compose-${thread.id}`}>
           {t('label')}
         </label>
@@ -654,6 +700,7 @@ const WaComposer = forwardRef<
           aria-busy={paused || undefined}
           className="wa-input"
           data-testid="composer-input"
+          spellCheck={chatDisplay.spellCheck}
           rows={1}
           value={text}
           disabled={disabled}
@@ -661,7 +708,7 @@ const WaComposer = forwardRef<
           {...slash.inputProps}
           onPaste={(e) => {
             if (!onPasteFiles || editing) return;
-            const files = [...(e.clipboardData?.files ?? [])];
+            const files = pastedFiles(e.clipboardData);
             if (!files.length) return;
             e.preventDefault();
             onPasteFiles(files);
@@ -675,7 +722,8 @@ const WaComposer = forwardRef<
             if (e.key === 'Tab') setQuickOn(true);
           }}
           onChange={(e) => {
-            const v = e.target.value;
+            // "Reemplazar texto por emojis" (Ajustes › Visualización › Teclado): ":)" → 🙂 mientras se escribe.
+            const v = typedEmoticon(e.target, (e.nativeEvent as InputEvent).inputType, chatDisplay.emojiReplace);
             setText(v);
             setCaret(e.target.selectionStart ?? v.length);
             if (v.trim()) onTyping?.();
@@ -762,7 +810,14 @@ const WaComposer = forwardRef<
               if (!editing && !disabled && busy === '') later();
               return;
             }
-            if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing) {
+            // ⌘⌥Enter (Ctrl+Alt+Enter): enviar y marcar el chat como hecho, como en el correo.
+            if (e.key === 'Enter' && e.altKey && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (!editing) void send(true);
+              return;
+            }
+            // En el teléfono Enter hace un renglón nuevo y se manda con el botón (keyboard.ts enterSends).
+            if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing && enterSends(e, chatDisplay.enterSends)) {
               e.preventDefault();
               void send();
               return;
@@ -796,6 +851,16 @@ const WaComposer = forwardRef<
           </button>
         )}
       </div>
+      <CatalogPicker
+        open={catalogOpen}
+        api="/api/inbox/catalog"
+        manageHref="/app/inbox/settings#catalog"
+        onClose={() => {
+          setCatalogOpen(false);
+          requestAnimationFrame(() => area.current?.focus());
+        }}
+        onPick={sendProduct}
+      />
       <AvailabilityDialog
         open={availOpen}
         onClose={() => {

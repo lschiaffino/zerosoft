@@ -31,6 +31,11 @@ export async function GET(req: Request) {
   return (async () => {
     return withOwnerWs(async (owner, { ws }) => {
       const sp = new URL(req.url).searchParams;
+      // "Chats bloqueados": solo con la carpeta abierta con el PIN en este navegador (lib/chat-lock.ts).
+      if (sp.get('view') === 'locked') {
+        const { chatLockOpen } = await import('@/lib/chat-lock-http');
+        if (!(await chatLockOpen(owner))) return iJson({ error: 'locked' }, 423);
+      }
       // Sin cambios de la persona desde la última vez (una fila): 304 sin armar la lista. Quién es interno es del
       // workspace (lib/internal-contacts.ts): su versión va primero (el resto se corta si es largo) y lo interno se lee
       // solo si hay que armar la lista.

@@ -10,6 +10,8 @@ import VideoPoster from './VideoPoster';
 import { videoBox } from './video-poster';
 import { mediaBox, mediaBoxStyle, mediaFit, placeholderBox } from './media-box';
 import { phoneLabel } from '@/components/inbox/wa/util';
+import { nextVoiceInRun } from '@/lib/wa-voice-chain';
+import { onePlayerProps, watchOnePlayer } from '@/lib/one-player';
 
 const SPEEDS = [1, 1.5, 2];
 const POS_KEY = 'wa-voice-pos:';
@@ -30,6 +32,33 @@ function writeStore(key: string, value: string | null) {
   } catch {
     // Sin storage: no se recuerda.
   }
+}
+
+/** La velocidad elegida (la misma para todas las notas de voz, como en WhatsApp), o `fallback` si no hay. */
+function storedSpeed(fallback: number): number {
+  const s = Number(readStore(SPEED_KEY));
+  return SPEEDS.includes(s) ? s : fallback;
+}
+
+/**
+ * Terminó una nota de voz: si el mensaje que sigue en la conversación también lo es, suena ese (lib/wa-voice-chain.ts),
+ * como en WhatsApp. Los mensajes son los `article[data-testid="wa-message"]` (Lines e Inbox), en el orden de la página.
+ */
+function playNextVoice(from: HTMLElement) {
+  const bubble = from.closest<HTMLElement>('article[data-testid="wa-message"]');
+  if (!bubble) return;
+  const list = Array.from(document.querySelectorAll<HTMLElement>('article[data-testid="wa-message"]'));
+  const byId = new Map(list.map((el) => [el.id, el]));
+  const next = nextVoiceInRun(
+    list.map((el) => el.id),
+    bubble.id,
+    (id) => Boolean(byId.get(id)?.querySelector('[data-testid="wa-voice"].is-ptt')),
+  );
+  const el = next ? byId.get(next) : undefined;
+  const play = el?.querySelector<HTMLButtonElement>('[data-testid="wa-voice"].is-ptt [data-testid="wa-voice-play"]');
+  if (!el || !play || play.disabled) return;
+  el.scrollIntoView({ block: 'nearest' });
+  play.click();
 }
 
 /** Lo que responde "bajar de nuevo": la URL (ya está), que WhatsApp ya no lo tiene, que la línea está desvinculada, o que quedó para más tarde. */
@@ -123,6 +152,8 @@ export function VoicePlayer({
 }) {
   const tw = useTranslations('groups.wa');
   const ref = useRef<HTMLAudioElement>(null);
+  // Un solo sonido a la vez (lib/one-player.ts): al arrancar esta, se pausa lo otro que suena.
+  useEffect(() => (ref.current ? watchOnePlayer(ref.current) : undefined), []);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [total, setTotal] = useState(seconds ?? 0);
@@ -151,8 +182,7 @@ export function VoicePlayer({
 
   // Velocidad elegida y dónde había quedado este audio.
   useEffect(() => {
-    const s = Number(readStore(SPEED_KEY));
-    if (SPEEDS.includes(s)) setSpeed(s);
+    setSpeed((cur) => storedSpeed(cur));
     const p = Number(readStore(POS_KEY + id));
     if (p > 0) setTime(p);
   }, [id]);
@@ -186,7 +216,9 @@ export function VoicePlayer({
     autoPlay.current = false;
     // Una sola a la vez, como al tocar reproducir.
     document.querySelectorAll<HTMLAudioElement>('audio.wa-audio-el').forEach((x) => x !== a && x.pause());
-    a.playbackRate = speed;
+    const s = storedSpeed(speed);
+    if (s !== speed) setSpeed(s);
+    a.playbackRate = s;
     // Si el navegador no deja arrancar solo (pasó mucho desde el toque), el archivo ya está: queda listo para reproducir.
     void a.play().catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,7 +243,10 @@ export function VoicePlayer({
         resumed.current = true;
         if (time > 0 && (!total || time < total - 0.5)) a.currentTime = time;
       }
-      a.playbackRate = speed;
+      // La velocidad que se eligió en otra nota de voz vale también para esta.
+      const s = storedSpeed(speed);
+      if (s !== speed) setSpeed(s);
+      a.playbackRate = s;
       wantPlay.current = true;
       // play() también se rechaza cuando se pausa mientras carga (o empieza otro audio): eso no es un archivo que
       // falta. Solo cuenta el error del elemento (onError lo avisa igual).
@@ -238,14 +273,17 @@ export function VoicePlayer({
       <audio
         ref={ref}
         className="wa-audio-el"
+        data-one-player=""
         src={url || undefined}
         preload={voice ? 'none' : 'metadata'}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onEnded={() => {
+        onEnded={(e) => {
           setPlaying(false);
           setTime(0);
           writeStore(POS_KEY + id, null);
+          // Notas de voz seguidas suenan una detrás de otra, como en WhatsApp.
+          if (voice) playNextVoice(e.currentTarget);
         }}
         onTimeUpdate={(e) => {
           const pos = e.currentTarget.currentTime;
@@ -744,7 +782,7 @@ export function VideoView({ url, seconds, thumbnail, width, height, onOpen }: { 
   // Medidas leídas del archivo cuando el mensaje no las trae.
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const style = boxStyle(videoBox(width, height, natural));
-  if (!onOpen) return <video className="wa-video" src={url} controls preload="metadata" playsInline />;
+  if (!onOpen) return <video className="wa-video" {...onePlayerProps} src={url} controls preload="metadata" playsInline />;
   return (
     <button type="button" className="wa-video-thumb" style={style} onClick={onOpen} aria-label={t('wa.playVideo')}>
       <VideoPoster url={url} thumbnail={thumbnail} onSize={(w, h) => setNatural((n) => (n && n.w === w && n.h === h ? n : { w, h }))} />

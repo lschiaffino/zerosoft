@@ -1416,7 +1416,9 @@
     "title": "Agents: Fall back gracefully on the public page and API when the model fails",
     "description": "On the Chat channel a model failure falls back to the keyword bot (lib/agents-chat.ts), but on /a/<handle> the visitor sees the owner-facing error asking to load credits in the Vercel AI Gateway or choose a model in Instructions > Model (reproduced in the benchmark with ai_no_credits). Fin and Chatbase never show configuration errors to customers. First scope: map provider errors to a generic visitor message on the public page and API, offer handoff with an email field, record the error so the existing alerts notify the owner, and optionally retry with a fallback model.",
     "product": "agents",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-1653-agents-public-failure"
   },
   {
     "title": "Board: Generate a diagram from a text prompt with AI",
@@ -2474,7 +2476,9 @@
     "title": "Cal: Duplicate an event type with its schedule, questions and workflow steps",
     "description": "Calendly has Clone on every event type in the list (https://calendly.com/help/event-types-overview), which is how people create the 15, 30 and 60 minute variants. In components/calendar/EventTypesView.tsx an event type can be opened, renamed and deleted, but the only way to get a variant is to fill the editor again, including questions and locations. First scope: a Duplicate action that copies the rules, fields, locations, schedule and workflow steps with a new slug and a Copy suffix in the title, and opens the editor.",
     "product": "cal",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-26-1652-cal-duplicate-event-type"
   },
   {
     "title": "Cal: Add a custom confirmation message with links to the booking confirmation",
@@ -2769,7 +2773,10 @@
     "title": "Docs: Find text inside the open page with Cmd+F and accent-insensitive matches",
     "description": "Notion 3.2 ships in-page find that ignores accents, so searching 'cafe' matches 'café' (https://www.notion.com/releases/2026-01-20). Docs has a Cmd+P page switcher and content search across pages (lib/docs-search.ts), but nothing that highlights matches inside the page being edited, so the browser find misses text in collapsed toggles. This matters for long meeting notes and specs. First scope: a find bar on Cmd+F that highlights matches, expands toggles, steps with Enter and Shift+Enter, and reuses normalizeSearch for accents.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-27-1600-docs-find-in-page",
+    "parity": "find-in-page"
   },
   {
     "title": "Docs: Add a Tabs block to split a long page into tabs",
@@ -3020,7 +3027,9 @@
     "title": "Forms: Keep chosen options pinned while the rest are randomized",
     "description": "Typeform cannot randomize choices while keeping an option such as None of the above in place, and its community asks for it repeatedly (https://community.typeform.com/build-your-typeform-7/how-do-i-randomize-choices-while-fixing-position-of-certain-options-4957). Forms now randomizes the order of choices per respondent, but the whole list moves. Surveys usually need Other or I don't know to stay last. First scope: a pinned flag on each choice that keeps it at the end of the shuffled list, editable in the options list of the builder and covered by the shuffle unit test.",
     "product": "forms",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-28-1645-forms-pinned-choices"
   },
   {
     "title": "Forms: Pass the answers to the redirect URL as query parameters",
@@ -3653,25 +3662,33 @@
     "title": "Docs: Merge and split cells in simple tables",
     "description": "Notion added merging cells in simple tables in 2026 (https://www.notion.com/releases). Our tables in components/docs/DocsTableBlock.tsx store a plain string matrix (rows) with no span data, so a header spanning two columns is impossible. Teams use merged cells for grouped headers in pricing or schedule tables. First scope: select adjacent cells, merge them with colspan stored per cell, and keep the Notion sync and Markdown export falling back to the top-left text.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-26-1136-docs-table-merge-cells"
   },
   {
     "title": "Docs: Reorder table rows and columns by dragging",
     "description": "Notion tables show a handle on each row and column that you drag to reorder, and also offers duplicate and clear from the same menu (https://www.notion.com/help/tables). Our tables can insert and delete rows and columns at the active cell, but moving a row means retyping it. First scope: Alt+Arrow up and down moves the active row and Alt+Arrow left and right the column, with a duplicate row action next to delete.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-2300-docs-table-drag"
   },
   {
     "title": "Docs: Color table rows, columns and cells",
     "description": "Notion lets you set a background or text color on a table row, column or cell from its handle menu (https://www.notion.com/help/tables). Our table cells have no color; the block-level color in lib/docs-schema.ts applies to the whole table only. Colors flag status in checklists and comparisons. First scope: a per-row background color from the same palette as DOCS_BLOCK_COLORS, stored as row_colors on the block and rendered in the editor and on published pages.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-1200-docs-table-colors"
   },
   {
     "title": "Docs: Convert a simple table to a database",
     "description": "Notion has a 'Turn into database' action on a simple table that keeps the cells as rows and the header as property names (https://www.notion.com/help/tables). Docs has simple tables (components/docs/DocsTableBlock.tsx) and database blocks (components/docs/DocsDatabaseBlock.tsx) but no way to go from one to the other, so a table that outgrows itself has to be retyped. First scope: a button in the table bar that creates a database block with text properties from the first row and a row per remaining row.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-27-2330-docs-table-to-database"
   },
   {
     "title": "Docs: Paste spreadsheet cells into a table and fill the grid",
@@ -4479,6 +4496,175 @@
     "title": "Notes: Pick an emoji icon for a note and show it in the list",
     "description": "Evernote and similar note apps let you give a note a visual marker so important pages are easy to find. Notes has covers for a note (components/notes/NoteEditorPane.tsx) but no emoji icon, so the list is a column of text titles. First scope: an icon picker next to the title, stored on the note, shown in the list, Cmd+K and the sidebar.",
     "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Lines: @ button to jump to unread mentions in a group",
+    "description": "WhatsApp shows an @ above the scroll-to-bottom button when a group has unread messages that mention you or reply to you, and each tap jumps to the next one (https://faq.whatsapp.com/). Lines and Inbox only showed the @ on the chat row, so finding the mention among 40 unread messages meant scrolling and reading. First scope: the @ with how many are left, oldest first, cleared when seen, at the end of the chat or after sending; the same in Inbox.",
+    "product": "groups",
+    "kind": "idea",
+    "parity": "wa-mention-jump",
+    "status": "done",
+    "changelog": "2026-12-26-0249-wa-mention-jump"
+  },
+  {
+    "title": "Lines: Product catalog to send in a chat, like WhatsApp Business",
+    "description": "WhatsApp Business lets a business keep a catalog of products (photo, price, description, link) and send one from the chat as a card (https://faq.whatsapp.com/ , \"About catalogs\"). Lines has quick replies with saved media, but a sales team that answers \"how much is X?\" all day has no list of products to pick from. First scope: a catalog in Lines settings (name, price, photo, description, link), a Catalog option in the attach menu of Lines and Inbox that sends the photo with the name, price and link as the caption, and the products searchable from /.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-26-2003-wa-catalog"
+  },
+  {
+    "title": "People: Add a training log with due and expiry dates",
+    "description": "BambooHR tracks trainings per employee, with categories, completion dates and a cost, and shows who is overdue (https://documentation.bamboohr.com/docs/training-tracking). People has no training records: nothing in lib/people*.ts or components/people stores them. A small team still needs to know who finished the safety or compliance course and when a certificate expires. First scope: a Training section on the profile with name, completed date, optional expiry date and a file link, plus a Reports list of expired and expiring-in-30-days items for HR.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "training-tracking",
+    "status": "done",
+    "changelog": "2026-12-29-1353-people-training"
+  },
+  {
+    "title": "People: Add a skip-level reviewer to review cycles",
+    "description": "BambooHR performance reviews can include the manager's manager as an extra reviewer (https://documentation.bamboohr.com/docs/performance-management). People review cycles in lib/people-perf.ts and components/people/Reviews.tsx support self, manager and peer reviews only. In a small team the founder often wants to read what the lead wrote about someone two levels down. First scope: a cycle option that adds the manager's manager as a read and comment reviewer, derived from manager_id, off by default.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "review-skip-level"
+  },
+  {
+    "title": "People: Send time off emails with dates and leave type",
+    "description": "BambooHR time off emails to approvers and requesters include the dates, the policy and the days requested (https://documentation.bamboohr.com/docs/time-off). People sends a fixed short text with no dates or type (lib/people-email.ts), so the approver has to open the app to decide. For a small team, approving from the inbox saves a daily detour. First scope: add start and end date, days and policy name to the approver email and the decision email, keeping the leave type private for requests that use a private type.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "pto-notifications"
+  },
+  {
+    "title": "People: Add favorites and folders to saved reports",
+    "description": "BambooHR lets you star reports and group them in folders so the ones used every month are one click away (https://documentation.bamboohr.com/docs/reports). People saves custom reports (components/people/CustomReports.tsx, app/api/people/custom-reports) as a flat list. Once a team has ten saved reports the list stops being scannable. First scope: a star toggle that pins reports to the top, and a plain folder name per report with a grouped list.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "report-organize"
+  },
+  {
+    "title": "People: Show who has not signed a document yet",
+    "description": "BambooHR e-signature has a status report with who signed, who is pending and reminders for the pending ones (https://documentation.bamboohr.com/docs/e-signatures). People has policy acknowledgements and employee documents (lib/people-docs.ts) but HR cannot see one list of what is still unsigned. For a small team this is the weekly chase before an audit or a new policy. First scope: a Pending list in Reports with person, document and days waiting, and a Remind button that sends the existing short email.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "document-status-report"
+  },
+  {
+    "title": "People: Add an as-of date to the headcount report",
+    "description": "BambooHR reports can be run as of a past date to see the org the way it was, for example at the end of the last quarter (https://documentation.bamboohr.com/docs/reports). peopleReport in lib/people.ts accepts an asOf argument but the Reports page always calls it with today, so HR cannot pick a date. Board updates and budget reviews ask for headcount at a given date. First scope: a date input on Reports that reloads headcount, by department, by location and by type for that date, using start and end dates.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "point-in-time-report"
+  },
+  {
+    "title": "People: Count time off balances in hours",
+    "description": "BambooHR policies can track time off in hours as well as days, and requests can be a few hours long (https://documentation.bamboohr.com/docs/time-off). People balances and requests are in days with morning or afternoon half days only (lib/people-timeoff.ts). Part-time staff and contractors often take two hours for an appointment. First scope: a per-policy unit setting of days or hours, with the hours per day taken from the settings, and request and balance screens that show hours.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "half-days"
+  },
+  {
+    "title": "Track: Notify subscribers when an issue is no longer blocked",
+    "description": "Linear lists changes to blocking relationships among the status change notifications a subscriber gets (https://linear.app/docs/notifications). Track showed the blocking relation on the issue but told nobody when the blocker was closed. First scope: when an issue that blocks others moves to a completed or canceled status, notify the subscribers of each blocked issue that has no other open blocker, in the Priority tab of the Inbox and through email, push and Slack under the status changes preference; never name a blocker from a private team to someone who cannot see it. A second change added the notice when someone marks an issue as blocked by an open one, and when the blocking relation is removed.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "unblocked-notices",
+    "status": "done",
+    "changelog": "2026-12-26-2038-track-unblocked-notice"
+  },
+  {
+    "title": "Design: Flip shapes, icons and text horizontally and vertically",
+    "description": "Canva's Position panel has Flip horizontal and Flip vertical for any element (https://www.canva.com/help/flip-image/). Today only image elements carry flipX and flipY (lib/design-model.ts, components/design/Toolbar.tsx), so a drawn arrow icon or a half-circle shape cannot be mirrored. Teams reuse one shape on both sides of a layout and now have to redraw it. First scope: add flipX/flipY to shape and icon elements, render in PageSvg and the PNG exporter, and show the two buttons for those types.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add a justified text alignment",
+    "description": "Canva offers left, center, right and justified alignment for text boxes (https://www.canva.com/help/text-formatting/). Our Align type only has left, center and right (lib/design-model.ts) and the toolbar cycles those three. Justified paragraphs matter for flyers and one-pagers with long copy. First scope: add 'justify' to the align enum, stretch word spacing on every line except the last in layoutText, the SVG renderer and the canvas exporter.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add bulleted and numbered lists to text boxes",
+    "description": "Canva turns selected text into a bulleted or numbered list from the text toolbar (https://www.canva.com/help/text-formatting/). Text elements in components/design/Stage.tsx are plain strings with no list structure, so people type dashes by hand and wrapped lines do not hang under the bullet. A small team writing a price list or agenda loses time aligning it. First scope: a list mode on the text element (none, bullet, number) that adds a marker and a hanging indent per paragraph in layout and export.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Reorder pages by dragging them in the page strip",
+    "description": "Canva lets you drag page thumbnails to reorder them and shows a page grid view (https://www.canva.com/help/organize-pages/). We can duplicate and delete pages (components/design/useEditor.ts duplicatePage) but the order is fixed once created, so a carousel built out of order has to be rebuilt. First scope: drag and drop in the page strip plus Move page left and right in the page menu, with undo and keyboard support.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Find and replace text across all pages",
+    "description": "Canva has Find and replace in the Edit menu, with match case and Replace all (https://www.canva.com/help/find-and-replace/). Design only finds designs by text from Cmd+K, not inside the open design (components/design/DesignEditor.tsx). Renaming a product or a date across a 12 page deck means opening every text box. First scope: a Cmd/Ctrl+F panel listing matches with page numbers, Next, Replace and Replace all, one undo step for Replace all.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add a table element with editable cells",
+    "description": "Canva's Tables element inserts a grid whose rows and columns can be added and resized, with text per cell (https://www.canva.com/help/tables/). Design has a grid of image frames (lib/design-factories.ts makeGrid) but no table, and parity lists charts and tables as missing (content/feature-parity/design.ts). Pricing sheets and schedules are common for small teams. First scope: a table element with 2 to 8 rows and columns, cell text, a header row style and border color, rendered in SVG and in export.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Search inside database blocks with Cmd+F",
+    "description": "Notion's in-page find (Cmd+F) is listed among its essential shortcuts at https://www.notion.com/help/keyboard-shortcuts. Our find bar in components/docs/DocsFindBar.tsx covers titles, block text and simple table cells, but skips database blocks (components/docs/DocsDatabaseBlock.tsx). A team that keeps a task list as a database inside a page cannot find a row by name without leaving the bar. A first scope is to match the rendered cells of the visible view and show how many rows the current filters hide.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Replace text in the open page from the find bar",
+    "description": "Notion's find box has a Replace option that swaps one match or all of them, as described in https://www.notionapps.com/blog/notion-find-replace-guide. Our find bar (components/docs/DocsFindBar.tsx) only highlights and steps through matches. A team renaming a product or a client across a long page has to retype every occurrence. A first scope is a second input with Replace and Replace all for text blocks, saved through the same path as typing so undo and page history keep working.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Add a match-case option to the find bar",
+    "description": "Notion's find lives under Cmd+F (https://www.notion.com/help/keyboard-shortcuts) and most editors let you turn case sensitivity on. Our find (lib/docs-find.ts) always ignores case and accents. When a page mentions both a company name and a common word, or names that differ only by an accent, a small team cannot narrow the matches. A first scope is an Aa button in the bar that turns the folding off while the bar is open.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Restore a page version from the public API and MCP",
+    "description": "Notion's MCP server added a notion-restore-version tool that returns a page or database to an earlier state (https://developers.notion.com/page/changelog). We keep version history in lib/docs-versions.ts and lib/docs-revisions.ts and restore from the page UI, but app/api/v1/docs and lib/docs-mcp.ts expose no way to list or restore versions. An agent or script that makes a bad edit cannot undo it. A first scope is GET and POST routes for versions under docs:read and docs:write, and a matching MCP tool.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Agents: Add a tone of voice setting that applies to every reply",
+    "description": "Fin lets you pick its tone of voice (professional, friendly, humorous and others) under Train > Guidance > Basics, and the tone also shapes follow-up messages and whether emojis appear (https://www.intercom.com/help/en/articles/10560969-fin-guidance-best-practices). Today the only way to set a tone in Agents is to write it into the free-text instructions in lib/agents.ts (buildSystemPrompt), so every owner words it differently and it is easy to lose when editing instructions. A small team wants a consistent voice without writing prompt text. First scope: a settings.tone select (default, professional, friendly, direct) in the Settings tab, one extra rule in the system prompt, versioned like the rest of the settings.",
+    "product": "agents",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-29-1215-agents-tone"
+  },
+  {
+    "title": "Agents: Add an answer length preset (short, standard, detailed)",
+    "description": "Fin has a length setting for AI answers, shorter and concise or longer and more thorough, and it does not touch greetings or custom answers (https://www.intercom.com/help/en/articles/10560969-fin-guidance-best-practices). Agents only has the guardrail maxReplyChars (lib/agents-config.ts), a hard cut that truncates mid-thought instead of asking the model to be brief. A team that wants short chat answers has to guess a character count. First scope: a preset that adds a prompt rule and sets a sensible maxReplyChars default, with the number still editable under Advanced.",
+    "product": "agents",
+    "kind": "idea"
+  },
+  {
+    "title": "Agents: Split resolutions into confirmed and assumed in analytics",
+    "description": "Fin counts a resolution as confirmed when the customer says it helped and as assumed when they leave without asking for more help, and its reports show both (https://www.intercom.com/help/en/articles/8205718-fin-ai-agent-outcomes). Agents counts a conversation as resolved when it was answered and not handed off (lib/agents-analytics.ts, the resolved column), so a visitor who left unhappy counts the same as one who said thanks. This overstates the resolution rate for a team deciding whether the agent works. First scope: treat a thumbs up or an explicit thanks as confirmed, silence after 24 hours as assumed, and show both numbers on the analytics tab.",
+    "product": "agents",
+    "kind": "idea"
+  },
+  {
+    "title": "Agents: Ask one clarifying question before handing off to a person",
+    "description": "Fin has an option to ask for more information before handover, so the person who takes the conversation gets context instead of a bare request (https://www.intercom.com/help/en/articles/7120684-fin-ai-agent-explained). Agents hands off right away when the visitor asks for a person or the model is unsure (handoffConfigSchema in lib/agents-config.ts), and the teammate opens an empty thread. For a small team this saves one round trip per handoff. First scope: a handoff.askFirst toggle that makes the agent ask what the visitor needs once, then hands off with a short summary note, skipping the question when the visitor already explained.",
+    "product": "agents",
+    "kind": "idea"
+  },
+  {
+    "title": "Agents: Hand off when the visitor sounds frustrated",
+    "description": "Fin escalates to a person when it detects frustration, and those escalations are not billed as resolutions (https://www.intercom.com/help/en/articles/8205718-fin-ai-agent-outcomes). Agents scores sentiment per conversation after the fact when aiScoring is on (lib/agents-quality.ts), but it never acts on it while the conversation is live, and the handoff rules only cover requests, uncertainty and keywords. An angry visitor keeps talking to the bot until they type a keyword. First scope: a handoff.onFrustration toggle that checks the last message with a cheap model call and hands off with the reason recorded as frustration in the reports.",
+    "product": "agents",
     "kind": "idea"
   }
 ]

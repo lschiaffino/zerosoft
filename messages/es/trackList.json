@@ -2,6 +2,12 @@
   "subGrouping": "Subagrupar",
   "boardRows": "Filas",
   "boardRowToggle": "Mostrar u ocultar la fila {name}",
+  "groupTotal": "Totales de grupo",
+  "groupTotals": {
+    "count": "Issues",
+    "estimate": "Estimación"
+  },
+  "estimateTotal": "Estimación total: {n}",
   "search": {
     "title": "Buscar",
     "label": "Buscar issues",
@@ -20,5 +26,8 @@
     "fuzzy": "Ningún issue tiene “{query}” tal cual. Estos coinciden con un error de tipeo por palabra.",
     "recent": "Vistos hace poco",
     "recentClear": "Borrar"
+  },
+  "filterOnly": {
+    "hint": "{alt}-clic: solo este"
   }
 }

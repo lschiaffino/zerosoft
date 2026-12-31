@@ -82,7 +82,7 @@ export const workflowToggleSchema = z.object({
 });
 
 export const sendCrmEmailSchema = z.object({
-  /** Desde un ticket: va a uno de sus contactos y queda en el timeline del ticket (sin adjuntos ni enviar más tarde). */
+  /** Desde un ticket: va a uno de sus contactos y queda en el timeline del ticket; los adjuntos son archivos del ticket. */
   recordType: z.enum(['contact', 'company', 'deal', 'ticket']),
   recordId: id,
   /** Una o varias direcciones separadas por coma. */

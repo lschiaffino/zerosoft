@@ -6,14 +6,31 @@ import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
+import { newTaskKey, saveTaskNav } from '@/lib/crew/task-nav';
+import { isNewTask, markSeen, markUnread, readOrStartSeen, writeSeen, type SeenState } from '@/lib/crew/task-seen';
 import { isActive, LIMITS, PLAN, type CrewAgent, type CrewIssuePrefill, type CrewModel, type PlanPart, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
 import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
 import { ModelField, useModelName } from './ModelField';
 import SetupChecklist from './SetupChecklist';
 import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
+import { pickRange, runEach, selectable } from '@/lib/crew/bulk';
+import { taskMatch, taskQuery } from '@/lib/crew/task-search';
 
-type View = 'all' | 'active' | 'finished';
+type View = 'all' | 'active' | 'finished' | 'archived';
 const POLL_MS = 4000;
+/** Lo que dura el aviso con Deshacer después de archivar o desarchivar. */
+const UNDO_MS = 8000;
+
+/** Lo que quedó en el diálogo de tarea nueva al cerrarlo sin crear: vuelve al reabrirlo. Solo en memoria de la página. */
+interface NewTaskDraft {
+  repo: string;
+  baseBranch: string;
+  agent: CrewAgent;
+  model: CrewModel;
+  title: string;
+  prompt: string;
+  ghIssue: GhIssuePick | null;
+}
 
 /**
  * Crew: las tareas en paralelo (las tuyas y las compartidas que podés ver), con su estado en vivo, y el formulario
@@ -49,6 +66,8 @@ export default function CrewHome({
   const [formOpen, setFormOpen] = useState(false);
   const [issue, setIssue] = useState(fromIssue);
   const [loadError, setLoadError] = useState(false);
+  // Esc por error, Cancelar o un clic afuera no tiran el pedido: queda acá hasta crear la tarea o recargar la página.
+  const [draft, setDraft] = useState<NewTaskDraft | null>(null);
   const canCreate = runner.ready && repos.length > 0;
 
   useEffect(() => setTasks(initialTasks), [initialTasks]);
@@ -73,14 +92,129 @@ export default function CrewHome({
     return () => window.clearInterval(id);
   }, [anyActive, refresh]);
 
-  const counts = useMemo(
-    () => ({ all: tasks.length, active: tasks.filter((x) => isActive(x.status)).length, finished: tasks.filter((x) => !isActive(x.status)).length }),
-    [tasks],
-  );
+  // Filtro por repositorio (como los filtros por proyecto de Conductor o Cursor): aparece con tareas en 2 o más repos.
+  // '' = todos. Si el repo elegido se queda sin tareas, vuelve a todos.
+  const [repo, setRepo] = useState('');
+  const repoNames = useMemo(() => Array.from(new Set(tasks.map((x) => x.repo))).sort((a, b) => a.localeCompare(b)), [tasks]);
+  const repoFilter = repo && repoNames.includes(repo) ? repo : '';
+  const inRepo = useMemo(() => (repoFilter ? tasks.filter((x) => x.repo === repoFilter) : tasks), [tasks, repoFilter]);
+
+  // Las archivadas salen de Todas, Trabajando y Terminadas y quedan solo en Archivadas (la pestaña aparece si hay).
+  // Los números siguen al repositorio elegido.
+  const counts = useMemo(() => {
+    const listed = inRepo.filter((x) => !x.archivedAt);
+    return { all: listed.length, active: listed.filter((x) => isActive(x.status)).length, finished: listed.filter((x) => !isActive(x.status)).length, archived: inRepo.length - listed.length };
+  }, [inRepo]);
+  const views: View[] = counts.archived > 0 || view === 'archived' ? ['all', 'active', 'finished', 'archived'] : ['all', 'active', 'finished'];
+  // La misma búsqueda que ⌘K (lib/crew/task-search): cada palabra en cualquier parte, sin acentos; #N es el PR o el issue.
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return tasks.filter((x) => (view === 'all' || (view === 'active') === isActive(x.status)) && (!q || `${x.title} ${x.repo} ${x.branch}`.toLowerCase().includes(q)));
-  }, [tasks, view, query]);
+    const terms = taskQuery(query);
+    return inRepo.filter(
+      (x) =>
+        (view === 'archived' ? Boolean(x.archivedAt) : !x.archivedAt && (view === 'all' || (view === 'active') === isActive(x.status))) &&
+        taskMatch(x, terms) !== null,
+    );
+  }, [inRepo, view, query]);
+
+  // Archivar o desarchivar (desde la fila o varias elegidas): la lista cambia al toque, vuelve atrás lo que el servidor
+  // rechaza y queda un aviso con Deshacer unos segundos.
+  const [archiveError, setArchiveError] = useState('');
+  const [undo, setUndo] = useState<{ ids: string[]; archived: boolean; at: number } | null>(null);
+  const errorText = useErrorText();
+  const applyArchived = async (ids: string[], archived: boolean, offerUndo = true) => {
+    if (!ids.length) return;
+    setArchiveError('');
+    setUndo(null);
+    const stamp = new Date().toISOString();
+    const before = new Map(tasks.filter((x) => ids.includes(x.id)).map((x) => [x.id, x.archivedAt]));
+    setTasks((cur) => cur.map((x) => (before.has(x.id) ? { ...x, archivedAt: archived ? stamp : null } : x)));
+    const r = await runEach(ids, async (id) => {
+      const res = await api<{ task: TaskDto }>(`/api/crew/tasks/${id}`, { method: 'PATCH', json: { archived } });
+      return res.ok ? { ok: true as const, value: res.data.task } : { ok: false as const, error: res.data.error ?? 'generic' };
+    });
+    const got = new Map(r.done.map((d) => [d.id, d.value]));
+    const failed = new Set(r.failed);
+    setTasks((cur) => cur.map((x) => got.get(x.id) ?? (failed.has(x.id) ? { ...x, archivedAt: before.get(x.id) ?? null } : x)));
+    if (r.error) setArchiveError(errorText(r.error));
+    if (offerUndo && r.done.length) setUndo({ ids: r.done.map((d) => d.id), archived, at: Date.now() });
+  };
+  useEffect(() => {
+    if (!undo) return;
+    const id = window.setTimeout(() => setUndo(null), UNDO_MS);
+    return () => window.clearTimeout(id);
+  }, [undo]);
+
+  // Varias a la vez: casillas en las filas que se pueden archivar (o desarchivar, en Archivadas). Shift + clic elige
+  // el rango desde la última casilla tocada. Cambiar de vista o de búsqueda suelta la selección; Esc también.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const anchor = useRef<string | null>(null);
+  const pickable = useMemo(() => shown.filter(selectable).map((x) => x.id), [shown]);
+  const picked = pickable.filter((id) => selected.has(id));
+  const clearPick = useCallback(() => {
+    setSelected(new Set());
+    anchor.current = null;
+  }, []);
+  useEffect(clearPick, [view, query, repoFilter, clearPick]);
+  const anyPicked = picked.length > 0;
+  useEffect(() => {
+    if (!anyPicked || formOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) clearPick();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [anyPicked, formOpen, clearPick]);
+  const pick = (id: string, on: boolean, shift: boolean) => {
+    // El ancla se lee ya: React puede correr el updater después, cuando anchor.current ya es `id` (rango de una sola).
+    const from = shift ? anchor.current : null;
+    setSelected((cur) => pickRange(pickable, cur, id, on, from));
+    anchor.current = id;
+  };
+  const archivePicked = () => {
+    const ids = picked;
+    clearPick();
+    void applyArchived(ids, view !== 'archived');
+  };
+
+  // Nuevas desde que las miraste (lib/crew/task-seen): se lee del navegador después de montar, así el HTML del servidor
+  // no cambia. Abrir la tarea la marca vista; "Marcar como vistas" limpia las que se ven ahora (sobre lo guardado, que
+  // otra pestaña pudo haber cambiado).
+  const [seen, setSeen] = useState<SeenState | null>(null);
+  useEffect(() => setSeen(readOrStartSeen()), []);
+  const newShown = seen ? shown.filter((x) => isNewTask(x, seen)) : [];
+  const markAllSeen = () => {
+    if (!seen) return;
+    const next = markSeen(readOrStartSeen(), newShown);
+    writeSeen(next);
+    setSeen(next);
+  };
+  // Las elegidas: "Marcar como no leídas" si alguna no está marcada, si no "Marcar como leídas" (como Gmail).
+  const pickedDone = seen ? shown.filter((x) => selected.has(x.id) && x.mine && x.finishedAt && !isActive(x.status)) : [];
+  const pickedUnread = pickedDone.length > 0 && pickedDone.every((x) => isNewTask(x, seen));
+  const markPicked = () => {
+    const cur = readOrStartSeen();
+    const next = pickedUnread ? markSeen(cur, pickedDone) : markUnread(cur, pickedDone);
+    writeSeen(next);
+    setSeen(next);
+  };
+
+  // La página de una tarea camina con J/K por lo que se ve acá, con su pestaña y su búsqueda (lib/crew/task-nav).
+  // Con las tuyas terminadas (id → finishedAt), para que N ("siguiente nueva") sepa cuáles siguen nuevas desde la tarea.
+  const shownIds = shown.map((x) => x.id).join(',');
+  const shownDone = JSON.stringify(Object.fromEntries(shown.filter((x) => x.mine && x.finishedAt && !isActive(x.status)).map((x) => [x.id, x.finishedAt])));
+  useEffect(() => saveTaskNav(shownIds ? shownIds.split(',') : [], JSON.parse(shownDone) as Record<string, string>), [shownIds, shownDone]);
+  // N abre la primera nueva de lo que se ve (en la tarea, N sigue con la próxima).
+  const firstNew = newShown[0]?.id ?? null;
+  useEffect(() => {
+    if (!firstNew || formOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open], .modal-overlay') || !newTaskKey(e)) return;
+      e.preventDefault();
+      router.push(`/app/crew/t/${firstNew}`);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [firstNew, formOpen, router]);
 
   const newButton = canCreate ? (
     <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)} data-testid="crew-new">
@@ -95,6 +229,11 @@ export default function CrewHome({
       {loadError && (
         <p className="ui-error" role="alert">
           {t('home.loadError')}
+        </p>
+      )}
+      {archiveError && (
+        <p className="ui-error" role="alert" data-testid="crew-archive-error">
+          {archiveError}
         </p>
       )}
       {tasks.length === 0 ? (
@@ -114,25 +253,91 @@ export default function CrewHome({
         <>
           <div className="cw-toolbar">
             <div className="ui-tabs cw-tabs" role="tablist" aria-label={t('nav.tasks')}>
-              {(['all', 'active', 'finished'] as const).map((v) => (
+              {views.map((v) => (
                 <button key={v} type="button" role="tab" className="ui-tab" aria-selected={view === v} onClick={() => setView(v)} data-testid={`crew-view-${v}`}>
                   {t(`home.view.${v}`)}
                   <span className="cw-count num">{counts[v]}</span>
                 </button>
               ))}
             </div>
-            <div role="search" className="cw-search">
-              <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('home.search')} aria-label={t('home.search')} />
+            {newShown.length > 0 && (
+              <button type="button" className="btn btn-ghost cw-mark-seen" onClick={markAllSeen} data-testid="crew-mark-seen">
+                {t('home.markSeen', { n: newShown.length })}
+              </button>
+            )}
+            <div role="search" className={`cw-search${repoNames.length > 1 ? ' has-repo' : ''}`}>
+              {repoNames.length > 1 && (
+                <select className="input cw-repo-filter" value={repoFilter} onChange={(e) => setRepo(e.target.value)} aria-label={t('home.repoFilter')} data-testid="crew-repo-filter">
+                  <option value="">{t('home.allRepos')}</option>
+                  {repoNames.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('home.search')} aria-label={t('home.search')} data-testid="crew-search" />
             </div>
           </div>
+          {anyPicked && (
+            <div className="cw-bulk" role="region" aria-label={t('home.bulk.label')} data-testid="crew-bulk">
+              <span className="cw-bulk-count num" role="status" data-testid="crew-bulk-count" data-n={picked.length}>
+                {t('home.bulk.selected', { n: picked.length })}
+              </span>
+              <button type="button" className="btn btn-primary" onClick={archivePicked} data-testid="crew-bulk-archive">
+                {view === 'archived' ? t('task.unarchive') : t('task.archive')}
+              </button>
+              {pickedDone.length > 0 && (
+                <button type="button" className="btn" onClick={markPicked} data-testid="crew-bulk-unread" data-unread={pickedUnread ? 'true' : undefined}>
+                  {pickedUnread ? t('home.bulk.markRead') : t('home.bulk.markUnread')}
+                </button>
+              )}
+              {picked.length < pickable.length && (
+                <button type="button" className="btn" onClick={() => setSelected(new Set(pickable))} data-testid="crew-bulk-all">
+                  {t('home.bulk.all', { n: pickable.length })}
+                </button>
+              )}
+              <button type="button" className="btn" onClick={clearPick} data-testid="crew-bulk-clear">
+                {t('home.bulk.clear')}
+              </button>
+            </div>
+          )}
           {shown.length === 0 ? (
-            <EmptyState compact body={t('home.noMatch')} />
+            <EmptyState compact body={!query.trim() && view !== 'archived' && counts.archived > 0 && counts.all === 0 ? t('home.allArchived') : t('home.noMatch')} />
           ) : (
-            <ul className="cw-list" data-testid="crew-list" aria-live="polite">
+            <ul className={`cw-list${pickable.length ? ' has-pick' : ''}`} data-testid="crew-list" aria-live="polite">
               {shown.map((x) => (
-                <li key={x.id} className="cw-row" data-testid="crew-row" data-status={x.status}>
+                <li
+                  key={x.id}
+                  className="cw-row"
+                  data-testid="crew-row"
+                  data-status={x.status}
+                  data-picked={selected.has(x.id) ? 'true' : undefined}
+                  data-new={seen && isNewTask(x, seen) ? 'true' : undefined}
+                >
+                  {pickable.length > 0 &&
+                    (selectable(x) ? (
+                      <label className="cw-row-pick">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(x.id)}
+                          onChange={(e) => pick(x.id, e.target.checked, (e.nativeEvent as MouseEvent).shiftKey === true)}
+                          aria-label={t('home.bulk.pick', { title: x.title })}
+                          data-testid="crew-row-pick"
+                        />
+                      </label>
+                    ) : (
+                      <span className="cw-row-pick" aria-hidden="true" />
+                    ))}
                   <Link href={`/app/crew/t/${x.id}`} className="cw-row-main">
-                    <span className="cw-row-title">{x.title}</span>
+                    <span className="cw-row-title">
+                      {seen && isNewTask(x, seen) ? (
+                        <span className="cw-new-dot" data-testid="crew-row-new" title={t('home.newSince')}>
+                          <span className="sr-only">{t('home.newSince')}</span>
+                        </span>
+                      ) : null}
+                      {x.title}
+                    </span>
                     <span className="cw-row-meta">
                       <span className="cw-mono">{x.repo}</span>
                       <span aria-hidden="true"> · </span>
@@ -166,11 +371,53 @@ export default function CrewHome({
                     )}
                     {x.prNumber != null && <span className="cw-row-meta">{t('task.prShort', { n: x.prNumber })}</span>}
                   </span>
+                  {x.mine && (x.archivedAt || !isActive(x.status)) ? (
+                    <button
+                      type="button"
+                      className="cw-row-archive"
+                      onClick={() => void applyArchived([x.id], !x.archivedAt)}
+                      aria-label={x.archivedAt ? t('home.unarchiveTask', { title: x.title }) : t('home.archiveTask', { title: x.title })}
+                      title={x.archivedAt ? t('task.unarchive') : t('task.archive')}
+                      data-testid="crew-row-archive"
+                    >
+                      {x.archivedAt ? (
+                        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                          <path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      ) : (
+                        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                          <path d="M2 3.5h12v3H2zM3 6.5v6.5h10V6.5M6.5 9h3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
+                        </svg>
+                      )}
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
         </>
+      )}
+      {undo && (
+        <div className="ui-toasts cw-undo-toasts" role="status" aria-live="polite">
+          <div className="ui-toast" data-testid="crew-undo-toast" data-n={undo.ids.length}>
+            <span>{undo.archived ? t('home.bulk.archived', { n: undo.ids.length }) : t('home.bulk.unarchived', { n: undo.ids.length })}</span>
+            <button
+              type="button"
+              className="ui-toast-action"
+              onClick={() => {
+                const last = undo;
+                setUndo(null);
+                void applyArchived(last.ids, !last.archived, false);
+              }}
+              data-testid="crew-undo"
+            >
+              {t('home.bulk.undo')}
+            </button>
+            <button type="button" className="ui-toast-action" onClick={() => setUndo(null)} aria-label={t('home.bulk.dismiss')} data-testid="crew-undo-dismiss">
+              ×
+            </button>
+          </div>
+        </div>
       )}
       {formOpen && (
         <NewTaskDialog
@@ -178,12 +425,16 @@ export default function CrewHome({
           agents={runner.agents}
           fromIssue={issue}
           canPlan={canPlan}
-          onClose={() => {
+          draft={issue ? null : draft}
+          onClose={(left) => {
             setFormOpen(false);
-            // Cerrar sin crear suelta el issue: "Nueva tarea" después arranca en blanco.
+            // Desde un issue de Track no se guarda nada: cerrar sin crear suelta el issue y "Nueva tarea" vuelve a lo
+            // que había escrito a mano antes.
+            if (!issue) setDraft(left);
             setIssue(null);
           }}
           onCreated={(created) => {
+            setDraft(null);
             setTasks((cur) => [...created.slice().reverse(), ...cur]);
             setFormOpen(false);
             // Un grupo abre su primera parte, que lista todas.
@@ -200,6 +451,7 @@ function NewTaskDialog({
   agents,
   fromIssue,
   canPlan,
+  draft,
   onClose,
   onCreated,
 }: {
@@ -207,23 +459,29 @@ function NewTaskDialog({
   agents: CrewAgent[];
   fromIssue: CrewIssuePrefill | null;
   canPlan: boolean;
-  onClose: () => void;
+  /** El borrador de la vez anterior (nunca junto con un issue de Track). */
+  draft: NewTaskDraft | null;
+  /** Al cerrar sin crear: lo que quedó escrito, o null si no había nada. */
+  onClose: (left: NewTaskDraft | null) => void;
   /** Una tarea, o las partes de un pedido repartido en orden. */
   onCreated: (t: TaskDto[]) => void;
 }) {
   const t = useTranslations('crew');
   const errorText = useErrorText();
-  const [repo, setRepo] = useState(repos[0]?.repo ?? '');
-  const [baseBranch, setBaseBranch] = useState('');
-  const [agent, setAgent] = useState<CrewAgent>(agents[0] ?? 'claude-code');
+  // El texto del borrador vuelve siempre; el resto solo si su repo y su agente siguen en las listas (si no, el issue
+  // o el modelo no aplican).
+  const kept = draft && repos.some((r) => r.repo === draft.repo) && agents.includes(draft.agent) ? draft : null;
+  const [repo, setRepo] = useState(kept?.repo ?? repos[0]?.repo ?? '');
+  const [baseBranch, setBaseBranch] = useState(kept?.baseBranch ?? '');
+  const [agent, setAgent] = useState<CrewAgent>(kept?.agent ?? agents[0] ?? 'claude-code');
   // El modelo (Claude Code) o el nivel de razonamiento (Codex): cambiar de agente vuelve al del agente.
-  const [model, setModel] = useState<CrewModel>('');
-  const [title, setTitle] = useState(fromIssue?.title ?? '');
-  const [prompt, setPrompt] = useState(fromIssue?.prompt ?? '');
+  const [model, setModel] = useState<CrewModel>(kept?.model ?? '');
+  const [title, setTitle] = useState(fromIssue?.title ?? draft?.title ?? '');
+  const [prompt, setPrompt] = useState(fromIssue?.prompt ?? draft?.prompt ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Desde un issue de GitHub del repo elegido: el número viaja con la tarea y el PR lo cierra.
-  const [ghIssue, setGhIssue] = useState<GhIssuePick | null>(null);
+  const [ghIssue, setGhIssue] = useState<GhIssuePick | null>(kept?.ghIssue ?? null);
   const [picker, setPicker] = useState(false);
   const openRef = useRef<HTMLButtonElement>(null);
   // El coordinador: null = sin repartir; una lista = el reparto para revisar antes de arrancar las tareas.
@@ -231,6 +489,9 @@ function NewTaskDialog({
   const [planNote, setPlanNote] = useState('');
   const [planning, setPlanning] = useState(false);
   const planRef = useRef<HTMLDivElement>(null);
+
+  const close = () =>
+    onClose(prompt.trim() || title.trim() || ghIssue ? { repo, baseBranch, agent, model, title, prompt, ghIssue } : null);
 
   const pickIssue = (issue: GhIssuePick) => {
     // Lo que había escrito a mano se reemplaza solo si estaba vacío o venía de otro issue.
@@ -309,7 +570,7 @@ function NewTaskDialog({
   if (plan) {
     const n = plan.filter((p) => p.prompt.trim()).length;
     return (
-      <CrewDialog open title={t('plan.title')} onClose={onClose} testId="crew-new-dialog">
+      <CrewDialog open title={t('plan.title')} onClose={close} testId="crew-new-dialog">
         <form onSubmit={submitPlan}>
           <div className="ui-modal-body ui-fields" ref={planRef} data-testid="crew-plan">
             <p className="ui-help">{t('plan.intro', { repo })}</p>
@@ -382,7 +643,7 @@ function NewTaskDialog({
   }
 
   return (
-    <CrewDialog open title={t('form.title')} onClose={onClose} testId="crew-new-dialog">
+    <CrewDialog open title={t('form.title')} onClose={close} testId="crew-new-dialog">
       <form onSubmit={submit}>
         <div className="ui-modal-body ui-fields">
           {fromIssue && (
@@ -505,7 +766,7 @@ function NewTaskDialog({
               {planning ? t('plan.planning') : t('plan.open')}
             </button>
           )}
-          <button type="button" className="btn" onClick={onClose}>
+          <button type="button" className="btn" onClick={close}>
             {t('form.cancel')}
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy || !prompt.trim() || !repo} data-testid="crew-start">

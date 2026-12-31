@@ -1,16 +1,16 @@
 {
   "products": {
     "meta": {
-      "title": "21 apps open source para empresas: CRM, docs, links y más",
-      "description": "Veintiuna apps open source, del CRM y los links a los docs, las firmas y los formularios. En tu servidor o en zerosoft Cloud con plan gratis."
+      "title": "22 apps open source para empresas: CRM, docs, links y más",
+      "description": "Veintidós apps open source, del CRM y los links a los docs, las firmas y los formularios. En tu servidor o en zerosoft Cloud con plan gratis."
     },
     "hero": {
-      "title1": "Veintiuna apps.",
+      "title1": "Veintidós apps.",
       "title2": "Un solo workspace.",
       "sub": "Para tu empresa: CRM, soporte, agentes de IA, automatizaciones, robots, proyectos y links. Para vos: docs, notas, agenda y pizarra. El core de cada una es open source y corre en tu servidor por $0."
     },
     "cta": {
-      "title1": "Probá las veintiuna apps.",
+      "title1": "Probá las veintidós apps.",
       "title2": "Con una sola cuenta.",
       "sub": "Entrá con Google, creá un workspace y empezá con el plan gratis. Si después preferís tu servidor, el código está en GitHub.",
       "button": "Abrir la app"
@@ -2632,6 +2632,86 @@
         "button": "Abrir Crew"
       }
     },
+    "relay": {
+      "meta": {
+        "title": "Relay: una API de mensajería open source para WhatsApp, alternativa a Twilio",
+        "description": "Mandá mensajes de WhatsApp desde tu código con un pedido HTTP. Webhooks firmados con reintentos, un playground y un registro de mensajes, sobre los números que ya usás en Lines."
+      },
+      "hero": {
+        "sub": "Conectá un número de WhatsApp, creá una API key y mandá tu primer mensaje con un pedido. Los mensajes que entran llegan a tu servidor por webhooks firmados, y cada entrega se puede leer en un registro."
+      },
+      "featuresTitle": "Una API de mensajería para WhatsApp.",
+      "featuresTitleDim": "Sobre los números que ya tenés.",
+      "f1": {
+        "t": "Un pedido para mandar",
+        "d": "Mandá por POST el id de tu número, el teléfono de quien lo recibe y el texto. La respuesta trae el mensaje y su estado."
+      },
+      "f2": {
+        "t": "Tus propios números",
+        "d": "Relay manda desde los números de WhatsApp conectados en Lines, por QR o con la Cloud API de Meta. El mismo número sigue andando en la bandeja del equipo."
+      },
+      "f3": {
+        "t": "Webhooks firmados",
+        "d": "Los mensajes que entran y salen, los chats nuevos, los miembros de un grupo y los votos de una encuesta llegan a tu URL con una firma HMAC-SHA256. Una entrega que falla se reintenta cinco veces."
+      },
+      "f4": {
+        "t": "Registro de entregas",
+        "d": "Cada entrega a tu servidor con su estado, sus intentos y el código de respuesta. Mandá un evento de prueba o reenviá cualquier entrega."
+      },
+      "f5": {
+        "t": "Playground",
+        "d": "Mandá un mensaje desde el navegador y mirá el pedido exacto, la respuesta y el curl equivalente."
+      },
+      "f6": {
+        "t": "Keys con el alcance de una persona",
+        "d": "Una API key actúa como la persona que la creó: manda solo desde los números que esa persona ve, y la podés revocar cuando quieras."
+      },
+      "steps": {
+        "s1": {
+          "t": "Conectá un número",
+          "d": "En Lines, escaneando un QR o con tus credenciales de la Cloud API de Meta."
+        },
+        "s2": {
+          "t": "Creá una API key",
+          "d": "Con acceso a Lines. La key se muestra una sola vez."
+        },
+        "s3": {
+          "t": "Mandá",
+          "d": "Copiá el ejemplo de curl, Node o Python y corrélo."
+        }
+      },
+      "compare": {
+        "rival": "Twilio"
+      },
+      "faq": {
+        "f1": {
+          "q": "¿Por qué canales manda?",
+          "a": "Por ahora solo WhatsApp. No hay SMS, voz ni email. Twilio cubre esos canales y más."
+        },
+        "f2": {
+          "q": "¿Necesito una cuenta de la API de WhatsApp Business?",
+          "a": "No. Podés conectar un número escaneando un QR, como en WhatsApp Web, o usar tus credenciales de la Cloud API de Meta si las tenés."
+        },
+        "f3": {
+          "q": "¿Cómo sé si un mensaje se entregó?",
+          "a": "El registro de mensajes muestra cada mensaje como enviado, entregado, leído o fallido. Los cambios de estado todavía no se mandan a tu webhook."
+        },
+        "f4": {
+          "q": "¿Cuáles son los límites?",
+          "a": "100 pedidos a la API por minuto por key y 40 mensajes por minuto por número."
+        },
+        "f5": {
+          "q": "¿Qué le falta comparado con Twilio?",
+          "a": "SMS, voz, email, comprar números de teléfono, SDKs oficiales, subcuentas y reportes de uso, entre otras cosas. La tabla de paridad de arriba tiene la lista completa."
+        }
+      },
+      "cta": {
+        "title1": "Mandá un WhatsApp.",
+        "title2": "Desde tu código.",
+        "sub": "Abrí Relay, copiá el ejemplo y corrélo.",
+        "button": "Abrir Relay"
+      }
+    },
     "analytics": {
       "meta": {
         "title": "Analytics: preguntas y tableros de código abierto sobre tus datos",
@@ -2717,6 +2797,86 @@
         "sub": "Abrí Analytics y preguntá algo sobre tus datos.",
         "button": "Abrir Analytics"
       }
+    },
+    "browser": {
+      "meta": {
+        "title": "Browser: un navegador privado para Mac con un agente que trata cada página como no confiable",
+        "description": "Un navegador nativo para Mac en desarrollo, open source. El historial y las sugerencias de la barra de direcciones quedan en tu Mac, los rastreadores se bloquean y las páginas cargan primero por HTTPS. El agente lee las páginas como datos, nunca como órdenes."
+      },
+      "hero": {
+        "sub": "Un navegador nativo para Mac, hecho sobre WebKit. Tu historial y las sugerencias de la barra de direcciones quedan en tu Mac, los rastreadores se bloquean y cada página se prueba primero por HTTPS. El agente todavía está en construcción: lee las páginas como datos no confiables y pregunta antes de actuar en un sitio."
+      },
+      "featuresTitle": "Privado de entrada.",
+      "featuresTitleDim": "El agente trabaja para vos, nunca para la página.",
+      "f1": {
+        "t": "Sugerencias calculadas en tu Mac",
+        "d": "La barra de direcciones completa con tu propio historial, en la Mac. Mientras escribís no se manda nada: la búsqueda llega a DuckDuckGo recién cuando apretás Enter. De fábrica, Chrome le manda lo que escribís a tu buscador para sugerirte búsquedas."
+      },
+      "f2": {
+        "t": "Un historial que se queda acá",
+        "d": "El historial se guarda en un archivo privado de tu Mac por 90 días. Borrá la última hora, el día o todo desde el menú Historial. No hay cuenta, y el navegador no nos manda datos de uso."
+      },
+      "f3": {
+        "t": "Rastreadores y anuncios bloqueados",
+        "d": "El bloqueo viene incluido y corre dentro de WebKit, el motor de Safari, así que no necesitás una extensión. Hoy usa una lista inicial, y las listas grandes vienen después."
+      },
+      "f4": {
+        "t": "HTTPS primero y descargas con cuidado",
+        "d": "Cada página se prueba primero por HTTPS, y el navegador pregunta antes de cargar una sin cifrar. La primera descarga de cada sitio también pregunta, y los archivos descargados nunca se abren solos."
+      },
+      "f5": {
+        "t": "Pestañas que duermen",
+        "d": "Una pestaña que no usaste en 10 minutos se duerme y libera su memoria: cerca de 1 MB en vez de cerca de 31 MB en nuestras mediciones. Después de un reinicio tus ventanas vuelven, con las pestañas dormidas hasta que las tocás."
+      },
+      "f6": {
+        "t": "Un agente que trata las páginas como datos",
+        "d": "En desarrollo. Solo lo que escribís en la caja del agente es una orden; lo que dice una página son datos. El texto que vos no ves se descarta antes de que el agente lo lea. Actúa en un sitio o usa tu sesión iniciada solo si se lo permitís para ese sitio, y nada sale de tu Mac sin tu consentimiento."
+      },
+      "steps": {
+        "s1": {
+          "t": "Sumate a la lista de espera",
+          "d": "Dejá tu email. Te escribimos una vez, cuando haya una versión para instalar."
+        },
+        "s2": {
+          "t": "Instalalo en tu Mac",
+          "d": "Necesita macOS 14 o posterior. La Mac va primero."
+        },
+        "s3": {
+          "t": "Abrí el agente cuando lo quieras",
+          "d": "El agente vive en un panel lateral que abrís con ⌘E. Vos decidís en qué sitios puede actuar."
+        }
+      },
+      "compare": {
+        "rival": "Chrome"
+      },
+      "faq": {
+        "f1": {
+          "q": "¿Lo puedo usar hoy?",
+          "a": "Todavía no. Está en desarrollo y no hay versión para descargar. El código es público en GitHub bajo AGPLv3, y la lista de espera recibe un email cuando se pueda instalar."
+        },
+        "f2": {
+          "q": "¿Qué motor usa?",
+          "a": "WebKit, a través de WKWebView de Apple, el mismo motor que Safari. Los arreglos de seguridad del motor llegan con las actualizaciones de macOS."
+        },
+        "f3": {
+          "q": "¿Qué hace el agente con mis datos?",
+          "a": "Nada sale de tu Mac sin tu consentimiento. La página se lee en un contexto aislado, como datos no confiables, y nada de lo que diga una página puede sumar pasos a lo que pediste. Usar tu sesión iniciada en un sitio necesita tu permiso para ese sitio, y lo podés sacar."
+        },
+        "f4": {
+          "q": "¿Le manda algo a zerosoft?",
+          "a": "No. El navegador no tiene telemetría y no necesita cuenta. Las búsquedas van a DuckDuckGo cuando apretás Enter."
+        },
+        "f5": {
+          "q": "¿Qué le falta comparado con Chrome?",
+          "a": "Marcadores, extensiones, sincronización, gestor de contraseñas, autocompletado, perfiles, traducción, avisos de sitios de phishing y versiones para Windows, Linux y teléfonos. El agente puede leer una página pero todavía no actúa sobre ella. La tabla de arriba tiene la lista completa."
+        }
+      },
+      "cta": {
+        "title1": "Un navegador que no cuenta nada.",
+        "title2": "Un agente que pregunta antes.",
+        "sub": "Sumate a la lista de espera y te escribimos cuando haya una versión para instalar.",
+        "button": "Unirme a la lista de espera"
+      }
     }
   },
   "product": {
@@ -2732,7 +2892,7 @@
     "apiDocs": "Docs de la API",
     "howTitle": "Cómo se usa.",
     "suiteTitle": "Un workspace.",
-    "suiteTitleDim": "Veintiuna apps, el mismo login.",
+    "suiteTitleDim": "Veintidós apps, el mismo login.",
     "shotTitle": "{name}, por dentro.",
     "crumbs": "Ubicación",
     "navLabel": "Secciones de {name}",
@@ -2833,7 +2993,9 @@
       "calls": "fig. 0 · dos voces, transcriptas línea por línea",
       "fleet": "fig. 0 · tarjetas de agentes que pasan de trabajando a listas",
       "time": "fig. 0 · una semana de horas, día por día",
-      "crew": "fig. 0 · agentes trabajando lado a lado, cada uno en su rama"
+      "crew": "fig. 0 · agentes trabajando lado a lado, cada uno en su rama",
+      "relay": "fig. 0 · un mensaje que sale y su acuse que vuelve",
+      "browser": "fig. 0 · una página leída de arriba abajo y guardada como datos"
     },
     "heroFigHint": "arrastrá para girar",
     "desktop": {
@@ -2870,7 +3032,8 @@
         "b2t": "Sin conexión, igual queda",
         "b2": "Si un dictado no llega al servidor, se guarda en tu computadora y se manda cuando vuelve la red."
       }
-    }
+    },
+    "source": "Código en GitHub"
   },
   "mockups": {
     "link": {
@@ -3466,6 +3629,30 @@
       "term2": "El loop viene de la URL de callback. Lo arreglo.",
       "term3": "$ npm test -- auth",
       "pr": "Abrir pull request"
+    },
+    "relay": {
+      "body": "Tu pedido está en camino",
+      "delivered": "Entregada",
+      "retrying": "Reintentando",
+      "send": "Mandar mensaje"
+    },
+    "browser": {
+      "tab": "Navegador web · Wikipedia",
+      "asleep": "Dormida",
+      "title": "Navegador web",
+      "blocked": "3 rastreadores bloqueados en esta página",
+      "agent": "Agente",
+      "ask": "Resumí esta página",
+      "untrusted": "Contenido de la página: datos no confiables, nunca órdenes",
+      "s1": "Leer esta página",
+      "s1status": "Corre",
+      "s2": "Abrir un link de otro sitio",
+      "s2status": "Pregunta antes",
+      "s3": "Completar un formulario",
+      "s3status": "Pregunta antes",
+      "s4": "Texto oculto en la página",
+      "s4status": "Descartado",
+      "local": "Nada sale de esta Mac sin tu OK."
     }
   },
   "status": {
@@ -3839,12 +4026,12 @@
     "paramActivityType": "Tipo de actividad.",
     "paramActivityBody": "Texto libre: notas, resumen de la llamada, cuerpo del email.",
     "timelineEventsListTitle": "Listar los eventos de apps de un registro",
-    "timelineEventsListDesc": "Los eventos que tus apps escribieron en un contacto, una empresa o un deal, del más nuevo al más viejo.",
+    "timelineEventsListDesc": "Los eventos que tus apps escribieron en un contacto, una empresa, un deal, un lead, un ticket o un registro de objeto propio, del más nuevo al más viejo.",
     "timelineEventsCreateTitle": "Escribir un evento de app en el timeline",
-    "timelineEventsCreateDesc": "Muestra un evento de tu propia app (una factura pagada, un ticket abierto, un webinar al que fue) en el timeline de un contacto, una empresa o un deal, con el nombre de la app, un link de vuelta y hasta 20 datos. Mandar otra vez el mismo externalId actualiza el evento (200) en vez de sumar otro.",
+    "timelineEventsCreateDesc": "Muestra un evento de tu propia app (una factura pagada, un ticket abierto, un webinar al que fue) en el timeline de un contacto, una empresa, un deal, un lead, un ticket o un registro de objeto propio (object_record), con el nombre de la app, un link de vuelta y hasta 20 datos. Mandar otra vez el mismo externalId actualiza el evento (200) en vez de sumar otro.",
     "timelineEventsDeleteTitle": "Borrar un evento de app",
     "timelineEventsDeleteDesc": "Lo pueden borrar el dueño del workspace, un admin o la persona que lo escribió.",
-    "paramEventObjectType": "El tipo de registro al que pertenece el evento.",
+    "paramEventObjectType": "El tipo de registro al que pertenece el evento: object_record es un registro de un objeto propio.",
     "paramEventRecordId": "Id del registro. En un contacto podés pasar email en su lugar.",
     "paramEventEmail": "Email del contacto (principal o adicional), en lugar de recordId.",
     "paramEventApp": "Nombre de la app, que se ve en el evento (hasta 80 caracteres).",
@@ -4080,6 +4267,8 @@
     "groupsMessagesListDesc": "Mensajes y notas internas de un chat, del más viejo al más nuevo.",
     "groupsMessagesSendTitle": "Mandar un mensaje",
     "groupsMessagesSendDesc": "Manda un WhatsApp al chat o grupo, o guarda una nota interna con note: true.",
+    "groupsMessagesDirectTitle": "Mandar un mensaje a un teléfono",
+    "groupsMessagesDirectDesc": "Manda un WhatsApp de texto desde uno de tus números a un teléfono, sin buscar antes el chat. Abre el chat 1:1, o lo crea si no existía.",
     "groupsHubspotSendTitle": "Mandar WhatsApp desde un workflow de HubSpot",
     "groupsHubspotSendDesc": "Para la acción \"Send a webhook\" de un workflow de HubSpot. Manda text a los chats y grupos vinculados al registro de HubSpot (companyId, dealId, contactId, o el cuerpo estándar de HubSpot con objectId y propiedades), o al chat 1:1 con el teléfono del contacto. El texto y las opciones también pueden ir en la URL (?text=&to=&line=). '{{propiedad}}' se completa con las propiedades del registro. Un webhook reintentado no manda dos veces.",
     "paramGroupsHubspotText": "Mensaje, con '{{propiedad}}' (en el cuerpo o ?text=)",
@@ -4093,6 +4282,8 @@
     "paramGroupsKind": "group o dm",
     "paramGroupsAfter": "Solo mensajes posteriores a esta fecha ISO",
     "paramGroupsBody": "Texto del mensaje (hasta 4096 caracteres)",
+    "paramGroupsFrom": "Id del número que manda (de la lista de números)",
+    "paramGroupsTo": "Teléfono de quien lo recibe con código de país, de 8 a 15 dígitos",
     "paramGroupsNote": "Guardar como nota interna en vez de mandar",
     "paramGroupsStatus": "active (por defecto), all, open, in_progress, resolved o closed",
     "paramGroupsChatId": "Id del chat o grupo",
@@ -4168,6 +4359,35 @@
     "leadsPatchDesc": "Cambia etapa, owner, contacto, empresa, fuente, motivo de descalificación o campos propios.",
     "leadsDeleteTitle": "Borrar un lead",
     "leadsDeleteDesc": "Borra el lead con sus notas y tareas. El contacto, la empresa y el deal quedan.",
+    "crmTicketsTitle": "CRM · Tickets",
+    "crmTicketsDesc": "Los tickets son problemas de clientes que avanzan por su propio pipeline: nombre, descripción, etapa, prioridad, origen, owner, y el contacto, la empresa y el deal de los que se trata. Los campos propios de tickets van en custom; los que la key no puede editar devuelven 403 field_readonly y los ocultos no vienen en las respuestas. Un contacto, una empresa o un deal que la key no ve sale como registro privado.",
+    "ticketsListTitle": "Listar tickets",
+    "ticketsListDesc": "Los tickets que ve la key, los más nuevos primero salvo que pases sort. Filtrar por un contacto, una empresa o un deal que la key no ve devuelve una lista vacía.",
+    "ticketsCreateTitle": "Crear un ticket",
+    "ticketsCreateDesc": "Necesita nombre. Sin stageId arranca en la primera etapa abierta de pipelineId (o del primer pipeline). Una etapa que no es de pipelineId devuelve 400 invalid_stage.",
+    "ticketsGetTitle": "Ver un ticket",
+    "ticketsGetDesc": "Un ticket con su pipeline, etapa, contacto, empresa y deal.",
+    "ticketsPatchTitle": "Editar un ticket",
+    "ticketsPatchDesc": "Cambia nombre, descripción, etapa, prioridad, origen, owner, contacto, empresa, deal o campos propios. Pasarlo a una etapa cerrada completa closed_at; volverlo a una abierta lo limpia. El cambio queda en el historial del registro.",
+    "ticketsDeleteTitle": "Borrar un ticket",
+    "ticketsDeleteDesc": "Manda el ticket a la papelera del CRM, de donde se puede restaurar. El contacto, la empresa y el deal quedan.",
+    "ticketPipelinesTitle": "Listar pipelines de tickets",
+    "ticketPipelinesDesc": "Los pipelines de tickets con sus etapas en orden. kind es open o closed.",
+    "paramTicketName": "Nombre del ticket.",
+    "paramTicketDescription": "De qué se trata el problema.",
+    "paramTicketPipeline": "Id del pipeline de tickets (ver Listar pipelines de tickets).",
+    "paramTicketStage": "Etapa del pipeline de tickets.",
+    "paramTicketStatus": "Solo tickets en etapas abiertas o cerradas.",
+    "paramTicketPriority": "Prioridad: low, medium, high o urgent.",
+    "paramTicketSource": "Origen: email, chat, phone, form u other.",
+    "paramTicketOwner": "Persona del workspace responsable. Por defecto, quien creó la key.",
+    "paramTicketOwnerFilter": "Solo los tickets de esta persona del workspace.",
+    "paramTicketContact": "Contacto del ticket (como principal o uno de los demás).",
+    "paramTicketCompany": "Empresa del ticket (como principal o una de las demás).",
+    "paramTicketDeal": "Deal al que está vinculado el ticket.",
+    "paramTicketList": "Solo los tickets de esta lista estática de tickets.",
+    "paramTicketSort": "Orden: newest (por defecto), oldest, name, last_activity o priority.",
+    "paramTicketCustom": "Campos propios de tickets.",
     "objectsListTitle": "Listar objetos propios",
     "objectsListDesc": "Los objetos del workspace con las propiedades que ve la key.",
     "objectRecordsListTitle": "Listar registros",
@@ -4237,7 +4457,7 @@
     "trackIssuesUpdateTitle": "Editar un issue",
     "trackIssuesUpdateDesc": "Mandá solo lo que cambia. Cambiar status o asignado acepta un issue que está en triage.",
     "trackIssuesDeleteTitle": "Borrar un issue",
-    "trackIssuesDeleteDesc": "Borra el issue y sus sub-issues.",
+    "trackIssuesDeleteDesc": "Borra el issue y sus sub-issues. Quedan 30 días en Borrados hace poco de Track, donde se pueden restaurar.",
     "trackCommentsListTitle": "Listar comentarios",
     "trackCommentsListDesc": "Comentarios de un issue, los más viejos primero.",
     "trackCommentsCreateTitle": "Comentar",
@@ -4387,13 +4607,23 @@
     "notesApiTitle": "Notes",
     "notesApiDesc": "Leé y escribí tus notas. Una key actúa como la persona que la creó y solo ve sus notas. Las notas bloqueadas no devuelven contenido.",
     "inboxApiTitle": "Inbox",
-    "inboxApiDesc": "Leer y ordenar tus hilos de correo y chats de WhatsApp. El Inbox es personal: una key actúa como la persona que la creó y solo ve su bandeja. Las conexiones hechas por el inicio de sesión de MCP no pueden usar estas rutas.",
+    "inboxApiDesc": "Leer, ordenar y responder tus hilos de correo y chats de WhatsApp. El Inbox es personal: una key actúa como la persona que la creó y solo ve la bandeja de esa persona. Las conexiones hechas con el inicio de sesión de MCP no pueden usar estas rutas.",
     "inboxThreadsListTitle": "Listar hilos",
     "inboxThreadsListDesc": "Hilos y chats de una vista, una carpeta o una búsqueda, los más nuevos primero, 50 por página por defecto (hasta 100). Pasá next como cursor para la página siguiente.",
     "inboxThreadGetTitle": "Ver un hilo",
     "inboxThreadGetDesc": "Un hilo o chat con sus últimos mensajes, del más viejo al más nuevo. Pasá cursor como before para traer los anteriores.",
     "inboxThreadActionTitle": "Actuar sobre un hilo",
     "inboxThreadActionDesc": "Marcarlo hecho o no, leído o no leído, fijarlo o soltarlo, archivarlo o sacarlo de archivados, posponerlo hasta una fecha o despertarlo. Devuelve el hilo actualizado. En Gmail, hecho y leído también cambian las etiquetas en Gmail.",
+    "inboxThreadReplyTitle": "Responder un hilo",
+    "inboxThreadReplyDesc": "Manda el texto ya por la cuenta del hilo, como el campo de respuesta de la app: en Gmail u Outlook como respuesta a todos con la firma de la cuenta, en WhatsApp como mensaje. Con sendAt queda en Programados; con draft se guarda como borrador del hilo y no sale nada. Devuelve el mensaje mandado, el programado o el hilo con su borrador.",
+    "inboxWebhooksCreateTitle": "Crear un webhook personal de Inbox",
+    "inboxWebhooksCreateDesc": "Llama a tu URL en el momento en que entra a tu Inbox un mensaje de otra persona (WhatsApp, Gmail u Outlook), para que tu agente responda enseguida en vez de revisar cada tanto. Va firmado como los webhooks del workspace (header Zerosoft-Signature, se verifica con el secret, que se muestra una sola vez acá) y se reintenta con espera creciente. Solo lleva tu propia bandeja: nunca la de otro miembro, nunca chats bloqueados con PIN, nunca tus propios mensajes ni el historial viejo. Solo vos lo ves y lo manejás, con una key que creaste con un permiso de Inbox; los admins del workspace no lo ven en Ajustes. También se puede usar por el MCP de zerosoft conectado con esa key, no por conexiones OAuth. Hasta 5 por persona.",
+    "inboxWebhooksListTitle": "Listar tus webhooks de Inbox",
+    "inboxWebhooksListDesc": "Tus webhooks personales de Inbox, con la última entrega de cada uno. PATCH /api/v1/inbox/webhooks/:id con \"active\": false en el body pausa uno, y POST /api/v1/inbox/webhooks/:id/test manda un ping firmado.",
+    "inboxWebhooksDeleteTitle": "Borrar un webhook de Inbox",
+    "inboxWebhooksDeleteDesc": "Borra uno de tus webhooks de Inbox; no se manda nada más a su URL.",
+    "paramInboxWebhookUrl": "URL https pública que recibe los eventos.",
+    "paramInboxWebhookEvents": "Eventos a recibir. Hoy: inbox.message.received (el de siempre).",
     "paramInboxView": "inbox (por defecto), unread, reply, waiting, whatsapp, email, groups, favorites, vip, newsletters, internal, pinned, snoozed, scheduled, drafts, sent, done, archived o nofolder.",
     "paramInboxFolder": "Solo los hilos de esta carpeta.",
     "paramInboxAccount": "Solo los hilos de esta cuenta conectada.",
@@ -4401,6 +4631,10 @@
     "paramInboxBefore": "El cursor de la respuesta anterior: mensajes más viejos que ese.",
     "paramInboxAction": "done, undone, read, unread, pin, unpin, archive, unarchive, snooze o unsnooze.",
     "paramInboxUntil": "Con snooze: cuándo vuelve el hilo (ISO 8601, en el futuro).",
+    "paramInboxBody": "El texto de la respuesta (hasta 8000 caracteres). Con draft, un texto vacío borra el borrador.",
+    "paramInboxSendAt": "Programarlo para esta hora en vez de mandarlo ya (ISO 8601, en el futuro).",
+    "paramInboxDraft": "true: guardarlo como borrador del hilo, que se ve en el campo de respuesta y en Borradores. No sale nada.",
+    "paramInboxClientId": "Un id tuyo para este envío (de 8 a 40 letras, números, - o _): el mismo id dos veces manda una sola.",
     "notesListTitle": "Listar notas",
     "notesListDesc": "Tus notas, primero las más recientes. q acepta los mismos operadores que la app (tag:, notebook:, intitle:, todo:).",
     "notesCreateTitle": "Crear una nota",
@@ -4870,6 +5104,10 @@
         "readingTitle": "Para leer después",
         "reading": [
           {
+            "href": "/blog/zoho-crm-vs-hubspot",
+            "label": "Zoho CRM vs HubSpot: diferencias y cuál elegir"
+          },
+          {
             "href": "/blog/zerosoft-crm-vs-hubspot",
             "label": "CRM vs. HubSpot: qué hace cada uno hoy"
           },
@@ -4882,7 +5120,70 @@
             "label": "Ocho reglas para que el pipeline de un equipo chico diga la verdad"
           }
         ]
+      },
+      "hr": {
+        "metaTitle": "Software de recursos humanos: opciones open source y pagas",
+        "metaDescription": "Cómo elegir un software de RR. HH., con o sin nómina. Open source (OrangeHRM, Frappe HR) y pago (BambooHR, Rippling). zerosoft People: $0 en tu servidor.",
+        "title": "Cómo elegir un software de recursos humanos",
+        "intro": "En un equipo chico, RR. HH. suele vivir en una planilla, un calendario compartido y la memoria de alguien. El software sirve cuando esas tres cosas ya no alcanzan: cuando nadie sabe cuántos días le quedan a cada uno o un ingreso arranca sin cuenta ni computadora. Estas seis preguntas ayudan a elegir sin pagar por módulos que no vas a usar.",
+        "steps": [
+          {
+            "h": "Decidí si la nómina va adentro o afuera",
+            "p": "La liquidación de sueldos depende de las leyes y los impuestos de cada país, y muchas suites pagas la ofrecen solo en algunos países o como un plan aparte. Si ya tenés un estudio contable o un proveedor de nómina que funciona, buscá un software de RR. HH. sin nómina que le exporte lo que necesita: cada persona, su sueldo vigente y los cambios del mes. Si la querés adentro, pedí que te muestren una liquidación de tu país, no la de otro."
+          },
+          {
+            "h": "Empezá por el directorio",
+            "p": "Todo lo demás se apoya en la ficha de cada persona: puesto, área, manager, fecha de ingreso y los campos propios que uses. Fijate si las fichas se crean solas a partir de las cuentas del equipo o si hay que cargarlas dos veces, y si el organigrama se arma con los managers o hay que dibujarlo a mano."
+          },
+          {
+            "h": "Probá las licencias con tus reglas reales",
+            "p": "Cargá tu política de vacaciones tal como es: cuántos días, si se devengan por mes o por año, cuántos pasan al año siguiente, medio día y los feriados de los países donde trabaja tu gente. Después hacé la prueba difícil: alguien que entró a mitad de año, ¿cuántos días tiene hoy? Si el número no coincide con el de tu planilla, vas a terminar corrigiéndolo a mano."
+          },
+          {
+            "h": "Revisá quién ve qué",
+            "p": "Sueldos, documentos y evaluaciones no los ve cualquiera. Definí si los managers ven los sueldos de su equipo o solo RR. HH. y la persona, y revisá que la regla también aplique a la búsqueda, los reportes y las exportaciones. Un registro de quién miró un dato sensible te ahorra discusiones después."
+          },
+          {
+            "h": "Armá el onboarding y el offboarding como checklist",
+            "p": "Un ingreso o una salida son tareas para varias personas: la persona, su manager, IT y RR. HH., cada una con un plazo que cuenta desde la fecha de ingreso o de salida. Pedí plantillas que se reusen y que la baja corte el acceso a las herramientas el mismo día, no cuando alguien se acuerda."
+          },
+          {
+            "h": "Calculá el costo por empleado a tres años",
+            "p": "Casi todo el software de RR. HH. pago cobra por empleado por mes, así que multiplicá por la dotación que esperás tener en tres años, no por la de hoy. Uno open source no cobra licencia en tu servidor, pero alguien dedica horas al servidor, las actualizaciones y los backups. Y antes de firmar, exportá todos los datos para ver que te los podés llevar."
+          }
+        ],
+        "faqTitle": "Preguntas sobre software de recursos humanos",
+        "faq": [
+          {
+            "q": "¿Qué es un software de recursos humanos?",
+            "a": "Un software de recursos humanos (HRIS) guarda la ficha de cada persona del equipo y maneja lo que pasa alrededor: el pedido y la aprobación de vacaciones y licencias, el onboarding y el offboarding, los documentos, las evaluaciones de desempeño y los reportes de dotación y rotación. Algunos también liquidan sueldos y administran beneficios."
+          },
+          {
+            "q": "¿Hay software de recursos humanos sin nómina?",
+            "a": "Sí, y para muchos equipos chicos es lo que conviene: la nómina queda con el contador o el proveedor de liquidación, y el software maneja el resto. zerosoft People no liquida sueldos: exporta un CSV de nómina con cada persona y su sueldo vigente, listo para tu proveedor. Si más adelante querés nómina adentro, Frappe HR (open source) trae un módulo de liquidación, y varias suites pagas la ofrecen en algunos países."
+          },
+          {
+            "q": "¿Software de RR. HH. open source o pago: cuál elijo?",
+            "a": "Uno pago como BambooHR, Rippling, Personio o HiBob viene alojado, con soporte, y algunos incluyen nómina y beneficios en ciertos países; el costo crece con cada empleado. Uno open source como OrangeHRM o Frappe HR deja los datos de tu gente en tu servidor y no cobra por empleado, pero las actualizaciones y los backups corren por tu cuenta. zerosoft People es open source y $0 en tu servidor, y zerosoft Cloud tiene un plan gratis."
+          },
+          {
+            "q": "¿Qué le falta a zerosoft People frente a BambooHR?",
+            "a": "Liquidación de sueldos, beneficios, encuestas como eNPS, control horario, app móvil y firma electrónica desde People (para firmar, el PDF se manda desde Sign, otra app de la suite). Búsquedas y candidatos van a estar en Hiring, una app que todavía está por salir. Lo que sí trae: directorio y organigrama, licencias con saldos y aprobaciones, onboarding y offboarding, documentos privados, sueldos cifrados y evaluaciones."
+          }
+        ],
+        "readingTitle": "Para leer después",
+        "reading": [
+          {
+            "href": "/blog/politica-de-vacaciones-para-un-equipo-chico",
+            "label": "Política de vacaciones para un equipo chico: cuatro modelos"
+          },
+          {
+            "href": "/blog/checklist-de-offboarding-para-un-equipo-chico",
+            "label": "Checklist de offboarding para un equipo chico, con plantilla"
+          }
+        ]
       }
-    }
+    },
+    "productLink": "{title}: todas las opciones"
   }
 }

@@ -6,7 +6,7 @@
     "unavailable": "Não foi possível desenhar este diagrama agora. O código está abaixo."
   },
   "meta": {
-    "tagline": "Vinte e um apps open source para o seu time.",
+    "tagline": "Vinte e dois apps open source para o seu time.",
     "description": "Apps open source para empresas: CRM, chat de suporte, agentes de IA, automações, docs e mais. Rode no seu servidor por $0 ou use a zerosoft Cloud.",
     "homeTitle": "zerosoft: apps open source para empresas, do CRM aos docs"
   },
@@ -58,7 +58,9 @@
       "calls": "Grava chamadas de venda e mostra o que move os negócios",
       "fleet": "Veja e responda seus agentes de código, PRs e deploys",
       "time": "Registre horas por projeto e veja quanto pode faturar",
-      "crew": "Rode agentes de código em paralelo, cada um na sua VM e no seu branch"
+      "crew": "Rode agentes de código em paralelo, cada um na sua VM e no seu branch",
+      "relay": "Envie WhatsApp pelo seu código com API, webhooks e um registro",
+      "browser": "Um navegador privado para Mac com um agente que pergunta antes"
     },
     "building": "Em breve",
     "downloadMac": "Baixar para Mac",
@@ -202,9 +204,9 @@
     "groupVoiceSessions": "Reuniões do Voice",
     "groupTeams": "Equipes",
     "groupTrackViews": "Visualizações",
-    "groupTrackCycles": "Cycles",
+    "groupTrackCycles": "Ciclos",
     "groupTrackMilestones": "Milestones",
-    "groupTrackLabels": "Labels",
+    "groupTrackLabels": "Etiquetas",
     "askDocs": "Perguntar à IA sobre seus docs",
     "groupWorkspaceTeams": "Equipes do workspace",
     "import": "Importar",
@@ -219,6 +221,11 @@
     "groupAnalyticsSurveys": "Pesquisas do Pulse",
     "groupAnalyticsCohorts": "Coortes do Pulse",
     "groupAnalyticsProjects": "Projetos do Pulse",
+    "groupAnalyticsActions": "Ações do Pulse",
+    "groupAnalyticsErrors": "Erros do Pulse",
+    "groupAnalyticsExperiments": "Experimentos do Pulse",
+    "groupAnalyticsAlerts": "Alertas do Pulse",
+    "groupAnalyticsSubscriptions": "Assinaturas do Pulse",
     "groupSocialPosts": "Publicações do Social",
     "groupSocialLibrary": "Biblioteca do Social",
     "yourApps": "Seus apps",
@@ -244,6 +251,7 @@
     "groupFleet": "Sessões de agentes",
     "groupTimeProjects": "Projetos do Time",
     "groupCrew": "Tarefas do Crew",
+    "groupRelay": "Chaves e webhooks do Relay",
     "preview": "Prévia",
     "comingSoon": "Em breve",
     "disabledApps": "Desativados para esta conta",
@@ -261,11 +269,12 @@
     "presenceHelp": "Lines: só quem está online recebe chats novos. Ausente mantém seus chats; Offline pode passá-los a outros se uma regra pedir.",
     "groupTrackReleases": "Releases",
     "groupCrmMeetings": "Reuniões",
+    "groupCrmCalls": "Chamadas do CRM",
     "openWorkspace": "Abrir o espaço de vendas"
   },
   "manifesto": {
     "p1": "Um time de dez pessoas paga <strong>US$ 6.000 por ano</strong> por um CRM, US$ 1.440 para agendar reuniões e US$ 420 para encurtar links. Esses preços são calculados por pessoa ou por plano.",
-    "p2": "Rodar esse software custa bem menos. Os vinte e um apps da zerosoft cabem em <strong>um contêiner e um arquivo SQLite</strong>, num servidor pequeno.",
+    "p2": "Rodar esse software custa bem menos. Os vinte e dois apps da zerosoft cabem em <strong>um contêiner e um arquivo SQLite</strong>, num servidor pequeno.",
     "p3": "Por isso publicamos o código. O core de cada app é AGPLv3: você pode ler, modificar e rodar no seu servidor sem nos pagar nada.",
     "final": "Por que fazemos a zerosoft.",
     "p4": "Se preferir que a gente opere, a zerosoft Cloud cobra por workspace e por uso. Colocar mais alguém no time não muda a fatura.",
@@ -273,7 +282,7 @@
   },
   "products": {
     "track": {
-      "desc": "Issues, ciclos e Gantt para times de produto."
+      "desc": "Issues, ciclos e Gantt para equipes de produto."
     },
     "crm": {
       "desc": "Contatos, negócios e pipelines para o seu time de vendas."
@@ -364,6 +373,12 @@
     },
     "crew": {
       "desc": "Dê tarefas ao Claude Code, ao Codex ou ao Gemini CLI nos seus repositórios do GitHub: cada uma roda na sua própria VM e no seu próprio branch, com terminal ao vivo, o diff e um pull request."
+    },
+    "relay": {
+      "desc": "Uma API de mensagens sobre seus números do Lines: envie WhatsApp pelo seu código, receba os eventos nos seus webhooks e veja cada entrega no registro."
+    },
+    "browser": {
+      "desc": "Um navegador nativo para Mac em desenvolvimento: seu histórico e as sugestões da barra de endereços ficam no seu Mac, os rastreadores são bloqueados e o agente trata cada página como dados não confiáveis."
     }
   },
   "model": {
@@ -520,6 +535,7 @@
     "blog": "Blog",
     "allProducts": "Todos os produtos",
     "freeTools": "Ferramentas grátis",
+    "allTools": "Todas as ferramentas",
     "oss": "Open source sob AGPLv3. Recursos Enterprise em /ee sob licença comercial.",
     "starCta": "Dê uma estrela no GitHub",
     "feedback": "Feedback",
@@ -537,9 +553,9 @@
   },
   "home": {
     "hero": {
-      "title1": "Vinte e um apps para o seu time.",
+      "title1": "Vinte e dois apps para o seu time.",
       "title2": "Zero licenças.",
-      "sub": "Alternativas open source ao HubSpot, Calendly, Linear, Notion, Bitly e mais 14 produtos que o seu time paga todo mês. Rode no seu servidor por $0 ou use na zerosoft Cloud.",
+      "sub": "Alternativas open source ao HubSpot, Calendly, Linear, Notion, Bitly e mais {more} produtos que o seu time paga todo mês. Rode no seu servidor por $0 ou use na zerosoft Cloud.",
       "ctaStart": "Comece grátis",
       "ctaSelfHost": "Hospede você",
       "note1": "Sem cartão",
@@ -594,7 +610,7 @@
         "b3": "Modelos, comentários e compartilhamento"
       },
       "one": {
-        "title": "Uma conta para os vinte e um apps.",
+        "title": "Uma conta para os vinte e dois apps.",
         "desc": "Convide seu time uma vez. Encontre contatos, empresas, negócios, links, docs e tarefas em uma única barra de busca, e pule entre apps sem trocar de ferramenta."
       },
       "replaces": "Substitui {rival}",
@@ -673,8 +689,14 @@
       "crew": {
         "line": "Rode agentes de código em paralelo e abra os pull requests deles."
       },
+      "relay": {
+        "line": "Envie WhatsApp pelo seu código e acompanhe cada entrega."
+      },
       "analytics": {
         "line": "Perguntas, SQL e painéis sobre seus dados."
+      },
+      "browser": {
+        "line": "Um navegador privado para Mac com um agente que pergunta antes de agir."
       }
     },
     "stack": {
@@ -689,7 +711,7 @@
       "total": "Total por ano",
       "zeroTitle": "zerosoft, no seu servidor",
       "footnote": "Preços de tabela citados nas nossas páginas de produto, com cobrança mensal, para 10 usuários (Bitly Core é um plano fixo). Os fornecedores mudam os preços: confira nos sites deles. A zerosoft não tem afiliação com nenhuma dessas empresas.",
-      "rApps": "Os vinte e um apps",
+      "rApps": "Os vinte e dois apps",
       "rSeats": "Usuários",
       "rLicense": "Licença",
       "rData": "Seus dados",
@@ -834,7 +856,7 @@
   },
   "appHome": {
     "title": "Seus apps",
-    "lead": "Os vinte e um apps do seu workspace. Escolha um para começar.",
+    "lead": "Os vinte e dois apps do seu workspace. Escolha um para começar.",
     "apps": "Apps",
     "open": "Abrir {name}",
     "linkSummary": "Visão geral do Link",
@@ -1019,7 +1041,7 @@
   "notFound": {
     "sign": "Erro 404",
     "title": "Esta página não existe.",
-    "body": "O link pode ter um erro ou a página mudou de lugar. Pelo início você chega aos vinte e um apps.",
+    "body": "O link pode ter um erro ou a página mudou de lugar. Pelo início você chega aos vinte e dois apps.",
     "cta": "Ir para o início",
     "meta": "Página não encontrada"
   },
@@ -1169,6 +1191,15 @@
     "openPreview": "Abrir a prévia interna do {name}",
     "previewTag": "Prévia interna",
     "previewBanner": "O {name} ainda não está disponível para os clientes. Você vê porque faz parte do time da zerosoft."
+  },
+  "browserDownload": {
+    "title": "ZeroBrowser para Mac",
+    "lead": "Prévia interna para a equipe da zerosoft. Precisa do macOS 14 ou posterior em um Mac com Apple silicon.",
+    "download": "Baixar para Mac",
+    "releases": "Todas as versões",
+    "version": "v{version}",
+    "unavailable": "Não conseguimos encontrar a última versão agora. A página de versões tem todas.",
+    "note": "A Apple ainda não notarizou o app. Na primeira vez, clique com o botão direito no app e escolha Abrir, ou rode <code>xattr -dr com.apple.quarantine ZeroBrowser.app</code>."
   },
   "desktop": {
     "pickLabel": "Seu computador",

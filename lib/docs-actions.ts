@@ -57,35 +57,37 @@ export async function createDocPageAction(
   const tid = typeof teamspaceId === 'string' && teamspaceId ? teamspaceId : null;
   const input = { parent_id: pid, teamspace_id: pid ? null : tid };
   if (!(await canCreateDocPage(user, input))) redirect(`/${safeLocale(locale)}/app/docs?denied=1`);
-  const page = await createDocPage(user.id, input);
+  const page = await createDocPage(user.id, input, { actorId: user.actingUser?.id ?? user.id });
   await logDocsAudit({ workspaceId: user.id, actor: user.actingUser ?? user, action: 'page.created', page: { id: page.id, title: page.title } });
   redirect(`/${safeLocale(locale)}/app/docs/${page.id}`);
 }
 
 /** Crear de primer nivel en el workspace (plantillas): mismo permiso que una página nueva. */
-async function rootCreator(locale: string): Promise<string> {
+async function rootCreator(locale: string): Promise<{ ownerId: string; actorId: string }> {
   const user = await getCurrentUser();
   if (!user) throw new Error('unauthorized');
   if (!(await canCreateDocPage(user, {}))) redirect(`/${safeLocale(locale)}/app/docs?denied=1`);
-  return user.id;
+  // El workspace donde se crea y la persona que la crea (para buscar páginas por persona).
+  return { ownerId: user.id, actorId: user.actingUser?.id ?? user.id };
 }
 
 export async function createDocPageFromTemplateAction(locale: string, templateKey: string) {
-  const ownerId = await rootCreator(locale);
+  const { ownerId, actorId } = await rootCreator(locale);
   const tpl = getDocTemplate(locale, templateKey);
   const page = await createDocPage(
     ownerId,
     tpl
       ? { title: tpl.title, icon: tpl.icon, content: tpl.makeBlocks() }
       : { title: '' },
+    { actorId },
   );
   redirect(`/${safeLocale(locale)}/app/docs/${page.id}`);
 }
 
 /** Página nueva desde una plantilla guardada por el workspace. */
 export async function createDocPageFromWorkspaceTemplateAction(locale: string, templateId: string) {
-  const ownerId = await rootCreator(locale);
-  const page = await createDocPageFromWorkspaceTemplate(ownerId, templateId);
+  const { ownerId, actorId } = await rootCreator(locale);
+  const page = await createDocPageFromWorkspaceTemplate(ownerId, templateId, actorId);
   // Plantilla borrada mientras tanto: de vuelta al inicio de Docs.
   redirect(page ? `/${safeLocale(locale)}/app/docs/${page.id}` : `/${safeLocale(locale)}/app/docs`);
 }

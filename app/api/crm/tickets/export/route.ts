@@ -10,6 +10,7 @@ import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-
 import { listViewContext, sessionViewViewer } from '@/lib/crm-views';
 import { resolveViewState, SAVED_VIEW_PARAM } from '@/lib/crm-views-shared';
 import { listTicketsForExport, ticketFilterFromState } from '@/lib/crm-tickets';
+import { listFilterFor } from '@/lib/crm-filter-http';
 import { ownerOptions } from '@/lib/crm-owners';
 import { parseCustom } from '@/lib/crm';
 import { localDateTime, readableCsv } from '@/lib/crm-export-readable';
@@ -68,7 +69,9 @@ export async function GET(req: NextRequest) {
   const locale = requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language'));
   const [scope, timeZone, owners, t] = await Promise.all([sessionScope(user), getUserTimeZone(), ownerOptions(user), getTranslations({ locale, namespace: 'crm' })]);
   const filter = ticketFilterFromState(state, realUserId(user));
-  const { rows, total } = await listTicketsForExport(user.id, { ...filter, ownerScope: scope }, cap, ids);
+  // El filtro avanzado de la vista, leído igual que en la página (lo que no se aplica ahí, acá tampoco).
+  const advanced = await listFilterFor(viewer, 'tickets', state.filters, { viewerId: realUserId(user), timeZone });
+  const { rows, total } = await listTicketsForExport(user.id, { ...filter, ...advanced, ownerScope: scope }, cap, ids);
 
   // Columnas: las de la tabla en su orden (más el id y la descripción con el nombre), o todas.
   const visibleCustom = access.visible;

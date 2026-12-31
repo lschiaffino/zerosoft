@@ -535,7 +535,7 @@ new workflow `.github/workflows/desktop-mac.yml` on `macos-15`, triggered by cha
 matrix from block 2), ad hoc signing (`codesign -s -`), and the built `.app` as an artifact. Locally
 only `swift build` / `swift test` of the package run (Command Line Tools); no Xcode is installed.
 Since block 3, `ci.yml` calls `desktop-mac.yml` (`workflow_call`) when a pull request touches the
-files in the `mac` list of `scripts/e2e-areas.json` (the paths above plus the two workflows), and
+files in the `mac` list of `scripts/e2e-areas.json` (the paths above plus `desktop-mac.yml`; not `ci.yml`, which only calls it), and
 `CI result` waits for that job. A pull request that touches only the web skips it. On `main` the
 workflow runs on its own for pushes that touch the app.
 

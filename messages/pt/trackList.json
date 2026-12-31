@@ -2,6 +2,12 @@
   "subGrouping": "Subagrupar",
   "boardRows": "Linhas",
   "boardRowToggle": "Mostrar ou ocultar a linha {name}",
+  "groupTotal": "Totais do grupo",
+  "groupTotals": {
+    "count": "Issues",
+    "estimate": "Estimativa"
+  },
+  "estimateTotal": "Estimativa total: {n}",
   "search": {
     "title": "Buscar",
     "label": "Buscar issues",
@@ -20,5 +26,8 @@
     "fuzzy": "Nenhum issue tem “{query}” como está escrito. Estes correspondem com um erro de digitação por palavra.",
     "recent": "Vistos recentemente",
     "recentClear": "Limpar"
+  },
+  "filterOnly": {
+    "hint": "{alt}-clique: só este"
   }
 }

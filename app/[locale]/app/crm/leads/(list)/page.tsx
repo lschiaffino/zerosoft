@@ -23,6 +23,15 @@ import { resolveLeadCardLayout } from '@/lib/crm-layouts';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { listsForViewer } from '@/lib/crm-list-access';
 import { RecordSelectionProvider, SelectAllHead, SelectableRow } from '@/components/crm/RecordSelection';
+import ViewTabs from '@/components/crm/ViewTabs';
+import { loadListViews } from '@/components/crm/viewTabsData';
+import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
+import { filterFieldShapes, leadIndexFilterFields } from '@/components/crm/advancedFilterFields';
+import { indexAssocFilters } from '@/components/crm/indexAssocFilters';
+import { customFilterTypes } from '@/components/crm/customFieldViews';
+import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
+import { listFilterModel } from '@/lib/crm-filter-http';
+import { MODIFIED_PARAM, SAVED_VIEW_PARAM } from '@/lib/crm-views-shared';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +43,12 @@ function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-/** Leads: tabla o board por etapa, con búsqueda, etapa, owner y estado. */
+/**
+ * Leads: tabla o board por etapa, con búsqueda, etapa, owner y estado, filtros avanzados (por sus
+ * propiedades y las de su contacto, empresa, deal y registros de objetos propios) y pestañas de vistas
+ * guardadas, como el índice de Leads de HubSpot. La tabla o el board y la página vienen de la URL; lo
+ * demás, de la vista activa (los params de la URL ganan).
+ */
 export default async function LeadsPage(props: {
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -54,18 +68,24 @@ export default async function LeadsPage(props: {
     disqualified: t('leads.defaultStages.disqualified'),
   });
 
+  const viewer = sessionFieldViewer(user);
+  const leadAccess = await fieldAccessFor(viewer, 'leads');
+  const views = await loadListViews(user, 'leads', sp, leadAccess.hidden, (k) => t(k as 'leads.title'));
+  const state = views.state;
   const view = one(sp.view) === 'board' ? 'board' : 'table';
-  const q = one(sp.q) ?? '';
-  const stageId = stages.some((s) => s.id === one(sp.stage)) ? (one(sp.stage) as string) : '';
-  const owner = one(sp.owner) ?? '';
-  const statusParam = one(sp.status) ?? '';
+  const q = state.q ?? '';
+  const stageId = stages.some((s) => s.id === state.stage) ? (state.stage as string) : '';
+  // `me` (la vista "Mis leads abiertos" o una guardada así): quien mira, sea quien sea.
+  const ownerParam = state.owner ?? '';
+  const owner = ownerParam === 'me' ? realUserId(user) : ownerParam;
+  const statusParam = state.status ?? '';
   const status = (STATUSES as readonly string[]).includes(statusParam) ? (statusParam as (typeof STATUSES)[number]) : undefined;
-  const sortParam = one(sp.sort) ?? '';
+  const sortParam = state.sort ?? '';
   const sort = (SORTS as readonly string[]).includes(sortParam) ? (sortParam as (typeof SORTS)[number]) : 'newest';
   const page = Number(one(sp.page) ?? '1') || 1;
   // "Miembro de la lista": las listas estáticas de leads que la persona ve (otra id no filtra).
-  const staticLists = (await listsForViewer(sessionFieldViewer(user), scope, 'leads')).filter((l) => l.kind === 'static');
-  const listId = staticLists.some((l) => l.id === one(sp.list)) ? (one(sp.list) as string) : '';
+  const staticLists = (await listsForViewer(viewer, scope, 'leads')).filter((l) => l.kind === 'static');
+  const listId = staticLists.some((l) => l.id === state.list) ? (state.list as string) : '';
 
   const db = getDb();
   const [owners, contactRows, companyRows] = await Promise.all([
@@ -78,12 +98,48 @@ export default async function LeadsPage(props: {
       .all(user.id, ...scopeAnd('crm_companies', scope).args) as Promise<Array<{ id: string; name: string }>>,
   ]);
   const ownerName = new Map(owners.map((o) => [o.value, o.label]));
+
+  // Filtros avanzados (como contactos, empresas, deals y tickets). El filtro de la URL o de la vista se
+  // valida contra lo que el panel ofrece: lo demás ni se aplica ni aparece como chip.
+  const assoc = await indexAssocFilters({ user, entity: 'leads', t: (k, v) => t(k as 'leads.title', v), owners, options: crmOpts, scope });
+  const filterFields = [
+    ...leadIndexFilterFields({
+      t: (k) => t(k as 'leads.title'),
+      owners,
+      sources: crmOpts.all('source'),
+      stages: stages.map((s) => ({ value: s.id, label: s.name })),
+      customDefs: leadAccess.visible,
+      staticLists: staticLists.map((l) => ({ value: l.id, label: l.name })),
+    }),
+    ...assoc.fields,
+  ];
+  const customTypes = customFilterTypes(leadAccess.visible);
+  const filterEnv = { viewerId: realUserId(user), timeZone: await getUserTimeZone(), strictCustom: true as const, assocCustomTypes: assoc.assocCustomTypes };
+  const filterModel = listFilterModel(state.filters, 'leads', { customTypes, env: filterEnv, shapes: filterFieldShapes(filterFields) });
+  const advancedCount = countFilterRules(filterModel);
+  const filtersParam = serializeFilterModel(filterModel);
+  const advanced = { filters: advancedCount ? filterModel : undefined, filterEnv, customTypes };
+
+  // Los links llevan la vista activa y "la URL manda" (así un filtro de la vista se puede quitar).
+  const keep: Record<string, string> = { ...views.keep, [SAVED_VIEW_PARAM]: views.activeKey, [MODIFIED_PARAM]: '1' };
   const query: Record<string, string> = Object.fromEntries(
-    Object.entries({ view: view === 'board' ? 'board' : '', q, stage: stageId, owner, list: listId, status: status ?? '', sort: sort === 'newest' ? '' : sort }).filter(
-      ([, v]) => v,
-    ),
+    Object.entries({
+      ...keep,
+      view: view === 'board' ? 'board' : '',
+      q,
+      stage: stageId,
+      owner: ownerParam,
+      list: listId,
+      status: status ?? '',
+      filters: filtersParam,
+      sort: sort === 'newest' ? '' : sort,
+    }).filter(([, v]) => v),
   );
-  const hasFilters = !!(q || stageId || owner || status || listId);
+  const hasFilters = !!(q || stageId || owner || status || listId || advancedCount) || views.activeKey !== views.defaultKey;
+  // Lo que guarda la vista: su estado con el filtro avanzado tal como se aplica.
+  const viewState: Record<string, string> = { ...state };
+  if (filtersParam) viewState.filters = filtersParam;
+  else delete viewState.filters;
   const contactName = (c: { first_name: string; last_name: string; email: string }) =>
     [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
 
@@ -111,11 +167,11 @@ export default async function LeadsPage(props: {
   // Leads en pantalla, en orden: la vista previa los recorre con ‹ › y j / k.
   let previewIds: string[] = [];
   if (view === 'board') {
-    const board = await listLeadsForBoard(user.id, { q: q || undefined, owner: owner || undefined, listId: listId || undefined, ownerScope: scope });
+    const board = await listLeadsForBoard(user.id, { q: q || undefined, owner: owner || undefined, listId: listId || undefined, ownerScope: scope, ...advanced });
     // Tarjetas del board (Ajustes › Ventas › Tarjetas del board): solo las propiedades personalizadas que la
     // tarjeta muestra y la persona ve viajan al navegador.
-    const viewer = sessionFieldViewer(user);
-    const [cardLayout, leadFields] = await Promise.all([resolveLeadCardLayout(viewer), fieldAccessFor(viewer, 'leads')]);
+    const cardLayout = await resolveLeadCardLayout(viewer);
+    const leadFields = leadAccess;
     const cardCustomDefs = leadFields.visible
       .filter((d) => cardLayout.properties.includes(`custom.${d.name}`))
       .map((d) => ({ name: d.name, label: d.label, type: d.type, options: d.options }));
@@ -137,6 +193,7 @@ export default async function LeadsPage(props: {
       leads: s.leads.map((l) => ({
         id: l.id,
         name: l.name,
+        position: Number(l.position ?? 0),
         // El nombre del lead suele ser el del contacto: no se repite en la card.
         contact: l.contact_private
           ? t('common.privateRecord')
@@ -165,6 +222,7 @@ export default async function LeadsPage(props: {
       status,
       listId: listId || undefined,
       ownerScope: scope,
+      ...advanced,
       sort,
       page,
       pageSize: PAGE_SIZE,
@@ -174,7 +232,7 @@ export default async function LeadsPage(props: {
     body =
       rows.length === 0 ? (
         hasFilters ? (
-          <EmptyState title={t('leads.noMatchTitle')} body={t('leads.noMatchBody')} action={{ label: t('leads.clearFilters'), href: '/app/crm/leads' }} />
+          <EmptyState title={t('leads.noMatchTitle')} body={t('leads.noMatchBody')} action={{ label: t('leads.clearFilters'), href: `/app/crm/leads?${SAVED_VIEW_PARAM}=all` }} />
         ) : (
           <EmptyState title={t('leads.emptyTitle')} body={t('leads.emptyBody')} action={create('empty')} />
         )
@@ -257,12 +315,24 @@ export default async function LeadsPage(props: {
   return (
     <div className="app-page ui-page crm-leads-page">
       <PageHeader title={t('leads.title')} description={t('leads.subtitle')} actions={create('primary')} />
+      <ViewTabs
+        entity="leads"
+        pathname="/app/crm/leads"
+        baseQuery={view === 'board' ? { view: 'board' } : {}}
+        tabs={views.tabs}
+        activeKey={views.activeKey}
+        defaultKey={views.defaultKey}
+        activeExtra={views.activeExtra}
+        modified={views.modified}
+        state={viewState}
+        teams={views.teams}
+      />
       <div className="leads-bar">
         <nav className="btn-group" aria-label={t('leads.viewLabel')}>
-          <Link href={viewHref('table')} className="btn btn-secondary btn-sm" aria-current={view === 'table' ? 'page' : undefined}>
+          <Link href={viewHref('table')} className="btn btn-secondary btn-sm" aria-current={view === 'table' ? 'page' : undefined} data-testid="leads-view-table">
             {t('leads.viewTable')}
           </Link>
-          <Link href={viewHref('board')} className="btn btn-secondary btn-sm" aria-current={view === 'board' ? 'page' : undefined}>
+          <Link href={viewHref('board')} className="btn btn-secondary btn-sm" aria-current={view === 'board' ? 'page' : undefined} data-testid="leads-view-board">
             {t('leads.viewBoard')}
           </Link>
         </nav>
@@ -275,6 +345,7 @@ export default async function LeadsPage(props: {
               ? [
                   {
                     param: 'status',
+                    testId: 'leads-filter-status',
                     label: t('leads.status.all'),
                     value: status ?? '',
                     options: [
@@ -284,6 +355,7 @@ export default async function LeadsPage(props: {
                   },
                   {
                     param: 'stage',
+                    testId: 'leads-filter-stage',
                     label: t('leads.columns.stage'),
                     value: stageId,
                     options: [{ value: '', label: t('leads.allStages') }, ...stages.map((s) => ({ value: s.id, label: s.name }))],
@@ -292,9 +364,10 @@ export default async function LeadsPage(props: {
               : []),
             {
               param: 'owner',
+              testId: 'leads-filter-owner',
               label: t('leads.columns.owner'),
-              value: owner,
-              options: [{ value: '', label: t('leads.allOwners') }, ...owners],
+              value: ownerParam,
+              options: [{ value: '', label: t('leads.allOwners') }, { value: 'me', label: t('leads.ownerMe') }, ...owners],
             },
             ...(staticLists.length
               ? [
@@ -309,8 +382,10 @@ export default async function LeadsPage(props: {
               : []),
           ]}
         />
+        <AdvancedFilters fields={filterFields} model={filterModel} baseQuery={query} />
         {canExportCrm(user) && <ExportViewButton entity="leads" />}
       </div>
+      <AdvancedFilterChips fields={filterFields} model={filterModel} baseQuery={query} />
       <LeadsPreviewProvider owners={owners} locale={locale} ids={previewIds}>
         {body}
       </LeadsPreviewProvider>

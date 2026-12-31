@@ -8,14 +8,17 @@ import { invalidBody, notFound, unauthorized } from '@/lib/track-http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Versiones anteriores de la descripción de un issue (?issue=<id>), para quien puede ver el issue. */
+/**
+ * Versiones anteriores de la descripción de un issue (?issue=<id>), para quien puede ver el issue. `current` es el
+ * texto de hoy: el diálogo marca qué cambió entre la versión elegida y ese texto.
+ */
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   const id = req.nextUrl.searchParams.get('issue') ?? '';
   const found = id ? await getAccessibleIssue(id, user.team?.id ?? null, user.id) : null;
   if (!found) return notFound();
-  return NextResponse.json({ rows: await listDescriptionVersions(found.issue.id) });
+  return NextResponse.json({ rows: await listDescriptionVersions(found.issue.id), current: descriptionText(found.issue.description) });
 }
 
 const restoreBody = z.object({ issue: z.string().min(1).max(64), version: z.string().min(1).max(64) });

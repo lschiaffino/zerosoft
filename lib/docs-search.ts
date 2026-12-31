@@ -270,20 +270,31 @@ export interface DocsSearchFilters {
   titleOnly: boolean;
   /** Solo un teamspace (su id) o solo lo que está fuera de todos ('none'). null = todo. */
   teamspace: string | null;
+  /** Solo las páginas que creó esa persona o donde fue la última en editar el texto (su id). null = todas. */
+  person: string | null;
 }
 
-export const NO_SEARCH_FILTERS: DocsSearchFilters = { sort: 'best', days: 0, titleOnly: false, teamspace: null };
+export const NO_SEARCH_FILTERS: DocsSearchFilters = { sort: 'best', days: 0, titleOnly: false, teamspace: null, person: null };
+
+/** Una persona para el filtro del buscador: el id y el nombre, nada más. */
+export interface DocsSearchPerson {
+  id: string;
+  name: string;
+}
 
 /** Filtros de la URL de /api/docs/search; lo desconocido cae al valor sin filtro. */
 export function parseSearchFilters(params: URLSearchParams): DocsSearchFilters {
   const sort = params.get('sort') as DocsSearchSort | null;
   const days = Number(params.get('days'));
   const teamspace = (params.get('teamspace') ?? '').trim().slice(0, 64);
+  const person = (params.get('person') ?? '').trim();
   return {
     sort: sort && DOCS_SEARCH_SORTS.includes(sort) ? sort : 'best',
     days: (DOCS_SEARCH_DAYS as readonly number[]).includes(days) ? days : 0,
     titleOnly: params.get('titles') === '1',
     teamspace: teamspace || null,
+    // Un id con otra forma no filtra (y nunca llega a la consulta).
+    person: /^[A-Za-z0-9_-]{1,64}$/.test(person) ? person : null,
   };
 }
 
@@ -294,11 +305,12 @@ export function searchFiltersQuery(f: DocsSearchFilters): string {
   if (f.days > 0) out.push(`days=${f.days}`);
   if (f.titleOnly) out.push('titles=1');
   if (f.teamspace) out.push(`teamspace=${encodeURIComponent(f.teamspace)}`);
+  if (f.person) out.push(`person=${encodeURIComponent(f.person)}`);
   return out.length ? `&${out.join('&')}` : '';
 }
 
 export function hasSearchFilters(f: DocsSearchFilters): boolean {
-  return f.sort !== 'best' || f.days > 0 || f.titleOnly || Boolean(f.teamspace);
+  return f.sort !== 'best' || f.days > 0 || f.titleOnly || Boolean(f.teamspace) || Boolean(f.person);
 }
 
 /** Desde cuándo cuenta "editada en los últimos N días" (ISO), o null sin filtro. */

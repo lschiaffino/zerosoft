@@ -25,8 +25,11 @@ import { isRepoName } from './fleet/github';
 import { setReview, type TrackIssueLink } from './track-github';
 import { allIssuesWhere } from './track-data';
 import {
+  MAX_PR_PAGES,
   MAX_REVIEW_REQUESTS,
   RESOLVE_MUTATION,
+  lastPageOf,
+  nextThreadsCursor,
   REVIEW_REQUESTS_QUERY,
   parseReviewRequests,
   applySuggestionEdits,
@@ -176,7 +179,7 @@ export async function listReviewRequests(
   const links = (await getDb()
     .prepare(
       `SELECT lower(l.repo) || '#' || l.ref AS k, l.state, l.reviews, i.id, i.identifier FROM track_issue_links l
-       JOIN track_issues i ON i.id = l.issue_id
+       JOIN track_issues_live i ON i.id = l.issue_id
        WHERE l.kind = 'pr' AND lower(l.repo) || '#' || l.ref IN (${keys.map(() => '?').join(', ')}) AND ${whereSql}
        ORDER BY l.created_at`,
     )
@@ -264,9 +267,33 @@ async function graphql(token: string, query: string, variables: Record<string, u
   return body;
 }
 
+/**
+ * Una lista REST del PR entera (comentarios o reviews): GitHub da como mucho 100 por página, y en un PR con más lo
+ * nuevo queda en las últimas. La primera página dice cuántas hay (Link rel="last") y el resto se piden juntas, hasta
+ * MAX_PR_PAGES. Del Link solo se toma el número: los pedidos van siempre a `path`.
+ */
+async function ghList(token: string, path: string): Promise<unknown[]> {
+  const res = await gh(token, `${path}?per_page=100`);
+  if (!res.ok) throw await failOf(res, false);
+  const first: unknown = await res.json();
+  if (!Array.isArray(first)) return [];
+  const last = Math.min(lastPageOf(res.headers.get('link')), MAX_PR_PAGES);
+  const rest = await Promise.all(Array.from({ length: Math.max(0, last - 1) }, (_, i) => ghJson(token, `${path}?per_page=100&page=${i + 2}`)));
+  return first.concat(...rest.map((p) => (Array.isArray(p) ? p : [])));
+}
+
+/** Los hilos del PR con su estado, página por página (de a 100, hasta MAX_PR_PAGES). */
 async function threadsOf(token: string, link: TrackIssueLink): Promise<Record<string, PrThreadState>> {
   const [owner, name] = link.repo.split('/');
-  return parseReviewThreads(await graphql(token, THREADS_QUERY, { owner, name, number: Number(link.ref) }, false));
+  const out: Record<string, PrThreadState> = {};
+  let after: string | null = null;
+  for (let i = 0; i < MAX_PR_PAGES; i++) {
+    const body = await graphql(token, THREADS_QUERY, { owner, name, number: Number(link.ref), after }, false);
+    Object.assign(out, parseReviewThreads(body));
+    after = nextThreadsCursor(body);
+    if (!after) break;
+  }
+  return out;
 }
 
 /** El PR para revisar: cabecera, diff (cortado si es enorme), reviews, comentarios en líneas y el estado de los hilos. */
@@ -276,8 +303,8 @@ export async function loadPrReview(ws: string, person: string, link: TrackIssueL
   const [metaRaw, diffRes, reviewsRaw, commentsRaw, threads, repoRaw] = await Promise.all([
     ghJson(conn.token, base),
     gh(conn.token, base, { accept: 'application/vnd.github.diff' }),
-    ghJson(conn.token, `${base}/reviews?per_page=100`),
-    ghJson(conn.token, `${base}/comments?per_page=100`),
+    ghList(conn.token, `${base}/reviews`),
+    ghList(conn.token, `${base}/comments`),
     // Sin el estado de los hilos la revisión igual sirve: se ven todos abiertos y sin botón de resolver.
     threadsOf(conn.token, link).catch(() => ({}) as Record<string, PrThreadState>),
     // Las formas de mergear del repo; sin ellas se ofrecen las tres y GitHub dice que no si alguna no va.
@@ -417,7 +444,7 @@ export async function applySuggestion(
   if (pr.headSha && input.sha && pr.headSha !== input.sha) throw new PrReviewError('suggestion_head_changed', 409);
   if (!isRepoName(pr.headRepo) || !pr.headRef) throw new PrReviewError('pr_not_found', 404);
   // El comentario se busca entre los del PR: un id de otro PR o repo no sirve de atajo.
-  const comments = parseReviewComments(await ghJson(conn.token, `${base}/comments?per_page=100`));
+  const comments = parseReviewComments(await ghList(conn.token, `${base}/comments`));
   const comment = comments.find((c) => c.id === input.commentId);
   if (!comment) throw new PrReviewError('thread_not_found', 404);
   const suggestion = suggestionOf(comment.body);
@@ -514,7 +541,7 @@ export async function applySuggestionBatch(
   if (pr.state !== 'open') throw new PrReviewError('merge_closed', 409);
   if (!pr.headSha || (input.sha && pr.headSha !== input.sha)) throw new PrReviewError('suggestion_head_changed', 409);
   if (!isRepoName(pr.headRepo) || !pr.headRef) throw new PrReviewError('pr_not_found', 404);
-  const comments = parseReviewComments(await ghJson(conn.token, `${base}/comments?per_page=100`));
+  const comments = parseReviewComments(await ghList(conn.token, `${base}/comments`));
   const picked: PrReviewComment[] = [];
   const edits: SuggestionEdit[] = [];
   for (const id of ids) {

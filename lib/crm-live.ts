@@ -10,7 +10,9 @@
  * - Campos: cada fila pasa por redactRow con sus campos ocultos y sin
  *   updated_at, así un cambio en un campo oculto no cambia la firma (ni
  *   siquiera avisa que "algo cambió").
- * - Leads: el contacto, la empresa y el deal que no ve valen todos lo mismo.
+ * - Leads y tickets: el contacto, la empresa y el deal que no ve valen todos lo mismo.
+ * - Objetos propios: los registros de su alcance, sin las propiedades que el
+ *   objeto le oculta; en la ficha, solo los asociados que ve.
  * - Ficha: además del registro, sus actividades visibles (activityScopeSql),
  *   sus tags y las asociaciones a registros que ve. La de un lead, con su
  *   contacto, empresa y deal enmascarados como en su lista.
@@ -37,22 +39,26 @@ import { resolvePreviewLayout } from './crm-layouts';
 import { LAYOUT_ENTITIES } from './crm-layouts-shared';
 import { listAssociationLabels } from './crm-assoc-labels';
 import { withQueueNames, type QueueViewer } from './crm-task-queues';
+import { objectEntity, recordLinks } from './crm-objects';
 import type { ChatReader } from './crm-chat-privacy';
 
-export const LIVE_ENTITIES = ['contacts', 'companies', 'deals', 'leads'] as const;
+export const LIVE_ENTITIES = ['contacts', 'companies', 'deals', 'leads', 'tickets'] as const;
 export type LiveEntity = (typeof LIVE_ENTITIES)[number];
-export type LiveKind = 'contact' | 'company' | 'deal' | 'lead';
+/** `object`: la ficha de un registro de un objeto propio. */
+export const LIVE_KINDS = ['contact', 'company', 'deal', 'lead', 'ticket', 'object'] as const;
+export type LiveKind = (typeof LIVE_KINDS)[number];
 
-const TABLE: Record<LiveEntity, 'crm_contacts' | 'crm_companies' | 'crm_deals' | 'crm_leads'> = {
+const TABLE: Record<LiveEntity, 'crm_contacts' | 'crm_companies' | 'crm_deals' | 'crm_leads' | 'crm_tickets'> = {
   contacts: 'crm_contacts',
   companies: 'crm_companies',
   deals: 'crm_deals',
   leads: 'crm_leads',
+  tickets: 'crm_tickets',
 };
-/** Leads: el contacto, la empresa y el deal que la persona no ve quedan en null con su marca, todos iguales. */
+/** Leads y tickets: el contacto, la empresa y el deal que la persona no ve quedan en null con su marca, todos iguales. */
 const LEAD_LIVE_REFS = [PRIVATE_REFS.contact([]), PRIVATE_REFS.company([]), PRIVATE_REFS.deal([])] as const;
-/** Fichas de contactos, empresas y deals (la del lead tiene su propia firma: leadRecordSignature). */
-type CoreKind = Exclude<LiveKind, 'lead'>;
+/** Fichas de contactos, empresas y deals (leads, tickets y objetos propios tienen su propia firma). */
+type CoreKind = 'contact' | 'company' | 'deal';
 const RECORD_TABLE: Record<CoreKind, 'crm_contacts' | 'crm_companies' | 'crm_deals'> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
 export const KIND_ENTITY: Record<CoreKind, Exclude<LiveEntity, 'leads'>> = { contact: 'contacts', company: 'companies', deal: 'deals' };
 
@@ -72,7 +78,7 @@ function rowPrint(row: Record<string, unknown>): string {
   return JSON.stringify(keys.map((k) => [k, row[k]]));
 }
 
-async function hiddenFor(viewer: FieldViewer, entity: LiveEntity, db: Db): Promise<ReadonlySet<string>> {
+async function hiddenFor(viewer: FieldViewer, entity: LiveEntity | string, db: Db): Promise<ReadonlySet<string>> {
   return isUnrestricted(viewer) ? new Set<string>() : hiddenFieldsFor(viewer, entity, db);
 }
 
@@ -113,7 +119,7 @@ export async function listSignature(
     const found = (await db
       .prepare(`SELECT t.* FROM ${table} t WHERE ${where.join(' AND ')} AND t.id IN (${ids.map(() => '?').join(',')}) ORDER BY t.id`)
       .all(...args, ...ids)) as Array<Record<string, unknown> & { custom: string }>;
-    if (entity === 'leads') {
+    if (entity === 'leads' || entity === 'tickets') {
       const masked = await maskPrivateRefs(ws(viewer), found.map((r) => redactRow(r, hidden)), LEAD_LIVE_REFS, scope, db);
       rows = masked.map((r) => rowPrint(r as Record<string, unknown>));
     } else {
@@ -200,6 +206,8 @@ export async function recordSignature(
   db: Db = getDb(),
 ): Promise<string | null> {
   if (kind === 'lead') return leadRecordSignature(viewer, scope, id, db);
+  if (kind === 'ticket') return ticketRecordSignature(viewer, scope, id, db);
+  if (kind === 'object') return objectRecordSignature(viewer, scope, id, db);
   const entity = KIND_ENTITY[kind];
   const table = RECORD_TABLE[kind];
   const ws = viewer.workspaceId;
@@ -247,6 +255,94 @@ async function leadRecordSignature(viewer: FieldViewer, scope: OwnerScope, id: s
     )
     .get(ws, id, ...act.args)) as { n: number; u: string };
   return hash([rowPrint(masked as Record<string, unknown>), Number(acts.n), acts.u]);
+}
+
+/**
+ * Firma de la ficha de un ticket: el ticket sin campos ocultos y con su
+ * contacto, empresa y deal principales enmascarados si no los ve (como en su
+ * lista), sus actividades visibles y los demás contactos y empresas que ve.
+ * null si no lo ve.
+ */
+async function ticketRecordSignature(viewer: FieldViewer, scope: OwnerScope, id: string, db: Db): Promise<string | null> {
+  const ws = viewer.workspaceId;
+  const row = (await db.prepare('SELECT * FROM crm_tickets WHERE id = ? AND user_id = ?').get(id, ws)) as
+    | (Record<string, unknown> & { custom: string; owner_id: string | null })
+    | undefined;
+  if (!row || !canSeeOwner(scope, row.owner_id, ws)) return null;
+  const hidden = await hiddenFor(viewer, 'tickets', db);
+  const [masked] = await maskPrivateRefs(ws, [redactRow(row, hidden)], LEAD_LIVE_REFS, scope, db);
+  const acts = await visibleActivities(ws, 'ticket_id', id, scope, db);
+  const seenIds = async (sql: string, table: string, alias: string) => {
+    const s = ownerScopeSql(alias, scope);
+    const r = (await db
+      .prepare(`SELECT ${alias}.id AS id FROM ${table} ${alias} WHERE ${alias}.user_id = ? AND ${alias}.id IN (${sql})${s.sql ? ` AND ${s.sql}` : ''} ORDER BY ${alias}.id`)
+      .all(ws, id, ws, ...s.args)) as Array<{ id: string }>;
+    return r.map((x) => x.id).join(',');
+  };
+  const assoc = [
+    await seenIds('SELECT contact_id FROM crm_ticket_contacts WHERE ticket_id = ? AND user_id = ?', 'crm_contacts', 'c'),
+    await seenIds('SELECT company_id FROM crm_ticket_companies WHERE ticket_id = ? AND user_id = ?', 'crm_companies', 'co'),
+  ];
+  return hash([rowPrint(masked as Record<string, unknown>), acts, assoc]);
+}
+
+/**
+ * Firma del listado de un objeto propio: cuántos registros del objeto ve la
+ * persona, el último creado y las filas en pantalla sin las propiedades que
+ * el objeto le oculta. null si el objeto no es del workspace (404).
+ */
+export async function objectListSignature(viewer: FieldViewer, scope: OwnerScope, objectId: string, ids: string[] = [], db: Db = getDb()): Promise<string | null> {
+  const ws = viewer.workspaceId;
+  if (!(await db.prepare('SELECT 1 FROM crm_objects WHERE id = ? AND user_id = ?').get(objectId, ws))) return null;
+  const s = ownerScopeSql('r', scope);
+  const where = `r.user_id = ? AND r.object_id = ?${s.sql ? ` AND ${s.sql}` : ''}`;
+  const args = [ws, objectId, ...s.args];
+  const head = (await db
+    .prepare(`SELECT COUNT(*) AS n, COALESCE(MAX(r.created_at), '') AS c FROM crm_object_records r WHERE ${where}`)
+    .get(...args)) as { n: number; c: string };
+  const onScreen = [...new Set(ids)].slice(0, MAX_LIVE_IDS);
+  let rows: string[] = [];
+  if (onScreen.length) {
+    const hidden = await hiddenFor(viewer, objectEntity(objectId), db);
+    const found = (await db
+      .prepare(`SELECT r.* FROM crm_object_records r WHERE ${where} AND r.id IN (${onScreen.map(() => '?').join(',')}) ORDER BY r.id`)
+      .all(...args, ...onScreen)) as Array<Record<string, unknown> & { custom: string }>;
+    rows = found.map((r) => rowPrint(redactRow(r, hidden)));
+  }
+  return hash([Number(head.n), head.c, rows]);
+}
+
+/**
+ * Firma de la ficha de un registro de un objeto propio: el registro sin las
+ * propiedades ocultas, sus actividades visibles y los registros asociados que
+ * la persona ve (con sus etiquetas). null si no lo ve.
+ */
+async function objectRecordSignature(viewer: FieldViewer, scope: OwnerScope, id: string, db: Db): Promise<string | null> {
+  const ws = viewer.workspaceId;
+  const row = (await db.prepare('SELECT * FROM crm_object_records WHERE id = ? AND user_id = ?').get(id, ws)) as
+    | (Record<string, unknown> & { custom: string; owner_id: string | null; object_id: string })
+    | undefined;
+  if (!row || !canSeeOwner(scope, row.owner_id, ws)) return null;
+  const hidden = await hiddenFor(viewer, objectEntity(row.object_id), db);
+  const acts = await visibleActivities(ws, 'object_record_id', id, scope, db);
+  const links = await recordLinks(ws, id, scope, db);
+  const assoc = Object.entries(links).map(([k, list]) => [
+    k,
+    (list as Array<{ id: string; labels?: unknown }>).map((x) => [x.id, x.labels ?? null]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+  ]);
+  return hash([rowPrint(redactRow(row, hidden)), acts, assoc]);
+}
+
+/** Cuántas actividades de un registro ve la persona y la última vez que cambió alguna. */
+async function visibleActivities(ws: string, col: 'ticket_id' | 'object_record_id', id: string, scope: OwnerScope, db: Db): Promise<[number, string]> {
+  const act = activityScopeSql('a', scope);
+  const r = (await db
+    .prepare(
+      `SELECT COUNT(*) AS n, COALESCE(MAX(a.updated_at), '') AS u FROM crm_activities a
+       WHERE a.user_id = ? AND a.${col} = ?${act.sql ? ` AND ${act.sql}` : ''}`,
+    )
+    .get(ws, id, ...act.args)) as { n: number; u: string };
+  return [Number(r.n), r.u];
 }
 
 function ws(viewer: FieldViewer): string {
@@ -355,7 +451,7 @@ export async function dataSettingsSignature(viewer: FieldViewer, db: Db = getDb(
     settings.autoCreateCompany,
     forms,
     previews,
-    assoc.map((l) => [l.id, l.pair, l.name]),
+    assoc.map((l) => [l.id, l.pair, l.name, l.inverse_name]),
     tags.map((t) => [t.id, t.name, t.color]),
     ruleKeys,
     teams.map((t) => [t.id, t.name]),

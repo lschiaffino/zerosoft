@@ -3,7 +3,7 @@ import { alternatesFor, articleLd, clampDescription, faqLd, pageMetadata, siteVe
 import { compareSlugs, competitorSlug, findComparison, getComparisons, gapRows, rivalMatches } from '@/lib/compare';
 import { PARITY } from '@/content/feature-parity';
 import { computeParity } from '@/lib/feature-parity';
-import { PRODUCT_KEYS } from '@/lib/products';
+import { PRODUCT_KEYS, isNativeApp } from '@/lib/products';
 import { STATIC_PAGES } from '@/lib/seo-routes';
 import { localizeLinks, tagSlug } from '@/lib/blog';
 import { clampText, fitTitle } from '@/lib/og/text';
@@ -42,12 +42,28 @@ describe('apps "Próximamente"', () => {
     const { AVAILABLE_PRODUCT_KEYS, COMING_SOON_APPS, PRODUCT_KEYS } = await import('@/lib/products');
     const { readFileSync } = await import('node:fs');
     expect(AVAILABLE_PRODUCT_KEYS.length + COMING_SOON_APPS.length).toBe(PRODUCT_KEYS.length);
-    const words: Record<string, string> = { 19: 'nineteen|diecinueve|dezenove', 20: 'twenty|veinte|vinte', 21: 'twenty-one|veintiuna|vinte e um' };
+    const words: Record<string, string> = { 19: 'nineteen|diecinueve|dezenove', 20: 'twenty|veinte|vinte', 21: 'twenty-one|veintiuna|vinte e um', 22: 'twenty-two|veintidós|vinte e dois' };
     const word = words[AVAILABLE_PRODUCT_KEYS.length];
     expect(word, 'agregá la palabra de la cuenta nueva').toBeTruthy();
     for (const locale of ['en', 'es', 'pt']) {
       const tagline = JSON.parse(readFileSync(`messages/${locale}/common.json`, 'utf8')).meta.tagline as string;
       expect(tagline.toLowerCase(), locale).toMatch(new RegExp(word));
+    }
+  });
+  it('el hero del home cuenta las demás herramientas desde el catálogo, sin un número fijo', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { AVAILABLE_PRODUCT_KEYS } = await import('@/lib/products');
+    const page = readFileSync('app/[locale]/page.tsx', 'utf8');
+    expect(page).toMatch(/h\('hero\.sub', \{ more: AVAILABLE_PRODUCT_KEYS\.length - HERO_NAMED_TOOLS \}\)/);
+    const named = Number(page.match(/const HERO_NAMED_TOOLS = (\d+);/)?.[1]);
+    expect(AVAILABLE_PRODUCT_KEYS.length - named).toBeGreaterThan(0);
+    for (const locale of ['en', 'es', 'pt']) {
+      const sub = JSON.parse(readFileSync(`messages/${locale}/common.json`, 'utf8')).home.hero.sub as string;
+      expect(sub, locale).toContain('{more}');
+      expect(sub.replace('$0', ''), locale).not.toMatch(/\d/);
+      // Las herramientas nombradas antes de {more} son exactamente HERO_NAMED_TOOLS.
+      const before = sub.split('{more}')[0];
+      expect(['HubSpot', 'Calendly', 'Linear', 'Notion', 'Bitly'].filter((n) => before.includes(n)).length, locale).toBe(named);
     }
   });
 });
@@ -144,9 +160,10 @@ describe('comparaciones', () => {
     expect(competitorSlug('Intercom Fin')).toBe('intercom-fin');
   });
 
-  it('una página vs y una alternative por app, sin repetir', () => {
+  it('una página vs y una alternative por app, sin repetir (las nativas, como el navegador, no tienen)', () => {
     const slugs = compareSlugs();
-    expect(slugs).toHaveLength(PRODUCT_KEYS.length * 2);
+    expect(slugs).toHaveLength(PRODUCT_KEYS.filter((k) => !isNativeApp(k)).length * 2);
+    expect(slugs).not.toContain('zerosoft-vs-chrome');
     expect(new Set(slugs).size).toBe(slugs.length);
     for (const s of slugs) expect(s).toMatch(/^[a-z0-9-]+$/);
   });

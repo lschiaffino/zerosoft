@@ -4,6 +4,12 @@
 .cw-mono { font-family: var(--font-data); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .cw-block { display: block; }
 .cw-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Tarea anterior / siguiente de la lista, antes de las acciones: ‹ 3 de 12 ›. */
+.cw-task-nav { display: inline-flex; align-items: center; gap: 2px; }
+.cw-task-nav-pos { padding: 0 4px; color: var(--muted); font-family: var(--font-data); font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Siguiente nueva (N): después de ‹ ›, con el mismo punto de la lista. */
+.cw-next-new { margin-left: 4px; white-space: nowrap; }
+.cw-next-new .cw-new-dot { margin-right: 6px; vertical-align: 0; }
 
 /* Estado: un cuadrado de color y el texto. */
 .cw-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; white-space: nowrap; }
@@ -22,14 +28,39 @@
 .cw-count { margin-left: 6px; color: var(--muted); font-size: 0.8125rem; }
 .cw-search { flex: 0 1 280px; min-width: 0; }
 .cw-search .input { width: 100%; }
+/* Con el filtro por repositorio: el select y la búsqueda en una fila; en el teléfono, uno debajo del otro. */
+.cw-search.has-repo { flex-basis: 500px; display: flex; flex-wrap: wrap; gap: 8px; }
+.cw-search.has-repo .cw-repo-filter { flex: 1 1 160px; width: auto; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+.cw-search.has-repo input { flex: 2 1 220px; width: auto; min-width: 0; }
 .cw-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .cw-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .cw-row-main { display: grid; gap: 2px; min-width: 0; min-height: 40px; padding: 4px 6px; margin: -4px -6px; color: inherit; text-decoration: none; border-radius: var(--radius-1, 3px); }
 .cw-row-main:hover .cw-row-title { text-decoration: underline; }
 .cw-row-main:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cw-row-title { font-weight: 600; overflow-wrap: anywhere; }
+/* Nueva desde que la miraste (terminó después de la última vez que abriste su página): un punto del color de Crew y el
+   título más fuerte, como el no leído de Codex o de los workspaces. Redondo para no confundirlo con el cuadrado del estado. */
+.cw-new-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; vertical-align: 0.1em; background: var(--accent); border-radius: 50%; }
+.cw-row[data-new='true'] .cw-row-title { font-weight: 700; }
+.cw-mark-seen { margin-left: auto; min-height: 40px; }
 .cw-row-meta { color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; min-width: 0; }
 .cw-row-side { display: grid; justify-items: end; gap: 4px; text-align: right; }
+.cw-row:has(> .cw-row-archive) { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 8px; }
+.cw-row-archive { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius-1, 3px); background: none; color: var(--muted); cursor: pointer; opacity: 0.55; }
+.cw-row:hover .cw-row-archive, .cw-row-archive:focus-visible { opacity: 1; }
+.cw-row-archive:hover { background: var(--ui-hover); color: var(--ink); }
+.cw-row-archive:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (hover: none) { .cw-row-archive { opacity: 1; } }
+/* Elegir varias: la casilla al principio de la fila (40px para tocar), la barra con lo elegido y el aviso con Deshacer. */
+.cw-list.has-pick .cw-row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px 8px; }
+.cw-list.has-pick .cw-row:has(> .cw-row-archive) { grid-template-columns: 40px minmax(0, 1fr) auto auto; }
+.cw-row-pick { display: inline-grid; place-items: center; width: 40px; height: 40px; cursor: pointer; }
+.cw-row-pick input { margin: 0; cursor: pointer; }
+.cw-row[data-picked] { background: var(--ui-hover); }
+.cw-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-1, 3px); }
+.cw-bulk-count { flex: 1 1 auto; font-weight: 600; }
+.cw-bulk .btn { min-height: 40px; }
+.cw-undo-toasts .ui-toast-action { min-height: 40px; min-width: 40px; }
 .cw-stat { font-family: var(--font-data); font-size: 0.8125rem; white-space: nowrap; }
 .cw-add { color: var(--ok-ink); }
 .cw-del { color: var(--bad-ink); }
@@ -134,6 +165,12 @@
 .cw-diff-head:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .cw-diff-path { flex: 1 1 200px; min-width: 0; font-weight: 600; }
 .cw-diff-kind { color: var(--muted); font-size: 0.8125rem; }
+/* "Visto" por archivo: la fila entera del checkbox se puede tocar (40px), y lo cambiado desde la última vez se avisa. */
+.cw-diff-seen { margin: 0; }
+.cw-diff-changed { color: var(--warn-ink); font-size: 0.8125rem; }
+.cw-diff-viewed { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: -8px 0; font-size: 0.8125rem; cursor: pointer; }
+.cw-diff-viewed input { margin: 0; }
+.cw-diff-file:not([open]) > .cw-diff-head { border-bottom: 0; }
 .cw-diff-note { margin: 0; padding: 10px 12px; color: var(--muted); }
 .cw-diff-scroll { overflow-x: auto; max-width: 100%; }
 .cw-diff-scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
@@ -149,6 +186,9 @@
 .cw-note-add { display: flex; align-items: center; justify-content: center; width: 24px; height: 1.5em; padding: 0; border: 0; border-radius: var(--radius-1, 3px); background: transparent; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
 .cw-note-add:hover, .cw-note-add[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
 .cw-note-add:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* Arrastrar el + para elegir un rango (mouse o lápiz): sin selección de texto mientras dura. */
+.cw-diff-table.has-notes .cw-note-add { user-select: none; }
+.cw-diff-table.is-dragging, .cw-diff-table.is-dragging .cw-note-add { cursor: row-resize; user-select: none; }
 @media (hover: hover) and (pointer: fine) {
   .cw-dl .cw-note-add { opacity: 0; }
   .cw-dl:hover .cw-note-add, .cw-note-add:focus-visible, .cw-note-add[aria-expanded="true"], .cw-dl.has-note .cw-note-add { opacity: 1; }
@@ -164,6 +204,20 @@
 .cw-note-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .cw-notes-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .cw-notes-bar .ui-help { flex: 1 1 220px; min-width: 0; margin: 0; }
+/* Rango de una nota: el canal de números de las líneas de una nota guardada va en el gris de lo elegido, y las que se
+   están eligiendo, más marcadas (sin filetes de color). El + de las otras líneas del rango no se fuerza a la vista
+   (quedarían pegados). Los botones para sumar líneas van arriba del texto. */
+.cw-dl.in-range > td:not(.cw-code), .cw-dl.has-note > td:not(.cw-code) { background: var(--ui-selected, var(--bg-soft)); }
+.cw-dl.is-sel > td:not(.cw-code) { background: var(--ui-selected-hover, var(--bg-soft)); color: var(--ink); }
+.cw-dl.is-sel .cw-code { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.cw-note-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.cw-note-range .cw-note-lines { flex: 1 1 auto; }
+@media (max-width: 600px) { .cw-note-range .cw-note-lines { flex-basis: 100%; } }
+.cw-note-lines { margin: 0; font-family: var(--font-data); font-size: 0.75rem; color: var(--muted); }
+@media (hover: none), (pointer: coarse) {
+  .cw-note-range .btn, .cw-note-actions .btn { min-height: 40px; }
+  .cw-note-shift { display: none; }
+}
 .cw-dl.is-hunk td { color: var(--muted); background: color-mix(in srgb, var(--ink) 5%, transparent); padding: 2px 8px; white-space: pre; }
 
 /* Ajustes */
@@ -208,7 +262,9 @@
   .cw-field-row { grid-template-columns: minmax(0, 1fr); }
   .cw-step { grid-template-columns: 24px minmax(0, 1fr); }
   .cw-step > .btn { grid-column: 2; justify-self: start; }
-  .cw-search { flex: 1 1 100%; }
+  .cw-search, .cw-search.has-repo { flex: 1 1 100%; }
+  /* En el teléfono, debajo de la búsqueda y a la izquierda, justo arriba de la lista. */
+  .cw-mark-seen { order: 1; margin-left: 0; }
 }
 
 /* Lo que dice el PR (checks en rojo y comentarios) dentro del seguimiento. */
@@ -387,6 +443,15 @@
 .cw-chat-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cw-chat-tool { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .cw-chat-tool::before { content: '› '; }
+.cw-chat-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.cw-chat-pick { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 0; }
+.cw-chat-pick .input { min-height: 40px; max-width: 100%; }
+.cw-chat-bar .btn { min-height: 40px; }
+.cw-chat-diff { border: 1px solid var(--line); margin-top: 4px; min-width: 0; max-width: 100%; }
+.cw-chat-diff .cw-diff-head { border-bottom: 0; }
+.cw-chat-diff[open] .cw-diff-head { border-bottom: 1px solid var(--line); }
+.cw-dl-sign { width: 1ch; user-select: none; color: var(--muted); }
+.cw-dl-code { white-space: pre; }
 .cw-chat-form { display: flex; gap: 8px; align-items: flex-end; }
 .cw-chat-form .input { flex: 1; min-width: 0; min-height: 40px; resize: vertical; }
 .cw-chat-form .btn { min-height: 40px; }
@@ -415,4 +480,42 @@
   .cw-wsbar { padding-left: 10px; }
   .cw-tab { max-width: 160px; }
   .cw-tabpanel > .cw-term { padding-left: 4px; }
+}
+
+/* Pestaña Archivos: la lista del repo a la izquierda, el archivo a la derecha; en el teléfono, una cosa a la vez. */
+.cw-files { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); }
+.cw-files-list { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 10px; border-right: 1px solid var(--line); overflow: hidden; }
+.cw-files-list .input { min-height: 40px; }
+.cw-files-list ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
+.cw-files-item { display: block; width: 100%; min-height: 40px; padding: 0 8px; text-align: left; font-size: 12px; background: none; border: 0; color: var(--ink); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-files-item:hover { background: var(--ui-hover, var(--bg-soft)); }
+.cw-files-item[aria-current='true'] { background: var(--ui-selected, var(--bg-soft)); font-weight: 600; }
+.cw-files-item:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.cw-files-view { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; padding: 10px 14px; }
+.cw-files-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cw-files-bar .btn { min-height: 40px; }
+.cw-files-path { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.cw-files-back { display: none; }
+.cw-seg { display: inline-flex; }
+.cw-seg .btn[aria-pressed='true'] { background: var(--ui-selected, var(--bg-soft)); font-weight: 600; }
+.cw-files-editor { flex: 1; min-height: 240px; width: 100%; box-sizing: border-box; resize: none; font-size: 13px; line-height: 1.5; white-space: pre; overflow: auto; tab-size: 2; }
+.cw-files-md { flex: 1; min-height: 0; overflow: auto; max-width: 80ch; overflow-wrap: anywhere; }
+.cw-files-md pre { overflow-x: auto; padding: 8px 10px; background: var(--bg-soft); border: 1px solid var(--line); }
+.cw-files-md code { font-family: var(--font-data); font-size: 0.9em; }
+.cw-files-md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.cw-files-md th, .cw-files-md td { border: 1px solid var(--line); padding: 4px 8px; }
+.cw-files-md blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--line); color: var(--muted); }
+.cw-files-md img { max-width: 100%; }
+.cw-files-img { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.cw-files-img img { max-width: 100%; height: auto; image-rendering: auto; border: 1px solid var(--line); background: repeating-conic-gradient(var(--bg-soft) 0% 25%, transparent 0% 50%) 50% / 16px 16px; }
+.cw-files-pdf { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.cw-pdf-page { position: relative; flex: none; max-width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.cw-pdf-canvas { display: block; max-width: 100%; background: #fff; border: 1px solid var(--line); }
+.cw-pdf-num { font-size: 12px; }
+@media (max-width: 700px) {
+  .cw-files { grid-template-columns: minmax(0, 1fr); }
+  .cw-files-list { border-right: 0; }
+  .cw-files[data-open='true'] .cw-files-list { display: none; }
+  .cw-files[data-open='false'] .cw-files-view { display: none; }
+  .cw-files-back { display: inline-flex; }
 }

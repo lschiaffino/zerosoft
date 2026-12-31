@@ -17,8 +17,8 @@ import {
 import { isComingSoon } from '@/lib/products';
 import { pageExists } from './page-exists';
 
-const SWITCHER_ORDER: AppProduct[] = ['track', 'fleet', 'crew', 'link', 'crm', 'shop', 'books', 'forms', 'send', 'calls', 'time', 'docs', 'calendar', 'chat', 'groups', 'social', 'flow', 'notes', 'board', 'design', 'talk', 'people', 'voice', 'inbox', 'rec', 'hiring', 'sign', 'agents', 'robots', 'analytics', 'pulse'];
-const PRODUCTS: AppProduct[] = ['home', 'link', 'crm', 'docs', 'calendar', 'track', 'chat', 'flow', 'notes', 'board', 'agents', 'robots', 'groups', 'voice', 'rec', 'talk', 'design', 'shop', 'pulse', 'analytics', 'social', 'hiring', 'people', 'books', 'sign', 'forms', 'send', 'inbox', 'calls', 'time', 'fleet', 'crew'];
+const SWITCHER_ORDER: AppProduct[] = ['track', 'fleet', 'crew', 'link', 'crm', 'shop', 'books', 'forms', 'send', 'calls', 'time', 'docs', 'calendar', 'chat', 'groups', 'relay', 'social', 'flow', 'notes', 'board', 'design', 'talk', 'people', 'voice', 'inbox', 'rec', 'hiring', 'sign', 'agents', 'robots', 'analytics', 'pulse', 'browser'];
+const PRODUCTS: AppProduct[] = ['home', 'link', 'crm', 'docs', 'calendar', 'track', 'chat', 'flow', 'notes', 'board', 'agents', 'robots', 'groups', 'voice', 'rec', 'talk', 'design', 'shop', 'pulse', 'analytics', 'social', 'hiring', 'people', 'books', 'sign', 'forms', 'send', 'inbox', 'calls', 'time', 'fleet', 'crew', 'relay', 'browser'];
 
 
 /**
@@ -35,7 +35,7 @@ const appDir = join(root, 'app', '[locale]');
 function fakeLabels(): SidebarLabels {
   const proxy = (prefix: string): unknown =>
     new Proxy({}, { get: (_t, key) => (typeof key === 'string' ? `${prefix}${key}` : undefined) });
-  const nested = ['categories', 'link', 'crm', 'docs', 'calendar', 'track', 'chat', 'flow', 'notes', 'board', 'agents', 'robots', 'groups', 'voice', 'rec', 'talk', 'design', 'shop', 'analytics', 'bi', 'social', 'hiring', 'people', 'books', 'sign', 'forms', 'send', 'inbox', 'calls', 'time', 'fleet', 'crew', 'notifications'];
+  const nested = ['categories', 'link', 'crm', 'docs', 'calendar', 'track', 'chat', 'flow', 'notes', 'board', 'agents', 'robots', 'groups', 'voice', 'rec', 'talk', 'design', 'shop', 'analytics', 'bi', 'social', 'hiring', 'people', 'books', 'sign', 'forms', 'send', 'inbox', 'calls', 'time', 'fleet', 'crew', 'relay', 'notifications'];
   return new Proxy({} as SidebarLabels, {
     get: (_t, key) => (typeof key === 'string' && nested.includes(key) ? proxy(`${key}.`) : String(key)),
   });
@@ -51,6 +51,8 @@ describe('sidebar de la app', () => {
     expect(appProductFromPath('/app/links/overview')).toBe('link');
     // Ajustes de la plataforma: shell neutro, sin app activa.
     expect(appProductFromPath('/app/settings')).toBe('home');
+    expect(appProductFromPath('/app/soon/browser')).toBe('home');
+    expect(appProductFromPath('/app/soon/crew')).toBe('home');
     expect(appProductFromPath('/app/settings/api')).toBe('home');
     expect(appProductFromPath('/app/links/settings')).toBe('link');
     expect(appProductFromPath('/app/calendar/settings')).toBe('calendar');
@@ -140,6 +142,26 @@ describe('sidebar de la app', () => {
     expect(SWITCHER_PRODUCTS.find((p) => p.key === 'calendar')).toMatchObject({ line: 'cal', name: 'Cal', href: '/app/calendar' });
     expect(SWITCHER_PRODUCTS[0]).toMatchObject({ key: 'track', href: '/app/track' });
     for (const p of SWITCHER_PRODUCTS) expect(p.href, p.key).not.toBe('/app');
+  });
+
+  it('Track: las listas del workspace no se marcan cuando la query las filtra por un team', () => {
+    const active = (pathname: string, search?: string) =>
+      buildNav('track', pathname, labels, { search })
+        .flatMap((g) => g.items)
+        .filter((i) => i.active)
+        .map((i) => i.href);
+    expect(active('/app/track/cycles')).toEqual(['/app/track/cycles']);
+    expect(active('/app/track/cycles', '')).toEqual(['/app/track/cycles']);
+    // "Cycles" de un team lo marca su rama (TrackBranch): acá no queda ninguno marcado.
+    expect(active('/app/track/cycles', 'team=ENG')).toEqual([]);
+    expect(active('/app/track/cycles', 'view=list&team=ENG')).toEqual([]);
+    // Otra query no cambia nada, ni un team vacío.
+    expect(active('/app/track/cycles', 'view=list')).toEqual(['/app/track/cycles']);
+    expect(active('/app/track/cycles', 'team=')).toEqual(['/app/track/cycles']);
+    expect(active('/app/track/projects')).toEqual(['/app/track/projects']);
+    expect(active('/app/track/projects', 'team=abc')).toEqual([]);
+    // Dentro de un project sigue marcado Projects, con o sin query.
+    expect(active('/app/track/projects/p1', 'team=abc')).toEqual(['/app/track/projects']);
   });
 
   it('Ajustes globales están en el pie, no dentro de un producto', () => {

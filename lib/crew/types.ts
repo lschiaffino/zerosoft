@@ -105,6 +105,8 @@ export const LIMITS = {
   note: 1000,
   /** La línea de código que se copia en la nota, en caracteres. */
   noteCode: 200,
+  /** Líneas que puede abarcar una nota sobre un rango (dentro de un mismo bloque del diff). */
+  noteRange: 30,
 } as const;
 
 /** Una ronda anterior de una tarea: el pedido original o un seguimiento, ya terminada. */
@@ -157,6 +159,8 @@ export interface TaskDto {
   group: TaskGroupDto | null;
   /** Con qué clave del modelo arrancó la última ronda. */
   keySource: KeySource;
+  /** Cuándo quien la creó la archivó (null = en la lista). Sale de Todas/Activas/Terminadas y va a Archivadas. */
+  archivedAt: string | null;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
@@ -241,7 +245,10 @@ export interface RunnerState {
 export function clip(text: unknown, max: number): string {
   if (typeof text !== 'string') return '';
   const t = text.replace(/\u0000/g, '');
-  return t.length <= max ? t : t.slice(0, max);
+  if (t.length <= max) return t;
+  // Sin partir un emoji (par sustituto): si el corte cae en el medio, queda afuera entero.
+  const code = t.charCodeAt(max - 1);
+  return t.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
 }
 
 export function isRepoName(v: unknown): v is string {
@@ -719,6 +726,10 @@ export function parsePatch(patch: string): DiffFile[] {
   let cur: DiffFile | null = null;
   let oldNo = 0;
   let newNo = 0;
+  // Líneas que le quedan al bloque según su cabecera `@@ -a,b +c,d @@`. Mientras queden, "--- x" es una línea borrada
+  // que empezaba con "-- " (SQL, Lua) y no la cabecera del archivo; lo mismo "+++ x" con "++ ".
+  let oldLeft = 0;
+  let newLeft = 0;
   const rows = patch.split('\n');
   for (let i = 0; i < rows.length; i += 1) {
     // Una línea de contexto vacía que algún editor dejó sin su espacio sigue siendo contexto (salvo el final del texto).
@@ -727,17 +738,45 @@ export function parsePatch(patch: string): DiffFile[] {
       const m = /^diff --git a\/(.+?) b\/(.+)$/.exec(raw);
       cur = { path: m?.[2] ?? raw.slice(11), oldPath: m?.[1] ?? '', status: 'modified', binary: false, additions: 0, deletions: 0, lines: [] };
       files.push(cur);
+      oldLeft = 0;
+      newLeft = 0;
       continue;
     }
     if (!cur) continue;
+    if (oldLeft > 0 || newLeft > 0) {
+      if (raw.startsWith('+') && newLeft > 0) {
+        cur.lines.push({ kind: 'add', text: raw.slice(1), oldNo: null, newNo: newNo++ });
+        cur.additions += 1;
+        newLeft -= 1;
+        continue;
+      }
+      if (raw.startsWith('-') && oldLeft > 0) {
+        cur.lines.push({ kind: 'del', text: raw.slice(1), oldNo: oldNo++, newNo: null });
+        cur.deletions += 1;
+        oldLeft -= 1;
+        continue;
+      }
+      if (raw.startsWith(' ') && oldLeft > 0 && newLeft > 0) {
+        cur.lines.push({ kind: 'ctx', text: raw.slice(1), oldNo: oldNo++, newNo: newNo++ });
+        oldLeft -= 1;
+        newLeft -= 1;
+        continue;
+      }
+      if (raw.startsWith('\\')) continue;
+      // Un patch que no cuadra con sus conteos: se sigue con la regla de siempre.
+      oldLeft = 0;
+      newLeft = 0;
+    }
     if (raw.startsWith('new file mode')) cur.status = 'added';
     else if (raw.startsWith('deleted file mode')) cur.status = 'deleted';
     else if (raw.startsWith('rename from ')) cur.status = 'renamed';
     else if (raw.startsWith('Binary files ') || raw.startsWith('GIT binary patch')) cur.binary = true;
     else if (raw.startsWith('@@')) {
-      const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
+      const m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(raw);
       oldNo = m ? Number(m[1]) : 0;
-      newNo = m ? Number(m[2]) : 0;
+      newNo = m ? Number(m[3]) : 0;
+      oldLeft = m ? Number(m[2] ?? 1) : 0;
+      newLeft = m ? Number(m[4] ?? 1) : 0;
       cur.lines.push({ kind: 'hunk', text: raw, oldNo: null, newNo: null });
     } else if (cur.lines.length && !cur.binary) {
       if (raw.startsWith('+') && !raw.startsWith('+++ ')) {
@@ -757,21 +796,37 @@ export function parsePatch(patch: string): DiffFile[] {
 // ---------- Notas en el diff ----------
 
 /**
- * Una nota de quien revisa sobre una línea del diff. Vive en el navegador (borrador) hasta que sale con un seguimiento:
- * ahí se vuelve parte del pedido al agente. Las líneas agregadas y de contexto se cuentan con la numeración nueva; las
- * borradas, con la vieja.
+ * Una nota de quien revisa sobre una línea del diff, o sobre un rango de líneas seguidas del mismo bloque. Vive en el
+ * navegador (borrador) hasta que sale con un seguimiento: ahí se vuelve parte del pedido al agente. Las líneas
+ * agregadas y de contexto se cuentan con la numeración nueva; las borradas, con la vieja.
+ *
+ * `kind` y `line` son la última línea (donde se ve la nota, como en GitHub). Con un rango, `from` es la primera y
+ * `code` trae cada línea con su marca (`+`, `-` o un espacio), una por renglón; sin rango, `code` es la línea sola.
  */
 export interface DiffNote {
   path: string;
-  kind: 'add' | 'del' | 'ctx';
+  kind: DiffNoteKind;
   line: number;
   code: string;
   text: string;
+  from?: { kind: DiffNoteKind; line: number };
 }
 
-/** La identidad de una línea del diff: archivo, lado y número. Una nota por línea. */
+export type DiffNoteKind = 'add' | 'del' | 'ctx';
+
+/** La identidad de una línea del diff: archivo, lado y número. Una nota por línea (la última de su rango). */
 export function noteKey(n: Pick<DiffNote, 'path' | 'kind' | 'line'>): string {
   return `${n.path}\n${n.kind === 'del' ? 'o' : 'n'}${n.line}`;
+}
+
+const noteKind = (k: unknown): DiffNoteKind => (k === 'add' || k === 'del' ? k : 'ctx');
+
+/** Las líneas de código de un rango, con su marca, recortadas: como mucho `noteRange` renglones de `noteCode`. */
+export function rangeCode(lines: ReadonlyArray<{ kind: DiffNoteKind; text: string }>): string {
+  return lines
+    .slice(0, LIMITS.noteRange)
+    .map((l) => `${l.kind === 'add' ? '+' : l.kind === 'del' ? '-' : ' '}${clip(l.text.replace(/\s+$/, ''), LIMITS.noteCode)}`)
+    .join('\n');
 }
 
 /** Las notas que mandó el navegador, limpias: sin vacías, sin repetidas por línea, recortadas y en orden de archivo y línea. */
@@ -782,28 +837,40 @@ export function cleanNotes(raw: readonly DiffNote[] | undefined): DiffNote[] {
     const path = String(n.path ?? '').trim();
     const line = Math.trunc(Number(n.line));
     if (!text || !path || !Number.isFinite(line) || line < 1) continue;
-    const kind = n.kind === 'add' || n.kind === 'del' ? n.kind : 'ctx';
-    const note: DiffNote = { path, kind, line, code: clip(String(n.code ?? '').replace(/\s+$/, ''), LIMITS.noteCode), text };
+    const kind = noteKind(n.kind);
+    const fromLine = Math.trunc(Number(n.from?.line));
+    const from = n.from && Number.isFinite(fromLine) && fromLine >= 1 ? { kind: noteKind(n.from.kind), line: fromLine } : null;
+    // Un rango de una sola línea es una nota común.
+    const isRange = !!from && noteKey({ path, ...from }) !== noteKey({ path, kind, line });
+    const rawCode = String(n.code ?? '');
+    const code = isRange
+      ? rawCode.split('\n').slice(0, LIMITS.noteRange).map((l) => clip(l.replace(/\s+$/, ''), LIMITS.noteCode + 1)).join('\n')
+      : clip(rawCode.split('\n')[0].replace(/\s+$/, ''), LIMITS.noteCode);
+    const note: DiffNote = { path, kind, line, code, text, ...(isRange && from ? { from } : {}) };
     byKey.set(noteKey(note), note);
   }
+  const first = (n: DiffNote) => n.from?.line ?? n.line;
   return [...byKey.values()]
-    .sort((a, b) => (a.path === b.path ? a.line - b.line : a.path < b.path ? -1 : 1))
+    .sort((a, b) => (a.path === b.path ? first(a) - first(b) || a.line - b.line : a.path < b.path ? -1 : 1))
     .slice(0, LIMITS.notes);
 }
 
 /**
  * El pedido de seguimiento con las notas del diff. El texto para el agente va en inglés, como el resto de sus
- * instrucciones; cada nota dice archivo, línea, la línea de código y lo que pidió la persona.
+ * instrucciones; cada nota dice archivo, línea (o rango), el código y lo que pidió la persona.
  */
 export function followUpPrompt(prompt: string, notes: readonly DiffNote[]): string {
   const text = prompt.trim();
   if (!notes.length) return text;
   const lead = text
-    ? 'Also address these review notes on the current diff. Each one points at a line of the changes:'
-    : 'Address these review notes on the current diff. Each one points at a line of the changes:';
+    ? 'Also address these review notes on the current diff. Each one points at a line or a range of lines of the changes:'
+    : 'Address these review notes on the current diff. Each one points at a line or a range of lines of the changes:';
+  const at = (kind: DiffNoteKind, line: number) =>
+    kind === 'del' ? `removed line ${line} (old numbering)` : kind === 'add' ? `added line ${line}` : `line ${line}`;
   const items = notes.map((n, i) => {
-    const where = n.kind === 'del' ? `removed line ${n.line} (old numbering)` : n.kind === 'add' ? `added line ${n.line}` : `line ${n.line}`;
-    const code = n.code.trim() ? [`   > ${n.code}`] : [];
+    const where = n.from ? `from ${at(n.from.kind, n.from.line)} to ${at(n.kind, n.line)}` : at(n.kind, n.line);
+    const lines = n.code.split('\n').filter((l, _, all) => all.length > 1 || l.trim());
+    const code = lines.map((l) => `   > ${l}`);
     return [`${i + 1}. ${n.path}, ${where}:`, ...code, `   ${n.text.replace(/\n/g, '\n   ')}`].join('\n');
   });
   return [...(text ? [text, ''] : []), lead, ...items].join('\n');
@@ -814,7 +881,11 @@ export function followUpPrompt(prompt: string, notes: readonly DiffNote[]): stri
 /** El final de un texto (la salida importa por cómo terminó). */
 export function tail(text: unknown, max: number): string {
   if (typeof text !== 'string') return '';
-  return text.length <= max ? text : text.slice(text.length - max);
+  if (text.length <= max) return text;
+  // Sin empezar con la mitad de un emoji (par sustituto).
+  const start = text.length - max;
+  const code = text.charCodeAt(start);
+  return text.slice(code >= 0xdc00 && code <= 0xdfff ? start + 1 : start);
 }
 
 /** Las rondas anteriores guardadas en crew_tasks.turns. Lo que no tiene forma de ronda, afuera. */
@@ -1103,8 +1174,25 @@ export function feedbackPrompt(checks: readonly PrCheck[], comments: readonly Pr
 // ---------- Workspaces (el modelo de Orca) ----------
 
 /** Lo que corre la primera pestaña de un workspace: un agente o una terminal sola. */
-export const WS_AGENTS = ['claude-code', 'codex', 'shell'] as const;
+export const WS_AGENTS = ['claude-code', 'codex', 'opencode', 'amp', 'shell'] as const;
 export type WsAgent = (typeof WS_AGENTS)[number];
+export type WsCli = Exclude<WsAgent, 'shell'>;
+
+/**
+ * Cómo se instala y arranca cada agente de un workspace. Todos van por npm a /tmp/crew-tools (fuera del repo).
+ * `provider`: de qué clave propia del workspace toma (Amp no usa ninguna: se inicia sesión con la cuenta de Amp).
+ * `seed`: si el pedido del issue entra como primer mensaje (`arg`: como argumento; `none`: arranca vacío).
+ */
+export const WS_CLI: Record<WsCli, { pkg: string; bin: string; provider: ModelProvider | null; seed: 'arg' | 'none' }> = {
+  'claude-code': { pkg: '@anthropic-ai/claude-code@latest', bin: 'claude', provider: 'anthropic', seed: 'arg' },
+  codex: { pkg: '@openai/codex@latest', bin: 'codex', provider: 'openai', seed: 'arg' },
+  opencode: { pkg: 'opencode-ai@latest', bin: 'opencode', provider: 'anthropic', seed: 'none' },
+  amp: { pkg: '@sourcegraph/amp@latest', bin: 'amp', provider: null, seed: 'none' },
+};
+
+export function isWsCli(v: string): v is WsCli {
+  return Object.prototype.hasOwnProperty.call(WS_CLI, v);
+}
 
 /** creating: la VM se arma (clon, rama, agente); ready: lista para abrir terminales; failed; archived: VM detenida. */
 export const WS_STATUSES = ['creating', 'ready', 'failed', 'archived'] as const;
@@ -1140,17 +1228,25 @@ export interface WorkspaceDto {
   updatedAt: string;
 }
 
-/** La vista previa de un workspace: el puerto de la VM que se ve y su dirección pública. */
+/**
+ * La vista previa de un workspace: el puerto del dev server que se ve y la dirección de entrada al proxy privado (un
+ * pase de un minuto, lib/crew/preview-auth.ts), o '' si el host de la vista previa no está configurado. `sameSite`:
+ * el host de la vista previa es del mismo sitio que la app, y el marco corre con origen opaco.
+ */
 export interface WorkspacePreview {
   port: number;
   url: string;
+  sameSite: boolean;
 }
 
-/** Puertos que se pueden exponer para la vista previa (no los del sistema) y el que se propone. */
+/** Puertos que se pueden mostrar en la vista previa (no los del sistema) y el que se propone. */
 export const PREVIEW_PORTS = { min: 1024, max: 65535, suggested: 3000 } as const;
 
+/** El puerto del portero de la VM (lib/crew/preview-gate.ts): es el único que se publica, y no se puede elegir. */
+export const PREVIEW_GATE_PORT = 47613;
+
 export function isPreviewPort(v: unknown): v is number {
-  return typeof v === 'number' && Number.isInteger(v) && v >= PREVIEW_PORTS.min && v <= PREVIEW_PORTS.max;
+  return typeof v === 'number' && Number.isInteger(v) && v >= PREVIEW_PORTS.min && v <= PREVIEW_PORTS.max && v !== PREVIEW_GATE_PORT;
 }
 
 /** Rama de un workspace: crew/<nombre>-<id corto>, como la de una tarea. */

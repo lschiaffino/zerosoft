@@ -4,7 +4,8 @@
  * paginación con clamp, ids crypto.randomUUID(), timestamps UTC.
  */
 import { shiftReminder } from './crm-tasks-shared';
-import { recordStageEntry } from './crm-stage-history';
+import { recordStageEntry, undoStageEntry } from './crm-stage-history';
+import { stageEnteredSql } from './crm-stage-time';
 import { closeDateAfterMove, closeDateAutoOf, closeDateClearOnReopenOf, closedOnCreate, stageKind, todayIn } from './crm-deal-close';
 import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds, workspaceEditRule } from './crm-refs';
 import { activityBodyText, plainToMarkdown, sanitizeNoteMarkdown, type NoteFormat } from './crm-note-format';
@@ -50,7 +51,7 @@ import {
   type FilterRule,
 } from './crm-filters';
 import { filterTypeFor, UNIQUE_FIELD_TYPES } from './crm-custom-fields';
-import { ASSOC_FILTER_KEYS, MAX_LIST_GROUPS, OWNER_UNASSIGNED, type AssocFilterKind, type NestedFilter } from './crm-filter-model';
+import { ASSOC_FILTER_KEYS, MAX_LIST_GROUPS, OBJECT_ASSOC_ID, OWNER_UNASSIGNED, type AssocFilterKind, type NestedFilter } from './crm-filter-model';
 export { ASSOC_FILTER_KEYS, type AssocFilterKind } from './crm-filter-model';
 import { assertUniqueCustom, hasDuplicateValues, isUniqueEntity } from './crm-unique';
 import { trashRecords } from './crm-trash';
@@ -59,7 +60,7 @@ import { changedFields } from './crm-workflow-rules';
 import { nextRepeatDue, type TaskRepeat } from './crm-task-repeat';
 import { cleanPriority, storeTaskStatus, taskStatusOf, type TaskPriority, type TaskStatus } from './tasks-shared';
 import { activityDateOrder, ACTIVITY_DATE_SORTS, type ActivityDateSort } from './crm-activity-dates';
-import { extraSortOrder, type ExtraSort } from './crm-list-sort';
+import { combineOrders, extraSortOrder, orderWithThenBy, sortColumn, type ExtraSort } from './crm-list-sort';
 import { missingRequiredFields, normalizeRequiredFields, parseRequiredFields } from './crm-stage-rules';
 import { deleteConditionsForField } from './crm-property-conditions';
 import { ensureCalcFresh, syncCalcState } from './crm-calc';
@@ -478,6 +479,8 @@ export interface ContactFilter {
    */
   scoreRules?: VisibleScoreRules;
   sort?: 'newest' | 'oldest' | 'name' | 'name_desc' | 'email' | 'email_desc' | 'score' | 'score_asc' | ActivityDateSort | ContactPropSort | ExtraSort;
+  /** "Después por": desempata `sort` (otro valor de los mismos; el de la misma columna no cuenta). */
+  sort2?: string;
   page?: number;
   pageSize?: number;
 }
@@ -667,27 +670,32 @@ function buildContactWhere(
 }
 
 const CONTACT_ORDER: Record<Exclude<NonNullable<ContactFilter['sort']>, ExtraSort>, string> = {
-  newest: 'c.created_at DESC, c.id',
-  oldest: 'c.created_at ASC, c.id',
+  newest: 'c.created_at DESC, c.rowid DESC',
+  oldest: 'c.created_at ASC, c.rowid ASC',
   name: "c.first_name COLLATE NOCASE ASC, c.last_name COLLATE NOCASE ASC, c.id",
   name_desc: "c.first_name COLLATE NOCASE DESC, c.last_name COLLATE NOCASE DESC, c.id",
   email: "c.email COLLATE NOCASE ASC, c.id",
   email_desc: "c.email COLLATE NOCASE DESC, c.id",
-  score: 'c.score DESC, c.created_at DESC, c.id',
-  score_asc: 'c.score ASC, c.created_at DESC, c.id',
+  score: 'c.score DESC, c.created_at DESC, c.rowid DESC',
+  score_asc: 'c.score ASC, c.created_at DESC, c.rowid DESC',
   ...activityDateOrders('c'),
   // Celular, dirección, provincia, código postal, zona horaria y LinkedIn (columnas de la tabla).
   ...contactPropOrders('c'),
 };
 
-/** ORDER BY del listado de contactos: el score, el que ve quien pide (ContactFilter.scoreRules). */
-function contactOrder(f: ContactFilter): string {
-  const custom = extraSortOrder('c', f.sort, f.customTypes);
+/** ORDER BY de un valor de orden de contactos (null si no lo conoce): el score, el que ve quien pide (ContactFilter.scoreRules). */
+function contactSortOrder(sort: string, f: ContactFilter): string | null {
+  const custom = extraSortOrder('c', sort, f.customTypes);
   if (custom) return custom;
-  if (f.scoreRules && (f.sort === 'score' || f.sort === 'score_asc')) {
-    return `${visibleScoreSql('c.score', 'c.score_breakdown', f.scoreRules)} ${f.sort === 'score' ? 'DESC' : 'ASC'}, c.created_at DESC, c.id`;
+  if (f.scoreRules && (sort === 'score' || sort === 'score_asc')) {
+    return `${visibleScoreSql('c.score', 'c.score_breakdown', f.scoreRules)} ${sort === 'score' ? 'DESC' : 'ASC'}, c.created_at DESC, c.rowid DESC`;
   }
-  return CONTACT_ORDER[(f.sort ?? 'newest') as keyof typeof CONTACT_ORDER] ?? CONTACT_ORDER.newest;
+  return Object.hasOwn(CONTACT_ORDER, sort) ? CONTACT_ORDER[sort as keyof typeof CONTACT_ORDER] : null;
+}
+
+/** ORDER BY del listado de contactos: `sort` y, si hay, `sort2` para los empates. */
+function contactOrder(f: ContactFilter): string {
+  return orderWithThenBy(f.sort, f.sort2, (s) => contactSortOrder(s, f), CONTACT_ORDER.newest);
 }
 
 export async function listContacts(
@@ -1242,6 +1250,8 @@ export async function mergeContacts(
     await tdb
       .prepare('DELETE FROM crm_ticket_contacts WHERE contact_id = ? AND user_id = ? AND ticket_id IN (SELECT id FROM crm_tickets WHERE contact_id = ? AND user_id = ?)')
       .run(keepId, userId, keepId, userId);
+    // Leads: los del descartado pasan al que queda, como principal o como uno de los demás (sin repetirlo).
+    await (await import('./crm-lead-assoc')).moveLeadAssoc(userId, 'contact', dropId, keepId, tdb);
     // Activities.
     await tdb
       .prepare('UPDATE crm_activities SET contact_id = ?, updated_at = ? WHERE contact_id = ?')
@@ -1409,6 +1419,8 @@ export interface CompanyFilter {
   customTypes?: Record<string, FilterFieldType>;
   ownerScope?: OwnerScope;
   sort?: 'newest' | 'oldest' | 'name' | 'name_desc' | ActivityDateSort | ExtraSort;
+  /** "Después por": desempata `sort` (otro valor de los mismos; el de la misma columna no cuenta). */
+  sort2?: string;
   page?: number;
   pageSize?: number;
 }
@@ -1479,20 +1491,18 @@ function buildCompanyWhere(userId: string, f: CompanyFilter): { where: string; a
   return { where: where.join(' AND '), args };
 }
 
+const COMPANY_ORDER: Record<string, string> = {
+  newest: 'co.created_at DESC, co.rowid DESC',
+  oldest: 'co.created_at ASC, co.rowid ASC',
+  name: 'co.name COLLATE NOCASE ASC, co.id',
+  name_desc: 'co.name COLLATE NOCASE DESC, co.id',
+  ...activityDateOrders('co'),
+};
+
+/** ORDER BY del listado de empresas: `sort` y, si hay, `sort2` para los empates. */
 function companyOrder(f: CompanyFilter): string {
-  const dateOrders = activityDateOrders('co');
-  return (
-    extraSortOrder('co', f.sort, f.customTypes) ??
-    (f.sort && f.sort in dateOrders
-      ? dateOrders[f.sort as ActivityDateSort]
-      : f.sort === 'oldest'
-        ? 'co.created_at ASC, co.id'
-        : f.sort === 'name'
-          ? 'co.name COLLATE NOCASE ASC, co.id'
-          : f.sort === 'name_desc'
-            ? 'co.name COLLATE NOCASE DESC, co.id'
-            : 'co.created_at DESC, co.id')
-  );
+  const orderOf = (s: string) => extraSortOrder('co', s, f.customTypes) ?? (Object.hasOwn(COMPANY_ORDER, s) ? COMPANY_ORDER[s] : null);
+  return orderWithThenBy(f.sort, f.sort2, orderOf, COMPANY_ORDER.newest);
 }
 
 /** Ids de las empresas que cumplen el filtro (con el alcance de quien pide), en orden, hasta `cap`. */
@@ -2047,6 +2057,8 @@ export interface DealFilter {
   customTypes?: Record<string, FilterFieldType>;
   ownerScope?: OwnerScope;
   sort?: 'newest' | 'oldest' | 'amount' | 'amount_asc' | 'close_date' | 'close_date_desc' | ActivityDateSort | ExtraSort;
+  /** "Después por": desempata `sort` (otro valor de los mismos; el de la misma columna no cuenta). */
+  sort2?: string;
   page?: number;
   pageSize?: number;
 }
@@ -2077,7 +2089,13 @@ export const STALLED_DEAL_SQL = `EXISTS (
     ) >= (CASE WHEN sx.rotting_days IS NOT NULL AND sx.rotting_days > 0 THEN sx.rotting_days ELSE 14 END) + 1
 )`;
 
-export type DealListRow = CrmDealRow & { stage_name: string | null; company_name: string | null; company_id: string | null } & PrivateRefFlags;
+export type DealListRow = CrmDealRow & {
+  stage_name: string | null;
+  company_name: string | null;
+  company_id: string | null;
+  /** Entrada a la etapa actual (lib/crm-stage-time.ts); NULL si el historial no la tiene. */
+  stage_entered_at?: string | null;
+} & PrivateRefFlags;
 
 const DEAL_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
   name: { expr: 'd.name', type: 'text' },
@@ -2110,12 +2128,62 @@ const DEAL_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
   ...activityDateAdvFields('d'),
 };
 
+/** Propiedades de un lead asociado (alias l), las mismas que LEAD_LIST_FIELDS. */
+const LEAD_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 'l.name', type: 'text' },
+  stage: { expr: 'l.stage_id', type: 'select' },
+  status: { expr: '(SELECT xls.kind FROM crm_lead_stages xls WHERE xls.id = l.stage_id)', type: 'select' },
+  source: { expr: 'l.source', type: 'select' },
+  owner: { expr: 'l.owner_id', type: 'select', owner: true },
+  created: { expr: 'l.created_at', type: 'date', date: 'utc' },
+};
+
+/** Propiedades de un ticket asociado (alias tk), las del listado de tickets. */
+const TICKET_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 'tk.name', type: 'text' },
+  pipeline: { expr: '(SELECT xts.pipeline_id FROM crm_ticket_stages xts WHERE xts.id = tk.stage_id)', type: 'select' },
+  stage: { expr: 'tk.stage_id', type: 'select' },
+  status: { expr: '(SELECT xts.kind FROM crm_ticket_stages xts WHERE xts.id = tk.stage_id)', type: 'select' },
+  priority: { expr: 'tk.priority', type: 'select' },
+  source: { expr: 'tk.source', type: 'select' },
+  owner: { expr: 'tk.owner_id', type: 'select', owner: true },
+  created: { expr: 'tk.created_at', type: 'date', date: 'utc' },
+  closedAt: { expr: 'tk.closed_at', type: 'date' },
+};
+
+/** Propiedades de fábrica del listado de tickets (alias t), para su filtro avanzado. */
+const TICKET_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 't.name', type: 'text' },
+  description: { expr: 't.description', type: 'text' },
+  pipeline: { expr: '(SELECT xts.pipeline_id FROM crm_ticket_stages xts WHERE xts.id = t.stage_id)', type: 'select' },
+  stage: { expr: 't.stage_id', type: 'select' },
+  status: { expr: '(SELECT xts.kind FROM crm_ticket_stages xts WHERE xts.id = t.stage_id)', type: 'select' },
+  priority: { expr: 't.priority', type: 'select' },
+  source: { expr: 't.source', type: 'select' },
+  owner: { expr: 't.owner_id', type: 'select', owner: true },
+  created: { expr: 't.created_at', type: 'date', date: 'utc' },
+  updated: { expr: 't.updated_at', type: 'date', date: 'utc' },
+  closedAt: { expr: 't.closed_at', type: 'date' },
+};
+
+/** Propiedades de fábrica del listado de leads (alias l), para su filtro avanzado. */
+const LEAD_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
+  ...LEAD_ASSOC_FIELDS,
+  disqualifyReason: { expr: 'l.disqualify_reason', type: 'text' },
+  updated: { expr: 'l.updated_at', type: 'date', date: 'utc' },
+  convertedAt: { expr: 'l.converted_at', type: 'date' },
+};
+
 /**
  * Cómo se llega del registro del listado (alias de afuera) a cada objeto
  * asociado (alias de adentro, el de su mapa de propiedades). La empresa de un
- * contacto cuenta la principal y las demás asociadas.
+ * contacto cuenta la principal y las demás asociadas. El lead de un deal es
+ * el que se convirtió en él. Los leads y los tickets de un contacto o una
+ * empresa son aquellos donde es el principal o uno de los demás
+ * (crm_lead_contacts, crm_lead_companies, crm_ticket_contacts,
+ * crm_ticket_companies); los tickets de un deal, los que lo tienen como deal.
  */
-const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
+const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals' | 'tickets' | 'leads', Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
   contacts: {
     company: {
       alias: 'co',
@@ -2125,6 +2193,16 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
     deal: {
       alias: 'd',
       head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.contact_id = c.id AND d.user_id = c.user_id',
+    },
+    lead: {
+      alias: 'l',
+      head: `EXISTS (SELECT 1 FROM crm_leads l WHERE l.user_id = c.user_id
+        AND (l.contact_id = c.id OR l.id IN (SELECT xfa.lead_id FROM crm_lead_contacts xfa WHERE xfa.contact_id = c.id AND xfa.user_id = c.user_id))`,
+    },
+    ticket: {
+      alias: 'tk',
+      head: `EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.user_id = c.user_id
+        AND (tk.contact_id = c.id OR tk.id IN (SELECT xfa.ticket_id FROM crm_ticket_contacts xfa WHERE xfa.contact_id = c.id AND xfa.user_id = c.user_id))`,
     },
   },
   companies: {
@@ -2137,6 +2215,16 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       alias: 'd',
       head: 'EXISTS (SELECT 1 FROM crm_deal_companies xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.company_id = co.id AND d.user_id = co.user_id',
     },
+    lead: {
+      alias: 'l',
+      head: `EXISTS (SELECT 1 FROM crm_leads l WHERE l.user_id = co.user_id
+        AND (l.company_id = co.id OR l.id IN (SELECT xfa.lead_id FROM crm_lead_companies xfa WHERE xfa.company_id = co.id AND xfa.user_id = co.user_id))`,
+    },
+    ticket: {
+      alias: 'tk',
+      head: `EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.user_id = co.user_id
+        AND (tk.company_id = co.id OR tk.id IN (SELECT xfa.ticket_id FROM crm_ticket_companies xfa WHERE xfa.company_id = co.id AND xfa.user_id = co.user_id))`,
+    },
   },
   deals: {
     company: {
@@ -2147,6 +2235,36 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       alias: 'c',
       head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_contacts c ON c.id = xfa.contact_id WHERE xfa.deal_id = d.id AND c.user_id = d.user_id',
     },
+    lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.deal_id = d.id AND l.user_id = d.user_id' },
+    ticket: { alias: 'tk', head: 'EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.deal_id = d.id AND tk.user_id = d.user_id' },
+  },
+  // Un ticket: su contacto y su empresa (el principal y los demás, crm_ticket_contacts y crm_ticket_companies) y su deal.
+  tickets: {
+    contact: {
+      alias: 'c',
+      head: `EXISTS (SELECT 1 FROM crm_contacts c WHERE c.user_id = t.user_id
+        AND (c.id = t.contact_id OR c.id IN (SELECT xfa.contact_id FROM crm_ticket_contacts xfa WHERE xfa.ticket_id = t.id AND xfa.user_id = t.user_id))`,
+    },
+    company: {
+      alias: 'co',
+      head: `EXISTS (SELECT 1 FROM crm_companies co WHERE co.user_id = t.user_id
+        AND (co.id = t.company_id OR co.id IN (SELECT xfa.company_id FROM crm_ticket_companies xfa WHERE xfa.ticket_id = t.id AND xfa.user_id = t.user_id))`,
+    },
+    deal: { alias: 'd', head: 'EXISTS (SELECT 1 FROM crm_deals d WHERE d.id = t.deal_id AND d.user_id = t.user_id' },
+  },
+  // Un lead: sus contactos y empresas (el principal y los demás, crm_lead_contacts y crm_lead_companies) y el deal que salió de convertirlo.
+  leads: {
+    contact: {
+      alias: 'c',
+      head: `EXISTS (SELECT 1 FROM crm_contacts c WHERE c.user_id = l.user_id
+        AND (c.id = l.contact_id OR c.id IN (SELECT xfa.contact_id FROM crm_lead_contacts xfa WHERE xfa.lead_id = l.id AND xfa.user_id = l.user_id))`,
+    },
+    company: {
+      alias: 'co',
+      head: `EXISTS (SELECT 1 FROM crm_companies co WHERE co.user_id = l.user_id
+        AND (co.id = l.company_id OR co.id IN (SELECT xfa.company_id FROM crm_lead_companies xfa WHERE xfa.lead_id = l.id AND xfa.user_id = l.user_id))`,
+    },
+    deal: { alias: 'd', head: 'EXISTS (SELECT 1 FROM crm_deals d WHERE d.id = l.deal_id AND d.user_id = l.user_id' },
   },
 };
 
@@ -2154,6 +2272,77 @@ const ASSOC_BASE_FIELDS: Record<AssocFilterKind, Record<string, AdvancedFieldDef
   company: COMPANY_ADV_FIELDS,
   contact: CONTACT_ADV_FIELDS,
   deal: DEAL_ADV_FIELDS,
+  lead: LEAD_ASSOC_FIELDS,
+  ticket: TICKET_ASSOC_FIELDS,
+};
+
+/**
+ * Etiquetas de asociación (`assoc.<objeto>.label`): la fila del vínculo (alias
+ * `xal`, con `label` y `labels`) unida al otro registro (su alias, para sumarle
+ * el alcance de quien mira). La empresa principal de un contacto también está
+ * en crm_contact_companies (lib/crm-assoc.ts la espeja en company_id).
+ */
+const ASSOC_LABEL_LINKS: Record<keyof typeof ASSOC_LINKS, Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
+  contacts: {
+    company: {
+      alias: 'co',
+      head: 'EXISTS (SELECT 1 FROM crm_contact_companies xal JOIN crm_companies co ON co.id = xal.company_id WHERE xal.contact_id = c.id AND co.user_id = c.user_id',
+    },
+    deal: {
+      alias: 'd',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xal JOIN crm_deals d ON d.id = xal.deal_id WHERE xal.contact_id = c.id AND d.user_id = c.user_id',
+    },
+  },
+  companies: {
+    contact: {
+      alias: 'c',
+      head: 'EXISTS (SELECT 1 FROM crm_contact_companies xal JOIN crm_contacts c ON c.id = xal.contact_id WHERE xal.company_id = co.id AND c.user_id = co.user_id',
+    },
+    deal: {
+      alias: 'd',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_companies xal JOIN crm_deals d ON d.id = xal.deal_id WHERE xal.company_id = co.id AND d.user_id = co.user_id',
+    },
+  },
+  deals: {
+    company: {
+      alias: 'co',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_companies xal JOIN crm_companies co ON co.id = xal.company_id WHERE xal.deal_id = d.id AND co.user_id = d.user_id',
+    },
+    contact: {
+      alias: 'c',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xal JOIN crm_contacts c ON c.id = xal.contact_id WHERE xal.deal_id = d.id AND c.user_id = d.user_id',
+    },
+  },
+  // Los vínculos de tickets y leads con contactos, empresas y deals no llevan etiquetas.
+  tickets: {},
+  leads: {},
+};
+
+/** Propiedades de un registro de objeto propio asociado (alias orc), las del listado del objeto. */
+const OBJECT_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 'orc.name', type: 'text' },
+  owner: { expr: 'orc.owner_id', type: 'select', owner: true },
+  created: { expr: 'orc.created_at', type: 'date', date: 'utc' },
+  updated: { expr: 'orc.updated_at', type: 'date', date: 'utc' },
+};
+
+/**
+ * Los registros de un objeto propio asociados al registro del listado
+ * (crm_object_links, del lado del registro del objeto), con OBJECT_ASSOC_ID en
+ * lugar del id del objeto (lib/crm-filters.ts fieldDefOf lo reemplaza).
+ */
+function objectAssocHead(entity: 'contact' | 'company' | 'deal' | 'ticket' | 'lead', outer: string): string {
+  return `EXISTS (SELECT 1 FROM crm_object_links xol JOIN crm_object_records orc ON orc.id = xol.record_id
+        WHERE xol.user_id = ${outer}.user_id AND xol.entity = '${entity}' AND xol.entity_id = ${outer}.id
+        AND orc.user_id = ${outer}.user_id AND orc.object_id = '${OBJECT_ASSOC_ID}'`;
+}
+
+const OBJECT_ASSOC_LINKS: Record<keyof typeof ASSOC_LINKS, { alias: string; head: string }> = {
+  contacts: { alias: 'orc', head: objectAssocHead('contact', 'c') },
+  companies: { alias: 'orc', head: objectAssocHead('company', 'co') },
+  deals: { alias: 'orc', head: objectAssocHead('deal', 'd') },
+  tickets: { alias: 'orc', head: objectAssocHead('ticket', 't') },
+  leads: { alias: 'orc', head: objectAssocHead('lead', 'l') },
 };
 
 function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, AdvancedFieldDef> {
@@ -2163,8 +2352,97 @@ function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, Adv
       const base = ASSOC_BASE_FIELDS[kind][key];
       if (base) out[`assoc.${kind}.${key}`] = { ...base, exists: link.head, existsAlias: link.alias };
     }
+    // Sus propiedades propias (`assoc.<objeto>.custom:<name>`) usan este vínculo; el tipo viene de FilterEnv.assocCustomTypes.
+    out[`assoc.${kind}.custom`] = { expr: '', type: 'text', linkOnly: true, exists: link.head, existsAlias: link.alias };
+    // Cuántos asociados tiene (los que ve quien mira: scopedAssocFilterFields).
+    const countHead = link.head.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
+    out[`assoc.${kind}.count`] = { expr: `${countHead})`, type: 'number', countHead, countAlias: link.alias };
   }
+  for (const [kind, link] of Object.entries(ASSOC_LABEL_LINKS[entity]) as Array<[AssocFilterKind, { alias: string; head: string }]>) {
+    out[`assoc.${kind}.label`] = { expr: 'xal', type: 'select', assocLabels: true, exists: link.head, existsAlias: link.alias };
+  }
+  // Registros de objetos propios (`assoc.obj:<id>.<prop>`): plantillas que fieldDefOf completa con el id del objeto.
+  const obj = OBJECT_ASSOC_LINKS[entity];
+  for (const [key, base] of Object.entries(OBJECT_ASSOC_FIELDS)) out[`assoc.obj:*.${key}`] = { ...base, exists: obj.head, existsAlias: obj.alias };
+  out['assoc.obj:*.custom'] = { expr: '', type: 'text', linkOnly: true, exists: obj.head, existsAlias: obj.alias };
+  // Las etiquetas del vínculo con el registro (las del objeto propio, lista JSON en xol.labels).
+  out['assoc.obj:*.label'] = { expr: 'xol', type: 'select', assocLabels: true, labelList: true, exists: obj.head, existsAlias: obj.alias };
+  const objCountHead = obj.head.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
+  out['assoc.obj:*.count'] = { expr: `${objCountHead})`, type: 'number', countHead: objCountHead, countAlias: obj.alias };
   return out;
+}
+
+/**
+ * Cómo se llega de un registro de objeto propio (alias `r`, el del listado
+ * del objeto) a sus contactos, empresas, deals, leads y tickets asociados
+ * (crm_object_links del lado del registro).
+ */
+const RECORD_ASSOC_TABLES: Record<AssocFilterKind, { table: string; alias: string }> = {
+  contact: { table: 'crm_contacts', alias: 'c' },
+  company: { table: 'crm_companies', alias: 'co' },
+  deal: { table: 'crm_deals', alias: 'd' },
+  lead: { table: 'crm_leads', alias: 'l' },
+  ticket: { table: 'crm_tickets', alias: 'tk' },
+};
+
+function recordAssocHead(kind: AssocFilterKind): { alias: string; head: string } {
+  const { table, alias } = RECORD_ASSOC_TABLES[kind];
+  return {
+    alias,
+    head: `EXISTS (SELECT 1 FROM crm_object_links xol JOIN ${table} ${alias} ON ${alias}.id = xol.entity_id
+        WHERE xol.record_id = r.id AND xol.user_id = r.user_id AND xol.entity = '${kind}' AND ${alias}.user_id = r.user_id`,
+  };
+}
+
+/**
+ * Otros registros de objetos propios asociados al registro (`assoc.obj:<id>.*`,
+ * con OBJECT_ASSOC_ID en lugar del id del objeto): el par se guarda una vez,
+ * desde cualquiera de las dos puntas.
+ */
+const RECORD_OBJECT_ASSOC_HEAD = `EXISTS (SELECT 1 FROM crm_object_records orc WHERE orc.user_id = r.user_id AND orc.object_id = '${OBJECT_ASSOC_ID}'
+        AND orc.id != r.id AND orc.id IN (
+          SELECT xol.entity_id FROM crm_object_links xol WHERE xol.user_id = r.user_id AND xol.record_id = r.id AND xol.entity = 'record'
+          UNION SELECT xol.record_id FROM crm_object_links xol WHERE xol.user_id = r.user_id AND xol.entity = 'record' AND xol.entity_id = r.id)`;
+
+/**
+ * Lo mismo que RECORD_OBJECT_ASSOC_HEAD con la fila del vínculo a la vista
+ * (alias xol, en cualquiera de las dos direcciones), para sus etiquetas.
+ */
+const RECORD_OBJECT_LINK_HEAD = `EXISTS (SELECT 1 FROM crm_object_links xol JOIN crm_object_records orc ON orc.user_id = r.user_id
+        AND orc.object_id = '${OBJECT_ASSOC_ID}' AND orc.id != r.id
+        AND ((xol.record_id = r.id AND orc.id = xol.entity_id) OR (xol.entity_id = r.id AND orc.id = xol.record_id))
+        WHERE xol.user_id = r.user_id AND xol.entity = 'record'`;
+
+const RECORD_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = (() => {
+  const out: Record<string, AdvancedFieldDef> = {};
+  for (const kind of Object.keys(RECORD_ASSOC_TABLES) as AssocFilterKind[]) {
+    const link = recordAssocHead(kind);
+    for (const key of ASSOC_FILTER_KEYS[kind]) {
+      const base = ASSOC_BASE_FIELDS[kind][key];
+      if (base) out[`assoc.${kind}.${key}`] = { ...base, exists: link.head, existsAlias: link.alias };
+    }
+    // Sus propiedades propias (`assoc.<objeto>.custom:<name>`); el tipo viene de FilterEnv.assocCustomTypes.
+    out[`assoc.${kind}.custom`] = { expr: '', type: 'text', linkOnly: true, exists: link.head, existsAlias: link.alias };
+    const countHead = link.head.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
+    out[`assoc.${kind}.count`] = { expr: `${countHead})`, type: 'number', countHead, countAlias: link.alias };
+    // Las etiquetas del vínculo (las del objeto del listado, lista JSON en xol.labels).
+    out[`assoc.${kind}.label`] = { expr: 'xol', type: 'select', assocLabels: true, labelList: true, exists: link.head, existsAlias: link.alias };
+  }
+  out['assoc.obj:*.label'] = { expr: 'xol', type: 'select', assocLabels: true, labelList: true, exists: RECORD_OBJECT_LINK_HEAD, existsAlias: 'orc' };
+  for (const [key, base] of Object.entries(OBJECT_ASSOC_FIELDS)) out[`assoc.obj:*.${key}`] = { ...base, exists: RECORD_OBJECT_ASSOC_HEAD, existsAlias: 'orc' };
+  out['assoc.obj:*.custom'] = { expr: '', type: 'text', linkOnly: true, exists: RECORD_OBJECT_ASSOC_HEAD, existsAlias: 'orc' };
+  const objCountHead = RECORD_OBJECT_ASSOC_HEAD.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
+  out['assoc.obj:*.count'] = { expr: `${objCountHead})`, type: 'number', countHead: objCountHead, countAlias: 'orc' };
+  return out;
+})();
+
+/**
+ * Las propiedades de los asociados de un registro de objeto propio para su
+ * listado (lib/crm-objects.ts), con el alcance de quien mira: solo cuentan los
+ * asociados que ve.
+ */
+export function recordAssocFilterFields(scope: OwnerScope | undefined): Record<string, AdvancedFieldDef> {
+  return scopedAssocFilterFields(RECORD_ASSOC_FIELDS, scope);
 }
 
 /** Propiedades de fábrica que admite el filtro avanzado de cada objeto (las propias van como `custom:<name>`). */
@@ -2172,6 +2450,8 @@ export const CRM_FILTER_FIELDS = {
   contacts: { alias: 'c', fields: { ...CONTACT_ADV_FIELDS, ...assocFilterFields('contacts') } },
   companies: { alias: 'co', fields: { ...COMPANY_ADV_FIELDS, ...assocFilterFields('companies') } },
   deals: { alias: 'd', fields: { ...DEAL_ADV_FIELDS, ...assocFilterFields('deals') } },
+  tickets: { alias: 't', fields: { ...TICKET_ADV_FIELDS, ...assocFilterFields('tickets') } },
+  leads: { alias: 'l', fields: { ...LEAD_ADV_FIELDS, ...assocFilterFields('leads') } },
 } as const;
 
 /**
@@ -2183,8 +2463,17 @@ function scopedAssocFilterFields(fields: Record<string, AdvancedFieldDef>, scope
   const out = { ...fields };
   for (const [key, def] of Object.entries(fields)) {
     if (def.exists && def.existsAlias) out[key] = { ...def, exists: `${def.exists} AND ${inlineScopeSql(def.existsAlias, scope)}` };
+    if (def.countHead && def.countAlias) out[key] = { ...def, expr: `${def.countHead} AND ${inlineScopeSql(def.countAlias, scope)})` };
   }
   return out;
+}
+
+/**
+ * Las propiedades del filtro avanzado de tickets o leads con el alcance de
+ * quien mira (lib/crm-tickets.ts y lib/crm-leads.ts arman su WHERE con esto).
+ */
+export function scopedListFilterFields(entity: 'tickets' | 'leads', scope: OwnerScope | undefined): Record<string, AdvancedFieldDef> {
+  return scopedFilterFields(CRM_FILTER_FIELDS[entity].fields, scope);
 }
 
 /** El mapa de propiedades de un listado con todo lo que depende del alcance de quien mira. */
@@ -2193,14 +2482,28 @@ function scopedFilterFields(fields: Record<string, AdvancedFieldDef>, scope: Own
 }
 
 const DEAL_ORDER: Record<Exclude<NonNullable<DealFilter['sort']>, ExtraSort>, string> = {
-  newest: 'd.created_at DESC, d.id',
-  oldest: 'd.created_at ASC, d.id',
+  newest: 'd.created_at DESC, d.rowid DESC',
+  oldest: 'd.created_at ASC, d.rowid ASC',
   amount: 'd.amount DESC, d.id',
   amount_asc: 'd.amount ASC, d.id',
   close_date: "d.close_date IS NULL, d.close_date ASC, d.id",
   close_date_desc: "d.close_date IS NULL, d.close_date DESC, d.id",
   ...activityDateOrders('d'),
 };
+
+function dealSortOrder(sort: string | undefined, customTypes: DealFilter['customTypes']): string | null {
+  const key = sort ?? 'newest';
+  return extraSortOrder('d', key, customTypes) ?? (Object.hasOwn(DEAL_ORDER, key) ? DEAL_ORDER[key as keyof typeof DEAL_ORDER] : null);
+}
+
+/** ORDER BY de la tabla de deals: `sort` y, si hay, `sort2` para los empates. */
+function dealOrder(f: Pick<DealFilter, 'sort' | 'sort2' | 'customTypes'>): string {
+  const primary = dealSortOrder(f.sort, f.customTypes) ?? DEAL_ORDER.newest;
+  const sort = f.sort ?? 'newest';
+  if (!f.sort2 || sortColumn(f.sort2) === sortColumn(sort) || sortColumn(sort) === 'created') return primary;
+  const secondary = sortColumn(f.sort2) === 'created' ? null : dealSortOrder(f.sort2, f.customTypes);
+  return secondary ? combineOrders(primary, secondary) : primary;
+}
 
 /** Condiciones de los filtros de deals (tabla y board) sobre el alias `d`. */
 function appendDealFilters(where: string[], args: Array<string | number>, f: Omit<DealFilter, 'pipelineId'>): void {
@@ -2265,7 +2568,7 @@ export async function listDealIds(userId: string, f: DealFilter, cap: number): P
   appendDealFilters(where, args, f);
   const whereSql = where.join(' AND ');
   const total = ((await db.prepare(`SELECT COUNT(*) AS c FROM crm_deals d WHERE ${whereSql}`).get(...args)) as { c: number }).c;
-  const order = extraSortOrder('d', f.sort, f.customTypes) ?? DEAL_ORDER[(f.sort ?? 'newest') as keyof typeof DEAL_ORDER] ?? DEAL_ORDER.newest;
+  const order = dealOrder(f);
   const rows = (await db
     .prepare(`SELECT d.id FROM crm_deals d WHERE ${whereSql} ORDER BY ${order} LIMIT ?`)
     .all(...args, Math.max(0, Math.floor(cap)))) as Array<{ id: string }>;
@@ -2296,16 +2599,47 @@ export async function listDeals(
       `SELECT d.*, s.name AS stage_name,
          (SELECT co.name FROM crm_deal_companies pdc JOIN crm_companies co ON co.id = pdc.company_id
           WHERE pdc.deal_id = d.id AND pdc.is_primary = 1) AS company_name,
-         (SELECT pdc.company_id FROM crm_deal_companies pdc WHERE pdc.deal_id = d.id AND pdc.is_primary = 1) AS company_id
+         (SELECT pdc.company_id FROM crm_deal_companies pdc WHERE pdc.deal_id = d.id AND pdc.is_primary = 1) AS company_id,
+         ${stageEnteredSql('d')} AS stage_entered_at
        FROM crm_deals d
        LEFT JOIN crm_stages s ON s.id = d.stage_id
        WHERE ${whereSql}
-       ORDER BY ${extraSortOrder('d', f.sort, f.customTypes) ?? DEAL_ORDER[(f.sort ?? 'newest') as keyof typeof DEAL_ORDER] ?? DEAL_ORDER.newest}
+       ORDER BY ${dealOrder(f)}
        LIMIT ? OFFSET ?`,
     )
     .all(...args, pageSize, (page - 1) * pageSize)) as DealListRow[];
   // La empresa primaria que la persona no ve sale como "Registro privado".
   return { rows: await maskPrivateRefs(userId, rows, [PRIVATE_REFS.company(['company_name'])], f.ownerScope, db), total };
+}
+
+export interface DealTotals {
+  count: number;
+  /** Montos en la moneda base del workspace. */
+  amount: number;
+  /** Monto por la probabilidad de su etapa. */
+  weighted: number;
+  /** Monto de los deals en etapas ganadas. */
+  won: number;
+}
+
+/** Totales de la tabla de deals: todo lo que cumple el filtro (no solo la página), con el alcance de quien pide. */
+export async function dealTotals(userId: string, f: DealFilter): Promise<DealTotals> {
+  const where: string[] = ['d.user_id = ?', 'd.pipeline_id = ?'];
+  const args: Array<string | number> = [userId, f.pipelineId];
+  appendDealFilters(where, args, f);
+  const amt = baseAmountSql('d');
+  const r = (await getDb()
+    .prepare(
+      `SELECT COUNT(*) AS count,
+         COALESCE(SUM(${amt}), 0) AS amount,
+         COALESCE(SUM(${amt} * COALESCE(s.probability, 0) / 100.0), 0) AS weighted,
+         COALESCE(SUM(CASE WHEN s.is_won = 1 THEN ${amt} END), 0) AS won
+       FROM crm_deals d
+       LEFT JOIN crm_stages s ON s.id = d.stage_id
+       WHERE ${where.join(' AND ')}`,
+    )
+    .get(...args)) as DealTotals;
+  return { count: Number(r.count), amount: Number(r.amount), weighted: Number(r.weighted), won: Number(r.won) };
 }
 
 export interface BoardDeal extends CrmDealRow, PrivateRefFlags {
@@ -2319,9 +2653,12 @@ export interface BoardDeal extends CrmDealRow, PrivateRefFlags {
   last_email_at: string | null;
   /** amount convertido a la moneda base del workspace (totales del board). */
   amount_base: number;
-  /** Calculados en la page (días desde created_at / última actividad). */
+  /** Entrada a la etapa actual (lib/crm-stage-time.ts); NULL si el historial no la tiene. */
+  stage_entered_at?: string | null;
+  /** Calculados en la page (días desde created_at / última actividad / entrada a la etapa). */
   age_days?: number;
   idle_days?: number;
+  stage_days?: number | null;
   /** Score con IA guardado (lib/crm-ai.ts) y su primera razón. */
   ai_score?: number | null;
   ai_reason?: string;
@@ -2369,6 +2706,7 @@ export async function listDealsForBoard(
             JOIN crm_email_contacts ec ON ec.contact_id = edc.contact_id
             JOIN crm_emails e ON e.id = ec.email_id
           WHERE edc.deal_id = d.id AND e.sent_at != '') AS last_email_at,
+         ${stageEnteredSql('d')} AS stage_entered_at,
          ${baseAmountSql('d')} AS amount_base
        FROM crm_deals d
        LEFT JOIN crm_contacts c ON c.id = (
@@ -2812,6 +3150,8 @@ export async function moveDeal(
     pipelineRules?: boolean;
     /** Quien mueve escribió la fecha de cierre en este mismo movimiento: no se pisa con la de hoy. */
     keepCloseDate?: boolean;
+    /** "Deshacer" del board: vuelve a la etapa de recién y borra del historial el paso equivocado (undoStageEntry). */
+    undo?: boolean;
   } = {},
 ): Promise<MoveDealResult> {
   const db = getDb();
@@ -2909,7 +3249,10 @@ export async function moveDeal(
   }
   const oldStageId = deal.stage_id;
   // Historial completo de etapas (recorrido de deals, lib/crm-stage-history.ts).
-  if (oldStageId !== stageId) await recordStageEntry({ userId, dealId: id, pipelineId: deal.pipeline_id, stageId, at: ts }, db);
+  if (oldStageId !== stageId) {
+    const entry = { userId, dealId: id, pipelineId: deal.pipeline_id, stageId, at: ts };
+    await (opts.undo ? undoStageEntry(entry, db) : recordStageEntry(entry, db));
+  }
   if (oldStageName !== stage.name) {
     await db
       .prepare(
@@ -3207,7 +3550,49 @@ export async function createActivity(
     const data = taskEventPayload(created);
     await emitEvent(userId, 'task.created', data, await crmEventOptions(userId, 'task.created', data));
   }
+  // Una tarea cuenta recién cuando se completa (como la "Última actividad").
+  if (created.type !== 'task' || created.done === 1) await fireActivityLogged(userId, id);
   return created;
+}
+
+/**
+ * Se registró una actividad (o se completó una tarea): los workflows por
+ * criterios que miran la actividad de su contacto, empresa o deal los
+ * revisan (como los criterios de actividad de HubSpot). Solo dispara si algún
+ * workflow prendido tiene un criterio de actividad, así registrar notas no
+ * cuesta nada en un workspace que no los usa. Nunca tira.
+ */
+async function fireActivityLogged(userId: string, activityId: string): Promise<void> {
+  try {
+    const db = getDb();
+    const watched = await db
+      .prepare(
+        `SELECT 1 FROM crm_workflows w JOIN crm_workflow_triggers t ON t.workflow_id = w.id
+         WHERE w.user_id = ? AND w.enabled = 1 AND t.type = 'criteria_met' AND instr(w.settings, '"@activity"') > 0 LIMIT 1`,
+      )
+      .get(userId);
+    if (!watched) return;
+    const row = (await db
+      .prepare('SELECT contact_id, company_id, deal_id FROM crm_activities WHERE id = ? AND user_id = ?')
+      .get(activityId, userId)) as { contact_id: string | null; company_id: string | null; deal_id: string | null } | undefined;
+    if (!row) return;
+    const links = (await db
+      .prepare('SELECT kind, record_id FROM crm_activity_links WHERE activity_id = ? AND user_id = ?')
+      .all(activityId, userId)) as Array<{ kind: 'contact' | 'company' | 'deal'; record_id: string }>;
+    const records = new Map<string, { entity: 'contact' | 'company' | 'deal'; id: string }>();
+    const add = (entity: 'contact' | 'company' | 'deal', id: string | null) => {
+      if (id) records.set(`${entity}:${id}`, { entity, id });
+    };
+    add('contact', row.contact_id);
+    add('company', row.company_id);
+    add('deal', row.deal_id);
+    for (const l of links) add(l.kind, l.record_id);
+    for (const r of records.values()) {
+      await fireEvent(userId, { type: 'criteria_met', entity: r.entity, entityId: r.id, payload: { changed: ['@activity'] } });
+    }
+  } catch {
+    /* no debe bloquear la operación principal */
+  }
 }
 
 export async function updateActivity(
@@ -3290,6 +3675,8 @@ export async function updateActivity(
     const data = taskEventPayload(updated);
     await emitEvent(userId, 'task.completed', data, await crmEventOptions(userId, 'task.completed', data));
   }
+  // Una tarea completada cuenta como actividad desde ahora: los criterios de actividad la revisan.
+  if (data.done === true && existing.done === 0 && updated.type === 'task') await fireActivityLogged(userId, id);
   if (data.done === true && existing.done === 0 && (await spawnNextRepeat(userId, updated, db))) {
     return (await db.prepare('SELECT * FROM crm_activities WHERE id = ?').get(id)) as CrmActivityRow;
   }
@@ -3987,7 +4374,7 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
          LEFT JOIN crm_ticket_pipelines p ON p.id = s.pipeline_id
          LEFT JOIN users u ON u.id = t.owner_id
          WHERE ${where}
-         ORDER BY t.created_at DESC, t.id
+         ORDER BY t.created_at DESC, t.rowid DESC
          LIMIT ${LIST_DETAIL_CAP}`,
       )
       .all(...args)) as ListTicketRow[];
@@ -4001,7 +4388,7 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
          LEFT JOIN crm_lead_stages s ON s.id = l.stage_id
          LEFT JOIN users u ON u.id = l.owner_id
          WHERE ${where}
-         ORDER BY l.created_at DESC, l.id
+         ORDER BY l.created_at DESC, l.rowid DESC
          LIMIT ${LIST_DETAIL_CAP}`,
       )
       .all(...args)) as ListLeadRow[];
@@ -4017,7 +4404,7 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
             WHERE ct.company_id = co.id${countScope.sql}) AS contact_count
          FROM ${from}
          WHERE ${where}
-         ORDER BY co.created_at DESC, co.id
+         ORDER BY co.created_at DESC, co.rowid DESC
          LIMIT ${LIST_DETAIL_CAP}`,
       )
       .all(...countScope.args, ...args)) as CompanyListRow[];
@@ -4034,7 +4421,7 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
          LEFT JOIN crm_stages s ON s.id = d.stage_id
          LEFT JOIN crm_pipelines p ON p.id = d.pipeline_id
          WHERE ${where}
-         ORDER BY d.created_at DESC, d.id
+         ORDER BY d.created_at DESC, d.rowid DESC
          LIMIT ${LIST_DETAIL_CAP}`,
       )
       .all(...args)) as ListDealRow[];
@@ -4047,7 +4434,7 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
        FROM ${from}
        LEFT JOIN crm_companies co ON co.id = c.company_id
        WHERE ${where}
-       ORDER BY ${list.kind === 'dynamic' ? CONTACT_ORDER.newest : 'c.created_at DESC'}
+       ORDER BY ${list.kind === 'dynamic' ? CONTACT_ORDER.newest : 'c.created_at DESC, c.rowid DESC'}
        LIMIT ${LIST_DETAIL_CAP}`,
     )
     .all(...args)) as ContactListRow[];

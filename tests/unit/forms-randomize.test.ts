@@ -29,4 +29,25 @@ describe('shuffleChoices', () => {
     shuffleChoices(def, 3);
     expect(def.questions[0].choices).toEqual(choices);
   });
+
+  it('keeps pinned and exclusive options at the end, in their original order', () => {
+    const mixed = [
+      { id: 'other', label: 'Other', pinned: true },
+      ...choices,
+      { id: 'none', label: 'None', exclusive: true },
+      { id: 'idk', label: "I don't know", pinned: true },
+    ];
+    const pinnedDef = { ...def, questions: [{ ...q('p', true), choices: mixed }] };
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const ids = shuffleChoices(pinnedDef, seed).questions[0].choices!.map((c) => c.id);
+      expect(ids.slice(-3)).toEqual(['other', 'none', 'idk']);
+      expect(ids.slice(0, -3).sort()).toEqual(choices.map((c) => c.id).sort());
+    }
+  });
+
+  it('ignores pinned when the question is not randomized', () => {
+    const list = [{ id: 'other', label: 'Other', pinned: true }, ...choices];
+    const plain = { ...def, questions: [{ ...q('p'), choices: list }] };
+    expect(shuffleChoices(plain, 4).questions[0].choices!.map((c) => c.id)).toEqual(list.map((c) => c.id));
+  });
 });
