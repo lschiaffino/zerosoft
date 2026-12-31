@@ -48,12 +48,23 @@ export interface SpeakerResolveOptions {
   unknownLabel: string;
 }
 
-function sideOf(name: string, internal: Set<string>, internalFirst: Set<string>): SpeakerSide {
+const nameWords = (n: string) => n.replace(/\(.*\)/, '').trim().split(/\s+/).filter(Boolean);
+
+function sideOf(name: string, internal: Set<string>, internalWords: string[][]): SpeakerSide {
   const n = norm(name);
   if (internal.has(n)) return 'internal';
-  // Meet muestra a veces solo el nombre de pila, o "Ana (vos)".
-  const first = n.replace(/\(.*\)/, '').trim().split(/\s+/)[0];
-  return first && internalFirst.has(first) && !n.includes('@') ? 'internal' : 'external';
+  if (n.includes('@')) return 'external';
+  // Meet muestra a veces solo el nombre de pila, o "Ana (vos)", o un apellido
+  // de más: cuenta si un nombre es el comienzo del otro ("Juan" o "Juan García
+  // López" para "Juan García"), no si solo coincide el de pila ("Juan Pérez").
+  const words = nameWords(n);
+  return internalWords.some((iw) => {
+    const k = Math.min(iw.length, words.length);
+    if (!k || (k === 1 && words[0].length <= 2)) return false;
+    return iw.slice(0, k).every((w, i) => w === words[i]);
+  })
+    ? 'internal'
+    : 'external';
 }
 
 /**
@@ -109,13 +120,13 @@ export function resolveSpeakers(
   named.sort((x, y) => x.a - y.a);
 
   const internal = new Set(opts.internalNames.map(norm).filter(Boolean));
-  const internalFirst = new Set([...internal].map((n) => n.split(/\s+/)[0]).filter((n) => n.length > 2));
+  const internalWords = [...internal].map(nameWords);
   const ids = new Map<string, Speaker>();
   const speakerFor = (name: string): Speaker => {
     const k = norm(name);
     let s = ids.get(k);
     if (!s) {
-      s = { id: `s${ids.size + 1}`, name, side: sideOf(name, internal, internalFirst) };
+      s = { id: `s${ids.size + 1}`, name, side: sideOf(name, internal, internalWords) };
       ids.set(k, s);
     }
     return s;
