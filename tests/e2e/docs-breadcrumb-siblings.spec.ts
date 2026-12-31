@@ -52,7 +52,11 @@ test('Docs: the breadcrumb "/" lists the pages next to this one and opens anothe
   const menu = page.getByRole('menu', { name: `Pages in Handbook ${t.tag}` });
   await expect(menu).toBeVisible();
   // En el orden del sidebar, sin la de la papelera ni la subpágina de Beta.
-  await expect(menu.getByRole('menuitem')).toHaveText([`Alpha ${t.tag}`, `Beta ${t.tag}`, `Gamma ${t.tag}`]);
+  // Sin posición propia el sidebar las ordena por la última edición (lib/docs.ts): el orden se toma del API.
+  const listed = (await (await request.get(`/api/docs/pages?parent=${t.handbook}`)).json()) as { rows: Array<{ title: string }> };
+  const order = listed.rows.map((r) => r.title);
+  expect([...order].sort()).toEqual([`Alpha ${t.tag}`, `Beta ${t.tag}`, `Gamma ${t.tag}`]);
+  await expect(menu.getByRole('menuitem')).toHaveText(order);
   const current = menu.getByRole('menuitem', { name: `Beta ${t.tag}` });
   await expect(current).toHaveAttribute('aria-current', 'page');
   await expect(current).toBeFocused();
