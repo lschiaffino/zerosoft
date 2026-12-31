@@ -50,6 +50,22 @@ describe('apps "Próximamente"', () => {
       expect(tagline.toLowerCase(), locale).toMatch(new RegExp(word));
     }
   });
+  it('el hero del home cuenta las demás herramientas desde el catálogo, sin un número fijo', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { AVAILABLE_PRODUCT_KEYS } = await import('@/lib/products');
+    const page = readFileSync('app/[locale]/page.tsx', 'utf8');
+    expect(page).toMatch(/h\('hero\.sub', \{ more: AVAILABLE_PRODUCT_KEYS\.length - HERO_NAMED_TOOLS \}\)/);
+    const named = Number(page.match(/const HERO_NAMED_TOOLS = (\d+);/)?.[1]);
+    expect(AVAILABLE_PRODUCT_KEYS.length - named).toBeGreaterThan(0);
+    for (const locale of ['en', 'es', 'pt']) {
+      const sub = JSON.parse(readFileSync(`messages/${locale}/common.json`, 'utf8')).home.hero.sub as string;
+      expect(sub, locale).toContain('{more}');
+      expect(sub.replace('$0', ''), locale).not.toMatch(/\d/);
+      // Las herramientas nombradas antes de {more} son exactamente HERO_NAMED_TOOLS.
+      const before = sub.split('{more}')[0];
+      expect(['HubSpot', 'Calendly', 'Linear', 'Notion', 'Bitly'].filter((n) => before.includes(n)).length, locale).toBe(named);
+    }
+  });
 });
 
 describe('pageMetadata', () => {
