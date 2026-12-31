@@ -7,6 +7,7 @@ import { avatarHue, longWhen, api } from './api';
 import { formatTimeAgo } from '@/lib/datetime';
 import Avatar from '@/components/groups/wa/Avatar';
 import { fileSize } from '@/components/groups/wa/format';
+import { textLinks } from './text-links';
 import { EMAIL_ATTACHMENT_MAX_BYTES } from '@/lib/inbox/attachments-shared';
 import { chatName, phoneLabel } from './wa/util';
 import { parseRecipients, recipientLabel, recipientLine } from './email-recipients';
@@ -34,27 +35,17 @@ export interface ThreadDetail {
   focus?: string;
 }
 
-/** Partes de un texto con links clicables (con y sin https://) y emails. */
+/** Partes de un texto con links clicables (con y sin https://) y emails, con la regla de los chats (text-links.ts). */
 function linkify(text: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  const re = /(https?:\/\/[^\s<]+|www\.[^\s<]+|[\w.+-]+@[\w-]+\.[\w.-]+)/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  let i = 0;
-  while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index));
-    const raw = m[0].replace(/[).,;:!?]+$/, '');
-    const href = raw.includes('@') && !raw.startsWith('http') ? `mailto:${raw}` : raw.startsWith('www.') ? `https://${raw}` : raw;
-    out.push(
-      <a key={i++} href={href} target="_blank" rel="noopener noreferrer nofollow">
-        {raw}
-      </a>,
-    );
-    last = m.index + raw.length;
-    re.lastIndex = last;
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return out;
+  return textLinks(text).map((p, i) =>
+    p.href ? (
+      <a key={i} href={p.href} target="_blank" rel="noopener noreferrer nofollow">
+        {p.text}
+      </a>
+    ) : (
+      p.text
+    ),
+  );
 }
 
 /** Separa el texto propio de la parte citada de un correo. */
