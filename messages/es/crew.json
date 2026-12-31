@@ -603,5 +603,13 @@
     "down": "Todavía no contesta nada en el puerto elegido. Levantá el dev server en una pestaña de terminal y recargá.",
     "limited": "Demasiados pedidos. Esperá un minuto y recargá.",
     "notConfigured": "La vista previa privada no está configurada en este servidor."
+  },
+  "scope": {
+    "label": "Qué cambios",
+    "all": "Todos los cambios ({n})",
+    "last": "Última ronda ({n})",
+    "lastHint": "Solo los archivos que cambió el último seguimiento.",
+    "none": "El último seguimiento no cambió ningún archivo.",
+    "reverted": "{n, plural, one {# archivo volvió a como estaba en la rama base:} other {# archivos volvieron a como estaban en la rama base:}}"
   }
 }

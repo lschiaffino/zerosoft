@@ -306,6 +306,16 @@ export function fakePatch(round = 0): string {
 
 export const FAKE_PATCH = fakePatch(0);
 
+/**
+ * Un pedido con "[docs]" deja además docs/setup.md, siempre igual: un seguimiento que también lo lleva no lo cambia, y
+ * uno sin "[docs]" lo saca (queda como en la rama base). Para probar "Última ronda" (lib/crew/last-round).
+ */
+function fakeDocs(prompt: string): boolean {
+  return prompt.includes('[docs]');
+}
+const FAKE_DOCS = ['# Setup', '', 'Node 22 or newer.'];
+export const FAKE_DOCS_PATCH = ['diff --git a/docs/setup.md b/docs/setup.md', 'new file mode 100644', 'index 0000000..b7d6715', '--- /dev/null', '+++ b/docs/setup.md', `@@ -0,0 +1,${FAKE_DOCS.length} @@`, ...FAKE_DOCS.map((l) => `+${l}`), ''].join('\n');
+
 // ---------- Estado y salida ----------
 
 export interface RunStatus {
@@ -392,7 +402,10 @@ export async function collectRun(task: FakeTask & { sandboxName: string; command
     const round = task.round ?? 0;
     const readme = fakeReadme(round);
     const content = Buffer.from(['# Project', '', 'A small example project.', '', ...readme, ''].join('\n')).toString('base64');
-    return { patch: fakePatch(round), truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: readme.length + 1, deletions: 0, filesChanged: 1, logTail, usage, collected: true };
+    const result: RunResult = { patch: fakePatch(round), truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: readme.length + 1, deletions: 0, filesChanged: 1, logTail, usage, collected: true };
+    if (!fakeDocs(task.prompt)) return result;
+    const docs = { path: 'docs/setup.md', status: 'added', content: Buffer.from(`${FAKE_DOCS.join('\n')}\n`).toString('base64'), mode: '100644' };
+    return { ...result, patch: `${result.patch}${FAKE_DOCS_PATCH}`, files: [...(result.files as unknown[]), docs], additions: result.additions + FAKE_DOCS.length, filesChanged: 2 };
   }
   const secrets = knownSecrets([], task.keys);
   const sbx = await getSandbox(task.sandboxName);
