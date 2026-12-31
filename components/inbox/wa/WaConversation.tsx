@@ -119,6 +119,11 @@ export interface WaThreadDetail {
 
 const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
+/** Se puede reenviar: guardado, no borrado, no aviso de sistema ni "ver una vez", con algo que mandar. */
+function canForwardMsg(m: MessageDto): boolean {
+  return !isTempId(m.id) && !m.revoked && m.mediaType !== 'system' && !m.meta?.viewOnce && !(m.fromMe && m.status === 'failed') && (m.mediaType ? m.hasMedia : Boolean(m.body?.trim()));
+}
+
 function senderKey(m: MessageDto): string {
   return m.fromMe ? 'me' : m.senderHandle || m.senderName || 'them';
 }
@@ -259,8 +264,6 @@ const WaConversation = forwardRef<
   // Toque largo (teléfono): el mensaje marcado con su menú abajo. Selección: varios mensajes con la barra en lugar del campo.
   const [held, setHeld] = useState<{ id: string; el: HTMLElement } | null>(null);
   // Lo que el reenvío acepta (lo mismo que rechaza el servidor): ni borrado, ni "ver una vez", ni sin salir, ni un archivo que no está.
-  const canForwardMsg = (m: MessageDto) =>
-    !isTempId(m.id) && !m.revoked && m.mediaType !== 'system' && !m.meta?.viewOnce && !(m.fromMe && m.status === 'failed') && (m.mediaType ? m.hasMedia : Boolean(m.body?.trim()));
   const canPickMsg = (m: MessageDto, forward: boolean) => !isTempId(m.id) && (!forward || canForwardMsg(m));
   const selection = useMessageSelection({
     resetKey: thread.id,
@@ -975,6 +978,8 @@ const WaConversation = forwardRef<
           createdAt: m.sentAt,
           avatar: m.fromMe ? undefined : group ? { src: avatars.get(m.senderHandle) ?? '', seed: m.senderHandle || m.senderName, kind: 'dm' as const } : { src: thread.avatar, seed: thread.id, kind: 'dm' as const },
           viewOnce: Boolean(m.meta?.viewOnce),
+          starred: Boolean(m.starred),
+          forwardable: canForwardMsg(m),
         })),
     [messages, names, avatars, group, name, thread.avatar, thread.id, w],
   );
@@ -1895,6 +1900,11 @@ const WaConversation = forwardRef<
           onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)}
           onClose={() => setViewerAt(null)}
           onShowInChat={(id) => window.setTimeout(() => jumpTo(id), 0)}
+          onStar={(id) => {
+            const m = messages.find((x) => x.id === id);
+            if (m) void act(m, { action: m.starred ? 'unstar' : 'star' });
+          }}
+          onForward={(id) => window.setTimeout(() => selection.startForward(id), 0)}
         />
       )}
       <ContactPicker open={contactOpen} chatId={thread.id} onClose={() => setContactOpen(false)} source={contactSource} />

@@ -342,6 +342,14 @@ const parity: ProductParity = {
       ],
       competitorHas: false,
     }),
+    row('wa-viewer-star-forward', 'inbox', ['Star and forward from the media viewer', 'Destacar y reenviar desde el visor', 'Favoritar e encaminhar pelo visualizador'], 'have', {
+      detail: [
+        'Like the WhatsApp Web viewer, the header has Star (filled when starred, the viewer stays open) and Forward, which closes the viewer and leaves that photo or video picked to forward, as Forward in the message menu. On a phone the buttons fit and the name is cut. Tested with the fake provider',
+        'Como el visor de WhatsApp Web, la cabecera tiene Destacar (llena si está destacada, el visor sigue abierto) y Reenviar, que cierra el visor y deja esa foto o video elegido para reenviar, como Reenviar en el menú del mensaje. En el teléfono los botones entran y el nombre se corta. Probado con el proveedor falso',
+        'Como o visualizador do WhatsApp Web, o cabeçalho tem Favoritar (cheia quando favoritada, o visualizador continua aberto) e Encaminhar, que fecha o visualizador e deixa essa foto ou vídeo selecionado para encaminhar, como Encaminhar no menu da mensagem. No celular os botões cabem e o nome é cortado. Testado com o provedor falso',
+      ],
+      competitorHas: false,
+    }),
     row('wa-mention-all', 'inbox', ['@all in groups: mention everyone', '@all en grupos: mencionar a todos', '@all em grupos: mencionar todos'], 'partial', {
       detail: [
         'Type @ in a group and Everyone comes first: it writes @all (@todos in Spanish and Portuguese, both words work) and every member of the group gets notified. Also in photo, video and document captions, scheduled and recurring messages to one group, and in sends to many chats (broadcasts and recurring), where it notifies everyone in each group and is left out of one-on-one chats. Lines connected with the Cloud API have no groups, so the option is not there. Internal notes keep mentioning teammates. Tested with the fake provider; not yet tried with real WhatsApp',

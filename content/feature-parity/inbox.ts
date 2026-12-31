@@ -699,6 +699,13 @@ const parity: ProductParity = {
         'O botão Copiar foto no cabeçalho do visualizador (ou ⌘C ou Ctrl+C) coloca a foto que está na tela na área de transferência como PNG, como no app de desktop do WhatsApp, e um aviso dentro do visualizador diz que foi copiada. Vídeos e fotos de visualização única não têm a opção. Testado com o provedor falso',
       ],
     }),
+    row('wa-viewer-star-forward', 'whatsapp', ['Star and forward from the media viewer', 'Destacar y reenviar desde el visor', 'Favoritar e encaminhar pelo visualizador'], 'have', {
+      detail: [
+        'Like the WhatsApp Web viewer, the header has Star (filled when starred, the viewer stays open) and Forward, which closes the viewer and leaves that photo or video picked to forward, as Forward in the message menu. On a phone the buttons fit and the name is cut. Tested with the fake provider',
+        'Como el visor de WhatsApp Web, la cabecera tiene Destacar (llena si está destacada, el visor sigue abierto) y Reenviar, que cierra el visor y deja esa foto o video elegido para reenviar, como Reenviar en el menú del mensaje. En el teléfono los botones entran y el nombre se corta. Probado con el proveedor falso',
+        'Como o visualizador do WhatsApp Web, o cabeçalho tem Favoritar (cheia quando favoritada, o visualizador continua aberto) e Encaminhar, que fecha o visualizador e deixa essa foto ou vídeo selecionado para encaminhar, como Encaminhar no menu da mensagem. No celular os botões cabem e o nome é cortado. Testado com o provedor falso',
+      ],
+    }),
     row('wa-transcripts', 'whatsapp', ['Audio transcription and summary', 'Transcripción y resumen de audios', 'Transcrição e resumo de áudios'], 'better', {
       competitorHas: false,
       detail: [

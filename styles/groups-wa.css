@@ -978,6 +978,15 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-viewer .wa-icon-btn { color: var(--wa-icon); }
 /* El visor ocupa la pantalla: sus botones de cabecera no bajan de 40px ("Mostrar en el chat", bajar, cerrar). */
 .wa-viewer-head .wa-icon-btn { width: max(var(--wa-btn), 40px); height: max(var(--wa-btn), 40px); }
+/* Destacado: la estrella llena, como en WhatsApp Web. */
+.wa-viewer-star[data-on] svg { fill: currentColor; }
+/* Teléfono: hasta seis botones (en el chat, destacar, reenviar, copiar o imagen en imagen, bajar, cerrar) entran en la
+   cabecera sin el contador; el nombre se corta. */
+@media (max-width: 560px) {
+  .wa-viewer-head { gap: 4px; padding: 0 8px; }
+  .wa-viewer-who { gap: 8px; }
+  .wa-viewer-count { display: none; }
+}
 .wa-viewer-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px 72px; }
 .wa-viewer-stage img, .wa-viewer-stage video { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 2px 16px rgba(0, 0, 0, 0.3); }
 .wa-viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; font-size: 2rem; line-height: 1; color: #fff; background: rgba(11, 20, 26, 0.35); border: 0; border-radius: 50%; cursor: pointer; }

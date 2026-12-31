@@ -2219,6 +2219,7 @@
     "album": "Álbum, {n} fotos y videos",
     "albumMore": "{n} más, abrir el álbum",
     "viewerPip": "Imagen en imagen",
+    "viewerForward": "Reenviar",
     "openMedia": "Abrir {name}",
     "playVideo": "Reproducir video",
     "micDenied": "El navegador no dio permiso para usar el micrófono.",
