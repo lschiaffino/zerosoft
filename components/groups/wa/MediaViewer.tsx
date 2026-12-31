@@ -9,6 +9,7 @@ import { Close, Download } from './icons';
 import { posterFrame } from './format';
 import { TOUCH_QUERY, useBackLayer, useMediaQuery } from './backLayer';
 import { MediaUnavailable, refetchMedia } from './MediaParts';
+import { autoPlayerProps } from '@/lib/one-player';
 
 export interface ViewerItem {
   id: string;
@@ -106,7 +107,7 @@ export default function MediaViewer({
             }}
           />
         ) : it.type.startsWith('video/') ? (
-          <video key={it.id} src={src} controls autoPlay playsInline onError={markBroken} />
+          <video key={it.id} {...autoPlayerProps} src={src} controls autoPlay playsInline onError={markBroken} />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img

@@ -23,6 +23,7 @@ import MailFrame from './MailFrame';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { hasInvite } from './invite-match';
 import { PromiseCue } from '@/components/groups/wa/PromiseCue';
+import { onePlayerProps } from '@/lib/one-player';
 
 export interface ThreadDetail {
   thread: ThreadDto;
@@ -81,8 +82,8 @@ function Media({ m }: { m: MessageDto }) {
       </a>
     );
   }
-  if (m.mediaType === 'audio') return <audio className="ib-media-audio" controls preload="none" src={src} aria-label={label} />;
-  if (m.mediaType === 'video') return <video className="ib-media-video" controls preload="none" src={src} aria-label={label} />;
+  if (m.mediaType === 'audio') return <audio className="ib-media-audio" {...onePlayerProps} controls preload="none" src={src} aria-label={label} />;
+  if (m.mediaType === 'video') return <video className="ib-media-video" {...onePlayerProps} controls preload="none" src={src} aria-label={label} />;
   return (
     <a href={src} className="ib-media-doc" download>
       {m.mediaName || label}
