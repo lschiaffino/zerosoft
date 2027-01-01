@@ -3398,10 +3398,16 @@ a.track-board-card-title:hover {
     gap: 4px;
   }
 
-  /* Vencidos y Triage entran enteros a 390px (con 110px cada uno se cortaba Triage). */
+  /* Vencidos y Triage miden lo que su encabezado (con 110px, o 64px fijos, Triage se cortaba en Retro y el
+     cycle quedaba en cinco renglones): el resto del ancho es para el team y el cycle. */
   .track-overview th:nth-child(3),
   .track-overview th:nth-child(4) {
-    width: 64px !important;
+    width: 1% !important;
+    white-space: nowrap;
+  }
+
+  .track-overview td:first-child {
+    overflow-wrap: anywhere;
   }
 
   .track-overview th,
