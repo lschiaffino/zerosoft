@@ -580,6 +580,18 @@ const parity: ProductParity = {
       weight: 1,
     },
     {
+      id: 'presentation-mode',
+      area: 'ux',
+      label: { en: 'Present a page as slides', es: 'Presentar una página como diapositivas', pt: 'Apresentar uma página como slides' },
+      detail: {
+        en: 'Present in the page menu or Cmd+Option+P. The icon and title open the deck, and each top-level divider starts a new slide. Arrows, Space, Home and End move between slides, and Esc exits. It has a slide counter and full screen, and links and toggles keep working. It works on a phone with buttons and swipe, for anyone who can read the page, on every plan. Notion keeps it on paid plans, on desktop and web only, with links turned off',
+        es: 'Presentar en el menú de la página o Cmd+Option+P. El ícono y el título abren la presentación, y cada divisor de primer nivel arranca una diapositiva nueva. Flechas, Espacio, Inicio y Fin pasan de diapositiva, y Esc sale. Tiene contador de diapositivas y pantalla completa, y los links y toggles siguen andando. Anda en el teléfono con botones y deslizando, para cualquiera que pueda leer la página, en todos los planes. Notion lo tiene solo en planes pagos, en escritorio y web, y con los links apagados',
+        pt: 'Apresentar no menu da página ou Cmd+Option+P. O ícone e o título abrem a apresentação, e cada divisor de primeiro nível começa um slide novo. Setas, Espaço, Home e End passam de slide, e Esc sai. Tem contador de slides e tela cheia, e links e toggles continuam funcionando. Funciona no celular com botões e deslizando, para qualquer pessoa que possa ler a página, em todos os planos. O Notion só tem em planos pagos, em desktop e web, e com os links desligados',
+      },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'quick-create',
       area: 'ux',
       label: { en: 'Create a page with one shortcut', es: 'Crear una página con un atajo', pt: 'Criar uma página com um atalho' },

@@ -153,6 +153,7 @@ import { rememberUploadPreview, rememberUploadSize, uploadPreview } from './Docs
 import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './DocsEditorPlugins';
 import EmojiShortcodePopover from './EmojiShortcodePopover';
 import DocsFindBar from './DocsFindBar';
+import DocsPresent from './DocsPresent';
 import { replaceAll, replaceOne, type DocsReplaceField } from '@/lib/docs-replace';
 import { loadDocsEmoji } from '@/lib/docs-emoji';
 import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
@@ -671,6 +672,8 @@ export default function DocsEditor({
   /** `:nombre` en curso: la lista de emojis por nombre (rango plano de lo tipeado, con los dos puntos). */
   const [emojiPick, setEmojiPick] = useState<{ index: number; query: string; start: number; end: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  /** Modo presentación (⌘⌥P o el menú de la página): components/docs/DocsPresent.tsx. */
+  const [presenting, setPresenting] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Guardado pendiente (debounce): se ejecuta ya si el usuario sale de la página. */
@@ -4477,10 +4480,12 @@ export default function DocsEditor({
     const onKey = (e: KeyboardEvent) => {
       // e.code: con Option en Mac e.key es "†". AltGr (Ctrl+Alt en Windows) escribe letras: no es el atajo.
       const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey && !e.getModifierState('AltGraph');
-      if (!mod || !e.altKey || e.shiftKey || e.code !== 'KeyT' || e.isComposing) return;
+      if (!mod || !e.altKey || e.shiftKey || (e.code !== 'KeyT' && e.code !== 'KeyP') || e.isComposing) return;
       if (e.target instanceof Element && e.target.closest('dialog, [role="dialog"]')) return;
       e.preventDefault();
-      applyAllTogglesRef.current();
+      // ⌘⌥P / Ctrl+Alt+P: presentar la página, como Notion.
+      if (e.code === 'KeyP') setPresenting(true);
+      else applyAllTogglesRef.current();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -5166,6 +5171,22 @@ export default function DocsEditor({
                     {t(togglesAction === 'expand' ? 'editor.expandAllToggles' : 'editor.collapseAllToggles')}
                   </button>
                 )}
+                {!embedded && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="docs-menu-item"
+                    data-testid="docs-present-open"
+                    title={IS_MAC ? '⌘⌥P' : 'Ctrl+Alt+P'}
+                    aria-keyshortcuts={IS_MAC ? 'Meta+Alt+P' : 'Control+Alt+P'}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setPresenting(true);
+                    }}
+                  >
+                    {t('present.menu')}
+                  </button>
+                )}
                 {menuExtra && (
                   <>
                     <hr className="docs-menu-divider" />
@@ -5262,6 +5283,20 @@ export default function DocsEditor({
           reveal={revealForFind}
           onClose={closeFind}
           replace={mode === 'edit' ? replaceForFind : undefined}
+        />
+      )}
+
+      {presenting && !embedded && (
+        <DocsPresent
+          title={title}
+          icon={icon}
+          pageId={page.id}
+          blocks={blocks}
+          fileHref={fileHref}
+          locale={locale}
+          // Desde el menú el ítem ya no existe: el foco vuelve al botón •••.
+          fallbackFocus={() => menuBtnRef.current}
+          onClose={() => setPresenting(false)}
         />
       )}
 

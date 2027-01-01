@@ -2124,5 +2124,15 @@
     "siteEmptyTitle": "Todavía no hay visitas al sitio publicado",
     "siteEmptyBody": "Publicá una página desde su menú Compartir y las visitas aparecen acá.",
     "siteNote": "Las visitas se cuentan por día UTC. Un visitante cuenta una vez por día, sin cookies. Los bots no cuentan."
+  },
+  "present": {
+    "menu": "Presentar",
+    "title": "Presentando {title}",
+    "slide": "Diapositiva {n} de {total}",
+    "slideRole": "diapositiva",
+    "prev": "Diapositiva anterior",
+    "next": "Diapositiva siguiente",
+    "fullscreen": "Pantalla completa",
+    "close": "Dejar de presentar"
   }
 }
