@@ -347,7 +347,12 @@ export default function DiffView({
         type="button"
         className="btn btn-ghost btn-sm cw-diff-more-btn"
         disabled={fc?.loading}
-        onClick={() => void expand(f, g, dir)}
+        onClick={(e) => {
+          // Si el botón se va (el hueco quedó abierto entero), el foco pasa al código del archivo y no al principio.
+          const el = e.currentTarget;
+          const region = el.closest<HTMLElement>('.cw-diff-scroll');
+          void expand(f, g, dir).then(() => requestAnimationFrame(() => !el.isConnected && region?.focus({ preventScroll: true })));
+        }}
         data-testid={`crew-diff-more-${dir}`}
       >
         {dir === 'up' ? <span aria-hidden="true">↑ </span> : dir === 'down' ? <span aria-hidden="true">↓ </span> : null}

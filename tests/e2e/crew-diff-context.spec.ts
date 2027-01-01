@@ -58,6 +58,8 @@ test('las líneas sin cambios del final del archivo se abren desde el diff', asy
   await expect(lines.last().locator('td.cw-ln').nth(1)).toHaveText('11');
   // No queda nada oculto: sin botones. Y esas líneas no llevan + para notas.
   await expect(diff.getByTestId('crew-diff-more')).toHaveCount(0);
+  // El botón se fue: el foco queda en el código del archivo, no vuelve al principio de la página.
+  await expect(diff.locator('.cw-diff-scroll').first()).toBeFocused();
   await expect(lines.locator('[data-testid="crew-note-add"]')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('crew-diff-context-1280-light-after.png') });
   await ctx.close();
