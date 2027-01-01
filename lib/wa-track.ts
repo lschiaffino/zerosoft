@@ -169,9 +169,16 @@ export async function linkWaChatToIssue(args: {
 }): Promise<LinkedIssue> {
   const ident = args.identifier.trim().toUpperCase().slice(0, 40);
   if (!/^[A-Z0-9]+-\d+$/.test(ident)) throw new WaTrackError('invalid_identifier');
+  // Solo los teams del workspace de quien vincula: el mismo identificador (WEB-1) existe en muchos workspaces, y
+  // sin filtrar, los de otros llenaban el tope y el propio no aparecía.
   const candidates = (await getDb()
-    .prepare('SELECT id, project_id FROM track_issues_live WHERE UPPER(identifier) = ? LIMIT 20')
-    .all(ident)) as Array<{ id: string; project_id: string }>;
+    .prepare(
+      `SELECT i.id, i.project_id FROM track_issues_live i
+       JOIN track_projects p ON p.id = i.project_id
+       WHERE UPPER(i.identifier) = ? AND (CASE WHEN ? IS NULL THEN p.team_id IS NULL AND p.owner_id = ? ELSE p.team_id = ? END)
+       LIMIT 20`,
+    )
+    .all(ident, args.teamId, args.ownerId, args.teamId)) as Array<{ id: string; project_id: string }>;
   for (const c of candidates) {
     const project = await getProject(c.project_id);
     if (!project || !(await canAccessTrackProject(project, args.teamId, args.ownerId))) continue;
