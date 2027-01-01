@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import type { ViewerContact } from '@/lib/send/contact-card';
 import type { ViewerDoc, ViewerState } from '@/lib/send/viewer';
 import { parsePageJump, stepZoom, zoomLabel } from '@/lib/send/viewer-tools';
 import { downloadIndexCsv } from './index-csv';
@@ -109,6 +110,108 @@ function LinkButton({ api, button, documentId, className, testId }: { api: strin
     <a className={`btn btn-sm sv-cta ${className}`} href={button.url} target="_blank" rel="noopener noreferrer nofollow" title={t('buttonTitle', { host })} onClick={report} data-testid={testId}>
       <span className="sv-cta-label">{button.label}</span>
     </a>
+  );
+}
+
+/**
+ * Tarjeta de contacto de quien mandó el link: un botón en la barra que abre la
+ * tarjeta con su email, teléfono y LinkedIn. Esc o un clic afuera la cierran.
+ */
+function ContactCard({ contact, subject, align }: { contact: ViewerContact; subject: string; align: 'start' | 'end' }) {
+  const t = useTranslations('send.viewer');
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    card.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      btn.current?.focus();
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown);
+    };
+  }, [open]);
+
+  const avatar = (size: 'sm' | 'lg') =>
+    contact.photoUrl ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img className={`sv-avatar sv-avatar-${size}`} src={contact.photoUrl} alt="" referrerPolicy="no-referrer" />
+    ) : (
+      <span className={`sv-avatar sv-avatar-${size}`} aria-hidden="true">
+        {contact.initials}
+      </span>
+    );
+  const tel = contact.phone ? contact.phoneHref : '';
+  const mail = contact.email ? `mailto:${contact.email}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}` : '';
+
+  return (
+    <div className="sv-contact" ref={wrap} data-align={align}>
+      <button
+        ref={btn}
+        type="button"
+        className={`btn btn-sm sv-contact-btn ${align === 'end' ? 'btn-ghost' : 'btn-secondary'}`}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        aria-label={t('contactAria', { name: contact.name })}
+        title={t('contactAria', { name: contact.name })}
+        onClick={() => setOpen((o) => !o)}
+        data-testid="sv-contact"
+      >
+        {avatar('sm')}
+        <span className={align === 'end' ? 'sv-hide-sm' : undefined}>{t('contact')}</span>
+      </button>
+      {open && (
+        <div id={id} ref={card} role="dialog" aria-label={t('contactAria', { name: contact.name })} tabIndex={-1} className="sv-contact-card" data-testid="sv-contact-card">
+          <div className="sv-contact-head">
+            {avatar('lg')}
+            <div>
+              <strong data-testid="sv-contact-name">{contact.name}</strong>
+              {contact.tagline && <span data-testid="sv-contact-tagline">{contact.tagline}</span>}
+            </div>
+          </div>
+          {(mail || tel || contact.linkedinUrl) && (
+            <ul className="sv-contact-list">
+              {mail && (
+                <li>
+                  <span>{t('contactEmail')}</span>
+                  <a href={mail} data-testid="sv-contact-email">
+                    {contact.email}
+                  </a>
+                </li>
+              )}
+              {tel && (
+                <li>
+                  <span>{t('contactPhone')}</span>
+                  <a href={tel} data-testid="sv-contact-phone">
+                    {contact.phone}
+                  </a>
+                </li>
+              )}
+              {contact.linkedinUrl && (
+                <li>
+                  <span>{t('contactLinkedin')}</span>
+                  <a href={contact.linkedinUrl} target="_blank" rel="noopener noreferrer nofollow" data-testid="sv-contact-linkedin">
+                    {t('contactLinkedinOpen')}
+                  </a>
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -418,9 +521,10 @@ function Reader({ api, state, refresh }: { api: string; state: Extract<ViewerSta
             </div>
           )}
           {state.message && <p className="sv-message">{state.message}</p>}
-          {state.button && (
-            <div>
-              <LinkButton api={api} button={state.button} documentId={null} className="" testId="sv-button" />
+          {(state.button || state.contact) && (
+            <div className="sv-space-actions">
+              {state.button && <LinkButton api={api} button={state.button} documentId={null} className="" testId="sv-button" />}
+              {state.contact && <ContactCard contact={state.contact} subject={state.space?.title ?? ''} align="start" />}
             </div>
           )}
         </header>
@@ -721,6 +825,7 @@ function DocView({ api, doc, state, onBack, refresh }: { api: string; doc: Viewe
             </div>
           )}
           {state.button && <LinkButton api={api} button={state.button} documentId={doc.id} className="sv-hide-sm" testId="sv-button" />}
+          {state.contact && <ContactCard contact={state.contact} subject={doc.title} align="end" />}
           {doc.downloadable && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={download} data-testid="sv-download">
               {t('download')}

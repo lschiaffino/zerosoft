@@ -322,7 +322,7 @@
   },
   "settings": {
     "title": "Ajustes de Send",
-    "desc": "La marca que ve quien abre un link.",
+    "desc": "Lo que ve quien abre tus links.",
     "brandName": "Nombre de la empresa",
     "logoUrl": "URL del logo",
     "logoHelp": "Una imagen pública en una dirección https://, mejor un PNG transparente. El visor la carga sin decir qué link se abrió.",
@@ -332,7 +332,16 @@
     "siteUrl": "Sitio web",
     "save": "Guardar",
     "saved": "Guardado",
-    "adminsOnly": "Solo los admins pueden cambiar esto."
+    "adminsOnly": "Solo los admins pueden cambiar esto.",
+    "cardTitle": "Tu tarjeta de contacto",
+    "cardDesc": "Se muestra en los links que armás, cuando quien abre pasó los pasos del link. Tu nombre sale de tu cuenta.",
+    "cardEnabled": "Mostrar mi tarjeta de contacto en mis links",
+    "cardEnabledHelp": "Quien abre la ve desde un botón Contacto en el visor.",
+    "cardTagline": "Cargo o frase corta",
+    "cardTaglinePlaceholder": "Jefa de ventas en Acme",
+    "cardPhone": "Teléfono",
+    "cardLinkedin": "Perfil de LinkedIn",
+    "cardShowEmail": "Mostrar mi email"
   },
   "viewer": {
     "metaTitle": "Documento compartido",
@@ -395,7 +404,13 @@
     "zoom": "Zoom",
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",
-    "zoomReset": "Ajustar al ancho"
+    "zoomReset": "Ajustar al ancho",
+    "contact": "Contacto",
+    "contactAria": "Contacto: {name}",
+    "contactEmail": "Email",
+    "contactPhone": "Teléfono",
+    "contactLinkedin": "LinkedIn",
+    "contactLinkedinOpen": "Ver perfil"
   },
   "errors": {
     "generic": "Algo salió mal. Probá de nuevo.",
@@ -451,7 +466,10 @@
     "too_many_entries": "La lista tiene más de 500 entradas.",
     "invalid_button_label": "Escribí el texto del botón, hasta 40 caracteres.",
     "invalid_button_url": "El botón necesita una dirección web, como https://acme.com/demo.",
-    "agreement_too_long": "El acuerdo es muy largo. Tiene que tener menos de 5.000 caracteres."
+    "agreement_too_long": "El acuerdo es muy largo. Tiene que tener menos de 5.000 caracteres.",
+    "invalid_phone": "Ese teléfono no parece válido. Usá dígitos, espacios, +, - y paréntesis.",
+    "invalid_linkedin": "Usá una dirección de LinkedIn, como linkedin.com/in/tu-nombre.",
+    "invalid_tagline": "La frase puede tener hasta 80 caracteres."
   },
   "analytics": {
     "title": "Analítica",
