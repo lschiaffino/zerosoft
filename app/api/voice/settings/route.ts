@@ -5,7 +5,7 @@ import { voiceJsonError } from '@/lib/voice-http';
 import { getVoiceSettings, saveVoiceSettings } from '@/lib/voice';
 import { transcriptionConfigured } from '@/lib/voice-transcribe';
 import { voiceAiAvailable } from '@/lib/voice-ai';
-import { VOICE_CLEANUP_DEPTHS, VOICE_CLEANUP_MODES, VOICE_CONTEXTS, VOICE_REMINDER_MINUTES, VOICE_RETENTION_DAYS, VOICE_SHORTCUTS, VOICE_TONES } from '@/lib/voice-types';
+import { VOICE_CLEANUP_DEPTHS, VOICE_CLEANUP_MODES, VOICE_CLEANUP_SPEEDS, VOICE_CONTEXTS, VOICE_REMINDER_MINUTES, VOICE_RETENTION_DAYS, VOICE_SHORTCUTS, VOICE_TONES } from '@/lib/voice-types';
 import { noStore } from '@/lib/no-store';
 
 export const runtime = 'nodejs';
@@ -30,6 +30,7 @@ const schema = z.object({
   showBar: z.boolean().optional(),
   cleanupMode: z.enum(VOICE_CLEANUP_MODES).optional(),
   cleanupDepth: z.enum(VOICE_CLEANUP_DEPTHS).optional(),
+  cleanupSpeed: z.enum(VOICE_CLEANUP_SPEEDS).optional(),
   aiCleanup: z.boolean().optional(),
   commandMode: z.boolean().optional(),
   learnCorrections: z.boolean().optional(),

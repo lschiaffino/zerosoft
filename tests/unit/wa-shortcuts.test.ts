@@ -32,6 +32,14 @@ describe('WhatsApp Web shortcuts (Lines and Inbox)', () => {
     expect(waShortcutOf(key('Tab', ctrlAlt))).toBe('nextChat');
   });
 
+  it('opens a new group with Ctrl+Alt+Shift+N, as on WhatsApp Web (without Shift it stays new chat)', () => {
+    expect(waShortcutOf(key('KeyN', ctrlAltShift))).toBe('newGroup');
+    expect(waShortcutOf(key('KeyN', { metaKey: true, ctrlKey: true, shiftKey: true }))).toBe('newGroup');
+    expect(waShortcutOf(key('KeyN', ctrlAlt))).toBe('newChat');
+    expect(waShortcutOf(key('KeyN', ctrlAltShift, true))).toBeNull();
+    expect(WA_SHORTCUT_KEYS.find((s) => s.id === 'newGroup')?.keys).toEqual(['Ctrl', 'Alt', '⇧', 'N']);
+  });
+
   it('opens the emoji, GIF and sticker panels with Ctrl+Alt+E, G and S (Shift+E stays archive)', () => {
     expect(waShortcutOf(key('KeyE', ctrlAlt))).toBe('emoji');
     expect(waShortcutOf(key('KeyG', ctrlAlt))).toBe('gifs');

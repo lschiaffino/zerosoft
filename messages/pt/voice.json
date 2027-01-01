@@ -437,6 +437,9 @@
       "cleanupDepth": "Quanto limpar",
       "cleanupDepthHelp": "Vale quando a limpeza com IA está ligada. Nenhum nível acrescenta palavras que você não disse.",
       "cleanupDepths": {"light": "Pouco: pontuação e vícios de linguagem", "standard": "Normal: tira hesitações e monta listas", "thorough": "Muito: também tira repetições e voltas"},
+      "cleanupSpeed": "Velocidade da limpeza",
+      "cleanupSpeedHelp": "Rápida cola na hora: frases curtas são limpas por regras e, se a IA demorar mais de alguns segundos, usa a versão por regras. Esperar a IA fica mais caprichado em ditados longos, mas pode demorar mais.",
+      "cleanupSpeeds": {"fast": "Rápida (recomendada)", "complete": "Esperar a IA"},
       "cleanupMode": "Limpeza",
       "cleanupModeHelp": "Vale aqui e no app desktop. Sem limpeza mantém o que você disse palavra por palavra, só com as substituições do dicionário.",
       "cleanupModes": {

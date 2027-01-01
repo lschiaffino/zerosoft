@@ -850,18 +850,21 @@
       "companies": "Companies",
       "deals": "Deals",
       "tickets": "Tickets",
-      "leads": "Leads"
+      "leads": "Leads",
+      "records": "Custom object"
     },
     "addCompanies": "Add companies",
     "addDeals": "Add deals",
     "addTickets": "Add tickets",
     "addLeads": "Add leads",
+    "addRecords": "Add records",
     "company": "Company",
     "pipeline": "Pipeline",
     "staticEmptyCompanies": "Search for companies above to add them.",
     "staticEmptyDeals": "Search for deals above to add them.",
     "staticEmptyTickets": "Search for tickets above to add them.",
-    "staticEmptyLeads": "Search for leads above to add them."
+    "staticEmptyLeads": "Search for leads above to add them.",
+    "staticEmptyRecords": "Search for records above to add them."
   },
   "workflows": {
     "title": "Workflows",
@@ -895,7 +898,12 @@
       "ticket_created": "Ticket created",
       "ticket_updated": "Ticket property changed",
       "ticket_stage_changed": "Ticket stage changed",
-      "ticket_closed": "Ticket closed"
+      "ticket_closed": "Ticket closed",
+      "lead_created": "Lead created",
+      "lead_updated": "Lead property changed",
+      "lead_stage_changed": "Lead stage changed",
+      "lead_qualified": "Lead qualified",
+      "lead_disqualified": "Lead disqualified"
     },
     "actionTypes": {
       "send_email": "Send email",
@@ -990,7 +998,8 @@
       "other": "Other",
       "companies": "Companies",
       "criteria": "Criteria",
-      "tickets": "Tickets"
+      "tickets": "Tickets",
+      "leads": "Leads"
     },
     "templates": {
       "copy": {
@@ -1060,13 +1069,14 @@
       "contact": "Contact",
       "company": "Company",
       "deal": "Deal",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lead": "Lead"
     },
     "toContact": "The record's contact",
     "toOther": "Another address",
     "toAddress": "Address",
     "toAddressHint": "A fixed email or a variable holding the contact's email.",
-    "variablesHint": "Accepts contact, company and deal variables, and in ticket workflows the ticket ones: ticket.name, ticket.priority, ticket.source and ticket.custom.key, between double braces.",
+    "variablesHint": "Accepts contact, company and deal variables; in ticket workflows the ticket ones (ticket.name, ticket.priority, ticket.source, ticket.custom.key) and in lead workflows the lead ones (lead.name, lead.source, lead.custom.key), between double braces.",
     "taskTitle": "Task title",
     "owner": "Owner",
     "ownerDefault": "The record's owner",
@@ -4375,6 +4385,7 @@
       "daysSinceActivity": "Days since last activity",
       "list": "Member of list",
       "createdDate": "Created date",
+      "updatedDate": "Last updated date",
       "tag": "Tag",
       "status": "Status"
     }
@@ -4686,6 +4697,7 @@
       "contacts": "Contacts",
       "companies": "Companies",
       "deals": "Deals",
+      "tickets": "Tickets",
       "activities": "Activities",
       "tasks": "Tasks"
     },
@@ -4694,6 +4706,7 @@
       "contact": "Contact",
       "company": "Company",
       "deal": "Deal",
+      "ticket": "Ticket",
       "activity": "Activity"
     },
     "viz": "Visualization",
@@ -4802,6 +4815,19 @@
         "forecastCategory": "Forecast category",
         "closeDate": "Close date",
         "closedAt": "Closed on",
+        "created": "Create date"
+      },
+      "ticket": {
+        "name": "Ticket name",
+        "pipeline": "Pipeline",
+        "stage": "Stage",
+        "priority": "Priority",
+        "source": "Source",
+        "owner": "Owner",
+        "open": "Open",
+        "hoursToFirstResponse": "Time to first response (hours)",
+        "hoursToClose": "Time to close (hours)",
+        "closedAt": "Close date",
         "created": "Create date"
       },
       "activity": {
@@ -6628,7 +6654,8 @@
       "objects": {
         "deal": "Deals",
         "contact": "Contacts",
-        "company": "Companies"
+        "company": "Companies",
+        "ticket": "Tickets"
       },
       "close": "Close",
       "empty": "No records.",
@@ -7957,5 +7984,41 @@
       "lead": "lead",
       "ticket": "ticket"
     }
+  },
+  "ticketSla": {
+    "title": "Ticket SLAs",
+    "desc": "How long the team has to reply to a ticket and to close it, by priority. Tickets show when each goal is due and whether it was met.",
+    "goal": {
+      "response": "Time to first response",
+      "close": "Time to close"
+    },
+    "status": {
+      "on_track": "On track",
+      "due_soon": "Due soon",
+      "overdue": "Overdue",
+      "met": "Met",
+      "missed": "Missed"
+    },
+    "flag": {
+      "overdue": "SLA overdue",
+      "due_soon": "SLA due soon"
+    },
+    "due": "Due",
+    "column": "SLA",
+    "filterAll": "Any SLA",
+    "filter": {
+      "overdue": "SLA overdue",
+      "due_soon": "SLA due soon"
+    },
+    "units": {
+      "minutes": "minutes",
+      "hours": "hours",
+      "days": "days"
+    },
+    "unitLabel": "unit",
+    "hint": "Leave a box empty for no goal. Time counts from when the ticket is created, around the clock. The first response is the first email or outgoing call logged on the ticket. A goal is due soon when a quarter of its time is left.",
+    "invalid": "Each time has to be a number above zero and at most a year.",
+    "save": "Save SLAs",
+    "saved": "SLAs saved."
   }
 }

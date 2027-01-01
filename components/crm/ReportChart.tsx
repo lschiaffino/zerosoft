@@ -40,7 +40,14 @@ export function useReportFormat(locale: string, baseCurrency = 'USD') {
         case 'owner':
         case 'stage':
         case 'pipeline':
+        case 'ticketStage':
+        case 'ticketPipeline':
           return labels[`${col.enum}:${v}`] ?? (col.enum === 'owner' ? t('reportBuilder.unknownPerson') : v);
+        case 'ticketPriority':
+        case 'ticketSource': {
+          const key = `tickets.${col.enum === 'ticketPriority' ? 'priority' : 'source'}.${v}`;
+          return t.has(key) ? t(key) : v;
+        }
         case 'lifecycle':
         case 'leadStatus':
         case 'priority':
@@ -102,7 +109,7 @@ interface Series {
 function metricLabel(r: ReportAggregateResult, fmt: ReturnType<typeof useReportFormat>): string {
   const { t, fieldLabel } = fmt;
   if (r.metric.agg === 'count') {
-    const plural = { contact: 'contacts', company: 'companies', deal: 'deals', activity: 'activities' }[r.metric.object];
+    const plural = { contact: 'contacts', company: 'companies', deal: 'deals', ticket: 'tickets', activity: 'activities' }[r.metric.object];
     return t('reportBuilder.countOf', { object: t(`reportBuilder.sources.${plural}`).toLocaleLowerCase() });
   }
   return `${t(`reportBuilder.aggs.${r.metric.agg}`)} · ${r.metric.field ? fieldLabel(r.metric.field) : ''}`;

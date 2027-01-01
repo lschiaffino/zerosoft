@@ -50,7 +50,8 @@ export function messageMeta(e: MessageEvent): { meta: string; kind: string } {
     if (info.lottie) out.lottie = true;
     if (info.sha && /^[0-9a-f]{64}$/.test(info.sha)) out.sha = info.sha;
     if (info.waveform?.length) out.waveform = info.waveform.slice(0, 64);
-    kind = out.ptt ? 'voice' : info.kind === 'sticker' ? 'sticker' : info.kind === 'video' && info.animated ? 'gif' : '';
+    // Un mensaje de video (el redondo): la lista dice "Mensaje de video", como WhatsApp (components/groups/wa/preview-kind.ts).
+    kind = out.ptt ? 'voice' : info.kind === 'sticker' ? 'sticker' : info.kind === 'video' && info.animated ? 'gif' : out.round && !out.viewOnce ? 'videoNote' : '';
   }
   if (e.location) {
     out.location = {
