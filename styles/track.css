@@ -3410,6 +3410,13 @@ a.track-board-card-title:hover {
     overflow-wrap: anywhere;
   }
 
+  /* Team y Current cycle pueden partir el encabezado: en Retro (letra más ancha) "Current cycle" en un renglón
+     empujaba la tabla 8px fuera de su caja. */
+  .track-overview th:nth-child(1),
+  .track-overview th:nth-child(2) {
+    white-space: normal;
+  }
+
   .track-overview th,
   .track-overview td {
     padding-inline: 8px;
