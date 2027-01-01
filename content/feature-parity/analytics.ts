@@ -24,7 +24,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
  */
 const parity: ProductParity = {
   competitor: 'Metabase',
-  lastReviewed: '2026-11-28',
+  lastReviewed: '2027-01-01',
   areas: [
     { id: 'data', label: loc(['Data sources', 'Fuentes de datos', 'Fontes de dados']) },
     { id: 'questions', label: loc(['Questions', 'Preguntas', 'Perguntas']) },
@@ -95,7 +95,9 @@ const parity: ProductParity = {
     row('viz-pie-funnel', 'viz', ['Pie and funnel', 'Torta y embudo', 'Pizza e funil'], 'have'),
     row('viz-pivot', 'viz', ['Pivot tables', 'Tablas dinámicas', 'Tabelas dinâmicas'], 'missing'),
     row('viz-maps', 'viz', ['Maps', 'Mapas', 'Mapas'], 'missing'),
-    row('viz-combo', 'viz', ['Combo, scatter, waterfall, gauge and progress', 'Combinados, dispersión, cascada, medidor y progreso', 'Combinados, dispersão, cascata, medidor e progresso'], 'missing'),
+    row('viz-combo', 'viz', ['Combo, scatter, waterfall, gauge and progress', 'Combinados, dispersión, cascada, medidor y progreso', 'Combinados, dispersão, cascata, medidor e progresso'], 'partial', {
+      detail: ['Progress (a number against a goal) is there; combo, scatter, waterfall and gauge are not', 'Progreso (un número contra una meta) está; combinados, dispersión, cascada y medidor no', 'Progresso (um número contra uma meta) existe; combinados, dispersão, cascata e medidor não'],
+    }),
     row('viz-settings', 'viz', ['Formatting and series settings', 'Formato y ajustes de series', 'Formato e ajustes de séries'], 'partial', {
       detail: ['Pick the chart, x and series; no per-column formatting, goal lines or colors', 'Elegir gráfico, eje x y series; sin formato por columna, líneas de meta ni colores', 'Escolher gráfico, eixo x e séries; sem formato por coluna, linhas de meta nem cores'],
     }),

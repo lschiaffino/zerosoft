@@ -70,6 +70,8 @@ export interface ListQueryExtra {
   groupBy?: IssueGroupBy;
   subGroupBy?: IssueGroupBy;
   completed?: CompletedWindowValue;
+  /** Minutos que se le suman a UTC para la hora local (created/updated en el día de quien mira). */
+  tzOffset?: number;
 }
 
 /** Query de /api/track/issues para el alcance, los filtros y el orden. */
@@ -86,6 +88,7 @@ export function listQuery(scope: ListScope, filters: FilterState, sort: IssueSor
   if (filters.q) sp.set('q', filters.q);
   sp.set('sort', sort);
   sp.set('today', today);
+  if (extra.tzOffset !== undefined && Number.isInteger(extra.tzOffset)) sp.set('tz', String(extra.tzOffset));
   if (extra.statusIds) sp.set('statusId', extra.statusIds.join(','));
   if (extra.topLevel) sp.set('topLevel', '1');
   if (extra.groupBy && extra.groupBy !== 'none') sp.set('groupBy', extra.groupBy);

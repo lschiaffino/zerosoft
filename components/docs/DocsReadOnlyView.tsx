@@ -7,6 +7,7 @@ import type { DocsPage } from '@/lib/docs-types';
 import DocsBlocksView from './DocsBlocksView';
 import type { ReaderTrailItem } from '@/lib/docs-reader-trail';
 import DocsPageIcon from './DocsPageIcon';
+import DocsPresent from './DocsPresent';
 import { DocsStaticCover } from './DocsStaticCover';
 import VersionsPanel from './VersionsPanel';
 import { useDocsCoedit } from './useDocsCoedit';
@@ -94,6 +95,8 @@ export default function DocsReadOnlyView({
   const t = useTranslations('docs');
   const locale = useLocale();
   const [versions, setVersions] = useState(false);
+  const [presenting, setPresenting] = useState(false);
+  const presentBtn = useRef<HTMLButtonElement>(null);
   const live = useLiveBlocks(page.id, page.content, showVersions && coedit);
 
   return (
@@ -117,6 +120,9 @@ export default function DocsReadOnlyView({
                 {t('versions.title')}
               </button>
             )}
+            <button ref={presentBtn} type="button" className="btn btn-ghost btn-sm" data-testid="docs-present-open" onClick={() => setPresenting(true)}>
+              {t('present.menu')}
+            </button>
             {allowExport && (
               <>
                 <a className="btn btn-ghost btn-sm" href={`/api/docs/pages/${page.id}/export?format=md`} download>
@@ -160,6 +166,9 @@ export default function DocsReadOnlyView({
         </button>
         {versions && showVersions && <VersionsPanel pageId={page.id} canEdit={false} onRestored={() => {}} />}
       </aside>
+      {presenting && !live.revoked && (
+        <DocsPresent title={page.title} icon={page.icon} pageId={page.id} blocks={live.blocks} people={people} locale={locale} fallbackFocus={() => presentBtn.current} onClose={() => setPresenting(false)} />
+      )}
     </div>
   );
 }

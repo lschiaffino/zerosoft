@@ -40,6 +40,8 @@ export function fakeAssistantStep(info: FakeCallInfo): FakeStep {
   if (done && /^(?:list|show) my inbox folders silently/i.test(asked)) return { text: '' };
   const token = tokenFlow(asked, done);
   if (token) return token;
+  const counted = countChatsFlow(asked, done);
+  if (counted) return counted;
   const acts = chatActionsFlow(asked, done, info.userTexts);
   if (acts) return acts;
   const chats = chatsFlow(asked, done, info.userTexts);
@@ -335,6 +337,23 @@ const CHAT_ACT = /^(lines|inbox) (note|schedule|assign|task|draft|label|close|ar
 const FIND_CHAT = /^find (lines|inbox) chats? (.+)$/i;
 /** "search inbox <consulta>": inbox_search_messages (con permiso, como leer los chats). */
 const SEARCH_INBOX = /^search (?:my )?(?:inbox|mail|email|messages) (?:for )?(.+)$/i;
+
+/** "¿Cuántos chats sin archivar tengo?": cuenta con inbox_chats / lines_chats, nunca restando otros números. */
+const COUNT_CHATS = /\b(?:cu[aá]ntos|how many|quantos|quantas)\b.*\b(?:chats?|whatsapps?|conversas?|conversaciones|conversations?|mensajes)\b/i;
+
+function countChatsFlow(asked: string, done: FakeCallInfo['toolResults'][number] | undefined): FakeStep | null {
+  if (done?.tool === 'inbox_chats' || done?.tool === 'lines_chats') {
+    const out = (done.output ?? {}) as { state?: string; counts?: Record<string, number | string> };
+    const key = out.state && out.counts && out.state in out.counts ? out.state : done.tool === 'inbox_chats' ? 'inbox' : 'open';
+    return { text: `${out.counts?.[key] ?? 0} (${key}).` };
+  }
+  if (done || !COUNT_CHATS.test(asked)) return null;
+  const lines = /\blines\b/i.test(asked);
+  const archivedOnly = /\barchivad|\barchived|\barquivad/i.test(asked) && !/\bsin archivar|\bunarchived|\bnot archived|\bn[aã]o arquivad/i.test(asked);
+  const unread = /sin leer|unread|n[aã]o lid/i.test(asked);
+  const state = archivedOnly ? 'archived' : unread ? 'unread' : lines ? 'open' : 'inbox';
+  return { tool: lines ? 'lines_chats' : 'inbox_chats', input: { state, limit: 0 } };
+}
 
 function chatActionsFlow(asked: string, done: FakeCallInfo['toolResults'][number] | undefined, said: string[] = []): FakeStep | null {
   if (done?.tool === 'inbox_search_messages') {

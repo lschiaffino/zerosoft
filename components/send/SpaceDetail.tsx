@@ -6,7 +6,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import EmptyState from '@/components/ui/EmptyState';
 import TitleInput from '@/components/ui/TitleInput';
-import type { LinkDto } from '@/lib/send/core';
+import type { LinkDto, SendLinkDefaults } from '@/lib/send/core';
 import type { SpaceAccessDto, SpaceAnalytics, SpaceItemDto } from '@/lib/send/spaces';
 import LinksPanel from './LinksPanel';
 import { downloadIndexCsv } from './index-csv';
@@ -22,6 +22,7 @@ export default function SpaceDetail({
   links: initialLinks,
   documents,
   templates,
+  linkDefaults,
   analytics,
   admin,
 }: {
@@ -31,6 +32,7 @@ export default function SpaceDetail({
   links: LinkDto[];
   documents: Array<{ id: string; title: string }>;
   templates: Array<{ id: string; name: string }>;
+  linkDefaults: SendLinkDefaults;
   analytics: SpaceAnalytics;
   admin: boolean;
 }) {
@@ -280,7 +282,7 @@ export default function SpaceDetail({
         </section>
       )}
 
-      {tab === 'links' && <LinksPanel links={links} setLinks={setLinks} createUrl={`/api/send/spaces/${space.id}/links`} templates={templates} canCreate={items.length > 0} />}
+      {tab === 'links' && <LinksPanel links={links} setLinks={setLinks} createUrl={`/api/send/spaces/${space.id}/links`} templates={templates} linkDefaults={linkDefaults} canCreate={items.length > 0} />}
 
       {tab === 'access' && (
         <section data-testid="send-space-access">

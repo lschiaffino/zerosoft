@@ -487,6 +487,42 @@
       "draft": "Reply draft for {chat}, left in the chat and not sent",
       "note": "Note on {chat}, only you see it",
       "schedule": "Message to {chat} at {when}"
+    },
+    "bulk": {
+      "summaryInbox": "{count, plural, one {Apply to # chat in Inbox} other {Apply to # chats in Inbox}}",
+      "summaryLines": "{count, plural, one {Apply to # chat in Lines} other {Apply to # chats in Lines}}",
+      "working": "Applying…",
+      "result": "Done: {done} of {total}.",
+      "capLabel": "Limit",
+      "cap": "More chats match: only the first {max} are included. Run it again for the rest.",
+      "do": {
+        "archive": "Archive ({count})",
+        "unarchive": "Move back to the inbox ({count})",
+        "read": "Mark as read ({count})",
+        "unread": "Mark as unread ({count})",
+        "pin": "Pin ({count})",
+        "unpin": "Unpin ({count})",
+        "favorite": "Add to favorites ({count})",
+        "unfavorite": "Remove from favorites ({count})",
+        "snooze": "Snooze until {when} ({count})",
+        "unsnooze": "Unsnooze ({count})",
+        "addFolder": "Add to {folder} ({count})",
+        "removeFolder": "Remove from {folder} ({count})"
+      },
+      "lines": {
+        "archive": "Archive ({count})",
+        "unarchive": "Unarchive ({count})",
+        "read": "Mark as read ({count})",
+        "unread": "Mark as unread ({count})",
+        "close": "Close ({count})",
+        "reopen": "Reopen ({count})",
+        "pin": "Pin ({count})",
+        "unpin": "Unpin ({count})",
+        "mute": "Mute ({count})",
+        "unmute": "Unmute ({count})",
+        "flag": "Flag ({count})",
+        "unflag": "Remove flag ({count})"
+      }
     }
   },
   "consentCard": {

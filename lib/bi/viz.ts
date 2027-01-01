@@ -23,6 +23,7 @@ export function pickViz(columns: SchemaColumn[], rowCount: number, viz: Viz = { 
   let ys = (viz.y ?? []).map(idx).filter((i) => i >= 0 && columns[i].type === 'number');
 
   if (want === 'table') return { type: 'table', x: 0, ys: [] };
+  if (want === 'progress') return numeric.length ? { type: 'progress', x: -1, ys: [ys[0] ?? numeric[0]] } : { type: 'table', x: 0, ys: [] };
   if (want === 'number') return numeric.length ? { type: 'number', x: -1, ys: [ys[0] ?? numeric[0]] } : { type: 'table', x: 0, ys: [] };
 
   if (x < 0) x = dateCol >= 0 ? dateCol : textCol >= 0 ? textCol : -1;
@@ -44,12 +45,18 @@ export function pickViz(columns: SchemaColumn[], rowCount: number, viz: Viz = { 
   return { type: 'table', x: 0, ys: [] };
 }
 
+/** Avance hacia la meta, en porcentaje entero (puede pasar de 100). Sin meta válida, null. */
+export function progressPercent(value: number, goal: number | undefined): number | null {
+  if (!goal || !Number.isFinite(goal) || goal <= 0 || !Number.isFinite(value)) return null;
+  return Math.max(0, Math.round((value / goal) * 100));
+}
+
 /** Tipos que se pueden ofrecer para un resultado (selector de visualización). */
 export function vizOptions(columns: SchemaColumn[]): Array<Exclude<VizType, 'auto'>> {
   const hasNum = columns.some((c) => c.type === 'number');
   const hasDim = columns.some((c) => c.type !== 'number');
   const out: Array<Exclude<VizType, 'auto'>> = ['table'];
-  if (hasNum) out.push('number');
+  if (hasNum) out.push('number', 'progress');
   if (hasNum && hasDim) out.push('line', 'bar', 'area', 'pie', 'funnel');
   return out;
 }

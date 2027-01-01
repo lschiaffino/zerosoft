@@ -428,11 +428,13 @@ test('notas en líneas del diff: se guardan, se editan y salen al agente con el 
   await expect(page.getByTestId('crew-diff')).toBeVisible();
   await expect(page.getByTestId('crew-notes-bar')).toBeVisible();
 
-  // Esc cierra la nota sin guardar y el foco vuelve al botón de la línea.
+  // Esc cierra la nota sin guardar (con algo escrito, al segundo Esc) y el foco vuelve al botón de la línea.
   const add = page.getByTestId('crew-note-add').nth(2);
   await add.click();
   await expect(page.getByTestId('crew-note-input')).toBeFocused();
   await page.getByTestId('crew-note-input').fill('never saved');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('crew-note-form')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('crew-note-form')).toHaveCount(0);
   await expect(add).toBeFocused();

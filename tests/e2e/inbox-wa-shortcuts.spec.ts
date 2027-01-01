@@ -98,3 +98,44 @@ test('Inbox: los atajos de WhatsApp Web sobre el chat abierto y la lista', async
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('new-chat-panel')).toBeHidden();
 });
+
+test('Inbox: Ctrl+Alt+Backspace borra el chat con su confirmación; Ctrl+Alt+P y Ctrl+Alt+, abren el perfil y Ajustes', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const acc = await linkWhatsapp(request);
+  const name = `KeyDel${uid()}`;
+  const p = phone();
+  const res = await request.post(`/api/inbox/webhook/${acc.id}/${acc.secret}`, {
+    data: { events: [{ type: 'message', chatId: `${p}@s.whatsapp.net`, isGroup: false, fromMe: false, senderPhone: p, senderName: name, providerMessageId: `k-${uid()}`, body: 'hola' }] },
+  });
+  expect(res.ok()).toBe(true);
+  const removedAt = async () => (await sql('SELECT removed_at FROM inbox_threads WHERE account_id = ? AND title = ?', [acc.id, name]))[0]?.removed_at ?? null;
+
+  await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+  const row = page.locator('.ib-item', { hasText: name });
+  await row.locator('.ib-row-btn').click();
+  await expect(page).toHaveURL(/[?&]t=/);
+  await page.locator('.ib-wa-thread .wa-composer textarea').first().focus();
+
+  // La confirmación de Más › Eliminar, con Cancelar enfocado; Esc la cierra y el chat sigue.
+  await page.keyboard.press('Control+Alt+Backspace');
+  await expect(page.getByTestId('inbox-delete-cancel')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('inbox-delete-cancel')).toBeHidden();
+  expect(await removedAt()).toBeNull();
+  await page.keyboard.press('Control+Alt+Backspace');
+  await page.getByTestId('inbox-delete-confirm').click();
+  await expect.poll(removedAt).not.toBeNull();
+  await expect(row).toHaveCount(0);
+
+  // Perfil: Ajustes con el perfil de WhatsApp del número abierto; Esc lo cierra.
+  await page.keyboard.press('Control+Alt+P');
+  await expect(page).toHaveURL(/\/app\/inbox\/settings\?profile=/);
+  const profile = page.getByRole('dialog').filter({ has: page.getByTestId('wa-profile') });
+  await expect(profile.getByTestId('wa-profile-name-value')).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press('Escape');
+  await expect(profile).toBeHidden();
+
+  await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+  await page.keyboard.press('Control+Alt+Comma');
+  await expect(page).toHaveURL(/\/app\/inbox\/settings(\?|#|$)/);
+});
