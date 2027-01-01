@@ -211,6 +211,43 @@ test('la página de entrar ofrece Google y código por email', async ({ browser 
   }
 });
 
+test('la página de entrar sirve también para crear la cuenta y sus controles tienen la misma altura', async ({ browser }) => {
+  // "Empezá gratis" cae acá (vía /app/start): el título no puede decir solo "Entrá".
+  for (const [locale, width] of [['es', 1280], ['pt', 390], ['en', 390]] as const) {
+    const ctx = await context(browser, 'session', { viewport: { width, height: 900 } });
+    const p = await ctx.newPage();
+    try {
+      await p.goto(`/${locale}/auth/signin`, { waitUntil: 'networkidle' });
+      await expect(p.getByRole('heading', { level: 1 })).toHaveText(
+        { es: 'Entrá o creá tu cuenta', pt: 'Entre ou crie sua conta', en: 'Sign in or create your account' }[locale],
+      );
+      const m = await p.evaluate(() => {
+        const h = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().height;
+        // Último renglón del subtítulo: una sola palabra ("crear.") quedaba colgando.
+        const sub = document.querySelector('.auth-card .auth-sub')!;
+        const range = document.createRange();
+        range.selectNodeContents(sub);
+        const lines = [...range.getClientRects()].filter((r) => r.width > 0);
+        const lastTop = Math.max(...lines.map((r) => r.top));
+        const lastWidth = lines.filter((r) => r.top === lastTop).reduce((a, r) => a + r.width, 0);
+        return {
+          google: h('.btn-google'),
+          submit: h('.auth-card form button[type=submit]'),
+          lastWidth,
+          scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      const label = `${locale} ${width}`;
+      expect(m.google, label).toBeGreaterThanOrEqual(40);
+      expect(Math.abs(m.google - m.submit), label).toBeLessThanOrEqual(1);
+      expect(m.lastWidth, label).toBeGreaterThan(60);
+      expect(m.scroll, label).toBeLessThanOrEqual(0);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
 test('un guest que entra a /app/welcome sin ?invited=1 recibe el onboarding corto', async ({ page, browser }) => {
   const gina = `gina-${uid()}@acme-e2e.io`;
   const team = await demoWorkspaceName(page);

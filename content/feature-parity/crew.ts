@@ -130,9 +130,9 @@ const parity: ProductParity = {
     row('diff', 'review', ['Diff of the changes, file by file', 'Diff de los cambios, archivo por archivo', 'Diff das alterações, arquivo por arquivo'], 'have', {
       weight: 2,
       detail: [
-        'Mark each file as viewed to fold it, with a count of how many are left. After a follow-up, files the agent changed again come back open with a notice, and the rest stay viewed. "Last round" shows only the files the last follow-up changed, and lists the ones it put back as they were',
-        'Marcá cada archivo como visto para plegarlo, con la cuenta de cuántos faltan. Después de un seguimiento, los archivos que el agente volvió a cambiar vuelven abiertos con un aviso, y el resto sigue visto. "Última ronda" muestra solo los archivos que cambió el último seguimiento, y nombra los que dejó como estaban',
-        'Marque cada arquivo como visto para recolhê-lo, com a contagem de quantos faltam. Depois de um acompanhamento, os arquivos que o agente mudou de novo voltam abertos com um aviso, e o resto continua visto. "Última rodada" mostra só os arquivos que o último acompanhamento mudou, e lista os que ele deixou como estavam',
+        'Mark each file as viewed to fold it, with a count of how many are left. After a follow-up, files the agent changed again come back open with a notice, and the rest stay viewed. "Last round" shows only the files the last follow-up changed, and lists the ones it put back as they were. Between changes, show 20 more unchanged lines at a time, or all of them',
+        'Marcá cada archivo como visto para plegarlo, con la cuenta de cuántos faltan. Después de un seguimiento, los archivos que el agente volvió a cambiar vuelven abiertos con un aviso, y el resto sigue visto. "Última ronda" muestra solo los archivos que cambió el último seguimiento, y nombra los que dejó como estaban. Entre cambios, mostrás de a 20 líneas más sin cambios, o todas',
+        'Marque cada arquivo como visto para recolhê-lo, com a contagem de quantos faltam. Depois de um acompanhamento, os arquivos que o agente mudou de novo voltam abertos com um aviso, e o resto continua visto. "Última rodada" mostra só os arquivos que o último acompanhamento mudou, e lista os que ele deixou como estavam. Entre mudanças, mostre mais 20 linhas sem mudanças por vez, ou todas',
       ],
     }),
     row('open-pr', 'review', ['Open a pull request from the app', 'Abrir un pull request desde la app', 'Abrir um pull request pelo app'], 'have', {

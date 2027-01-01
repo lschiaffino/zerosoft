@@ -237,6 +237,13 @@
   .cw-note-hold { display: inline; }
 }
 .cw-dl.is-hunk td { color: var(--muted); background: color-mix(in srgb, var(--ink) 5%, transparent); padding: 2px 8px; white-space: pre; }
+/* Las líneas ocultas entre bloques: los botones quedan a la izquierda aunque el código haga scroll lateral. */
+.cw-diff-more td { padding: 4px 8px; white-space: normal; }
+.cw-diff-more-bar { position: sticky; left: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: calc(100vw - 48px); }
+@media (hover: none), (pointer: coarse), (max-width: 640px) { .cw-diff-more-btn { --btn-h: 40px; } }
+.cw-diff-more-hunk { font-family: var(--font-data); white-space: pre; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cw-diff-more-bar .ui-help:empty { display: none; }
+.cw-dl.is-more .cw-ln { opacity: 0.75; }
 
 /* Ajustes */
 .cw-section { margin: 0 0 20px; }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { WA_SHORTCUT_KEYS, waShortcutOf } from '@/components/groups/wa/wa-shortcuts';
+import { WA_SHORTCUT_KEYS, voiceSpeedStep, waShortcutOf } from '@/components/groups/wa/wa-shortcuts';
 import { nextExpression } from '@/components/groups/wa/useExpressionShortcuts';
 
 type Key = Parameters<typeof waShortcutOf>[0];
@@ -78,6 +78,24 @@ describe('WhatsApp Web shortcuts (Lines and Inbox)', () => {
     expect(waShortcutOf(key('KeyN', ctrlAlt, true))).toBeNull();
     expect(waShortcutOf(key('KeyU', ctrlAlt))).toBeNull();
     expect(waShortcutOf(key('KeyZ', ctrlAltShift))).toBeNull();
+  });
+
+  it('Shift+. and Shift+, change the voice message speed, outside text fields', () => {
+    const shift = { shiftKey: true };
+    expect(voiceSpeedStep(key('Period', shift))).toBe(1);
+    expect(voiceSpeedStep(key('Comma', shift))).toBe(-1);
+    expect(voiceSpeedStep(key('Period'))).toBe(0);
+    expect(voiceSpeedStep(key('Period', { ...shift, ctrlKey: true }))).toBe(0);
+    expect(voiceSpeedStep(key('Period', { ...shift, metaKey: true }))).toBe(0);
+    expect(voiceSpeedStep(key('KeyP', shift))).toBe(0);
+    // En el campo del mensaje Shift+. escribe ">".
+    for (const tagName of ['TEXTAREA', 'INPUT', 'SELECT']) {
+      expect(voiceSpeedStep({ ...key('Period', shift), target: { tagName } as unknown as EventTarget })).toBe(0);
+    }
+    expect(voiceSpeedStep({ ...key('Period', shift), target: { tagName: 'DIV', isContentEditable: true } as unknown as EventTarget })).toBe(0);
+    expect(voiceSpeedStep({ ...key('Period', shift), target: { tagName: 'BUTTON' } as unknown as EventTarget })).toBe(1);
+    expect(WA_SHORTCUT_KEYS.find((s) => s.id === 'voiceFaster')?.keys).toEqual(['⇧', '.']);
+    expect(WA_SHORTCUT_KEYS.find((s) => s.id === 'voiceSlower')?.keys).toEqual(['⇧', ',']);
   });
 
   it('has a label for every shortcut in en, es and pt', () => {

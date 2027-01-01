@@ -20,6 +20,8 @@ export type NoteFormat = (typeof NOTE_FORMATS)[number];
 
 /** Tope de una nota con formato (el markdown ocupa más que el texto plano, que sigue en 5000). */
 export const NOTE_MD_MAX = 20_000;
+/** Imágenes pegadas en una nota (se suben para el registro, como las del cuerpo de un email). */
+export const NOTE_IMAGES_MAX = 10;
 /** Tope del texto plano de una actividad (el de siempre). */
 export const PLAIN_BODY_MAX = 5000;
 

@@ -325,6 +325,8 @@ html[data-session='in'] .hd-out { display: none !important; }
   max-width: 100%;
   padding: 8px 14px;
   line-height: 1.3;
+  /* En una línea: partido en tres renglones dentro de la columna de la marca se veía roto. */
+  white-space: nowrap;
   border: 1px solid var(--brand-on-ink-2);
   font-size: 14px;
   font-weight: 600;
@@ -348,7 +350,8 @@ html[data-session='in'] .hd-out { display: none !important; }
 .footer-col-products ul { columns: 3; column-gap: 16px; }
 .footer-col-products li { break-inside: avoid; }
 .footer-col li { margin-bottom: 10px; }
-.footer-col h4 + ul + h4 { margin-top: 28px; }
+.footer-col h4 + ul + h4,
+.footer-group + .footer-group { margin-top: 28px; }
 .footer-col .footer-note { font-size: 13px; color: var(--brand-on-ink-2); opacity: 0.75; }
 .footer-col a {
   display: inline-flex;
@@ -379,11 +382,16 @@ html[data-session='in'] .hd-out { display: none !important; }
 .footer-bottom .locale-switcher a { text-decoration: none; }
 .footer-oss { display: inline-flex; align-items: center; gap: 8px; }
 
-@media (max-width: 960px) {
+/* Debajo de 1180 px la marca y la lista de apps van en su propia fila: en seis columnas la de
+   la marca quedaba en ~125 px (el botón de GitHub en tres renglones) y Explorar partía cada link. */
+@media (max-width: 1180px) {
   .footer-grid { grid-template-columns: repeat(4, 1fr); padding: 40px 24px 48px; }
   .footer-brand,
   .footer-col-products { grid-column: 1 / -1; }
   .footer-col-products ul { columns: 4; }
+  /* Sin la marca al costado ya hay lugar: cada grupo de la columna apilada va en su celda. */
+  .footer-col-stack { display: contents; }
+  .footer-group + .footer-group { margin-top: 0; }
 }
 
 @media (max-width: 860px) {

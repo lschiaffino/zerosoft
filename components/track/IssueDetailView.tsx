@@ -19,7 +19,7 @@ import { getDuplicateMark } from '@/lib/track-duplicates';
 import { isIssueFavorite } from '@/lib/track-issue-favorites';
 import { listMilestones } from '@/lib/track-milestones';
 import { getIssueReminder } from '@/lib/track-notify';
-import { listIssueReactions } from '@/lib/track-ux';
+import { listIssueOwnReactions, listIssueReactions } from '@/lib/track-ux';
 import { canUseCrew } from '@/lib/crew-track';
 import IssueDetailClient from './IssueDetailClient';
 import RecentIssueMark from './RecentIssueMark';
@@ -46,7 +46,7 @@ export default async function IssueDetailView({ locale, idParam, panel = false }
   const id = issue.id;
 
   const projectId = issue.project_id;
-  const [statuses, cycles, members, children, parentChain, attachments, relations, activities, subscribed, milestones, reminder, reactions, favorite, duplicateMark] = await Promise.all([
+  const [statuses, cycles, members, children, parentChain, attachments, relations, activities, subscribed, milestones, reminder, reactions, favorite, duplicateMark, issueReactions] = await Promise.all([
     listStatuses(projectId),
     listCycles(projectId),
     listProjectMembers(projectId, user.id),
@@ -61,6 +61,7 @@ export default async function IssueDetailView({ locale, idParam, panel = false }
     listIssueReactions(id),
     isIssueFavorite(id, realUserId(user)),
     getDuplicateMark(id),
+    listIssueOwnReactions(id),
   ]);
 
   const t = await getTranslations({ locale, namespace: 'track' });
@@ -84,6 +85,7 @@ export default async function IssueDetailView({ locale, idParam, panel = false }
       initialActivities={activities}
       initialRelations={relations}
       initialReactions={reactions}
+      initialIssueReactions={issueReactions}
       initialSubscribed={subscribed}
       initialFavorite={favorite}
       initialDuplicateMark={duplicateMark}
