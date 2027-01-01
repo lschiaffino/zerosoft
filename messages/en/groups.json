@@ -26,7 +26,7 @@
   },
   "drafts": {
     "pageTitle": "Drafts",
-    "desc": "Chats where you wrote something and did not send it, in this tab. Sending it or clearing the field takes it off the list.",
+    "desc": "Chats where you wrote something and did not send it, saved on this computer. Sending it or clearing the field takes it off the list.",
     "open": "Open",
     "openLabel": "Open the chat with {name}",
     "discard": "Discard",
