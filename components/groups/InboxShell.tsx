@@ -1044,6 +1044,18 @@ export default function InboxShell({
     newGroup: () => router.push('/app/lines/list?new=1'),
     nextChat: () => go(1),
     prevChat: () => go(-1),
+    // Perfil (Ctrl+Alt+P) y Ajustes (Ctrl+Alt+,) de WhatsApp Web. El perfil es de una línea: la elegida arriba o la del
+    // chat abierto; Ajustes › Números abre el suyo (o el de la primera línea que lo tenga).
+    profile: () => {
+      const id = line !== 'all' && !lineGroup ? line : (rows.find((r) => r.id === current)?.numberId ?? '');
+      router.push(`/app/lines/settings?tab=numbers&profile=${encodeURIComponent(id || 'any')}`);
+    },
+    settings: () => router.push('/app/lines/settings'),
+    // Borrar el chat abierto (Ctrl+Alt+Backspace), con la misma confirmación que "Borrar chat" del menú de la fila.
+    deleteChat: () => {
+      const c = current ? rows.find((r) => r.id === current) : undefined;
+      if (c) setHiding(c);
+    },
   });
   useKeyShortcut('x', () => {
     if (current) toggleSelect(current);

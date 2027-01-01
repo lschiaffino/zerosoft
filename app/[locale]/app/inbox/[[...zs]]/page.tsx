@@ -93,7 +93,7 @@ export default async function InboxPage(props: Props) {
     case undefined:
       break;
     case 'settings':
-      return <InboxSettings initial={state} gmailResult={sp.gmail ?? null} outlookResult={sp.outlook ?? null} canManageInternal={roleAtLeast(user.role, 'admin')} />;
+      return <InboxSettings initial={state} gmailResult={sp.gmail ?? null} outlookResult={sp.outlook ?? null} canManageInternal={roleAtLeast(user.role, 'admin')} openProfile={sp.profile ?? null} />;
     case 'v':
       if (!isInboxView(id)) notFound();
       // "Chats bloqueados" se ve solo con la carpeta abierta con el PIN en este navegador (lib/chat-lock.ts): si no,
