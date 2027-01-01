@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-29',
+  lastReviewed: '2027-01-01',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -340,6 +340,18 @@ const parity: ProductParity = {
       label: { en: 'Comment reactions and threads', es: 'Reacciones e hilos en comentarios', pt: 'Reações e threads em comentários' },
       detail: { en: 'Emoji reactions, one-level reply threads, resolve and reopen, link to a comment', es: 'Reacciones con emoji, hilos de respuestas de un nivel, resolver y reabrir, link a un comentario', pt: 'Reações com emoji, threads de respostas de um nível, resolver e reabrir, link para um comentário' },
       status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'issue-reactions',
+      area: 'collaboration',
+      label: { en: 'Emoji reactions on the issue', es: 'Reacciones con emoji en el issue', pt: 'Reações com emoji no issue' },
+      detail: {
+        en: 'A reaction button in the bar under the description; each emoji shows as a chip with its count and who reacted, and a click on your own takes it back. Missing compared with Linear: a notification to the creator when someone reacts, and custom emoji',
+        es: 'Un botón de reacciones en la barra debajo de la descripción; cada emoji queda como un chip con su cuenta y quién reaccionó, y un clic en la propia la saca. Falta frente a Linear: el aviso al creador cuando alguien reacciona, y emojis propios',
+        pt: 'Um botão de reações na barra abaixo da descrição; cada emoji aparece como um chip com a contagem e quem reagiu, e um clique na sua a tira. Falta em relação ao Linear: o aviso ao criador quando alguém reage, e emojis próprios',
+      },
+      status: 'partial',
       competitorHas: true,
     },
     {
