@@ -15,7 +15,8 @@
 import { randomUUID } from 'crypto';
 import { getDb } from '../db';
 import { open } from '../secret-box';
-import { branchExists, listIssues, openPullRequest, pushToBranch, readIssue, repoFiles, repoInfo } from './github';
+import { branchExists, listIssues, openPullRequest, pushToBranch, readFileAt, readIssue, repoFiles, repoInfo } from './github';
+import { isRepoPath } from './files';
 import { collectRun, crewFake, keySourceFor, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
 import { workspaceModelKeys } from './keys';
 import { assertBudget, recordUsage, taskCost } from './spend';
@@ -48,6 +49,7 @@ import {
   isBranchName,
   isRepoName,
   modelFor,
+  parsePatch,
   parseTurns,
   prBodyFor,
   redact,
@@ -387,6 +389,23 @@ export async function getDiff(
   // Mientras corre una ronda, lo guardado es de la anterior: no hay "última ronda" que mostrar todavía.
   const last = isActive(row.status) ? null : lastRound(res, Number(row.round) || 0);
   return { patch: res.patch, truncated: res.patch_truncated === 1, files, lastRound: last };
+}
+
+/**
+ * Un archivo del diff tal como estaba en el commit base (`path` es la ruta vieja si se renombró), para mostrar las
+ * líneas sin cambios entre bloques. Solo quien creó la tarea, con su cuenta de GitHub, y solo archivos que están en el
+ * diff. Nada se escribe: ni en la base ni en GitHub.
+ */
+export async function taskBaseFile(actor: CrewActor, id: string, path: string): Promise<{ path: string; text: string }> {
+  const row = await readable(actor, id, true);
+  if (!isRepoPath(path) || !/^[0-9a-f]{40}$/.test(row.base_sha)) throw new CrewError('not_found', 404);
+  const res = (await db().prepare('SELECT patch FROM crew_task_results WHERE task_id = ? AND workspace_id = ?').get(row.id, actor.ws)) as { patch: string } | undefined;
+  const inDiff = parsePatch(res?.patch ?? '').some((f) => !f.binary && f.status !== 'added' && (f.oldPath || f.path) === path);
+  if (!inDiff) throw new CrewError('not_found', 404);
+  const conn = await ownConnection(actor, row);
+  const text = await readFileAt(open(conn.token), row.repo, row.base_sha, path);
+  if (text === null) throw new CrewError('not_found', 404);
+  return { path, text };
 }
 
 /** ⌘K: las tareas que ve la persona y coinciden (lib/crew/task-search), las que coinciden en el título primero. */
