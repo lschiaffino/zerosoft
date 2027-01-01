@@ -166,7 +166,8 @@ it should be here too.
   you add, remove or change an API route (or what its schema comes from: a shared type
   or zod schema, `lib/mcp/excludes.mjs`, `lib/mcp/hand-schemas.mjs`), run
   `NODE_OPTIONS=--max-old-space-size=6144 node scripts/mcp-catalog.mjs` and commit what
-  it writes; CI regenerates it and fails if it is out of date. Every file lists one entry
+  it writes; CI regenerates it and fails if it is out of date. Without 6 GB to spare, push and run
+  `node scripts/mcp-catalog-apply.mjs` after `check` fails: it applies the patch CI uploads. Every file lists one entry
   per line in a stable order (imports named after their route), so changes to different
   routes merge without conflicts. If two changes still conflict, take either side and
   regenerate.
