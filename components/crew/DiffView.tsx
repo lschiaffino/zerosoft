@@ -196,7 +196,8 @@ export default function DiffView({
    */
   const holdDirty = (path: string, lo: number, hi: number) => {
     if (!editing || !dirty()) return false;
-    if (!(editing.path === path && (lo === hi ? editing.end === hi : editing.start === lo && editing.end === hi))) setWarn('busy');
+    const same = editing.path === path && (lo === hi ? editing.end === hi : editing.start === lo && editing.end === hi);
+    setWarn(same ? null : 'busy');
     requestAnimationFrame(() => inputRef.current?.focus());
     return true;
   };
