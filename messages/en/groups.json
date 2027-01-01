@@ -2358,6 +2358,8 @@
     "emojiSearch": "Search emoji",
     "emojiResults": "Results",
     "emojiNone": "No emoji found",
+    "skinTone": "Skin tone",
+    "skinTones": { "0": "Default", "1": "Light", "2": "Medium-light", "3": "Medium", "4": "Medium-dark", "5": "Dark" },
     "sendFiles": "{n, plural, one {Send # file} other {Send # files}}",
     "importNothingNew": "Everything was already imported ({chats, plural, one {# chat} other {# chats}}).",
     "online": "online",
