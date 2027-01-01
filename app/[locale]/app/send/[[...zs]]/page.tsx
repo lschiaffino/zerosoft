@@ -4,7 +4,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { requireUser } from '@/lib/session';
 import { userCanUseApp } from '@/lib/workspace';
 import { sendActorOf } from '@/lib/send/http';
-import { canEditDocument, getBranding, getDocument, listDocuments, listLinks, listVersions, versionDto } from '@/lib/send/core';
+import { canEditDocument, getBranding, getDocument, getLinkDefaults, listDocuments, listLinks, listVersions, versionDto } from '@/lib/send/core';
 import { canEditSpace, getSpace, listSpaceAccess, listSpaces, spaceAnalytics, spaceItems } from '@/lib/send/spaces';
 import { sendTemplates } from '@/lib/send/templates';
 import { MAX_DOCUMENT_BYTES, MAX_VIDEO_BYTES, SendError } from '@/lib/send/types';
@@ -14,6 +14,7 @@ import DocumentDetail from '@/components/send/DocumentDetail';
 import SpacesList from '@/components/send/SpacesList';
 import SpaceDetail from '@/components/send/SpaceDetail';
 import SendSettings from '@/components/send/SendSettings';
+import { getContactCard } from '@/lib/send/contact-card';
 import SendAnalytics from '@/components/send/SendAnalytics';
 import { SendContactPage, SendContactsList } from '@/components/send/SendContacts';
 import { getContact, listContacts } from '@/lib/send/contacts';
@@ -68,6 +69,7 @@ export default async function SendPage(props: Props) {
           versions={versions.map((v) => versionDto(v, d.current_version_id))}
           links={await listLinks(actor, { documentId: d.id })}
           templates={await templates()}
+          linkDefaults={await getLinkDefaults(actor.ws)}
           admin={actor.admin}
           initialTab={sp.tab}
         />
@@ -84,6 +86,7 @@ export default async function SendPage(props: Props) {
           links={await listLinks(actor, { spaceId: s.id })}
           documents={(await listDocuments(actor)).filter((x) => x.status === 'ready').map((x) => ({ id: x.id, title: x.title }))}
           templates={await templates()}
+          linkDefaults={await getLinkDefaults(actor.ws)}
           analytics={await spaceAnalytics(actor, s.id)}
           admin={actor.admin}
         />
@@ -105,7 +108,7 @@ export default async function SendPage(props: Props) {
       if (id) notFound();
       return <SendAnalytics locale={locale} actor={actor} sp={sp} />;
     case 'settings':
-      return <SendSettings initial={await getBranding(actor.ws)} admin={actor.admin} />;
+      return <SendSettings initial={await getBranding(actor.ws)} initialDefaults={await getLinkDefaults(actor.ws)} admin={actor.admin} initialCard={await getContactCard(actor.ws, actor.person)} />;
     default:
       notFound();
   }

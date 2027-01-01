@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import TitleInput from '@/components/ui/TitleInput';
-import type { LinkDto, VersionDto } from '@/lib/send/core';
+import type { LinkDto, SendLinkDefaults, VersionDto } from '@/lib/send/core';
 import type { DocumentAnalytics } from '@/lib/send/analytics';
 import { MAX_NOTES_CHARS } from '@/lib/send/types';
 import AnalyticsPanels from './AnalyticsPanels';
@@ -19,6 +19,7 @@ export interface DocumentDetailProps {
   versions: VersionDto[];
   links: LinkDto[];
   templates: Array<{ id: string; name: string }>;
+  linkDefaults: SendLinkDefaults;
   admin: boolean;
   initialTab?: string;
 }
@@ -26,7 +27,7 @@ export interface DocumentDetailProps {
 const ACCEPT = '.pdf,.docx,.pptx,.mp4,.webm,.mov,.m4v';
 
 /** Un documento: links, quién leyó qué, páginas, versiones y vista previa. */
-export default function DocumentDetail({ document: initial, versions: initialVersions, links: initialLinks, templates, admin, initialTab }: DocumentDetailProps) {
+export default function DocumentDetail({ document: initial, versions: initialVersions, links: initialLinks, templates, linkDefaults, admin, initialTab }: DocumentDetailProps) {
   const t = useTranslations('send');
   const tc = useTranslations('send.common');
   const errorText = useErrorText();
@@ -255,7 +256,7 @@ export default function DocumentDetail({ document: initial, versions: initialVer
         ))}
       </div>
 
-      {tab === 'links' && <LinksPanel links={links} setLinks={setLinks} createUrl={`/api/send/documents/${doc.id}/links`} templates={templates} canCreate={!!current} />}
+      {tab === 'links' && <LinksPanel links={links} setLinks={setLinks} createUrl={`/api/send/documents/${doc.id}/links`} templates={templates} linkDefaults={linkDefaults} canCreate={!!current} />}
 
       {(tab === 'activity' || tab === 'pages') && (
         <AnalyticsPanels

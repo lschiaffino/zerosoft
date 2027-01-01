@@ -26,6 +26,7 @@ Leído el 2026-11-02. Base de `content/feature-parity/send.ts`. Cada fila de par
 - Plan Advanced Data Rooms: https://help.dropbox.com/plans/dropbox-docsend-advanced-data-rooms-plan
 - Colaborar en un espacio: https://help.dropbox.com/organize/dropbox-docsend-collaborate-in-a-space-data-room
 - Página de producto en Dropbox: https://www.dropbox.com/docsend
+- Tarjeta de contacto (leída el 2027-01-01: foto, tagline, email, teléfono y LinkedIn, con los datos de la cuenta personal): https://help.dropbox.com/account-settings/dropbox-docsend-contact-card
 
 ## Fuentes que fallaron
 

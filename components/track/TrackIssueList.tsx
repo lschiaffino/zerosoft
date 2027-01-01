@@ -479,6 +479,8 @@ export default function TrackIssueList({
         // Tablero con filas: el total real de cada fila sale del mismo conteo que el sub-agrupado de la lista.
         subGroupBy: boardRows !== 'none' ? boardRows : subGroup,
         completed: prefs.completed,
+        // Created/updated se comparan en el día local: el offset va solo cuando hace falta (la query es la clave de la caché).
+        tzOffset: prefs.filters.rules.some((r) => r.field === 'created' || r.field === 'updated') ? -new Date().getTimezoneOffset() : undefined,
       }),
     [listScope, prefs.filters, prefs.sort, withSub, prefs.completed, allStatuses, today, scopeKey, countGroup, subGroup, boardRows],
   );

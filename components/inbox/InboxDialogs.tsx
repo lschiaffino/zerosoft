@@ -164,10 +164,10 @@ export function MoreDialog({
           <div className="ib-confirm">
             <p>{t('deleteConfirm')}</p>
             <div className="ib-row">
-              <button type="button" className="btn btn-secondary btn-sm" autoFocus onClick={() => setConfirm(false)}>
+              <button type="button" className="btn btn-secondary btn-sm" autoFocus onClick={() => setConfirm(false)} data-testid="inbox-delete-cancel">
                 {t('cancel')}
               </button>
-              <button type="button" className="btn btn-danger btn-sm" onClick={() => onAction('delete')}>
+              <button type="button" className="btn btn-danger btn-sm" onClick={() => onAction('delete')} data-testid="inbox-delete-confirm">
                 {t('deleteYes')}
               </button>
             </div>

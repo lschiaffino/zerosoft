@@ -78,7 +78,9 @@ export function fieldKind(field: FilterField): FieldKind {
 export function operatorsFor(field: FilterField): FilterOperator[] {
   switch (fieldKind(field)) {
     case 'date':
-      return ['before', 'after', 'empty', 'not_empty'];
+      // is / is not: un día calendario (hoy, ayer o una fecha), como en Linear. before sigue primero: una regla con
+      // un operador que no se entiende cae en before, como antes.
+      return ['before', 'after', 'is', 'is_not', 'empty', 'not_empty'];
     case 'number':
       return ['is', 'is_not', 'gte', 'lte', 'empty', 'not_empty'];
     case 'relation':
@@ -253,16 +255,40 @@ export const NONE_VALUE = '__none__';
 /** Opciones de la vista: en un project, "Milestone" filtra por los milestones del project. */
 export interface FilterSqlOptions {
   milestoneColumn?: string;
+  /**
+   * Minutos que hay que sumarle a UTC para tener la hora de quien mira (UTC-3 → -180). Created y updated son
+   * instantes en UTC: con el offset se comparan en su día local, el mismo que `today`. Sin offset, en UTC.
+   */
+  tzOffset?: number;
 }
+
+/** Parámetro `tz` de la URL: minutos enteros entre -840 y 840, o undefined. */
+export function tzOffsetParam(value: string | null | undefined): number | undefined {
+  if (!value || !/^-?\d{1,3}$/.test(value)) return undefined;
+  const n = Number(value);
+  return Math.abs(n) <= 840 ? n : undefined;
+}
+
+/** Columnas con fecha y hora (created/updated): se pasan al día local con el offset. */
+const INSTANT_COLUMNS: Record<string, string> = {
+  created: 'i.created_at',
+  updated: 'i.updated_at',
+};
 
 function ruleSql(rule: FilterRule, today: string, opts: FilterSqlOptions = {}): SqlClause | null {
   const kind = fieldKind(rule.field);
   if (kind === 'date') {
-    const col = DATE_COLUMNS[rule.field];
-    if (rule.op === 'empty') return { sql: `${col} IS NULL`, args: [] };
-    if (rule.op === 'not_empty') return { sql: `${col} IS NOT NULL`, args: [] };
+    const instant = INSTANT_COLUMNS[rule.field];
+    const shift = instant && Number.isFinite(opts.tzOffset) ? Math.max(-840, Math.min(840, Math.trunc(opts.tzOffset!))) : 0;
+    // El offset va en el SQL (un entero acotado, nunca texto) para que la columna quede con un solo `?` por regla.
+    const col = shift ? `substr(datetime(${instant}, '${shift > 0 ? '+' : ''}${shift} minutes'), 1, 10)` : DATE_COLUMNS[rule.field];
+    if (rule.op === 'empty') return { sql: `${DATE_COLUMNS[rule.field]} IS NULL`, args: [] };
+    if (rule.op === 'not_empty') return { sql: `${DATE_COLUMNS[rule.field]} IS NOT NULL`, args: [] };
     const day = resolveFilterDate(rule.values[0] ?? '', today);
     if (!day) return null;
+    if (rule.op === 'is') return { sql: `${col} = ?`, args: [day] };
+    // "is not": los que no tienen fecha también cuentan, como los demás "is not".
+    if (rule.op === 'is_not') return { sql: `(${col} IS NULL OR ${col} <> ?)`, args: [day] };
     return { sql: rule.op === 'before' ? `${col} < ?` : `${col} > ?`, args: [day] };
   }
   if (kind === 'age') {
