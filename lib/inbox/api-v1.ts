@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { apiError } from '@/lib/api-auth';
 import { delegatedIdentity } from '@/lib/mcp/identity';
 import { isChatLocked } from '@/lib/chat-lock';
+import { MUTE_ALWAYS } from '@/lib/mute';
 import { loadInternalSet } from '@/lib/internal-contacts';
 import { createScheduled, getThread, listMessages, listThreadsPage, saveDraft, type ThreadAction } from './core';
 import { SAME_CHAT_ACTIONS, withInboxSameChatIds } from './same-chat';
@@ -22,8 +23,8 @@ import { INBOX_VIEWS, InboxError, LIMITS, isInboxView, type MessageDto, type Sch
 export function inboxDelegatedBlock(opts: { personalKeyOk?: boolean } = {}): NextResponse | null {
   const d = delegatedIdentity();
   if (!d) return null;
-  // Los webhooks personales (lib/inbox/webhooks.ts) también por el MCP, pero solo con una API key de la persona con
-  // un scope del Inbox tildado a propósito: nunca una conexión OAuth (una app de terceros no se lleva tus mensajes).
+  // Por el MCP, solo con una API key de la persona con un scope del Inbox tildado a propósito (y con ella solo ve su
+  // propia bandeja): nunca una conexión OAuth (una app de terceros no se lleva tus mensajes) ni la sesión del panel.
   if (opts.personalKeyOk && d.credentialIssuedAt === undefined && d.apiScopes?.some((s) => s.startsWith('inbox:'))) return null;
   return apiError(403, 'api_key_required', 'Inbox is personal: use an API key created by the inbox owner, with an Inbox scope.');
 }
@@ -73,6 +74,12 @@ export function publicMessage(m: MessageDto) {
     edited: m.edited,
     revoked: m.revoked,
     sentAt: m.sentAt,
+    mediaName: m.mediaName,
+    replyToId: m.reply?.id ?? null,
+    reactions: (m.reactions ?? []).map((r) => ({ emoji: r.emoji, fromMe: r.by === 'me', name: r.by === 'me' ? '' : r.name })),
+    forwarded: m.forwarded === true,
+    starred: m.starred === true,
+    pinned: !!m.pinnedAt,
   };
 }
 
@@ -130,16 +137,33 @@ const iso = z.string().min(1).max(40).refine((s) => !Number.isNaN(Date.parse(s))
 
 /** Las acciones que ofrece la API: las de clasificar (no VIP, carpetas ni silenciar, que tienen su pantalla). */
 export const v1ActionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.enum(['done', 'undone', 'read', 'unread', 'pin', 'unpin', 'archive', 'unarchive', 'unsnooze']) }),
+  z.object({ action: z.enum(['done', 'undone', 'read', 'unread', 'pin', 'unpin', 'archive', 'unarchive', 'unsnooze', 'favorite', 'unfavorite', 'clearFollowUp']) }),
   z.object({ action: z.literal('snooze'), until: iso }),
+  /** Recordatorio de seguimiento: vuelve a la bandeja en esa fecha si no hubo respuesta. */
+  z.object({ action: z.literal('followUp'), at: iso }),
+  /** Silenciar hasta una fecha (sin "until": para siempre). "unmute" lo saca. */
+  z.object({ action: z.literal('mute'), until: iso.optional() }),
+  z.object({ action: z.literal('unmute') }),
+  /** Mantener archivado: prendido, el chat no vuelve a la bandeja con cada mensaje. */
+  z.object({ action: z.literal('keepArchived'), on: z.boolean() }),
+  /** Carpetas de la bandeja (GET /api/v1/inbox/threads devuelve folderIds). */
+  z.object({ action: z.enum(['addFolder', 'removeFolder']), folderId: z.string().min(1).max(60) }),
 ]);
 
 /** POST /api/v1/inbox/threads/:id/actions { action, until? } */
 export async function inboxThreadActionV1(req: Request, a: InboxApiOwner, id: string): Promise<NextResponse> {
   const parsed = v1ActionSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return apiError(400, 'invalid_input', 'Send { "action": "done" | "undone" | "read" | "unread" | "pin" | "unpin" | "archive" | "unarchive" | "unsnooze" } or { "action": "snooze", "until": "<ISO date>" }.');
-  const action = parsed.data as ThreadAction;
+  if (!parsed.success) {
+    return apiError(
+      400,
+      'invalid_input',
+      'Send { "action": "done" | "undone" | "read" | "unread" | "pin" | "unpin" | "archive" | "unarchive" | "unsnooze" | "favorite" | "unfavorite" | "clearFollowUp" | "unmute" }, { "action": "snooze", "until" }, { "action": "followUp", "at" }, { "action": "mute", "until"?: "<ISO date>" }, { "action": "keepArchived", "on" } or { "action": "addFolder" | "removeFolder", "folderId" }.',
+    );
+  }
+  const d = parsed.data;
+  const action = (d.action === 'unmute' ? { action: 'mute', until: null } : d.action === 'mute' ? { action: 'mute', until: d.until ?? MUTE_ALWAYS } : d) as ThreadAction;
   if (action.action === 'snooze' && Date.parse(action.until) <= Date.now()) return apiError(400, 'invalid_input', '"until" must be in the future.');
+  if (action.action === 'followUp' && Date.parse(action.at) <= Date.now()) return apiError(400, 'invalid_input', '"at" must be in the future.');
   try {
     await assertNotLocked(a, id);
     await getThread(a.owner, id);
@@ -180,7 +204,16 @@ export const v1SendSchema = z
  * `clientId` hace el envío idempotente: el mismo id dos veces sale una sola.
  */
 export async function inboxThreadSendV1(req: Request, a: InboxApiOwner, id: string): Promise<NextResponse> {
-  const parsed = v1SendSchema.safeParse(await req.json().catch(() => null));
+  // Archivos (multipart o JSON con URLs), encuesta, contactos, evento, respuesta con cita o menciones
+  // (lib/inbox/api-v1-more.ts). Lo de siempre (texto, programar, borrador) sigue abajo.
+  if ((req.headers.get('content-type') ?? '').startsWith('multipart/form-data')) {
+    const { multipartSendV1 } = await import('./api-v1-more');
+    return multipartSendV1(req, a, id);
+  }
+  const raw: unknown = await req.json().catch(() => null);
+  const more = await import('./api-v1-more');
+  if (more.isRichSend(raw)) return more.jsonRichSendV1(a, id, raw);
+  const parsed = v1SendSchema.safeParse(raw);
   if (!parsed.success) return apiError(400, 'invalid_input', 'Send { "body": "<text>" }, plus "sendAt": "<ISO date>" to schedule it or "draft": true to leave it as the draft.');
   const b = parsed.data;
   try {

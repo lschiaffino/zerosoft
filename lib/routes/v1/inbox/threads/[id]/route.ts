@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /** GET /api/v1/inbox/threads/:id?before=&limit= : el chat o hilo con sus mensajes. */
 export async function GET(req: Request, ctx: Ctx) {
-  const blocked = inboxDelegatedBlock();
+  const blocked = inboxDelegatedBlock({ personalKeyOk: true });
   if (blocked) return blocked;
   const auth = await requireApiUser(req, 'inbox:read');
   if ('res' in auth) return auth.res;
