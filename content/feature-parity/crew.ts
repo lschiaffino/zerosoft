@@ -99,9 +99,9 @@ const parity: ProductParity = {
     row('follow-up', 'tasks', ['Follow-up prompts on the same workspace', 'Pedidos de seguimiento en el mismo espacio', 'Pedidos de acompanhamento no mesmo espaço'], 'have', {
       weight: 2,
       detail: [
-        'Same branch and changes, in a new VM with the earlier requests. New changes go to the open PR as another commit. A follow-up you start writing stays in your browser until you send it',
-        'Misma rama y mismos cambios, en una VM nueva con los pedidos anteriores. Lo nuevo sube al PR abierto como otro commit. Un seguimiento a medio escribir queda en tu navegador hasta que lo mandás',
-        'Mesmo branch e mesmas mudanças, numa VM nova com os pedidos anteriores. O novo sobe ao PR aberto como outro commit. Um acompanhamento escrito pela metade fica no seu navegador até você enviar',
+        'Same branch and changes, in a new VM with the earlier requests. New changes go to the open PR as another commit. A follow-up you start writing stays in your browser until you send it. A failed round shows where to fix the cause and "Try again" runs it once more in the same task',
+        'Misma rama y mismos cambios, en una VM nueva con los pedidos anteriores. Lo nuevo sube al PR abierto como otro commit. Un seguimiento a medio escribir queda en tu navegador hasta que lo mandás. Una ronda que falló muestra dónde se arregla la causa y "Volver a intentar" la corre otra vez en la misma tarea',
+        'Mesmo branch e mesmas mudanças, numa VM nova com os pedidos anteriores. O novo sobe ao PR aberto como outro commit. Um acompanhamento escrito pela metade fica no seu navegador até você enviar. Uma rodada que falhou mostra onde corrigir a causa e "Tentar de novo" roda ela outra vez na mesma tarefa',
       ],
     }),
     row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'partial', {

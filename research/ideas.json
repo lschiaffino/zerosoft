@@ -3471,7 +3471,9 @@
     "title": "Time: Add a keyboard shortcuts help dialog to the timesheet",
     "description": "Harvest documents N for a new entry and Esc to close it in Day and Week views (https://support.getharvest.com/hc/en-us/articles/360048181892). Time now has N, the arrow keys and T in the day view (components/time/Timesheet.tsx) but nothing tells a person they exist beyond a tooltip. First scope: a ? key that opens a small dialog with the shortcut list in the app language, plus the week view row shortcut.",
     "product": "time",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-31-time-keyboard-shortcuts"
   },
   {
     "title": "Board: Link to an element so a comment or doc can jump to it",

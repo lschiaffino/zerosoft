@@ -342,6 +342,19 @@ Evolution (`tsc --noEmit` y `vitest`, sin base) sobre el código con los parches
   y Lines como avisos centrados (lib/wa-group-events.ts). Los parámetros se leen con cuidado (un JID crudo donde se
   esperaba JSON no rompe nada, ver 0024). Quien no conoce `zsSystem` los ignora porque no traen contenido.
 
+- `0026-baileys-7-2-4-scheduled-messages.patch`: sube Baileys de 7.2.0 a 7.2.4 (solo `package.json` y
+  `package-lock.json`), para los mensajes programados de WhatsApp. WhatsApp manda un mensaje programado antes, cifrado
+  (`conditionalRevealMessage`), y la clave a la hora programada. 7.2.0 ignoraba la clave: Evolution lo mandaba como
+  `messageType: 'unknown'` sin contenido y el mensaje nunca aparecía en zerosoft. 7.2.4 guarda la copia cifrada y,
+  cuando llega la clave, vuelve a mandar el mensaje por `MESSAGES_UPSERT` con el mismo id, el contenido real y la
+  hora programada en `messageTimestamp`. Los que se programan desde el teléfono propio salen cuando WhatsApp los
+  publica. zerosoft descarta la copia cifrada (`baileysContent`) para que la buena no choque con un id repetido.
+  Las copias que esperan su clave viven en memoria (`scheduledMessageCache`, 30 días): si el contenedor se reinicia
+  antes de la hora programada, ese mensaje no se descifra. Entre 7.2.0 y 7.2.4 no cambió la API pública y la sesión
+  guardada sigue sirviendo sin volver a vincular; Baileys dejó de depender de `music-metadata` (lee la duración del
+  audio solo) y ya no manda `buttonsMessage` (zerosoft no lo usa). Llega a las líneas con la imagen 2.4.0
+  (`2.4.0-zs2`): producción sigue en `2.3.7-zs33`, con Baileys 7.0.0-rc.9, que tampoco los lee.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`

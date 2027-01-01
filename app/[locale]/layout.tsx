@@ -21,6 +21,8 @@ import { THEME_INIT_SCRIPT } from '@/lib/color-theme';
 import { LOOK_INIT_SCRIPT } from '@/lib/look';
 import { SESSION_HINT_SCRIPT } from '@/lib/session-hint';
 import { localeCookieScript } from '@/lib/locale-cookie';
+import { SOURCE_CAPTURE_SCRIPT } from '@/lib/signup-source';
+import CookieConsent from '@/components/site/CookieConsent';
 import { TZ_COOKIE_SCRIPT } from '@/lib/tz-client';
 import '@/styles/board-public.css';
 import type { ReactNode } from 'react';
@@ -120,7 +122,7 @@ export default async function LocaleLayout(
     // data-theme y data-look los pone el script antes de hidratar: no es un desajuste.
     <html lang={locale} data-brand={brand} className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <body>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT + LOOK_INIT_SCRIPT + SESSION_HINT_SCRIPT + localeCookieScript(locale) }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT + LOOK_INIT_SCRIPT + SESSION_HINT_SCRIPT + localeCookieScript(locale) + SOURCE_CAPTURE_SCRIPT }} />
         <BrandProvider brand={brand}>
         <ThemeProvider>
         {/* Al cliente va solo lo común (header, launcher de feedback); cada app
@@ -129,7 +131,12 @@ export default async function LocaleLayout(
         <ClientMessages root locale={locale} namespaces={['common', 'feedback.form', 'feedbackBoard']}>
           <ChromeGate
             header={<Header locale={locale} />}
-            footer={<Footer locale={locale} />}
+            footer={
+              <>
+                <Footer locale={locale} />
+                <CookieConsent />
+              </>
+            }
             support={supportId ? <SupportWidget widgetId={supportId} /> : null}
             launcher={<FeedbackLauncher locale={locale} hasSupport={Boolean(supportId)} />}
           >

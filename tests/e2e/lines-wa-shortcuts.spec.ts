@@ -88,4 +88,8 @@ test('Lines: los atajos de WhatsApp Web sobre el chat y la lista', async ({ page
   await expect(panel).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+  // Grupo nuevo (Ctrl+Alt+Shift+N): la misma página que "Grupo nuevo" del panel, con el formulario abierto.
+  await page.keyboard.press('Control+Alt+Shift+N');
+  await expect(page).toHaveURL(/\/app\/lines\/list\?new=1/);
+  await expect(page.getByRole('dialog')).toBeVisible();
 });

@@ -371,9 +371,9 @@ const parity: ProductParity = {
     row('shortcuts', 'navigation', ['Keyboard shortcuts', 'Atajos de teclado', 'Atalhos de teclado'], 'have', {
       weight: 2,
       detail: [
-        'J, K, E, H, #, !, F, R, C, U, P, V, X, Z, /, g + letter and ? for the list. Also the WhatsApp Web ones on the open chat (Ctrl+Alt+Shift+U, P, E, M and F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Tab, and Ctrl+Alt+E, G and S for the emoji, GIF and sticker panels), also while typing',
-        'J, K, E, H, #, !, F, R, C, U, P, V, X, Z, /, g + letra y ? para la lista. También los de WhatsApp Web sobre el chat abierto (Ctrl+Alt+Shift+U, P, E, M y F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Tab, y Ctrl+Alt+E, G y S para los paneles de emojis, GIF y stickers), también mientras escribís',
-        'J, K, E, H, #, !, F, R, C, U, P, V, X, Z, /, g + letra e ? para a lista. Também os do WhatsApp Web na conversa aberta (Ctrl+Alt+Shift+U, P, E, M e F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Tab, e Ctrl+Alt+E, G e S para os painéis de emojis, GIFs e figurinhas), também enquanto você digita',
+        'J, K, E, H, #, !, F, R, C, U, P, V, X, Z, /, g + letter and ? for the list. Also the WhatsApp Web ones on the open chat (Ctrl+Alt+Shift+U, P, E, M and F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Shift+N for a new group, Ctrl+Alt+Tab, and Ctrl+Alt+E, G and S for the emoji, GIF and sticker panels), also while typing',
+        'J, K, E, H, #, !, F, R, C, U, P, V, X, Z, /, g + letra y ? para la lista. También los de WhatsApp Web sobre el chat abierto (Ctrl+Alt+Shift+U, P, E, M y F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Shift+N para un grupo nuevo, Ctrl+Alt+Tab, y Ctrl+Alt+E, G y S para los paneles de emojis, GIF y stickers), también mientras escribís',
+        'J, K, E, H, #, !, F, R, C, U, P, V, X, Z, /, g + letra e ? para a lista. Também os do WhatsApp Web na conversa aberta (Ctrl+Alt+Shift+U, P, E, M e F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Shift+N para um grupo novo, Ctrl+Alt+Tab, e Ctrl+Alt+E, G e S para os painéis de emojis, GIFs e figurinhas), também enquanto você digita',
       ],
     }),
     row('command', 'navigation', ['Command palette', 'Paleta de comandos', 'Paleta de comandos'], 'have', {
@@ -690,6 +690,20 @@ const parity: ProductParity = {
         'A video open in the viewer goes to a floating window with a button (or the browser control), as in WhatsApp for desktop: the viewer closes and the video keeps playing while you read, answer or open another chat; closing the window stops it. Chrome, Edge and Safari; Firefox has no picture in picture API',
         'Un video abierto en el visor pasa a una ventanita flotante con un botón (o el control del navegador), como en WhatsApp de escritorio: el visor se cierra y el video sigue sonando mientras leés, respondés o abrís otro chat; al cerrar la ventanita se para. Chrome, Edge y Safari; Firefox no tiene la API de imagen en imagen',
         'Um vídeo aberto no visualizador vai para uma janelinha flutuante com um botão (ou o controle do navegador), como no WhatsApp para desktop: o visualizador fecha e o vídeo continua tocando enquanto você lê, responde ou abre outra conversa; ao fechar a janelinha ele para. Chrome, Edge e Safari; o Firefox não tem a API de imagem em imagem',
+      ],
+    }),
+    row('wa-viewer-copy-photo', 'whatsapp', ['Copy a photo from the media viewer', 'Copiar una foto desde el visor', 'Copiar uma foto pelo visualizador'], 'have', {
+      detail: [
+        'The Copy photo button in the viewer header (or Cmd+C or Ctrl+C) puts the photo on screen on the clipboard as PNG, as in the WhatsApp desktop app, and a notice inside the viewer says it was copied. Videos and view once photos do not have it. Tested with the fake provider',
+        'El botón Copiar foto en la cabecera del visor (o ⌘C o Ctrl+C) pone la foto que se ve en el portapapeles como PNG, como en la app de escritorio de WhatsApp, y un aviso dentro del visor dice que se copió. Los videos y las fotos de ver una vez no lo tienen. Probado con el proveedor falso',
+        'O botão Copiar foto no cabeçalho do visualizador (ou ⌘C ou Ctrl+C) coloca a foto que está na tela na área de transferência como PNG, como no app de desktop do WhatsApp, e um aviso dentro do visualizador diz que foi copiada. Vídeos e fotos de visualização única não têm a opção. Testado com o provedor falso',
+      ],
+    }),
+    row('wa-viewer-star-forward', 'whatsapp', ['Star and forward from the media viewer', 'Destacar y reenviar desde el visor', 'Favoritar e encaminhar pelo visualizador'], 'have', {
+      detail: [
+        'Like the WhatsApp Web viewer, the header has Star (filled when starred, the viewer stays open) and Forward, which closes the viewer and leaves that photo or video picked to forward, as Forward in the message menu. On a phone the buttons fit and the name is cut. Tested with the fake provider',
+        'Como el visor de WhatsApp Web, la cabecera tiene Destacar (llena si está destacada, el visor sigue abierto) y Reenviar, que cierra el visor y deja esa foto o video elegido para reenviar, como Reenviar en el menú del mensaje. En el teléfono los botones entran y el nombre se corta. Probado con el proveedor falso',
+        'Como o visualizador do WhatsApp Web, o cabeçalho tem Favoritar (cheia quando favoritada, o visualizador continua aberto) e Encaminhar, que fecha o visualizador e deixa essa foto ou vídeo selecionado para encaminhar, como Encaminhar no menu da mensagem. No celular os botões cabem e o nome é cortado. Testado com o provedor falso',
       ],
     }),
     row('wa-transcripts', 'whatsapp', ['Audio transcription and summary', 'Transcripción y resumen de audios', 'Transcrição e resumo de áudios'], 'better', {

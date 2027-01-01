@@ -334,6 +334,22 @@ const parity: ProductParity = {
       ],
       competitorHas: false,
     }),
+    row('wa-viewer-copy-photo', 'inbox', ['Copy a photo from the media viewer', 'Copiar una foto desde el visor', 'Copiar uma foto pelo visualizador'], 'have', {
+      detail: [
+        'The Copy photo button in the viewer header (or Cmd+C or Ctrl+C) puts the photo on screen on the clipboard as PNG, as in the WhatsApp desktop app, and a notice inside the viewer says it was copied. Videos and view once photos do not have it. Tested with the fake provider',
+        'El botón Copiar foto en la cabecera del visor (o ⌘C o Ctrl+C) pone la foto que se ve en el portapapeles como PNG, como en la app de escritorio de WhatsApp, y un aviso dentro del visor dice que se copió. Los videos y las fotos de ver una vez no lo tienen. Probado con el proveedor falso',
+        'O botão Copiar foto no cabeçalho do visualizador (ou ⌘C ou Ctrl+C) coloca a foto que está na tela na área de transferência como PNG, como no app de desktop do WhatsApp, e um aviso dentro do visualizador diz que foi copiada. Vídeos e fotos de visualização única não têm a opção. Testado com o provedor falso',
+      ],
+      competitorHas: false,
+    }),
+    row('wa-viewer-star-forward', 'inbox', ['Star and forward from the media viewer', 'Destacar y reenviar desde el visor', 'Favoritar e encaminhar pelo visualizador'], 'have', {
+      detail: [
+        'Like the WhatsApp Web viewer, the header has Star (filled when starred, the viewer stays open) and Forward, which closes the viewer and leaves that photo or video picked to forward, as Forward in the message menu. On a phone the buttons fit and the name is cut. Tested with the fake provider',
+        'Como el visor de WhatsApp Web, la cabecera tiene Destacar (llena si está destacada, el visor sigue abierto) y Reenviar, que cierra el visor y deja esa foto o video elegido para reenviar, como Reenviar en el menú del mensaje. En el teléfono los botones entran y el nombre se corta. Probado con el proveedor falso',
+        'Como o visualizador do WhatsApp Web, o cabeçalho tem Favoritar (cheia quando favoritada, o visualizador continua aberto) e Encaminhar, que fecha o visualizador e deixa essa foto ou vídeo selecionado para encaminhar, como Encaminhar no menu da mensagem. No celular os botões cabem e o nome é cortado. Testado com o provedor falso',
+      ],
+      competitorHas: false,
+    }),
     row('wa-mention-all', 'inbox', ['@all in groups: mention everyone', '@all en grupos: mencionar a todos', '@all em grupos: mencionar todos'], 'partial', {
       detail: [
         'Type @ in a group and Everyone comes first: it writes @all (@todos in Spanish and Portuguese, both words work) and every member of the group gets notified. Also in photo, video and document captions, scheduled and recurring messages to one group, and in sends to many chats (broadcasts and recurring), where it notifies everyone in each group and is left out of one-on-one chats. Lines connected with the Cloud API have no groups, so the option is not there. Internal notes keep mentioning teammates. Tested with the fake provider; not yet tried with real WhatsApp',
@@ -472,9 +488,9 @@ const parity: ProductParity = {
     row('keyboard-inbox', 'inbox', ['Keyboard-first inbox', 'Bandeja manejable con teclado', 'Caixa operável pelo teclado'], 'better', {
       competitorHas: false,
       detail: [
-        'The WhatsApp Web shortcuts too (Ctrl+Alt+Shift+U, P, E, M and F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Tab, and Ctrl+Alt+E, G and S for the emoji, GIF and sticker panels), also while typing. J/K, R, N, E, A, T and Cmd+K across the suite. With a chat open, Cmd+K lists the actions of that chat first (assign, team, close, label, note, ticket, mute, pin, archive, details and more, with their options), the same as the / menu, plus Search messages',
-        'También los atajos de WhatsApp Web (Ctrl+Alt+Shift+U, P, E, M y F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Tab, y Ctrl+Alt+E, G y S para los paneles de emojis, GIF y stickers), también mientras escribís. J/K, R, N, E, A, T y Cmd+K en toda la suite. Con un chat abierto, Cmd+K muestra primero las acciones de ese chat (asignar, equipo, cerrar, etiqueta, nota, ticket, silenciar, fijar, archivar, detalles y más, con sus opciones), las mismas del menú /, y Buscar mensajes',
-        'Também os atalhos do WhatsApp Web (Ctrl+Alt+Shift+U, P, E, M e F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Tab, e Ctrl+Alt+E, G e S para os painéis de emojis, GIFs e figurinhas), também enquanto você digita. J/K, R, N, E, A, T e Cmd+K em toda a suíte. Com uma conversa aberta, o Cmd+K mostra primeiro as ações dessa conversa (atribuir, equipe, fechar, etiqueta, nota, ticket, silenciar, fixar, arquivar, detalhes e mais, com suas opções), as mesmas do menu /, e Pesquisar mensagens',
+        'The WhatsApp Web shortcuts too (Ctrl+Alt+Shift+U, P, E, M and F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Shift+N for a new group, Ctrl+Alt+Tab, and Ctrl+Alt+E, G and S for the emoji, GIF and sticker panels), also while typing. J/K, R, N, E, A, T and Cmd+K across the suite. With a chat open, Cmd+K lists the actions of that chat first (assign, team, close, label, note, ticket, mute, pin, archive, details and more, with their options), the same as the / menu, plus Search messages',
+        'También los atajos de WhatsApp Web (Ctrl+Alt+Shift+U, P, E, M y F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Shift+N para un grupo nuevo, Ctrl+Alt+Tab, y Ctrl+Alt+E, G y S para los paneles de emojis, GIF y stickers), también mientras escribís. J/K, R, N, E, A, T y Cmd+K en toda la suite. Con un chat abierto, Cmd+K muestra primero las acciones de ese chat (asignar, equipo, cerrar, etiqueta, nota, ticket, silenciar, fijar, archivar, detalles y más, con sus opciones), las mismas del menú /, y Buscar mensajes',
+        'Também os atalhos do WhatsApp Web (Ctrl+Alt+Shift+U, P, E, M e F, Ctrl+Alt+/, Ctrl+Alt+N, Ctrl+Alt+Shift+N para um grupo novo, Ctrl+Alt+Tab, e Ctrl+Alt+E, G e S para os painéis de emojis, GIFs e figurinhas), também enquanto você digita. J/K, R, N, E, A, T e Cmd+K em toda a suíte. Com uma conversa aberta, o Cmd+K mostra primeiro as ações dessa conversa (atribuir, equipe, fechar, etiqueta, nota, ticket, silenciar, fixar, arquivar, detalhes e mais, com suas opções), as mesmas do menu /, e Pesquisar mensagens',
       ],
     }),
     row('tab-unread-sound', 'inbox', ['Unread count on the tab and a sound for new messages', 'Cuenta de no leídos en la pestaña y sonido de mensaje nuevo', 'Contagem de não lidas na aba e som de mensagem nova'], 'have', {
