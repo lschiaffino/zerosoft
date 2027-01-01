@@ -10,6 +10,7 @@ import { getNumberRowById, ingestEvents, providerFor, readConfig, type NumberRow
 import { safeEqual } from './groups-provider';
 import { limitWebhookByIp } from './rate-limit';
 import { readTextCapped } from './safe-fetch';
+import { withinBudget } from './webhook-budget';
 
 // Las tandas del historial (al vincular) pasan de 2 MB: con ese tope el gateway recibía 413 y, tras sus reintentos,
 // las descartaba. 4 MB entra en el límite del cuerpo de una función.
@@ -72,18 +73,26 @@ export async function handleGroupsWebhook(req: Request, id: string, secret: stri
   const events = provider.parseWebhook(body);
   // Historial que WhatsApp manda al vincular (Evolution MESSAGES_SET): se guarda sin avisos, reglas ni SLA.
   const history = /^messages[._]set$/i.test(String((body as { event?: unknown } | null)?.event ?? ''));
-  const result = await ingestEvents(row, events, { history });
-  // Una línea que recibe en tandas atrasadas (lib/wa-delivery-delay.ts). Solo los gateways de WhatsApp Web: la Cloud
-  // API de Meta reintenta por horas y eso no es una línea trabada.
-  if (!history && (row.provider === 'managed' || row.provider === 'evolution' || row.provider === 'fake')) {
-    const { noteInboundBatch } = await import('./wa-delivery-delay');
-    await noteInboundBatch('lines', row, events);
-  }
-  // Avisos de archivado del teléfono: la prueba de que esa dirección anda (lib/wa-archive-health.ts), una vez por hora.
-  if (!history && events.some((e) => e.type === 'archive')) {
-    const { noteArchiveEvents } = await import('./wa-archive-health');
-    await noteArchiveEvents('lines', row);
-  }
+  // El trabajo con la base, con tope de espera (lib/webhook-budget.ts): si la base anda lenta se contesta 202 y
+  // sigue en segundo plano, en vez de cortarse a los 60 s y que el proveedor lo reintente 10 veces.
+  const work = (async () => {
+    const result = await ingestEvents(row, events, { history });
+    // Una línea que recibe en tandas atrasadas (lib/wa-delivery-delay.ts). Solo los gateways de WhatsApp Web: la Cloud
+    // API de Meta reintenta por horas y eso no es una línea trabada.
+    if (!history && (row.provider === 'managed' || row.provider === 'evolution' || row.provider === 'fake')) {
+      const { noteInboundBatch } = await import('./wa-delivery-delay');
+      await noteInboundBatch('lines', row, events);
+    }
+    // Avisos de archivado del teléfono: la prueba de que esa dirección anda (lib/wa-archive-health.ts), una vez por hora.
+    if (!history && events.some((e) => e.type === 'archive')) {
+      const { noteArchiveEvents } = await import('./wa-archive-health');
+      await noteArchiveEvents('lines', row);
+    }
+    return result;
+  })();
+  const run = await withinBudget(work, `lines ${row.id}`);
+  if (!run.done) return NextResponse.json({ ok: true, queued: true }, { status: 202 });
+  const result = run.value;
   // Un mensaje en vivo que no se pudo guardar por algo pasajero (la base, la red): 500 para que el proveedor
   // reintente. Evolution reintenta lo que no es 2xx (hasta 10 veces, de 5 s a 5 min); la Cloud API de Meta reintenta
   // la tanda por más tiempo (horas). Reintentar es seguro: lo ya guardado no se duplica (índice único por id del

@@ -3445,6 +3445,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     params: [
       { name: 'title', type: 'string', descriptionKey: 'paramDocsTitle' },
       { name: 'markdown', type: 'string', descriptionKey: 'paramDocsReplace' },
+      { name: 'replace', type: 'array', descriptionKey: 'paramDocsReplaceText' },
       { name: 'archived', type: 'boolean', descriptionKey: 'paramDocsArchived' },
     ],
     request: { title: 'Launch plan (Q4)' },

@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { findInText, foldQuery } from '@/lib/docs-find';
+import { findFields, isDatabaseField, isHiddenText } from '@/lib/docs-find-fields';
 import type { DocsReplaceField } from '@/lib/docs-replace';
 
 const ALL = 'docs-find';
@@ -41,7 +42,7 @@ interface Match {
 
 function fieldOf(el: HTMLElement, blockId: string | null): DocsReplaceField | null {
   if (el.classList.contains('docs-title')) return { kind: 'title' };
-  if (!blockId) return null;
+  if (!blockId || isDatabaseField(el)) return null;
   if (el.classList.contains('docs-table-cell')) {
     const [row, col] = (el.dataset.cell ?? '').split(':').map(Number);
     return Number.isInteger(row) && Number.isInteger(col) ? { kind: 'cell', blockId, row, col } : null;
@@ -50,17 +51,17 @@ function fieldOf(el: HTMLElement, blockId: string | null): DocsReplaceField | nu
   return { kind: 'content', blockId };
 }
 
-/** Coincidencias en el título, el texto de cada bloque y las celdas de las tablas, en orden de la página. */
+/** Coincidencias en el título, el texto de cada bloque, las celdas de las tablas y las filas de las bases, en orden de la página. */
 function collect(root: HTMLElement, query: string): Match[] {
   const out: Match[] = [];
-  const fields = root.querySelectorAll<HTMLElement>('.docs-title, .docs-editable, .docs-table-cell');
-  for (const field of Array.from(fields)) {
+  for (const field of findFields(root)) {
     if (out.length >= MAX) break;
     const nodes: Text[] = [];
     const starts: number[] = [];
     let text = '';
     const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (isHiddenText(n)) continue;
       nodes.push(n as Text);
       starts.push(text.length);
       text += n.nodeValue ?? '';
@@ -148,6 +149,31 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
 
   useEffect(() => clearHighlights, []);
 
+  // Las bases cambian lo que muestran sin que cambien los bloques (otra vista, "Mostrar más", una
+  // base enlazada que termina de cargar): se vuelve a buscar en el cuadro siguiente.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || !query || typeof MutationObserver === 'undefined') return;
+    let frame = 0;
+    const obs = new MutationObserver((records) => {
+      if (frame) return;
+      const inDb = records.some((r) => {
+        const el = r.target instanceof Element ? r.target : r.target.parentElement;
+        return !!el?.closest('.docs-db-wrap');
+      });
+      if (!inDb) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setRecount((n) => n + 1);
+      });
+    });
+    obs.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => {
+      obs.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [rootRef, query]);
+
   useEffect(() => {
     const r = registry();
     if (!r) return;
@@ -190,7 +216,19 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
   };
   const replaceCurrent = () => {
     const cur = matches[current];
-    if (!replace || !cur?.field) return;
+    if (!replace || !cur) return;
+    if (!cur.field) {
+      // Las filas de las bases se encuentran pero no se reemplazan desde acá: se pasa a la próxima que sí.
+      const n = matches.length;
+      for (let k = 1; k < n; k++) {
+        if (matches[(current + k) % n].field) {
+          scrollPending.current = true;
+          setCurrent((current + k) % n);
+          return;
+        }
+      }
+      return;
+    }
     setReplaced(null);
     if (!replace.one(cur.field, cur.nth, cur.ofField, query, replacement)) {
       go(1);
@@ -203,7 +241,7 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
     if (q && foldQuery(replacement).includes(q)) setCurrent((c) => c + 1);
   };
   const replaceEvery = () => {
-    if (!replace || !matches.length) return;
+    if (!replace || !matches.some((m) => m.field)) return;
     const n = replace.all(query, replacement);
     setReplaced(n);
     if (n) afterReplace();
@@ -218,6 +256,8 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
 
   const total = matches.length;
   const canReplace = !!replace && replaceOpen;
+  /** Hay alguna fuera de las bases (las de las filas de una base no se reemplazan desde la barra). */
+  const replaceable = matches.some((m) => m.field);
   return (
     <div className="docs-find-wrap">
       <div className={`docs-find${canReplace ? ' is-replacing' : ''}`} role="search" aria-label={t('label')} data-testid="docs-find">
@@ -319,10 +359,10 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
                 }
               }}
             />
-            <button type="button" className="docs-find-text-btn" disabled={!total} onClick={replaceCurrent}>
+            <button type="button" className="docs-find-text-btn" disabled={!replaceable} onClick={replaceCurrent}>
               {t('replace')}
             </button>
-            <button type="button" className="docs-find-text-btn" disabled={!total} onClick={replaceEvery}>
+            <button type="button" className="docs-find-text-btn" disabled={!replaceable} onClick={replaceEvery}>
               {t('replaceAll')}
             </button>
           </div>

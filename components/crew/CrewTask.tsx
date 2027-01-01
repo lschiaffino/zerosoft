@@ -603,12 +603,25 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
                 </button>
               ) : null}
               {canRetry && (
-                <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => void retryRound()} title={t('task.failure.retryHint')} data-testid="crew-failure-retry">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy !== null}
+                  onClick={() => void retryRound()}
+                  aria-describedby="cw-failure-hint"
+                  data-testid="crew-failure-retry"
+                >
                   {busy === 'retry' ? t('task.rerunning') : t('task.failure.retry')}
                 </button>
               )}
             </div>
           ) : null}
+          {/* Qué hace "Volver a intentar", a la vista (un title= no se ve en el teléfono ni con el teclado). */}
+          {task.mine && canRetry && (
+            <p className="cw-failure-hint" id="cw-failure-hint" data-testid="crew-failure-hint">
+              {t('task.failure.retryHint')}
+            </p>
+          )}
         </div>
       )}
       {task.mine && (

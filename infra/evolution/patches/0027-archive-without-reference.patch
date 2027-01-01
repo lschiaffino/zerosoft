@@ -1,0 +1,81 @@
+diff --git a/src/api/dto/chat.dto.ts b/src/api/dto/chat.dto.ts
+index f2b268d..0520346 100644
+--- a/src/api/dto/chat.dto.ts
++++ b/src/api/dto/chat.dto.ts
+@@ -90,6 +90,8 @@ export class ArchiveChatDto {
+   lastMessage?: LastMessage;
+   chat?: string;
+   archive: boolean;
++  // zerosoft: última actividad del chat (segundos), para archivar sin un mensaje de referencia.
++  lastActivity?: number;
+ }
+ 
+ // zerosoft: POST /chat/fetchHistory/{instance}
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index 3ec105a..4eb15fe 100644
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -5780,20 +5780,34 @@ export class BaileysStartupService extends ChannelStartupService {
+     try {
+       let last_message = data.lastMessage;
+       let number = data.chat;
++      // zerosoft: `lastActivity` (segundos) es la última actividad del chat según quien llama. Sirve para archivar un
++      // chat del que no hay ningún mensaje usable (vacío, o un grupo con solo mensajes ajenos sin `participant`):
++      // Baileys acepta un messageRange armado, sin mensajes, como hace WhatsApp Web con un chat vacío.
++      const activity = zsArchiveSeconds(data.lastActivity);
+ 
+       if (!last_message && number) {
+-        last_message = await this.getLastMessage(number);
+-      } else {
+-        last_message = data.lastMessage;
++        last_message = await this.getLastMessage(number).catch(() => undefined);
++      } else if (last_message) {
+         last_message.messageTimestamp = last_message?.messageTimestamp ?? Date.now();
+         number = last_message?.key?.remoteJid;
+       }
+ 
+       if (!last_message || Object.keys(last_message).length === 0) {
+-        throw new NotFoundException('Last message not found');
++        if (!activity || !number) throw new NotFoundException('Last message not found');
++        await this.client.chatModify({ archive: data.archive, lastMessages: { lastMessageTimestamp: activity } as any }, createJid(number));
++        return { chatId: number, archived: true, zsRange: 'activity' };
+       }
+ 
+-      await this.client.chatModify({ archive: data.archive, lastMessages: [last_message] }, createJid(number));
++      try {
++        await this.client.chatModify({ archive: data.archive, lastMessages: [last_message] }, createJid(number));
++      } catch (error) {
++        // Baileys rechaza (400) una clave incompleta o un mensaje ajeno de grupo sin `participant`: se manda el rango
++        // sin mensajes, con la hora de ese mensaje (o la que mandó quien llama).
++        const ts = zsArchiveSeconds(last_message?.messageTimestamp) || activity;
++        if (error?.output?.statusCode !== 400 || !ts) throw error;
++        await this.client.chatModify({ archive: data.archive, lastMessages: { lastMessageTimestamp: ts } as any }, createJid(number));
++        return { chatId: number, archived: true, zsRange: 'timestamp' };
++      }
+ 
+       return { chatId: number, archived: true };
+     } catch (error) {
+@@ -8121,3 +8135,10 @@ export class BaileysStartupService extends ChannelStartupService {
+     };
+   }
+ }
++
++// zerosoft: una hora en segundos (acepta milisegundos, números Long de protobuf o texto); 0 si no sirve.
++function zsArchiveSeconds(v: unknown): number {
++  const n = Number(typeof v === 'object' && v !== null && 'toNumber' in (v as any) ? (v as any).toNumber() : v);
++  if (!Number.isFinite(n) || n <= 0) return 0;
++  return Math.floor(n > 1e12 ? n / 1000 : n);
++}
+diff --git a/src/validate/chat.schema.ts b/src/validate/chat.schema.ts
+index 98255b4..b1c02f4 100644
+--- a/src/validate/chat.schema.ts
++++ b/src/validate/chat.schema.ts
+@@ -109,6 +109,8 @@ export const archiveChatSchema: JSONSchema7 = {
+       ...isNotEmpty('messageTimestamp'),
+     },
+     archive: { type: 'boolean', enum: [true, false] },
++    // zerosoft: última actividad del chat en segundos (archivar sin un mensaje de referencia).
++    lastActivity: { type: 'integer', minimum: 1 },
+   },
+   required: ['archive'],
+ };

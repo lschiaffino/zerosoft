@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
+import { switchLook } from './helpers/look';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
 
@@ -107,7 +108,9 @@ async function checkDraft(page: Page, field: Locator, shot: string) {
 async function eachLook(page: Page, baseURL: string, run: (tag: string) => Promise<void>) {
   try {
     for (const [i, look] of LOOKS.entries()) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      // Con la página en blanco: si la app queda abierta, se recarga sola al cambiar el aspecto y corta el goto que
+      // sigue con net::ERR_ABORTED (PR #2124, como en tests/e2e/helpers/look.ts).
+      await switchLook(page, look);
       for (const [j, width] of [1280, 390].entries()) {
         const theme = (i + j) % 2 === 0 ? 'light' : 'dark';
         await test.step(`${look} ${theme} ${width}`, async () => {

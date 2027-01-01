@@ -342,6 +342,32 @@ Evolution (`tsc --noEmit` y `vitest`, sin base) sobre el código con los parches
   y Lines como avisos centrados (lib/wa-group-events.ts). Los parámetros se leen con cuidado (un JID crudo donde se
   esperaba JSON no rompe nada, ver 0024). Quien no conoce `zsSystem` los ignora porque no traen contenido.
 
+- `0026-baileys-7-2-4-scheduled-messages.patch`: sube Baileys de 7.2.0 a 7.2.4 (solo `package.json` y
+  `package-lock.json`), para los mensajes programados de WhatsApp. WhatsApp manda un mensaje programado antes, cifrado
+  (`conditionalRevealMessage`), y la clave a la hora programada. 7.2.0 ignoraba la clave: Evolution lo mandaba como
+  `messageType: 'unknown'` sin contenido y el mensaje nunca aparecía en zerosoft. 7.2.4 guarda la copia cifrada y,
+  cuando llega la clave, vuelve a mandar el mensaje por `MESSAGES_UPSERT` con el mismo id, el contenido real y la
+  hora programada en `messageTimestamp`. Los que se programan desde el teléfono propio salen cuando WhatsApp los
+  publica. zerosoft descarta la copia cifrada (`baileysContent`) para que la buena no choque con un id repetido.
+  Las copias que esperan su clave viven en memoria (`scheduledMessageCache`, 30 días): si el contenedor se reinicia
+  antes de la hora programada, ese mensaje no se descifra. Entre 7.2.0 y 7.2.4 no cambió la API pública y la sesión
+  guardada sigue sirviendo sin volver a vincular; Baileys dejó de depender de `music-metadata` (lee la duración del
+  audio solo) y ya no manda `buttonsMessage` (zerosoft no lo usa). Llega a las líneas con la imagen 2.4.0
+  (`2.4.0-zs2`): producción sigue en `2.3.7-zs33`, con Baileys 7.0.0-rc.9, que tampoco los lee.
+- `0027-archive-without-reference.patch`: `/chat/archiveChat` acepta `lastActivity` (segundos, la última actividad
+  del chat según zerosoft). Sin mensaje de referencia (un chat vacío, o un grupo con solo mensajes ajenos sin
+  `participant`) Evolution respondía 500 "Last message not found" y el chat no se archivaba nunca en el teléfono.
+  Ahora, si su base no tiene un mensaje y llega `lastActivity`, manda el cambio con un `messageRange` sin mensajes
+  (`{ lastMessageTimestamp }`, que Baileys acepta tal cual, como WhatsApp Web con un chat vacío). Si Baileys rechaza
+  con 400 el mensaje guardado (clave incompleta, mensaje ajeno de grupo sin `participant`), reintenta igual con la
+  hora de ese mensaje. La respuesta lleva `zsRange: 'activity' | 'timestamp'` cuando usó el rango sin mensajes. Un
+  Evolution sin el parche ignora el campo (zerosoft lo toma como `no_reference`). Llega con `2.4.0-zs3`.
+- `0028-license-no-global-key.patch`: en 2.4.0, si no hay licencia guardada y `AUTHENTICATION_API_KEY` está puesta,
+  Evolution la prueba como licencia contra `license.evolutionfoundation.com.br`: manda **nuestra clave maestra** (la
+  que maneja todas las instancias) en el header `X-Api-Key` a un servidor de terceros. El parche saltea ese paso salvo
+  `ZS_LICENSE_TRY_GLOBAL_API_KEY=true`: se activa solo con `EVOLUTION_OPERATOR_EMAIL` o desde `/manager/login`.
+  Llega con `2.4.0-zs3`.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`
@@ -378,7 +404,7 @@ nada. Lo explica `lib/wa-webhook-secret.ts`.
 
 ## Pasar a 2.4.0 (paso del dueño)
 
-La imagen `2.4.0-zs1` se publica sola al mergear, pero Railway sigue con la anterior (al 29/12, la última publicada
+La imagen `2.4.0-zs3` (con los parches hasta 0027) se publica sola al mergear, pero Railway sigue con la anterior (al 29/12, la última publicada
 es `2.3.7-zs33`; confirmar cuál corre con `railway deployment list -s evolution --json`, `meta.image`). Antes de
 cambiarla:
 
@@ -388,7 +414,8 @@ cambiarla:
    activa una sola vez y queda guardada en la base (tabla `RuntimeConfig`); después anda aunque ese servidor no
    responda. Dos caminos:
    - antes del deploy, registrar un e-mail en Evolution Foundation y ponerlo en `EVOLUTION_OPERATOR_EMAIL` del
-     servicio: al arrancar se activa solo;
+     servicio: al arrancar se activa solo (`POST /v1/register/auto`; si el e-mail no está registrado responde 404 y
+     queda el camino manual);
    - o, apenas termina el deploy, abrir `https://<host de evolution>/manager/login` y completar el registro (las
      líneas no mandan nada hasta terminar).
 
@@ -408,10 +435,10 @@ cambiarla:
    ```sh
    railway api 'mutation($s:String!,$e:String!,$i:String!){ serviceInstanceUpdate(serviceId:$s, environmentId:$e, input:{source:{image:$i}}) }' \
      --raw-var s=4e324b38-1e4d-4e0d-8828-2d4ad8cfa2d5 --raw-var e=bcdcdd24-76d3-425f-af92-5892df0343b8 \
-     --raw-var i=ghcr.io/lschiaffino/zerosoft-evolution:2.4.0-zs1
+     --raw-var i=ghcr.io/lschiaffino/zerosoft-evolution:2.4.0-zs3
    railway api 'mutation($s:String!,$e:String!){ serviceInstanceDeployV2(serviceId:$s, environmentId:$e) }' \
      --raw-var s=4e324b38-1e4d-4e0d-8828-2d4ad8cfa2d5 --raw-var e=bcdcdd24-76d3-425f-af92-5892df0343b8
-   railway deployment list -s evolution --json   # meta.image tiene que decir 2.4.0-zs1
+   railway deployment list -s evolution --json   # meta.image tiene que decir 2.4.0-zs3
    ```
 
 5. **Después:** activar la licencia si no se activó sola; mirar que cada línea siga `open`, que lleguen mensajes y

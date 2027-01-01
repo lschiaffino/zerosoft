@@ -19,6 +19,8 @@ import { ownerOptions } from '@/lib/crm-owners';
 import { withActivityFiles } from '@/lib/crm-files';
 import { withRecordAppEvents } from '@/lib/crm-app-events';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
+import RecordWorkflows from '@/components/crm/RecordWorkflows';
+import { listRecordEnrollments } from '@/lib/crm-workflows';
 import LocalDate from '@/components/ui/LocalDate';
 import { DATE_SLOT, TextAroundDate } from '@/components/ui/TextAroundDate';
 import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
@@ -341,6 +343,8 @@ export default async function LeadPage(props: {
   const [contactRoom, companyRoom] = await Promise.all([assocRoomLeft(user.id, 'lead', lead.id, 'contact'), assocRoomLeft(user.id, 'lead', lead.id, 'company')]);
   const contactFull = !writeAccess.edit || leadContacts.records.length + leadContacts.hidden >= LEAD_ASSOC_MAX || contactRoom === 0;
   const companyFull = !writeAccess.edit || leadCompanies.records.length + leadCompanies.hidden >= LEAD_ASSOC_MAX || companyRoom === 0;
+  // La persona ya ve el lead (notFound arriba si no): los workflows de leads en los que entró.
+  const workflowEnrollments = await listRecordEnrollments(user.id, 'lead', lead.id, 20, viewer);
   const rightCards: RecordCardNodes = {
     contact: (
       <RecordCard id="lead.contact" label={t('leads.contactsCard')} count={leadContacts.records.length + leadContacts.hidden}>
@@ -415,6 +419,11 @@ export default async function LeadPage(props: {
     ),
     // Registros de objetos propios asociados al lead: una tarjeta por objeto.
     objects: <RelatedObjectRecords workspaceId={user.id} entity="lead" entityId={lead.id} scope={scope} locale={locale} />,
+    workflows: (
+      <RecordCard id="lead.workflows" label={t('workflows.recordCard.title')} count={workflowEnrollments.length}>
+        <RecordWorkflows enrollments={workflowEnrollments} canEdit={isWorkspaceAdmin(user)} />
+      </RecordCard>
+    ),
   };
 
   // Cada tarjeta en la columna y el orden de la vista; las ocultas no se dibujan.

@@ -26,8 +26,11 @@ export default function InboxNewChat({
   onNewEmail,
   errText,
   preferAccountId,
+  startInGroup = false,
 }: {
   open: boolean;
+  /** Ctrl+Alt+Shift+N: abre en "Agregar participantes" del grupo nuevo (si hay un número conectado). */
+  startInGroup?: boolean;
   accounts: InboxAccountDto[];
   /** El número elegido en la lista: el chat nuevo sale de ese (si sigue conectado). */
   preferAccountId?: string;
@@ -101,6 +104,7 @@ export default function InboxNewChat({
       canStart={connected}
       actions={actions}
       createGroup={connected ? createGroup : undefined}
+      startInGroup={startInGroup && was.some((a) => a.status === 'connected')}
       onPick={async (e: NewChatEntry) => {
         if (e.chatId) {
           onOpen(e.chatId);

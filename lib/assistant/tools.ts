@@ -59,6 +59,7 @@ import { maskUrl } from './redact';
 import { canUseTool, readTool, writeTool, type AssistantTool, type ToolCtx } from './registry';
 import { shopTools } from './tools-shop';
 import { hiringTools } from './tools-hiring';
+import { trackTools } from './tools-track';
 import { peopleTools } from './tools-people';
 import { booksTools } from './tools-books';
 import { signTools } from './tools-sign';
@@ -1228,7 +1229,7 @@ const social: AssistantTool[] = [
   }),
 ];
 
-export const ALL_TOOLS: AssistantTool[] = [...knowledgeTools, ...platform, ...crm, ...track, ...content, ...automate, ...comms, ...shopTools, ...analytics, ...social, ...hiringTools, ...peopleTools, ...booksTools, ...signTools, ...formsTools, ...sendTools, ...catalogTools, ...attachmentTools, ...folderTools, ...chatTools, ...inboxAccountTools, ...chatActionTools, ...requestTools, ...tokenTools];
+export const ALL_TOOLS: AssistantTool[] = [...knowledgeTools, ...platform, ...crm, ...track, ...trackTools, ...content, ...automate, ...comms, ...shopTools, ...analytics, ...social, ...hiringTools, ...peopleTools, ...booksTools, ...signTools, ...formsTools, ...sendTools, ...catalogTools, ...attachmentTools, ...folderTools, ...chatTools, ...inboxAccountTools, ...chatActionTools, ...requestTools, ...tokenTools];
 
 /** Herramientas que la sesión puede usar (rol y apps del workspace activo). */
 export function toolsFor(user: Pick<SessionUser, 'role' | 'apps'>): AssistantTool[] {

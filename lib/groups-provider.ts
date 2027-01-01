@@ -618,8 +618,11 @@ export interface GroupsProvider {
   /**
    * Archivar o sacar de archivados un chat en WhatsApp. `last`: el mensaje más
    * nuevo del chat (WhatsApp arma la acción con su clave y su hora).
+   * `activity`: la última actividad del chat en segundos, para cuando no hay
+   * ningún mensaje de referencia (Evolution con el parche 0027 arma un rango
+   * sin mensajes con esa hora).
    */
-  archiveChat?(chatId: string, archive: boolean, last?: ArchiveRef, altId?: string): Promise<void>;
+  archiveChat?(chatId: string, archive: boolean, last?: ArchiveRef, altId?: string, activity?: number): Promise<void>;
   /**
    * ¿La línea puede leer y mandar cambios de archivado? Lectura barata del estado de app-state del gateway, sin mandar
    * nada a WhatsApp (Evolution con el parche 0010 de infra/evolution: POST /chat/appState). null si el gateway no lo
