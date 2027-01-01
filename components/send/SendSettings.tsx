@@ -4,25 +4,27 @@ import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import PageHeader from '@/components/ui/PageHeader';
 import type { ContactCard } from '@/lib/send/contact-card';
-import type { SendBranding } from '@/lib/send/core';
+import type { SendBranding, SendLinkDefaults } from '@/lib/send/core';
 import { api, useErrorText, useToast } from './ui';
 
-/** Ajustes de Send: la marca que ve quien abre un link (solo admins) y la tarjeta de contacto de cada persona. */
-export default function SendSettings({ initial, admin, initialCard }: { initial: SendBranding; admin: boolean; initialCard: ContactCard }) {
+/** Ajustes de Send: la marca y los valores de los links nuevos (solo admins), y la tarjeta de contacto de cada persona. */
+export default function SendSettings({ initial, initialDefaults, admin, initialCard }: { initial: SendBranding; initialDefaults: SendLinkDefaults; admin: boolean; initialCard: ContactCard }) {
   const t = useTranslations('send.settings');
   const errorText = useErrorText();
   const [toasts, toast] = useToast();
   const [v, setV] = useState(initial);
+  const [defaults, setDefaults] = useState(initialDefaults);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof SendBranding) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    const r = await api<{ branding: SendBranding }>('/api/send/settings', { method: 'PUT', json: v });
+    const r = await api<{ branding: SendBranding; defaults: SendLinkDefaults }>('/api/send/settings', { method: 'PUT', json: { ...v, defaultWatermark: defaults.watermark } });
     setBusy(false);
     if (!r.ok) return toast(errorText(r.data.error), 'bad');
     setV(r.data.branding);
+    setDefaults(r.data.defaults);
     toast(t('saved'));
   };
 
@@ -53,6 +55,16 @@ export default function SendSettings({ initial, admin, initialCard }: { initial:
             <label htmlFor="ss-site">{t('siteUrl')}</label>
             <input id="ss-site" className="input" type="url" value={v.siteUrl} maxLength={500} onChange={set('siteUrl')} placeholder="https://acme.com" />
           </div>
+        </fieldset>
+        <fieldset className="sd-fieldset" disabled={!admin}>
+          <legend>{t('newLinksTitle')}</legend>
+          <label className="sd-check">
+            <input type="checkbox" checked={defaults.watermark} onChange={(e) => setDefaults((d) => ({ ...d, watermark: e.target.checked }))} data-testid="send-default-watermark" />
+            <span>
+              {t('defaultWatermark')}
+              <small>{t('defaultWatermarkHelp')}</small>
+            </span>
+          </label>
         </fieldset>
         {admin ? (
           <div className="sd-actions">

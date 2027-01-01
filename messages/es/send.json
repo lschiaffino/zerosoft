@@ -195,7 +195,8 @@
     "agreementHelp": "La persona lee este texto y toca \"Acepto\" antes de ver nada. Su email y la hora en que aceptó aparecen en las visitas. Dejalo vacío para no pedirlo.",
     "agreementPlaceholder": "Al tocar \"Acepto\" te comprometés a mantener este material confidencial y a no compartirlo con nadie fuera de tu empresa.",
     "agreementCount": "{count} de {max} caracteres",
-    "tagAgreement": "Acuerdo"
+    "tagAgreement": "Acuerdo",
+    "watermarkDefault": "Prendido por defecto en los links nuevos, desde los ajustes de Send."
   },
   "visits": {
     "loadError": "Los números no cargaron.",
@@ -341,7 +342,10 @@
     "cardTaglinePlaceholder": "Jefa de ventas en Acme",
     "cardPhone": "Teléfono",
     "cardLinkedin": "Perfil de LinkedIn",
-    "cardShowEmail": "Mostrar mi email"
+    "cardShowEmail": "Mostrar mi email",
+    "newLinksTitle": "Links nuevos",
+    "defaultWatermark": "Poner watermark en los links nuevos",
+    "defaultWatermarkHelp": "Cada link nuevo arranca con el watermark prendido (el email de quien abre, la fecha y la hora en cada página). Quien arma el link lo puede apagar. Los links que ya existen no cambian."
   },
   "viewer": {
     "metaTitle": "Documento compartido",
