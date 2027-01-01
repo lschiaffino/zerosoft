@@ -3,7 +3,7 @@
  * HubSpot). Módulo puro, sin DB: lo usan el constructor (cliente) y el
  * servidor que compila la config a SQL (lib/crm-custom-reports.ts).
  *
- * Un reporte es una fuente principal (contactos, empresas, deals,
+ * Un reporte es una fuente principal (contactos, empresas, deals, tickets,
  * actividades o tareas) más objetos asociados, cuyos campos se usan como
  * columnas, filtros, dimensiones (hasta dos, las de fecha agrupadas por
  * día/semana/mes/trimestre) y una métrica (conteo, suma, promedio, mínimo o
@@ -14,10 +14,10 @@
  */
 import { z } from 'zod';
 
-export const REPORT_SOURCES = ['contacts', 'companies', 'deals', 'activities', 'tasks'] as const;
+export const REPORT_SOURCES = ['contacts', 'companies', 'deals', 'tickets', 'activities', 'tasks'] as const;
 export type ReportSource = (typeof REPORT_SOURCES)[number];
 
-export const REPORT_OBJECTS = ['contact', 'company', 'deal', 'activity'] as const;
+export const REPORT_OBJECTS = ['contact', 'company', 'deal', 'ticket', 'activity'] as const;
 export type ReportObject = (typeof REPORT_OBJECTS)[number];
 
 export const REPORT_VIZ = ['table', 'bar', 'line', 'pie', 'kpi'] as const;
@@ -42,6 +42,10 @@ export type ReportEnum =
   | 'stage'
   | 'pipeline'
   | 'forecastCategory'
+  | 'ticketPipeline'
+  | 'ticketStage'
+  | 'ticketPriority'
+  | 'ticketSource'
   | 'options';
 
 /** Objeto principal de cada fuente. */
@@ -49,6 +53,7 @@ export const SOURCE_OBJECT: Record<ReportSource, ReportObject> = {
   contacts: 'contact',
   companies: 'company',
   deals: 'deal',
+  tickets: 'ticket',
   activities: 'activity',
   tasks: 'activity',
 };
@@ -58,6 +63,7 @@ export const SOURCE_ASSOCIATIONS: Record<ReportSource, ReportObject[]> = {
   contacts: ['company', 'deal'],
   companies: ['contact', 'deal'],
   deals: ['company', 'contact'],
+  tickets: ['contact', 'company', 'deal'],
   activities: ['contact', 'company', 'deal'],
   tasks: ['contact', 'company', 'deal'],
 };
@@ -112,6 +118,21 @@ export const BUILTIN_FIELDS: Record<ReportObject, BuiltinField[]> = {
     { name: 'closedAt', type: 'date' },
     { name: 'created', type: 'date' },
   ],
+  // Como las propiedades de tickets de HubSpot: estado abierto/cerrado, y los tiempos hasta la primera
+  // respuesta y hasta el cierre (en horas; vacíos mientras no pasó).
+  ticket: [
+    { name: 'name', type: 'text' },
+    { name: 'pipeline', type: 'select', enum: 'ticketPipeline' },
+    { name: 'stage', type: 'select', enum: 'ticketStage' },
+    { name: 'priority', type: 'select', enum: 'ticketPriority' },
+    { name: 'source', type: 'select', enum: 'ticketSource' },
+    { name: 'owner', type: 'select', enum: 'owner' },
+    { name: 'open', type: 'boolean' },
+    { name: 'hoursToFirstResponse', type: 'number' },
+    { name: 'hoursToClose', type: 'number' },
+    { name: 'closedAt', type: 'date' },
+    { name: 'created', type: 'date' },
+  ],
   activity: [
     { name: 'type', type: 'select', enum: 'activityType', only: ['activities'] },
     { name: 'subject', type: 'text' },
@@ -125,11 +146,14 @@ export const BUILTIN_FIELDS: Record<ReportObject, BuiltinField[]> = {
   ],
 };
 
+export type ReportFieldEntity = 'contacts' | 'companies' | 'deals' | 'tickets';
+
 /** Entidad de crm_custom_fields de cada objeto (las actividades no tienen campos propios). */
-export const CUSTOM_FIELD_ENTITY: Partial<Record<ReportObject, 'contacts' | 'companies' | 'deals'>> = {
+export const CUSTOM_FIELD_ENTITY: Partial<Record<ReportObject, ReportFieldEntity>> = {
   contact: 'contacts',
   company: 'companies',
   deal: 'deals',
+  ticket: 'tickets',
 };
 
 export const FILTER_OPS: Record<ReportFieldType, string[]> = {
@@ -142,7 +166,7 @@ export const FILTER_OPS: Record<ReportFieldType, string[]> = {
 
 // ---------- Config ----------
 
-const fieldKey = z.string().min(3).max(140).regex(/^(contact|company|deal|activity)\.[A-Za-z0-9_:\-]+$/);
+const fieldKey = z.string().min(3).max(140).regex(/^(contact|company|deal|ticket|activity)\.[A-Za-z0-9_:\-]+$/);
 
 export const reportFilterSchema = z.object({
   f: fieldKey,
@@ -202,6 +226,7 @@ export function defaultConfig(source: ReportSource = 'deals'): ReportConfig {
     contact: ['contact.name', 'contact.email', 'contact.lifecycle', 'contact.owner', 'contact.created'],
     company: ['company.name', 'company.domain', 'company.industry', 'company.owner', 'company.created'],
     deal: ['deal.name', 'deal.amount', 'deal.stage', 'deal.owner', 'deal.closeDate'],
+    ticket: ['ticket.name', 'ticket.stage', 'ticket.priority', 'ticket.owner', 'ticket.created'],
     activity: source === 'tasks'
       ? ['activity.subject', 'activity.done', 'activity.owner', 'activity.dueAt']
       : ['activity.type', 'activity.subject', 'activity.owner', 'activity.created'],

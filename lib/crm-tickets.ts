@@ -30,6 +30,7 @@ import {
   type CrmTicketSource,
   type TicketStageKind,
 } from './crm-tickets-shared';
+import { getTicketSlaPolicy, SLA_FILTERS, slaFilterSql, toDbTime, type SlaFilter, type SlaPolicy } from './crm-ticket-sla';
 
 export * from './crm-tickets-shared';
 
@@ -346,6 +347,11 @@ export interface TicketFilter {
   dealId?: string;
   /** Miembro de esta lista estática de tickets (el filtro "Miembro de la lista" del índice). */
   listId?: string;
+  /** SLA vencido o por vencer (lib/crm-ticket-sla.ts). La política se carga sola si no viene. */
+  sla?: SlaFilter;
+  slaPolicy?: SlaPolicy;
+  /** "Ahora" del filtro de SLA (UTC, forma de la base); por defecto, ahora. */
+  slaNow?: string;
   /** Filtro avanzado (grupos de reglas, lib/crm-filter-model.ts), ya validado contra lo que quien mira ve. */
   filters?: FilterModel;
   filterEnv?: FilterEnv & { strictCustom?: boolean };
@@ -402,6 +408,11 @@ function ticketWhere(workspaceId: string, f: TicketFilter): { where: string; arg
     where.push('t.owner_id = ?');
     args.push(f.owner);
   }
+  if (f.sla && f.slaPolicy) {
+    const sla = slaFilterSql(f.slaPolicy, f.sla, f.slaNow ?? toDbTime(Date.now()));
+    where.push(sla.sql);
+    args.push(...sla.args);
+  }
   if (f.listId) {
     where.push(`EXISTS (SELECT 1 FROM crm_list_records xlr JOIN crm_lists xl ON xl.id = xlr.list_id
       WHERE xlr.record_id = t.id AND xlr.list_id = ? AND xl.user_id = t.user_id AND xl.kind = 'static' AND xl.entity = 'tickets')`);
@@ -441,11 +452,18 @@ function ticketWhere(workspaceId: string, f: TicketFilter): { where: string; arg
   return { where: where.join(' AND '), args };
 }
 
+/** Con el filtro de SLA y sin la política, la trae (así la exportación y el tablero filtran igual que la tabla). */
+async function withSlaPolicy<T extends Pick<TicketFilter, 'sla' | 'slaPolicy'>>(workspaceId: string, f: T, db: Db): Promise<T> {
+  if (!f.sla || f.slaPolicy) return f;
+  return { ...f, slaPolicy: await getTicketSlaPolicy(workspaceId, db) };
+}
+
 export async function listTickets(
   workspaceId: string,
-  f: TicketFilter = {},
+  filter: TicketFilter = {},
   db: Db = getDb(),
 ): Promise<{ rows: TicketListRow[]; total: number }> {
+  const f = await withSlaPolicy(workspaceId, filter, db);
   const { where, args } = ticketWhere(workspaceId, f);
   const total = ((await db.prepare(`SELECT COUNT(*) AS n ${COUNT_FROM} WHERE ${where}`).get(...args)) as { n: number }).n;
   const pageSize = Math.min(Math.max(f.pageSize ?? 25, 1), 200);
@@ -472,6 +490,7 @@ export function ticketFilterFromState(state: Record<string, string>, viewerId: s
     owner: owner || undefined,
     status: pickOf(TICKET_STAGE_KINDS, state.status),
     priority: pickOf(CRM_TICKET_PRIORITIES, state.priority),
+    sla: pickOf(SLA_FILTERS, state.sla),
     listId: state.list || undefined,
     sort: pickOf(TICKET_SORTS, state.sort) ?? 'newest',
   };
@@ -483,11 +502,12 @@ export function ticketFilterFromState(state: Record<string, string>, viewerId: s
  */
 export async function listTicketsForExport(
   workspaceId: string,
-  f: TicketFilter,
+  filter: TicketFilter,
   cap: number,
   ids?: readonly string[],
   db: Db = getDb(),
 ): Promise<{ rows: TicketListRow[]; total: number }> {
+  const f = await withSlaPolicy(workspaceId, filter, db);
   const { where, args } = ticketWhere(workspaceId, f);
   const byIds = ids?.length ? ` AND t.id IN (${ids.map(() => '?').join(', ')})` : '';
   const all = [...args, ...(ids ?? [])];
@@ -506,9 +526,10 @@ export interface TicketBoardStage extends CrmTicketStageRow {
 /** Tablero de un pipeline (sin `pipelineId`, el primero) por etapa: hasta 100 tickets por columna, por posición. */
 export async function listTicketsForBoard(
   workspaceId: string,
-  f: Pick<TicketFilter, 'q' | 'owner' | 'priority' | 'ownerScope' | 'pipelineId' | 'listId' | 'filters' | 'filterEnv' | 'customTypes'> = {},
+  filter: Pick<TicketFilter, 'q' | 'owner' | 'priority' | 'sla' | 'slaPolicy' | 'slaNow' | 'ownerScope' | 'pipelineId' | 'listId' | 'filters' | 'filterEnv' | 'customTypes'> = {},
   db: Db = getDb(),
 ): Promise<TicketBoardStage[]> {
+  const f = await withSlaPolicy(workspaceId, filter, db);
   const pipelines = await ensureTicketPipelines(workspaceId, {}, db);
   const stages = (pipelines.find((p) => p.id === f.pipelineId) ?? pipelines[0])?.stages ?? [];
   return Promise.all(

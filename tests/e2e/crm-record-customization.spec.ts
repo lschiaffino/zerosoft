@@ -470,7 +470,7 @@ test('ficha del lead en tres columnas, armada desde la misma configuración', as
     await expect(page.getByTestId('record-panel-activity')).toBeVisible();
     await expect(page.getByTestId('lead-path-step').first()).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Lead Rl');
-    expect(await columnCards(page, 'record-right')).toEqual(['lead.deal', 'lead.contact']);
+    expect(await columnCards(page, 'record-right')).toEqual(['lead.deal', 'lead.contact', 'lead.workflows']);
     const about = page.locator('[data-card="lead.about"]');
     await expect(about.locator(`[data-prop="custom.${hidden}"]`)).toBeVisible();
 
@@ -478,7 +478,7 @@ test('ficha del lead en tres columnas, armada desde la misma configuración', as
     const mPage = await member.newPage();
     await mPage.goto(`/en/app/crm/leads/${lead.id}?tab=overview`, { waitUntil: 'networkidle' });
     await expect(mPage.getByTestId('record-highlights')).toBeVisible();
-    expect(await columnCards(mPage, 'record-right')).toEqual(['lead.deal', 'lead.contact']);
+    expect(await columnCards(mPage, 'record-right')).toEqual(['lead.deal', 'lead.contact', 'lead.workflows']);
     await expect(mPage.locator(`[data-prop="custom.${hidden}"]`)).toHaveCount(0);
     await expect(mPage.locator('body')).not.toContainText('l-secret');
 

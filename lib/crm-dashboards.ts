@@ -779,7 +779,8 @@ function customDrillResult(tv: TileViewer, res: Awaited<ReturnType<typeof drillR
     truncated: res.truncated,
     sum: null,
     rows: res.rows.map((r): DrillRow => {
-      const preview = r.object === 'activity' ? null : r.object;
+      // Tickets y actividades no tienen vista previa lateral: abren su página.
+      const preview = r.object === 'activity' || r.object === 'ticket' ? null : r.object;
       return {
         id: r.id,
         previewType: preview,
@@ -788,7 +789,7 @@ function customDrillResult(tv: TileViewer, res: Awaited<ReturnType<typeof drillR
         name: r.name,
         amount: r.object === 'deal' ? r.amount : null,
         status: r.status,
-        statusKind: r.object === 'deal' ? 'stage' : r.object === 'activity' ? 'activityType' : 'lifecycle',
+        statusKind: r.object === 'deal' || r.object === 'ticket' ? 'stage' : r.object === 'activity' ? 'activityType' : 'lifecycle',
         owner: r.ownerId ? people.get(r.ownerId) ?? null : null,
         date: r.date,
       };

@@ -6,6 +6,7 @@ import type { PreviewKind } from './preview-kind';
 export const PREVIEW_KIND_ICON: Record<Exclude<PreviewKind, ''>, (p: { size?: number }) => ReactNode> = {
   image: PhotoIcon,
   video: CameraIcon,
+  videoNote: CameraIcon,
   gif: CameraIcon,
   voice: Mic,
   audio: MusicIcon,

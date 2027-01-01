@@ -231,3 +231,20 @@ export function leadRuleFields(opts: OwnedRuleOpts & { stages: Option[] }): Rule
     ...ownedTail(opts),
   ];
 }
+
+/**
+ * Campos del filtro de una lista dinámica de un objeto propio: su propiedad
+ * primaria (con el nombre que le puso el admin), owner, fechas, sus
+ * propiedades y "Miembro de la lista". Las claves son las de
+ * OBJECT_RECORD_LIST_FIELDS en lib/crm.ts.
+ */
+export function recordRuleFields(opts: OwnedRuleOpts & { primaryLabel: string }): RuleField[] {
+  const { t } = opts;
+  return [
+    { group: 'props', key: 'name', label: opts.primaryLabel || t('filters.field.name'), type: 'text' },
+    { group: 'props', key: 'owner', label: t('objects.owner'), type: 'select', options: opts.owners },
+    { group: 'props', key: 'created', label: t('listFilters.fields.createdDate'), type: 'date' },
+    { group: 'props', key: 'updated', label: t('listFilters.fields.updatedDate'), type: 'date' },
+    ...ownedTail(opts),
+  ];
+}

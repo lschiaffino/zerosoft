@@ -183,6 +183,11 @@ export function fakeAssistantStep(info: FakeCallInfo): FakeStep {
     const to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
     return { tool: 'crm_list_deals', input: { closeFrom: from, closeTo: to } };
   }
+  const issues = /^how many (?:open )?issues(?: (?:are there )?in ([\w-]+))?\??$/i.exec(last);
+  if (issues) {
+    if (!can.includes('track')) return { text: 'I cannot use Track in this workspace.' };
+    return { tool: 'track_issues', input: issues[1] ? { team: issues[1] } : {} };
+  }
   const salary = /^(?:what is the )?salary of (.+?)\??$/i.exec(last);
   if (salary || /^(?:what is )?my salary\??$/i.test(last)) {
     if (!can.includes('people')) return { text: 'I cannot use People in this workspace.' };

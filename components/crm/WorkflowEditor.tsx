@@ -36,6 +36,7 @@ import {
   DEFAULT_ACTIVITY_VALUE,
   MAX_ACTIVITY_DAYS,
   type ActivityCriteriaType,
+  isLeadTrigger,
   isTicketTrigger,
   isDelayEvent,
   listEntityFor,
@@ -71,25 +72,26 @@ import WorkflowRuns from './WorkflowRuns';
 
 const ENTITIES = ['contact', 'company', 'deal'] as const;
 const TICKET_FLOW_ENTITIES = ['ticket', 'contact', 'company', 'deal'] as const;
-/** Entidades de filtros, ramas y acciones: en un workflow de tickets, primero el ticket. */
+const LEAD_FLOW_ENTITIES = ['lead', 'contact', 'company', 'deal'] as const;
 /**
  * Listas de "Agregar a una lista" y "Quitar de una lista": las de contactos y,
- * en un workflow de tickets, también las listas estáticas de tickets (la acción
- * agrega o quita el ticket inscripto), cada objeto en su grupo.
+ * en un workflow de tickets o de leads, también sus listas estáticas (la acción
+ * agrega o quita el registro inscripto), cada objeto en su grupo.
  */
-function ListActionOptions({ ctx, contactLists }: { ctx: Pick<Ctx, 'ticketFlow' | 'filterLists'>; contactLists: ReadonlyArray<{ id: string; name: string }> }) {
+function ListActionOptions({ ctx, contactLists }: { ctx: Pick<Ctx, 'ticketFlow' | 'leadFlow' | 'filterLists'>; contactLists: ReadonlyArray<{ id: string; name: string }> }) {
   const t = useTranslations('crm.workflows');
-  const ticketLists = ctx.ticketFlow ? ctx.filterLists.filter((l) => l.entity === 'tickets' && l.kind !== 'dynamic') : [];
+  const owned = ctx.ticketFlow ? 'tickets' : ctx.leadFlow ? 'leads' : null;
+  const ownedLists = owned ? ctx.filterLists.filter((l) => l.entity === owned && l.kind !== 'dynamic') : [];
   const contactOptions = contactLists.map((l) => (
     <option key={l.id} value={l.id}>
       {l.name}
     </option>
   ));
-  if (!ticketLists.length) return <>{contactOptions}</>;
+  if (!ownedLists.length) return <>{contactOptions}</>;
   return (
     <>
-      <optgroup label={t('entities.ticket')}>
-        {ticketLists.map((l) => (
+      <optgroup label={t(owned === 'leads' ? 'entities.lead' : 'entities.ticket')}>
+        {ownedLists.map((l) => (
           <option key={l.id} value={l.id}>
             {l.name}
           </option>
@@ -100,11 +102,12 @@ function ListActionOptions({ ctx, contactLists }: { ctx: Pick<Ctx, 'ticketFlow' 
   );
 }
 
-function entityList(ctx: Pick<Ctx, 'ticketFlow'>): readonly string[] {
-  return ctx.ticketFlow ? TICKET_FLOW_ENTITIES : ENTITIES;
+/** Entidades de filtros, ramas y acciones: en un workflow de tickets o de leads, primero el registro inscripto. */
+function entityList(ctx: Pick<Ctx, 'ticketFlow' | 'leadFlow'>): readonly string[] {
+  return ctx.ticketFlow ? TICKET_FLOW_ENTITIES : ctx.leadFlow ? LEAD_FLOW_ENTITIES : ENTITIES;
 }
 /** Disparadores "registro actualizado" que aceptan propiedad y valor (lib/crm-workflows PROPERTY_TRIGGERS). */
-const PROPERTY_TRIGGERS: readonly string[] = ['contact_updated', 'company_updated', 'deal_updated', 'ticket_updated'];
+const PROPERTY_TRIGGERS: readonly string[] = ['contact_updated', 'company_updated', 'deal_updated', 'ticket_updated', 'lead_updated'];
 const ACTIVITY_TYPES = ['note', 'call', 'meeting', 'email', 'task'] as const;
 const TICKET_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
 
@@ -114,7 +117,7 @@ export interface WorkflowEditorProps {
   workflow: Workflow | null;
   lists: CrmListRow[];
   /** Listas de contactos, empresas y deals que ve la persona (filtro "es miembro de la lista"). */
-  filterLists?: Array<{ id: string; name: string; entity: 'contacts' | 'companies' | 'deals' | 'tickets'; kind?: 'static' | 'dynamic' }>;
+  filterLists?: Array<{ id: string; name: string; entity: 'contacts' | 'companies' | 'deals' | 'tickets' | 'leads'; kind?: 'static' | 'dynamic' }>;
   sequences?: Option[];
   forms?: Option[];
   flows?: Option[];
@@ -126,6 +129,8 @@ export interface WorkflowEditorProps {
   scores?: Array<{ id: string; name: string; isPrimary: boolean }>;
   /** Pipelines de tickets con sus etapas (acción "Crear un ticket"). */
   ticketPipelines?: Array<{ id: string; name: string; stages: Option[] }>;
+  /** Etapas del pipeline de leads (disparador "Etapa del lead cambiada"). */
+  leadStages?: Option[];
   /** Objetos propios del workspace (acción "Crear un registro"). */
   customObjects?: Option[];
   runs: WorkflowRunView[];
@@ -138,6 +143,8 @@ type Ctx = Required<Omit<WorkflowEditorProps, 'workflow' | 'runs' | 'canEdit' | 
   canEdit: boolean;
   /** El workflow se dispara con tickets: filtros, ramas y acciones pueden mirar el ticket. */
   ticketFlow: boolean;
+  /** El workflow se dispara con leads: filtros, ramas y acciones pueden mirar el lead. */
+  leadFlow: boolean;
   idBase: string;
   showErrors: boolean;
   webhookSecret: string | null;
@@ -160,6 +167,7 @@ export default function WorkflowEditor({
   owners = [],
   scores = [],
   ticketPipelines = [],
+  leadStages = [],
   customObjects = [],
   runs,
   canEdit = true,
@@ -205,7 +213,26 @@ export default function WorkflowEditor({
   const [enrollExisting, setEnrollExisting] = useState(false);
 
   const ticketFlow = triggers.some((x) => isTicketTrigger(x.type));
-  const ctx: Ctx = { lists, filterLists, sequences, forms, flows, pipelines, owners, scores, ticketPipelines, customObjects, canEdit, ticketFlow, idBase, showErrors, webhookSecret };
+  const leadFlow = !ticketFlow && triggers.some((x) => isLeadTrigger(x.type));
+  const ctx: Ctx = {
+    lists,
+    filterLists,
+    sequences,
+    forms,
+    flows,
+    pipelines,
+    owners,
+    scores,
+    ticketPipelines,
+    leadStages,
+    customObjects,
+    canEdit,
+    ticketFlow,
+    leadFlow,
+    idBase,
+    showErrors,
+    webhookSecret,
+  };
   const triggerLabel = (type: string) => (t.has(`triggerTypes.${type}`) ? t(`triggerTypes.${type}` as 'triggerTypes.manual') : type);
   const actionLabel = (type: string) => (t.has(`actionTypes.${type}`) ? t(`actionTypes.${type}` as 'actionTypes.webhook') : type);
 
@@ -834,8 +861,13 @@ function TriggerConfig({
   const cfg = trigger.config ?? {};
   const stageSelect = (key: 'fromStageId' | 'toStageId') => {
     const value = safeString(cfg[key]);
-    // Un ticket se mueve por las etapas de los pipelines de tickets.
-    const pipes = trigger.type === 'ticket_stage_changed' ? ctx.ticketPipelines : ctx.pipelines;
+    // Un ticket se mueve por las etapas de los pipelines de tickets; un lead, por las del pipeline de leads.
+    const pipes =
+      trigger.type === 'ticket_stage_changed'
+        ? ctx.ticketPipelines
+        : trigger.type === 'lead_stage_changed'
+          ? [{ id: 'leads', name: t('entities.lead'), stages: ctx.leadStages }]
+          : ctx.pipelines;
     const known = pipes.some((p) => p.stages.some((s) => s.id === value));
     return (
       <Field id={id(key)} label={t(key === 'fromStageId' ? 'fromStage' : 'toStage')}>
@@ -950,7 +982,7 @@ function TriggerConfig({
           </Field>
         </div>
       )}
-      {(trigger.type === 'deal_stage_changed' || trigger.type === 'ticket_stage_changed') && (
+      {(trigger.type === 'deal_stage_changed' || trigger.type === 'ticket_stage_changed' || trigger.type === 'lead_stage_changed') && (
         <div className="ui-fields-2">
           {stageSelect('fromStageId')}
           {stageSelect('toStageId')}
@@ -964,7 +996,7 @@ function TriggerConfig({
               className="input data"
               value={safeString(cfg.field)}
               onChange={(e) => onConfig({ field: e.target.value })}
-              placeholder={trigger.type === 'ticket_updated' ? 'priority' : 'lifecycle_stage'}
+              placeholder={trigger.type === 'ticket_updated' ? 'priority' : trigger.type === 'lead_updated' ? 'source' : 'lifecycle_stage'}
               disabled={!ctx.canEdit}
               data-testid="workflow-trigger-field"
             />
@@ -1016,7 +1048,7 @@ function EnrollmentSettings({
   const groups = [...new Set(settings.filters.map(conditionGroup))];
   const freeGroup = Array.from({ length: MAX_FILTER_GROUPS }, (_, n) => n).find((n) => !groups.includes(n)) ?? 0;
   const addFilter = (group: number) => {
-    const next: EnrollCondition = { entity: criteriaEntity ?? (ctx.ticketFlow ? 'ticket' : 'contact'), field: '', op: 'equals', value: '' };
+    const next: EnrollCondition = { entity: criteriaEntity ?? (ctx.ticketFlow ? 'ticket' : ctx.leadFlow ? 'lead' : 'contact'), field: '', op: 'equals', value: '' };
     if (group) next.group = group;
     onChange({ ...settings, filters: [...settings.filters, next] });
   };

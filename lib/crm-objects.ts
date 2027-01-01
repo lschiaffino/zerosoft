@@ -158,6 +158,8 @@ export async function deleteObject(workspaceId: string, id: string, db: Db = get
   await forgetObjectLimits(workspaceId, id, db);
   // La ficha configurada para el objeto (Ajustes › Datos › Ficha de registro) se va con él.
   await db.prepare('DELETE FROM crm_record_layouts WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
+  // Sus listas (crm_lists.entity = 'obj:<id>'): sin objeto no tienen registros (sus miembros caen por la FK).
+  await db.prepare('DELETE FROM crm_lists WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
   await db
     .prepare(
       `DELETE FROM crm_activities WHERE user_id = ? AND object_record_id IN

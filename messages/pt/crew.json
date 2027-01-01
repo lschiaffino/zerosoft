@@ -322,7 +322,8 @@
     "growUp": "Incluir a linha de cima",
     "growDown": "Incluir a linha de baixo",
     "single": "Só uma linha",
-    "shift": "Arraste o + por várias linhas, ou Shift + clique em outro +, para anotar um intervalo."
+    "shift": "Arraste o + por várias linhas, ou Shift + clique em outro +, para anotar um intervalo.",
+    "hold": "Segure o + e deslize por outras linhas para anotar um intervalo."
   },
   "keys": {
     "title": "Chaves do modelo",

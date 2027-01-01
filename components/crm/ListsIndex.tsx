@@ -28,7 +28,7 @@ import {
   type FolderKey,
 } from './listFolders';
 import CrmIcon from './CrmIcon';
-import { listEntityOf, type ListEntity } from '@/lib/crm-list-shared';
+import { listEntityOf, type ListKey, type ListObjectChoice } from '@/lib/crm-list-shared';
 
 export interface ListRow {
   id: string;
@@ -39,6 +39,8 @@ export interface ListRow {
   created: string;
   /** Carpeta de la lista; null = sin carpeta. */
   folderId: string | null;
+  /** En una lista de un objeto propio, el nombre del objeto (en plural). */
+  objectLabel?: string;
 }
 
 export interface ListFolderOption {
@@ -55,7 +57,9 @@ interface ListsIndexProps {
   /** Carpetas del workspace, por nombre. */
   folders: ListFolderOption[];
   /** Campos del filtro de las listas dinámicas de cada objeto (listRuleFields). */
-  fields: Partial<Record<ListEntity, RuleField[]>>;
+  fields: Partial<Record<ListKey, RuleField[]>>;
+  /** Los objetos propios del workspace (se pueden elegir al crear una lista). */
+  objects?: ListObjectChoice[];
 }
 
 /** Carpetas plegadas en el árbol, por navegador. */
@@ -72,7 +76,7 @@ const COLLAPSED_KEY = 'crm-list-folders-collapsed';
  * la carpeta que la contenía. Una lista nueva se crea en la carpeta abierta.
  * El árbol se recorre con flechas (patrón tree de ARIA).
  */
-export default function ListsIndex({ rows: rowsProp, folders: foldersProp, fields, title }: ListsIndexProps) {
+export default function ListsIndex({ rows: rowsProp, folders: foldersProp, fields, objects, title }: ListsIndexProps) {
   const t = useTranslations('crm');
   const tf = useTranslations('crm.lists.folderUi');
   const router = useRouter();
@@ -548,7 +552,7 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
 
       {showForm && (
         <div className="record-inline-form">
-          <ListForm fields={fields} folderId={activeFolder?.id ?? null} onCancel={() => setShowForm(false)} />
+          <ListForm fields={fields} objects={objects} folderId={activeFolder?.id ?? null} onCancel={() => setShowForm(false)} />
         </div>
       )}
 
@@ -834,7 +838,7 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
                             </Link>
                           </td>
                           <td data-label={t('lists.object')} data-testid="list-row-object" data-entity={listEntityOf(row)}>
-                            {t(`lists.objects.${listEntityOf(row)}`)}
+                            {row.objectLabel ?? t(`lists.objects.${listEntityOf(row)}`)}
                           </td>
                           <td data-label={t('lists.kind')}>
                             <span className={`badge kind-${row.kind}`}>{t(`lists.${row.kind}`)}</span>

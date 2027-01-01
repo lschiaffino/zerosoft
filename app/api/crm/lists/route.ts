@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
-import { createList } from '@/lib/crm';
+import { createList, listObjectIdOf, type ListKey } from '@/lib/crm';
+import { getObject } from '@/lib/crm-objects';
 import { hiddenListFields, listsForViewer, visibleListIds, withoutHiddenRules } from '@/lib/crm-list-access';
 import { folderExists, moveListsToFolder } from '@/lib/crm-list-folders';
 import { listCreateSchema, listMoveSchema } from '@/lib/crm-schema';
@@ -26,10 +27,15 @@ export async function POST(req: NextRequest) {
   const parsed = listCreateSchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
 
+  // El esquema ya validó la forma de `obj:<id>`.
+  const key = (parsed.data.entity ?? 'contacts') as ListKey;
+  // Una lista de un objeto propio: el objeto tiene que ser del workspace.
+  const objectId = listObjectIdOf({ entity: key });
+  if (objectId && !(await getObject(user.id, objectId))) return crmError(400, 'object_not_found');
   // Sin reglas sobre campos que la persona tiene ocultos (no se adivinan valores con una lista).
-  const filter = withoutHiddenRules(parsed.data.filter, await hiddenListFields(sessionFieldViewer(user), parsed.data.entity ?? 'contacts'));
+  const filter = withoutHiddenRules(parsed.data.filter, await hiddenListFields(sessionFieldViewer(user), key));
   if (parsed.data.folderId && !(await folderExists(user.id, parsed.data.folderId))) return crmError(400, 'folder_not_found');
-  const list = await createList(user.id, { ...parsed.data, filter });
+  const list = await createList(user.id, { ...parsed.data, entity: key, filter });
   return NextResponse.json(list, { status: 201 });
 }
 
