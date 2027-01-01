@@ -98,7 +98,8 @@ test('Inbox: la fila de un mensaje de video dice Mensaje de video', async ({ pag
   const res = await request.post(hook, { data: { events: [video('inbox', p, name, true, t0)] } });
   expect(res.ok(), await res.text()).toBe(true);
   const [th] = await sql('SELECT id FROM inbox_threads WHERE account_id = ? AND external_id = ?', [String(acc.id), `${p}@s.whatsapp.net`]);
-  const row = page.locator(`[data-testid="inbox-row"][data-thread-id="${String(th.id)}"]`);
+  // La lista puede tener una copia oculta de la fila (medición/arrastre): la que se ve.
+  const row = page.locator(`[data-testid="inbox-row"][data-thread-id="${String(th.id)}"]`).filter({ visible: true });
   const open = async () => {
     await page.goto('/en/app/inbox', { waitUntil: 'domcontentloaded' }).catch(() => page.goto('/en/app/inbox', { waitUntil: 'domcontentloaded' }));
     await expect(row).toBeVisible({ timeout: 60_000 });
@@ -139,7 +140,7 @@ test('Lines: la fila de un mensaje de video dice Mensaje de video', async ({ pag
         return chatId;
       })
       .not.toBe('');
-    const row = page.locator(`[data-testid="chat-row"][data-chat-id="${chatId}"]`);
+    const row = page.locator(`[data-testid="chat-row"][data-chat-id="${chatId}"]`).filter({ visible: true });
     const open = async () => {
       await page.goto('/en/app/lines/inbox', { waitUntil: 'domcontentloaded' }).catch(() => page.goto('/en/app/lines/inbox', { waitUntil: 'domcontentloaded' }));
       await expect(row).toBeVisible({ timeout: 60_000 });
