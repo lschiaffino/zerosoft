@@ -22,7 +22,7 @@ index 3ec105a..4eb15fe 100644
 +      // zerosoft: `lastActivity` (segundos) es la última actividad del chat según quien llama. Sirve para archivar un
 +      // chat del que no hay ningún mensaje usable (vacío, o un grupo con solo mensajes ajenos sin `participant`):
 +      // Baileys acepta un messageRange armado, sin mensajes, como hace WhatsApp Web con un chat vacío.
-+      const activity = zsSeconds(data.lastActivity);
++      const activity = zsArchiveSeconds(data.lastActivity);
  
        if (!last_message && number) {
 -        last_message = await this.getLastMessage(number);
@@ -47,7 +47,7 @@ index 3ec105a..4eb15fe 100644
 +      } catch (error) {
 +        // Baileys rechaza (400) una clave incompleta o un mensaje ajeno de grupo sin `participant`: se manda el rango
 +        // sin mensajes, con la hora de ese mensaje (o la que mandó quien llama).
-+        const ts = zsSeconds(last_message?.messageTimestamp) || activity;
++        const ts = zsArchiveSeconds(last_message?.messageTimestamp) || activity;
 +        if (error?.output?.statusCode !== 400 || !ts) throw error;
 +        await this.client.chatModify({ archive: data.archive, lastMessages: { lastMessageTimestamp: ts } as any }, createJid(number));
 +        return { chatId: number, archived: true, zsRange: 'timestamp' };
@@ -61,7 +61,7 @@ index 3ec105a..4eb15fe 100644
  }
 +
 +// zerosoft: una hora en segundos (acepta milisegundos, números Long de protobuf o texto); 0 si no sirve.
-+function zsSeconds(v: unknown): number {
++function zsArchiveSeconds(v: unknown): number {
 +  const n = Number(typeof v === 'object' && v !== null && 'toNumber' in (v as any) ? (v as any).toNumber() : v);
 +  if (!Number.isFinite(n) || n <= 0) return 0;
 +  return Math.floor(n > 1e12 ? n / 1000 : n);
