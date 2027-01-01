@@ -4650,7 +4650,7 @@
     "notesMcpTitle": "Servidor MCP",
     "notesMcpDesc": "Endpoint do Model Context Protocol. Ferramentas: search_notes, read_note, list_notebooks, list_tasks, create_note e update_note.",
     "docsMcpTitle": "Servidor MCP",
-    "docsMcpDesc": "Model Context Protocol sobre HTTP (JSON-RPC). Métodos: initialize, tools/list, tools/call. Ferramentas: search, fetch_page, create_page, update_page, replace_text, list_databases, get_database, query_database, get_row, create_row, update_row, list_comments, add_comment. As que escrevem pedem docs:write.",
+    "docsMcpDesc": "Model Context Protocol sobre HTTP (JSON-RPC). Métodos: initialize, tools/list, tools/call. Ferramentas: search, fetch_page, create_page, update_page, replace_text, list_versions, restore_version, list_databases, get_database, query_database, get_row, create_row, update_row, list_comments, add_comment. As que escrevem pedem docs:write.",
     "paramDocsParent": "Só páginas dentro deste id (root para as do topo).",
     "paramDocsTitle": "Título da página.",
     "paramDocsMarkdown": "Conteúdo em Markdown (títulos, listas, to-dos, citações, código, tabelas).",

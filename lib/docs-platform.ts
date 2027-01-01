@@ -9,7 +9,7 @@
  * cada página, teamspaces ocultos). Escribir exige editar la página. Las
  * bases sincronizadas no se escriben. Server-only.
  */
-import { getDb, type DocsPageRow } from './db';
+import { getDb, getUserById, type DocsPageRow } from './db';
 import {
   DocsConflictError,
   cleanContent,
@@ -42,6 +42,8 @@ import { actorPersonId, pageFor, readablePageRows, visibleBlocksFor, type Platfo
 import { blocksToMd, blocksToPlainText, mdToBlocks } from './docs-platform-text';
 import { emitCommentCreated, emitPageCreated } from './docs-events';
 import { applyTextEdits, type TextEdit } from './docs-replace-text';
+import { listDocVersions, restoreDocVersion, type DocsVersionKind } from './docs-versions';
+import { logDocsAudit } from './docs-audit';
 
 export class DocsPlatformError extends Error {
   constructor(
@@ -345,6 +347,43 @@ export async function updatePage(actor: DocsActor, pageId: string, input: Update
     }
   }
   throw new DocsPlatformError('conflict', 409);
+}
+
+// ---------- Versiones ----------
+
+export interface VersionOut {
+  id: string;
+  createdAt: string;
+  kind: DocsVersionKind;
+  title: string;
+  /** Nombre de quien guardó (sin email). */
+  author: string | null;
+}
+
+/** Historial de versiones de una página, la más nueva primero (como el panel Historial). */
+export async function listVersions(actor: DocsActor, pageId: string): Promise<VersionOut[]> {
+  const res = await pageFor(actor, pageId);
+  if (!res) throw notFound();
+  return (await listDocVersions(res.row.user_id, res.row.id)).map((v) => ({ id: v.id, createdAt: v.created_at, kind: v.kind, title: v.title, author: v.author_name ?? null }));
+}
+
+/**
+ * Vuelve la página a una versión, con las reglas de Historial › Restaurar: pide editar, no
+ * anda bloqueada y antes guarda el estado actual como versión (así se puede deshacer).
+ */
+export async function restoreVersion(actor: DocsActor, pageId: string, versionId: string): Promise<PageOut> {
+  const res = await pageForWrite(actor, pageId);
+  const person = actorPersonId(actor);
+  if (!versionId || !(await restoreDocVersion(res.row.user_id, res.row.id, versionId.slice(0, 100), person))) throw new DocsPlatformError('version_not_found', 404);
+  const who = actor.actingUser ?? (await getUserById(person));
+  await logDocsAudit({
+    workspaceId: res.row.user_id,
+    actor: who ? { id: who.id, name: who.name, email: who.email } : { id: person },
+    action: 'version.restored',
+    page: { id: res.row.id, title: res.row.title },
+    detail: versionId.slice(0, 100),
+  });
+  return getPage(actor, pageId);
 }
 
 // ---------- Comentarios ----------
