@@ -69,38 +69,44 @@ test('deals: ordenar y filtrar por tiempo en la etapa', async ({ browser, baseUR
 
   const base = `/en/app/crm/deals?pipeline=${p}&view=table&cols=name,stage,timeInStage,amount`;
 
+  // Los cinco aspectos a 390: el orden por tiempo en la etapa carga y no corre de costado.
+  const lctx = await browser.newContext({ baseURL, viewport: PHONE, hasTouch: true, isMobile: true });
+  await lctx.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL! }]);
+  const lpage = await lctx.newPage();
+  for (const look of LOOKS) {
+    await switchLook(lpage, look, lctx.request);
+    await lpage.goto(`${base}&sort=time_in_stage`);
+    await expect(lpage.locator('html')).toHaveAttribute('data-look', look);
+    await expect.poll(() => rowNames(lpage, tag), NAV).toEqual(['Stuck', 'Middle', 'Fresh', 'Won']);
+    expect(await lpage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  }
+  await lctx.close();
+
   for (const [phone, theme] of [[false, 'light'], [true, 'dark']] as const) {
     const ctx = await browser.newContext({ baseURL, viewport: phone ? PHONE : { width: 1280, height: 860 }, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
     await ctx.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL! }]);
     await setTheme(ctx, baseURL!, theme);
     const page = await ctx.newPage();
 
-    await page.goto(base);
+    await page.goto(base, { waitUntil: 'networkidle' });
     await expect(page.locator('tbody tr').filter({ hasText: `Stuck ${tag}` })).toBeVisible(NAV);
-    if (!phone) {
-      // El menú de la columna ordena: descendente = el más parado primero; el cerrado va al final.
-      const menuBtn = page.getByTestId('col-menu-timeInStage');
-      await waitForHydrated(menuBtn);
-      await menuBtn.click();
-      const menu = page.getByTestId('col-menu-timeInStage-list');
-      await expect(menu).toBeVisible();
-      await menu.getByRole('menuitem').nth(1).click();
-      await expect(page).toHaveURL(/sort=time_in_stage(&|$)/, NAV);
-      await expect.poll(() => rowNames(page, tag), NAV).toEqual(['Stuck', 'Middle', 'Fresh', 'Won']);
-      // Esc cierra el menú sin ordenar.
-      await menuBtn.click();
-      await expect(menu).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(menu).toBeHidden();
-    }
-
-    // El "Sort by" tiene las dos direcciones con nombre.
-    const sortBy = page.getByRole('combobox', { name: 'Sort by' });
-    await waitForHydrated(sortBy);
-    await expect(sortBy.locator('option[value="time_in_stage_asc"]')).toHaveText('Time in stage (shortest)');
-    await sortBy.selectOption('time_in_stage_asc');
+    // El encabezado de la columna ordena (como Amount): primero el más nuevo; el cerrado va al final.
+    const headLink = page.locator('.crm-table thead th[data-col="timeInStage"]').getByRole('link', { name: 'Time in stage' });
+    await expect(headLink).toHaveAttribute('href', /sort=time_in_stage_asc/);
+    await waitForHydrated(headLink);
+    await headLink.click();
     await expect(page).toHaveURL(/sort=time_in_stage_asc/, NAV);
     await expect.poll(() => rowNames(page, tag), NAV).toEqual(['Fresh', 'Middle', 'Stuck', 'Won']);
+
+    if (!phone) {
+      // El "Sort by" tiene las dos direcciones con nombre.
+      const sortBy = page.getByRole('combobox', { name: 'Sort by' });
+      await waitForHydrated(sortBy);
+      await expect(sortBy.locator('option[value="time_in_stage"]')).toHaveText('Time in stage (longest)');
+      await sortBy.selectOption('time_in_stage');
+      await expect(page).toHaveURL(/sort=time_in_stage(&|$)/, NAV);
+      await expect.poll(() => rowNames(page, tag), NAV).toEqual(['Stuck', 'Middle', 'Fresh', 'Won']);
+    }
 
     // Filtro avanzado: más de 7 días en la etapa.
     await page.getByTestId('adv-filters-open').click();
@@ -121,19 +127,6 @@ test('deals: ordenar y filtrar por tiempo en la etapa', async ({ browser, baseUR
     await page.screenshot({ path: test.info().outputPath(`table-${phone ? 390 : 1280}-${theme}.png`) });
     await ctx.close();
   }
-
-  // Los cinco aspectos a 390: el orden por tiempo en la etapa carga y no corre de costado.
-  const ctx = await browser.newContext({ baseURL, viewport: PHONE, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL! }]);
-  const page = await ctx.newPage();
-  for (const look of LOOKS) {
-    await switchLook(page, look, ctx.request);
-    await page.goto(`${base}&sort=time_in_stage`);
-    await expect(page.locator('html')).toHaveAttribute('data-look', look);
-    await expect.poll(() => rowNames(page, tag), NAV).toEqual(['Stuck', 'Middle', 'Fresh', 'Won']);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  }
-  await ctx.close();
 
   // Otra persona, en su propio workspace, no ve estos deals ni ordenando ni filtrando.
   const other = await browser.newContext({ baseURL });
