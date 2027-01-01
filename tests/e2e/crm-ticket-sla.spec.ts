@@ -76,7 +76,8 @@ test('el admin pone los SLAs por prioridad y cada ticket muestra sus metas', asy
   await expect(form.getByTestId('ticket-sla-low-response')).toHaveValue('');
 
   // Tres tickets: urgente sin respuesta hace 2 h (vencido), alto creado hace 3 h 30 sin respuesta (le queda
-  // media hora de 4: por vencer) y urgente de hace 2 h con una llamada saliente (respuesta registrada).
+  // media hora de 4: por vencer) y urgente de hace 30 min con una llamada saliente ahora (respondido dentro
+  // de la hora: cumplida).
   const make = async (name: string, priority: string) => {
     const res = await page.request.post('/api/crm/tickets', { data: { name, priority } });
     expect(res.status(), await res.text()).toBe(201);
@@ -87,7 +88,7 @@ test('el admin pone los SLAs por prioridad y cada ticket muestra sus metas', asy
   ids.answered = await make(`Answered ${tag}`, 'urgent');
   await backdate(ids.late, 120);
   await backdate(ids.soon, 210);
-  await backdate(ids.answered, 120);
+  await backdate(ids.answered, 30);
   const call = await page.request.post('/api/crm/activities', { data: { type: 'call', direction: 'outbound', subject: `Called back ${tag}`, ticketId: ids.answered } });
   expect(call.ok(), await call.text()).toBe(true);
 
