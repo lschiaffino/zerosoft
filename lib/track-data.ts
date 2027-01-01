@@ -165,6 +165,8 @@ export interface ListIssuesOptions {
   filter?: IssueFilter;
   /** Día local de quien filtra, para fechas relativas ("hace 7 días"). */
   today?: string;
+  /** Minutos que se le suman a UTC para la hora de quien filtra (created/updated en su día local). */
+  tzOffset?: number;
   /** Solo issues de primer nivel (opción "Ocultar sub-issues" de la vista). */
   topLevel?: boolean;
   sort?: IssueSort;
@@ -1140,7 +1142,7 @@ export async function listIssues(
     where.push(`(${placeholders})`);
     args.push(...labelIds.map(labelIdLike));
   }
-  const advanced = filterToSql(options.filter, options.today ?? new Date().toISOString().slice(0, 10));
+  const advanced = filterToSql(options.filter, options.today ?? new Date().toISOString().slice(0, 10), { tzOffset: options.tzOffset });
   if (advanced) {
     where.push(advanced.sql);
     args.push(...advanced.args);
@@ -1272,6 +1274,7 @@ export async function allIssuesWhere(
   }
   const advanced = filterToSql(options.filter, options.today ?? new Date().toISOString().slice(0, 10), {
     milestoneColumn: options.planId ? 'i.plan_milestone_id' : undefined,
+    tzOffset: options.tzOffset,
   });
   if (advanced) {
     where.push(advanced.sql);
