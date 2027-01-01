@@ -4697,6 +4697,7 @@
       "contacts": "Contacts",
       "companies": "Companies",
       "deals": "Deals",
+      "tickets": "Tickets",
       "activities": "Activities",
       "tasks": "Tasks"
     },
@@ -4705,6 +4706,7 @@
       "contact": "Contact",
       "company": "Company",
       "deal": "Deal",
+      "ticket": "Ticket",
       "activity": "Activity"
     },
     "viz": "Visualization",
@@ -4813,6 +4815,19 @@
         "forecastCategory": "Forecast category",
         "closeDate": "Close date",
         "closedAt": "Closed on",
+        "created": "Create date"
+      },
+      "ticket": {
+        "name": "Ticket name",
+        "pipeline": "Pipeline",
+        "stage": "Stage",
+        "priority": "Priority",
+        "source": "Source",
+        "owner": "Owner",
+        "open": "Open",
+        "hoursToFirstResponse": "Time to first response (hours)",
+        "hoursToClose": "Time to close (hours)",
+        "closedAt": "Close date",
         "created": "Create date"
       },
       "activity": {
@@ -6639,7 +6654,8 @@
       "objects": {
         "deal": "Deals",
         "contact": "Contacts",
-        "company": "Companies"
+        "company": "Companies",
+        "ticket": "Tickets"
       },
       "close": "Close",
       "empty": "No records.",

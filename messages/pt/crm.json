@@ -4697,6 +4697,7 @@
       "contacts": "Contatos",
       "companies": "Empresas",
       "deals": "Negócios",
+      "tickets": "Tickets",
       "activities": "Atividades",
       "tasks": "Tarefas"
     },
@@ -4705,6 +4706,7 @@
       "contact": "Contato",
       "company": "Empresa",
       "deal": "Negócio",
+      "ticket": "Ticket",
       "activity": "Atividade"
     },
     "viz": "Visualização",
@@ -4813,6 +4815,19 @@
         "forecastCategory": "Categoria de previsão",
         "closeDate": "Data de fechamento",
         "closedAt": "Fechado em",
+        "created": "Data de criação"
+      },
+      "ticket": {
+        "name": "Nome do ticket",
+        "pipeline": "Pipeline",
+        "stage": "Etapa",
+        "priority": "Prioridade",
+        "source": "Origem",
+        "owner": "Responsável",
+        "open": "Aberto",
+        "hoursToFirstResponse": "Tempo até a primeira resposta (horas)",
+        "hoursToClose": "Tempo até o fechamento (horas)",
+        "closedAt": "Data de fechamento",
         "created": "Data de criação"
       },
       "activity": {
@@ -6639,7 +6654,8 @@
       "objects": {
         "deal": "Negócios",
         "contact": "Contatos",
-        "company": "Empresas"
+        "company": "Empresas",
+        "ticket": "Tickets"
       },
       "close": "Fechar",
       "empty": "Nenhum registro.",
