@@ -39,6 +39,8 @@ export const AUDIT_ACTIONS = [
   'event_edited',
   /** "Vaciar chat" (lib/groups-clear.ts): detail { count, keepStarred }. */
   'cleared',
+  /** Una línea pasó del espacio personal oculto de la persona a este workspace (lib/groups-line-move.ts): detail { numberId, line, chats, messages }. */
+  'line_moved',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
