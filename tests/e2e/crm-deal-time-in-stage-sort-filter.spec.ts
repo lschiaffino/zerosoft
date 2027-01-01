@@ -90,17 +90,23 @@ test('deals: ordenar y filtrar por tiempo en la etapa', async ({ browser, baseUR
 
     await page.goto(base, { waitUntil: 'networkidle' });
     await expect(page.locator('tbody tr').filter({ hasText: `Stuck ${tag}` })).toBeVisible(NAV);
-    // El encabezado de la columna ordena (como Amount): primero el más nuevo; el cerrado va al final.
-    const headLink = page.locator('.crm-table thead th[data-col="timeInStage"]').getByRole('link', { name: 'Time in stage' });
-    await expect(headLink).toHaveAttribute('href', /sort=time_in_stage_asc/);
-    await waitForHydrated(headLink);
-    await headLink.click();
+    const sortBy = page.getByRole('combobox', { name: 'Sort by' });
+    if (phone) {
+      // A 390 la tabla pasa a tarjetas y los encabezados no se ven: se ordena con el "Sort by".
+      await waitForHydrated(sortBy);
+      await sortBy.selectOption('time_in_stage_asc');
+    } else {
+      // El encabezado de la columna ordena (como Amount): primero el más nuevo; el cerrado va al final.
+      const headLink = page.locator('.crm-table thead th[data-col="timeInStage"]').getByRole('link');
+      await expect(headLink).toHaveAttribute('href', /sort=time_in_stage_asc/);
+      await waitForHydrated(headLink);
+      await headLink.click();
+    }
     await expect(page).toHaveURL(/sort=time_in_stage_asc/, NAV);
     await expect.poll(() => rowNames(page, tag), NAV).toEqual(['Fresh', 'Middle', 'Stuck', 'Won']);
 
     if (!phone) {
       // El "Sort by" tiene las dos direcciones con nombre.
-      const sortBy = page.getByRole('combobox', { name: 'Sort by' });
       await waitForHydrated(sortBy);
       await expect(sortBy.locator('option[value="time_in_stage"]')).toHaveText('Time in stage (longest)');
       await sortBy.selectOption('time_in_stage');
