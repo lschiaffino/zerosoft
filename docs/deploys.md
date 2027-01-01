@@ -52,5 +52,5 @@ producción" sin este chequeo.
 
 - El secreto `VERCEL_DEPLOY_TOKEN` en GitHub (un token de Vercel con acceso al team). Sin él la corrida avisa y
   no hace nada.
-- Que Vercel no construya cada push a `main`: `git.deploymentEnabled` en `vercel.json` sin `"main": true`. Mientras
-  esté en `true`, cada merge sigue construyendo y la tanda solo cubre lo que haya quedado sin desplegar.
+- `git.deploymentEnabled: false` en `vercel.json`: Vercel no construye ningún push (ni `main` ni ramas). Los deploys
+  creados por la API, como los de la tanda, no dependen de esto.
