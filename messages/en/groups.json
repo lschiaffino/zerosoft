@@ -2222,6 +2222,7 @@
     "albumMore": "{n} more, open the album",
     "viewerPip": "Picture in picture",
     "viewerForward": "Forward",
+    "viewerReact": "React",
     "openMedia": "Open {name}",
     "playVideo": "Play video",
     "playVideoNote": "Play video message",

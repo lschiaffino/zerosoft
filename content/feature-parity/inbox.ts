@@ -706,6 +706,13 @@ const parity: ProductParity = {
         'Como o visualizador do WhatsApp Web, o cabeçalho tem Favoritar (cheia quando favoritada, o visualizador continua aberto) e Encaminhar, que fecha o visualizador e deixa essa foto ou vídeo selecionado para encaminhar, como Encaminhar no menu da mensagem. No celular os botões cabem e o nome é cortado. Testado com o provedor falso',
       ],
     }),
+    row('wa-viewer-react', 'whatsapp', ['React from the media viewer', 'Reaccionar desde el visor', 'Reagir pelo visualizador'], 'have', {
+      detail: [
+        'Like the WhatsApp Web viewer, React in the header opens the quick emoji bar under the button, and its + opens every emoji. Picking one reacts without closing the viewer and the button shows your reaction; the same emoji removes it. Esc or a click outside close only the bar. Photos and videos. Tested with the fake provider',
+        'Como el visor de WhatsApp Web, Reaccionar en la cabecera abre la barra rápida de emojis bajo el botón y su + abre todos los emojis. Elegir uno reacciona sin cerrar el visor y el botón muestra tu reacción; el mismo emoji la quita. Esc o un clic afuera cierran solo la barra. Fotos y videos. Probado con el proveedor falso',
+        'Como o visualizador do WhatsApp Web, Reagir no cabeçalho abre a barra rápida de emojis sob o botão e o + dela abre todos os emojis. Escolher um reage sem fechar o visualizador e o botão mostra sua reação; o mesmo emoji a remove. Esc ou um clique fora fecham só a barra. Fotos e vídeos. Testado com o provedor falso',
+      ],
+    }),
     row('wa-transcripts', 'whatsapp', ['Audio transcription and summary', 'Transcripción y resumen de audios', 'Transcrição e resumo de áudios'], 'better', {
       competitorHas: false,
       detail: [
