@@ -25,6 +25,7 @@ import GroupSettingsSection from './GroupSettingsSection';
 import HubspotSection from './HubspotSection';
 import PropertyInput from './PropertyInput';
 import { ChatTasksSection, TASKS_CHANGED } from './TaskModal';
+import WaChatTrackIssues from '@/components/track/WaChatTrackIssues';
 import { LabelTag, api, useErrorText, useToast } from './ui';
 import { AuditLog } from './PlatformPanels';
 import AssignmentHistory from './AssignmentHistory';
@@ -647,6 +648,9 @@ export default function ChatDetails({
   const tasksSection = (
     <>
       <ChatTasksSection chatId={chat.id} people={people} me={me} />
+
+      {/* Issues de Track del chat (como Chat): crear uno con los últimos mensajes o vincular uno existente. */}
+      <WaChatTrackIssues key={chat.id} endpoint={`/api/groups/chats/${chat.id}/track`} sectionClass="gr-detail-section" titleClass="gr-detail-title" />
 
       <section className="gr-detail-section">
         <h3 className="gr-detail-title">{t('details.tickets')}</h3>

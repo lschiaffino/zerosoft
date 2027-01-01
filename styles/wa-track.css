@@ -1,0 +1,23 @@
+/* Issues de Track en el panel de un chat de WhatsApp (Lines e Inbox): components/track/WaChatTrackIssues.tsx. */
+.wa-track-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.wa-track-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--wa-border, var(--line));
+  font-size: var(--wa-fs-preview, 0.875rem);
+}
+.wa-track-list li:last-child { border-bottom: 0; }
+/* Un título largo se corta en una línea (el completo va en el title); el ID y el estado no se achican. */
+.wa-track-issue { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wa-text, inherit); }
+.wa-track-issue .data { color: var(--wa-text-2, inherit); }
+.wa-track-status { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wa-fs-small, 0.75rem); color: var(--wa-text-2, inherit); }
+.wa-track-status[data-category='completed'],
+.wa-track-status[data-category='done'] { color: var(--wa-primary-ink, inherit); }
+.wa-track-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.wa-track-form { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wa-track-form .select,
+.wa-track-form .input { width: 100%; min-width: 0; }
+.wa-track-form .wa-track-actions { justify-content: flex-end; }
