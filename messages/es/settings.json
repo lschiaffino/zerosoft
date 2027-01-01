@@ -206,6 +206,8 @@
       "groups_member_joined": "Miembro entró a un grupo (Lines)",
       "groups_member_left": "Miembro salió de un grupo (Lines)",
       "groups_poll_voted": "Voto en una encuesta (Lines)",
+      "groups_reaction_received": "Reacción recibida (Lines)",
+      "groups_reaction_sent": "Reacción enviada (Lines)",
       "talk_message_posted": "Mensaje en un canal (Talk)",
       "page_created": "Página creada (Docs)",
       "page_updated": "Página editada (Docs)",

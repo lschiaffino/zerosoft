@@ -573,7 +573,14 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           break;
         }
         case 'reaction':
-          await storeReaction(account, e.chatId, e.targetProviderMessageId, { emoji: e.emoji, by: e.fromMe ? 'me' : e.senderPhone || e.senderName || '?', name: e.fromMe ? '' : e.senderName, at: e.at || nowIso() });
+          await storeReaction(
+            account,
+            e.chatId,
+            e.targetProviderMessageId,
+            { emoji: e.emoji, by: e.fromMe ? 'me' : e.senderPhone || e.senderName || '?', name: e.fromMe ? '' : e.senderName, at: e.at || nowIso() },
+            // La propia que llega acá salió del teléfono (la de acá ya quedó guardada y su eco no cambia nada).
+            { owner: account.owner_id, fromMe: e.fromMe, ...(e.fromMe ? { origin: { via: 'phone' as const } } : {}) },
+          );
           break;
         case 'presence':
           await storePresence(account, e);

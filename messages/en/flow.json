@@ -928,6 +928,8 @@
     "groups_member_joined": "Lines: member joined a group",
     "groups_member_left": "Lines: member left a group",
     "groups_poll_voted": "Lines: poll vote",
+    "groups_reaction_received": "Lines: reaction received",
+    "groups_reaction_sent": "Lines: reaction sent",
     "talk_message_posted": "Talk: message in a channel",
     "page_updated": "Docs: page edited",
     "page_archived": "Docs: page moved to trash",

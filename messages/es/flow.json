@@ -928,6 +928,8 @@
     "groups_member_joined": "Lines: miembro entró a un grupo",
     "groups_member_left": "Lines: miembro salió de un grupo",
     "groups_poll_voted": "Lines: voto en una encuesta",
+    "groups_reaction_received": "Lines: reacción recibida",
+    "groups_reaction_sent": "Lines: reacción enviada",
     "talk_message_posted": "Talk: mensaje en un canal",
     "page_updated": "Docs: página editada",
     "page_archived": "Docs: página a la papelera",
