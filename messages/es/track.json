@@ -229,7 +229,9 @@
     "deleteComment": "Borrar",
     "deleteCommentConfirm": "¿Borrar este comentario? No se puede deshacer.",
     "edited": "editado",
-    "updatedIssue": "{actor} actualizó {identifier}"
+    "updatedIssue": "{actor} actualizó {identifier}",
+    "reactedTo": "{actor} reaccionó {emoji} a {identifier}",
+    "reactedToMany": "{actor} y {count} más reaccionaron {emoji} a {identifier}"
   },
   "relations": {
     "title": "Relaciones",
@@ -442,7 +444,9 @@
       "project": "{actor} publicó un update del proyecto",
       "approval": "Espera tu aprobación",
       "pulse": "Resumen de updates de lo que seguís",
-      "view": "Entró a la vista {view}"
+      "view": "Entró a la vista {view}",
+      "reaction": "{actor} reaccionó {emoji}",
+      "reactionMany": "{actor} y {count} más reaccionaron {emoji}"
     },
     "unsubscribeIssue": "Dejar de seguir el issue",
     "subscribeIssue": "Seguir el issue",

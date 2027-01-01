@@ -229,7 +229,9 @@
     "deleteComment": "Delete",
     "deleteCommentConfirm": "Delete this comment? This cannot be undone.",
     "edited": "edited",
-    "updatedIssue": "{actor} updated {identifier}"
+    "updatedIssue": "{actor} updated {identifier}",
+    "reactedTo": "{actor} reacted {emoji} to {identifier}",
+    "reactedToMany": "{actor} and {count} more reacted {emoji} to {identifier}"
   },
   "relations": {
     "title": "Relations",
@@ -442,7 +444,9 @@
       "project": "{actor} posted a project update",
       "approval": "Waiting for your approval",
       "pulse": "Summary of updates on what you follow",
-      "view": "Entered the view {view}"
+      "view": "Entered the view {view}",
+      "reaction": "{actor} reacted {emoji}",
+      "reactionMany": "{actor} and {count} more reacted {emoji}"
     },
     "unsubscribeIssue": "Unsubscribe from issue",
     "subscribeIssue": "Subscribe to issue",

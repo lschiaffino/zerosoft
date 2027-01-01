@@ -4,6 +4,7 @@ import { getAccessibleIssue } from '@/lib/track-data';
 import { commentReactionSchema } from '@/lib/track-schema';
 import { isAllowedReaction, listIssueOwnReactions, toggleIssueReaction } from '@/lib/track-ux';
 import { invalidBody, notFound, trackError, unauthorized } from '@/lib/track-http';
+import { notifyIssueReaction } from '@/lib/track-reaction-notify';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,9 @@ export async function POST(req: NextRequest, props: Params) {
   if (!parsed.success) return invalidBody(parsed.error);
   if (!isAllowedReaction(parsed.data.emoji)) return trackError(400, 'invalid_reaction');
 
-  const active = await toggleIssueReaction(found.issue.id, realUserId(user), parsed.data.emoji);
+  const actorId = realUserId(user);
+  const active = await toggleIssueReaction(found.issue.id, actorId, parsed.data.emoji);
+  // Aviso a quien creó el issue (agrupado, nunca por la propia); no lanza.
+  await notifyIssueReaction({ issueId: found.issue.id, actorId, emoji: parsed.data.emoji, active });
   return NextResponse.json({ active, reactions: await listIssueOwnReactions(found.issue.id) });
 }

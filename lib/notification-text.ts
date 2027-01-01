@@ -14,6 +14,9 @@ export interface NotificationTextLabels {
   commentedOn: string;
   changedStatus: string;
   updatedIssue: string;
+  /** Track, reacciones al issue (lib/track-reaction-notify.ts): "{actor} reaccionó {emoji} a {identifier}" y "… y {count} más …". */
+  reactedTo?: string;
+  reactedToMany?: string;
   /** "Recordatorio de {identifier}". */
   reminderFor: string;
   /** Docs y Board: "{actor} te mencionó en {title}" y similares. */
@@ -126,6 +129,11 @@ export function notificationTitle(n: NotificationLike, L: NotificationTextLabels
         return fill(L.changedStatus, vars);
       case 'issue_update':
         return fill(L.updatedIssue, vars);
+      case 'reaction': {
+        const count = Number(meta.others) || 0;
+        const tpl = count > 0 ? L.reactedToMany : L.reactedTo;
+        return tpl ? fill(tpl, { ...vars, emoji: String(meta.emoji ?? ''), count: String(count) }) : n.title;
+      }
       case 'track_reminder': {
         // Vencimientos (lib/track-due-notices.ts): "{identifier} vence mañana" y similares.
         const kind = String(meta.kind ?? '');
