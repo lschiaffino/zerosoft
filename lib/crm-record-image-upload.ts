@@ -6,7 +6,7 @@
 import type { UploadResult } from '@/components/track/RichEditor';
 
 /** Las fichas cuyas imágenes se guardan para el registro (las mismas que acepta la ruta). */
-export const IMAGE_RECORD_TYPES = ['contact', 'company', 'deal', 'ticket'] as const;
+export const IMAGE_RECORD_TYPES = ['contact', 'company', 'deal', 'ticket', 'lead', 'objectRecord'] as const;
 export type ImageRecordType = (typeof IMAGE_RECORD_TYPES)[number];
 
 export function isImageRecordType(type: string): type is ImageRecordType {

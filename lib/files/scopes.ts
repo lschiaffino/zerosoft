@@ -8,7 +8,7 @@ import type { SessionUser } from '../session';
 
 type Check = (user: SessionUser, id: string) => Promise<boolean>;
 
-async function emailImage(user: SessionUser, type: 'contact' | 'company' | 'deal' | 'ticket', id: string): Promise<boolean> {
+async function emailImage(user: SessionUser, type: 'contact' | 'company' | 'deal' | 'ticket' | 'lead' | 'objectRecord', id: string): Promise<boolean> {
   const { emailImageScopeAllows } = await import('../crm-email-body-images');
   return emailImageScopeAllows(user, type, id);
 }
@@ -37,6 +37,9 @@ const CHECKS: Record<string, Check> = {
   'crm-email-company': (user, id) => emailImage(user, 'company', id),
   'crm-email-deal': (user, id) => emailImage(user, 'deal', id),
   'crm-email-ticket': (user, id) => emailImage(user, 'ticket', id),
+  /** Imagen de una nota de un lead o de un registro de un objeto propio: quien ve ese registro. */
+  'crm-email-lead': (user, id) => emailImage(user, 'lead', id),
+  'crm-email-object': (user, id) => emailImage(user, 'objectRecord', id),
 };
 
 export async function scopeAllows(scope: string, user: SessionUser): Promise<boolean> {

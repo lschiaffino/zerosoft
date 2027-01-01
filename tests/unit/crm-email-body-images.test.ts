@@ -7,6 +7,8 @@ import { setEmailSignature } from '@/lib/crm-email-signature';
 import { processScheduledEmails, scheduleCrmEmail } from '@/lib/crm-email-scheduled';
 import { addTicketContact } from '@/lib/crm-ticket-contacts';
 import { createTicket } from '@/lib/crm-tickets';
+import { createLead } from '@/lib/crm-leads';
+import { createObject, createRecord } from '@/lib/crm-objects';
 import { makeScope } from '@/lib/crm-visibility';
 import { sendCrmEmailAndSave } from '@/lib/crm-workflows';
 import { fileRowForUrl } from '@/lib/files/store';
@@ -99,6 +101,31 @@ describe('imágenes en el cuerpo de un email del CRM', () => {
     expect(await scopeAllows(`crm-email-ticket:${ticket.id}`, owner)).toBe(true);
     expect(await scopeAllows(`crm-email-contact:${c.id}`, stranger)).toBe(false);
     expect(await scopeAllows(`crm-email-lead:${c.id}`, owner)).toBe(false);
+  });
+
+  it('leads y registros de objetos propios guardan las imágenes de sus notas, que abre solo quien ve el registro', async () => {
+    const u = await makeUser('bodyimg-lead');
+    const other = await makeUser('bodyimg-lead2');
+    const lead = await createLead(u.id, { name: 'Prospect', ownerId: u.id });
+    const made = await createObject(u.id, { singular: 'Vehicle', plural: 'Vehicles' });
+    if (!made.ok) throw new Error('object');
+    const rec = await createRecord(u.id, made.object.id, { name: 'AB-123', ownerId: u.id });
+    for (const [record, prefix] of [
+      [{ type: 'lead' as const, id: lead.id }, 'crm-email-lead'],
+      [{ type: 'objectRecord' as const, id: rec.id }, 'crm-email-object'],
+    ] as const) {
+      const saved = await saveEmailBodyImage(u.id, u.id, record, { name: 'shot.png', type: 'image/png', data: PNG });
+      expect(await fileRowForUrl(saved.url)).toMatchObject({ workspace_id: u.id, access: 'workspace', scope: `${prefix}:${record.id}` });
+      expect(await canSeeEmailImageRecord(u.id, record, undefined)).toBe(true);
+      expect(await canSeeEmailImageRecord(u.id, record, makeScope([u.id]))).toBe(true);
+      // Un compañero que solo ve lo suyo, otro workspace y el id de otro tipo: no.
+      expect(await canSeeEmailImageRecord(u.id, record, makeScope(['someone-else']))).toBe(false);
+      expect(await canSeeEmailImageRecord(other.id, record, undefined)).toBe(false);
+      expect(await canSeeEmailImageRecord(u.id, { type: record.type === 'lead' ? 'objectRecord' : 'lead', id: record.id }, undefined)).toBe(false);
+      const { scopeAllows } = await import('@/lib/files/scopes');
+      expect(await scopeAllows(`${prefix}:${record.id}`, { id: u.id, role: 'owner' } as SessionUser)).toBe(true);
+      expect(await scopeAllows(`${prefix}:${record.id}`, { id: other.id, role: 'owner' } as SessionUser)).toBe(false);
+    }
   });
 
   it('en un email solo viajan las imágenes subidas para ese registro, hasta el tope', async () => {
