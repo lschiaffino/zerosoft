@@ -12,14 +12,14 @@ export type BranchOp = (typeof BRANCH_OPS)[number];
 /**
  * Entidades de una condición. 'ticket' y 'lead' solo valen en los workflows de
  * tickets y de leads (el registro inscripto): sin ese registro en el evento, la
- * condición no se cumple. No tienen el disparador por criterios, pero sí la
+ * condición no se cumple. También tienen el disparador por criterios y la
  * pertenencia a sus listas.
  */
 export const CONDITION_ENTITIES = ['contact', 'company', 'deal', 'ticket', 'lead'] as const;
 export type ConditionEntity = (typeof CONDITION_ENTITIES)[number];
 
-/** Entidades con listas y con el disparador "cumple los criterios". */
-export const CRITERIA_ENTITIES = ['contact', 'company', 'deal'] as const;
+/** Entidades con el disparador "cumple los criterios" (como "When filter criteria is met" de HubSpot, también en tickets y leads). */
+export const CRITERIA_ENTITIES = ['contact', 'company', 'deal', 'ticket', 'lead'] as const;
 export type CriteriaEntity = (typeof CRITERIA_ENTITIES)[number];
 
 /** Disparadores de los workflows de tickets (como los "Ticket-based workflows" de HubSpot). */
@@ -37,6 +37,20 @@ export const LEAD_TRIGGERS = ['lead_created', 'lead_updated', 'lead_stage_change
 
 export function isLeadTrigger(type: string): boolean {
   return (LEAD_TRIGGERS as readonly string[]).includes(type);
+}
+
+/**
+ * El objeto propio de un disparador: 'ticket' o 'lead' si es de tickets o de leads, también el
+ * disparador por criterios sobre tickets o leads; null para contactos, empresas, deals y los demás.
+ */
+export function triggerObject(trigger: { type: string; config?: Record<string, unknown> | null }): 'ticket' | 'lead' | null {
+  if (isTicketTrigger(trigger.type)) return 'ticket';
+  if (isLeadTrigger(trigger.type)) return 'lead';
+  if (trigger.type === 'criteria_met') {
+    const e = trigger.config?.entity;
+    if (e === 'ticket' || e === 'lead') return e;
+  }
+  return null;
 }
 
 /** Una condición sobre una propiedad del registro (filtro de inscripción o si/si no). */
@@ -518,8 +532,9 @@ export function criteriaEntity(cfg: Record<string, unknown> | undefined): Criter
 /** Eventos en los que se revisan los criterios de un registro de esa entidad. */
 export function criteriaEventTypes(entity: ConditionEntity): string[] {
   // CRITERIA_TRIGGER como evento: "revisá los criterios" (el registro entró o salió de una lista estática).
-  return entity === 'deal'
-    ? ['deal_created', 'deal_updated', 'deal_stage_changed', CRITERIA_TRIGGER]
+  // Deals, tickets y leads también cambian de etapa (el tablero no manda un "actualizado").
+  return entity === 'deal' || entity === 'ticket' || entity === 'lead'
+    ? [`${entity}_created`, `${entity}_updated`, `${entity}_stage_changed`, CRITERIA_TRIGGER]
     : [`${entity}_created`, `${entity}_updated`, CRITERIA_TRIGGER];
 }
 
@@ -546,13 +561,13 @@ export function criteriaChanged(filters: readonly EnrollCondition[], entity: Con
 
 /**
  * Registros cuyos criterios miran a otro: un contacto mira su empresa; una
- * empresa, su primer contacto; un deal, su contacto y su empresa (los mismos
- * que resuelven las condiciones). Clave: la entidad que cambió; valor: las
+ * empresa, su primer contacto; un deal, un ticket y un lead, su contacto y su
+ * empresa (los mismos que resuelven las condiciones). Clave: la entidad que cambió; valor: las
  * entidades de criterios que hay que revisar.
  */
 export const RELATED_RECHECK: Partial<Record<ConditionEntity, readonly CriteriaEntity[]>> = {
-  company: ['contact', 'deal'],
-  contact: ['company', 'deal'],
+  company: ['contact', 'deal', 'ticket', 'lead'],
+  contact: ['company', 'deal', 'ticket', 'lead'],
 };
 
 /** Registros asociados que revisa como máximo un cambio (los primeros por fecha de alta). */
@@ -581,6 +596,10 @@ export function relatedCriteriaChanged(
  * criterios miran propiedades de la empresa. Puro.
  */
 export function associationChanged(filters: readonly EnrollCondition[], entity: ConditionEntity, changed: readonly string[]): boolean {
+  if (entity === 'ticket' || entity === 'lead') {
+    // Un ticket o lead con otro contacto o empresa principal.
+    return (changed.includes('contact_id') && filters.some((f) => f.entity === 'contact')) || (changed.includes('company_id') && filters.some((f) => f.entity === 'company'));
+  }
   return entity === 'contact' && changed.includes('company_id') && filters.some((f) => f.entity === 'company');
 }
 

@@ -22,6 +22,7 @@ import { EMAIL_THREW, emailBatchStops, emailRetryAfterFailure, emailRetryDueSql,
 import { createNotification } from '../notifications';
 import { localized, renderForRecipient, type LocalizedText } from '../notification-copy';
 import { deleteSendFiles, readSendFile, storeSendFile } from './files';
+import { viewerContact, type ViewerContact } from './contact-card';
 import { getBranding, pagesOf, readRange, storeRefsOf, type DocumentRow, type LinkRow, type VersionRow } from './core';
 import { activeRecipients, creatorAccess, creatorSees, linkProblem } from './access';
 import { linkContact } from './crm';
@@ -188,6 +189,8 @@ export type ViewerState =
       email: string | null;
       emailVerified: boolean;
       watermark: boolean;
+      /** Tarjeta de contacto de quien armó el link, si la tiene prendida. */
+      contact: ViewerContact | null;
       /** folders: número de cada carpeta cuando el espacio está numerado. */
       space: { title: string; description: string; folders: Record<string, string> } | null;
       documents: ViewerDoc[];
@@ -298,7 +301,8 @@ export async function viewerState(link: LinkRow, session: SessionRow | null): Pr
     }
   }
   const button = link.button_label && link.button_url ? { label: link.button_label, url: link.button_url } : null;
-  return { state: 'open', brand, message: link.message, button, email: session.email, emailVerified: !!session.email_verified, watermark: !!link.watermark, space, documents };
+  const contact = await viewerContact(link.workspace_id, link.created_by);
+  return { state: 'open', brand, message: link.message, button, email: session.email, emailVerified: !!session.email_verified, watermark: !!link.watermark, contact, space, documents };
 }
 
 /** Sesión que puede ver, o el motivo por el que no. Lo usa cada imagen, video y descarga. */

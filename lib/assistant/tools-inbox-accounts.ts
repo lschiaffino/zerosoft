@@ -61,7 +61,14 @@ export async function inboxAccountsStatus(owner: string) {
             ? { state: 'broken', code: health, meaning: HEALTH_MEANING[health] ?? 'archiving is not syncing' }
             : { state: 'ok', meaning: 'archiving syncs both ways: archived on the phone shows archived here, and archived here archives on the phone' },
       lastArchiveFromPhoneAt: row.last_archive_event_at ?? null,
-      ...(pending.get(r.id) ? { archivesWaitingForTheirChat: pending.get(r.id) } : {}),
+      // Avisos de archivado del teléfono cuyo chat todavía no se importó: NO es cuántos chats están archivados.
+      ...(pending.get(r.id)
+        ? {
+            pendingArchiveEventsForChatsNotImportedYet: pending.get(r.id),
+            pendingArchiveEventsMeaning:
+              'archive changes from the phone for chats that are not in Inbox yet; they apply when those chats arrive. This is NOT the number of archived chats: for counts use inbox_chats.',
+          }
+        : {}),
     };
   });
   return {

@@ -4704,5 +4704,63 @@
     "description": "Miro can copy a selection of sticky notes as plain text and paste a list back as stickies (https://help.miro.com/hc/en-us/articles/360017730533). Board imports pasted lists and exports stickies as CSV (lib/board-stickies.ts), but copying selected stickies to the clipboard as an indented text list for a doc or chat is not there. After a workshop the team wants the output in the meeting notes in one step. First scope: a Copy as text action in the sticky tool that keeps tags and the reading order the CSV export already uses.",
     "product": "board",
     "kind": "idea"
+  },
+  {
+    "title": "Analytics: Show a number against a goal as a progress bar",
+    "description": "Metabase has a Progress visualization that shows one number against a goal (https://www.metabase.com/docs/latest/questions/visualizations/progress-bar). Analytics had only a plain number. A team tracking monthly signups or revenue wants to see how far along they are. First scope: a Progress type in the visualization picker with a goal field, shown in components/bi/ResultView.tsx.",
+    "product": "analytics",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2027-01-01-1215-analytics-progress-viz",
+    "parity": "viz-combo"
+  },
+  {
+    "title": "Analytics: Upload a CSV as a queryable table",
+    "description": "Metabase lets you upload a CSV into a collection and query it like any table (https://www.metabase.com/docs/latest/exploration-and-organization/uploads). Analytics only reads the workspace apps and connected Postgres or MySQL databases (lib/bi/zs-tables.ts, lib/bi/external.ts). A small team with a spreadsheet and no database cannot ask questions about it. First scope: upload one CSV up to a few thousand rows, infer column types, and list it under the zerosoft source.",
+    "product": "analytics",
+    "kind": "idea",
+    "parity": "uploads"
+  },
+  {
+    "title": "Analytics: Save SQL snippets and reuse them in questions",
+    "description": "Metabase saves reusable pieces of SQL as snippets, inserted with {{snippet: name}} in the native editor (https://www.metabase.com/docs/latest/questions/native-editor/snippets). Analytics has the SQL editor with variables (components/bi/SqlEditor.tsx) but nothing to store a common WHERE clause or join. Teams copy the same filter into every question and fix it in ten places later. First scope: name a selection, store it per workspace and expand it before running.",
+    "product": "analytics",
+    "kind": "idea",
+    "parity": "snippets"
+  },
+  {
+    "title": "Analytics: Alert when a question crosses a goal",
+    "description": "Metabase sends an alert by email or Slack when a question's result meets a condition or passes a goal line (https://www.metabase.com/docs/latest/questions/alerts). Analytics has dashboard subscriptions (lib/bi/subscriptions.ts) but no condition based alert. A small team wants to hear when daily signups drop below a number without opening a dashboard. First scope: a number question, a comparison and a threshold, checked by the existing cron and sent to the creator by email.",
+    "product": "analytics",
+    "kind": "idea",
+    "parity": "alerts"
+  },
+  {
+    "title": "Analytics: Pivot table visualization for two dimensions",
+    "description": "Metabase has a pivot table that groups rows and columns with subtotals (https://www.metabase.com/docs/latest/questions/visualizations/pivot-table). Analytics shows a flat table (ResultTable in components/bi/ResultView.tsx), so a sales by month and by owner view needs a manual export. First scope: pick a row column, a column column and one measure from a result with two dimensions and one number, with totals.",
+    "product": "analytics",
+    "kind": "idea",
+    "parity": "viz-pivot"
+  },
+  {
+    "title": "Analytics: Click a chart point to drill into its rows",
+    "description": "Metabase lets you click a bar or point and see the rows behind it, or filter the dashboard by that value (https://www.metabase.com/docs/latest/questions/visualizations/table, drill-through and click behavior for dashboards). Analytics charts are read only (components/analytics/Chart.tsx used by components/bi/ResultView.tsx). A person who sees a spike cannot ask what made it. First scope: clicking a bar in a builder question opens the same question filtered to that value.",
+    "product": "analytics",
+    "kind": "idea",
+    "parity": "drill"
+  },
+  {
+    "title": "Analytics: Embed a dashboard with a signed link and locked filters",
+    "description": "Metabase offers signed embedding where the host app signs a JWT with locked parameters (https://www.metabase.com/docs/latest/embedding/static-embedding). Analytics has public share links (components/bi/SharePanel.tsx) that show the same view to everyone. A small SaaS wants each customer to see a dashboard filtered to their own account inside the product. First scope: a per dashboard secret, a signed URL with fixed filter values and an iframe snippet in the share panel.",
+    "product": "analytics",
+    "kind": "idea",
+    "parity": "signed-embed"
+  },
+  {
+    "title": "Analytics: Show who opened and changed what in a usage log",
+    "description": "Metabase Pro records content usage and audit entries for admins (https://www.metabase.com/docs/latest/usage-and-performance-tools/usage-analytics). Analytics keeps question revisions (lib/bi/revisions.ts) but no view of who ran or opened which question and dashboard. An admin cannot tell which dashboards nobody uses or who ran a heavy query. First scope: log opens and runs per person, and an admin page with the last 30 days.",
+    "product": "analytics",
+    "kind": "idea",
+    "parity": "audit"
   }
 ]

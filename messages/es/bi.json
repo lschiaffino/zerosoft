@@ -112,6 +112,9 @@
     "database_not_found": "Esa base ya no está conectada."
   },
   "result": {
+    "progressNoGoal": "Definí una meta para ver el progreso.",
+    "progressGoal": "Meta {goal}",
+    "progressLabel": "Progreso de {name}",
     "noRows": "Sin filas.",
     "chartSummary": "Gráfico de {series} en {points} puntos",
     "other": "Otros",
@@ -187,7 +190,9 @@
     "bar": "Barras",
     "area": "Área",
     "pie": "Torta",
-    "funnel": "Embudo"
+    "funnel": "Embudo",
+    "progress": "Progreso",
+    "goal": "Meta"
   },
   "share": {
     "button": "Compartir",
