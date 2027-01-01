@@ -151,7 +151,7 @@ import {
   Download,
   Search as SearchIcon,
 } from './wa/icons';
-import { CLEAR_CHAT_EVENT } from './wa/clear-chat-event';
+import { CLEAR_CHAT_EVENT, DELETE_CHAT_EVENT } from './wa/clear-chat-event';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView, type JumpToDateFn } from './wa/ChatSearch';
 import { useWaShortcuts } from './wa/wa-shortcuts';
 import { useExpressionShortcuts } from './wa/useExpressionShortcuts';
@@ -3327,6 +3327,8 @@ export default function ChatThread(props: ThreadProps) {
                   : []),
                 // Visualización (texto, fotos, lista, fondo): vale para Lines e Inbox; abre Ajustes en esa sección.
                 { key: 'display', glyph: <DisplayIcon size={18} />, label: tw('display.title'), divider: true, onSelect: () => router.push('/app/lines/settings?tab=appearance#chat-display') },
+                // Eliminar chat, último como en el ⋯ de WhatsApp Web (y en el de Inbox): la lista pregunta, lo saca y ofrece Deshacer.
+                { key: 'deleteChat', glyph: <Trash size={18} />, label: t('wa.deleteChat'), danger: true, divider: true, onSelect: () => window.dispatchEvent(new CustomEvent(DELETE_CHAT_EVENT, { detail: { id: chat.id, name: chat.name } })) },
               ]}
             />
             <button type="button" className={`wa-icon-btn gr-details-toggle${detailsShown ? ' is-on' : ''}`} onClick={toggleDetails} aria-expanded={detailsShown} aria-label={t('thread.details')} title={t('thread.details')}>

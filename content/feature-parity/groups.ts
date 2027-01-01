@@ -381,9 +381,9 @@ const parity: ProductParity = {
     }),
     row('archive', 'inbox', ['Archive chats and an Archived section, delete a chat from the list and restore it from Deleted', 'Archivar chats con la sección Archivados, eliminar un chat de la lista y recuperarlo desde Eliminados', 'Arquivar conversas com a seção Arquivadas, apagar uma conversa da lista e recuperá-la em Apagadas'], 'have', {
       detail: [
-        'Synced with the phone both ways. Sending a message to an archived chat unarchives it, like on WhatsApp, and Keep archived holds a chosen chat in Archived',
-        'Sincronizado con el teléfono en los dos sentidos. Mandar un mensaje a un chat archivado lo desarchiva, como en WhatsApp, y Mantener archivado deja un chat elegido en Archivados',
-        'Sincronizado com o celular nos dois sentidos. Enviar uma mensagem para uma conversa arquivada a desarquiva, como no WhatsApp, e Manter arquivada deixa uma conversa escolhida em Arquivadas',
+        'Synced with the phone both ways. Sending a message to an archived chat unarchives it, like on WhatsApp, and Keep archived holds a chosen chat in Archived. Delete chat is in the row menu, the right click menu and the menu of the open chat, last as on WhatsApp Web, asks first and has Undo',
+        'Sincronizado con el teléfono en los dos sentidos. Mandar un mensaje a un chat archivado lo desarchiva, como en WhatsApp, y Mantener archivado deja un chat elegido en Archivados. Eliminar chat está en el menú de la fila, el clic derecho y el menú del chat abierto, al final como en WhatsApp Web, pregunta antes y tiene Deshacer',
+        'Sincronizado com o celular nos dois sentidos. Enviar uma mensagem para uma conversa arquivada a desarquiva, como no WhatsApp, e Manter arquivada deixa uma conversa escolhida em Arquivadas. Apagar conversa está no menu da linha, no clique direito e no menu da conversa aberta, por último como no WhatsApp Web, pergunta antes e tem Desfazer',
       ],
     }),
     row('get-to-zero', 'inbox', ['Get to zero (archive older chats at once)', 'Llegar a cero (archivar lo viejo de una vez)', 'Zerar a caixa (arquivar o antigo de uma vez)'], 'have', {

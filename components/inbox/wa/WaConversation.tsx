@@ -1121,6 +1121,8 @@ const WaConversation = forwardRef<
     { key: 'info', glyph: <InfoIcon size={18} />, label: group ? w('groupInfo') : w('contactInfo'), onSelect: props.onToggleInfo },
     // También en el menú: en el teléfono la lupa no entra en la cabecera.
     { key: 'search', glyph: <SearchIcon size={18} />, label: gw('chatSearch.open'), onSelect: () => setSearchOpen(true) },
+    // Seleccionar mensajes, como el ⋯ de WhatsApp Web y el de Lines: abre la selección vacía (copiar, reenviar, destacar, borrar).
+    { key: 'select', glyph: <CheckCircle size={18} />, label: gw('selectMessages'), onSelect: () => setSelecting(new Set()) },
     {
       key: 'copyLink',
       glyph: <LinkIcon size={18} />,

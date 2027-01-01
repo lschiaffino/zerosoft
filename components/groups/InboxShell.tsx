@@ -94,7 +94,7 @@ import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
 import ClientChat, { preloadChatThread } from './ClientChat';
 import { forgetChat, prefetchChat } from './chat-cache';
 import ClearChatDialog from './wa/ClearChatDialog';
-import { CLEAR_CHAT_EVENT } from './wa/clear-chat-event';
+import { CLEAR_CHAT_EVENT, DELETE_CHAT_EVENT } from './wa/clear-chat-event';
 import { useChatLock } from '@/components/chat-lock/useChatLock';
 import { titleWithUnread } from '@/lib/wa-message-cue';
 import { useNearEnd } from '@/components/app/useNearEnd';
@@ -370,7 +370,7 @@ export default function InboxShell({
       /* queda cerrado en esta vista */
     }
   };
-  const [hiding, setHiding] = useState<ChatDto | null>(null);
+  const [hiding, setHiding] = useState<Pick<ChatDto, 'id' | 'name'> | null>(null);
   // "Vaciar chat" (lib/groups-clear.ts): el chat que se pregunta, y un número que cambia para volver a montar el abierto.
   const [clearing, setClearing] = useState<{ id: string; name: string } | null>(null);
   const [clearBusy, setClearBusy] = useState(false);
@@ -1160,7 +1160,7 @@ export default function InboxShell({
   const cueRows = useMemo(() => rows.map((r) => ({ id: r.id, unread: r.unread, muted: r.muted, at: r.lastMessageAt })), [rows]);
   useMessageCue({ rows: cueRows, unread: unreadChats, openId: current });
 
-  async function rowAction(c: ChatDto, body: Record<string, unknown>): Promise<boolean> {
+  async function rowAction(c: Pick<ChatDto, 'id'>, body: Record<string, unknown>): Promise<boolean> {
     // La fila cambia en el acto (fijar, silenciar, favorito, leído...); la relectura de abajo la confirma o la deja
     // como está en el servidor si no se pudo.
     const ahead = optimisticChatPatch(body);
@@ -1199,6 +1199,17 @@ export default function InboxShell({
     };
     window.addEventListener(CLEAR_CHAT_EVENT, on);
     return () => window.removeEventListener(CLEAR_CHAT_EVENT, on);
+  }, []);
+
+  // "Eliminar chat" desde el menú ⋯ del chat abierto (ChatThread): la misma confirmación que el menú de la fila.
+  useEffect(() => {
+    const on = (e: Event) => {
+      // El chat puede no estar en la lista cargada (una búsqueda, un filtro): alcanza con su id y su nombre.
+      const d = (e as CustomEvent<{ id: string; name: string }>).detail;
+      if (d?.id) setHiding(rowsRef.current.find((r) => r.id === d.id) ?? { id: d.id, name: d.name });
+    };
+    window.addEventListener(DELETE_CHAT_EVENT, on);
+    return () => window.removeEventListener(DELETE_CHAT_EVENT, on);
   }, []);
 
   /** Favoritos, como la lista de WhatsApp: sumar o sacar el chat, con Deshacer. */
