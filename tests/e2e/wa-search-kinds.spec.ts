@@ -198,8 +198,16 @@ test.describe('Inbox', () => {
       await page.keyboard.press('Escape');
       await expect(results).toHaveCount(0);
       await expect(field).toHaveValue(tag);
-      // Links: un clic abre el chat.
+      // Links: un clic abre el chat. El campo pasa lo escrito a la búsqueda después de una pausa: si la
+      // primera tanda salió sin el texto, al llegar este la lista se vacía y se vuelve a pedir, y un clic en
+      // ese momento no cae en nada. Se espera la tanda con lo escrito, como la ve quien busca.
+      const withText = page.waitForResponse((r) => {
+        const u = new URL(r.url());
+        const sq = u.searchParams.get('q') ?? '';
+        return u.pathname === '/api/inbox/search' && sq.includes('has:link') && sq.includes(tag);
+      });
       await page.getByTestId('search-kind-links').click();
+      await withText;
       const link = results.getByTestId('search-kind-item');
       await expect(link).toHaveCount(1, { timeout: OPEN_MS });
       await link.click();

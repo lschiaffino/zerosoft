@@ -10,11 +10,12 @@ export const BRANCH_OPS = ['equals', 'not_equals', 'contains', 'gt', 'lt', 'is_s
 export type BranchOp = (typeof BRANCH_OPS)[number];
 
 /**
- * Entidades de una condición. 'ticket' solo vale en workflows de tickets (el
- * ticket inscripto): sin ticket en el evento, la condición no se cumple. Los
- * tickets no tienen el disparador por criterios, pero sí la pertenencia a sus listas.
+ * Entidades de una condición. 'ticket' y 'lead' solo valen en los workflows de
+ * tickets y de leads (el registro inscripto): sin ese registro en el evento, la
+ * condición no se cumple. No tienen el disparador por criterios, pero sí la
+ * pertenencia a sus listas.
  */
-export const CONDITION_ENTITIES = ['contact', 'company', 'deal', 'ticket'] as const;
+export const CONDITION_ENTITIES = ['contact', 'company', 'deal', 'ticket', 'lead'] as const;
 export type ConditionEntity = (typeof CONDITION_ENTITIES)[number];
 
 /** Entidades con listas y con el disparador "cumple los criterios". */
@@ -26,6 +27,16 @@ export const TICKET_TRIGGERS = ['ticket_created', 'ticket_updated', 'ticket_stag
 
 export function isTicketTrigger(type: string): boolean {
   return (TICKET_TRIGGERS as readonly string[]).includes(type);
+}
+
+/**
+ * Disparadores de los workflows de leads (como los "Lead-based workflows" de
+ * HubSpot): creado, propiedad cambiada, etapa cambiada, calificado y descalificado.
+ */
+export const LEAD_TRIGGERS = ['lead_created', 'lead_updated', 'lead_stage_changed', 'lead_qualified', 'lead_disqualified'] as const;
+
+export function isLeadTrigger(type: string): boolean {
+  return (LEAD_TRIGGERS as readonly string[]).includes(type);
 }
 
 /** Una condición sobre una propiedad del registro (filtro de inscripción o si/si no). */
@@ -94,8 +105,8 @@ export function isListCondition(c: Pick<EnrollCondition, 'field'>): boolean {
 }
 
 /** Objeto de las listas que puede mirar una condición sobre esa entidad. */
-export function listEntityFor(entity: ConditionEntity): 'contacts' | 'companies' | 'deals' | 'tickets' {
-  return entity === 'company' ? 'companies' : entity === 'deal' ? 'deals' : entity === 'ticket' ? 'tickets' : 'contacts';
+export function listEntityFor(entity: ConditionEntity): 'contacts' | 'companies' | 'deals' | 'tickets' | 'leads' {
+  return entity === 'company' ? 'companies' : entity === 'deal' ? 'deals' : entity === 'ticket' ? 'tickets' : entity === 'lead' ? 'leads' : 'contacts';
 }
 
 // ---------- Actividad reciente ----------
@@ -153,7 +164,7 @@ export function parseCondition(v: unknown): EnrollCondition | null {
     return out;
   }
   if (field === LIST_FIELD) {
-    // Solo "es miembro" o "no es miembro", y siempre con una lista (de tickets también, en un workflow de tickets).
+    // Solo "es miembro" o "no es miembro", y siempre con una lista (de tickets o leads también, en sus workflows).
     const listId = str(v.value).trim().slice(0, 100);
     if (!listId) return null;
     const out: EnrollCondition = { entity, field, op: str(v.op) === 'not_equals' ? 'not_equals' : 'equals', value: listId };
@@ -377,6 +388,7 @@ const WEBHOOK_RECORD_KEYS: Record<ConditionEntity, readonly string[]> = {
   company: ['id', 'name', 'domain', 'owner_id'],
   deal: ['id', 'name', 'amount', 'currency', 'stage_id', 'pipeline_id', 'owner_id'],
   ticket: ['id', 'name', 'stage_id', 'priority', 'source', 'owner_id', 'contact_id', 'company_id', 'deal_id', 'closed_at'],
+  lead: ['id', 'name', 'stage_id', 'source', 'owner_id', 'contact_id', 'company_id', 'deal_id', 'converted_at'],
 };
 
 export type HiddenByEntity = Partial<Record<ConditionEntity, ReadonlySet<string>>>;
@@ -425,6 +437,8 @@ export function webhookBody(input: {
     deal: webhookRecord('deal', input.records.deal, input.hidden.deal ?? empty),
     // Solo en los workflows de tickets: el ticket inscripto.
     ...(input.records.ticket ? { ticket: webhookRecord('ticket', input.records.ticket, input.hidden.ticket ?? empty) } : {}),
+    // Solo en los workflows de leads: el lead inscripto.
+    ...(input.records.lead ? { lead: webhookRecord('lead', input.records.lead, input.hidden.lead ?? empty) } : {}),
   });
 }
 
@@ -511,7 +525,7 @@ export function criteriaEventTypes(entity: ConditionEntity): string[] {
 
 /** Propiedades que cambiaron en un evento (la etapa, para un cambio de etapa). */
 export function eventChangedFields(eventType: string, payload: Record<string, unknown> | undefined): string[] {
-  if (eventType === 'deal_stage_changed' || eventType === 'ticket_stage_changed') return ['stage_id'];
+  if (eventType === 'deal_stage_changed' || eventType === 'ticket_stage_changed' || eventType === 'lead_stage_changed') return ['stage_id'];
   return Array.isArray(payload?.changed) ? (payload!.changed as unknown[]).map(str) : [];
 }
 

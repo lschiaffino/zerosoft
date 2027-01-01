@@ -1,4 +1,10 @@
 {
   "timeInStage": "Tiempo en la etapa",
-  "days": "{n, plural, =0 {Hoy} one {# día} other {# días}}"
+  "days": "{n, plural, =0 {Hoy} one {# día} other {# días}}",
+  "cmdk": {
+    "recentRecords": "Vistos hace poco",
+    "contact": "Contacto",
+    "company": "Empresa",
+    "deal": "Deal"
+  }
 }

@@ -140,6 +140,7 @@ import UserMentionPopover, { type DateMentionOption } from './UserMentionPopover
 import { fetchLinkPreview } from './DocsLinkBlocks';
 import { InlineEquationEditor } from './DocsAdvancedBlocks';
 import DocsPageIcon from './DocsPageIcon';
+import DocsBreadcrumbSiblings from './DocsBreadcrumbSiblings';
 import DocsCoverPicker, { DocsCover } from './DocsCoverPicker';
 import DocsTemplateGallery from './DocsTemplateGallery';
 import type { DocTemplate } from '@/lib/docs-templates';
@@ -5064,8 +5065,9 @@ export default function DocsEditor({
         <nav className="docs-breadcrumb" aria-label={t('editor.breadcrumb')}>
           {/* La banda ya dice "Docs / Páginas": acá van solo ancestros y título. */}
           <ol>
-            {ancestorChain.map((a) => (
+            {ancestorChain.map((a, i) => (
               <li key={a.id} className="docs-breadcrumb-segment">
+                {i > 0 && <DocsBreadcrumbSiblings parentId={ancestorChain[i - 1].id} parentTitle={ancestorChain[i - 1].title} currentId={a.id} />}
                 <Link href={`/app/docs/${a.id}`} className="docs-breadcrumb-link">
                   <DocsPageIcon icon={a.icon} pageId={a.id} size={14} />
                   <span className="docs-breadcrumb-title">{a.title || t('untitled')}</span>
@@ -5073,6 +5075,9 @@ export default function DocsEditor({
               </li>
             ))}
             <li className="docs-breadcrumb-segment">
+              {ancestorChain.length > 0 && (
+                <DocsBreadcrumbSiblings parentId={ancestorChain[ancestorChain.length - 1].id} parentTitle={ancestorChain[ancestorChain.length - 1].title} currentId={page.id} />
+              )}
               <span className="docs-breadcrumb-current" aria-current="page">
                 {title || t('untitled')}
               </span>

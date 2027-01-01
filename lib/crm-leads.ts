@@ -19,6 +19,7 @@ import { ownerScopeSql, type OwnerScope, scopeAnd } from './crm-visibility';
 import { maskPrivateRef, maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
 import { SOURCES } from './crm-constants';
 import { assertOptionValues, isAllowedOption, isBuiltinValue, listOptionSets } from './crm-property-options';
+import { changedFields } from './crm-workflow-rules';
 
 export const LEAD_STAGE_KINDS = ['open', 'qualified', 'disqualified'] as const;
 export type LeadStageKind = (typeof LEAD_STAGE_KINDS)[number];
@@ -380,6 +381,35 @@ export interface LeadInput {
   custom?: Record<string, unknown>;
 }
 
+type LeadEventType = 'lead_created' | 'lead_updated' | 'lead_stage_changed' | 'lead_qualified' | 'lead_disqualified';
+type LeadEvent = { type: LeadEventType; payload?: Record<string, unknown> };
+
+/**
+ * Corre los workflows de leads (creado, propiedad cambiada, etapa cambiada,
+ * calificado, descalificado). Import dinámico: crm-workflows importa este
+ * módulo. Nunca tira: un workflow roto no frena el guardado del lead.
+ */
+async function fireLeadEvents(workspaceId: string, id: string, events: LeadEvent[]): Promise<void> {
+  if (!events.length) return;
+  try {
+    const { runWorkflowsForEvent } = await import('./crm-workflows');
+    for (const e of events) await runWorkflowsForEvent(workspaceId, { type: e.type, entity: 'lead', entityId: id, payload: e.payload });
+  } catch {
+    /* no debe bloquear la operación principal */
+  }
+}
+
+/** El orden en el tablero no es un cambio de propiedad para un workflow. */
+const NOT_LEAD_CHANGES = new Set(['position']);
+
+/** Eventos de un cambio de etapa: la etapa cambiada y, si entra a una calificada o descalificada, ese. */
+function stageEvents(oldStageId: string, stage: Pick<CrmLeadStageRow, 'id' | 'kind'>, oldKind: string | null): LeadEvent[] {
+  const out: LeadEvent[] = [{ type: 'lead_stage_changed', payload: { oldStageId, newStageId: stage.id } }];
+  if (stage.kind === 'qualified' && oldKind !== 'qualified') out.push({ type: 'lead_qualified' });
+  if (stage.kind === 'disqualified' && oldKind !== 'disqualified') out.push({ type: 'lead_disqualified' });
+  return out;
+}
+
 /** Nombre por defecto: el del contacto, o el de la empresa. */
 async function defaultName(workspaceId: string, data: LeadInput, db: Db): Promise<string> {
   if (data.contactId) {
@@ -432,7 +462,9 @@ export async function createLead(workspaceId: string, data: LeadInput, db: Db = 
       ts,
       ts,
     );
-  return (await db.prepare('SELECT * FROM crm_leads WHERE id = ?').get(id)) as CrmLeadRow;
+  const created = (await db.prepare('SELECT * FROM crm_leads WHERE id = ?').get(id)) as CrmLeadRow;
+  await fireLeadEvents(workspaceId, id, [{ type: 'lead_created' }]);
+  return created;
 }
 
 export async function updateLead(
@@ -447,7 +479,8 @@ export async function updateLead(
   if (!existing) return null;
   await assertRefs(workspaceId, { contactId: data.contactId, companyId: data.companyId, ownerId: data.ownerId }, db);
   await assertOptionValues(workspaceId, { source: data.source }, existing, db);
-  if (data.stageId && !(await getStage(workspaceId, data.stageId, db))) throw new CrmRefError('invalid_stage');
+  const stage = data.stageId ? await getStage(workspaceId, data.stageId, db) : null;
+  if (data.stageId && !stage) throw new CrmRefError('invalid_stage');
   const sets: Array<[string, string | number | null]> = [];
   if (data.name !== undefined) sets.push(['name', data.name]);
   if (data.ownerId !== undefined) sets.push(['owner_id', data.ownerId]);
@@ -473,7 +506,17 @@ export async function updateLead(
   // El nuevo principal deja de estar entre los demás (lib/crm-lead-assoc.ts), para no aparecer dos veces.
   if (data.contactId) await db.prepare('DELETE FROM crm_lead_contacts WHERE lead_id = ? AND contact_id = ? AND user_id = ?').run(id, data.contactId, workspaceId);
   if (data.companyId) await db.prepare('DELETE FROM crm_lead_companies WHERE lead_id = ? AND company_id = ? AND user_id = ?').run(id, data.companyId, workspaceId);
-  return (await db.prepare('SELECT * FROM crm_leads WHERE id = ?').get(id)) as CrmLeadRow;
+  const updated = (await db.prepare('SELECT * FROM crm_leads WHERE id = ?').get(id)) as CrmLeadRow;
+  // Workflows: propiedad cambiada (solo lo que de verdad cambió), etapa cambiada, calificado y descalificado.
+  const changed = changedFields(existing as unknown as Record<string, unknown>, sets).filter((c) => !NOT_LEAD_CHANGES.has(c));
+  const events: LeadEvent[] = [];
+  if (changed.length) events.push({ type: 'lead_updated', payload: { changed } });
+  if (stage && stage.id !== existing.stage_id) {
+    const old = await getStage(workspaceId, existing.stage_id, db);
+    events.push(...stageEvents(existing.stage_id, stage, old?.kind ?? null));
+  }
+  await fireLeadEvents(workspaceId, id, events);
+  return updated;
 }
 
 /** Borra un lead: va a la papelera (lib/crm-trash.ts) con sus notas, tareas y llamadas. */
@@ -555,6 +598,8 @@ export async function convertLead(
   await db
     .prepare(`UPDATE crm_leads SET deal_id = ?, converted_at = ?, stage_id = ?, updated_at = ? WHERE id = ?`)
     .run(res.deal.id, now(), qualified?.id ?? lead.stage_id, now(), id);
+  // Convertir lo califica: los workflows de leads ven la etapa cambiada y el lead calificado.
+  if (qualified && qualified.id !== lead.stage_id) await fireLeadEvents(workspaceId, id, stageEvents(lead.stage_id, qualified, current?.kind ?? null));
   return { ok: true, dealId: res.deal.id };
 }
 

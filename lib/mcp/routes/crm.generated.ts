@@ -163,6 +163,7 @@ import * as r_crm_quotas_id_bfe27b from "@/lib/routes/crm/quotas/[id]/route";
 import * as r_crm_quotes_066c38 from "@/app/api/crm/quotes/route";
 import * as r_crm_quotes_id_74b93d from "@/lib/routes/crm/quotes/[id]/route";
 import * as r_crm_quotes_id_certificate_6754ea from "@/lib/routes/crm/quotes/[id]/certificate/route";
+import * as r_crm_recent_0147b8 from "@/app/api/crm/recent/route";
 import * as r_crm_record_layouts_f59928 from "@/app/api/crm/record-layouts/route";
 import * as r_crm_records_id_eb9d07 from "@/lib/routes/crm/records/[id]/route";
 import * as r_crm_records_id_links_0cdfaa from "@/lib/routes/crm/records/[id]/links/route";
@@ -398,6 +399,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/quotes": r_crm_quotes_066c38,
   "/api/crm/quotes/[id]": r_crm_quotes_id_74b93d,
   "/api/crm/quotes/[id]/certificate": r_crm_quotes_id_certificate_6754ea,
+  "/api/crm/recent": r_crm_recent_0147b8,
   "/api/crm/record-layouts": r_crm_record_layouts_f59928,
   "/api/crm/records/[id]": r_crm_records_id_eb9d07,
   "/api/crm/records/[id]/links": r_crm_records_id_links_0cdfaa,
