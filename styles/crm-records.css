@@ -732,10 +732,28 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ticket-sla-value { width: 72px; padding: 4px 6px; }
 .ticket-sla-unit { width: auto; }
 .ticket-sla-actions { margin-top: 8px; }
+/* Horario laboral de los SLAs: zona, un renglón por día (abre, desde, hasta) y feriados. */
+.ticket-sla-clock { margin-top: 16px; }
+.ticket-sla-hours { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; padding-left: 24px; min-width: 0; }
+.ticket-sla-zone { display: flex; flex-direction: column; gap: 4px; max-width: 320px; }
+.ticket-sla-days { display: flex; flex-direction: column; gap: 6px; }
+.ticket-sla-day { display: grid; grid-template-columns: 140px 120px 12px 120px; align-items: center; gap: 8px; }
+.ticket-sla-day .ui-check span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-sla-day[data-off] .ui-check { color: var(--dim); }
+.ticket-sla-day-sep { text-align: center; color: var(--dim); }
+.ticket-sla-holidays { display: flex; flex-direction: column; gap: 6px; }
+.ticket-sla-holiday-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ticket-sla-holiday-add .input { width: 170px; }
+.ticket-sla-holiday-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-width: 320px; }
+.ticket-sla-holiday-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 @media (max-width: 640px) {
   .ticket-sla-table th[scope='row'] { white-space: nowrap; }
   .ticket-sla-cell { flex-wrap: wrap; }
   .ticket-sla-value { width: 64px; }
+  .ticket-sla-hours { padding-left: 0; }
+  .ticket-sla-day { grid-template-columns: minmax(0, 96px) minmax(0, 1fr) 10px minmax(0, 1fr); gap: 6px; }
+  .ticket-sla-day input[type='time'] { padding-right: 6px; min-width: 0; }
+  .ticket-sla-day input[type='time']::-webkit-calendar-picker-indicator { display: none; }
 }
 .ticket-description { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
 /* Convertir sin pipelines: el aviso y el botón para crear uno, en lugar del formulario. */

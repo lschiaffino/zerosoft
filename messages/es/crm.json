@@ -8016,9 +8016,27 @@
       "days": "días"
     },
     "unitLabel": "unidad",
-    "hint": "Dejá una casilla vacía para no tener meta. El tiempo corre desde que se crea el ticket, las 24 horas. La primera respuesta es el primer email o la primera llamada saliente registrada en el ticket. Una meta vence pronto cuando le queda una cuarta parte del tiempo.",
+    "hint": "Dejá una casilla vacía para no tener esa meta. El tiempo corre desde que se crea el ticket. La primera respuesta es el primer email o la primera llamada saliente registrada en el ticket. Una meta vence pronto cuando le queda una cuarta parte del plazo.",
     "invalid": "Cada tiempo tiene que ser un número mayor que cero y de un año como mucho.",
     "save": "Guardar SLAs",
-    "saved": "SLAs guardados."
+    "saved": "SLAs guardados.",
+    "hours": {
+      "title": "Cuándo corre el tiempo",
+      "always": "Las 24 horas",
+      "alwaysDesc": "Cuenta cada hora de todos los días.",
+      "business": "Solo en horario laboral",
+      "businessDesc": "El tiempo corre solo en el horario de abajo, en su zona horaria. Los días cerrados y los feriados no cuentan.",
+      "timezone": "Zona horaria",
+      "days": "Horario laboral por día",
+      "from": "{day}: abre a las",
+      "to": "{day}: cierra a las",
+      "holidays": "Feriados",
+      "holidayDate": "Fecha del feriado",
+      "addHoliday": "Agregar feriado",
+      "noHolidays": "Todavía no hay feriados.",
+      "remove": "Quitar",
+      "removeHoliday": "Quitar el feriado {date}",
+      "invalid": "Abrí al menos un día, y que cada día abierto cierre después de abrir."
+    }
   }
 }
