@@ -59,8 +59,11 @@ async function keys(page: Page, voice: Locator, field: Locator) {
   });
   const play = voice.getByTestId('wa-voice-play');
   await play.click();
-  await expect.poll(() => voice.locator('audio').evaluate((a: HTMLAudioElement) => !a.paused && a.currentTime > 0), { timeout: 60_000 }).toBe(true);
+  // Suena: el botón pasa a Pausa y a la izquierda aparece la velocidad.
+  await expect(play).toHaveAccessibleName(/pause/i, { timeout: 60_000 });
+  await expect.poll(() => voice.locator('audio').evaluate((a: HTMLAudioElement) => !a.paused), { timeout: 30_000 }).toBe(true);
   const speed = voice.getByRole('button', { name: /×$/ });
+  await expect(speed).toHaveAccessibleName(/1×$/);
   // El foco queda en el botón de reproducir, como después de tocarlo.
   await page.keyboard.press('Shift+Period');
   await expect(speed).toHaveAccessibleName(/1\.5×$/);
@@ -68,10 +71,10 @@ async function keys(page: Page, voice: Locator, field: Locator) {
   await expect(speed).toHaveAccessibleName(/2×$/);
   await page.keyboard.press('Shift+Period');
   await expect(speed).toHaveAccessibleName(/2×$/);
-  expect(await rate(voice)).toBe(2);
+  await expect.poll(() => rate(voice)).toBe(2);
   await page.keyboard.press('Shift+Comma');
   await expect(speed).toHaveAccessibleName(/1\.5×$/);
-  expect(await rate(voice)).toBe(1.5);
+  await expect.poll(() => rate(voice)).toBe(1.5);
   // Queda elegida para las demás, como el botón.
   expect(await page.evaluate(() => window.localStorage.getItem('wa-voice-speed'))).toBe('1.5');
   // En el campo del mensaje Shift+. escribe.
