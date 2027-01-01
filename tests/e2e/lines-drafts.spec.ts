@@ -40,13 +40,13 @@ async function writeDraft(page: Page, chat: Chat, text: string) {
   await composer.fill(text);
   await expect(page.getByTestId('composer-send')).toBeEnabled();
   await expect
-    .poll(() => page.evaluate((id) => Object.keys(sessionStorage).some((k) => k.endsWith(`:${id}`) && sessionStorage.getItem(k)), chat.id))
+    .poll(() => page.evaluate((id) => Object.keys(localStorage).some((k) => k.startsWith('gr-draft:') && k.endsWith(`:${id}`) && localStorage.getItem(k)), chat.id))
     .toBe(true);
 }
 
 test('Lines, borradores: lista, abrir, descartar con deshacer, mandar y vacío, en los cinco aspectos', async ({ browser, baseURL }, testInfo) => {
   const ctx = await newPerson(browser, baseURL!);
-  const page = await ctx.newPage();
+  let page = await ctx.newPage();
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   try {
@@ -54,16 +54,24 @@ test('Lines, borradores: lista, abrir, descartar con deshacer, mandar y vacío, 
     const chats = ((await (await ctx.request.get('/api/groups/chats?limit=100')).json()) as { rows: Chat[] }).rows.filter((c) => c.name);
     expect(chats.length).toBeGreaterThan(2);
     const [a, b] = chats;
-    const items = page.getByTestId('lines-draft');
 
     // Sin borradores: el estado vacío y la entrada de la barra lateral marcada.
     await page.goto('/en/app/lines/drafts', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('lines-drafts-page').locator('.ui-empty')).toBeVisible();
-    await expect(items).toHaveCount(0);
+    await expect(page.getByTestId('lines-draft')).toHaveCount(0);
     await expect(page.locator('a[href$="/app/lines/drafts"][aria-current="page"]').first()).toBeVisible();
 
-    await writeDraft(page, a, `Te confirmo mañana ${uid()}`);
+    const textA = `Te confirmo mañana ${uid()}`;
+    await writeDraft(page, a, textA);
     await writeDraft(page, b, `Gracias, lo reviso ${uid()}`);
+
+    // Cerrar la pestaña no los pierde, como en WhatsApp Web: en una pestaña nueva el chat tiene el texto en el campo.
+    await page.close();
+    page = await ctx.newPage();
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.goto(`/en/app/lines/inbox/${a.id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByLabel('WhatsApp', { exact: true })).toHaveValue(textA);
+    const items = page.getByTestId('lines-draft');
 
     // Desde la barra lateral: los dos, cada uno con su chat.
     await page.locator('a[href$="/app/lines/drafts"]').first().click();

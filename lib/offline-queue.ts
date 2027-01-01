@@ -227,6 +227,8 @@ export async function clearOfflineData(owner?: { userId: string; ws: string }): 
     // Lines e Inbox: los mensajes escritos sin red que esperaban la conexión y los que no salieron (localStorage).
     localStorage.removeItem(UNSENT_LINES_KEY);
     localStorage.removeItem(UNSENT_INBOX_KEY);
+    // Lines: los borradores de cada chat (lib/optimistic-send.ts, linesDraftStorage), de todas las personas.
+    for (const key of Object.keys(localStorage)) if (key.startsWith(LINES_DRAFT_PREFIX)) localStorage.removeItem(key);
   } catch {
     // Sin almacenamiento: nada que borrar.
   }
