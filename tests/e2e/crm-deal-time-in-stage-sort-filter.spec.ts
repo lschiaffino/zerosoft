@@ -121,7 +121,8 @@ test('deals: ordenar y filtrar por tiempo en la etapa', async ({ browser, baseUR
     await panel.getByTestId('adv-filters-apply').click();
     await expect(panel).toBeHidden();
     await expect(page).toHaveURL(/timeInStage/, NAV);
-    await expect.poll(() => rowNames(page, tag), NAV).toEqual(['Middle', 'Stuck']);
+    // El filtro conserva el orden: en 1280 quedó "más parado primero" (Sort by); en 390, el del encabezado.
+    await expect.poll(() => rowNames(page, tag), NAV).toEqual(phone ? ['Middle', 'Stuck'] : ['Stuck', 'Middle']);
     await expect(page.getByTestId('crm-total')).toHaveAttribute('data-total', '2');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: test.info().outputPath(`table-${phone ? 390 : 1280}-${theme}.png`) });
