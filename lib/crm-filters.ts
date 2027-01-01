@@ -433,7 +433,7 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
     const f = followingSql(alias, entity, ctx.viewerId);
     return { sql: op === 'true' ? f.sql : `NOT (${f.sql})`, args: f.args };
   }
-  // Miembro de una lista estática de su objeto (contactos, empresas, deals, tickets o leads).
+  // Miembro de una lista estática de su objeto (contactos, empresas, deals, tickets, leads o un objeto propio).
   if (rule.f === 'list') {
     if ((op !== 'is' && op !== 'isnot') || !values.length) return null;
     const listEntity = LIST_ALIAS_ENTITY[alias] ?? null;
@@ -441,6 +441,10 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
     if (alias === 'c') {
       cond = `EXISTS (SELECT 1 FROM crm_list_members xlm JOIN crm_lists xl ON xl.id = xlm.list_id
       WHERE xlm.contact_id = c.id AND xlm.list_id IN (${marks(values.length)}) AND xl.kind = 'static')`;
+    } else if (alias === 'r') {
+      // Registros de un objeto propio: listas estáticas de ese mismo objeto (crm_lists.entity = 'obj:<id>').
+      cond = `EXISTS (SELECT 1 FROM crm_list_records xlr JOIN crm_lists xl ON xl.id = xlr.list_id
+      WHERE xlr.record_id = r.id AND xlr.list_id IN (${marks(values.length)}) AND xl.kind = 'static' AND xl.entity = 'obj:' || r.object_id)`;
     } else if (listEntity) {
       cond = `EXISTS (SELECT 1 FROM crm_list_records xlr JOIN crm_lists xl ON xl.id = xlr.list_id
       WHERE xlr.record_id = ${alias}.id AND xlr.list_id IN (${marks(values.length)}) AND xl.kind = 'static' AND xl.entity = '${listEntity}')`;

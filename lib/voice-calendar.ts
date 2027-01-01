@@ -76,7 +76,7 @@ export async function listCalendarEvents(
   const win = opts.window ?? defaultWindow(now);
   // Conectar o desconectar un calendario cambia la clave: la lista se vuelve a pedir enseguida.
   const [g, o] = await Promise.all([googleCalendarConnected(owner.personId).catch(() => false), outlookCalendarConnected(owner.personId).catch(() => false)]);
-  const key = `${owner.workspaceId}:${owner.personId}:${g ? 'g' : ''}${o ? 'o' : ''}${opts.window ? `:${win.from.toISOString()}` : ''}${opts.allDay ? ':d' : ''}`;
+  const key = `${owner.workspaceId}:${owner.personId}:${g ? 'g' : ''}${o ? 'o' : ''}${opts.window ? `:${win.from.toISOString()}:${win.to.toISOString()}` : ''}${opts.allDay ? ':d' : ''}`;
   const hit = cache.get(key);
   let events = !opts.fresh && hit && Date.now() - hit.at < TTL_MS ? hit.events : null;
   if (!events) {

@@ -12,6 +12,7 @@
   "kind": {
     "image": "Photo",
     "video": "Video",
+    "videoNote": "Video message",
     "voice": "Voice message",
     "audio": "Audio",
     "document": "Document",

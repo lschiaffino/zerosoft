@@ -89,6 +89,17 @@ describe('calendar event for a new meeting', () => {
     expect(Date.parse(w.to) - Date.parse(w.from)).toBe(86_400_000);
   });
 
+  it('near midnight the day window reaches the event that starts just after 00:00', () => {
+    const late = new Date(2026, 11, 31, 23, 58);
+    const w = localDayWindow(late);
+    expect(w.from).toBe(new Date(2026, 11, 31).toISOString());
+    const soon = new Date(2026, 11, 31, 23, 58 + 5);
+    expect(Date.parse(w.to)).toBeGreaterThan(soon.getTime());
+    expect(dayWindow(w.from, w.to)).not.toBeNull();
+    const ev = { startsAt: soon.toISOString(), endsAt: new Date(soon.getTime() + 30 * 60_000).toISOString(), sessionId: null };
+    expect(currentCalendarEvent([ev], late)).toBe(ev);
+  });
+
   it('accepts a day window from the client but not a wider one', () => {
     expect(dayWindow('2026-11-09T03:00:00.000Z', '2026-11-10T03:00:00.000Z')).not.toBeNull();
     expect(dayWindow('2026-11-01T00:00:00.000Z', '2026-11-10T00:00:00.000Z')).toBeNull();

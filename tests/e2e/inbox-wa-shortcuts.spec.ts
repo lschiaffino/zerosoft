@@ -86,4 +86,15 @@ test('Inbox: los atajos de WhatsApp Web sobre el chat abierto y la lista', async
   await expect(page.getByTestId('new-chat-panel')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('new-chat-panel')).toBeHidden();
+  // Grupo nuevo (Ctrl+Alt+Shift+N): el mismo panel, ya en la elección de participantes (lista de selección múltiple).
+  await page.keyboard.press('Control+Alt+Shift+N');
+  await expect(page.getByTestId('new-chat-panel')).toBeVisible();
+  await expect(page.getByTestId('new-chat-panel').getByRole('listbox')).toHaveAttribute('aria-multiselectable', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('new-chat-panel')).toBeHidden();
+  // Ctrl+Alt+N después vuelve a abrir el chat nuevo, no el grupo.
+  await page.keyboard.press('Control+Alt+N');
+  await expect(page.getByTestId('new-chat-panel').getByRole('listbox')).not.toHaveAttribute('aria-multiselectable', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('new-chat-panel')).toBeHidden();
 });

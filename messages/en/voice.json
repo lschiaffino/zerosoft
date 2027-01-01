@@ -437,6 +437,9 @@
       "cleanupDepth": "How much to clean",
       "cleanupDepthHelp": "Applies when AI cleanup is on. No level adds words you did not say.",
       "cleanupDepths": {"light": "A little: punctuation and filler words", "standard": "Normal: removes hesitations and builds lists", "thorough": "A lot: also removes repetitions and detours"},
+      "cleanupSpeed": "Cleanup speed",
+      "cleanupSpeedHelp": "Fast pastes right away: short phrases are cleaned by rules, and if the AI takes more than a few seconds the rules version is used. Wait for the AI is tidier on long dictations but can take longer.",
+      "cleanupSpeeds": {"fast": "Fast (recommended)", "complete": "Wait for the AI"},
       "cleanupMode": "Cleanup",
       "cleanupModeHelp": "Applies here and in the desktop app. Raw keeps what you said word for word, with only your dictionary replacements.",
       "cleanupModes": {

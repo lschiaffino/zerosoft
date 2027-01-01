@@ -29,6 +29,8 @@ import { IMPORT_SOURCES, importHubHref } from '@/lib/import-registry';
 import { focusReturnTarget, useLayer } from '@/lib/ui/layers';
 import { getCurrentTrackTeam, subscribeCurrentTrackTeam } from '@/lib/track-current-team';
 import { RECENT_URL, recentCmdkItems, syncRecent } from '@/components/track/recentIssues';
+import { CRM_RECENT_URL, crmRecordFromPath, recentRecordCmdkItems, recentRecordsParam, rememberRecentRecord } from '@/components/crm/recentRecords';
+import type { CrmRecentRow } from '@/lib/crm-recent-shared';
 
 interface ResultItem {
   group: string;
@@ -265,11 +267,14 @@ export default function CommandSearch({
   allowedApps = '*',
   staff = false,
   userId,
+  workspaceId,
 }: {
   allowedApps?: AllowedApps;
   staff?: boolean;
   /** Persona real (no la que se imita): de quién son los issues vistos hace poco de este navegador. */
   userId?: string;
+  /** El workspace de la sesión: los registros del CRM vistos hace poco son por persona y workspace. */
+  workspaceId?: string;
 }) {
   const t = useTranslations('common.sidebar');
   const locale = useLocale();
@@ -282,6 +287,10 @@ export default function CommandSearch({
   const tSettingsCmdk = useTranslations('settings.cmdk');
   const tSettingsKw = useTranslations('settings.keywords');
   const tCategories = useTranslations('common.categories');
+  const tCrmRecent = useTranslations('crmStage.cmdk');
+  // Los tipos (Contact, Deal) se leen al llegar la respuesta: si `t` cambia, la lista no se vuelve a pedir.
+  const tCrmRecentRef = useRef(tCrmRecent);
+  tCrmRecentRef.current = tCrmRecent;
   const router = useRouter();
   const pathname = usePathname();
   const inTrack = pathname.startsWith('/app/track');
@@ -710,6 +719,25 @@ export default function CommandSearch({
   // abrir la paleta, no al cargar la página: así está el issue que se acaba de dejar. Viven en el servidor: también
   // los abiertos en otros dispositivos.
   useEffect(() => {
+    if (open && inCrm && userId && workspaceId) {
+      // En el CRM, sin tipear, primero los contactos, empresas y deals abiertos hace poco en este navegador, con el
+      // acceso de ahora (lo borrado o lo que ya no se ve no sale).
+      const r = recentRecordsParam(userId, workspaceId);
+      if (!r) {
+        setRecentItems([]);
+        return;
+      }
+      let alive = true;
+      fetch(`${CRM_RECENT_URL}?r=${encodeURIComponent(r)}`)
+        .then((res) => (res.ok ? res.json() : { rows: [] }))
+        .then((data: { rows?: CrmRecentRow[] }) => {
+          if (alive) setRecentItems(recentRecordCmdkItems(data.rows ?? [], (kind) => tCrmRecentRef.current(kind)));
+        })
+        .catch(() => {});
+      return () => {
+        alive = false;
+      };
+    }
     if (!(open && inTrack && userId)) {
       setRecentItems([]);
       return;
@@ -725,7 +753,14 @@ export default function CommandSearch({
     return () => {
       alive = false;
     };
-  }, [open, inTrack, userId]);
+  }, [open, inTrack, inCrm, userId, workspaceId]);
+
+  // Abrir la ficha de un contacto, una empresa o un deal la anota como vista (solo en este navegador, sin pedidos).
+  useEffect(() => {
+    if (!userId || !workspaceId) return;
+    const ref = crmRecordFromPath(pathname);
+    if (ref) rememberRecentRecord(userId, workspaceId, ref);
+  }, [pathname, userId, workspaceId]);
 
   useEffect(() => {
     latestQ.current = q;
@@ -896,7 +931,7 @@ export default function CommandSearch({
               const header =
                 item.group !== lastGroup && !pageItems ? (
                   <p className="cmdk-group" key={`g-${item.group}`} role="presentation">
-                    {item.group === 'context' ? (context?.title ?? '') : item.group === 'trackRecent' ? tTrack('cmdk.recentIssues') : groupLabel(item.group)}
+                    {item.group === 'context' ? (context?.title ?? '') : item.group === 'trackRecent' ? tTrack('cmdk.recentIssues') : item.group === 'crmRecent' ? tCrmRecent('recentRecords') : groupLabel(item.group)}
                   </p>
                 ) : null;
               lastGroup = item.group;

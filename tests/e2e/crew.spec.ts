@@ -615,6 +615,77 @@ test('notas sobre un rango arrastrando el +: hacia arriba o abajo, sin salir del
   await expect(note).toHaveCount(1);
 });
 
+test('notas sobre un rango con el dedo: pulsación larga en el + y deslizar; un deslizamiento rápido sigue siendo scroll', async ({ browser, baseURL }) => {
+  // Un teléfono de verdad: puntero grueso, sin hover, y toques que llegan como toques (CDP), no como mouse.
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  try {
+    await page.goto('/en/app/crew/tasks', { waitUntil: 'domcontentloaded' });
+    await connect(page.request);
+    const task = await createTask(page.request, { title: `Crew touch notes ${uid()}`, prompt: 'Add a getting started section to the README.' });
+    await waitDone(page.request, task.id);
+    await page.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
+    await page.getByTestId('crew-tab-changes').tap();
+    await expect(page.getByTestId('crew-diff')).toBeVisible();
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const adds = page.getByTestId('crew-note-add');
+    const lines = page.getByTestId('crew-note-lines');
+    const sel = page.locator('tr[data-sel="true"]');
+    const rows = page.getByTestId('crew-diff-file').first().locator('tr[data-row]');
+    const center = async (i: number) => {
+      const box = (await rows.nth(i).boundingBox())!;
+      return { x: box.x + 20, y: box.y + box.height / 2 };
+    };
+    // El + mide 40 px en el teléfono.
+    const addBox = (await adds.nth(0).boundingBox())!;
+    expect(addBox.width).toBeGreaterThanOrEqual(40);
+    expect(addBox.height).toBeGreaterThanOrEqual(40);
+
+    // Dedo quieto sobre el + de la línea 6: al rato se marca esa fila; deslizar hasta la 2 marca el rango sin mover la página.
+    await adds.nth(5).scrollIntoViewIfNeeded();
+    const from = await center(5);
+    const to = await center(1);
+    await touch('touchStart', from.x, from.y);
+    await expect(sel).toHaveCount(1);
+    const scrollY = await page.evaluate(() => window.scrollY);
+    for (let k = 1; k <= 6; k++) await touch('touchMove', from.x, from.y + ((to.y - from.y) * k) / 6);
+    await expect(sel).toHaveCount(5);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+    await expect(page.getByTestId('crew-note-form')).toHaveCount(0);
+    await touch('touchEnd');
+    await expect(lines).toHaveAttribute('data-from', '2');
+    await expect(lines).toHaveAttribute('data-to', '6');
+    await settle(page);
+    await check(page, 'crew diff touch range note 390');
+    await page.getByTestId('crew-note-input').fill('Shorter, please.');
+    await page.getByTestId('crew-note-save').tap();
+    const note = page.getByTestId('crew-note');
+    await expect(note).toHaveCount(1);
+    await expect(note).toHaveAttribute('data-from', '2');
+    await expect(note).toHaveAttribute('data-line', '6');
+
+    // Deslizar enseguida (sin esperar) es scroll: no elige filas ni abre una nota.
+    const quick = await center(3);
+    await touch('touchStart', quick.x, quick.y);
+    for (let k = 1; k <= 4; k++) await touch('touchMove', quick.x, quick.y - 15 * k);
+    await touch('touchEnd');
+    await expect(sel).toHaveCount(0);
+    await expect(page.getByTestId('crew-note-form')).toHaveCount(0);
+
+    // Un toque corto sigue abriendo la nota de una línea.
+    await adds.nth(0).tap();
+    await expect(lines).toHaveAttribute('data-from', '1');
+    await expect(lines).toHaveAttribute('data-to', '1');
+    await page.getByTestId('crew-note-cancel').tap();
+    await expect(page.getByTestId('crew-note-form')).toHaveCount(0);
+    await expect(note).toHaveCount(1);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('checks en rojo y comentarios del PR: se traen, se eligen y salen al agente con el seguimiento', async ({ page }) => {
   await page.goto('/en/app/crew/tasks', { waitUntil: 'domcontentloaded' });
   await connect(page.request);

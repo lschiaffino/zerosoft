@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragRange } from '@/lib/crew/diff-drag';
+import { LONG_PRESS_SLOP, dragRange, pressMoved } from '@/lib/crew/diff-drag';
 
 // Dos bloques: fila 0 encabezado, 1 a 4 código del bloque 1; fila 5 encabezado, 6 a 8 código del bloque 2.
 const rows = {
@@ -27,5 +27,16 @@ describe('dragRange', () => {
   it('un puntero fuera de la tabla se queda en el último lugar válido', () => {
     expect(dragRange(rows, 7, 99, 30)).toEqual([7, 8]);
     expect(dragRange(rows, 1, -5, 30)).toEqual([1, 1]);
+  });
+});
+
+describe('pressMoved', () => {
+  it('un temblor del dedo no cancela la pulsación larga; un deslizamiento sí (es scroll)', () => {
+    const at = { x: 100, y: 200 };
+    expect(pressMoved(at, at)).toBe(false);
+    expect(pressMoved(at, { x: 103, y: 196 })).toBe(false);
+    expect(pressMoved(at, { x: 100, y: 200 + LONG_PRESS_SLOP })).toBe(false);
+    expect(pressMoved(at, { x: 100, y: 200 + LONG_PRESS_SLOP + 1 })).toBe(true);
+    expect(pressMoved(at, { x: 92, y: 192 })).toBe(true);
   });
 });

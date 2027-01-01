@@ -11,7 +11,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import EmptyState from '@/components/ui/EmptyState';
 import {
   VOICE_BUILTIN_TEMPLATES,
-  VOICE_CLEANUP_DEPTHS, VOICE_CLEANUP_MODES,
+  VOICE_CLEANUP_DEPTHS, VOICE_CLEANUP_MODES, VOICE_CLEANUP_SPEEDS,
   VOICE_CONTEXTS,
   VOICE_LANGUAGES,
   VOICE_SHORTCUTS,
@@ -103,6 +103,7 @@ function DictationSettings({ initial }: { initial: VoiceSettings }) {
             language: String(fd.get('language')),
             cleanupMode: String(fd.get('cleanupMode')) as VoiceSettings['cleanupMode'],
             cleanupDepth: String(fd.get('cleanupDepth')) as VoiceSettings['cleanupDepth'],
+            cleanupSpeed: String(fd.get('cleanupSpeed')) as VoiceSettings['cleanupSpeed'],
             showBar: fd.get('showBar') === 'on',
             aiCleanup: fd.get('aiCleanup') === 'on',
             commandMode: fd.get('commandMode') === 'on',
@@ -161,6 +162,19 @@ function DictationSettings({ initial }: { initial: VoiceSettings }) {
               ))}
             </select>
             <p className="ui-help">{t('cleanupDepthHelp')}</p>
+          </div>
+          <div className="ui-field">
+            <label className="label" htmlFor="vc-speed">
+              {t('cleanupSpeed')}
+            </label>
+            <select id="vc-speed" name="cleanupSpeed" className="select" defaultValue={s.cleanupSpeed} data-testid="voice-cleanup-speed">
+              {VOICE_CLEANUP_SPEEDS.map((m) => (
+                <option key={m} value={m}>
+                  {t(`cleanupSpeeds.${m}`)}
+                </option>
+              ))}
+            </select>
+            <p className="ui-help">{t('cleanupSpeedHelp')}</p>
           </div>
         </div>
         <label className="ui-switch">

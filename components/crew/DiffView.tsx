@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { dragRange } from '@/lib/crew/diff-drag';
+import { LONG_PRESS_MS, dragRange, pressMoved } from '@/lib/crew/diff-drag';
 import { LIMITS, clip, noteKey, parsePatch, rangeCode, type DiffFile, type DiffLine, type DiffNote } from '@/lib/crew/types';
 import { fileSig, parseViewed, setViewed, viewedState, type ViewedMap } from '@/lib/crew/diff-viewed';
 
@@ -48,7 +48,15 @@ function rowAtY(el: HTMLElement, y: number): number | null {
 }
 
 /** Un arrastre del + en curso: la fila donde empezó, las filas que abarca hasta ahora y el botón que lo empezó. */
-type Drag = { path: string; pivot: number; start: number; end: number; el: HTMLElement };
+type Drag = { path: string; pivot: number; start: number; end: number; el: HTMLElement; touch?: boolean };
+
+/** Un dedo apoyado sobre el + que todavía no llegó a la pulsación larga: dónde apoyó y el temporizador. */
+type Press = { x: number; y: number; timer: number };
+
+/** Mientras se elige un rango con el dedo, la página no hace scroll. */
+const holdScroll = (e: TouchEvent) => {
+  if (e.cancelable) e.preventDefault();
+};
 
 /** Lo que se está escribiendo: el archivo, las filas elegidas (de `start` a `end`, inclusive) y la nota que se edita. */
 type Editing = { path: string; start: number; end: number; pivot: number; original: string | null };
@@ -100,6 +108,19 @@ export default function DiffView({
   const [drag, setDrag] = useState<Drag | null>(null);
   /** El clic que llega justo después de soltar un arrastre no abre otra nota. */
   const skipClick = useRef(false);
+  const pressRef = useRef<Press | null>(null);
+  const cancelPress = () => {
+    if (pressRef.current) window.clearTimeout(pressRef.current.timer);
+    pressRef.current = null;
+  };
+  // Al desmontar en medio de un gesto: sin temporizadores sueltos ni la página trabada sin scroll.
+  useEffect(
+    () => () => {
+      if (pressRef.current) window.clearTimeout(pressRef.current.timer);
+      document.removeEventListener('touchmove', holdScroll);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (editingOpen) inputRef.current?.focus();
@@ -172,8 +193,19 @@ export default function DiffView({
     requestAnimationFrame(() => inputRef.current?.focus());
   };
   const endDrag = () => {
+    cancelPress();
+    if (dragRef.current?.touch) document.removeEventListener('touchmove', holdScroll);
     dragRef.current = null;
     setDrag(null);
+  };
+  /** El dedo quedó quieto sobre el + de la fila `row`: empieza a elegir un rango y la página deja de hacer scroll. */
+  const startTouchDrag = (path: string, row: number, el: HTMLElement) => {
+    pressRef.current = null;
+    if (!el.isConnected) return;
+    document.addEventListener('touchmove', holdScroll, { passive: false });
+    dragRef.current = { path, pivot: row, start: row, end: row, el, touch: true };
+    setDrag(dragRef.current);
+    navigator.vibrate?.(10);
   };
   const close = () => {
     setEditing(null);
@@ -326,13 +358,22 @@ export default function DiffView({
                                   }}
                                   onPointerDown={(e) => {
                                     skipClick.current = false;
-                                    // Solo mouse (botón principal) o lápiz: con el dedo, arrastrar es hacer scroll.
-                                    if (e.pointerType === 'touch' || e.button !== 0 || e.shiftKey) return;
+                                    cancelPress();
+                                    if (e.button !== 0 || e.shiftKey) return;
+                                    // Con el dedo, deslizar es hacer scroll: el rango se elige dejándolo quieto un momento.
+                                    if (e.pointerType === 'touch') {
+                                      const el = e.currentTarget;
+                                      const timer = window.setTimeout(() => startTouchDrag(f.path, i, el), LONG_PRESS_MS);
+                                      pressRef.current = { x: e.clientX, y: e.clientY, timer };
+                                      return;
+                                    }
                                     e.preventDefault(); // sin selección de texto mientras se arrastra
                                     e.currentTarget.setPointerCapture?.(e.pointerId);
                                     dragRef.current = { path: f.path, pivot: i, start: i, end: i, el: e.currentTarget };
                                   }}
                                   onPointerMove={(e) => {
+                                    const p = pressRef.current;
+                                    if (p && pressMoved(p, { x: e.clientX, y: e.clientY })) cancelPress();
                                     const d = dragRef.current;
                                     if (!d) return;
                                     // La fila a la altura del puntero (por su posición vertical: entre medio puede haber una
@@ -347,11 +388,17 @@ export default function DiffView({
                                   onPointerUp={() => {
                                     const d = dragRef.current;
                                     endDrag();
-                                    if (!d || d.start === d.end) return; // sin moverse: es un clic común
+                                    // Sin moverse: es un clic común (con el dedo, una pulsación larga quieta abre esa línea).
+                                    if (!d || (d.start === d.end && !d.touch)) return;
+                                    // El clic que pueda llegar de este mismo gesto no abre otra nota; si no llega, se olvida.
                                     skipClick.current = true;
-                                    openRange(f, d.start, d.end, d.pivot, d.el);
+                                    window.setTimeout(() => (skipClick.current = false), 400);
+                                    if (d.start === d.end) openAt(f, d.start, d.el, false);
+                                    else openRange(f, d.start, d.end, d.pivot, d.el);
                                   }}
                                   onPointerCancel={endDrag}
+                                  // La pulsación larga no abre el menú del sistema sobre el +.
+                                  onContextMenu={(e) => e.preventDefault()}
                                   onLostPointerCapture={() => dragRef.current && endDrag()}
                                   data-testid="crew-note-add"
                                 >
@@ -435,7 +482,8 @@ export default function DiffView({
                                     data-testid="crew-note-input"
                                   />
                                   <span className="ui-help">{tn('keys')}
-                                    <span className="cw-note-shift"> {tn('shift')}</span></span>
+                                    <span className="cw-note-shift"> {tn('shift')}</span>
+                                    <span className="cw-note-hold"> {tn('hold')}</span></span>
                                 </label>
                                 <div className="cw-note-actions">
                                   <button type="button" className="btn" onClick={close} data-testid="crew-note-cancel">

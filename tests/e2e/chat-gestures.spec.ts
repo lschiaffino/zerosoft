@@ -780,7 +780,11 @@ test.describe('búsqueda y envío', () => {
     await linesInbound(request, n.webhookUrl, `Buscado ${tag}`);
     await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
     const search = page.locator('input.gr-search');
+    // Que la búsqueda se aplique antes del clic: el campo espera 250 ms para buscar, y si el chat (que ya está arriba
+    // en la bandeja) se abre y se manda antes, la búsqueda entra después y queda puesta.
+    const searched = page.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === `Buscado ${tag}`);
     await search.fill(`Buscado ${tag}`);
+    await searched;
     // La búsqueda trae el chat y el mensaje que coincide: se abre el primero.
     await page.locator('[data-chat-row]', { hasText: `Buscado ${tag}` }).first().click();
     const field = page.locator('textarea.gr-input');

@@ -60,7 +60,7 @@ type Attempt =
   | { kind: 'sent'; sent: string }
   /** No hay nada que mandar (chat borrado, proveedor sin archivar, el estado cambió). */
   | { kind: 'skip'; reason: string }
-  | { kind: 'fail'; error: string; retry: boolean };
+  | { kind: 'fail'; error: string; retry: boolean; status?: number };
 
 /** Lo que hace cada app para mandar un pedido (estado actual, proveedor y mensaje de referencia). */
 interface Target {
@@ -72,6 +72,8 @@ interface Target {
   /** Libreta de la cuenta o número (para el id alternativo lid ↔ teléfono). */
   contacts: { app: ArchiveApp; accountId: string };
   ref: (jid: string) => Promise<ArchiveRef | undefined>;
+  /** Última actividad del chat en segundos (último mensaje, o cuando se creó): para archivar sin mensaje de referencia. */
+  activity: number;
   /** Anota (o borra, con '') que la línea no puede sincronizar el archivado con WhatsApp. */
   setSyncError: (code: string) => Promise<void>;
 }
@@ -344,7 +346,7 @@ export async function flushArchivePush(
     try {
       result = await attempt(row);
     } catch (err) {
-      result = { kind: 'fail', error: err instanceof ProviderError ? err.code : 'error', retry: true };
+      result = { kind: 'fail', error: err instanceof ProviderError ? err.code : 'error', retry: true, status: err instanceof ProviderError ? err.httpStatus : undefined };
     }
     const end = now();
     let res: { changes: number };
@@ -367,7 +369,7 @@ export async function flushArchivePush(
     } else {
       const attempts = row.attempts + 1;
       const giveUp = !result.retry || attempts > RETRY_BACKOFF_MS.length;
-      logFailure(app, giveUp ? `${result.error}, gave up` : result.error);
+      logFailure(app, `${result.error}${result.status ? ` (http ${result.status})` : ''}${giveUp ? ', gave up' : ''}`);
       res = await db
         .prepare(
           `UPDATE wa_archive_push SET attempts = ?, last_error = ?, claimed_until = NULL, next_at = ?, done_at = ?
@@ -508,20 +510,27 @@ async function attempt(row: PushRow): Promise<Attempt> {
   // 30 s después de un par así. El otro id solo se usa si el principal falla.
   const [main, alt] = await archiveJids(target.contacts, target.chatJid);
   const ref = await target.ref(main);
+  let altRef: ArchiveRef | undefined;
   try {
     try {
       // El otro id del mismo 1:1 va de dato: el último mensaje puede estar guardado bajo cualquiera de los dos.
-      await provider.archiveChat(main, want, ref, alt || undefined);
+      await provider.archiveChat(main, want, ref, alt || undefined, target.activity);
       await target.setSyncError('').catch(() => null);
       return { kind: 'sent', sent: JSON.stringify({ jid: main, archive: want, ts: ref?.timestamp ?? null }) };
     } catch (err) {
       if (isAppStateError(err)) throw err;
       if (!alt) throw err;
-      await provider.archiveChat(alt, want, await target.ref(alt), main);
+      altRef = await target.ref(alt);
+      await provider.archiveChat(alt, want, altRef, main, target.activity);
       await target.setSyncError('').catch(() => null);
       return { kind: 'sent', sent: JSON.stringify({ jid: alt, archive: want, ts: ref?.timestamp ?? null, mainFailed: true }) };
     }
   } catch (err) {
+    // Sin ningún mensaje de referencia (ni nuestro ni de Evolution: un chat vacío, o un grupo con solo mensajes ajenos
+    // sin remitente) va la última actividad del chat, y Evolution con el parche 0027 archiva con un rango sin mensajes.
+    // Si aun así responde 500 ("Last message not found", un Evolution sin el parche), reintentar con lo mismo no
+    // cambia nada: queda como no_reference.
+    if (isNoReference(err, ref, altRef)) return { kind: 'skip', reason: NO_REFERENCE };
     // La línea no puede sincronizar el archivado (sin clave de app-state o con el estado roto): no se reintenta ni
     // se manda con otro id; queda anotado en la cuenta o el número y su configuración pide volver a vincularla.
     if (!isAppStateError(err)) throw err;
@@ -531,6 +540,14 @@ async function attempt(row: PushRow): Promise<Attempt> {
 }
 
 export const APP_STATE_UNAVAILABLE = 'app_state_unavailable';
+/** No había mensaje con el que WhatsApp pueda ubicar el chat (ver attempt). */
+export const NO_REFERENCE = 'no_reference';
+
+/** El gateway rechazó el pedido (400/500) y no teníamos referencia propia para mandar. */
+export function isNoReference(err: unknown, ref: ArchiveRef | undefined, altRef: ArchiveRef | undefined): boolean {
+  if (ref || altRef) return false;
+  return err instanceof ProviderError && err.code === 'provider_error' && (err.httpStatus === 400 || err.httpStatus === 500);
+}
 
 function isAppStateError(err: unknown): boolean {
   return err instanceof ProviderError && err.code === APP_STATE_UNAVAILABLE;
@@ -542,6 +559,15 @@ export async function clearArchiveSyncError(app: ArchiveApp, accountId: string):
   await getDb()
     .prepare(`UPDATE ${table} SET archive_sync_error = '', archive_health = '' WHERE id = ? AND (archive_sync_error <> '' OR archive_health <> '')`)
     .run(accountId);
+}
+
+/** La última actividad de un chat en segundos: su último mensaje, si no cuando se creó, si no ahora. */
+export function activitySeconds(lastMessageAt: string | null | undefined, createdAt: string | null | undefined, now = Date.now()): number {
+  for (const at of [lastMessageAt, createdAt]) {
+    const s = at ? secondsOf(at) : NaN;
+    if (Number.isFinite(s) && s > 0) return s;
+  }
+  return Math.floor(now / 1000);
 }
 
 /** Segundos de una fecha guardada (ISO, o "YYYY-MM-DD HH:MM:SS" de SQLite, que es UTC). */
@@ -566,8 +592,10 @@ export function pickRef(rows: Array<{ id: string; fromMe: boolean; at: string; s
 async function inboxTarget(row: PushRow): Promise<Target | null> {
   const db = getDb();
   const t = (await db
-    .prepare("SELECT id, account_id, external_id, archived_at, done_at, channel FROM inbox_threads WHERE id = ? AND owner_id = ?")
-    .get(row.chat_id, row.scope_id)) as { id: string; account_id: string; external_id: string; archived_at: string | null; done_at: string | null; channel: string } | undefined;
+    .prepare('SELECT id, account_id, external_id, archived_at, done_at, channel, last_message_at, created_at FROM inbox_threads WHERE id = ? AND owner_id = ?')
+    .get(row.chat_id, row.scope_id)) as
+    | { id: string; account_id: string; external_id: string; archived_at: string | null; done_at: string | null; channel: string; last_message_at: string | null; created_at: string | null }
+    | undefined;
   if (!t || t.channel !== 'whatsapp') return null;
   const { getAccount } = await import('./inbox/core');
   const { waProviderFor } = await import('./inbox/whatsapp');
@@ -579,6 +607,7 @@ async function inboxTarget(row: PushRow): Promise<Target | null> {
     connected: account.status === 'connected',
     provider: () => waProviderFor(account),
     chatJid: t.external_id,
+    activity: activitySeconds(t.last_message_at, t.created_at),
     contacts: { app: 'inbox', accountId: account.id },
     setSyncError: async (code) => {
       await db.prepare('UPDATE inbox_accounts SET archive_sync_error = ? WHERE id = ? AND archive_sync_error <> ?').run(code, account.id, code);
@@ -598,8 +627,10 @@ async function inboxTarget(row: PushRow): Promise<Target | null> {
 async function linesTarget(row: PushRow): Promise<Target | null> {
   const db = getDb();
   const chat = (await db
-    .prepare('SELECT id, number_id, provider_chat_id, archived_at FROM groups_chats WHERE id = ? AND user_id = ?')
-    .get(row.chat_id, row.scope_id)) as { id: string; number_id: string; provider_chat_id: string; archived_at: string | null } | undefined;
+    .prepare('SELECT id, number_id, provider_chat_id, archived_at, last_message_at, created_at FROM groups_chats WHERE id = ? AND user_id = ?')
+    .get(row.chat_id, row.scope_id)) as
+    | { id: string; number_id: string; provider_chat_id: string; archived_at: string | null; last_message_at: string | null; created_at: string | null }
+    | undefined;
   if (!chat) return null;
   const { getNumberRow, providerFor } = await import('./groups');
   const number = await getNumberRow(row.scope_id, chat.number_id);
@@ -609,6 +640,7 @@ async function linesTarget(row: PushRow): Promise<Target | null> {
     connected: number.status === 'connected',
     provider: () => providerFor(number),
     chatJid: chat.provider_chat_id,
+    activity: activitySeconds(chat.last_message_at, chat.created_at),
     contacts: { app: 'lines', accountId: number.id },
     setSyncError: async (code) => {
       await db.prepare('UPDATE groups_numbers SET archive_sync_error = ? WHERE id = ? AND archive_sync_error <> ?').run(code, number.id, code);

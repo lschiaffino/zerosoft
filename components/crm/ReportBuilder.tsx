@@ -22,6 +22,7 @@ import {
   type ReportSource,
 } from '@/lib/crm-report-builder';
 import { ACTIVITY_TYPES } from '@/lib/crm-constants';
+import { CRM_TICKET_PRIORITIES, CRM_TICKET_SOURCES } from '@/lib/crm-tickets-shared';
 import { useCrmOptions } from './CrmViewer';
 import ReportChart, { dateLabel, resultToCsvRows, useReportFormat } from './ReportChart';
 import RecordPreview from './RecordPreview';
@@ -44,6 +45,8 @@ interface Props {
   dashboards: Array<{ id: string; name: string }>;
   people: Array<{ id: string; name: string }>;
   pipelines: Array<{ id: string; name: string; stages: Array<{ id: string; name: string }> }>;
+  /** Pipelines de tickets con sus etapas (los filtros de pipeline y etapa de un reporte de tickets). */
+  ticketPipelines: Array<{ id: string; name: string; stages: Array<{ id: string; name: string }> }>;
   locale: string;
   baseCurrency: string;
 }
@@ -52,7 +55,7 @@ type RunState = { status: 'loading' } | { status: 'error'; code: string } | { st
 
 const FORECAST_VALUES = ['pipeline', 'best_case', 'commit', 'closed_won', 'lost'];
 
-export default function ReportBuilder({ report, customFields, dashboards, people, pipelines, locale, baseCurrency }: Props) {
+export default function ReportBuilder({ report, customFields, dashboards, people, pipelines, ticketPipelines, locale, baseCurrency }: Props) {
   const router = useRouter();
   const fmt = useReportFormat(locale, baseCurrency);
   const { t } = fmt;
@@ -279,6 +282,16 @@ export default function ReportBuilder({ report, customFields, dashboards, people
         return pipelines.flatMap((p) => p.stages.map((s) => ({ value: s.id, label: pipelines.length > 1 ? `${p.name} · ${s.name}` : s.name })));
       case 'forecastCategory':
         return FORECAST_VALUES.map((v) => ({ value: v, label: t(`forecast.category.${v}`) }));
+      case 'ticketPriority':
+        return CRM_TICKET_PRIORITIES.map((v) => ({ value: v, label: t(`tickets.priority.${v}`) }));
+      case 'ticketSource':
+        return CRM_TICKET_SOURCES.map((v) => ({ value: v, label: t(`tickets.source.${v}`) }));
+      case 'ticketPipeline':
+        return ticketPipelines.map((p) => ({ value: p.id, label: p.name }));
+      case 'ticketStage':
+        return ticketPipelines.flatMap((p) =>
+          p.stages.map((s) => ({ value: s.id, label: ticketPipelines.length > 1 ? `${p.name} · ${s.name}` : s.name })),
+        );
       case 'options':
         return (f.options ?? []).map((o) => ({ value: o, label: o }));
       default:
@@ -385,7 +398,13 @@ export default function ReportBuilder({ report, customFields, dashboards, people
         <aside className="rb-side">
           <section className="panel rb-section">
             <p className="section-label">{tb('source')}</p>
-            <select className="filter-select" aria-label={tb('source')} value={config.source} onChange={(e) => setSource(e.target.value as ReportSource)}>
+            <select
+              className="filter-select"
+              aria-label={tb('source')}
+              value={config.source}
+              onChange={(e) => setSource(e.target.value as ReportSource)}
+              data-testid="rb-source"
+            >
               {REPORT_SOURCES.map((s) => (
                 <option key={s} value={s}>
                   {tb(`sources.${s}`)}
