@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { ISSUE_SORTS } from '@/lib/track-views';
 import { COUNTABLE_GROUPS, listAllIssues, MY_ISSUES_TABS, type MyIssuesTab } from '@/lib/track-data';
-import { decodeFilter } from '@/lib/track-filter';
+import { decodeFilter, tzOffsetParam } from '@/lib/track-filter';
 import { dayParam, pageParams, sortParam, unauthorized } from '@/lib/track-http';
 
 export const runtime = 'nodejs';
@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
     q: sp.get('q') ?? undefined,
     filter: decodeFilter(sp.get('filter')),
     today: dayParam(sp.get('today')),
+    tzOffset: tzOffsetParam(sp.get('tz')),
     topLevel: sp.get('topLevel') === '1',
     // Lista compartida: ?mine=assigned|created|subscribed|activity|reviews (Mis issues), ?planId= (project), ?projectId= (team).
     mine: (MY_ISSUES_TABS as readonly string[]).includes(sp.get('mine') ?? '') ? { userId: realUserId(user), tab: sp.get('mine') as MyIssuesTab } : undefined,

@@ -8016,9 +8016,27 @@
       "days": "dias"
     },
     "unitLabel": "unidade",
-    "hint": "Deixe uma caixa vazia para não ter meta. O tempo conta desde a criação do ticket, 24 horas por dia. A primeira resposta é o primeiro email ou a primeira ligação de saída registrada no ticket. Uma meta vence em breve quando resta um quarto do tempo.",
+    "hint": "Deixe uma caixa vazia para não ter essa meta. O tempo conta a partir da criação do ticket. A primeira resposta é o primeiro email ou a primeira ligação de saída registrada no ticket. Uma meta vence em breve quando resta um quarto do prazo.",
     "invalid": "Cada tempo precisa ser um número maior que zero e de no máximo um ano.",
     "save": "Salvar SLAs",
-    "saved": "SLAs salvos."
+    "saved": "SLAs salvos.",
+    "hours": {
+      "title": "Quando o tempo conta",
+      "always": "24 horas por dia",
+      "alwaysDesc": "Conta cada hora de todos os dias.",
+      "business": "Só no horário comercial",
+      "businessDesc": "O tempo conta só no horário abaixo, no fuso dele. Dias fechados e feriados não contam.",
+      "timezone": "Fuso horário",
+      "days": "Horário comercial por dia",
+      "from": "{day}: abre às",
+      "to": "{day}: fecha às",
+      "holidays": "Feriados",
+      "holidayDate": "Data do feriado",
+      "addHoliday": "Adicionar feriado",
+      "noHolidays": "Ainda não há feriados.",
+      "remove": "Remover",
+      "removeHoliday": "Remover o feriado {date}",
+      "invalid": "Abra pelo menos um dia, e cada dia aberto precisa fechar depois de abrir."
+    }
   }
 }

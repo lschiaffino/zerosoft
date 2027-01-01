@@ -142,9 +142,9 @@ const parity: ProductParity = {
     row('diff-notes', 'review', ['Notes on diff lines sent back to the agent', 'Notas en líneas del diff que vuelven al agente', 'Notas em linhas do diff enviadas de volta ao agente'], 'have', {
       weight: 2,
       detail: [
-        'A note on any line of the diff or on a range of lines in a row (drag the + with the mouse, hold and slide it with a finger, or Shift + click), sent with the next follow-up on the same branch, with or without text',
-        'Una nota en cualquier línea del diff o sobre varias líneas seguidas (arrastrando el + con el mouse, dejando el dedo y deslizándolo, o con Shift + clic), que sale con el próximo seguimiento en la misma rama, con o sin texto',
-        'Uma nota em qualquer linha do diff ou sobre várias linhas seguidas (arrastando o + com o mouse, segurando e deslizando com o dedo, ou com Shift + clique), enviada com o próximo acompanhamento no mesmo branch, com ou sem texto',
+        'A note on any line of the diff or on a range of lines in a row (drag the + with the mouse, hold and slide it with a finger, or Shift + click), sent with the next follow-up on the same branch, with or without text. A note with unsaved text isn\'t lost to a stray Esc or a click on another line',
+        'Una nota en cualquier línea del diff o sobre varias líneas seguidas (arrastrando el + con el mouse, dejando el dedo y deslizándolo, o con Shift + clic), que sale con el próximo seguimiento en la misma rama, con o sin texto. Una nota con texto sin guardar no se pierde por un Esc de más ni por tocar otra línea',
+        'Uma nota em qualquer linha do diff ou sobre várias linhas seguidas (arrastando o + com o mouse, segurando e deslizando com o dedo, ou com Shift + clique), enviada com o próximo acompanhamento no mesmo branch, com ou sem texto. Uma nota com texto não salvo não se perde por um Esc a mais nem por tocar em outra linha',
       ],
     }),
     row('commit-message', 'review', ['Drafted commit message and PR description', 'Mensaje de commit y descripción del PR redactados', 'Mensagem de commit e descrição do PR redigidas'], 'have', {

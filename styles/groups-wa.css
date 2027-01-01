@@ -1346,6 +1346,26 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-emoji .wa-emoji-grid { flex: 1; min-height: 0; overflow-y: auto; grid-template-columns: repeat(9, minmax(0, 1fr)); align-content: start; }
 .wa-emoji .wa-emoji-grid button { height: 38px; font-size: 1.5rem; }
 .wa-emoji-empty { grid-column: 1 / -1; padding: 16px; text-align: center; font-size: 0.875rem; color: var(--wa-text-2); }
+/* Tono de piel: el botón al lado de la búsqueda abre la fila de tonos; clic derecho (o dejar apretado con el dedo) en
+   una mano o persona abre sus tonos arriba de ella. Las que tienen tonos llevan la marca en la esquina, como WhatsApp. */
+.wa-emoji-search-row { display: flex; align-items: center; gap: 4px; margin: 8px 2px 2px; }
+.wa-emoji-search-row .wa-emoji-search-box { flex: 1; min-width: 0; margin: 0; }
+.wa-emoji-tone-btn { flex: none; width: 32px; height: 32px; padding: 0; font-size: 1.125rem; line-height: 1; background: none; border: 0; border-radius: 8px; cursor: pointer; }
+.wa-emoji-tone-btn:hover, .wa-emoji-tone-btn[aria-expanded='true'] { background: var(--wa-row-hover); }
+.wa-emoji-tone-btn:focus-visible { outline: 2px solid var(--wa-primary); }
+.wa-emoji-tones { display: flex; justify-content: flex-end; gap: 2px; margin: 4px 2px 0; }
+.wa-emoji-tones button, .wa-emoji-skins button { width: 36px; height: 36px; padding: 0; font-size: 1.375rem; line-height: 1; background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.wa-emoji-tones button:hover, .wa-emoji-skins button:hover { background: var(--wa-row-hover); }
+.wa-emoji-tones button[aria-checked='true'], .wa-emoji-skins button[aria-pressed='true'] { background: var(--wa-row-hover); box-shadow: inset 0 0 0 2px var(--wa-primary); }
+.wa-emoji-tones button:focus-visible, .wa-emoji-skins button:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: -2px; }
+.wa-emoji .wa-emoji-grid { position: relative; }
+.wa-emoji-grid button { -webkit-touch-callout: none; user-select: none; }
+.wa-emoji-grid button[data-skins] { position: relative; }
+.wa-emoji-grid button[data-skins]::after { content: ''; position: absolute; right: 3px; bottom: 3px; border: 3px solid transparent; border-right-color: var(--wa-text-2); border-bottom-color: var(--wa-text-2); opacity: 0.55; }
+.wa-emoji-skins {
+  position: absolute; z-index: 2; display: flex; gap: 2px; padding: 4px; background: var(--wa-menu); border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(11, 20, 26, 0.25);
+}
 
 /* Panel: pestañas Emoji | Stickers, y la de stickers (recientes, favoritos, colección), como WhatsApp Web. */
 /* Ícono y nombre, como las pestañas de WhatsApp: se ven de un vistazo (antes eran solo palabras chicas). */

@@ -2357,6 +2357,8 @@
       "nValues": "{first} +{count}",
       "searchPlaceholder": "Filtrar…",
       "preset": {
+        "today": "Hoje",
+        "yesterday": "Ontem",
         "overdue": "Antes de hoje",
         "fromToday": "De hoje em diante",
         "next7": "Nos próximos 7 dias",
@@ -2376,6 +2378,8 @@
         "lte": "no máximo",
         "date_before": "antes de",
         "date_after": "depois de",
+        "date_is": "é",
+        "date_is_not": "não é",
         "date_empty": "está vazio",
         "date_not_empty": "tem valor",
         "is_any": "é algum de",

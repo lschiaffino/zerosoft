@@ -8,6 +8,7 @@ import * as r_send_documents_id_links_a74c60 from "@/lib/routes/send/documents/[
 import * as r_send_documents_id_live_e040cb from "@/lib/routes/send/documents/[id]/live/route";
 import * as r_send_links_id_c60246 from "@/lib/routes/send/links/[id]/route";
 import * as r_send_settings_a7c9ba from "@/app/api/send/settings/route";
+import * as r_send_settings_contact_dbec12 from "@/app/api/send/settings/contact/route";
 import * as r_send_spaces_336348 from "@/app/api/send/spaces/route";
 import * as r_send_spaces_id_d5be93 from "@/lib/routes/send/spaces/[id]/route";
 import * as r_send_spaces_id_analytics_4c6912 from "@/lib/routes/send/spaces/[id]/analytics/route";
@@ -23,6 +24,7 @@ export const routes: Record<string, unknown> = {
   "/api/send/documents/[id]/live": r_send_documents_id_live_e040cb,
   "/api/send/links/[id]": r_send_links_id_c60246,
   "/api/send/settings": r_send_settings_a7c9ba,
+  "/api/send/settings/contact": r_send_settings_contact_dbec12,
   "/api/send/spaces": r_send_spaces_336348,
   "/api/send/spaces/[id]": r_send_spaces_id_d5be93,
   "/api/send/spaces/[id]/analytics": r_send_spaces_id_analytics_4c6912,

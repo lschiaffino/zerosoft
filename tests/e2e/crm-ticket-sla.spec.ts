@@ -137,6 +137,81 @@ test('la tabla filtra por SLA vencido o por vencer y muestra la columna SLA', as
   expect(errors).toEqual([]);
 });
 
+test('en horario laboral el tiempo no corre en días cerrados ni feriados', async ({ page }) => {
+  test.skip(!ids.late, 'depende del primer test');
+  const errors = watchErrors(page);
+  // Todos los días abiertos las 24 horas en UTC, y feriados desde hace 3 días hasta dentro de 3: el ticket
+  // vencido (urgente, sin respuesta hace 2 h) no sumó tiempo laboral y vuelve a estar en curso. Así no
+  // depende de la hora a la que corre.
+  const dates = Array.from({ length: 7 }, (_, i) => new Date(Date.now() + (i - 3) * 86_400_000).toISOString().slice(0, 10));
+
+  await page.goto('/en/app/crm/settings?tab=sales#ticket-slas', { waitUntil: 'networkidle' });
+  const form = page.getByTestId('ticket-sla-settings');
+  await expect(form).toBeVisible(NAV);
+  await expect(form.getByTestId('ticket-sla-clock-always')).toBeChecked();
+  await expect(form.getByTestId('ticket-sla-hours')).toHaveCount(0);
+  await form.getByTestId('ticket-sla-clock-business').check();
+  const hours = form.getByTestId('ticket-sla-hours');
+  await expect(hours).toBeVisible();
+  // Lunes a viernes vienen abiertos por defecto; el fin de semana, cerrado.
+  await expect(hours.getByTestId('ticket-sla-day-1-open')).toBeChecked();
+  await expect(hours.getByTestId('ticket-sla-day-0-open')).not.toBeChecked();
+  await expect(hours.getByTestId('ticket-sla-day-0-start')).toBeDisabled();
+  await hours.getByTestId('ticket-sla-timezone').selectOption('UTC');
+
+  // Un día que cierra antes de abrir no se guarda.
+  await hours.getByTestId('ticket-sla-day-1-start').fill('18:00');
+  await hours.getByTestId('ticket-sla-day-1-end').fill('09:00');
+  await form.getByTestId('ticket-sla-save').click();
+  await expect(form.getByTestId('ticket-sla-status')).toHaveClass(/ui-error/);
+
+  for (let d = 0; d < 7; d++) {
+    const open = hours.getByTestId(`ticket-sla-day-${d}-open`);
+    if (!(await open.isChecked())) await open.check();
+    await hours.getByTestId(`ticket-sla-day-${d}-start`).fill('00:00');
+    await hours.getByTestId(`ticket-sla-day-${d}-end`).fill('00:00');
+  }
+  // Feriados: Enter en la fecha los agrega (sin guardar el formulario); uno repetido no se suma.
+  const input = hours.getByTestId('ticket-sla-holiday-input');
+  for (const d of dates) {
+    await input.fill(d);
+    await input.press('Enter');
+  }
+  await input.fill(dates[0]);
+  await hours.getByTestId('ticket-sla-holiday-add').click();
+  await expect(hours.getByTestId('ticket-sla-holiday')).toHaveCount(7);
+  await expect(form.getByTestId('ticket-sla-status')).toHaveClass(/ui-error/);
+  // Quitar uno y volver a ponerlo.
+  await hours.locator(`[data-testid="ticket-sla-holiday"][data-date="${dates[6]}"]`).getByTestId('ticket-sla-holiday-remove').click();
+  await expect(hours.getByTestId('ticket-sla-holiday')).toHaveCount(6);
+  await input.fill(dates[6]);
+  await input.press('Enter');
+  await expect(hours.getByTestId('ticket-sla-holiday')).toHaveCount(7);
+
+  await form.getByTestId('ticket-sla-save').click();
+  await expect(form.getByTestId('ticket-sla-status')).not.toHaveClass(/ui-error/);
+  await expect(form.getByTestId('ticket-sla-status')).not.toBeEmpty();
+
+  // Vuelve igual después de recargar.
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(form.getByTestId('ticket-sla-clock-business')).toBeChecked();
+  await expect(hours.getByTestId('ticket-sla-timezone')).toHaveValue('UTC');
+  await expect(hours.getByTestId('ticket-sla-day-0-open')).toBeChecked();
+  await expect(hours.getByTestId('ticket-sla-day-1-start')).toHaveValue('00:00');
+  await expect(hours.getByTestId('ticket-sla-holiday')).toHaveCount(7);
+
+  // El ticket vencido ya no lo está: su plazo empieza a correr después de los feriados.
+  await page.goto(`/en/app/crm/tickets/${ids.late}?tab=overview`, { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('ticket-sla-response')).toHaveAttribute('data-sla', 'on_track');
+  await expect(page.getByTestId('ticket-sla-flag')).toHaveCount(0);
+  // Y el filtro de la tabla dice lo mismo.
+  await page.goto('/en/app/crm/tickets?sla=overdue', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('tickets-filter-sla')).toHaveValue('overdue', NAV);
+  await expect(page.getByTestId('ticket-row').filter({ has: page.locator(`a[href*="/tickets/${ids.late}"]`) })).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});
+
 test('SLAs en los cinco aspectos, claro y oscuro, a 390 y 1280, sin scroll lateral', async ({ page }) => {
   test.skip(!ids.late, 'depende del primer test');
   const pages = [

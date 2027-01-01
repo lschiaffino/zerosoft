@@ -2124,5 +2124,16 @@
     "siteEmptyTitle": "No visits to the published site yet",
     "siteEmptyBody": "Publish a page from its Share menu and visits show up here.",
     "siteNote": "Visits are counted by UTC day. A visitor is counted once per day, without cookies. Bots are left out."
+  },
+  "present": {
+    "menu": "Present",
+    "title": "Presenting {title}",
+    "slide": "Slide {n} of {total}",
+    "slideRole": "slide",
+    "prev": "Previous slide",
+    "next": "Next slide",
+    "fullscreen": "Full screen",
+    "close": "Stop presenting",
+    "fromHere": "Present from here"
   }
 }

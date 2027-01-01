@@ -1,6 +1,7 @@
 {
   "metaTitle": "Changelog: cada versión, app por app",
-  "metaDescription": "Todo lo que salió en zerosoft.ai, app por app y versión por versión.",
+  "metaDescription": "Cada versión de las apps open source de zerosoft, la más nueva primero: CRM, Track, Docs, Inbox y el resto. Sale del historial de commits, con feed Atom.",
+  "metaTitlePage": "Changelog, página {page}: versiones anteriores",
   "label": "Changelog",
   "title": "Qué hay de nuevo.",
   "titleDim": "Solo lo que realmente salió.",
@@ -60,5 +61,9 @@
     "delete": "Borrar",
     "deleteConfirm": "¿Borrar esta entrada? Las ideas que cerró quedan lanzadas, sin link."
   },
-  "empty": "Todavía no hay versiones de este producto."
+  "empty": "Todavía no hay versiones de este producto.",
+  "pagesLabel": "Páginas del changelog",
+  "newer": "Versiones más nuevas",
+  "older": "Versiones anteriores",
+  "pageOf": "Página {page} de {pages}"
 }

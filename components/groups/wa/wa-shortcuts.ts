@@ -25,7 +25,10 @@ export type WaShortcut =
   | 'prevChat'
   | 'emoji'
   | 'gifs'
-  | 'stickers';
+  | 'stickers'
+  | 'profile'
+  | 'settings'
+  | 'deleteChat';
 
 type KeyLike = Pick<KeyboardEvent, 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey' | 'code'> & {
   getModifierState?: (key: string) => boolean;
@@ -50,6 +53,11 @@ const NO_SHIFT: Record<string, WaShortcut> = {
   KeyE: 'emoji',
   KeyG: 'gifs',
   KeyS: 'stickers',
+  // Perfil y Ajustes, como WhatsApp Web (Ctrl+Alt+P sin Shift; con Shift es fijar).
+  KeyP: 'profile',
+  Comma: 'settings',
+  // Borrar el chat abierto, con su confirmación (Ctrl+Alt+Backspace en WhatsApp Web).
+  Backspace: 'deleteChat',
 };
 
 /** Qué atajo de WhatsApp Web es esta tecla, o null. */
@@ -106,6 +114,9 @@ export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut | 'editLast' | 'se
   { id: 'pin', keys: ['Ctrl', 'Alt', '⇧', 'P'] },
   { id: 'archive', keys: ['Ctrl', 'Alt', '⇧', 'E'] },
   { id: 'mute', keys: ['Ctrl', 'Alt', '⇧', 'M'] },
+  { id: 'deleteChat', keys: ['Ctrl', 'Alt', '⌫'] },
+  { id: 'profile', keys: ['Ctrl', 'Alt', 'P'] },
+  { id: 'settings', keys: ['Ctrl', 'Alt', ','] },
   { id: 'emoji', keys: ['Ctrl', 'Alt', 'E'] },
   { id: 'gifs', keys: ['Ctrl', 'Alt', 'G'] },
   { id: 'stickers', keys: ['Ctrl', 'Alt', 'S'] },
