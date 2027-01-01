@@ -41,6 +41,7 @@ import type { DbOp } from './docs-db-ops';
 import { actorPersonId, pageFor, readablePageRows, visibleBlocksFor, type PlatformAudience } from './docs-platform-access';
 import { blocksToMd, blocksToPlainText, mdToBlocks } from './docs-platform-text';
 import { emitCommentCreated, emitPageCreated } from './docs-events';
+import { applyTextEdits, type TextEdit } from './docs-replace-text';
 
 export class DocsPlatformError extends Error {
   constructor(
@@ -270,6 +271,8 @@ export interface UpdatePageInput {
   appendMarkdown?: string;
   appendBlocks?: DocsBlock[];
   afterBlockId?: string | null;
+  /** Buscar y reemplazar texto exacto (lib/docs-replace-text.ts): los bloques conservan su id. */
+  textEdits?: TextEdit[];
   archived?: boolean;
 }
 
@@ -277,9 +280,12 @@ export interface UpdatePageInput {
  * Cambia una página. Lee y escribe contra su updated_at (compare-and-set):
  * si otro guardado se cuela, se vuelve a leer y aplicar (hasta 4 veces).
  */
-export async function updatePage(actor: DocsActor, pageId: string, input: UpdatePageInput): Promise<PageOut> {
+export async function updatePage(actor: DocsActor, pageId: string, input: UpdatePageInput): Promise<PageOut & { replaced?: number }> {
+  const edits = input.textEdits?.length ? input.textEdits : undefined;
+  // Reemplazar texto y reescribir el contenido a la vez: no se sabe sobre qué se busca.
+  if (edits && (input.markdown !== undefined || input.blocks?.length || input.appendMarkdown || input.appendBlocks?.length)) throw new DocsPlatformError('invalid_input:replace goes alone, without markdown, blocks or append', 400);
   for (let attempt = 0; attempt < 4; attempt++) {
-    const touchesContent = input.title !== undefined || input.icon !== undefined || input.markdown !== undefined || Boolean(input.blocks?.length) || Boolean(input.appendMarkdown) || Boolean(input.appendBlocks?.length);
+    const touchesContent = input.title !== undefined || input.icon !== undefined || input.markdown !== undefined || Boolean(input.blocks?.length) || Boolean(input.appendMarkdown) || Boolean(input.appendBlocks?.length) || Boolean(edits);
     if (!touchesContent && input.archived === undefined) throw new DocsPlatformError('missing_fields');
     const res = await pageForWrite(actor, pageId, { includeArchived: input.archived === false, content: touchesContent });
     if (res.access !== 'owner' && input.archived !== undefined) throw new DocsPlatformError('forbidden', 403);
@@ -303,6 +309,16 @@ export async function updatePage(actor: DocsActor, pageId: string, input: Update
       const trimmed = at === -1 && base.length === 1 && base[0].type === 'paragraph' && !base[0].content?.trim() ? [] : base;
       next = at === -1 ? [...trimmed, ...fresh] : [...base.slice(0, at + 1), ...fresh, ...base.slice(at + 1)];
     }
+    let replaced: number | undefined;
+    if (edits) {
+      const r = applyTextEdits(current, edits);
+      if (!r.ok) {
+        const where = `replace[${r.index}]`;
+        throw r.error === 'no_match' ? new DocsPlatformError(`no_match:${where}`, 400) : new DocsPlatformError(`multiple_matches:${where} matches ${r.matches} times`, 400);
+      }
+      next = r.blocks;
+      replaced = r.count;
+    }
     // Links a páginas que no puede abrir: vuelven al texto guardado (editorBlocks los muestra como "Página privada").
     if (next) next = await restoreForActor(actor, res.row, next);
     // Sincronizados que esta persona no puede editar en su origen: no se tocan (como en el editor).
@@ -321,7 +337,8 @@ export async function updatePage(actor: DocsActor, pageId: string, input: Update
         { actorId: actorPersonId(actor), lockedSynced: locks?.locked, deniedSynced: locks?.denied },
       );
       if (!saved) throw notFound();
-      return getPage(actor, pageId, { includeArchived: true });
+      const page = await getPage(actor, pageId, { includeArchived: true });
+      return replaced === undefined ? page : { ...page, replaced };
     } catch (err) {
       if (err instanceof DocsConflictError) continue;
       throw err;
