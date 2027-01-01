@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { LONG_PRESS_MS, dragRange, pressMoved } from '@/lib/crew/diff-drag';
 import { LIMITS, clip, noteKey, parsePatch, rangeCode, type DiffFile, type DiffLine, type DiffNote } from '@/lib/crew/types';
 import { fileSig, parseViewed, setViewed, viewedState, type ViewedMap } from '@/lib/crew/diff-viewed';
+import { noteDirty } from '@/lib/crew/note-draft';
 
 type CodeLine = DiffLine & { kind: 'add' | 'del' | 'ctx' };
 
@@ -98,6 +99,8 @@ export default function DiffView({
   const byKey = useMemo(() => new Map(notes.map((n) => [noteKey(n), n])), [notes]);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [draft, setDraft] = useState('');
+  /** Aviso en la nota abierta con algo sin guardar: tras un Esc ('esc') o tras el + de otra línea ('busy'). */
+  const [warn, setWarn] = useState<'esc' | 'busy' | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const editingOpen = !!editing;
@@ -175,21 +178,37 @@ export default function DiffView({
         return;
       }
     }
+    if (holdDirty(f.path, row, row)) return;
     returnTo.current = from;
     const key = f.rows.keys[row];
     const note = key ? byKey.get(key) : undefined;
     const sp = note ? span(f, note) : null;
     setEditing({ path: f.path, start: sp?.[0] ?? row, end: row, pivot: sp?.[0] ?? row, original: note && key ? key : null });
     setDraft(note?.text ?? '');
+    setWarn(null);
     requestAnimationFrame(() => inputRef.current?.focus());
+  };
+  /** ¿La nota abierta tiene algo sin guardar? */
+  const dirty = () => !!editing && noteDirty(draft, editing.original ? byKey.get(editing.original)?.text : null);
+  /**
+   * Con algo sin guardar en la nota abierta, otra línea no la reemplaza: queda abierta, con el foco y el aviso. Tocar de
+   * nuevo el + de la misma nota (su última fila) solo devuelve el foco. Devuelve true si no hay que abrir la otra.
+   */
+  const holdDirty = (path: string, lo: number, hi: number) => {
+    if (!editing || !dirty()) return false;
+    if (!(editing.path === path && (lo === hi ? editing.end === hi : editing.start === lo && editing.end === hi))) setWarn('busy');
+    requestAnimationFrame(() => inputRef.current?.focus());
+    return true;
   };
   /** Abre el formulario sobre las filas `lo` a `hi` (tras un arrastre). Si la última ya tiene nota, se edita esa. */
   const openRange = (f: (typeof files)[number], lo: number, hi: number, pivot: number, from: HTMLElement) => {
+    if (holdDirty(f.path, lo, hi)) return;
     returnTo.current = from;
     const key = f.rows.keys[hi];
     const note = key ? byKey.get(key) : undefined;
     setEditing({ path: f.path, start: lo, end: hi, pivot, original: note && key ? key : null });
     setDraft(note?.text ?? '');
+    setWarn(null);
     requestAnimationFrame(() => inputRef.current?.focus());
   };
   const endDrag = () => {
@@ -210,6 +229,7 @@ export default function DiffView({
   const close = () => {
     setEditing(null);
     setDraft('');
+    setWarn(null);
     // El foco vuelve a donde estaba (el botón de la línea o Editar), para seguir con el teclado.
     const el = returnTo.current;
     requestAnimationFrame(() => (el?.isConnected ? el.focus() : null));
@@ -467,12 +487,17 @@ export default function DiffView({
                                     maxLength={LIMITS.note}
                                     value={draft}
                                     placeholder={tn('placeholder')}
-                                    onChange={(e) => setDraft(e.target.value)}
+                                    onChange={(e) => {
+                                      setDraft(e.target.value);
+                                      setWarn(null);
+                                    }}
                                     onKeyDown={(e) => {
                                       if (e.key === 'Escape') {
                                         e.preventDefault();
                                         e.stopPropagation();
-                                        close();
+                                        // Con algo escrito sin guardar, el primer Esc avisa y el segundo lo descarta.
+                                        if (warn !== 'esc' && dirty()) setWarn('esc');
+                                        else close();
                                       }
                                       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                                         e.preventDefault();
@@ -485,6 +510,9 @@ export default function DiffView({
                                     <span className="cw-note-shift"> {tn('shift')}</span>
                                     <span className="cw-note-hold"> {tn('hold')}</span></span>
                                 </label>
+                                <p className="ui-help cw-note-warn" role="status" data-testid="crew-note-warn" data-warn={warn ?? undefined}>
+                                  {warn === 'esc' ? tn('escAgain') : warn === 'busy' ? tn('busy') : ''}
+                                </p>
                                 <div className="cw-note-actions">
                                   <button type="button" className="btn" onClick={close} data-testid="crew-note-cancel">
                                     {tn('cancel')}
