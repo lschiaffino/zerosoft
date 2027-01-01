@@ -514,7 +514,7 @@
   "footer": {
     "colExplore": "Explore",
     "tagline": "Made of zeros.",
-    "copyright": "© 2026 zerosoft.ai",
+    "copyright": "© {year} zerosoft.ai",
     "colProduct": "Product",
     "colResources": "Resources",
     "colCompany": "Company",
