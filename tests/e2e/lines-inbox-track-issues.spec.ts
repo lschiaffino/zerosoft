@@ -142,6 +142,8 @@ for (const width of [1280, 390]) {
     await inbox.getByTestId('wa-track-identifier').fill(body.issue.identifier);
     await inbox.getByTestId('wa-track-submit').click();
     await expect(inbox.getByTestId('wa-track-error')).toBeVisible();
+    // El foco vuelve al campo, así el Esc es del formulario y no de la app.
+    await expect(inbox.getByTestId('wa-track-identifier')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(inbox.getByTestId('wa-track-form')).toHaveCount(0);
     await expect(inbox).toBeVisible();

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { fetchAllTrackTeams } from './fetchAllTeams';
@@ -44,6 +44,13 @@ export default function WaChatTrackIssues({
   const [identifier, setIdentifier] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Con un error el foco vuelve al campo: el botón de enviar se deshabilitó mientras esperaba y el foco quedó en el
+  // body, donde el Esc es de la app (cierra el panel del chat) y no del formulario.
+  useEffect(() => {
+    if (error && mode !== 'idle') formRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+  }, [error, mode]);
 
   useEffect(() => {
     let live = true;
@@ -177,6 +184,7 @@ export default function WaChatTrackIssues({
         )
       ) : (
         <form
+          ref={formRef}
           className="wa-track-form"
           data-testid="wa-track-form"
           onSubmit={(e) => {
