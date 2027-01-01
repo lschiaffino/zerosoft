@@ -25,7 +25,7 @@ export const AGG_FNS = ['count', 'distinct', 'sum', 'avg', 'min', 'max'] as cons
 export type AggFn = (typeof AGG_FNS)[number];
 export const BUCKETS = ['day', 'week', 'month', 'year'] as const;
 export type Bucket = (typeof BUCKETS)[number];
-export const VIZ_TYPES = ['auto', 'table', 'number', 'line', 'bar', 'area', 'pie', 'funnel'] as const;
+export const VIZ_TYPES = ['auto', 'table', 'number', 'line', 'bar', 'area', 'pie', 'funnel', 'progress'] as const;
 export type VizType = (typeof VIZ_TYPES)[number];
 
 const ident = z.string().trim().min(1).max(200);
@@ -78,6 +78,8 @@ export const vizSchema = z.object({
   type: z.enum(VIZ_TYPES).default('auto'),
   x: z.string().max(260).optional(),
   y: z.array(z.string().max(260)).max(6).optional(),
+  /** Meta de la visualización Progreso: el número se muestra contra este valor. */
+  goal: z.number().positive().max(1e15).optional(),
 });
 export type Viz = z.infer<typeof vizSchema>;
 
