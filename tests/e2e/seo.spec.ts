@@ -326,6 +326,27 @@ test('índices con datos estructurados y descripciones que entran en el buscador
   }
 });
 
+test('el changelog va en páginas: la 2 es canónica de sí misma y una de más da 404', async ({ page, request }) => {
+  await page.goto('/es/changelog', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.cl-entry')).toHaveCount(40);
+  const older = page.locator('.cl-pager a[rel="next"]');
+  await expect(older).toHaveAttribute('href', '/es/changelog?page=2');
+  await expect(page.locator('.cl-pager a[rel="prev"]')).toHaveCount(0);
+
+  await page.goto('/es/changelog?page=2', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/es\/changelog\?page=2$/);
+  await expect(page.locator('link[rel="alternate"][hreflang="pt"]')).toHaveAttribute('href', /\/pt\/changelog\?page=2$/);
+  await expect(page).toHaveTitle(/página 2/);
+  await expect(page.locator('.cl-pager a[rel="prev"]')).toHaveAttribute('href', '/es/changelog');
+  expect(await page.locator('h1').count()).toBe(1);
+
+  for (const bad of ['/es/changelog?page=9999', '/es/changelog?page=abc']) {
+    expect((await request.get(bad)).status(), bad).toBe(404);
+  }
+  const first = await request.get('/en/changelog');
+  expect((await first.text()).length, 'HTML de /en/changelog').toBeLessThan(1_000_000);
+});
+
 test('/feed sigue siendo de los links cortos: un link con ese slug resuelve', async ({ request }) => {
   const made = await request.post('/api/links', { data: { url: 'https://example.com/feed-target', slug: 'feed' } });
   expect(made.ok(), await made.text()).toBe(true);
