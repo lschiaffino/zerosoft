@@ -2140,6 +2140,8 @@
       "gifs": "Painel de GIFs",
       "stickers": "Painel de figurinhas",
       "editLast": "Editar sua última mensagem (com o campo da mensagem vazio)",
+      "voiceFaster": "Mensagem de voz mais rápida (enquanto toca)",
+      "voiceSlower": "Mensagem de voz mais lenta (enquanto toca)",
       "sendDone": "Enviar e fechar a conversa",
       "sendDoneInbox": "Enviar e marcar a conversa como feita",
       "mac": "No Mac, Ctrl+Option ou Cmd+Ctrl."

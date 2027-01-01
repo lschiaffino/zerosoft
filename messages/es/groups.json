@@ -2140,6 +2140,8 @@
       "gifs": "Panel de GIF",
       "stickers": "Panel de stickers",
       "editLast": "Editar tu último mensaje (con el campo del mensaje vacío)",
+      "voiceFaster": "Nota de voz más rápida (mientras suena)",
+      "voiceSlower": "Nota de voz más lenta (mientras suena)",
       "sendDone": "Enviar y cerrar el chat",
       "sendDoneInbox": "Enviar y marcar el chat como hecho",
       "mac": "En Mac, Ctrl+Option o Cmd+Ctrl."

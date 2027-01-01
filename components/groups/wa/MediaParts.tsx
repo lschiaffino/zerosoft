@@ -12,6 +12,7 @@ import { mediaBox, mediaBoxStyle, mediaFit, placeholderBox } from './media-box';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { nextVoiceInRun } from '@/lib/wa-voice-chain';
 import { onePlayerProps, watchOnePlayer } from '@/lib/one-player';
+import { voiceSpeedStep } from './wa-shortcuts';
 
 const SPEEDS = [1, 1.5, 2];
 const POS_KEY = 'wa-voice-pos:';
@@ -262,6 +263,24 @@ export function VoicePlayer({
     setSpeed(next);
     writeStore(SPEED_KEY, String(next));
   };
+
+  // Shift+. y Shift+, cambian la velocidad de la que suena, como en WhatsApp Web (suena una sola a la vez).
+  useEffect(() => {
+    if (!playing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat) return;
+      const step = voiceSpeedStep(e);
+      if (!step) return;
+      e.preventDefault();
+      setSpeed((cur) => {
+        const next = SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, SPEEDS.indexOf(cur) + step))] ?? cur;
+        writeStore(SPEED_KEY, String(next));
+        return next;
+      });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [playing]);
 
   return (
     <div
