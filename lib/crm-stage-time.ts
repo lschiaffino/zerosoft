@@ -22,6 +22,28 @@ export function stageEnteredSql(alias: string): string {
 }
 
 /**
+ * Órdenes de la tabla de deals por tiempo en la etapa: `time_in_stage` pone
+ * primero al que lleva más tiempo parado; `time_in_stage_asc`, al más nuevo.
+ * Los cerrados y los que no tienen fecha van al final en los dos.
+ */
+export const TIME_IN_STAGE_SORTS = ['time_in_stage', 'time_in_stage_asc'] as const;
+export type TimeInStageSort = (typeof TIME_IN_STAGE_SORTS)[number];
+
+/** ORDER BY de esos dos órdenes sobre el alias `alias` (los mismos días que stageDays). */
+export function timeInStageOrderSql(alias: string, longestFirst: boolean): string {
+  const entered = stageEnteredSql(alias);
+  return `(${alias}.closed_at IS NOT NULL OR ${entered} IS NULL), ${entered} ${longestFirst ? 'ASC' : 'DESC'}, ${alias}.id`;
+}
+
+/**
+ * Días enteros en la etapa en SQL, la misma cuenta que stageDays: NULL si el
+ * deal está cerrado o no tiene fecha (el filtro "más de N días" no los trae).
+ */
+export function timeInStageDaysSql(alias: string): string {
+  return `(CASE WHEN ${alias}.closed_at IS NULL THEN MAX(0, CAST(julianday('now') - julianday(${stageEnteredSql(alias)}) AS INTEGER)) END)`;
+}
+
+/**
  * Días enteros en la etapa desde `enteredAt` ('YYYY-MM-DD HH:MM:SS' UTC o ISO).
  * null sin fecha o si el deal está cerrado (ganado o perdido: no está "parado").
  */

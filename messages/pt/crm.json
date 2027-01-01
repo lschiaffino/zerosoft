@@ -2024,6 +2024,7 @@
       "forecastCategory": "Categoria de forecast",
       "lostReason": "Motivo da perda",
       "closedAt": "Data de fechamento real",
+      "timeInStage": "Tempo na etapa (dias)",
       "dealStatus": "Status do negócio",
       "pipeline": "Pipeline"
     },
