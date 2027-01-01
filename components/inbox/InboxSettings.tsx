@@ -165,9 +165,12 @@ function WhatsappCard({
   available,
   canAdd = false,
   showPrivacy = true,
+  openProfile = false,
   onChange,
 }: {
   account: InboxAccountDto | undefined;
+  /** Ctrl+Alt+P en la bandeja (el perfil de WhatsApp Web): abre el perfil de este número al llegar. */
+  openProfile?: boolean;
   available: boolean;
   canAdd?: boolean;
   /** La nota de privacidad va una vez, en el primer número: es la misma para todos. */
@@ -183,7 +186,7 @@ function WhatsappCard({
   const [linking, setLinking] = useState<false | 'link' | 'resync' | 'add'>(false);
   const [err, setErr] = useState('');
   const [confirm, setConfirm] = useState<'' | 'unlink' | 'remove' | 'resync'>('');
-  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(openProfile && account?.status === 'connected');
   const tp = useTranslations('inboxWa.profile');
 
   const unlink = async () => {
@@ -761,10 +764,13 @@ export default function InboxSettings({
   gmailResult,
   outlookResult = null,
   canManageInternal = false,
+  openProfile = null,
 }: {
   initial: InboxStateDto;
   gmailResult: string | null;
   outlookResult?: string | null;
+  /** El número cuyo perfil abrir (Ctrl+Alt+P en la bandeja); si no está conectado, el primero conectado. */
+  openProfile?: string | null;
   canManageInternal?: boolean;
 }) {
   const t = useTranslations('inbox.settings');
@@ -783,6 +789,7 @@ export default function InboxSettings({
   const was = state.accounts.filter((a) => a.kind === 'whatsapp');
   // El último número vinculado ofrece agregar otro (las cuentas sin vincular no cuentan: se reusan al agregar).
   const lastLinked = [...was].reverse().find((a) => a.status === 'connected');
+  const profileId = openProfile ? (was.find((a) => a.id === openProfile && a.status === 'connected') ?? was.find((a) => a.status === 'connected'))?.id : undefined;
   const canAddWa = was.filter((a) => a.status === 'connected' || a.address).length < MAX_WHATSAPP_ACCOUNTS;
   const gmail = state.accounts.filter((a) => a.kind === 'gmail' && a.mail !== 'outlook');
   const outlookAccounts = state.accounts.filter((a) => a.kind === 'gmail' && a.mail === 'outlook');
@@ -827,6 +834,7 @@ export default function InboxSettings({
               available={state.available.whatsapp}
               canAdd={!!a && canAddWa && a.id === lastLinked?.id}
               showPrivacy={i === 0}
+              openProfile={!!a && a.id === profileId}
               onChange={() => void reload()}
             />
           ))}
