@@ -353,6 +353,9 @@ export function Dropdown({
 }
 
 const DATE_PRESETS: Array<{ op: FilterOperator; value: string; key: string }> = [
+  // Días calendario (Linear: "Today" / "Yesterday" con is / is not).
+  { op: 'is', value: 'today', key: 'today' },
+  { op: 'is', value: '-1d', key: 'yesterday' },
   { op: 'before', value: 'today', key: 'overdue' },
   { op: 'after', value: '-1d', key: 'fromToday' },
   { op: 'before', value: '+7d', key: 'next7' },
@@ -669,6 +672,7 @@ export default function IssueFilters({
         ...DATE_PRESETS.map((p) => ({
           key: p.key,
           label: tf(`preset.${p.key}`),
+          testId: `track-filter-date-${p.key}`,
           icon: <TrackIcon name="calendar" size={13} />,
           onPick: () => {
             addRule({ field, op: p.op, values: [p.value] });
@@ -850,7 +854,7 @@ export default function IssueFilters({
                   <KeyMenu
                     ariaLabel={fieldLabel(rule.field)}
                     searchable={false}
-                    items={['today', '-7d', '-30d', '+7d', '+30d'].map((v) => ({
+                    items={['today', '-1d', '-7d', '-30d', '+7d', '+30d'].map((v) => ({
                       key: v,
                       label: tf(`rel.${v}`),
                       checked: rule.values[0] === v,
