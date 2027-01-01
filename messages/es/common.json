@@ -405,8 +405,8 @@
     }
   },
   "auth": {
-    "title": "Entrá a zerosoft",
-    "sub": "Entrás con Google o con un código que te mandamos por email. No hay contraseña que crear.",
+    "title": "Entrá o creá tu cuenta",
+    "sub": "Con Google o con un código que te mandamos por email. Si es tu primera vez, así se crea la cuenta. No hay contraseña.",
     "google": "Continuar con Google",
     "legal": "Al entrar aceptás los <terms>Términos</terms> y la <privacy>Privacidad</privacy>.",
     "desktopHint": "Seguí el inicio de sesión en tu navegador. La app vuelve acá sola.",
