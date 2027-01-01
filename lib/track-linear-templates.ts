@@ -28,6 +28,7 @@ export interface LinearTemplateSubIssue {
   title: string;
   description: string;
   priority: Priority;
+  stateLinearId: string | null;
   assigneeLinearId: string | null;
   estimate: number | null;
 }
@@ -198,6 +199,7 @@ function subIssue(raw: unknown): LinearTemplateSubIssue | null {
     title,
     description: description(d),
     priority: normalizePriority(d.priority ?? 0),
+    stateLinearId: idOrNull(d.stateId),
     assigneeLinearId: idOrNull(d.assigneeId),
     estimate: normalizeEstimate(d.estimate),
   };
