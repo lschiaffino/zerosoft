@@ -81,7 +81,7 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
   const table = LIST_ENTITY_TABLE[entity];
   const scope = await sessionScope(user);
   const visible =
-    table === 'crm_tickets' || table === 'crm_leads'
+    table === 'crm_tickets' || table === 'crm_leads' || table === 'crm_object_records'
       ? await canSeeOwnedRow(user.id, table, recordId, scope)
       : await canSeeRecord(user.id, table, recordId, scope);
   if (!visible) return notFound();

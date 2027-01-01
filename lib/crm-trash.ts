@@ -249,8 +249,8 @@ export async function trashRecords(
       if (tags.length) snap.tables.push({ table: 'crm_record_tags', rows: tags.map(encodeRow) });
     }
     if (actRef) {
-      // Las listas estáticas de empresas, deals, tickets y leads (las borra un trigger, no una FK; las de contactos van por su FK).
-      if (entity === 'company' || entity === 'deal' || entity === 'ticket' || entity === 'lead') {
+      // Las listas estáticas de empresas, deals, tickets, leads y registros de objetos propios (las borra un trigger, no una FK; las de contactos van por su FK).
+      if (entity === 'company' || entity === 'deal' || entity === 'ticket' || entity === 'lead' || entity === 'object_record') {
         const inLists = (await db
           .prepare('SELECT r.* FROM crm_list_records r JOIN crm_lists l ON l.id = r.list_id WHERE r.record_id = ? AND l.user_id = ?')
           .all(id, userId)) as Row[];
