@@ -197,6 +197,7 @@
     "too_long": "Um registro não pode passar de 24 horas.",
     "in_use": "Esta tarefa tem horas. Arquive-a.",
     "duplicate": "Já existe um com esse nome.",
+    "client_archived": "Há um cliente arquivado com esse nome. Restaure-o em Ajustes para usá-lo.",
     "unauthorized": "Sua sessão terminou. Entre de novo.",
     "rate_limited": "Muitas mudanças seguidas. Espere um minuto.",
     "not_assigned": "Você não está na equipe deste projeto. Peça a um dono ou admin para incluir você.",
