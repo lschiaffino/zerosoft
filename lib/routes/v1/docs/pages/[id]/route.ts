@@ -28,10 +28,16 @@ const patchSchema = z.object({
   /** Reemplaza el contenido (las bases de la página se conservan). */
   markdown: z.string().max(400_000).optional(),
   blocks: z.array(docsBlockSchema).max(1000).optional(),
+  /** Buscar y reemplazar texto exacto sin reescribir la página (los bloques conservan su id). */
+  replace: z
+    .array(z.object({ find: z.string().min(1).max(5000), with: z.string().max(20_000), all: z.boolean().optional() }))
+    .min(1)
+    .max(50)
+    .optional(),
   archived: z.boolean().optional(),
 });
 
-/** PATCH /api/v1/docs/pages/:id — título, ícono, contenido o papelera. */
+/** PATCH /api/v1/docs/pages/:id — título, ícono, contenido (entero o buscar y reemplazar) o papelera. */
 export async function PATCH(req: Request, props: Params) {
   const { id } = await props.params;
   const ctx = await docsApi(req, 'docs:write');
@@ -39,8 +45,8 @@ export async function PATCH(req: Request, props: Params) {
   const parsed = patchSchema.safeParse(await v1Body(req));
   if (!parsed.success) return apiError(400, 'invalid_input', parsed.error.issues[0]?.message ?? 'Invalid request body.');
   try {
-    const { icon, ...rest } = parsed.data;
-    return NextResponse.json({ data: await updatePage(ctx.actor, id, { ...rest, ...(icon !== undefined ? { icon } : {}), blocks: rest.blocks as never }) });
+    const { icon, replace, ...rest } = parsed.data;
+    return NextResponse.json({ data: await updatePage(ctx.actor, id, { ...rest, ...(icon !== undefined ? { icon } : {}), ...(replace ? { textEdits: replace } : {}), blocks: rest.blocks as never }) });
   } catch (err) {
     return docsV1Error(err);
   }

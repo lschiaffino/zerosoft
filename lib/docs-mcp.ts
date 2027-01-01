@@ -109,6 +109,41 @@ const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: 'replace_text',
+    title: 'Replace text in a page',
+    description:
+      'Finds exact text in a page and replaces it, without rewriting the rest: blocks keep their formatting, comments and place. Each find must appear exactly once (copy enough surrounding text to make it unique) unless all is true. Matches are inside one block (paragraph, heading, list item, caption or table cell) and skip page links, dates and equations. If any find fails, nothing changes.',
+    scope: 'docs:write',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      required: ['pageId', 'edits'],
+      properties: {
+        pageId: { type: 'string' },
+        edits: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 50,
+          items: {
+            type: 'object',
+            required: ['find', 'with'],
+            properties: { find: { type: 'string', minLength: 1 }, with: { type: 'string' }, all: { type: 'boolean', description: 'Replace every match' } },
+          },
+        },
+      },
+    },
+    run: async (ctx, a) => {
+      const edits = (Array.isArray(a.edits) ? a.edits : [])
+        .slice(0, 50)
+        .map((e) => values(e))
+        .filter((e): e is Record<string, unknown> => Boolean(e && typeof e.find === 'string' && e.find && typeof e.with === 'string'))
+        .map((e) => ({ find: str(e.find, 5000)!, with: str(e.with, 20_000)!, all: e.all === true }));
+      if (!edits.length) throw new DocsPlatformError('invalid_input:edits needs find and with', 400);
+      const page = await updatePage(ctx.actor, str(a.pageId, 100) ?? '', { textEdits: edits });
+      return { id: page.id, replaced: page.replaced ?? 0, updatedAt: page.updatedAt };
+    },
+  },
+  {
     name: 'list_databases',
     title: 'List databases',
     description: 'Lists the databases the key owner can read, with their properties and options.',
