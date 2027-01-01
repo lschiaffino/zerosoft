@@ -441,7 +441,9 @@ describe('ronda 3: de quién es lo que no salió, reintentos y tiempos', () => {
 describe('ronda 4', () => {
   it('8: un borrador con la clave vieja (sin la persona) pasa a la nueva la primera vez que se lee', () => {
     const data = new Map<string, string>();
-    vi.stubGlobal('sessionStorage', { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) });
+    const area = { length: 0, key: () => null, getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+    // Los borradores viven en localStorage (linesDraftStorage); la copia de la pestaña (sessionStorage) no importa acá.
+    vi.stubGlobal('window', { localStorage: area, sessionStorage: { length: 0, key: () => null, getItem: () => null, setItem: () => undefined, removeItem: () => undefined } });
     data.set('gr-draft:chat-9', 'lo que estaba escribiendo');
     const key = linesDraftKey('persona-a', 'chat-9');
     expect(data.get(key)).toBe('lo que estaba escribiendo');

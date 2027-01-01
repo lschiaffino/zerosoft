@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import EmptyState from '@/components/ui/EmptyState';
 import type { ChatDto } from '@/lib/groups';
-import { LINES_DRAFT_PREFIX } from '@/lib/optimistic-send';
+import { LINES_DRAFT_PREFIX, linesDraftStorage } from '@/lib/optimistic-send';
 import { api, useRelativeTime } from './ui';
 import { useToast } from './toast';
 import { discardLinesDraft, draftPreview, listLinesDrafts } from './lines-drafts';
@@ -13,17 +13,11 @@ import { discardLinesDraft, draftPreview, listLinesDrafts } from './lines-drafts
 type Row = { chat: Pick<ChatDto, 'id' | 'name' | 'lastMessageAt'>; text: string };
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; rows: Row[] };
 
-function store(): Storage | null {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
+const store = linesDraftStorage;
 
 /**
  * Lines, la vista Borradores (la contraparte de Borradores de Inbox, como en Superhuman y Gmail): cada chat con algo
- * escrito sin mandar en esta pestaña, con su texto, para retomarlo o descartarlo. Los borradores de Lines viven en el
+ * escrito sin mandar en este navegador, con su texto, para retomarlo o descartarlo. Los borradores de Lines viven en el
  * navegador (./lines-drafts.ts): mandarlo o vaciar el campo en el chat lo saca de la lista. Un chat que ya no está o
  * que quien mira dejó de ver no aparece.
  */
@@ -54,7 +48,7 @@ export default function LinesDrafts({ me }: { me: string }) {
 
   useEffect(() => {
     void load();
-    // Otra pestaña no comparte sessionStorage; volver a esta (después de mandar o escribir en un chat) relee la lista.
+    // Lo escrito o mandado en otra pestaña llega por `storage`; volver a esta pestaña relee la lista igual.
     const onShow = () => document.visibilityState === 'visible' && void load();
     const onStorage = (e: StorageEvent) => e.key?.startsWith(`${LINES_DRAFT_PREFIX}${me}:`) && void load();
     document.addEventListener('visibilitychange', onShow);
