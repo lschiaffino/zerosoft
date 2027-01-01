@@ -50,9 +50,9 @@ export const VIEW_STATE_KEYS: Record<ViewEntity, readonly string[]> = {
   meetings: ['range', 'owner', 'outcome', 'q', 'sort', 'cols', 'freeze'],
   // Llamadas: fechas, owner, resultado, dirección, canal, texto, orden y columnas (lib/crm-calls-index-shared.ts).
   calls: ['range', 'owner', 'outcome', 'direction', 'channel', 'q', 'sort', 'cols', 'freeze'],
-  // Tickets: texto, pipeline, estado (abierto o cerrado), etapa, prioridad, owner (`me` = quien mira), lista estática, filtro
+  // Tickets: texto, pipeline, estado (abierto o cerrado), etapa, prioridad, SLA vencido o por vencer, owner (`me` = quien mira), lista estática, filtro
   // avanzado, orden y columnas (lib/crm-tickets.ts). La tabla o el tablero no son de la vista.
-  tickets: ['q', 'pipeline', 'status', 'stage', 'priority', 'owner', 'list', 'filters', 'sort', 'cols', 'freeze'],
+  tickets: ['q', 'pipeline', 'status', 'stage', 'priority', 'sla', 'owner', 'list', 'filters', 'sort', 'cols', 'freeze'],
   // Leads: texto, etapa, estado, owner (`me` = quien mira), lista estática, filtro avanzado y orden (lib/crm-leads.ts).
   leads: ['q', 'stage', 'status', 'owner', 'list', 'filters', 'sort'],
 };
