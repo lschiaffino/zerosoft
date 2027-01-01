@@ -1602,7 +1602,13 @@ export default function InboxShell({
                       // WhatsApp Web e Inbox (components/groups/wa/preview-kind.ts).
                       <span className="gr-row-kind" data-testid="row-kind" data-kind={rowKind}>
                         <RowKindIcon size={15} />{' '}
-                        <span>{rowKind === 'poll' ? plainWa(withoutPollMark(c.lastMessagePreview)) || t('media.poll') : plainWa(mediaText({ preview: c.lastMessagePreview }))}</span>
+                        <span>
+                          {rowKind === 'poll'
+                            ? plainWa(withoutPollMark(c.lastMessagePreview)) || t('media.poll')
+                            : rowKind === 'videoNote' && c.lastMessagePreview.trim() === '[video]'
+                              ? t('media.videoNote')
+                              : plainWa(mediaText({ preview: c.lastMessagePreview }))}
+                        </span>
                       </span>
                     ) : (
                       <span>{plainWa(mediaText({ preview: c.lastMessagePreview }))}</span>

@@ -1242,6 +1242,7 @@
     "image": "Image",
     "audio": "Audio",
     "video": "Video",
+    "videoNote": "Video message",
     "file": "File",
     "call": "Call",
     "deleted": "Message deleted",

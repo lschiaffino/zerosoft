@@ -1242,6 +1242,7 @@
     "image": "Imagem",
     "audio": "Áudio",
     "video": "Vídeo",
+    "videoNote": "Mensagem de vídeo",
     "file": "Arquivo",
     "call": "Chamada",
     "deleted": "Mensagem apagada",
