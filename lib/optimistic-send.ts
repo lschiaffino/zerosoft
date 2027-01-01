@@ -15,12 +15,79 @@
 export const TEMP_PREFIX = 'tmp-';
 
 /**
- * Dónde quedan los textos de Lines e Inbox que no salieron o esperan la red (localStorage), y los borradores de Lines
- * (sessionStorage). Todo se borra al cerrar sesión (clearOfflineData).
+ * Dónde quedan los textos de Lines e Inbox que no salieron o esperan la red, y los borradores de Lines: todo en
+ * localStorage. Todo se borra al cerrar sesión (clearOfflineData).
  */
 export const UNSENT_LINES_KEY = 'zs:lines-unsent';
 export const UNSENT_INBOX_KEY = 'zs:inbox-unsent';
 export const LINES_DRAFT_PREFIX = 'gr-draft:';
+
+type DraftArea = Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'>;
+
+/** En sessionStorage: esta pestaña ya pasó sus borradores viejos a localStorage (lo que queda ahí son copias). */
+export const LINES_DRAFTS_MOVED_KEY = 'zs:lines-drafts-moved';
+
+/**
+ * Los borradores de Lines que quedaron en sessionStorage (antes vivían ahí, y se perdían al cerrar la pestaña) pasan a
+ * localStorage, una vez por pestaña. Lo que ya hay en localStorage no se pisa: es lo más nuevo de otra pestaña. Después
+ * de la marca, lo que hay en sessionStorage son copias (`mirrorLinesDraft`) y no vuelven a pasar: un borrador mandado
+ * desde otra pestaña no revive al recargar esta. Puro, para los tests.
+ */
+export function moveLinesDrafts(from: DraftArea, to: DraftArea): void {
+  if (from.getItem(LINES_DRAFTS_MOVED_KEY)) return;
+  from.setItem(LINES_DRAFTS_MOVED_KEY, '1');
+  const keys: string[] = [];
+  for (let i = 0; i < from.length; i++) {
+    const k = from.key(i);
+    if (k?.startsWith(LINES_DRAFT_PREFIX)) keys.push(k);
+  }
+  for (const k of keys) {
+    const text = from.getItem(k);
+    if (text && to.getItem(k) === null) to.setItem(k, text);
+    from.removeItem(k);
+  }
+}
+
+let draftsMoved = false;
+
+/**
+ * Dónde viven los borradores de Lines: localStorage, como WhatsApp Web, que guarda lo escrito sin mandar en el
+ * dispositivo. Sobrevive a cerrar la pestaña y al navegador, y lo ven las otras pestañas (Inbox guarda los suyos en el
+ * servidor). La clave lleva a la persona, y cerrar sesión los borra. null sin storage (modo privado estricto).
+ */
+export function linesDraftStorage(): Storage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const local = window.localStorage;
+    if (!draftsMoved) {
+      draftsMoved = true;
+      try {
+        moveLinesDrafts(window.sessionStorage, local);
+      } catch {
+        // Sin sessionStorage (o lleno el local): lo de la pestaña queda donde estaba.
+      }
+    }
+    return local;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * La fila de la lista de chats todavía lee el borrador de sessionStorage (components/groups/InboxShell.tsx, readDraft,
+ * justo después de pedir la clave): cada vez que se pide la clave, la copia de esta pestaña queda igual a localStorage.
+ */
+export function mirrorLinesDraft(key: string): void {
+  const local = linesDraftStorage();
+  if (!local) return;
+  try {
+    const text = local.getItem(key);
+    if (text === null) window.sessionStorage.removeItem(key);
+    else window.sessionStorage.setItem(key, text);
+  } catch {
+    // Sin sessionStorage: la fila no muestra el borrador; el chat lo tiene igual.
+  }
+}
 
 export const isTempId = (id: string): boolean => id.startsWith(TEMP_PREFIX);
 
