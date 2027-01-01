@@ -112,6 +112,9 @@
     "database_not_found": "Esse banco não está mais conectado."
   },
   "result": {
+    "progressNoGoal": "Defina uma meta para ver o progresso.",
+    "progressGoal": "Meta {goal}",
+    "progressLabel": "Progresso de {name}",
     "noRows": "Sem linhas.",
     "chartSummary": "Gráfico de {series} em {points} pontos",
     "other": "Outros",
@@ -187,7 +190,9 @@
     "bar": "Barras",
     "area": "Área",
     "pie": "Pizza",
-    "funnel": "Funil"
+    "funnel": "Funil",
+    "progress": "Progresso",
+    "goal": "Meta"
   },
   "share": {
     "button": "Compartilhar",

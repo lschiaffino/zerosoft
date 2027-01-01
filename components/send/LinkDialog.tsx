@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import type { LinkDto } from '@/lib/send/core';
+import type { LinkDto, SendLinkDefaults } from '@/lib/send/core';
 import { cleanAccessList, entriesFromCsv, MAX_ACCESS_CSV_BYTES, MAX_ACCESS_ENTRIES, splitAccessText } from '@/lib/send/access-list';
 import { MAX_AGREEMENT_CHARS, MAX_BUTTON_LABEL } from '@/lib/send/types';
 import { api, SendDialog, useErrorText } from './ui';
@@ -20,6 +20,7 @@ export default function LinkDialog({
   link,
   createUrl,
   templates,
+  defaults,
   onClose,
   onSaved,
 }: {
@@ -27,18 +28,20 @@ export default function LinkDialog({
   link: LinkDto | null;
   createUrl: string;
   templates: Array<{ id: string; name: string }>;
+  /** Lo que un link nuevo trae prendido (ajustes de Send). */
+  defaults: SendLinkDefaults;
   onClose: () => void;
   onSaved: (link: LinkDto, created: boolean) => void;
 }) {
   const t = useTranslations('send.link');
   return (
     <SendDialog open={open} title={link ? t('editTitle') : t('newTitle')} onClose={onClose}>
-      {open && <LinkForm key={link?.id ?? 'new'} link={link} createUrl={createUrl} templates={templates} onClose={onClose} onSaved={onSaved} />}
+      {open && <LinkForm key={link?.id ?? 'new'} link={link} createUrl={createUrl} templates={templates} defaults={defaults} onClose={onClose} onSaved={onSaved} />}
     </SendDialog>
   );
 }
 
-function LinkForm({ link, createUrl, templates, onClose, onSaved }: { link: LinkDto | null; createUrl: string; templates: Array<{ id: string; name: string }>; onClose: () => void; onSaved: (link: LinkDto, created: boolean) => void }) {
+function LinkForm({ link, createUrl, templates, defaults, onClose, onSaved }: { link: LinkDto | null; createUrl: string; templates: Array<{ id: string; name: string }>; defaults: SendLinkDefaults; onClose: () => void; onSaved: (link: LinkDto, created: boolean) => void }) {
   const t = useTranslations('send.link');
   const tc = useTranslations('send.common');
   const errorText = useErrorText();
@@ -53,7 +56,7 @@ function LinkForm({ link, createUrl, templates, onClose, onSaved }: { link: Link
   const [allowDownload, setAllowDownload] = useState(link?.allowDownload ?? false);
   const [accessMode, setAccessMode] = useState(link?.accessMode ?? 'none');
   const [accessText, setAccessText] = useState((link?.accessList ?? []).join('\n'));
-  const [watermark, setWatermark] = useState(link?.watermark ?? false);
+  const [watermark, setWatermark] = useState(link?.watermark ?? defaults.watermark);
   const [nda, setNda] = useState(link?.ndaTemplateId ?? '');
   const [agreement, setAgreement] = useState(link?.agreement ?? '');
   const [message, setMessage] = useState(link?.message ?? '');
@@ -222,6 +225,7 @@ function LinkForm({ link, createUrl, templates, onClose, onSaved }: { link: Link
             <span>
               {t('watermark')}
               <small>{t('watermarkHelp')}</small>
+              {!link && defaults.watermark && <small data-testid="link-watermark-default">{t('watermarkDefault')}</small>}
             </span>
           </label>
           <div className="sd-field">
