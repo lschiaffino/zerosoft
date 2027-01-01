@@ -385,6 +385,23 @@ export default function QuestionEditor({
             ))}
           </div>
         )}
+        {result && viz.type === 'progress' && (
+          <label className="bi-goal">
+            <span className="bi-muted">{t('viz.goal')}</span>
+            <input
+              type="number"
+              min="0"
+              step="any"
+              className="input"
+              value={viz.goal ?? ''}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setViz({ ...viz, goal: e.target.value !== '' && Number.isFinite(n) && n > 0 ? n : undefined });
+              }}
+              data-testid="bi-goal"
+            />
+          </label>
+        )}
         {result && (
           <span className="bi-muted bi-meta">
             {result.cached ? t('editor.cached') : t('editor.ms', { ms: String(result.ms) })}
