@@ -4,7 +4,7 @@ import PanelSplitters from '@/components/groups/PanelSplitters';
 import { INBOX_LAYOUT, inboxPanelsKey } from '@/lib/groups-panels';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Link, usePathname } from '@/i18n/navigation';
+import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useChatLock } from '@/components/chat-lock/useChatLock';
 import ChatLockGate from '@/components/chat-lock/ChatLockGate';
 import EmptyState from '@/components/ui/EmptyState';
@@ -219,6 +219,7 @@ export default function InboxApp(props: {
   // La vista o carpeta sale de la URL. Cambiarla (pestañas, sidebar, atrás y adelante) solo cambia la lista:
   // la pantalla, el chat abierto y lo escrito en el composer quedan como están (ver ./nav.ts).
   const pathname = usePathname();
+  const router = useRouter();
   const route = useMemo(() => parseInboxPath(pathname), [pathname]);
   const view = route ? route.view : props.view;
   const tl = useTranslations('inboxWa.chatLock');
@@ -1494,8 +1495,23 @@ export default function InboxApp(props: {
             pin: () => act('pin'),
             archive: () => act('toggleArchive'),
             mute: () => act('toggleMute'),
+            // Borrar el chat abierto (Ctrl+Alt+Backspace de WhatsApp Web), con la confirmación de "Sacar de Inbox".
+            deleteChat: () => {
+              if (!openId) return;
+              setMoreFor(openId);
+              setMoreConfirm(true);
+              setMoreOpen(true);
+            },
           }
         : {}),
+      // Perfil (Ctrl+Alt+P) y Ajustes (Ctrl+Alt+,) de WhatsApp Web. El perfil es el del número del chat abierto, o el
+      // del primero conectado (Ajustes lo elige si ese no está conectado).
+      profile: () => {
+        const th = openId ? threads.find((x) => x.id === openId) : undefined;
+        const wa = th?.channel === 'whatsapp' ? th.accountId : (accountsRef.current.find((a) => a.kind === 'whatsapp' && a.status === 'connected')?.id ?? '');
+        router.push(`/app/inbox/settings?profile=${encodeURIComponent(wa || 'any')}#accounts`);
+      },
+      settings: () => router.push('/app/inbox/settings'),
     },
     !modalOpen,
   );

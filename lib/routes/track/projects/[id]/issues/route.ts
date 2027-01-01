@@ -11,7 +11,7 @@ import { createTemplateSubIssues } from '@/lib/track-template-apply';
 import { getTemplate } from '@/lib/track-templates';
 import { issueCreateSchema } from '@/lib/track-schema';
 import { ISSUE_SORTS } from '@/lib/track-views';
-import { decodeFilter } from '@/lib/track-filter';
+import { decodeFilter, tzOffsetParam } from '@/lib/track-filter';
 import { invalidBody, notFound, pageParams, sortParam, stringArrayParam, trackError, unauthorized, dayParam } from '@/lib/track-http';
 
 export const runtime = 'nodejs';
@@ -45,6 +45,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     dueBefore: sp.get('dueBefore') ?? undefined,
     filter: decodeFilter(sp.get('filter')),
     today: dayParam(sp.get('today')),
+    tzOffset: tzOffsetParam(sp.get('tz')),
     topLevel: sp.get('topLevel') === '1',
     sort: sortParam(sp, ISSUE_SORTS),
     page,
