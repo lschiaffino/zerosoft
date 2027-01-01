@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import Chart from '@/components/analytics/Chart';
 import { chartDateLabel, spansYears } from '@/lib/chart-dates';
-import { formatValue, pickViz } from '@/lib/bi/viz';
+import { formatValue, pickViz, progressPercent } from '@/lib/bi/viz';
 import type { BiResult, Viz } from '@/lib/bi/types';
 import DownloadButtons, { type ServerExport } from './DownloadButtons';
 
@@ -47,6 +47,38 @@ function ResultBody({ result, viz, compact, title, server }: { result: BiResult;
       <div className="bi-number" data-testid="bi-number">
         <span className="bi-number-value">{formatValue(rows[0][col], locale)}</span>
         <span className="bi-number-label">{title ?? columns[col]?.name}</span>
+      </div>
+    );
+  }
+
+  if (resolved.type === 'progress') {
+    const col = resolved.ys[0];
+    const value = toNumber(rows[0][col]);
+    const pct = progressPercent(value, viz.goal);
+    return (
+      <div className="bi-progress" data-testid="bi-progress">
+        <span className="bi-number-value">{formatValue(value, locale)}</span>
+        <span className="bi-number-label">{title ?? columns[col]?.name}</span>
+        {pct === null ? (
+          <p className="bi-muted bi-progress-hint" data-testid="bi-progress-nogoal">{t('progressNoGoal')}</p>
+        ) : (
+          <>
+            <div className="bi-progress-head">
+              <span className="bi-progress-pct" data-testid="bi-progress-pct">{pct}%</span>
+              <span className="bi-muted">{t('progressGoal', { goal: formatValue(viz.goal, locale) })}</span>
+            </div>
+            <div
+              className="bi-funnel-track bi-progress-track"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.min(100, pct)}
+              aria-label={t('progressLabel', { name: title ?? columns[col]?.name ?? '' })}
+            >
+              <span className={`bi-funnel-bar${pct >= 100 ? ' done' : ''}`} style={{ width: `${Math.min(100, pct)}%` }} />
+            </div>
+          </>
+        )}
       </div>
     );
   }

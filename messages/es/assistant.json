@@ -487,6 +487,42 @@
       "draft": "Borrador de respuesta para {chat}, queda en el chat y no se manda",
       "note": "Nota en {chat}, solo la ves vos",
       "schedule": "Mensaje a {chat} el {when}"
+    },
+    "bulk": {
+      "summaryInbox": "{count, plural, one {Aplicar a # chat de Inbox} other {Aplicar a # chats de Inbox}}",
+      "summaryLines": "{count, plural, one {Aplicar a # chat de Lines} other {Aplicar a # chats de Lines}}",
+      "working": "Aplicando…",
+      "result": "Listo: {done} de {total}.",
+      "capLabel": "Tope",
+      "cap": "Hay más chats que cumplen: entran solo los primeros {max}. Volvé a pedirlo para el resto.",
+      "do": {
+        "archive": "Archivar ({count})",
+        "unarchive": "Volver a la bandeja ({count})",
+        "read": "Marcar como leídos ({count})",
+        "unread": "Marcar como no leídos ({count})",
+        "pin": "Fijar ({count})",
+        "unpin": "Dejar de fijar ({count})",
+        "favorite": "Sumar a favoritos ({count})",
+        "unfavorite": "Sacar de favoritos ({count})",
+        "snooze": "Posponer hasta {when} ({count})",
+        "unsnooze": "Quitar el pospuesto ({count})",
+        "addFolder": "Agregar a {folder} ({count})",
+        "removeFolder": "Sacar de {folder} ({count})"
+      },
+      "lines": {
+        "archive": "Archivar ({count})",
+        "unarchive": "Desarchivar ({count})",
+        "read": "Marcar como leídos ({count})",
+        "unread": "Marcar como no leídos ({count})",
+        "close": "Cerrar ({count})",
+        "reopen": "Reabrir ({count})",
+        "pin": "Fijar ({count})",
+        "unpin": "Dejar de fijar ({count})",
+        "mute": "Silenciar ({count})",
+        "unmute": "Volver a avisar ({count})",
+        "flag": "Marcar ({count})",
+        "unflag": "Quitar la marca ({count})"
+      }
     }
   },
   "consentCard": {

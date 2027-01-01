@@ -25,6 +25,8 @@ Después de tocar una ruta de la API:
 NODE_OPTIONS=--max-old-space-size=6144 node scripts/mcp-catalog.mjs
 ```
 
+El script pide ~6 GB. En una máquina chica, pusheá la rama y dejá que el job `check` lo regenere: si queda desactualizado sube el diff como artefacto `mcp-catalog-patch`, y `node scripts/mcp-catalog-apply.mjs` (con `gh` logueado, en la rama) lo baja y lo aplica. El parche sale del merge con main: si main cambió `lib/mcp` después, traé main primero y usá el de la corrida nueva.
+
 `tests/unit/mcp-catalog.test.ts` falla si una ruta no está en el catálogo ni en las exclusiones. Una ruta nueva entra sola al regenerar, así que si no debe estar al alcance de un token (cron, webhook, login, algo con secreto en la URL) hay que sumarla a `EXCLUDE_RULES` con su razón **antes** de regenerar. Una operación sin sesión detectada hace fallar el test hasta decidir qué es (`NO_SESSION_OK`).
 
 Clase de cada operación: DELETE y lo que manda algo afuera, mueve plata o toca muchos registros (`DESTRUCTIVE_EFFECT`) es destructiva, GET es lectura salvo que se alcance SQL de escritura o gaste créditos, lo demás es escritura. Exportaciones y datos sensibles (`auditedRead`) quedan en la auditoría. Lo desconocido nunca es lectura. Un POST que solo lee va a `READ_POST` y un GET que solo escribe auditoría o siembra defaults (o refresca un token o un cache) a `MUTATING_GET_OK`, después de mirar todo el SQL que alcanza con `--report`. Un GET que cambia datos de la persona queda como escritura. La búsqueda de SQL tiene profundidad acotada: una escritura más honda se puede escapar.

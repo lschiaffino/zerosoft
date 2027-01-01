@@ -112,6 +112,9 @@
     "database_not_found": "That database is no longer connected."
   },
   "result": {
+    "progressNoGoal": "Set a goal to see progress.",
+    "progressGoal": "Goal {goal}",
+    "progressLabel": "Progress of {name}",
     "noRows": "No rows.",
     "chartSummary": "Chart of {series} over {points} points",
     "other": "Other",
@@ -187,7 +190,9 @@
     "bar": "Bar",
     "area": "Area",
     "pie": "Pie",
-    "funnel": "Funnel"
+    "funnel": "Funnel",
+    "progress": "Progress",
+    "goal": "Goal"
   },
   "share": {
     "button": "Share",

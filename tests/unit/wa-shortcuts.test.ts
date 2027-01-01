@@ -51,6 +51,18 @@ describe('WhatsApp Web shortcuts (Lines and Inbox)', () => {
     expect(waShortcutOf(key('KeyE', ctrlAlt, true))).toBeNull();
   });
 
+  it('opens the profile and settings and deletes the chat, as on WhatsApp Web (Shift+P stays pin)', () => {
+    expect(waShortcutOf(key('KeyP', ctrlAlt))).toBe('profile');
+    expect(waShortcutOf(key('KeyP', ctrlAltShift))).toBe('pin');
+    expect(waShortcutOf(key('Comma', ctrlAlt))).toBe('settings');
+    expect(waShortcutOf(key('Backspace', ctrlAlt))).toBe('deleteChat');
+    expect(waShortcutOf(key('Backspace', { metaKey: true, ctrlKey: true }))).toBe('deleteChat');
+    // Ctrl+Backspace (borrar una palabra) y AltGr no son atajos.
+    expect(waShortcutOf(key('Backspace', { ctrlKey: true }))).toBeNull();
+    expect(waShortcutOf(key('KeyP', ctrlAlt, true))).toBeNull();
+    expect(WA_SHORTCUT_KEYS.find((s) => s.id === 'deleteChat')?.keys).toEqual(['Ctrl', 'Alt', '⌫']);
+  });
+
   it('takes Cmd+Ctrl on a Mac too', () => {
     expect(waShortcutOf(key('KeyU', { metaKey: true, ctrlKey: true, shiftKey: true }))).toBe('unread');
     expect(waShortcutOf(key('KeyN', { metaKey: true, ctrlKey: true }))).toBe('newChat');

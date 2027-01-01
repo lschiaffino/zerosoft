@@ -24,6 +24,7 @@ import {
   BACKFILL_BATCH,
   BRANCH_OPS,
   NO_PATH,
+  CRITERIA_ENTITIES,
   CRITERIA_TRIGGER,
   MAX_BACKFILL_ENROLL,
   MAX_BACKFILL_SCAN,
@@ -744,14 +745,19 @@ export async function unenrollRun(workspaceId: string, workflowId: string, runId
   return res.changes > 0;
 }
 
+/** Tabla de los registros de una entidad con criterios (contactos, empresas, deals, tickets y leads). */
+function criteriaTable(entity: CriteriaEntity): string {
+  return isOwnedEntity(entity) ? OWNED_TABLE[entity] : RECORD_TABLE[entity];
+}
+
 /** Entidades de los disparadores "cumple los criterios" del workflow (en orden). */
-export function criteriaTriggerEntities(workflow: Pick<Workflow, 'triggers'>): RecordEntity[] {
+export function criteriaTriggerEntities(workflow: Pick<Workflow, 'triggers'>): CriteriaEntity[] {
   return [...new Set(workflow.triggers.filter((x) => x.type === CRITERIA_TRIGGER).map((x) => criteriaEntity(x.config)))];
 }
 
 /** Por dónde sigue una pasada que se cortó en un tope: entidad y el último registro revisado. */
 export interface BackfillCursor {
-  entity: RecordEntity;
+  entity: CriteriaEntity;
   createdAt: string;
   id: string;
 }
@@ -814,7 +820,7 @@ export async function enrollExistingRecords(
     const cursor = n === 0 && after ? after : null;
     const rows = (await db
       .prepare(
-        `SELECT * FROM ${RECORD_TABLE[entity]} t WHERE t.user_id = ?
+        `SELECT * FROM ${criteriaTable(entity)} t WHERE t.user_id = ?
            ${cursor ? 'AND (t.created_at < ? OR (t.created_at = ? AND t.id > ?))' : ''}
            AND NOT EXISTS (SELECT 1 FROM crm_workflow_runs r WHERE r.workflow_id = ? AND r.trigger_entity = ? AND r.trigger_entity_id = t.id)
          ORDER BY t.created_at DESC, t.id ASC LIMIT ?`,
@@ -885,8 +891,8 @@ function parseBackfillCursor(raw: string | null | undefined): BackfillCursor | u
   if (!raw) return undefined;
   try {
     const v = JSON.parse(raw) as Partial<BackfillCursor>;
-    if (isRecordEntity(String(v.entity)) && typeof v.createdAt === 'string' && typeof v.id === 'string') {
-      return { entity: v.entity as RecordEntity, createdAt: v.createdAt, id: v.id };
+    if ((CRITERIA_ENTITIES as readonly string[]).includes(String(v.entity)) && typeof v.createdAt === 'string' && typeof v.id === 'string') {
+      return { entity: v.entity as CriteriaEntity, createdAt: v.createdAt, id: v.id };
     }
   } catch {
     /* cursor roto: desde el principio */
@@ -2864,7 +2870,7 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
     if (!(await meetsConditions(userId, wf.settings.filters, event, ctx))) continue;
     let reenroll = wf.settings.reenroll;
     if (!byEvent && reenroll) {
-      if (!isRecordEntity(event.entity)) reenroll = false;
+      if (!isRecordEntity(event.entity) && !isOwnedEntity(event.entity)) reenroll = false;
       else {
         // Volver a una lista activa que miran los criterios cuenta como volver a una estática (LIST_CHANGED).
         const changed = eventChangedFields(event.type, event.payload);
@@ -2914,6 +2920,20 @@ async function relatedCandidates(userId: string, changed: ConditionEntity, chang
   }
   if (changed === 'contact' && entity === 'company') {
     return ids('SELECT co.id FROM crm_contacts c JOIN crm_companies co ON co.id = c.company_id AND co.user_id = c.user_id WHERE c.id = ? AND c.user_id = ?', changedId, userId);
+  }
+  if (isOwnedEntity(entity) && (changed === 'contact' || changed === 'company')) {
+    // El contacto principal del ticket o lead; la empresa principal o, sin empresa, la del contacto.
+    const table = OWNED_TABLE[entity];
+    return changed === 'contact'
+      ? ids(`SELECT id FROM ${table} WHERE user_id = ? AND contact_id = ? ORDER BY created_at LIMIT ${MAX_RELATED_RECHECK}`, userId, changedId)
+      : ids(
+          `SELECT t.id FROM ${table} t WHERE t.user_id = ? AND (t.company_id = ?
+             OR (t.company_id IS NULL AND t.contact_id IN (SELECT id FROM crm_contacts WHERE company_id = ? AND user_id = t.user_id)))
+           ORDER BY t.created_at LIMIT ${MAX_RELATED_RECHECK}`,
+          userId,
+          changedId,
+          changedId,
+        );
   }
   if (changed === 'contact' && entity === 'deal') {
     return ids(

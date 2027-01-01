@@ -149,6 +149,13 @@
 .bi-funnel-num { color: var(--dim); font-variant-numeric: tabular-nums; }
 .bi-funnel-track { height: 14px; background: var(--ui-hover); }
 .bi-funnel-bar { display: block; height: 100%; background: var(--c-analytics); }
+.bi-progress { display: flex; flex-direction: column; gap: 8px; }
+.bi-progress-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.bi-progress-pct { font-weight: 600; color: var(--ink); }
+.bi-progress-track { height: 12px; }
+.bi-funnel-bar.done { background: var(--ok-ink); }
+.bi-goal { display: inline-flex; gap: 6px; align-items: center; font-size: 0.8125rem; }
+.bi-goal .input { width: 120px; }
 
 /* ---------- Tableros ---------- */
 .bi-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-1); }

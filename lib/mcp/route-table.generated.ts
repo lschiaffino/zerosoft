@@ -1042,6 +1042,7 @@ const PATHS: string[] = [
   "/api/send/documents/[id]/live",
   "/api/send/links/[id]",
   "/api/send/settings",
+  "/api/send/settings/contact",
   "/api/send/spaces",
   "/api/send/spaces/[id]",
   "/api/send/spaces/[id]/analytics",

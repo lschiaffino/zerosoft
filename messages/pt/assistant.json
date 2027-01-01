@@ -487,6 +487,42 @@
       "draft": "Rascunho de resposta para {chat}, fica na conversa e não é enviado",
       "note": "Nota em {chat}, só você vê",
       "schedule": "Mensagem para {chat} em {when}"
+    },
+    "bulk": {
+      "summaryInbox": "{count, plural, one {Aplicar a # conversa do Inbox} other {Aplicar a # conversas do Inbox}}",
+      "summaryLines": "{count, plural, one {Aplicar a # conversa do Lines} other {Aplicar a # conversas do Lines}}",
+      "working": "Aplicando…",
+      "result": "Pronto: {done} de {total}.",
+      "capLabel": "Limite",
+      "cap": "Mais conversas atendem ao filtro: só entram as primeiras {max}. Peça de novo para o resto.",
+      "do": {
+        "archive": "Arquivar ({count})",
+        "unarchive": "Voltar para a caixa de entrada ({count})",
+        "read": "Marcar como lidas ({count})",
+        "unread": "Marcar como não lidas ({count})",
+        "pin": "Fixar ({count})",
+        "unpin": "Desafixar ({count})",
+        "favorite": "Adicionar aos favoritos ({count})",
+        "unfavorite": "Tirar dos favoritos ({count})",
+        "snooze": "Adiar até {when} ({count})",
+        "unsnooze": "Tirar o adiamento ({count})",
+        "addFolder": "Adicionar a {folder} ({count})",
+        "removeFolder": "Tirar de {folder} ({count})"
+      },
+      "lines": {
+        "archive": "Arquivar ({count})",
+        "unarchive": "Desarquivar ({count})",
+        "read": "Marcar como lidas ({count})",
+        "unread": "Marcar como não lidas ({count})",
+        "close": "Fechar ({count})",
+        "reopen": "Reabrir ({count})",
+        "pin": "Fixar ({count})",
+        "unpin": "Desafixar ({count})",
+        "mute": "Silenciar ({count})",
+        "unmute": "Voltar a avisar ({count})",
+        "flag": "Marcar ({count})",
+        "unflag": "Tirar a marca ({count})"
+      }
     }
   },
   "consentCard": {

@@ -893,6 +893,8 @@ export async function createLink(actor: SendActor, target: { documentId?: string
   const token = newToken();
   const ts = nowIso();
   const passcode = input.passcode ? await passcodeHash(input.passcode) : null;
+  // Sin decirlo, el watermark sale del valor de la cuenta.
+  const watermark = fields.watermark !== undefined ? (fields.watermark as number) : (await getLinkDefaults(actor.ws)).watermark ? 1 : 0;
   await getDb()
     .prepare(
       `INSERT INTO send_links (id, workspace_id, document_id, space_id, created_by, name, recipient_email, token_hash, token_sealed, require_email, verify_email,
@@ -916,7 +918,7 @@ export async function createLink(actor: SendActor, target: { documentId?: string
       (fields.allow_download as number) ?? 0,
       (fields.access_mode as string) ?? 'none',
       (fields.access_list as string) ?? '[]',
-      (fields.watermark as number) ?? 0,
+      watermark,
       (fields.nda_template_id as string | null) ?? null,
       (fields.agreement_text as string) ?? '',
       (fields.message as string) ?? '',
@@ -1025,4 +1027,25 @@ export async function saveBranding(workspaceId: string, b: SendBranding): Promis
        ON CONFLICT (workspace_id) DO UPDATE SET brand_name = excluded.brand_name, logo_url = excluded.logo_url, brand_color = excluded.brand_color, site_url = excluded.site_url, updated_at = excluded.updated_at`,
     )
     .run(workspaceId, b.brandName, b.logoUrl, b.brandColor, b.siteUrl, nowIso());
+}
+
+// ---------- Valores de los links nuevos ----------
+
+/** Lo que un link nuevo trae prendido si quien lo arma no dice otra cosa. Lo cambia un admin. */
+export interface SendLinkDefaults {
+  watermark: boolean;
+}
+
+export async function getLinkDefaults(workspaceId: string): Promise<SendLinkDefaults> {
+  const r = (await getDb().prepare('SELECT default_watermark FROM send_settings WHERE workspace_id = ?').get(workspaceId)) as { default_watermark: number } | undefined;
+  return { watermark: !!Number(r?.default_watermark ?? 0) };
+}
+
+export async function saveLinkDefaults(workspaceId: string, d: SendLinkDefaults): Promise<void> {
+  await getDb()
+    .prepare(
+      `INSERT INTO send_settings (workspace_id, default_watermark, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT (workspace_id) DO UPDATE SET default_watermark = excluded.default_watermark, updated_at = excluded.updated_at`,
+    )
+    .run(workspaceId, d.watermark ? 1 : 0, nowIso());
 }

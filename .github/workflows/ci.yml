@@ -49,17 +49,31 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=10240
       - run: npm run lint
       # El catálogo del MCP (lib/mcp/*.generated.ts) va commiteado: si una ruta de la API cambió y no se regeneró,
-      # falla acá con qué correr (docs/mcp.md).
+      # falla acá con qué correr (docs/mcp.md). El script pide ~6 GB y no corre en una máquina chica, así que
+      # cuando falla deja el diff como artefacto "mcp-catalog-patch": `node scripts/mcp-catalog-apply.mjs` lo baja
+      # y lo aplica en la rama, sin correr el script local.
       - name: MCP catalog is up to date
+        id: mcp-catalog
         env:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
           node scripts/mcp-catalog.mjs > /dev/null
           if [ -n "$(git status --porcelain -- lib/mcp)" ]; then
             git status --short -- lib/mcp
-            echo "::error::The MCP catalog is out of date. Run 'NODE_OPTIONS=--max-old-space-size=6144 node scripts/mcp-catalog.mjs' and commit lib/mcp/*.generated.ts and lib/mcp/routes/."
+            # -N: que los archivos nuevos de lib/mcp/routes/ entren al parche.
+            git add -N -- lib/mcp
+            git diff --binary -- lib/mcp > "$RUNNER_TEMP/mcp-catalog.patch"
+            echo "::error::The MCP catalog is out of date. Run 'node scripts/mcp-catalog-apply.mjs' on the branch (it downloads the patch this job uploads and applies it), or 'NODE_OPTIONS=--max-old-space-size=6144 node scripts/mcp-catalog.mjs', and commit lib/mcp/*.generated.ts and lib/mcp/routes/."
             exit 1
           fi
+      - name: Upload the MCP catalog patch
+        if: failure() && steps.mcp-catalog.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mcp-catalog-patch
+          path: ${{ runner.temp }}/mcp-catalog.patch
+          if-no-files-found: ignore
+          retention-days: 7
       # ffmpeg: Rec arma el MP4 de descarga con él (lib/rec-mp4.ts); los tests lo verifican con ffprobe.
       - uses: ./.github/actions/ffmpeg
       - run: npm test

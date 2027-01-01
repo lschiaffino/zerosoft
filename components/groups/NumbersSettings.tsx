@@ -96,6 +96,7 @@ export default function NumbersSettings({
   openNew,
   reconnect = null,
   focus = null,
+  openProfile = null,
   people = [],
   teams = [],
   me = '',
@@ -124,6 +125,11 @@ export default function NumbersSettings({
   reconnect?: string | null;
   /** Línea a abrir en la lista (el aviso de "recibe con demora" de la bandeja: desconectar y volver a vincular). */
   focus?: string | null;
+  /**
+   * Ctrl+Alt+P en la bandeja (el perfil de WhatsApp Web): abre el perfil de esa línea, o de la primera que lo tenga
+   * si esa no (sin permiso, sin conectar o sin perfil en su proveedor).
+   */
+  openProfile?: string | null;
 }) {
   const t = useTranslations('groups');
   // Los nombres de las líneas como en el selector de la bandeja (lib/line-label.ts).
@@ -142,7 +148,11 @@ export default function NumbersSettings({
   const [disconnecting, setDisconnecting] = useState<NumberDto | null>(null);
   const [editing, setEditing] = useState<NumberDto | null>(null);
   const [accessFor, setAccessFor] = useState<NumberDto | null>(null);
-  const [profileFor, setProfileFor] = useState<NumberDto | null>(null);
+  const [profileFor, setProfileFor] = useState<NumberDto | null>(() => {
+    if (!openProfile) return null;
+    const ok = (n: NumberDto) => n.canManage && n.caps.profile && n.status === 'connected';
+    return initial.find((n) => n.id === openProfile && ok(n)) ?? initial.find(ok) ?? null;
+  });
   const tp = useTranslations('inboxWa.profile');
   const [ownerFilter, setOwnerFilter] = useState('');
   const owners = people.filter((p) => numbers.some((n) => n.ownerId === p.id));
@@ -164,7 +174,7 @@ export default function NumbersSettings({
   // Buscar, ordenar y abrir el detalle de una línea: estado de la pantalla, sin pedidos al servidor.
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
-  const [openId, setOpenId] = useState<string | null>(reconnect ?? focus);
+  const [openId, setOpenId] = useState<string | null>(reconnect ?? focus ?? profileFor?.id ?? null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);

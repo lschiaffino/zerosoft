@@ -70,6 +70,7 @@ import { attachmentTools } from './tools-attachments';
 import { folderTools } from './tools-folders';
 import { chatTools } from './tools-chats';
 import { inboxAccountTools } from './tools-inbox-accounts';
+import { chatListTools } from './tools-chat-lists';
 import { chatActionTools } from './tools-chat-actions';
 import { knowledgeTools } from './tools-knowledge';
 import { requestTools } from './tools-requests';
@@ -1229,7 +1230,7 @@ const social: AssistantTool[] = [
   }),
 ];
 
-export const ALL_TOOLS: AssistantTool[] = [...knowledgeTools, ...platform, ...crm, ...track, ...trackTools, ...content, ...automate, ...comms, ...shopTools, ...analytics, ...social, ...hiringTools, ...peopleTools, ...booksTools, ...signTools, ...formsTools, ...sendTools, ...catalogTools, ...attachmentTools, ...folderTools, ...chatTools, ...inboxAccountTools, ...chatActionTools, ...requestTools, ...tokenTools];
+export const ALL_TOOLS: AssistantTool[] = [...knowledgeTools, ...platform, ...crm, ...track, ...trackTools, ...content, ...automate, ...comms, ...shopTools, ...analytics, ...social, ...hiringTools, ...peopleTools, ...booksTools, ...signTools, ...formsTools, ...sendTools, ...catalogTools, ...attachmentTools, ...folderTools, ...chatTools, ...chatListTools, ...inboxAccountTools, ...chatActionTools, ...requestTools, ...tokenTools];
 
 /** Herramientas que la sesión puede usar (rol y apps del workspace activo). */
 export function toolsFor(user: Pick<SessionUser, 'role' | 'apps'>): AssistantTool[] {

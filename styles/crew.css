@@ -226,6 +226,10 @@
 .cw-note-range .cw-note-lines { flex: 1 1 auto; }
 @media (max-width: 600px) { .cw-note-range .cw-note-lines { flex-basis: 100%; } }
 .cw-note-hold { display: none; }
+/* Lo escrito sin guardar: el aviso del primer Esc o del + de otra línea. Vacío no ocupa lugar (sigue en el árbol para
+   que se anuncie). */
+.cw-note-warn { margin: 0; color: var(--warn-ink); }
+.cw-note-warn:empty { position: absolute; }
 .cw-note-lines { margin: 0; font-family: var(--font-data); font-size: 0.75rem; color: var(--muted); }
 @media (hover: none), (pointer: coarse) {
   .cw-note-range .btn, .cw-note-actions .btn { min-height: 40px; }

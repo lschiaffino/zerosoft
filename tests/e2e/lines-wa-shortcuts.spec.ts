@@ -93,3 +93,60 @@ test('Lines: los atajos de WhatsApp Web sobre el chat y la lista', async ({ page
   await expect(page).toHaveURL(/\/app\/lines\/list\?new=1/);
   await expect(page.getByRole('dialog')).toBeVisible();
 });
+
+async function hiddenAt(id: string): Promise<unknown> {
+  const db = e2eDb();
+  try {
+    const r = await db.execute({ sql: 'SELECT hidden_at FROM groups_chats WHERE id = ?', args: [id] });
+    return r.rows[0]?.hidden_at ?? null;
+  } finally {
+    db.close();
+  }
+}
+
+test('Lines: Ctrl+Alt+Backspace borra el chat con su confirmación; Ctrl+Alt+P y Ctrl+Alt+, abren el perfil y Ajustes', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const hook = await fakeNumber(request);
+  const name = `KeyDel${uid()}`;
+  const chatId = dm();
+  const res = await request.post(new URL(hook).pathname, {
+    data: { events: [{ type: 'message', chatId, isGroup: false, fromMe: false, senderPhone: chatId.replace(/@.*/, ''), senderName: name, providerMessageId: `k-${uid()}`, body: 'hola' }] },
+  });
+  expect(res.ok()).toBe(true);
+
+  await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
+  await page.locator('.gr-row', { hasText: name }).click();
+  await page.waitForURL(/\/app\/lines\/inbox\/[^/?]+/);
+  const id = new URL(page.url()).pathname.split('/').pop() as string;
+  await page.locator('.wa-composer textarea').first().focus();
+
+  // Perfil: Ajustes › Números con el perfil de WhatsApp de la línea del chat abierto; Esc lo cierra.
+  await page.keyboard.press('Control+Alt+P');
+  await expect(page).toHaveURL(/\/app\/lines\/settings\?tab=numbers&profile=/);
+  const profile = page.getByRole('dialog').filter({ has: page.getByTestId('wa-profile') });
+  await expect(profile.getByTestId('wa-profile-name-value')).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press('Escape');
+  await expect(profile).toBeHidden();
+  await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
+  await page.locator('.wa-composer textarea').first().focus();
+
+  // Esc cancela: el chat sigue ahí.
+  const confirm = page.getByRole('alertdialog');
+  await page.keyboard.press('Control+Alt+Backspace');
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  expect(await hiddenAt(id)).toBeNull();
+  await expect(page.locator('.gr-row', { hasText: name })).toBeVisible();
+  // Confirmar lo saca de la lista y vuelve a la bandeja, como "Borrar chat" del menú.
+  await page.keyboard.press('Control+Alt+Backspace');
+  await confirm.getByTestId('confirm-dialog-confirm').click();
+  await expect.poll(() => hiddenAt(id)).not.toBeNull();
+  await expect(page.locator('.gr-row', { hasText: name })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/app\/lines\/inbox(\?|$)/);
+
+  // Ajustes, desde la bandeja.
+  await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
+  await page.keyboard.press('Control+Alt+Comma');
+  await expect(page).toHaveURL(/\/app\/lines\/settings(\?|$)/);
+});

@@ -8016,9 +8016,27 @@
       "days": "days"
     },
     "unitLabel": "unit",
-    "hint": "Leave a box empty for no goal. Time counts from when the ticket is created, around the clock. The first response is the first email or outgoing call logged on the ticket. A goal is due soon when a quarter of its time is left.",
+    "hint": "Leave a box empty for no goal. Time counts from when the ticket is created. The first response is the first email or outgoing call logged on the ticket. A goal is due soon when a quarter of its time is left.",
     "invalid": "Each time has to be a number above zero and at most a year.",
     "save": "Save SLAs",
-    "saved": "SLAs saved."
+    "saved": "SLAs saved.",
+    "hours": {
+      "title": "When time counts",
+      "always": "Around the clock",
+      "alwaysDesc": "Every hour of every day counts toward the goal.",
+      "business": "Business hours only",
+      "businessDesc": "Time counts only during the hours below, in their time zone. Closed days and holidays do not count.",
+      "timezone": "Time zone",
+      "days": "Business hours by day",
+      "from": "{day}: opens at",
+      "to": "{day}: closes at",
+      "holidays": "Holidays",
+      "holidayDate": "Holiday date",
+      "addHoliday": "Add holiday",
+      "noHolidays": "No holidays yet.",
+      "remove": "Remove",
+      "removeHoliday": "Remove holiday {date}",
+      "invalid": "Open at least one day, and make each open day close after it opens."
+    }
   }
 }
