@@ -128,6 +128,18 @@
     "cancel": "Cancelar tarea",
     "rerun": "Correr de nuevo",
     "rerunning": "Arrancando…",
+    "failure": {
+      "retry": "Volver a intentar",
+      "retryHint": "Corre esta ronda de nuevo en la misma rama, desde los cambios que dejaron las rondas anteriores. Cuenta como un seguimiento.",
+      "fix": {
+        "envs": "Abrir entornos de los repos",
+        "spend": "Abrir el tope de gasto",
+        "keys": "Abrir claves del modelo",
+        "github": "Abrir cuentas de GitHub",
+        "terminal": "Mirá la terminal",
+        "changes": "Mirá los cambios"
+      }
+    },
     "nav": {
       "label": "Tareas de la lista",
       "prev": "Tarea anterior",
@@ -603,5 +615,13 @@
     "down": "Todavía no contesta nada en el puerto elegido. Levantá el dev server en una pestaña de terminal y recargá.",
     "limited": "Demasiados pedidos. Esperá un minuto y recargá.",
     "notConfigured": "La vista previa privada no está configurada en este servidor."
+  },
+  "scope": {
+    "label": "Qué cambios",
+    "all": "Todos los cambios ({n})",
+    "last": "Última ronda ({n})",
+    "lastHint": "Solo los archivos que cambió el último seguimiento.",
+    "none": "El último seguimiento no cambió ningún archivo.",
+    "reverted": "{n, plural, one {# archivo volvió a como estaba en la rama base:} other {# archivos volvieron a como estaban en la rama base:}}"
   }
 }

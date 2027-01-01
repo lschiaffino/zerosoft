@@ -1,5 +1,6 @@
 'use client';
 
+import { SHARE_EXPIRY_DAYS, isShareExpired, shareExpiryChoice } from '@/lib/board-share-expiry';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -198,6 +199,7 @@ export default function BoardEditor({
   /** Cambios de otro que no se pueden aplicar solos (lo local está trabado): aviso con acciones. */
   const [remoteNotice, setRemoteNotice] = useState<{ by: string | null } | null>(null);
   const [shareToken, setShareToken] = useState<string | null>(board.share_token);
+  const [shareExpiresAt, setShareExpiresAt] = useState<string | null>(board.share_expires_at ?? null);
   const [accessMode, setAccessMode] = useState<'workspace' | 'restricted'>(board.access ?? 'workspace');
   const share = usePopover();
   const [shareBusy, setShareBusy] = useState(false);
@@ -994,17 +996,19 @@ export default function BoardEditor({
     }
   }
 
-  async function setShared(shared: boolean) {
+  async function setShared(shared: boolean, expiresInDays?: number | null) {
     setShareBusy(true);
     setShareError(false);
     try {
       const res = await fetch(`/api/boards/${board.id}/share`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ shared }),
+        body: JSON.stringify(expiresInDays === undefined ? { shared } : { shared, expires_in_days: expiresInDays }),
       });
       if (!res.ok) throw new Error(String(res.status));
-      setShareToken(((await res.json()) as { share_token: string | null }).share_token);
+      const data = (await res.json()) as { share_token: string | null; share_expires_at?: string | null };
+      setShareToken(data.share_token);
+      setShareExpiresAt(data.share_expires_at ?? null);
     } catch {
       setShareError(true);
     } finally {
@@ -1384,6 +1388,38 @@ export default function BoardEditor({
                             {copied ? t('share.copied') : t('share.copy')}
                           </button>
                         </div>
+                        <div className="board-share-row">
+                          <label className="board-pop-hint" htmlFor="board-share-expiry">
+                            {shareExpiresAt && isShareExpired(shareExpiresAt) ? t('share.expired') : t('share.expiry')}
+                          </label>
+                          <select
+                            id="board-share-expiry"
+                            className="select"
+                            data-testid="board-share-expiry"
+                            disabled={shareBusy}
+                            value={shareExpiryChoice(shareExpiresAt)}
+                            onChange={(e) => void setShared(true, e.target.value === 'never' ? null : Number(e.target.value))}
+                          >
+                            {isShareExpired(shareExpiresAt) && (
+                              <option value="" disabled>
+                                {t('share.expired')}
+                              </option>
+                            )}
+                            <option value="never">{t('share.never')}</option>
+                            {SHARE_EXPIRY_DAYS.map((d) => (
+                              <option key={d} value={d}>
+                                {t('share.days', { count: d })}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        {shareExpiresAt && (
+                          <p className="board-pop-hint" data-testid="board-share-expires-at">
+                            {isShareExpired(shareExpiresAt)
+                              ? t('share.expiredHint')
+                              : t('share.expiresOn', { date: new Date(shareExpiresAt).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) })}
+                          </p>
+                        )}
                         <button type="button" className="btn btn-sm btn-ghost btn-danger board-share-off" aria-busy={shareBusy} onClick={() => void setShared(false)}>
                           {t('share.disable')}
                         </button>

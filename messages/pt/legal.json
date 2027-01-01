@@ -153,14 +153,14 @@
     },
     "label": "Legal · 02",
     "title": "Política de Privacidade",
-    "updated": "Última atualização: 12 de novembro de 2026",
+    "updated": "Última atualização: 31 de dezembro de 2026",
     "intro": "Coletamos o mínimo, guardamos só pelo tempo necessário e nunca vendemos. Esta política explica exatamente o que isso significa, na mesma linguagem simples que usamos em todo lugar. Nós a revisamos periodicamente e sempre que o produto muda de um jeito que afete seus dados.",
     "tocTitle": "Conteúdo",
     "sections": {
       "s01": {
         "h": "A versão curta",
         "p": [
-          "Precisamos do seu nome e e-mail para criar sua conta, e de alguns cabeçalhos da requisição para contar cliques. Não usamos cookies de publicidade ou de analytics, não fazemos fingerprinting, não guardamos o endereço IP de quem clica nos seus links, e não vendemos nem alugamos dados pessoais.",
+          "Precisamos do seu nome e e-mail para criar sua conta, e de alguns cabeçalhos da requisição para contar cliques. Não usamos cookies de publicidade, usamos um cookie de análise só se você aceitar, não fazemos fingerprinting, não guardamos o endereço IP de quem clica nos seus links, e não vendemos nem alugamos dados pessoais.",
           "Esta política cobre dois grupos de pessoas: quem tem conta e usa a zerosoft, e quem interage com o que nossos usuários publicam: pessoas que clicam em um link curto, reservam uma reunião ou escrevem em um widget de chat."
         ]
       },
@@ -194,7 +194,7 @@
       "s04": {
         "h": "O que não coletamos",
         "ul": [
-          "Nenhum cookie de publicidade ou de analytics, e nenhum rastreador de terceiros no zerosoft.ai.",
+          "Nenhum cookie de publicidade e nenhum rastreador de terceiros no zerosoft.ai. O único cookie de análise é nosso, e só se você aceitar.",
           "Nenhum fingerprinting de dispositivos nem rastreamento entre sites.",
           "Nenhum endereço IP guardado junto com os cliques.",
           "Sem senhas: você entra com o Google ou com um código de uso único por email. As senhas de links ficam guardadas só como hash scrypt com sal.",
@@ -206,7 +206,8 @@
         "h": "Cookies e armazenamento local",
         "p": [
           "Usamos apenas o necessário para o serviço funcionar: um cookie de sessão que mantém você logado, um cookie de preferência de idioma, um cookie de curta duração que lembra que você desbloqueou um link com senha (até 7 dias), e o armazenamento local do navegador para preferências de interface, como uma barra lateral recolhida. Também usamos um cookie de fuso horário para mostrar as datas no seu horário local, e um cookie com um hash da conta conectada para que páginas guardadas para uso offline só apareçam para quem as guardou.",
-          "O widget de Chat, quando uma empresa o instala no próprio site, guarda um identificador aleatório de visitante no armazenamento local desse site. Ele não acompanha o visitante em outros sites. Como são estritamente necessários para recursos que as pessoas pediram, não mostramos banner de cookies; as empresas que instalam o widget devem mencioná-lo no próprio aviso de privacidade.",
+          "Cookie de análise, só se você aceitar no banner: zs_src, por 30 dias, anota de onde você veio da primeira vez (o domínio do site, os códigos UTM e o ref do link, que tipo de link de anúncio era, sem o id, e a primeira página que você viu). Se você criar uma conta, guardamos isso uma vez com a sua conta e apagamos o cookie. Outro cookie, zs_consent, lembra a sua resposta por um ano. Se você recusar ou não responder, nada é guardado. Você pode mudar de ideia apagando os cookies do zerosoft.ai no seu navegador.",
+          "O widget de Chat, quando uma empresa o instala no próprio site, guarda um identificador aleatório de visitante no armazenamento local desse site. Ele não acompanha o visitante em outros sites. São estritamente necessários para recursos que as pessoas pediram; as empresas que instalam o widget devem mencioná-lo no próprio aviso de privacidade.",
           "Medições de velocidade: em uma de cada dez sessões do app, o navegador nos envia quanto tempo algumas ações levaram (abrir uma conversa, enviar uma mensagem, carregar a página) e se é um celular ou um computador. Não envia o endereço da página, ids, textos nem nada que identifique você, e é somado na hora a contadores diários que publicamos em status.zerosoft.ai. Com Do Not Track ou Global Privacy Control ligados no seu navegador, nada é medido."
         ]
       },

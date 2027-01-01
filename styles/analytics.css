@@ -75,6 +75,18 @@
 .an-path-patterns { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .an-path-patterns > .an-row { align-items: flex-end; }
 .an-path-patterns .an-inline-field { flex: 0 1 280px; min-width: 0; }
+/* Cohortes de adentro: "está en" y la cohorte van juntos; en pantallas angostas, Quitar baja de línea. */
+.an-cohort-ref-pair { flex: 0 1 420px; }
+.an-cohort-ref-pair .select:first-child { flex: none; }
+.an-cohort-ref-pair .select + .select { flex: 1 1 auto; min-width: 0; max-width: none; }
+@media (max-width: 560px) {
+  .an-cohort-ref { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .an-cohort-ref-pair { display: contents; }
+  .an-cohort-ref-pair .select:first-child { grid-column: 1; grid-row: 1; justify-self: start; }
+  .an-cohort-ref-pair .select + .select { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .an-cohort-ref > .btn { grid-column: 2; grid-row: 1; }
+  .an-cohort-ref + .an-cohort-ref { margin-top: 8px; }
+}
 .an-num-input { width: 88px; }
 .an-search { width: 100%; max-width: 360px; }
 

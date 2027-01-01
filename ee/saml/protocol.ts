@@ -114,15 +114,15 @@ export function spMetadataXml(sp: SpUrls, signingCertPem?: string | null): strin
   });
   if (!sp.sloUrl && !signingCertPem) return xml;
   const doc = new DOMParser().parseFromString(xml, 'text/xml');
-  const spsso = doc.getElementsByTagNameNS(MD_NS, 'SPSSODescriptor')[0] as unknown as Element | undefined;
+  const spsso = doc.getElementsByTagNameNS(MD_NS, 'SPSSODescriptor')[0];
   if (!spsso) return xml;
   const prefix = spsso.prefix ? `${spsso.prefix}:` : '';
   if (sp.sloUrl) {
-    const post = doc.getElementsByTagNameNS(MD_NS, 'SingleLogoutService')[0] as unknown as Element | undefined;
+    const post = doc.getElementsByTagNameNS(MD_NS, 'SingleLogoutService')[0];
     const redirect = doc.createElementNS(MD_NS, `${prefix}SingleLogoutService`);
     redirect.setAttribute('Binding', BINDING_REDIRECT);
     redirect.setAttribute('Location', sp.sloUrl);
-    spsso.insertBefore(redirect as unknown as Node, (post ?? spsso.firstChild) as unknown as Node);
+    spsso.insertBefore(redirect, post ?? spsso.firstChild);
   }
   if (signingCertPem) {
     const body = signingCertPem.replace(/-----(BEGIN|END) CERTIFICATE-----/g, '').replace(/\s+/g, '');
@@ -131,13 +131,13 @@ export function spMetadataXml(sp: SpUrls, signingCertPem?: string | null): strin
     const ki = doc.createElementNS(DS_NS, 'ds:KeyInfo');
     const xd = doc.createElementNS(DS_NS, 'ds:X509Data');
     const xc = doc.createElementNS(DS_NS, 'ds:X509Certificate');
-    xc.appendChild(doc.createTextNode(body) as unknown as Node);
-    xd.appendChild(xc as unknown as Node);
-    ki.appendChild(xd as unknown as Node);
-    kd.appendChild(ki as unknown as Node);
-    spsso.insertBefore(kd as unknown as Node, spsso.firstChild as unknown as Node);
+    xc.appendChild(doc.createTextNode(body));
+    xd.appendChild(xc);
+    ki.appendChild(xd);
+    kd.appendChild(ki);
+    spsso.insertBefore(kd, spsso.firstChild);
   }
-  return new XMLSerializer().serializeToString(doc as unknown as Node);
+  return new XMLSerializer().serializeToString(doc);
 }
 
 function decodeResponse(b64: unknown): string {

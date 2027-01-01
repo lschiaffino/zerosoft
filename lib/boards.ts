@@ -9,6 +9,7 @@
  */
 import { nanoid } from 'nanoid';
 import { getDb, type BoardRow } from './db';
+import { isShareExpired, shareExpiresAt } from './board-share-expiry';
 import { BOARD_MAX_SCENE_BYTES, BOARD_MAX_THUMB_BYTES, type BoardDetail, type BoardScene, type BoardSummary } from './boards-types';
 import { referencedFileIds, retargetFiles, withShareToken } from './board-file-refs';
 import { boardFileUrls, copyBoardFiles, deleteOrphanUploads, externalizeSceneFiles } from './board-files';
@@ -43,7 +44,7 @@ function toSummary(row: BoardListRow | BoardRow & { updated_by_name?: string | n
     name: row.name,
     thumbnail: row.thumbnail,
     version: Number(row.version),
-    shared: row.share_token != null,
+    shared: row.share_token != null && !isShareExpired(row.share_expires_at),
     access: normalizeAccessMode(row.access),
     updated_at: row.updated_at,
     created_at: row.created_at,
@@ -67,7 +68,7 @@ export async function listBoards(workspaceId: string, viewer?: BoardViewer): Pro
 }
 
 const LIST_COLUMNS = `b.id, b.workspace_id, b.created_by, b.updated_by, b.name, b.scene_bytes, b.thumbnail, b.version,
-              b.share_token, b.access, b.folder_id, b.deleted_at, b.created_at, b.updated_at,
+              b.share_token, b.share_expires_at, b.access, b.folder_id, b.deleted_at, b.created_at, b.updated_at,
               u.name AS updated_by_name, u.email AS updated_by_email`;
 
 /** Término para LIKE con ESCAPE '\\' (escapa %, _ y \). */
@@ -135,7 +136,7 @@ async function getBoardRow(workspaceId: string, id: string): Promise<BoardRow | 
 }
 
 function toDetail(row: BoardRow): BoardDetail {
-  return { ...toSummary(row), scene: parseScene(row.scene), share_token: row.share_token };
+  return { ...toSummary(row), scene: parseScene(row.scene), share_token: row.share_token, share_expires_at: row.share_expires_at ?? null };
 }
 
 export async function getBoard(workspaceId: string, id: string): Promise<BoardDetail | null> {
@@ -489,23 +490,41 @@ export async function setBoardThumbnail(workspaceId: string, id: string, thumbna
 
 // ---------- Link público (solo lectura) ----------
 
-export async function setBoardShared(workspaceId: string, id: string, shared: boolean): Promise<string | null | false> {
+/**
+ * Prende o apaga el link público. `expiresInDays`: 1, 7 o 30; null = no vence; sin pasarlo se deja como está.
+ * Un link vencido se renueva eligiendo un plazo (o "sin vencimiento") con el mismo token.
+ */
+export async function setBoardShared(
+  workspaceId: string,
+  id: string,
+  shared: boolean,
+  expiresInDays?: number | null,
+): Promise<string | null | false> {
   const row = await getBoardRow(workspaceId, id);
   if (!row) return false;
   if (!shared) {
-    await getDb().prepare('UPDATE boards SET share_token = NULL WHERE id = ? AND workspace_id = ?').run(id, workspaceId);
+    await getDb().prepare('UPDATE boards SET share_token = NULL, share_expires_at = NULL WHERE id = ? AND workspace_id = ?').run(id, workspaceId);
     return null;
   }
-  if (row.share_token) return row.share_token;
-  const token = nanoid(24);
-  await getDb().prepare('UPDATE boards SET share_token = ? WHERE id = ? AND workspace_id = ?').run(token, id, workspaceId);
+  const token = row.share_token ?? nanoid(24);
+  // Un link nuevo sin plazo no vence; uno existente conserva el suyo salvo que se elija otro.
+  const expires = expiresInDays === undefined ? (row.share_token ? (row.share_expires_at ?? null) : null) : shareExpiresAt(expiresInDays);
+  await getDb()
+    .prepare('UPDATE boards SET share_token = ?, share_expires_at = ? WHERE id = ? AND workspace_id = ?')
+    .run(token, expires, id, workspaceId);
   return token;
+}
+
+/** Vencimiento (ISO) del link público de la pizarra, o null. */
+export async function getBoardShareExpiry(workspaceId: string, id: string): Promise<string | null> {
+  const row = await getBoardRow(workspaceId, id);
+  return row?.share_expires_at ?? null;
 }
 
 export async function getSharedBoard(token: string): Promise<BoardDetail | null> {
   if (!/^[A-Za-z0-9_-]{10,64}$/.test(token)) return null;
   const row = (await getDb().prepare('SELECT * FROM boards WHERE share_token = ? AND deleted_at IS NULL').get(token)) as BoardRow | undefined;
-  if (!row) return null;
+  if (!row || isShareExpired(row.share_expires_at)) return null;
   const detail = toDetail(row);
   // Las imágenes se piden con el token: el proxy no tiene sesión que chequear.
   return { ...detail, scene: { ...detail.scene, files: withShareToken(detail.scene.files, row.id, token) } };
@@ -536,7 +555,7 @@ export async function getGuestBoard(token: string): Promise<{ board: BoardDetail
   const detail = toDetail(row);
   // El invitado no ve el link público de solo lectura (no lo gestiona).
   return {
-    board: { ...detail, share_token: null, updated_by: null, scene: { ...detail.scene, files: withShareToken(detail.scene.files, row.id, token) } },
+    board: { ...detail, share_token: null, share_expires_at: null, updated_by: null, scene: { ...detail.scene, files: withShareToken(detail.scene.files, row.id, token) } },
     workspaceId: row.workspace_id,
   };
 }

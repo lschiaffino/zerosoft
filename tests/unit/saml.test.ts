@@ -250,6 +250,9 @@ describe('SAML: configuración en Ajustes', () => {
     expect((await settings('PUT', { idpEntityId: IDP_ENTITY, idpSsoUrl: 'http://idp.example/sso', idpCert: idp.certPem })).body.error).toBe('invalid_sso_url');
     const xxe = `<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>${idpMetadata(IDP_ENTITY, IDP_SSO, idp.certPem).replace('<?xml version="1.0" encoding="UTF-8"?>', '')}`;
     expect((await settings('PUT', { metadataXml: xxe })).body.error).toBe('invalid_xml');
+    // XML mal formado (etiquetas que no cierran): el parser corta y se responde invalid_xml, no un 500.
+    const broken = idpMetadata(IDP_ENTITY, IDP_SSO, idp.certPem).replace(/<\/(\w+:)?EntityDescriptor>\s*$/, '</Nope>');
+    expect((await settings('PUT', { metadataXml: broken })).body.error).toBe('invalid_xml');
     expect((await settings('PUT', { metadataUrl: 'http://idp.example/metadata' })).body.error).toBe('invalid_metadata_url');
     // A mano también vale.
     expect((await settings('PUT', { idpEntityId: IDP_ENTITY, idpSsoUrl: IDP_SSO, idpCert: idp.certPem })).status).toBe(200);

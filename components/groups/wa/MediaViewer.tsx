@@ -5,13 +5,14 @@ import { createPortal } from 'react-dom';
 import { useLocale, useTranslations } from 'next-intl';
 import { parseDbUtc } from '@/lib/utils';
 import Avatar from './Avatar';
-import { ChatIcon, Close, Download } from './icons';
+import { ChatIcon, Close, CopyIcon, Download, Forwarded, StarIcon } from './icons';
 import { posterFrame } from './format';
 import { TOUCH_QUERY, useBackLayer, useMediaQuery } from './backLayer';
 import { MediaUnavailable, refetchMedia } from './MediaParts';
 import { ONE_PLAYER_ATTR, startsOnItsOwnRef } from '@/lib/one-player';
 import { Pip } from './icons';
 import { keepPipPlaying, pipSupported } from './pip';
+import { canCopyImage, copyImage, copyableImageUrl } from './copy-image';
 
 export interface ViewerItem {
   id: string;
@@ -23,13 +24,23 @@ export interface ViewerItem {
   createdAt: string;
   /** Foto de quien lo mandó (la del chat en un 1 a 1; en un grupo, iniciales). */
   avatar?: { src: string; seed: string; kind: 'dm' | 'group' };
+  /** "Ver una vez": no se copia (como en WhatsApp). */
+  viewOnce?: boolean;
+  /** Destacado: la estrella de la cabecera se ve llena. */
+  starred?: boolean;
+  /** Se puede reenviar (con `onForward`): sin esto no hay botón para este elemento. */
+  forwardable?: boolean;
 }
 
 /**
  * Visor a pantalla completa de imágenes y videos del chat (como el de
  * WhatsApp Web): flechas o ←/→ para recorrer, Esc cierra, bajar el archivo y,
  * con `onShowInChat`, "Mostrar en el chat": cierra el visor y va al mensaje de
- * la foto que se está viendo (también después de recorrer la tira).
+ * la foto que se está viendo (también después de recorrer la tira). "Copiar foto" (o ⌘C / Ctrl+C) pone la foto que se
+ * ve en el portapapeles, como el visor de la app de escritorio de WhatsApp (components/groups/wa/copy-image.ts), y lo
+ * avisa adentro del visor, que tapa los toasts de la app. Con `onStar` y `onForward`, Destacar y Reenviar en la cabecera,
+ * como el visor de WhatsApp Web: la estrella destaca o quita el destacado sin cerrar; Reenviar cierra el visor y abre el
+ * reenvío de ese mensaje en el chat.
  */
 export default function MediaViewer({
   items,
@@ -37,6 +48,8 @@ export default function MediaViewer({
   onIndex,
   onClose,
   onShowInChat,
+  onStar,
+  onForward,
   container,
 }: {
   items: ViewerItem[];
@@ -45,6 +58,10 @@ export default function MediaViewer({
   onClose: () => void;
   /** Va al mensaje de la foto o el video (su id); sin esto no hay botón (la foto de perfil, otro chat). */
   onShowInChat?: (id: string) => void;
+  /** Destaca o quita el destacado del mensaje (su id); el visor sigue abierto y la estrella sigue a `starred`. */
+  onStar?: (id: string) => void;
+  /** Cierra el visor y reenvía el mensaje (su id), como Reenviar en el menú del mensaje. */
+  onForward?: (id: string) => void;
   /** Dónde se monta (por defecto el body): dentro de un <dialog> modal, el dialog (fuera de él todo queda inerte). */
   container?: Element | null;
 }) {
@@ -64,6 +81,15 @@ export default function MediaViewer({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [canPip, setCanPip] = useState(false);
   useEffect(() => setCanPip(pipSupported()), []);
+  const [canCopy, setCanCopy] = useState(false);
+  useEffect(() => setCanCopy(canCopyImage()), []);
+  // Aviso de "Foto copiada" (o que no se pudo) dentro del visor; se va solo.
+  const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
+  useEffect(() => {
+    if (!note) return undefined;
+    const timer = window.setTimeout(() => setNote(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [note]);
   const closeNow = useRef(onClose);
   useEffect(() => {
     closeNow.current = onClose;
@@ -84,10 +110,25 @@ export default function MediaViewer({
     };
   }, []);
 
+  const current = items[index];
+  const copySrc = current ? (fresh[current.id] ?? current.url) : '';
+  const copyable = Boolean(canCopy && current && current.type.startsWith('image/') && !current.viewOnce && !broken[current.id] && copyableImageUrl(copySrc));
+  const copyCurrent = useCallback(() => {
+    if (!copyable) return;
+    copyImage(copySrc).then(
+      () => setNote({ text: t('photoCopied') }),
+      () => setNote({ text: t('copyPhotoFailed'), error: true }),
+    );
+  }, [copyable, copySrc, t]);
+
   useEffect(() => {
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
+        // ⌘C / Ctrl+C copia la foto, como en la app de escritorio de WhatsApp (si no hay texto elegido).
+        e.preventDefault();
+        copyCurrent();
+      } else if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         onClose();
@@ -96,7 +137,7 @@ export default function MediaViewer({
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [index, items.length, onClose, onIndex]);
+  }, [index, items.length, onClose, onIndex, copyCurrent]);
 
   if (!it || typeof document === 'undefined') return null;
   const src = fresh[it.id] ?? it.url;
@@ -129,6 +170,40 @@ export default function MediaViewer({
             title={t('viewerShowInChat')}
           >
             <ChatIcon />
+          </button>
+        )}
+        {copyable && (
+          <button type="button" className="wa-icon-btn" data-testid="viewer-copy-photo" onClick={copyCurrent} aria-label={t('copyPhoto')} title={t('copyPhoto')}>
+            <CopyIcon />
+          </button>
+        )}
+        {onStar && (
+          <button
+            type="button"
+            className="wa-icon-btn wa-viewer-star"
+            data-testid="viewer-star"
+            data-on={it.starred ? '' : undefined}
+            aria-pressed={Boolean(it.starred)}
+            onClick={() => onStar(it.id)}
+            aria-label={it.starred ? t('unstar') : t('star')}
+            title={it.starred ? t('unstar') : t('star')}
+          >
+            <StarIcon />
+          </button>
+        )}
+        {onForward && it.forwardable && (
+          <button
+            type="button"
+            className="wa-icon-btn"
+            data-testid="viewer-forward"
+            onClick={() => {
+              onClose();
+              onForward(it.id);
+            }}
+            aria-label={t('viewerForward')}
+            title={t('viewerForward')}
+          >
+            <Forwarded />
           </button>
         )}
         <a className="wa-icon-btn" href={src} download={it.name || undefined} target="_blank" rel="noreferrer" aria-label={t('download')} title={t('download')}>
@@ -188,6 +263,9 @@ export default function MediaViewer({
           ›
         </button>
       </div>
+      <p className="wa-viewer-note" role="status" data-testid="viewer-note" data-error={note?.error ? '' : undefined} hidden={!note}>
+        {note?.text}
+      </p>
       {it.caption && <p className="wa-viewer-caption">{it.caption}</p>}
       {items.length > 1 && (
         <ul className="wa-viewer-strip" aria-label={t('viewer')}>

@@ -191,11 +191,27 @@ function behaviorSql(projectId: string, b: { event: string; days: number; minCou
   };
 }
 
+/** Hasta cuántos niveles se sigue una cohorte dentro de otra. */
+export const COHORT_NESTING_MAX_DEPTH = 5;
+
+/** Ninguna persona (una cohorte que ya no existe, un ciclo o demasiada profundidad). */
+const NOBODY: Frag = { sql: 'SELECT NULL WHERE 0', args: [] };
+
 /**
  * Personas de una cohorte (subconsulta de ids de persona): las que cumplen
  * las propiedades y/o hicieron el evento al menos N veces en los últimos D días.
+ * `refs` trae las definiciones de las cohortes que esta usa adentro (ver
+ * loadCohortRefs); una que falta, un ciclo o más de COHORT_NESTING_MAX_DEPTH
+ * niveles no suman a nadie.
  */
-export function cohortSql(projectId: string, def: CohortDefinition, now: number, cohortId?: string): Frag {
+export function cohortSql(
+  projectId: string,
+  def: CohortDefinition,
+  now: number,
+  cohortId?: string,
+  refs: ReadonlyMap<string, CohortDefinition> = new Map(),
+  chain: readonly string[] = cohortId ? [cohortId] : [],
+): Frag {
   if (def.type === 'static') {
     return { sql: 'SELECT cmm.person_key FROM analytics_cohort_members cmm WHERE cmm.cohort_id = ? AND cmm.project_id = ?', args: [cohortId ?? '', projectId] };
   }
@@ -210,6 +226,12 @@ export function cohortSql(projectId: string, def: CohortDefinition, now: number,
         parts.push({ sql: `SELECT cp.id FROM analytics_persons cp WHERE cp.project_id = ? AND ${f.sql}`, args: [projectId, ...f.args] });
       }
       for (const b of g.behaviors) (b.negate ? negated : parts).push(behaviorSql(projectId, b, now));
+      for (const c of g.cohorts ?? []) {
+        const inner = refs.get(c.cohortId);
+        const sub = inner && !chain.includes(c.cohortId) && chain.length < COHORT_NESTING_MAX_DEPTH ? cohortSql(projectId, inner, now, c.cohortId, refs, [...chain, c.cohortId]) : NOBODY;
+        // Cada cohorte en su subconsulta: la de adentro puede ser un UNION.
+        (c.negate ? negated : parts).push({ sql: `SELECT * FROM (${sub.sql})`, args: sub.args });
+      }
       if (!parts.length) parts.push(allPersons);
       const positive = parts.map((p) => p.sql).join(' INTERSECT ');
       const sql = negated.length ? `${positive} EXCEPT SELECT * FROM (${negated.map((n) => n.sql).join(' UNION ')})` : positive;
@@ -233,4 +255,35 @@ export function cohortSql(projectId: string, def: CohortDefinition, now: number,
   }
   if (!parts.length) return { sql: 'SELECT cp.id FROM analytics_persons cp WHERE cp.project_id = ?', args: [projectId] };
   return { sql: parts.map((p) => p.sql).join(' INTERSECT '), args: parts.flatMap((p) => p.args) };
+}
+
+/** Ids de las cohortes que una definición usa adentro ("está en" / "no está en"). */
+export function cohortRefIds(def: CohortDefinition): string[] {
+  if (def.type === 'static') return [];
+  return [...new Set((def.groups ?? []).flatMap((g) => (g.cohorts ?? []).map((c) => c.cohortId)))];
+}
+
+/**
+ * Qué tiene de malo usar estas cohortes adentro de `selfId`: una que no está
+ * en `refs` (no existe en el proyecto), un camino que vuelve a `selfId` o más
+ * de COHORT_NESTING_MAX_DEPTH niveles. null si se puede guardar.
+ */
+export function cohortNestingError(
+  selfId: string | null,
+  def: CohortDefinition,
+  refs: ReadonlyMap<string, CohortDefinition>,
+): 'cohort_not_found' | 'cohort_cycle' | 'cohort_too_deep' | null {
+  const walk = (d: CohortDefinition, chain: string[]): 'cohort_not_found' | 'cohort_cycle' | 'cohort_too_deep' | null => {
+    for (const id of cohortRefIds(d)) {
+      if (id === selfId || chain.includes(id)) return 'cohort_cycle';
+      const inner = refs.get(id);
+      if (!inner) return chain.length ? null : 'cohort_not_found';
+      // Mismo corte que cohortSql: la cadena cuenta la cohorte que se guarda.
+      if (1 + chain.length >= COHORT_NESTING_MAX_DEPTH) return 'cohort_too_deep';
+      const err = walk(inner, [...chain, id]);
+      if (err) return err;
+    }
+    return null;
+  };
+  return walk(def, []);
 }

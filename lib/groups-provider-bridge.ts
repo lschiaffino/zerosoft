@@ -1005,6 +1005,11 @@ export function baileysContent(raw: Json, topContext?: unknown): BaileysContent 
     }
     return { body: '' };
   }
+  // Mensaje programado de otra persona (o del teléfono propio): WhatsApp lo manda antes, cifrado
+  // (conditionalRevealMessage), y la clave llega a la hora programada. Baileys 7.2.4+ (parche 0026 de infra/evolution)
+  // lo vuelve a mandar entonces con el mismo id, el contenido y la hora programada. La copia cifrada no se guarda: si
+  // se guardara, la buena llegaría con un id repetido y se descartaría.
+  if (message.conditionalRevealMessage) return { body: '' };
   if (message.reactionMessage) return { body: '', reaction: message.reactionMessage as Json };
   // Evolution guarda el contextInfo aparte (y convierte extendedTextMessage en conversation).
   const withCtx = (out: BaileysContent, inner?: unknown): BaileysContent => {

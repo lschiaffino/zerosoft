@@ -99,9 +99,9 @@ const parity: ProductParity = {
     row('follow-up', 'tasks', ['Follow-up prompts on the same workspace', 'Pedidos de seguimiento en el mismo espacio', 'Pedidos de acompanhamento no mesmo espaço'], 'have', {
       weight: 2,
       detail: [
-        'Same branch and changes, in a new VM with the earlier requests. New changes go to the open PR as another commit. A follow-up you start writing stays in your browser until you send it',
-        'Misma rama y mismos cambios, en una VM nueva con los pedidos anteriores. Lo nuevo sube al PR abierto como otro commit. Un seguimiento a medio escribir queda en tu navegador hasta que lo mandás',
-        'Mesmo branch e mesmas mudanças, numa VM nova com os pedidos anteriores. O novo sobe ao PR aberto como outro commit. Um acompanhamento escrito pela metade fica no seu navegador até você enviar',
+        'Same branch and changes, in a new VM with the earlier requests. New changes go to the open PR as another commit. A follow-up you start writing stays in your browser until you send it. A failed round shows where to fix the cause and "Try again" runs it once more in the same task',
+        'Misma rama y mismos cambios, en una VM nueva con los pedidos anteriores. Lo nuevo sube al PR abierto como otro commit. Un seguimiento a medio escribir queda en tu navegador hasta que lo mandás. Una ronda que falló muestra dónde se arregla la causa y "Volver a intentar" la corre otra vez en la misma tarea',
+        'Mesmo branch e mesmas mudanças, numa VM nova com os pedidos anteriores. O novo sobe ao PR aberto como outro commit. Um acompanhamento escrito pela metade fica no seu navegador até você enviar. Uma rodada que falhou mostra onde corrigir a causa e "Tentar de novo" roda ela outra vez na mesma tarefa',
       ],
     }),
     row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'partial', {
@@ -130,9 +130,9 @@ const parity: ProductParity = {
     row('diff', 'review', ['Diff of the changes, file by file', 'Diff de los cambios, archivo por archivo', 'Diff das alterações, arquivo por arquivo'], 'have', {
       weight: 2,
       detail: [
-        'Mark each file as viewed to fold it, with a count of how many are left. After a follow-up, files the agent changed again come back open with a notice, and the rest stay viewed',
-        'Marcá cada archivo como visto para plegarlo, con la cuenta de cuántos faltan. Después de un seguimiento, los archivos que el agente volvió a cambiar vuelven abiertos con un aviso, y el resto sigue visto',
-        'Marque cada arquivo como visto para recolhê-lo, com a contagem de quantos faltam. Depois de um acompanhamento, os arquivos que o agente mudou de novo voltam abertos com um aviso, e o resto continua visto',
+        'Mark each file as viewed to fold it, with a count of how many are left. After a follow-up, files the agent changed again come back open with a notice, and the rest stay viewed. "Last round" shows only the files the last follow-up changed, and lists the ones it put back as they were',
+        'Marcá cada archivo como visto para plegarlo, con la cuenta de cuántos faltan. Después de un seguimiento, los archivos que el agente volvió a cambiar vuelven abiertos con un aviso, y el resto sigue visto. "Última ronda" muestra solo los archivos que cambió el último seguimiento, y nombra los que dejó como estaban',
+        'Marque cada arquivo como visto para recolhê-lo, com a contagem de quantos faltam. Depois de um acompanhamento, os arquivos que o agente mudou de novo voltam abertos com um aviso, e o resto continua visto. "Última rodada" mostra só os arquivos que o último acompanhamento mudou, e lista os que ele deixou como estavam',
       ],
     }),
     row('open-pr', 'review', ['Open a pull request from the app', 'Abrir un pull request desde la app', 'Abrir um pull request pelo app'], 'have', {

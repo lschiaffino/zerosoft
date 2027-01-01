@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { cohortDefinitionSchema } from '@/lib/analytics/types';
 import { createCohort, listCohorts } from '@/lib/analytics/records';
+import { checkCohortNesting } from '@/lib/analytics/cohort-refs';
 import { actorProject, aError, analyticsActor, isResponse, readJson } from '@/lib/analytics/http';
 
 export const runtime = 'nodejs';
@@ -24,5 +25,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return aError(400, 'invalid_input');
   const project = await actorProject(actor, parsed.data.projectId);
   if (isResponse(project)) return project;
+  const nesting = await checkCohortNesting(project.id, null, parsed.data.definition);
+  if (nesting) return aError(400, nesting);
   return NextResponse.json({ cohort: await createCohort(project.id, actor.personId, parsed.data) }, { status: 201 });
 }

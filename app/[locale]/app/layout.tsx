@@ -251,7 +251,7 @@ export default async function AppLayout(
   return (
     // Cliente: lo que usan el sidebar y Cmd+K de otras apps; cada app suma su
     // namespace en su layout.
-    <ClientMessages locale={locale} namespaces={['settings.switcher', 'board.list', 'notes.actions', 'notes.nav', 'track.cmdk', 'trackPlanning.cmdk', 'settings.sections', 'settings.cmdk', 'settings.keywords', 'settings.search', 'settings.desktopUpdate', 'voice.host', 'voice.errors', 'voice.cmdk', 'voice.recorder', 'voice.reminders', 'voice.prompts', 'rec.signout', 'notes.signOut', 'assistant']}>
+    <ClientMessages locale={locale} namespaces={['settings.switcher', 'board.list', 'notes.actions', 'notes.nav', 'track.cmdk', 'trackPlanning.cmdk', 'settings.sections', 'settings.cmdk', 'settings.keywords', 'settings.search', 'settings.desktopUpdate', 'voice.host', 'voice.errors', 'voice.cmdk', 'crmStage.cmdk', 'voice.recorder', 'voice.reminders', 'voice.prompts', 'rec.signout', 'notes.signOut', 'assistant']}>
       <ThemeProvider initial={themePref}>
       <LookProvider initial={lookOf(real)}>
       {/* El aspecto de la cuenta (users.ui_look) antes del primer paint de la app, aunque este navegador no tenga la cookie. */}
@@ -952,7 +952,7 @@ export default async function AppLayout(
             {children}
           </main>
         </div>
-        <CommandSearch allowedApps={allowedApps} staff={staff} userId={real.id} />
+        <CommandSearch allowedApps={allowedApps} staff={staff} userId={real.id} workspaceId={user.id} />
         {/* Marca el ajuste que pidió la búsqueda de Ajustes (#setting-<ancla>). */}
         <Suspense fallback={null}>
           <SettingHighlighter />

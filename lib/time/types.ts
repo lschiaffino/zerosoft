@@ -76,22 +76,31 @@ export function monthRange(date: string): { from: string; to: string } {
 
 /**
  * Lo que la persona escribe como duración, en minutos: "1:30", "1.5", "1,5",
- * "90m", "2h", "1h 30m", "45" (horas si es un número suelto, como en Harvest).
- * null si no se entiende, es negativo o pasa de 24 horas.
+ * "90m", "2h", "1h 30m", "1h30", ".5", "2 horas", "30 min", "45" (horas si es un
+ * número suelto, como en Harvest). null si no se entiende, es negativo o pasa de 24 horas.
  */
 export function parseDuration(raw: string): number | null {
   const s = raw.trim().toLowerCase().replace(/\s+/g, ' ');
   if (!s) return null;
+  // Número con o sin cero adelante (".5"); unidades en inglés, español y portugués.
+  const num = String.raw`(\d+(?:[.,]\d+)?|[.,]\d+)`;
+  const hours = String.raw`h(?:s|rs?|ours?|oras?)?`;
+  const mins = String.raw`m(?:in(?:s|utes?|utos?)?)?`;
+  const hoursOf = (n: string) => Math.round(Number(n.replace(',', '.')) * 60);
   let minutes: number | null = null;
   let m: RegExpExecArray | null;
   if ((m = /^(\d{1,2}):(\d{1,2})$/.exec(s))) {
     const mm = Number(m[2]);
     if (mm >= 60) return null;
     minutes = Number(m[1]) * 60 + mm;
-  } else if ((m = /^(?:(\d+(?:[.,]\d+)?) ?h)? ?(?:(\d+) ?m(?:in)?)?$/.exec(s)) && (m[1] || m[2])) {
-    minutes = Math.round(Number((m[1] ?? '0').replace(',', '.')) * 60) + Number(m[2] ?? 0);
-  } else if ((m = /^(\d+(?:[.,]\d+)?)$/.exec(s))) {
-    minutes = Math.round(Number(m[1].replace(',', '.')) * 60);
+  } else if ((m = new RegExp(`^${num} ?${hours}(?: ?(\\d+) ?(${mins})?)?$`).exec(s))) {
+    // "1h30": los minutos sin unidad después de las horas tienen que ser menos de 60.
+    if (m[2] && !m[3] && Number(m[2]) >= 60) return null;
+    minutes = hoursOf(m[1]) + Number(m[2] ?? 0);
+  } else if ((m = new RegExp(`^(\\d+) ?${mins}$`).exec(s))) {
+    minutes = Number(m[1]);
+  } else if ((m = new RegExp(`^${num}$`).exec(s))) {
+    minutes = hoursOf(m[1]);
   }
   if (minutes === null || !Number.isFinite(minutes) || minutes < 0 || minutes > MAX_ENTRY_MINUTES) return null;
   return minutes;
@@ -348,23 +357,27 @@ export function nextSheetStatus(action: SheetAction, current: SheetStatus, opts:
   return rule.to;
 }
 
-export type SheetShortcut = 'new' | 'prevDay' | 'nextDay' | 'today';
+export type SheetShortcut = 'new' | 'prev' | 'next' | 'today' | 'help';
 
 /**
- * Atajos de la hoja de horas, como la vista Día de Harvest (N abre una entrada
- * nueva). Se ignoran con un modificador apretado y cuando el foco está en un
- * campo editable, para no robarle teclas a quien escribe.
+ * Atajos de la hoja de horas, como Harvest (N abre una entrada nueva en Día y
+ * una fila nueva en Semana; las flechas mueven un día o una semana; ? muestra la
+ * lista). Se ignoran con Ctrl, Cmd o Alt apretado y cuando el foco está en un
+ * campo editable o en un diálogo, para no robarle teclas a quien escribe. Shift
+ * solo vale para el ?, que en muchos teclados lo necesita.
  */
 export function sheetShortcut(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean }, typing: boolean): SheetShortcut | null {
-  if (typing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return null;
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (e.key === '?') return 'help';
+  if (e.shiftKey) return null;
   switch (e.key) {
     case 'n':
     case 'N':
       return 'new';
     case 'ArrowLeft':
-      return 'prevDay';
+      return 'prev';
     case 'ArrowRight':
-      return 'nextDay';
+      return 'next';
     case 't':
     case 'T':
       return 'today';
@@ -372,3 +385,33 @@ export function sheetShortcut(e: { key: string; ctrlKey?: boolean; metaKey?: boo
       return null;
   }
 }
+
+/** Lo mínimo de un elemento que mira `shortcutBlocked` (así se prueba sin DOM). */
+export type ShortcutTarget = { tagName: string; isContentEditable?: boolean; closest: (selector: string) => unknown };
+
+/**
+ * El foco está donde una tecla suelta no es un atajo: un campo editable o
+ * cualquier diálogo abierto. Los diálogos de Time son <dialog> nativos, que no
+ * llevan el atributo role, así que se buscan los dos.
+ */
+export function shortcutBlocked(el: ShortcutTarget | null): boolean {
+  if (!el) return false;
+  if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return true;
+  return Boolean(el.closest('dialog, [role="dialog"], [role="alertdialog"]'));
+}
+
+/** La lista del diálogo de atajos (?), por vista. Los textos van en time.shortcuts. */
+export const SHEET_SHORTCUT_GROUPS = [
+  { id: 'general', items: [{ id: 'help', keys: ['?'] }, { id: 'close', keys: ['Esc'] }] },
+  { id: 'day', items: [{ id: 'newEntry', keys: ['N'] }, { id: 'prevNextDay', keys: ['←', '→'] }, { id: 'today', keys: ['T'] }] },
+  {
+    id: 'week',
+    items: [
+      { id: 'addRow', keys: ['N'] },
+      { id: 'prevNextWeek', keys: ['←', '→'] },
+      { id: 'thisWeek', keys: ['T'] },
+      { id: 'saveCell', keys: ['Enter'] },
+      { id: 'undoCell', keys: ['Esc'] },
+    ],
+  },
+] as const;

@@ -536,9 +536,9 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           const ticked = await db
             .prepare(
               `UPDATE inbox_messages SET status = ?, meta = json_set(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.ack.' || ?, ?)
-               WHERE external_id = ? AND from_me = 1 AND ${guard} AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ?)`,
+               WHERE owner_id = ? AND external_id = ? AND from_me = 1 AND ${guard} AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ?)`,
             )
-            .run(e.status, e.status, nowIso(), e.providerMessageId, account.id);
+            .run(e.status, e.status, nowIso(), account.owner_id, e.providerMessageId, account.id);
           // Un "leído" que no era de un mensaje propio: puede ser de uno recibido que se leyó en el teléfono. La
           // conversación queda leída hasta ahí (lib/wa-phone-read.ts). Con las tildes de siempre no se consulta nada más.
           if (e.status === 'read' && ticked.changes === 0) {
@@ -550,22 +550,26 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
             await db
               .prepare(
                 `UPDATE inbox_messages SET meta = json_set(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.ack.played', ?)
-                 WHERE external_id = ? AND from_me = 1 AND json_extract(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.ack.played') IS NULL
+                 WHERE owner_id = ? AND external_id = ? AND from_me = 1 AND json_extract(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.ack.played') IS NULL
                    AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ?)`,
               )
-              .run(nowIso(), e.providerMessageId, account.id);
+              .run(nowIso(), account.owner_id, e.providerMessageId, account.id);
           }
           // Las tildes de la fila de la lista, si es el último mensaje del chat y cambiaron: la misma tilde otra vez
           // (un reintento, un "leído" de un mensaje viejo) no reescribe el chat ni dispara sus triggers.
-          const lastStatus = '(SELECT m.status FROM inbox_messages m WHERE m.thread_id = inbox_threads.id AND m.external_id = ?)';
+          // El IN no puede mirar la fila de afuera: así corre una sola vez y por índice (owner_id, external_id). Con la
+          // hora del chat adentro, SQLite recorría todos los mensajes una vez por cada chat de la cuenta, con la única
+          // escritura de la base tomada (caída del 31/12/2026).
+          const ofThread = (col: string) => `(SELECT m.${col} FROM inbox_messages m WHERE m.thread_id = inbox_threads.id AND m.external_id = ?)`;
           await db
             .prepare(
-              `UPDATE inbox_threads SET last_status = ${lastStatus}
-               WHERE account_id = ? AND last_from_me = 1
-                 AND id IN (SELECT m.thread_id FROM inbox_messages m WHERE m.external_id = ? AND m.from_me = 1 AND m.sent_at = inbox_threads.last_message_at)
-                 AND last_status IS NOT ${lastStatus}`,
+              `UPDATE inbox_threads SET last_status = ${ofThread('status')}
+               WHERE id IN (SELECT m.thread_id FROM inbox_messages m WHERE m.owner_id = ? AND m.external_id = ? AND m.from_me = 1)
+                 AND account_id = ? AND last_from_me = 1
+                 AND last_message_at = ${ofThread('sent_at')}
+                 AND last_status IS NOT ${ofThread('status')}`,
             )
-            .run(e.providerMessageId, account.id, e.providerMessageId, e.providerMessageId);
+            .run(e.providerMessageId, account.owner_id, e.providerMessageId, account.id, e.providerMessageId, e.providerMessageId);
           break;
         }
         case 'reaction':

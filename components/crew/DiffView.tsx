@@ -66,6 +66,8 @@ type Editing = { path: string; start: number; end: number; pivot: number; origin
  *
  * Con `viewedKey`, cada archivo tiene "Visto" (lib/crew/diff-viewed): lo pliega y queda guardado en este navegador. Si
  * un seguimiento lo vuelve a cambiar, vuelve abierto y sin marcar, con "Cambió desde que lo viste".
+ *
+ * Con `only`, muestra solo esos archivos ("Última ronda", lib/crew/last-round); "Visto" cuenta sobre los que muestra.
  */
 export default function DiffView({
   patch,
@@ -73,12 +75,14 @@ export default function DiffView({
   notes = [],
   onNotes,
   viewedKey,
+  only,
 }: {
   patch: string;
   truncated: boolean;
   notes?: DiffNote[];
   onNotes?: (next: DiffNote[]) => void;
   viewedKey?: string;
+  only?: readonly string[];
 }) {
   const t = useTranslations('crew.diff');
   const tn = useTranslations('crew.notes');
@@ -126,7 +130,8 @@ export default function DiffView({
       // Sin almacenamiento (ventana privada): vale mientras la página está abierta.
     }
   };
-  const seen = viewedKey ? files.filter((f) => stateOf(f) === 'viewed').length : 0;
+  const shown = only ? files.filter((f) => only.includes(f.path)) : files;
+  const seen = viewedKey ? shown.filter((f) => stateOf(f) === 'viewed').length : 0;
   const editable = !!onNotes;
   const fileOf = (path: string) => files.find((f) => f.path === path);
 
@@ -224,10 +229,10 @@ export default function DiffView({
       {truncated && <p className="ui-help">{t('truncated')}</p>}
       {viewedKey && (
         <p className="ui-help cw-diff-seen num" role="status" data-testid="crew-diff-seen" data-seen={seen}>
-          {t('seen', { n: seen, total: files.length })}
+          {t('seen', { n: seen, total: shown.length })}
         </p>
       )}
-      {files.map((f) => {
+      {shown.map((f) => {
         const state = stateOf(f);
         return (
         <details

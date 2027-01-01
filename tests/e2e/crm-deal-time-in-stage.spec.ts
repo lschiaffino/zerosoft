@@ -83,7 +83,22 @@ test('deals: tiempo en la etapa en la tarjeta y en la tabla', async ({ browser, 
     const row = (name: string) => page.locator('tbody tr').filter({ hasText: name });
     await expect(row(`Stuck ${tag}`).getByTestId('deal-time-in-stage')).toHaveText('12d', { timeout: 60_000 });
     await expect(row(`Fresh ${tag}`).getByTestId('deal-time-in-stage')).toHaveText('0d');
-    if (!phone) await expect(page.locator('thead')).toContainText('Time in stage');
+    if (!phone) {
+      await expect(page.locator('thead')).toContainText('Time in stage');
+      // Exportar la vista: la columna sale en el archivo, con su nombre y los mismos días.
+      await page.getByTestId('export-view').click();
+      const csvHref = (await page.getByTestId('export-view-csv').getAttribute('href'))!;
+      expect(new URL(csvHref, baseURL).searchParams.get('columns')?.split(',')).toContain('timeInStage');
+      await page.keyboard.press('Escape');
+      const csv = await ctx.request.get(csvHref);
+      expect(csv.ok()).toBe(true);
+      const [header, ...lines] = (await csv.text()).replace(/^\uFEFF/, '').trim().split('\r\n').map((l) => l.split(','));
+      const at = header.indexOf('Time in stage');
+      expect(at, header.join(',')).toBeGreaterThan(0);
+      const days = new Map(lines.map((l) => [l[0], l[at]]));
+      expect(days.get(stuck.id)).toBe('12');
+      expect(days.get(fresh.id)).toBe('0');
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: test.info().outputPath(`table-${phone ? 390 : 1280}-${theme}.png`) });
     await ctx.close();

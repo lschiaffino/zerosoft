@@ -11,8 +11,10 @@ import {
   listBoards,
   renameBoard,
   saveBoardScene,
+  getBoardShareExpiry,
   setBoardShared,
 } from '@/lib/boards';
+import { getDb } from '@/lib/db';
 import { BOARD_MAX_SCENE_BYTES } from '@/lib/boards-types';
 import { makeUser } from './helpers';
 
@@ -211,5 +213,24 @@ describe('boards: link público', () => {
     expect((await getSharedBoard(token))?.name).toBe('Shared');
     await setBoardShared(u.id, b.id, false);
     expect(await getSharedBoard(token)).toBeNull();
+  });
+
+  it('un link vencido deja de abrir la pizarra y se renueva con el mismo token', async () => {
+    const u = await makeUser('bsx');
+    const b = await createBoard(u.id, u.id, 'Expiring');
+    const token = (await setBoardShared(u.id, b.id, true, 7)) as string;
+    expect(await getBoardShareExpiry(u.id, b.id)).not.toBeNull();
+    expect((await getSharedBoard(token))?.name).toBe('Expiring');
+    // Sin pasar plazo, el que tenía se conserva.
+    await setBoardShared(u.id, b.id, true);
+    expect(await getBoardShareExpiry(u.id, b.id)).not.toBeNull();
+
+    await getDb().prepare('UPDATE boards SET share_expires_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), b.id);
+    expect(await getSharedBoard(token)).toBeNull();
+    expect((await listBoards(u.id)).find((x) => x.id === b.id)?.shared).toBe(false);
+
+    expect(await setBoardShared(u.id, b.id, true, null)).toBe(token);
+    expect(await getBoardShareExpiry(u.id, b.id)).toBeNull();
+    expect((await getSharedBoard(token))?.name).toBe('Expiring');
   });
 });

@@ -3,6 +3,7 @@
  * Server-only.
  */
 import { localized } from './notification-copy';
+import { updateLead, LEAD_SOURCES, type LeadInput } from './crm-leads';
 import { createTicket, updateTicket, CRM_TICKET_PRIORITIES, CRM_TICKET_SOURCES, type CrmTicketPriority, type CrmTicketSource, type TicketInput } from './crm-tickets';
 import { CrmRefError } from './crm-refs';
 import { createRecordFromWorkflow } from './crm-workflow-create-record';
@@ -90,6 +91,7 @@ import {
   createDeal,
   addListMembers,
   recordInList,
+  staticListEntity,
   removeListMember,
   updateContact,
   updateCompany,
@@ -152,6 +154,12 @@ export const TRIGGER_TYPES = [
   'ticket_updated',
   'ticket_stage_changed',
   'ticket_closed',
+  // Workflows de leads: creado, propiedad cambiada, etapa cambiada, calificado y descalificado.
+  'lead_created',
+  'lead_updated',
+  'lead_stage_changed',
+  'lead_qualified',
+  'lead_disqualified',
 ] as const;
 export type TriggerType = (typeof TRIGGER_TYPES)[number];
 
@@ -178,7 +186,7 @@ export const ACTION_TYPES = [
 export type ActionType = (typeof ACTION_TYPES)[number];
 
 /** Disparadores "registro actualizado": aceptan una propiedad (y un valor) en la config. */
-export const PROPERTY_TRIGGERS: readonly TriggerType[] = ['contact_updated', 'company_updated', 'deal_updated', 'ticket_updated'];
+export const PROPERTY_TRIGGERS: readonly TriggerType[] = ['contact_updated', 'company_updated', 'deal_updated', 'ticket_updated', 'lead_updated'];
 
 export interface WorkflowTriggerInput {
   id?: string;
@@ -230,9 +238,20 @@ export interface Workflow {
 
 export interface WorkflowEvent {
   type: TriggerType;
-  entity: 'contact' | 'company' | 'deal' | 'task' | 'email' | 'ticket';
+  entity: 'contact' | 'company' | 'deal' | 'task' | 'email' | OwnedEntity;
   entityId: string;
   payload?: Record<string, unknown>;
+}
+
+/**
+ * Objetos con workflows propios fuera de contactos, empresas y deals: el
+ * ticket y el lead inscriptos. Se ven por su owner (canSeeOwnedRow).
+ */
+export type OwnedEntity = 'ticket' | 'lead';
+const OWNED_TABLE: Record<OwnedEntity, 'crm_tickets' | 'crm_leads'> = { ticket: 'crm_tickets', lead: 'crm_leads' };
+const OWNED_HREF: Record<OwnedEntity, string> = { ticket: 'tickets', lead: 'leads' };
+function isOwnedEntity(e: string): e is OwnedEntity {
+  return e === 'ticket' || e === 'lead';
 }
 
 // ---------- Helpers ----------
@@ -576,7 +595,7 @@ export interface WorkflowRunView {
   resume_at: string | null;
   ok: number;
   total: number;
-  record: { entity: RecordEntity | 'ticket'; id: string; label: string } | null;
+  record: { entity: RecordEntity | OwnedEntity; id: string; label: string } | null;
   /** Registro por acción: solo para owner y admins (W3). Sin valores ni salida. */
   log?: ActionLogEntry[];
   /** Quién la sacó a mano (solo owner y admins). */
@@ -633,18 +652,22 @@ export async function listWorkflowRunViews(
     visible[e] = await visibleRecordIds(workspaceId, RECORD_TABLE[e], byEntity[e], scope);
     labels[e] = await recordLabels(workspaceId, e, [...visible[e]]);
   }
-  // Workflows de tickets: el ticket inscripto, si la persona lo ve (por su owner, como la lista de tickets).
-  const tickets = await visibleTicketLabels(
-    workspaceId,
-    rows.filter((r) => r.trigger_entity === 'ticket' && r.trigger_entity_id).map((r) => r.trigger_entity_id),
-    scope,
-  );
+  // Workflows de tickets y de leads: el registro inscripto, si la persona lo ve (por su owner, como su lista).
+  const owned: Record<OwnedEntity, Map<string, string>> = { ticket: new Map(), lead: new Map() };
+  for (const e of ['ticket', 'lead'] as const) {
+    owned[e] = await visibleOwnedLabels(
+      workspaceId,
+      e,
+      rows.filter((r) => r.trigger_entity === e && r.trigger_entity_id).map((r) => r.trigger_entity_id),
+      scope,
+    );
+  }
   const out: WorkflowRunView[] = [];
   for (const r of rows) {
     const entity = r.trigger_entity;
-    const isTicket = entity === 'ticket' && !!r.trigger_entity_id;
-    const hasRecord = (isRecordEntity(entity) || isTicket) && !!r.trigger_entity_id;
-    const seen = isTicket ? tickets.has(r.trigger_entity_id) : hasRecord && visible[entity as RecordEntity].has(r.trigger_entity_id);
+    const ownedEntity = isOwnedEntity(entity) && !!r.trigger_entity_id ? entity : null;
+    const hasRecord = (isRecordEntity(entity) || !!ownedEntity) && !!r.trigger_entity_id;
+    const seen = ownedEntity ? owned[ownedEntity].has(r.trigger_entity_id) : hasRecord && visible[entity as RecordEntity].has(r.trigger_entity_id);
     // Sin registro visible: un miembro con alcance no ve la corrida (salvo una manual, que no tiene registro).
     if (scope && !seen && r.trigger_entity_id) continue;
     // Con el flag guardado al inscribirse (W2): cambiar los criterios después no destapa inscripciones viejas.
@@ -659,9 +682,9 @@ export async function listWorkflowRunViews(
       ...runCounts(r.output),
       record: seen
         ? {
-            entity: isTicket ? 'ticket' : (entity as RecordEntity),
+            entity: ownedEntity ?? (entity as RecordEntity),
             id: r.trigger_entity_id,
-            label: (isTicket ? tickets.get(r.trigger_entity_id) : labels[entity as RecordEntity].get(r.trigger_entity_id)) ?? '',
+            label: (ownedEntity ? owned[ownedEntity].get(r.trigger_entity_id) : labels[entity as RecordEntity].get(r.trigger_entity_id)) ?? '',
           }
         : null,
     };
@@ -675,13 +698,13 @@ export async function listWorkflowRunViews(
   return out;
 }
 
-/** Nombre de los tickets que la persona ve (por su owner; sin alcance, todos los del workspace). */
-async function visibleTicketLabels(workspaceId: string, ids: string[], scope: OwnerScope | undefined): Promise<Map<string, string>> {
+/** Nombre de los tickets o leads que la persona ve (por su owner; sin alcance, todos los del workspace). */
+async function visibleOwnedLabels(workspaceId: string, entity: OwnedEntity, ids: string[], scope: OwnerScope | undefined): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const unique = [...new Set(ids)];
   if (!unique.length) return out;
   const rows = (await getDb()
-    .prepare(`SELECT id, name, owner_id FROM crm_tickets WHERE user_id = ? AND id IN (${unique.map(() => '?').join(',')})`)
+    .prepare(`SELECT id, name, owner_id FROM ${OWNED_TABLE[entity]} WHERE user_id = ? AND id IN (${unique.map(() => '?').join(',')})`)
     .all(workspaceId, ...unique)) as Array<{ id: string; name: string; owner_id: string | null }>;
   for (const r of rows) if (canSeeOwner(scope, r.owner_id, workspaceId)) out.set(r.id, r.name);
   return out;
@@ -928,8 +951,8 @@ export async function recheckActivityCriteria(
 /** Campos propios ocultos para la persona, de contactos, empresas y deals juntos. */
 async function hiddenAnywhere(viewer: FieldViewer): Promise<Set<string>> {
   if (isUnrestricted(viewer)) return new Set();
-  const sets = await hiddenFieldSets(viewer, ['contacts', 'companies', 'deals', 'tickets'] as const);
-  return new Set([...sets.contacts, ...sets.companies, ...sets.deals, ...sets.tickets]);
+  const sets = await hiddenFieldSets(viewer, ['contacts', 'companies', 'deals', 'tickets', 'leads'] as const);
+  return new Set([...sets.contacts, ...sets.companies, ...sets.deals, ...sets.tickets, ...sets.leads]);
 }
 
 /**
@@ -972,7 +995,7 @@ export interface RecordEnrollment {
  */
 export async function listRecordEnrollments(
   workspaceId: string,
-  entity: RecordEntity | 'ticket',
+  entity: RecordEntity | OwnedEntity,
   recordId: string,
   limit = 20,
   /** Quien mira: no salen los workflows que nombran un campo que tiene oculto. */
@@ -1082,12 +1105,23 @@ interface TicketCtx {
   custom?: string;
 }
 
+interface LeadCtx {
+  id: string;
+  name: string;
+  source: string;
+  stage_id: string;
+  owner_id?: string | null;
+  custom?: string;
+}
+
 interface ActionContext {
   contact?: ContactCtx | null;
   company?: CompanyCtx | null;
   deal?: DealCtx | null;
   /** Solo en los workflows de tickets: el ticket inscripto. */
   ticket?: TicketCtx | null;
+  /** Solo en los workflows de leads: el lead inscripto. */
+  lead?: LeadCtx | null;
 }
 
 async function loadContext(userId: string, event: WorkflowEvent): Promise<ActionContext> {
@@ -1177,6 +1211,31 @@ async function loadContext(userId: string, event: WorkflowEvent): Promise<Action
           .get(deal_id, userId)) as ActionContext['deal'];
       }
     }
+  } else if (event.entity === 'lead') {
+    // El lead, su contacto y su empresa (sin empresa, la del contacto) y el deal si ya se convirtió.
+    const lead = (await getDb()
+      .prepare('SELECT id, name, source, stage_id, owner_id, custom, contact_id, company_id, deal_id FROM crm_leads WHERE id = ? AND user_id = ?')
+      .get(event.entityId, userId)) as (LeadCtx & { contact_id: string | null; company_id: string | null; deal_id: string | null }) | undefined;
+    if (lead) {
+      const { contact_id, company_id, deal_id, ...rest } = lead;
+      ctx.lead = rest;
+      if (contact_id) {
+        ctx.contact = (await getDb()
+          .prepare('SELECT id, first_name, last_name, email, company_id, owner_id, custom FROM crm_contacts WHERE id = ? AND user_id = ?')
+          .get(contact_id, userId)) as ActionContext['contact'];
+      }
+      const companyId = company_id ?? ctx.contact?.company_id;
+      if (companyId) {
+        ctx.company = (await getDb()
+          .prepare('SELECT id, name, domain, owner_id, custom FROM crm_companies WHERE id = ? AND user_id = ?')
+          .get(companyId, userId)) as ActionContext['company'];
+      }
+      if (deal_id) {
+        ctx.deal = (await getDb()
+          .prepare('SELECT id, name, amount, currency, stage_id, pipeline_id, owner_id, custom FROM crm_deals WHERE id = ? AND user_id = ?')
+          .get(deal_id, userId)) as ActionContext['deal'];
+      }
+    }
   } else if (event.entity === 'email') {
     const email = (await getDb()
       .prepare('SELECT contact_id FROM crm_emails WHERE id = ? AND user_id = ?')
@@ -1200,6 +1259,7 @@ function renderTemplate(template: string, ctx: ActionContext): string {
   const company = ctx.company ?? { name: '' };
   const deal = ctx.deal ?? { name: '', amount: 0, currency: 'USD' };
   const ticket = ctx.ticket ?? { name: '', priority: '', source: '' };
+  const lead = ctx.lead ?? { name: '', source: '' };
   const fullName = `${contact.first_name ?? ''} ${contact.last_name ?? ''}`.trim() || contact.email || '';
 
   const vars: Record<string, string> = {
@@ -1214,15 +1274,17 @@ function renderTemplate(template: string, ctx: ActionContext): string {
     'ticket.name': ticket.name ?? '',
     'ticket.priority': ticket.priority ?? '',
     'ticket.source': ticket.source ?? '',
+    'lead.name': lead.name ?? '',
+    'lead.source': lead.source ?? '',
   };
 
   return template.replace(/\{\{(\s*[\w.]+\s*)\}\}/g, (_match, key: string) => {
     const k = key.trim();
     if (k in vars) return vars[k];
-    // Propiedades custom: {{contact.custom.<key>}}, {{company.custom.<key>}}, {{deal.custom.<key>}}, {{ticket.custom.<key>}}.
-    const m = /^(contact|company|deal|ticket)\.custom\.(\w+)$/.exec(k);
+    // Propiedades custom: {{contact.custom.<key>}}, {{company.custom.<key>}}, {{deal.custom.<key>}}, {{ticket.custom.<key>}}, {{lead.custom.<key>}}.
+    const m = /^(contact|company|deal|ticket|lead)\.custom\.(\w+)$/.exec(k);
     if (m) {
-      const record = ctx[m[1] as 'contact' | 'company' | 'deal' | 'ticket'];
+      const record = ctx[m[1] as 'contact' | 'company' | 'deal' | 'ticket' | 'lead'];
       const value = parseJsonObject(record?.custom ?? null)[m[2]];
       return value === undefined || value === null ? '' : String(value);
     }
@@ -1231,6 +1293,28 @@ function renderTemplate(template: string, ctx: ActionContext): string {
 }
 
 const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
+
+/**
+ * Registro que agregan o quitan "Agregar a una lista" y "Quitar de una lista":
+ * el del objeto de la lista (el ticket inscripto o el ticket del evento en una
+ * lista de tickets; la empresa o el deal del evento en las suyas) y, en una
+ * lista de contactos (o una que ya no está), el contacto del evento como siempre.
+ */
+async function listActionTarget(
+  userId: string,
+  listId: string,
+  event: WorkflowEvent,
+  ctx: ActionContext,
+): Promise<{ id: string } | { error: string }> {
+  const entity = await staticListEntity(userId, listId).catch(() => null);
+  if (entity === 'tickets' || entity === 'leads' || entity === 'companies' || entity === 'deals') {
+    const one: ConditionEntity = entity === 'tickets' ? 'ticket' : entity === 'leads' ? 'lead' : entity === 'companies' ? 'company' : 'deal';
+    const id = recordIdFor(one, event, ctx);
+    return id ? { id } : { error: `missing_${one}` };
+  }
+  const contactId = await resolveContactIdForEvent(userId, event);
+  return contactId ? { id: contactId } : { error: 'missing_contact' };
+}
 
 async function resolveContactIdForEvent(userId: string, event: WorkflowEvent): Promise<string | null> {
   if (event.entity === 'contact') return event.entityId;
@@ -1264,9 +1348,9 @@ async function resolveContactIdForEvent(userId: string, event: WorkflowEvent): P
       .get(event.entityId, userId)) as { contact_id: string } | undefined;
     return row?.contact_id ?? null;
   }
-  if (event.entity === 'ticket') {
+  if (isOwnedEntity(event.entity)) {
     const row = (await getDb()
-      .prepare('SELECT contact_id FROM crm_tickets WHERE id = ? AND user_id = ?')
+      .prepare(`SELECT contact_id FROM ${OWNED_TABLE[event.entity]} WHERE id = ? AND user_id = ?`)
       .get(event.entityId, userId)) as { contact_id: string | null } | undefined;
     return row?.contact_id ?? null;
   }
@@ -1362,9 +1446,13 @@ async function writeRecordField(userId: string, entity: RecordEntity, targetId: 
 function activityRefs(
   event: WorkflowEvent,
   ctx: ActionContext,
-): { contactId: string | null; companyId: string | null; dealId: string | null; ticketId?: string | null } {
+): { contactId: string | null; companyId: string | null; dealId: string | null; ticketId?: string | null; leadId?: string | null } {
   if (event.entity === 'ticket') {
     return { contactId: ctx.contact?.id ?? null, companyId: ctx.company?.id ?? null, dealId: ctx.deal?.id ?? null, ticketId: ctx.ticket?.id ?? null };
+  }
+  if (event.entity === 'lead') {
+    // En un workflow de leads cuelga del lead y de su contacto y empresa (como la ficha del lead).
+    return { contactId: ctx.contact?.id ?? null, companyId: ctx.company?.id ?? null, dealId: ctx.deal?.id ?? null, leadId: ctx.lead?.id ?? null };
   }
   return {
     contactId: event.entity === 'contact' ? event.entityId : ctx.contact?.id ?? null,
@@ -1417,6 +1505,45 @@ async function writeTicketField(userId: string, ticketId: string, field: string,
   return Boolean(after && editedProperties(before, after as object as Record<string, unknown>, [key]).length);
 }
 
+/** Propiedades de fábrica del lead que escribe "Cambiar una propiedad" (columna → campo de updateLead). */
+const LEAD_WRITABLE: Record<string, 'name' | 'source' | 'ownerId' | 'stageId'> = {
+  name: 'name',
+  source: 'source',
+  owner_id: 'ownerId',
+  stage_id: 'stageId',
+};
+
+/**
+ * Escribe una propiedad del lead inscripto (de fábrica o `custom.<key>`) con
+ * updateLead, como la ficha: la etapa tiene que existir, la fuente ser de las
+ * opciones y el owner ser del workspace. true si el valor cambió. Un valor
+ * inválido tira CrmRefError (la acción queda con ese código).
+ */
+async function writeLeadField(userId: string, leadId: string, field: string, value: unknown): Promise<boolean> {
+  const before = await recordBeforeEdit(userId, 'lead', leadId);
+  if (!before) throw new CrmRefError('missing_target');
+  if (field.trim().startsWith('custom.')) {
+    const custom = parseJsonObject(typeof before.custom === 'string' ? before.custom : '{}');
+    custom[field.trim().slice(7)] = value;
+    const after = await updateLead(userId, leadId, { custom });
+    return Boolean(after && editedProperties(before, after as object as Record<string, unknown>, ['custom']).length);
+  }
+  const col = fieldColumn(field);
+  const key = Object.prototype.hasOwnProperty.call(LEAD_WRITABLE, col) ? LEAD_WRITABLE[col] : undefined;
+  if (!key) throw new CrmRefError('unknown_field');
+  const text = value === undefined || value === null ? '' : String(value).trim();
+  if (key === 'source' && text && !(LEAD_SOURCES as readonly string[]).includes(text)) throw new CrmRefError('invalid_source');
+  if (key === 'stageId' && !text) throw new CrmRefError('invalid_stage');
+  if (key === 'name' && !text) throw new CrmRefError('missing_field');
+  const patch: LeadInput = {};
+  if (key === 'ownerId') patch.ownerId = text || null;
+  else if (key === 'source') patch.source = text;
+  else if (key === 'stageId') patch.stageId = text;
+  else patch.name = text.slice(0, 300);
+  const after = await updateLead(userId, leadId, patch);
+  return Boolean(after && editedProperties(before, after as object as Record<string, unknown>, [key]).length);
+}
+
 /** Clave de la propiedad para el registro de auditoría: la de la API o `custom.<nombre>`. */
 function auditFieldKey(field: string): string {
   return field.startsWith('custom.') ? field : apiFieldKey(field);
@@ -1446,17 +1573,17 @@ const FIELD_ENTITY_OF: Record<RecordEntity, 'contacts' | 'companies' | 'deals'> 
 };
 
 /** Campos propios con una regla "oculto" para alguien del workspace: nunca salen por webhook. */
-async function hiddenForAnyone(workspaceId: string): Promise<Record<RecordEntity | 'ticket', Set<string>>> {
+async function hiddenForAnyone(workspaceId: string): Promise<Record<RecordEntity | OwnedEntity, Set<string>>> {
   const rows = (await getDb()
     .prepare(
       `SELECT f.entity, f.name FROM crm_field_permissions p JOIN crm_custom_fields f ON f.id = p.field_id
        WHERE p.user_id = ? AND f.user_id = ? AND p.access = 'hidden'`,
     )
     .all(workspaceId, workspaceId)) as Array<{ entity: string; name: string }>;
-  const out: Record<RecordEntity | 'ticket', Set<string>> = { contact: new Set(), company: new Set(), deal: new Set(), ticket: new Set() };
+  const out: Record<RecordEntity | OwnedEntity, Set<string>> = { contact: new Set(), company: new Set(), deal: new Set(), ticket: new Set(), lead: new Set() };
   for (const r of rows) {
-    if (r.entity === 'tickets') {
-      out.ticket.add(r.name);
+    if (r.entity === 'tickets' || r.entity === 'leads') {
+      out[r.entity === 'tickets' ? 'ticket' : 'lead'].add(r.name);
       continue;
     }
     const e = (Object.keys(FIELD_ENTITY_OF) as RecordEntity[]).find((k) => FIELD_ENTITY_OF[k] === r.entity);
@@ -1481,9 +1608,12 @@ async function contextFor(workspaceId: string, personId: string, role: TeamRole,
     const hidden = await hiddenFieldsFor(viewer, FIELD_ENTITY_OF[e]);
     (out as Record<string, unknown>)[e] = { ...rec, custom: redactCustomJson(rec.custom ?? '{}', hidden) };
   }
-  // El ticket: solo si la persona lo ve (por su owner), sin sus campos ocultos.
+  // El ticket y el lead: solo si la persona los ve (por su owner), sin sus campos ocultos.
   if (ctx.ticket && (!scope || (await canSeeOwnedRow(workspaceId, 'crm_tickets', ctx.ticket.id, scope)))) {
     out.ticket = { ...ctx.ticket, custom: redactCustomJson(ctx.ticket.custom ?? '{}', await hiddenFieldsFor(viewer, 'tickets')) };
+  }
+  if (ctx.lead && (!scope || (await canSeeOwnedRow(workspaceId, 'crm_leads', ctx.lead.id, scope)))) {
+    out.lead = { ...ctx.lead, custom: redactCustomJson(ctx.lead.custom ?? '{}', await hiddenFieldsFor(viewer, 'leads')) };
   }
   return out;
 }
@@ -1510,6 +1640,7 @@ async function contextForEveryone(workspaceId: string, ctx: ActionContext): Prom
     (out as Record<string, unknown>)[e] = rec ? { ...rec, custom: redactCustomJson(rec.custom ?? '{}', hidden[e]) } : rec;
   }
   if (ctx.ticket !== undefined) out.ticket = ctx.ticket ? { ...ctx.ticket, custom: redactCustomJson(ctx.ticket.custom ?? '{}', hidden.ticket) } : ctx.ticket;
+  if (ctx.lead !== undefined) out.lead = ctx.lead ? { ...ctx.lead, custom: redactCustomJson(ctx.lead.custom ?? '{}', hidden.lead) } : ctx.lead;
   return out;
 }
 
@@ -1541,13 +1672,13 @@ async function notifyRecipients(
 ): Promise<ActionResult> {
   const message = safeString(cfg.message);
   const mode = safeString(cfg.recipients) || 'workspace';
-  // En un workflow de tickets el aviso es del ticket: su owner, quién lo ve y el link.
-  const ticketId = event.entity === 'ticket' && event.entityId ? event.entityId : null;
-  const record = ticketId ? null : primaryRecord(event, ctx, '');
+  // En un workflow de tickets o de leads el aviso es del registro inscripto: su owner, quién lo ve y el link.
+  const owned = isOwnedEntity(event.entity) && event.entityId ? { entity: event.entity, id: event.entityId } : null;
+  const record = owned ? null : primaryRecord(event, ctx, '');
   let people: string[] = [];
   if (mode === 'owner') {
-    if (ticketId) {
-      const row = (await getDb().prepare('SELECT owner_id FROM crm_tickets WHERE id = ? AND user_id = ?').get(ticketId, userId)) as
+    if (owned) {
+      const row = (await getDb().prepare(`SELECT owner_id FROM ${OWNED_TABLE[owned.entity]} WHERE id = ? AND user_id = ?`).get(owned.id, userId)) as
         | { owner_id: string | null }
         | undefined;
       if (row?.owner_id) people = [row.owner_id];
@@ -1572,10 +1703,10 @@ async function notifyRecipients(
       continue;
     }
     const unrestricted = roleAtLeast(role, 'admin') || personId === userId;
-    if (!unrestricted && (record || ticketId)) {
+    if (!unrestricted && (record || owned)) {
       const scope = await ownerScopeFor({ workspaceId: userId, personId, role });
-      const sees = ticketId
-        ? await canSeeOwnedRow(userId, 'crm_tickets', ticketId, scope)
+      const sees = owned
+        ? await canSeeOwnedRow(userId, OWNED_TABLE[owned.entity], owned.id, scope)
         : await canSeeEntity(userId, record!.entity, record!.id, scope);
       if (scope && !sees) {
         skipped++;
@@ -1590,8 +1721,8 @@ async function notifyRecipients(
       body: renderTemplate(message, view ?? {}),
       sourceType: 'workflow',
       sourceId: workflowId,
-      href: ticketId
-        ? `/app/crm/tickets/${ticketId}`
+      href: owned
+        ? `/app/crm/${OWNED_HREF[owned.entity]}/${owned.id}`
         : record
           ? `/app/crm/${RECORD_HREF[record.entity]}/${record.id}`
           : `/app/crm/workflows/${workflowId}`,
@@ -1663,7 +1794,7 @@ async function executeAction(
         return { ok: true, type: action.type, result: { activityId: activity.id } };
       }
       case 'update_field': {
-        const entity = safeString(cfg.entity) as 'contact' | 'company' | 'deal' | 'ticket';
+        const entity = safeString(cfg.entity) as 'contact' | 'company' | 'deal' | 'ticket' | 'lead';
         const field = safeString(cfg.field);
         const value = cfg.value;
         if (!field) return { ok: false, type: action.type, error: 'missing_field' };
@@ -1671,6 +1802,12 @@ async function executeAction(
           // Solo el ticket inscripto (un workflow de contactos no tiene ticket).
           if (event.entity !== 'ticket' || !event.entityId) return { ok: false, type: action.type, error: 'missing_target' };
           if (await writeTicketField(userId, event.entityId, field, value)) await logWorkflowEdit(userId, workflowId, 'ticket', auditFieldKey(field), [event.entityId]);
+          return { ok: true, type: action.type, result: { entity, field, value } };
+        }
+        if (entity === 'lead') {
+          // Solo el lead inscripto (un workflow de contactos no tiene lead).
+          if (event.entity !== 'lead' || !event.entityId) return { ok: false, type: action.type, error: 'missing_target' };
+          if (await writeLeadField(userId, event.entityId, field, value)) await logWorkflowEdit(userId, workflowId, 'lead', auditFieldKey(field), [event.entityId]);
           return { ok: true, type: action.type, result: { entity, field, value } };
         }
         const targetId =
@@ -1715,9 +1852,10 @@ async function executeAction(
       case 'add_to_list': {
         const listId = safeString(cfg.listId);
         if (!listId) return { ok: false, type: action.type, error: 'missing_list' };
-        const contactId = await resolveContactIdForEvent(userId, event);
-        if (!contactId) return { ok: false, type: action.type, error: 'missing_contact' };
-        const added = await addListMembers(userId, listId, [contactId]);
+        // El registro del objeto de la lista: el ticket inscripto en una lista de tickets, el contacto en una de contactos.
+        const target = await listActionTarget(userId, listId, event, ctx);
+        if ('error' in target) return { ok: false, type: action.type, error: target.error };
+        const added = await addListMembers(userId, listId, [target.id]);
         return { ok: true, type: action.type, result: { added } };
       }
       case 'webhook': {
@@ -1736,6 +1874,7 @@ async function executeAction(
             company: ctx.company as Record<string, unknown> | null | undefined,
             deal: ctx.deal as Record<string, unknown> | null | undefined,
             ticket: ctx.ticket as Record<string, unknown> | null | undefined,
+            lead: ctx.lead as Record<string, unknown> | null | undefined,
           },
           hidden: await hiddenForAnyone(userId),
         });
@@ -1753,11 +1892,11 @@ async function executeAction(
         // Lo maneja el runner (deja la corrida esperando).
         return { ok: true, type: action.type };
       case 'rotate_owner': {
-        // En un workflow de tickets rota el owner del ticket (salvo que la acción pida otro registro).
+        // En un workflow de tickets o de leads rota el owner del registro inscripto (salvo que la acción pida otro registro).
         const wanted = safeString(cfg.entity);
-        const target: { entity: RecordEntity | 'ticket'; id: string } | null =
-          event.entity === 'ticket' && event.entityId && (!wanted || wanted === 'ticket')
-            ? { entity: 'ticket', id: event.entityId }
+        const target: { entity: RecordEntity | OwnedEntity; id: string } | null =
+          isOwnedEntity(event.entity) && event.entityId && (!wanted || wanted === event.entity)
+            ? { entity: event.entity, id: event.entityId }
             : primaryRecord(event, ctx, wanted);
         if (!target) return { ok: false, type: action.type, error: 'missing_target' };
         const pool = Array.isArray(cfg.ownerIds) ? (cfg.ownerIds as unknown[]).map(safeString).filter(Boolean) : [];
@@ -1765,7 +1904,7 @@ async function executeAction(
         for (const p of [...new Set(pool)]) if (await workspacePersonRole(userId, p)) members.push(p);
         if (!members.length) return { ok: false, type: action.type, error: 'empty_pool' };
         const current = (await getDb()
-          .prepare(`SELECT owner_id FROM ${target.entity === 'ticket' ? 'crm_tickets' : RECORD_TABLE[target.entity]} WHERE id = ? AND user_id = ?`)
+          .prepare(`SELECT owner_id FROM ${isOwnedEntity(target.entity) ? OWNED_TABLE[target.entity] : RECORD_TABLE[target.entity]} WHERE id = ? AND user_id = ?`)
           .get(target.id, userId)) as { owner_id: string | null } | undefined;
         if (!current) return { ok: false, type: action.type, error: 'missing_target' };
         if (cfg.onlyUnowned === true && current.owner_id) return { ok: true, type: action.type, result: { skipped: 'owned' } };
@@ -1787,6 +1926,7 @@ async function executeAction(
         }
         if (!owner) return { ok: false, type: action.type, error: 'busy' };
         if (target.entity === 'ticket') await updateTicket(userId, target.id, { ownerId: owner });
+        else if (target.entity === 'lead') await updateLead(userId, target.id, { ownerId: owner });
         else {
           const updater = target.entity === 'contact' ? updateContact : target.entity === 'company' ? updateCompany : updateDeal;
           await updater(userId, target.id, { ownerId: owner }, undefined, '');
@@ -1802,8 +1942,8 @@ async function executeAction(
         if (!name || !pipelineId || !stageId) return { ok: false, type: action.type, error: 'missing_field' };
         const amount = Number(cfg.amount);
         const source = primaryRecord(event, ctx, '');
-        const ownerRow = event.entity === 'ticket'
-          ? { owner_id: ctx.ticket?.owner_id ?? null }
+        const ownerRow = isOwnedEntity(event.entity)
+          ? { owner_id: ctx[event.entity]?.owner_id ?? null }
           : source
           ? ((await getDb()
               .prepare(`SELECT owner_id FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`)
@@ -1833,8 +1973,8 @@ async function executeAction(
           ? (safeString(cfg.priority) as (typeof CRM_TICKET_PRIORITIES)[number])
           : '';
         const source = primaryRecord(event, ctx, '');
-        const ownerRow = event.entity === 'ticket'
-          ? { owner_id: ctx.ticket?.owner_id ?? null }
+        const ownerRow = isOwnedEntity(event.entity)
+          ? { owner_id: ctx[event.entity]?.owner_id ?? null }
           : source
           ? ((await getDb()
               .prepare(`SELECT owner_id FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`)
@@ -1862,8 +2002,8 @@ async function executeAction(
         // Como "Crear registro" de HubSpot para contactos, empresas, leads y objetos
         // propios: asociado al contacto, la empresa y el deal del registro, con su owner.
         const source = primaryRecord(event, ctx, '');
-        const ownerRow = event.entity === 'ticket'
-          ? { owner_id: ctx.ticket?.owner_id ?? null }
+        const ownerRow = isOwnedEntity(event.entity)
+          ? { owner_id: ctx[event.entity]?.owner_id ?? null }
           : source
           ? ((await getDb()
               .prepare(`SELECT owner_id FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`)
@@ -1884,9 +2024,9 @@ async function executeAction(
       case 'remove_from_list': {
         const listId = safeString(cfg.listId);
         if (!listId) return { ok: false, type: action.type, error: 'missing_list' };
-        const contactId = await resolveContactIdForEvent(userId, event);
-        if (!contactId) return { ok: false, type: action.type, error: 'missing_contact' };
-        const removed = await removeListMember(userId, listId, contactId);
+        const target = await listActionTarget(userId, listId, event, ctx);
+        if ('error' in target) return { ok: false, type: action.type, error: target.error };
+        const removed = await removeListMember(userId, listId, target.id);
         return { ok: true, type: action.type, result: { removed } };
       }
       case 'enroll_in_sequence': {
@@ -1994,7 +2134,7 @@ function triggerMatches(trigger: WorkflowTrigger, event: WorkflowEvent): boolean
     return event.entity === entity && !!event.entityId && criteriaEventTypes(entity).includes(event.type);
   }
   if (trigger.type !== event.type) return false;
-  if (event.type === 'deal_stage_changed' || event.type === 'ticket_stage_changed') {
+  if (event.type === 'deal_stage_changed' || event.type === 'ticket_stage_changed' || event.type === 'lead_stage_changed') {
     const cfg = trigger.config;
     const from = safeString(cfg.fromStageId);
     const to = safeString(cfg.toStageId);
@@ -2047,8 +2187,6 @@ export async function evaluateBranch(
   if (safeString(cfg.field).trim() === LIST_FIELD) {
     // Pertenencia a lista: el registro de esa entidad (el inscripto o su contacto, empresa o deal).
     const entity = (CONDITION_ENTITIES as readonly string[]).includes(safeString(cfg.entity)) ? (safeString(cfg.entity) as ConditionEntity) : 'contact';
-    // Los tickets no tienen listas.
-    if (entity === 'ticket') return false;
     const id = recordIdFor(entity, event, ctx);
     if (!id) return false;
     const member = await recordInList(userId, safeString(cfg.value).trim(), listEntityFor(entity), id);
@@ -2094,7 +2232,8 @@ export async function hadRecentActivity(
     .prepare(`SELECT 1 FROM crm_activities a WHERE a.${entity}_id = ? AND a.user_id = ?${typeSql} AND ${when} LIMIT 1`)
     .get(id, userId, ...typeArgs, since);
   if (own) return true;
-  if (entity === 'ticket') return false;
+  // Las actividades con varios registros solo enlazan contactos, empresas y deals.
+  if (entity === 'ticket' || entity === 'lead') return false;
   const linked = await db
     .prepare(
       `SELECT 1 FROM crm_activity_links l JOIN crm_activities a ON a.id = l.activity_id AND a.user_id = l.user_id
@@ -2125,6 +2264,7 @@ async function branchValue(
 function recordIdFor(entity: ConditionEntity, event: WorkflowEvent, ctx: ActionContext): string | undefined {
   if (entity === event.entity) return event.entityId || undefined;
   if (entity === 'ticket') return ctx.ticket?.id;
+  if (entity === 'lead') return ctx.lead?.id;
   return entity === 'contact' ? ctx.contact?.id : entity === 'company' ? ctx.company?.id : ctx.deal?.id;
 }
 
@@ -2133,6 +2273,7 @@ const CONDITION_TABLE: Record<ConditionEntity, string> = {
   company: 'crm_companies',
   deal: 'crm_deals',
   ticket: 'crm_tickets',
+  lead: 'crm_leads',
 };
 
 /** Fila del registro inscripto o de su contacto, empresa o deal (del workspace), o null. */
@@ -2142,7 +2283,7 @@ async function branchRow(
   event: WorkflowEvent,
   ctx: ActionContext,
 ): Promise<Record<string, unknown> | null> {
-  const entity: ConditionEntity = entityRaw === 'company' || entityRaw === 'deal' || entityRaw === 'ticket' ? entityRaw : 'contact';
+  const entity: ConditionEntity = entityRaw === 'company' || entityRaw === 'deal' || entityRaw === 'ticket' || entityRaw === 'lead' ? entityRaw : 'contact';
   const id = recordIdFor(entity, event, ctx);
   if (!id) return null;
   const table = CONDITION_TABLE[entity];
@@ -2429,8 +2570,8 @@ async function executeRun(
 
 /** Fila del registro inscripto (contacto, empresa o deal) para una espera hasta una de sus fechas. */
 async function recordRow(userId: string, event: WorkflowEvent): Promise<Record<string, unknown> | null> {
-  if (!(isRecordEntity(event.entity) || event.entity === 'ticket') || !event.entityId) return null;
-  const table = event.entity === 'ticket' ? 'crm_tickets' : RECORD_TABLE[event.entity];
+  if (!(isRecordEntity(event.entity) || isOwnedEntity(event.entity)) || !event.entityId) return null;
+  const table = isOwnedEntity(event.entity) ? OWNED_TABLE[event.entity] : RECORD_TABLE[event.entity];
   const row = await getDb().prepare(`SELECT * FROM ${table} WHERE id = ? AND user_id = ?`).get(event.entityId, userId);
   return (row as Record<string, unknown> | undefined) ?? null;
 }

@@ -1,5 +1,5 @@
 /**
- * CRM — listas de contactos, empresas y deals según quién mira. Server-only
+ * CRM — listas (de contactos, empresas, deals, tickets, leads u objetos propios) según quién mira. Server-only
  * salvo las funciones puras de arriba.
  *
  * Una lista dinámica cuyo filtro usa un campo propio de su objeto que la
@@ -11,7 +11,7 @@
  * sin campos ocultos.
  */
 import { getDb, type Db } from './db';
-import { getList, listEntityOf, listFilterRules, listLists, parseListFilter, type ListDetail, type ListEntity, type ListFilterJson, type ListWithCount } from './crm';
+import { getList, listEntityOf, listFilterRules, listKeyOf, listLists, parseListFilter, type ListDetail, type ListEntity, type ListFilterJson, type ListKey, type ListWithCount } from './crm';
 import { hiddenFieldsFor, isUnrestricted, scoreSqlRules, type FieldViewer, type HiddenFieldSet } from './crm-field-perms';
 import type { OwnerScope } from './crm-visibility';
 
@@ -43,10 +43,10 @@ export function isListRestricted(list: { kind: string; filter: string }, hidden:
   return list.kind === 'dynamic' && filterUsesHiddenField(parseListFilter(list.filter), hidden);
 }
 
-/** Campos propios del objeto de una lista que la persona tiene ocultos (vacío para owner y admins). */
-export async function hiddenListFields(viewer: FieldViewer, entity: ListEntity, db: Db = getDb()): Promise<HiddenFieldSet> {
+/** Campos propios del objeto de una lista (`obj:<id>` en un objeto propio) que la persona tiene ocultos (vacío para owner y admins). */
+export async function hiddenListFields(viewer: FieldViewer, key: ListKey, db: Db = getDb()): Promise<HiddenFieldSet> {
   if (isUnrestricted(viewer)) return new Set();
-  return hiddenFieldsFor(viewer, entity, db);
+  return hiddenFieldsFor(viewer, key, db);
 }
 
 /** Campos propios de contactos que la persona tiene ocultos (vacío para owner y admins). */
@@ -55,8 +55,8 @@ export async function hiddenContactFields(viewer: FieldViewer, db: Db = getDb())
 }
 
 /** Campos ocultos de cada objeto de lista, pedidos una sola vez. */
-function hiddenByEntity(viewer: FieldViewer, db: Db = getDb()): (entity: ListEntity) => Promise<HiddenFieldSet> {
-  const cache = new Map<ListEntity, Promise<HiddenFieldSet>>();
+function hiddenByEntity(viewer: FieldViewer, db: Db = getDb()): (entity: ListKey) => Promise<HiddenFieldSet> {
+  const cache = new Map<ListKey, Promise<HiddenFieldSet>>();
   return (entity) => {
     let p = cache.get(entity);
     if (!p) cache.set(entity, (p = hiddenListFields(viewer, entity, db)));
@@ -76,7 +76,7 @@ export async function listsForViewer(viewer: FieldViewer, scope: OwnerScope | un
   const lists = await listLists(viewer.workspaceId, scope, scoreSqlRules(contactHidden), entity);
   if (isUnrestricted(viewer)) return lists;
   const out: ListWithCount[] = [];
-  for (const l of lists) if (!isListRestricted(l, await hidden(listEntityOf(l)))) out.push(l);
+  for (const l of lists) if (!isListRestricted(l, await hidden(listKeyOf(l)))) out.push(l);
   return out;
 }
 
@@ -88,12 +88,18 @@ export async function listForViewer(viewer: FieldViewer, id: string, scope: Owne
 
 /** Objeto de una lista que la persona ve; null si no existe en el workspace o le queda fuera. */
 export async function visibleListEntity(viewer: FieldViewer, id: string, db: Db = getDb()): Promise<ListEntity | null> {
+  const key = await visibleListKey(viewer, id, db);
+  return key ? listEntityOf({ entity: key }) : null;
+}
+
+/** Clave del objeto de una lista que la persona ve (`obj:<id>` en un objeto propio); null si no existe o le queda fuera. */
+export async function visibleListKey(viewer: FieldViewer, id: string, db: Db = getDb()): Promise<ListKey | null> {
   const row = (await db.prepare('SELECT kind, filter, entity FROM crm_lists WHERE id = ? AND user_id = ?').get(id, viewer.workspaceId)) as
     | { kind: string; filter: string; entity: string }
     | undefined;
   if (!row) return null;
-  const entity = listEntityOf(row);
-  return isListRestricted(row, await hiddenListFields(viewer, entity, db)) ? null : entity;
+  const key = listKeyOf(row);
+  return isListRestricted(row, await hiddenListFields(viewer, key, db)) ? null : key;
 }
 
 /** ¿La persona puede ver la lista? false si no existe en el workspace o le queda fuera. */
@@ -110,6 +116,6 @@ export async function visibleListIds(viewer: FieldViewer, ids: string[], db: Db 
     .all(viewer.workspaceId, ...unique)) as Array<{ id: string; kind: string; filter: string; entity: string }>;
   const hidden = hiddenByEntity(viewer, db);
   const out: string[] = [];
-  for (const r of rows) if (!isListRestricted(r, await hidden(listEntityOf(r)))) out.push(r.id);
+  for (const r of rows) if (!isListRestricted(r, await hidden(listKeyOf(r)))) out.push(r.id);
   return out;
 }

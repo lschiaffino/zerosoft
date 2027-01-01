@@ -6,7 +6,7 @@ import { useRouter } from '@/i18n/navigation';
 import ListRuleBuilder, { completeRules, draftRules, type DraftRule } from './ListRuleBuilder';
 import type { RuleField } from './listRuleFields';
 import type { FilterBuilderRule } from './FilterBuilder';
-import { LIST_ENTITIES, type ListEntity } from '@/lib/crm-list-shared';
+import { BUILTIN_LIST_ENTITIES, isObjectListKey, type ListKey, type ListObjectChoice } from '@/lib/crm-list-shared';
 
 export interface EnumOption {
   value: string;
@@ -46,30 +46,35 @@ export function filterToRules(filter: ListFilterValue): FilterBuilderRule[] {
 }
 
 interface ListFormProps {
-  /** Campos del filtro de cada objeto que se puede elegir (en edición, el de la lista). */
-  fields: Partial<Record<ListEntity, RuleField[]>>;
+  /** Campos del filtro de cada objeto que se puede elegir (en edición, el de la lista); los propios van como `obj:<id>`. */
+  fields: Partial<Record<ListKey, RuleField[]>>;
+  /** Los objetos propios del workspace que se pueden elegir, con su nombre. */
+  objects?: ListObjectChoice[];
   onCancel: () => void;
   /** Edición del filtro de una lista dinámica existente (el objeto no cambia). */
-  edit?: { id: string; name: string; filter: ListFilterValue; entity: ListEntity };
+  edit?: { id: string; name: string; filter: ListFilterValue; entity: ListKey };
   /** Carpeta donde va la lista nueva (la abierta en el índice); null = sin carpeta. */
   folderId?: string | null;
 }
 
 /**
  * Nueva lista (nombre, objeto y tipo) o edición de una dinámica. Una lista es
- * de contactos, empresas o deals, como los segmentos de HubSpot; las
+ * de contactos, empresas, deals, tickets, leads o de un objeto propio, como
+ * los segmentos de HubSpot; las
  * dinámicas se arman con reglas sobre las propiedades, los campos propios y
  * la actividad de ese objeto, con AND u OR.
  */
-export default function ListForm({ fields, onCancel, edit, folderId = null }: ListFormProps) {
+export default function ListForm({ fields, objects = [], onCancel, edit, folderId = null }: ListFormProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(edit?.name ?? '');
   const [kind, setKind] = useState<'static' | 'dynamic'>(edit ? 'dynamic' : 'static');
-  const entities = LIST_ENTITIES.filter((e) => fields[e]);
-  const [entity, setEntity] = useState<ListEntity>(edit?.entity ?? entities[0] ?? 'contacts');
+  // Los objetos de fábrica y después los propios del workspace (como el selector de objeto de HubSpot).
+  const entities: ListKey[] = [...BUILTIN_LIST_ENTITIES.filter((e) => fields[e]), ...objects.map((o) => o.key).filter((k) => fields[k])];
+  const objectLabel = (k: ListKey) => (isObjectListKey(k) ? (objects.find((o) => o.key === k)?.label ?? k) : t(`lists.objects.${k}`));
+  const [entity, setEntity] = useState<ListKey>(edit?.entity ?? entities[0] ?? 'contacts');
   const entityFields = fields[entity] ?? [];
   const [q, setQ] = useState(edit?.filter.q ?? '');
   const [rules, setRules] = useState<DraftRule[]>(() => draftRules(edit ? filterToRules(edit.filter) : []));
@@ -141,14 +146,14 @@ export default function ListForm({ fields, onCancel, edit, folderId = null }: Li
               data-testid="list-form-object"
               onChange={(e) => {
                 // Otro objeto, otras propiedades: las reglas empiezan de nuevo.
-                setEntity(e.target.value as ListEntity);
+                setEntity(e.target.value as ListKey);
                 setRules([]);
                 setGroups([]);
               }}
             >
               {entities.map((e) => (
                 <option key={e} value={e}>
-                  {t(`lists.objects.${e}`)}
+                  {objectLabel(e)}
                 </option>
               ))}
             </select>

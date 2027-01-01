@@ -197,6 +197,7 @@
     "wonLost": "Ganados vs perdidos en los últimos 6 meses",
     "won": "Ganados",
     "lost": "Perdidos",
+    "wonLostEmpty": "Sin deals ganados ni perdidos en los últimos 6 meses.",
     "recentActivity": "Actividad reciente",
     "upcomingTasks": "Próximas tareas",
     "closingThisMonth": "Cierran este mes",
@@ -849,18 +850,21 @@
       "companies": "Empresas",
       "deals": "Deals",
       "tickets": "Tickets",
-      "leads": "Leads"
+      "leads": "Leads",
+      "records": "Objeto propio"
     },
     "addCompanies": "Agregar empresas",
     "addDeals": "Agregar deals",
     "addTickets": "Agregar tickets",
     "addLeads": "Agregar leads",
+    "addRecords": "Agregar registros",
     "company": "Empresa",
     "pipeline": "Pipeline",
     "staticEmptyCompanies": "Buscá empresas arriba para agregarlas.",
     "staticEmptyDeals": "Buscá deals arriba para agregarlos.",
     "staticEmptyTickets": "Buscá tickets arriba para agregarlos.",
-    "staticEmptyLeads": "Buscá leads arriba para agregarlos."
+    "staticEmptyLeads": "Buscá leads arriba para agregarlos.",
+    "staticEmptyRecords": "Buscá registros arriba para agregarlos."
   },
   "workflows": {
     "title": "Workflows",
@@ -894,7 +898,12 @@
       "ticket_created": "Ticket creado",
       "ticket_updated": "Propiedad del ticket cambiada",
       "ticket_stage_changed": "Etapa del ticket cambiada",
-      "ticket_closed": "Ticket cerrado"
+      "ticket_closed": "Ticket cerrado",
+      "lead_created": "Lead creado",
+      "lead_updated": "Propiedad del lead cambiada",
+      "lead_stage_changed": "Etapa del lead cambiada",
+      "lead_qualified": "Lead calificado",
+      "lead_disqualified": "Lead descalificado"
     },
     "actionTypes": {
       "send_email": "Enviar email",
@@ -989,7 +998,8 @@
       "other": "Otros",
       "companies": "Empresas",
       "criteria": "Criterios",
-      "tickets": "Tickets"
+      "tickets": "Tickets",
+      "leads": "Leads"
     },
     "templates": {
       "copy": {
@@ -1059,13 +1069,14 @@
       "contact": "Contacto",
       "company": "Empresa",
       "deal": "Deal",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lead": "Lead"
     },
     "toContact": "El contacto del registro",
     "toOther": "Otra dirección",
     "toAddress": "Dirección",
     "toAddressHint": "Un email fijo o una variable con un email del contacto.",
-    "variablesHint": "Acepta variables del contacto, la empresa y el deal, y en los workflows de tickets las del ticket: ticket.name, ticket.priority, ticket.source y ticket.custom.clave, entre llaves dobles.",
+    "variablesHint": "Acepta variables del contacto, la empresa y el deal; en los workflows de tickets las del ticket (ticket.name, ticket.priority, ticket.source, ticket.custom.clave) y en los de leads las del lead (lead.name, lead.source, lead.custom.clave), entre llaves dobles.",
     "taskTitle": "Título de la tarea",
     "owner": "Responsable",
     "ownerDefault": "El dueño del registro",
@@ -4374,6 +4385,7 @@
       "daysSinceActivity": "Días desde la última actividad",
       "list": "Está en la lista",
       "createdDate": "Fecha de creación",
+      "updatedDate": "Fecha de última actualización",
       "tag": "Tag",
       "status": "Estado"
     }

@@ -1084,6 +1084,19 @@ a.track-issue-link .track-status-glyph {
   text-align: left;
 }
 
+/* Exportar a CSV, al pie del menú de vistas (como el menú de la vista de Linear). */
+.track-saved-views-foot {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.track-saved-views-export {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+
 .track-save-view-shared {
   margin-top: 12px;
 }
