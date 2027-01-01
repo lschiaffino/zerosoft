@@ -89,9 +89,14 @@ export function isFreshMeeting(startedAt: string, now = new Date()): boolean {
   return age >= -60_000 && age < 15 * 60_000;
 }
 
-/** El día local de la persona (de 00:00 a 24:00) en ISO, para pedir los eventos de hoy. */
+/**
+ * El día local de la persona (de 00:00 a 24:00) en ISO, para pedir los eventos de hoy. Cerca de la
+ * medianoche llega un poco más allá: el evento que empieza pasadas las 00:00 (dentro de los 10 minutos
+ * en que currentCalendarEvent lo elige solo) también entra.
+ */
 export function localDayWindow(now: Date): { from: string; to: string } {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
-  return { from: start.toISOString(), to: end.toISOString() };
+  const soon = now.getTime() + 15 * 60_000;
+  return { from: start.toISOString(), to: new Date(Math.max(end.getTime(), soon)).toISOString() };
 }

@@ -66,6 +66,8 @@ import LegacySettingsAnchor from '@/components/crm/LegacySettingsAnchor';
 import LeadStagesEditor from '@/components/crm/LeadStagesEditor';
 import { customFieldUsage, listArchivedProperties } from '@/lib/crm-property-archive';
 import TicketPipelinesEditor from '@/components/crm/TicketPipelinesEditor';
+import TicketSlaEditor from '@/components/crm/TicketSlaEditor';
+import { getTicketSlaPolicy } from '@/lib/crm-ticket-sla';
 import FieldPermissionsPanel from '@/components/crm/FieldPermissionsPanel';
 import PropertyConditionsPanel from '@/components/crm/PropertyConditionsPanel';
 import { listConditions } from '@/lib/crm-property-conditions';
@@ -178,7 +180,7 @@ export default async function CrmSettingsPage(props: {
   } else if (tab === 'sales') {
     const people = await workspacePeople(user);
     const scope = await sessionScope(user);
-    const [pipelines, crmSettings, rates, missing, quotas, dealAccess, leadStages, approvalRules, leadFields, leadCardLayout, salesTeams, ticketPipelines] = await Promise.all([
+    const [pipelines, crmSettings, rates, missing, quotas, dealAccess, leadStages, approvalRules, leadFields, leadCardLayout, salesTeams, ticketPipelines, ticketSlas] = await Promise.all([
       // Quien no es admin no ve los pipelines limitados a otras personas o equipos (ni acá).
       listPipelinesWithStages(user.id, scope),
       getCrmSettings(user.id),
@@ -204,6 +206,7 @@ export default async function CrmSettingsPage(props: {
         waiting_us: t('tickets.defaultStages.waiting_us'),
         closed: t('tickets.defaultStages.closed'),
       }),
+      getTicketSlaPolicy(user.id),
     ]);
     const dealFields = dealAccess.visible;
     // Las mismas reglas para el pipeline de leads y el lifecycle (lib/crm-object-rules.ts).
@@ -257,6 +260,9 @@ export default async function CrmSettingsPage(props: {
             canEdit={admin}
             defaultStageNames={DEFAULT_TICKET_STAGES.map((s) => ({ name: t(`tickets.defaultStages.${s.key}` as 'tickets.defaultStages.new'), kind: s.kind }))}
           />
+        </FormSection>
+        <FormSection id="ticket-slas" setting="crm-ticket-slas" title={t('ticketSla.title')} description={t('ticketSla.desc')}>
+          <TicketSlaEditor initial={ticketSlas} canEdit={admin} />
         </FormSection>
         <FormSection id="pipeline-rules" setting="crm-pipeline-rules" title={t('pipelineRules.title')} description={t('pipelineRules.desc')}>
           <PipelineRulesPanel

@@ -1,0 +1,15 @@
+diff --git a/src/licensing/runtime.ts b/src/licensing/runtime.ts
+index 1516c8e..3bc6e17 100644
+--- a/src/licensing/runtime.ts
++++ b/src/licensing/runtime.ts
+@@ -166,7 +166,9 @@ export async function initializeRuntime(opts: InitializeOptions = {}): Promise<R
+     activateInstance(rc).catch((err) => {
+       logger.warn(`Remote activation notice failed (non-blocking): ${readErrorMessage(err)}`);
+     });
+-  } else if (rc.globalApiKey) {
++  } else if (rc.globalApiKey && process.env.ZS_LICENSE_TRY_GLOBAL_API_KEY === 'true') {
++    // zerosoft: off by default. This step sends AUTHENTICATION_API_KEY (the key that controls every instance) to the
++    // licensing server as X-Api-Key. We activate with EVOLUTION_OPERATOR_EMAIL or the /manager flow instead.
+     // No license in DB but globalApiKey is set — try using it as api_key.
+     rc.apiKey = rc.globalApiKey;
+     try {

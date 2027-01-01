@@ -31,6 +31,14 @@ export type VoiceCleanupMode = (typeof VOICE_CLEANUP_MODES)[number];
 export const VOICE_CLEANUP_DEPTHS = ['light', 'standard', 'thorough'] as const;
 export type VoiceCleanupDepth = (typeof VOICE_CLEANUP_DEPTHS)[number];
 
+/**
+ * Cuánto se espera a la IA al limpiar un dictado: 'fast' (por defecto) le da un tope corto según
+ * el largo y, si no llega, pega la limpieza por reglas; las frases cortas van directo por reglas.
+ * 'complete' espera la respuesta de la IA (hasta 30 s, como antes en la web).
+ */
+export const VOICE_CLEANUP_SPEEDS = ['fast', 'complete'] as const;
+export type VoiceCleanupSpeed = (typeof VOICE_CLEANUP_SPEEDS)[number];
+
 export const VOICE_DICTIONARY_KINDS = ['word', 'replace', 'snippet'] as const;
 export type VoiceDictionaryKind = (typeof VOICE_DICTIONARY_KINDS)[number];
 
@@ -87,6 +95,8 @@ export interface VoiceSettings {
   cleanupMode: VoiceCleanupMode;
   /** Cuánto limpia la IA (VOICE_CLEANUP_DEPTHS). */
   cleanupDepth: VoiceCleanupDepth;
+  /** Cuánto se espera a la IA (VOICE_CLEANUP_SPEEDS). */
+  cleanupSpeed: VoiceCleanupSpeed;
   /** Limpieza con IA (si está apagada, solo reglas: diccionario, muletillas y puntuación). */
   aiCleanup: boolean;
   /** Command Mode: con texto seleccionado, lo que se dice es una instrucción para reescribirlo (apagado por defecto, como Wispr Flow). */
@@ -112,6 +122,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   showBar: true,
   cleanupMode: 'per_app',
   cleanupDepth: 'standard',
+  cleanupSpeed: 'fast',
   aiCleanup: true,
   commandMode: false,
   learnCorrections: true,

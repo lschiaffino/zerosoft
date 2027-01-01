@@ -7,9 +7,9 @@ import { FAKE_DICTATION } from '@/lib/voice-transcribe';
 import { ruleCleanup } from '@/lib/voice-cleanup';
 import { isVoiceBlobUrl, voiceBlobPrefix } from '@/lib/voice-blob';
 import { dictate, questionKeywords } from '@/lib/voice-service';
-import { canSkipAiCleanup, fastCleanupTimeoutMs, FAST_RULES_MAX_WORDS } from '@/lib/voice-ai';
+import { canSkipAiCleanup, fastCleanupTimeoutMs, FAST_CLEANUP_MAX_MS, FAST_RULES_MAX_WORDS } from '@/lib/voice-ai';
 import { meetingMarkdown } from '@/lib/voice-integrations';
-import { normalizeSettings, voiceOwner } from '@/lib/voice';
+import { normalizeSettings, saveVoiceSettings, voiceOwner } from '@/lib/voice';
 import type { VoiceSessionDetail } from '@/lib/voice-types';
 import { makeUser } from './helpers';
 
@@ -128,8 +128,40 @@ describe('voice dictation', () => {
     expect(canSkipAiCleanup('send me the deck', 'formal')).toBe(false);
     expect(canSkipAiCleanup('', 'neutral')).toBe(false);
     expect(canSkipAiCleanup(Array.from({ length: FAST_RULES_MAX_WORDS + 1 }, () => 'word').join(' '), 'casual')).toBe(false);
-    expect(fastCleanupTimeoutMs('a b c')).toBeLessThan(2100);
-    expect(fastCleanupTimeoutMs('word '.repeat(2000))).toBe(6000);
+    expect(fastCleanupTimeoutMs('a b c')).toBeLessThan(1300);
+    // Un dictado de unas 100 palabras espera a la IA como mucho 2,2 s.
+    expect(fastCleanupTimeoutMs('word '.repeat(100))).toBe(2200);
+    expect(fastCleanupTimeoutMs('word '.repeat(2000))).toBe(FAST_CLEANUP_MAX_MS);
+    expect(FAST_CLEANUP_MAX_MS).toBeLessThanOrEqual(4000);
+  });
+
+  it('cleanup speed: fast by default on the web too, and "wait for the AI" waits for it', async () => {
+    const u = await asUser();
+    const owner = voiceOwner({ id: u.id, role: 'owner' });
+    expect(normalizeSettings({}).cleanupSpeed).toBe('fast');
+    expect(normalizeSettings({ cleanupSpeed: 'complete' }).cleanupSpeed).toBe('complete');
+    expect(normalizeSettings({ cleanupSpeed: 'slowest' }).cleanupSpeed).toBe('fast');
+    const audio = new Uint8Array(2048).fill(5);
+    const fakeText = 'um can you send me the deck before lunch';
+    // Sin fast=1 (el dictado de la web): una frase corta sale por reglas, sin esperar a la IA.
+    const web = await dictate({ owner, audio, type: 'audio/wav', context: 'chat', fakeText, save: false });
+    expect(web.ai).toBe(false);
+    expect(web.text).toBe('Can you send me the deck before lunch.');
+    await saveVoiceSettings(owner, { cleanupSpeed: 'complete' });
+    const waited = await dictate({ owner, audio, type: 'audio/wav', context: 'chat', capture: 'desktop', fakeText, fast: true, save: false });
+    expect(waited.ai).toBe(true);
+    await saveVoiceSettings(owner, { cleanupSpeed: 'fast' });
+  });
+
+  it('PATCH /api/voice/settings accepts cleanupSpeed and rejects anything else', async () => {
+    await asUser();
+    const settingsRoute = await import('@/app/api/voice/settings/route');
+    const patch = (body: unknown) => settingsRoute.PATCH(jsonReq('http://t/api/voice/settings', 'PATCH', body));
+    const ok = await patch({ cleanupSpeed: 'complete' });
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { settings: { cleanupSpeed: string } }).settings.cleanupSpeed).toBe('complete');
+    expect((await patch({ cleanupSpeed: 'turbo' })).status).toBe(400);
+    await patch({ cleanupSpeed: 'fast' });
   });
 
   it('GET precalienta el dictado: 204 sin sesión y sin cuerpo', async () => {

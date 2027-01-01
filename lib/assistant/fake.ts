@@ -187,6 +187,11 @@ export function fakeAssistantStep(info: FakeCallInfo): FakeStep {
     if (!can.includes('crm')) return { text: 'I cannot use CRM in this workspace.' };
     return { tool: 'crm_contacts', input: {} };
   }
+  const issues = /^how many (?:open )?issues(?: (?:are there )?in ([\w-]+))?\??$/i.exec(last);
+  if (issues) {
+    if (!can.includes('track')) return { text: 'I cannot use Track in this workspace.' };
+    return { tool: 'track_issues', input: issues[1] ? { team: issues[1] } : {} };
+  }
   const salary = /^(?:what is the )?salary of (.+?)\??$/i.exec(last);
   if (salary || /^(?:what is )?my salary\??$/i.test(last)) {
     if (!can.includes('people')) return { text: 'I cannot use People in this workspace.' };

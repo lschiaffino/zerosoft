@@ -149,7 +149,7 @@ interface FakeState {
   /** Cuántos archivar seguidos fallan (el servidor no responde): para probar los reintentos. */
   failArchives?: number;
   /** Con qué falla (por defecto 'unreachable'; 'app_state_unavailable': la línea no puede sincronizar el archivado). */
-  failArchivesCode?: 'unreachable' | 'app_state_unavailable';
+  failArchivesCode?: 'unreachable' | 'app_state_unavailable' | 'no_last_message';
   /** Lo que responde archiveHealth (sin valor: la línea sana; null: el gateway no lo informa). */
   appState?: ArchiveHealthProbe | null;
   /** "Confirmaciones de lectura" de la cuenta (sin valor: prendidas). */
@@ -188,6 +188,8 @@ export interface FakeArchive {
   chatId: string;
   archive: boolean;
   last?: ArchiveRef;
+  /** Última actividad del chat que llegó (segundos), cuando no hubo mensaje de referencia. */
+  activity?: number;
   at: number;
 }
 
@@ -371,7 +373,7 @@ function withhold(s: FakeState, raw: unknown): InboundEvent | null {
 }
 
 /** Los próximos `n` archivar del número falso fallan con 'unreachable' (u otro código) (tests). */
-export function fakeFailArchives(numberId: string, n: number, code: 'unreachable' | 'app_state_unavailable' = 'unreachable'): void {
+export function fakeFailArchives(numberId: string, n: number, code: 'unreachable' | 'app_state_unavailable' | 'no_last_message' = 'unreachable'): void {
   stateFor(numberId).failArchives = Math.max(0, n);
   stateFor(numberId).failArchivesCode = code;
 }
@@ -835,13 +837,15 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       const digits = phone.replace(/\D/g, '');
       return /0{7}$/.test(digits) ? { exists: false } : { exists: true, jid: `${digits}@s.whatsapp.net` };
     },
-    archiveChat: async (chatId, archive, last) => {
+    archiveChat: async (chatId, archive, last, _altId, activity) => {
       requireConnected();
       if (s.failArchives) {
         s.failArchives--;
+        // 'no_last_message': lo que responde Evolution sin un mensaje de referencia (500, "Last message not found").
+        if (s.failArchivesCode === 'no_last_message') throw new ProviderError('provider_error', 500);
         throw new ProviderError(s.failArchivesCode ?? 'unreachable');
       }
-      (s.archives ??= []).push({ chatId, archive, ...(last ? { last } : {}), at: Date.now() });
+      (s.archives ??= []).push({ chatId, archive, ...(last ? { last } : {}), ...(activity ? { activity } : {}), at: Date.now() });
       void send(chatId, archive ? 'archive' : 'unarchive', 'archive');
     },
     archiveHealth: async () => {

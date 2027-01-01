@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocale, useTranslations } from 'next-intl';
 import { parseDbUtc } from '@/lib/utils';
 import Avatar from './Avatar';
-import { ChatIcon, Close, CopyIcon, Download, Forwarded, StarIcon } from './icons';
+import { ChatIcon, Close, CopyIcon, Download, Forwarded, Plus, Smiley, StarIcon } from './icons';
+import EmojiPicker from './EmojiPicker';
+import { useDismiss } from './useDismiss';
 import { posterFrame } from './format';
 import { TOUCH_QUERY, useBackLayer, useMediaQuery } from './backLayer';
 import { MediaUnavailable, refetchMedia } from './MediaParts';
@@ -30,6 +32,10 @@ export interface ViewerItem {
   starred?: boolean;
   /** Se puede reenviar (con `onForward`): sin esto no hay botón para este elemento. */
   forwardable?: boolean;
+  /** Se puede reaccionar (con `onReact`): sin esto no hay botón para este elemento. */
+  reactable?: boolean;
+  /** La reacción propia ('' o sin esto: ninguna); el botón de reaccionar la muestra en lugar de la carita. */
+  reaction?: string;
 }
 
 /**
@@ -40,7 +46,9 @@ export interface ViewerItem {
  * ve en el portapapeles, como el visor de la app de escritorio de WhatsApp (components/groups/wa/copy-image.ts), y lo
  * avisa adentro del visor, que tapa los toasts de la app. Con `onStar` y `onForward`, Destacar y Reenviar en la cabecera,
  * como el visor de WhatsApp Web: la estrella destaca o quita el destacado sin cerrar; Reenviar cierra el visor y abre el
- * reenvío de ese mensaje en el chat.
+ * reenvío de ese mensaje en el chat. Con `onReact`, Reaccionar (la carita) abre la barra rápida de emojis bajo el botón y
+ * su "+" todos los emojis, como el visor de WhatsApp Web: elegir reacciona sin cerrar el visor, el mismo emoji la quita y
+ * el botón muestra la reacción propia. Un clic afuera o Esc cierran solo la barra (no el visor).
  */
 export default function MediaViewer({
   items,
@@ -50,6 +58,8 @@ export default function MediaViewer({
   onShowInChat,
   onStar,
   onForward,
+  onReact,
+  quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'],
   container,
 }: {
   items: ViewerItem[];
@@ -62,6 +72,10 @@ export default function MediaViewer({
   onStar?: (id: string) => void;
   /** Cierra el visor y reenvía el mensaje (su id), como Reenviar en el menú del mensaje. */
   onForward?: (id: string) => void;
+  /** Reacciona al mensaje (su id) con el emoji; el padre lo quita si ya era el propio. El visor sigue abierto. */
+  onReact?: (id: string, emoji: string) => void;
+  /** Los de la barra rápida (los mismos que la del chat). */
+  quickEmojis?: string[];
   /** Dónde se monta (por defecto el body): dentro de un <dialog> modal, el dialog (fuera de él todo queda inerte). */
   container?: Element | null;
 }) {
@@ -69,7 +83,26 @@ export default function MediaViewer({
   const locale = useLocale();
   const closeRef = useRef<HTMLButtonElement>(null);
   const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
-  useEffect(() => setZoom(null), [index]);
+  // Reaccionar: la barra rápida o todos los emojis, bajo el botón; se cierra al pasar a otra foto.
+  const [reacting, setReacting] = useState<'quick' | 'full' | null>(null);
+  const reactBtnRef = useRef<HTMLButtonElement>(null);
+  const reactPopRef = useRef<HTMLDivElement>(null);
+  const [reactLeft, setReactLeft] = useState<number | null>(null);
+  // El clic afuera que cerró todos los emojis no cierra el visor ni acerca la foto (la barra rápida se lo traga sola).
+  const dismissedAt = useRef(0);
+  const justDismissed = () => performance.now() - dismissedAt.current < 600;
+  useEffect(() => {
+    setZoom(null);
+    setReacting(null);
+  }, [index]);
+  useDismiss(reacting === 'quick', () => setReacting(null), [reactPopRef, reactBtnRef], { escape: false, swallow: true });
+  // Bajo el botón, alineado a su derecha, sin salirse de la pantalla.
+  useLayoutEffect(() => {
+    const b = reactBtnRef.current?.getBoundingClientRect();
+    const w = reactPopRef.current?.offsetWidth ?? 0;
+    if (!reacting || !b) return setReactLeft(null);
+    setReactLeft(Math.max(8, Math.min(b.right - w, window.innerWidth - w - 8)));
+  }, [reacting]);
   // Teléfono: "atrás" cierra el visor y vuelve al chat.
   useBackLayer(true, onClose, { enabled: useMediaQuery(TOUCH_QUERY) });
   const it = items[index];
@@ -121,9 +154,22 @@ export default function MediaViewer({
     );
   }, [copyable, copySrc, t]);
 
+  // El foco va a Cerrar al abrir y al pasar de foto; no cuando se abre o cierra la barra de reacciones (ahí vuelve al botón).
   useEffect(() => {
     closeRef.current?.focus();
+  }, [index]);
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Con la barra de reacciones abierta, Esc la cierra a ella sola y las teclas son de los emojis (flechas, buscar).
+      if (reacting) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          setReacting(null);
+          reactBtnRef.current?.focus();
+        }
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
         // ⌘C / Ctrl+C copia la foto, como en la app de escritorio de WhatsApp (si no hay texto elegido).
         e.preventDefault();
@@ -137,12 +183,17 @@ export default function MediaViewer({
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [index, items.length, onClose, onIndex, copyCurrent]);
+  }, [index, items.length, onClose, onIndex, copyCurrent, reacting]);
 
   if (!it || typeof document === 'undefined') return null;
   const src = fresh[it.id] ?? it.url;
   const markBroken = () => setBroken((b) => ({ ...b, [it.id]: true }));
   const isVideo = it.type.startsWith('video/');
+  const pickReaction = (emoji: string) => {
+    setReacting(null);
+    reactBtnRef.current?.focus();
+    onReact?.(it.id, emoji);
+  };
   const when = parseDbUtc(it.createdAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return createPortal(
     <div className="wa-viewer" role="dialog" aria-modal="true" aria-label={t('viewer')}>
@@ -175,6 +226,23 @@ export default function MediaViewer({
         {copyable && (
           <button type="button" className="wa-icon-btn" data-testid="viewer-copy-photo" onClick={copyCurrent} aria-label={t('copyPhoto')} title={t('copyPhoto')}>
             <CopyIcon />
+          </button>
+        )}
+        {onReact && it.reactable && (
+          <button
+            ref={reactBtnRef}
+            type="button"
+            className="wa-icon-btn wa-viewer-react-btn"
+            data-testid="viewer-react"
+            data-emoji-toggle=""
+            data-on={it.reaction ? '' : undefined}
+            aria-haspopup="true"
+            aria-expanded={Boolean(reacting)}
+            onClick={() => setReacting(reacting ? null : 'quick')}
+            aria-label={t('viewerReact')}
+            title={t('viewerReact')}
+          >
+            {it.reaction ? <span className="wa-viewer-react-mine">{it.reaction}</span> : <Smiley />}
           </button>
         )}
         {onStar && (
@@ -225,7 +293,32 @@ export default function MediaViewer({
           <Close />
         </button>
       </header>
-      <div className="wa-viewer-stage" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      {reacting && onReact && it.reactable && (
+        <div ref={reactPopRef} className="wa-viewer-react" data-testid="viewer-react-pop" style={{ left: reactLeft ?? -9999 }}>
+          {reacting === 'quick' ? (
+            <span className="gr-emoji-picker" role="group" aria-label={t('viewerReact')} data-testid="viewer-quick-react">
+              {quickEmojis.map((e) => (
+                <button key={e} type="button" className={it.reaction === e ? 'is-mine' : ''} aria-pressed={it.reaction === e} onClick={() => pickReaction(e)} aria-label={e}>
+                  {e}
+                </button>
+              ))}
+              <button type="button" data-testid="viewer-react-more" onClick={() => setReacting('full')} aria-label={t('reactions.more')} title={t('reactions.more')}>
+                <Plus size={20} />
+              </button>
+            </span>
+          ) : (
+            <EmojiPicker
+              onPick={pickReaction}
+              onClose={(reason) => {
+                setReacting(null);
+                if (reason === 'outside') dismissedAt.current = performance.now();
+                else reactBtnRef.current?.focus();
+              }}
+            />
+          )}
+        </div>
+      )}
+      <div className="wa-viewer-stage" onClick={(e) => e.target === e.currentTarget && !justDismissed() && onClose()}>
         <button type="button" className="wa-viewer-nav is-prev" onClick={() => onIndex(index - 1)} disabled={index === 0} aria-label={t('previous')}>
           ‹
         </button>
@@ -253,6 +346,7 @@ export default function MediaViewer({
             style={zoom ? { transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
             onClick={(e) => {
               // Clic: acerca al doble donde se tocó; otro clic vuelve.
+              if (justDismissed()) return undefined;
               if (zoom) return setZoom(null);
               const r = e.currentTarget.getBoundingClientRect();
               setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });

@@ -5,7 +5,7 @@ import type { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { useCrmPropertyLabel } from '../CrmViewer';
 import { drillEntity, drillStatusProperty } from './drillHeads';
-import type { DrillResult, DrillRow, DrillSegment, ValueFormat } from '@/lib/crm-dashboard-library';
+import type { DrillRecordObject, DrillResult, DrillRow, DrillSegment, ValueFormat } from '@/lib/crm-dashboard-library';
 
 type T = ReturnType<typeof useTranslations<'crm'>>;
 
@@ -57,7 +57,7 @@ export default function DrillPanel({
   t: T;
   drill: DrillState;
   /** Reportes propios: ver los registros de un objeto asociado del mismo segmento. */
-  onObject: (object: 'deal' | 'contact' | 'company') => void;
+  onObject: (object: DrillRecordObject) => void;
   previewOpen: boolean;
   fmtValue: (n: number, f?: ValueFormat) => string;
   fmtDate: (iso: string | null) => string;
@@ -96,10 +96,10 @@ export default function DrillPanel({
   }, [onClose]);
   const res = drill.result;
   // El selector queda mientras carga el objeto nuevo (el último resultado dice cuáles hay).
-  const [objects, setObjects] = useState<Array<'deal' | 'contact' | 'company'>>([]);
+  const [objects, setObjects] = useState<DrillRecordObject[]>([]);
   useEffect(() => {
     // Un reporte de actividades no cambia de objeto (sus asociados no son una lista de registros del segmento).
-    if (res?.objects && !res.objects.includes('activity')) setObjects(res.objects.filter((o): o is 'deal' | 'contact' | 'company' => o !== 'activity'));
+    if (res?.objects && !res.objects.includes('activity')) setObjects(res.objects.filter((o): o is DrillRecordObject => o !== 'activity'));
   }, [res]);
   const shownObject = drill.segment.object ?? res?.object;
   // Las columnas con el nombre propio de la propiedad del objeto que se ve (Ajustes › Datos), si tiene;
@@ -109,7 +109,7 @@ export default function DrillPanel({
   const statusProp = drillStatusProperty(res?.object, res?.rows[0]?.statusKind);
   const statusHead =
     (statusProp && customLabel(...statusProp)) ??
-    (res?.object === 'deal'
+    (res?.object === 'deal' || res?.object === 'ticket'
       ? t('dash.drill.cols.stage')
       : res?.object === 'activity'
         ? t('dash.drill.cols.type')

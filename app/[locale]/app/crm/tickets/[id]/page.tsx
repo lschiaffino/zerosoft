@@ -49,6 +49,8 @@ import { COMPOSE_TYPES, layoutTabHref, parseCompose, parseLayoutTab, recentCommu
 import { ticketPropFields } from '@/components/crm/ticketFields';
 import { recordWriteAccess, sessionViewer } from '@/lib/crm-record-access';
 import { lockFields } from '@/lib/crm-record-access-shared';
+import { firstResponses, getTicketSlaPolicy, SLA_GOALS, ticketSla, worstSlaStatus } from '@/lib/crm-ticket-sla';
+import TicketSlaStatus from '@/components/crm/TicketSlaStatus';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,7 +79,7 @@ export default async function TicketPage(props: {
   const viewer = sessionFieldViewer(user);
   const db = getDb();
   const chatReader = await sessionChatReader(user, locale);
-  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone, writeAccess, ticketContacts, ticketFiles, ticketCompanies, emailTemplates, emailSettings] = await Promise.all([
+  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone, writeAccess, ticketContacts, ticketFiles, ticketCompanies, emailTemplates, emailSettings, slaPolicy, responses] = await Promise.all([
     ensureTicketPipelines(user.id),
     ownerOptions(user),
     fieldAccessFor(viewer, 'tickets'),
@@ -100,7 +102,12 @@ export default async function TicketPage(props: {
     // Plantillas, snippets y el seguimiento de aperturas: el composer de email del ticket los usa como el de un contacto.
     listEmailTemplates(user.id),
     getEmailSettings(user.id),
+    // SLAs por prioridad (Ajustes › Ventas) y la primera respuesta del ticket.
+    getTicketSlaPolicy(user.id),
+    firstResponses(user.id, [ticket.id]),
   ]);
+  const sla = ticketSla({ ...ticket, first_response_at: responses.get(ticket.id) ?? null }, slaPolicy, Date.now());
+  const slaWorst = worstSlaStatus(sla);
   // Email desde el ticket: a su contacto principal si tiene dirección, o al primero que la tenga. Sin ninguno, no hay Email.
   const emailContact = ticketContacts.contacts.find((c) => c.primary && c.email) ?? ticketContacts.contacts.find((c) => c.email);
   const ticketEmail = emailContact?.email ?? '';
@@ -246,6 +253,17 @@ export default async function TicketPage(props: {
             <dt>{t('tickets.columns.closed')}</dt>
             <dd>{ticket.closed_at ? <LocalDate value={ticket.closed_at} locale={locale} kind="date" /> : '—'}</dd>
           </div>
+          {SLA_GOALS.map((g) => {
+            const s = sla[g];
+            return s ? (
+              <div key={g}>
+                <dt>{t(`ticketSla.goal.${g}`)}</dt>
+                <dd data-testid={`ticket-sla-${g}`} data-sla={s.status}>
+                  <TicketSlaStatus state={s} locale={locale} label={t(`ticketSla.status.${s.status}`)} dueLabel={t('ticketSla.due')} />
+                </dd>
+              </div>
+            ) : null;
+          })}
         </dl>
         {ticket.description && (
           <p className="ticket-description" data-testid="ticket-description">
@@ -409,6 +427,11 @@ export default async function TicketPage(props: {
                 {stage?.name ?? '—'}
               </span>
               {priorityLabel && <span className={`ticket-priority priority-${ticket.priority}`}>{priorityLabel}</span>}
+              {(slaWorst === 'overdue' || slaWorst === 'due_soon') && (
+                <span className={`ticket-sla-flag sla-${slaWorst}`} data-testid="ticket-sla-flag" data-sla={slaWorst}>
+                  {t(`ticketSla.flag.${slaWorst}`)}
+                </span>
+              )}
               {contactLink}
               {companyLink}
               {dealLink}

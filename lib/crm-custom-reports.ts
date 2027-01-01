@@ -29,6 +29,7 @@ import {
   type ReportColumn,
   type ReportConfig,
   type ReportEnum,
+  type ReportFieldEntity,
   type ReportFieldType,
   type ReportFilter,
   type ReportObject,
@@ -89,7 +90,7 @@ function toReport(row: CustomReportRow): CustomReport {
 export type HiddenKeyTest = (key: string) => boolean;
 
 /** Test de claves ocultas a partir de los campos ocultos por entidad. Puro. */
-export function hiddenKeyTest(hidden: Partial<Record<'contacts' | 'companies' | 'deals', ReadonlySet<string>>>): HiddenKeyTest {
+export function hiddenKeyTest(hidden: Partial<Record<ReportFieldEntity, ReadonlySet<string>>>): HiddenKeyTest {
   return (key) => {
     const obj = fieldObject(key);
     const entity = obj ? CUSTOM_FIELD_ENTITY[obj] : undefined;
@@ -134,7 +135,7 @@ export function redactReportConfig(config: ReportConfig, isHidden: HiddenKeyTest
 /** Test de claves ocultas para la persona (nunca oculta nada a owner y admins). */
 export async function viewerHiddenKeys(viewer: FieldViewer, db: Db = getDb()): Promise<HiddenKeyTest> {
   if (isUnrestricted(viewer)) return () => false;
-  return hiddenKeyTest(await hiddenFieldSets(viewer, ['contacts', 'companies', 'deals'] as const, db));
+  return hiddenKeyTest(await hiddenFieldSets(viewer, ['contacts', 'companies', 'deals', 'tickets'] as const, db));
 }
 
 /** El reporte como lo ve la persona (config sin campos ocultos). */
@@ -220,7 +221,20 @@ export async function searchCustomReports(workspaceId: string, q: string, limit 
 
 // ---------- Campos ----------
 
-const ALIAS: Record<ReportObject, string> = { contact: 'c', company: 'co', deal: 'd', activity: 'a' };
+const ALIAS: Record<ReportObject, string> = { contact: 'c', company: 'co', deal: 'd', ticket: 't', activity: 'a' };
+
+/**
+ * Primera respuesta de un ticket: el primer email o la primera llamada que no es entrante en su
+ * timeline (la regla de los SLAs de tickets); un ticket cerrado sin respuesta la cuenta al cerrarse.
+ */
+const TICKET_FIRST_RESPONSE = `COALESCE((SELECT MIN(xta.created_at) FROM crm_activities xta
+      WHERE xta.ticket_id = t.id AND xta.user_id = t.user_id AND xta.type IN ('email', 'call')
+        AND COALESCE(xta.direction, '') NOT IN ('in', 'inbound')), t.closed_at)`;
+
+/** Horas entre el alta del ticket y `end` (nunca negativas; vacío si `end` es null). */
+function ticketHoursSql(end: string): string {
+  return `(CASE WHEN ${end} IS NULL THEN NULL ELSE ROUND(MAX(0, (julianday(${end}) - julianday(t.created_at)) * 24), 2) END)`;
+}
 
 const BUILTIN_EXPR: Record<ReportObject, Record<string, string>> = {
   contact: {
@@ -265,6 +279,19 @@ const BUILTIN_EXPR: Record<ReportObject, Record<string, string>> = {
     closeDate: 'd.close_date',
     closedAt: 'd.closed_at',
     created: 'd.created_at',
+  },
+  ticket: {
+    name: 't.name',
+    pipeline: '(SELECT xts.pipeline_id FROM crm_ticket_stages xts WHERE xts.id = t.stage_id)',
+    stage: 't.stage_id',
+    priority: "NULLIF(t.priority, '')",
+    source: "NULLIF(t.source, '')",
+    owner: 'COALESCE(t.owner_id, t.user_id)',
+    open: '(CASE WHEN t.closed_at IS NULL THEN 1 ELSE 0 END)',
+    hoursToFirstResponse: ticketHoursSql(TICKET_FIRST_RESPONSE),
+    hoursToClose: ticketHoursSql('t.closed_at'),
+    closedAt: 't.closed_at',
+    created: 't.created_at',
   },
   activity: {
     type: 'a.type',
@@ -408,6 +435,18 @@ function fromClause(
     }
     where.push('d.user_id = ?');
     whereArgs.push(workspaceId);
+  } else if (base === 'ticket') {
+    parts.push('crm_tickets t');
+    // Contactos: el principal y los demás asociados (crm_ticket_contacts); empresa: la principal, como en deals.
+    if (has('contact')) {
+      parts.push(
+        `LEFT JOIN crm_contacts c ON c.user_id = t.user_id AND (c.id = t.contact_id OR c.id IN (SELECT xtc.contact_id FROM crm_ticket_contacts xtc WHERE xtc.ticket_id = t.id AND xtc.user_id = t.user_id))${js('c')}`,
+      );
+    }
+    if (has('company')) parts.push(`LEFT JOIN crm_companies co ON co.id = t.company_id AND co.user_id = t.user_id${js('co')}`);
+    if (has('deal')) parts.push(`LEFT JOIN crm_deals d ON d.id = t.deal_id AND d.user_id = t.user_id${js('d')}`);
+    where.push('t.user_id = ?');
+    whereArgs.push(workspaceId);
   } else {
     parts.push('crm_activities a');
     if (has('contact')) parts.push(`LEFT JOIN crm_contacts c ON c.id = a.contact_id AND c.user_id = a.user_id${js('c')}`);
@@ -500,6 +539,7 @@ const HREF: Record<ReportObject, string> = {
   contact: '/app/crm/contacts/',
   company: '/app/crm/companies/',
   deal: '/app/crm/deals/',
+  ticket: '/app/crm/tickets/',
   activity: '/app/crm/tasks/',
 };
 
@@ -541,6 +581,12 @@ export function recordCondition(base: ReportObject, record: ReportRecordFilter):
       return { sql: 'EXISTS (SELECT 1 FROM crm_deal_companies x WHERE x.deal_id = d.id AND x.company_id = ?)', args: [id] };
     case 'deal:contact':
       return { sql: 'EXISTS (SELECT 1 FROM crm_deal_contacts x WHERE x.deal_id = d.id AND x.contact_id = ?)', args: [id] };
+    case 'ticket:contact':
+      return { sql: '(t.contact_id = ? OR EXISTS (SELECT 1 FROM crm_ticket_contacts x WHERE x.ticket_id = t.id AND x.contact_id = ?))', args: [id, id] };
+    case 'ticket:company':
+      return { sql: '(t.company_id = ? OR EXISTS (SELECT 1 FROM crm_ticket_companies x WHERE x.ticket_id = t.id AND x.company_id = ?))', args: [id, id] };
+    case 'ticket:deal':
+      return { sql: 't.deal_id = ?', args: [id] };
     default:
       // No debería pasar: sin relación conocida, nada.
       return { sql: '0', args: [] };
@@ -773,6 +819,7 @@ export async function drillReport(
     deal: { name: 'd.name', amount: baseAmountSql('d'), status: '(SELECT xs.name FROM crm_stages xs WHERE xs.id = d.stage_id)' },
     contact: { name: "COALESCE(NULLIF(TRIM(c.first_name || ' ' || c.last_name), ''), c.email)", amount: 'NULL', status: 'c.lifecycle_stage' },
     company: { name: 'co.name', amount: 'NULL', status: 'co.lifecycle_stage' },
+    ticket: { name: 't.name', amount: 'NULL', status: '(SELECT xs.name FROM crm_ticket_stages xs WHERE xs.id = t.stage_id)' },
     activity: {
       name: `CASE WHEN EXISTS (SELECT 1 FROM groups_tasks zrt WHERE zrt.activity_id = a.id) THEN '${marker}' ELSE a.subject END`,
       amount: 'NULL',
@@ -827,7 +874,7 @@ async function resolveLabels(
   const values = new Map<ReportEnum, Set<string>>();
   const add = (e: ReportEnum | undefined, v: string | number | null) => {
     if (!e || v === null || v === undefined) return;
-    if (e !== 'owner' && e !== 'stage' && e !== 'pipeline') return;
+    if (e !== 'owner' && e !== 'stage' && e !== 'pipeline' && e !== 'ticketStage' && e !== 'ticketPipeline') return;
     const set = values.get(e) ?? new Set<string>();
     set.add(String(v));
     values.set(e, set);
@@ -863,6 +910,25 @@ async function resolveLabels(
       .all(workspaceId, ...pipes)) as Array<{ id: string; name: string }>;
     for (const r of rows) out[`pipeline:${r.id}`] = r.name;
   }
+  const ticketStages = [...(values.get('ticketStage') ?? [])];
+  if (ticketStages.length) {
+    const rows = (await db
+      .prepare(
+        `SELECT s.id, s.name, p.name AS pipeline FROM crm_ticket_stages s LEFT JOIN crm_ticket_pipelines p ON p.id = s.pipeline_id
+         WHERE s.user_id = ? AND s.id IN ${inList(ticketStages.length)}`,
+      )
+      .all(workspaceId, ...ticketStages)) as Array<{ id: string; name: string; pipeline: string | null }>;
+    const counts = new Map<string, number>();
+    for (const r of rows) counts.set(r.name, (counts.get(r.name) ?? 0) + 1);
+    for (const r of rows) out[`ticketStage:${r.id}`] = (counts.get(r.name) ?? 0) > 1 && r.pipeline ? `${r.pipeline} · ${r.name}` : r.name;
+  }
+  const ticketPipes = [...(values.get('ticketPipeline') ?? [])];
+  if (ticketPipes.length) {
+    const rows = (await db
+      .prepare(`SELECT id, name FROM crm_ticket_pipelines WHERE user_id = ? AND id IN ${inList(ticketPipes.length)}`)
+      .all(workspaceId, ...ticketPipes)) as Array<{ id: string; name: string }>;
+    for (const r of rows) out[`ticketPipeline:${r.id}`] = r.name;
+  }
   return out;
 }
 
@@ -879,13 +945,14 @@ export interface BuilderCustomField {
 /** Campos propios que ofrece el constructor: sin los que la persona tiene ocultos. */
 export async function builderCustomFields(viewer: FieldViewer, db: Db = getDb()): Promise<BuilderCustomField[]> {
   const rows = (await db
-    .prepare("SELECT entity, name, label, type, options FROM crm_custom_fields WHERE user_id = ? AND entity IN ('contacts', 'companies', 'deals') ORDER BY position, label")
+    .prepare("SELECT entity, name, label, type, options FROM crm_custom_fields WHERE user_id = ? AND entity IN ('contacts', 'companies', 'deals', 'tickets') ORDER BY position, label")
     .all(viewer.workspaceId)) as Array<{ entity: string; name: string; label: string; type: string; options: string }>;
-  const objOf: Record<string, ReportObject> = { contacts: 'contact', companies: 'company', deals: 'deal' };
+  const objOf: Record<string, ReportObject> = { contacts: 'contact', companies: 'company', deals: 'deal', tickets: 'ticket' };
   const hidden = {
     contacts: await hiddenFieldsFor(viewer, 'contacts', db),
     companies: await hiddenFieldsFor(viewer, 'companies', db),
     deals: await hiddenFieldsFor(viewer, 'deals', db),
+    tickets: await hiddenFieldsFor(viewer, 'tickets', db),
   } as Record<string, Set<string>>;
   return rows
     .filter((r) => CUSTOM_NAME.test(r.name) && !hidden[r.entity]?.has(r.name))
