@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { QUIET_MS, bracketedPaste, type Activity } from '@/lib/crew/ide';
+import { passesToApp } from '@/lib/crew/term-keys';
 
 /**
  * Una terminal interactiva de un workspace (xterm.js): lo que se escribe va a la VM y lo que imprime vuelve con sus
@@ -272,7 +273,8 @@ export default function CrewTerminal({
       const fit = new FitAddon();
       term.loadAddon(fit);
       term.open(el);
-      term.attachCustomKeyEventHandler((e) => !(e.type === 'keydown' && shortcut.current?.(e)));
+      // false: xterm no la procesa ni la cancela y sigue hasta window (la búsqueda con Cmd/Ctrl+K).
+      term.attachCustomKeyEventHandler((e) => !passesToApp(e) && !(e.type === 'keydown' && shortcut.current?.(e)));
 
       // Actividad: trabaja si imprime después de que escribiste; te espera si se queda quieta.
       let typed = false;

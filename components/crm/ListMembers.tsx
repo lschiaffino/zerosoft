@@ -36,6 +36,8 @@ interface SearchResult {
 interface ListMembersProps {
   listId: string;
   entity: ListEntity;
+  /** En una lista de un objeto propio, el objeto (la búsqueda para agregar mira sus registros). */
+  objectId?: string | null;
   columns: MemberColumn[];
   members: MemberRow[];
   /** Lista estática: se agregan y sacan miembros a mano. Una dinámica solo muestra la tabla. */
@@ -45,7 +47,14 @@ interface ListMembersProps {
 }
 
 /** Busca registros del objeto de la lista para agregarlos (contactos, tickets y leads por su índice; empresas y deals por la búsqueda del CRM). */
-async function searchRecords(entity: ListEntity, q: string): Promise<SearchResult[]> {
+async function searchRecords(entity: ListEntity, q: string, objectId: string | null): Promise<SearchResult[]> {
+  if (entity === 'records') {
+    if (!objectId) return [];
+    const res = await fetch(`/api/crm/objects/${encodeURIComponent(objectId)}/records?q=${encodeURIComponent(q)}&pageSize=6`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { rows: Array<{ id: string; name: string }> };
+    return data.rows.map((r) => ({ id: r.id, name: r.name, detail: '' }));
+  }
   if (entity === 'tickets' || entity === 'leads') {
     const res = await fetch(`/api/crm/${entity}?q=${encodeURIComponent(q)}&pageSize=6`);
     if (!res.ok) return [];
@@ -69,10 +78,11 @@ async function searchRecords(entity: ListEntity, q: string): Promise<SearchResul
 }
 
 /**
- * Miembros de una lista: la tabla del objeto de la lista (contactos, empresas
- * o deals) y, en una estática, buscar para agregar y quitar.
+ * Miembros de una lista: la tabla del objeto de la lista (contactos, empresas,
+ * deals, tickets, leads o registros de un objeto propio) y, en una estática,
+ * buscar para agregar y quitar.
  */
-export default function ListMembers({ listId, entity, columns, members, editable, emptyTitle, emptyBody }: ListMembersProps) {
+export default function ListMembers({ listId, entity, objectId = null, columns, members, editable, emptyTitle, emptyBody }: ListMembersProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -93,7 +103,7 @@ export default function ListMembers({ listId, entity, columns, members, editable
     }
     setSearching(true);
     debounceRef.current = setTimeout(() => {
-      searchRecords(entity, q)
+      searchRecords(entity, q, objectId)
         .then((rows) => {
           setResults(rows);
           setSearching(false);
@@ -103,7 +113,7 @@ export default function ListMembers({ listId, entity, columns, members, editable
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [search, entity]);
+  }, [search, entity, objectId]);
 
   async function addMember(recordId: string) {
     setBusyId(recordId);
@@ -136,6 +146,7 @@ export default function ListMembers({ listId, entity, columns, members, editable
     deals: t('lists.addDeals'),
     tickets: t('lists.addTickets'),
     leads: t('lists.addLeads'),
+    records: t('lists.addRecords'),
   }[entity];
   const fresh = results.filter((r) => !memberIds.has(r.id));
 

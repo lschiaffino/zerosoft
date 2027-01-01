@@ -169,7 +169,7 @@ describe('ficha configurable: limpieza pura', () => {
   it('leads: la misma ficha configurable, con sus tarjetas y propiedades', () => {
     expect(defaultRecordLayout('leads')).toEqual({
       left: ['about', 'ownership', 'customProps'],
-      right: ['contact', 'company', 'deal', 'objects'],
+      right: ['contact', 'company', 'deal', 'objects', 'workflows'],
       overview: ['highlights', 'communications'],
       tabs: ['overview', 'activity'],
       customTabs: [],
@@ -178,7 +178,7 @@ describe('ficha configurable: limpieza pura', () => {
       customCards: [],
     });
     const l = sanitizeRecordLayout('leads', { right: ['deal', 'contact'], hidden: ['company', 'about'], about: ['ownerId', 'amount', 'custom.tier'] }, new Set(['tier']));
-    expect(l.right).toEqual(['deal', 'contact', 'objects']);
+    expect(l.right).toEqual(['deal', 'contact', 'objects', 'workflows']);
     expect(l.hidden).toEqual(['company']);
     expect(l.left[0]).toBe('about');
     // Propiedades de otro objeto no entran.
