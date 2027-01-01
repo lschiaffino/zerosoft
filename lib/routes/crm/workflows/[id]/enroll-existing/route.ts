@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { enrollExistingRecords } from '@/lib/crm-workflows';
+import { CRITERIA_ENTITIES } from '@/lib/crm-workflow-rules';
 import { invalidBody, notFound, unauthorized, forbidden, limitAction } from '@/lib/crm-http';
 import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
 
@@ -13,7 +14,7 @@ const bodySchema = z
   .object({
     after: z
       .object({
-        entity: z.enum(['contact', 'company', 'deal']),
+        entity: z.enum(CRITERIA_ENTITIES),
         createdAt: z.string().max(40),
         id: z.string().max(64),
       })
