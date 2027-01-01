@@ -7,7 +7,7 @@ import { staticPageMetadata } from '@/lib/seo-pages';
 import { breadcrumbLd, graphLd, jsonLdString, absoluteUrl, localePath } from '@/lib/seo';
 import '@/styles/pages.css';
 import '@/styles/compare.css';
-import { productHref } from '@/lib/products';
+import { isComingSoon, productHref } from '@/lib/products';
 
 export async function generateMetadata(props: { params: Promise<{ locale: string }> }) {
   const { locale } = await props.params;
@@ -23,6 +23,7 @@ export default async function CompareIndexPage(props: { params: Promise<{ locale
   const { locale } = await props.params;
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: 'pages.compare' });
+  const tp = await getTranslations({ locale, namespace: 'pages.parityOverview' });
   const comparisons = getComparisons();
 
   const ld = graphLd([
@@ -82,7 +83,13 @@ export default async function CompareIndexPage(props: { params: Promise<{ locale
                     {c.competitor}
                   </td>
                   <td className="num data cmp-cell" data-label={t('index.col.parity')}>
-                    {c.percentNote ? t('index.notComparable') : `${c.score.percent}%`}
+                    {/* Como la tabla del inicio (ParityOverview): una app Próximamente no se puede usar,
+                        así que no muestra porcentaje (Agents decía 98% contra Intercom Fin). */}
+                    {isComingSoon(c.product)
+                      ? tp('comingSoon')
+                      : c.percentNote
+                        ? t('index.notComparable')
+                        : `${c.score.percent}%`}
                   </td>
                   <td className="data cmp-cell" data-label={t('index.col.counts')}>
                     {`${c.score.have} · ${c.score.partial} · ${c.score.missing}`}
