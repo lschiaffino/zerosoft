@@ -193,7 +193,15 @@
     "viewed": "Viewed",
     "viewedFile": "Viewed: {path}",
     "seen": "{n} of {total} {total, plural, one {file} other {files}} viewed",
-    "changedSince": "new changes since you viewed it"
+    "changedSince": "new changes since you viewed it",
+    "more": {
+      "up": "Show {n} lines above",
+      "down": "Show {n} lines below",
+      "all": "Show {n, plural, one {the hidden line} other {the # hidden lines}}",
+      "rest": "Show more lines",
+      "loading": "Loading lines…",
+      "error": "Couldn't load the lines. Try again."
+    }
   },
   "settings": {
     "title": "Crew settings",

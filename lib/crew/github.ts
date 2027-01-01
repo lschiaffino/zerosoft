@@ -254,3 +254,38 @@ export async function pushToBranch(token: string, input: PushInput): Promise<{ s
   }
   return { sha: commit.sha };
 }
+
+/** Hasta qué tamaño se lee un archivo del commit base para mostrar sus líneas sin cambios en el diff. */
+export const BASE_FILE_MAX = 1_000_000;
+
+/** El README de la rama base del corredor de prueba: las 3 líneas del diff de mentira y, más abajo, otras sin cambios. */
+const FAKE_BASE_README = ['# Project', '', 'A small example project.', '', '## License', '', 'MIT.', ''].join('\n');
+
+/**
+ * El texto de un archivo tal como está en el commit `sha` (solo lectura, Contents). null si no está, es binario o pasa
+ * de BASE_FILE_MAX. Lo usa el diff de una tarea para las líneas que no cambiaron (lib/crew/diff-context).
+ */
+export async function readFileAt(token: string, repo: string, sha: string, path: string): Promise<string | null> {
+  if (!isRepoName(repo) || !/^[0-9a-f]{40}$/.test(sha)) return null;
+  if (isFake(token)) return path === 'README.md' ? FAKE_BASE_README : null;
+  const url = `${API}/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${sha}`;
+  const res = await fetch(url, {
+    headers: { ...headers(token), accept: 'application/vnd.github.raw+json' },
+    signal: AbortSignal.timeout(15_000),
+    cache: 'no-store',
+  });
+  if (res.status === 401) throw new CrewError('github_unauthorized', 400);
+  if (res.status === 403 || res.status === 429) {
+    throw new CrewError(res.headers.get('x-ratelimit-remaining') === '0' || res.status === 429 ? 'github_rate_limited' : 'github_no_read', 400);
+  }
+  if (res.status === 404) return null;
+  if (!res.ok) throw new CrewError('github_error', 502);
+  if (Number(res.headers.get('content-length') ?? 0) > BASE_FILE_MAX) return null;
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (buf.byteLength > BASE_FILE_MAX || buf.includes(0)) return null;
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch {
+    return null;
+  }
+}

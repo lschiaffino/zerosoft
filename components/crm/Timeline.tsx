@@ -13,6 +13,7 @@ import { replyRecipients, resolveRecipients } from '@/lib/crm-email-recipients';
 import { forwardBody, forwardSubject } from '@/lib/crm-email-forward';
 import { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES, EMAIL_BODY_IMAGES_MAX } from '@/lib/crm-email-attachments-shared';
 import type { UploadResult } from '@/components/track/RichEditor';
+import { uploadRecordImage as uploadImage } from '@/lib/crm-record-image-upload';
 import { FOLLOW_UP_DEFAULT, FOLLOW_UP_OPTIONS, followUpDueDate, isFollowUpOption, type FollowUpOption } from '@/lib/crm-followup';
 import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
 import EmailThread from './EmailThread';
@@ -26,7 +27,7 @@ import type { CallView } from '@/lib/crm-voice';
 import MentionTextarea from './MentionTextarea';
 import NoteEditor, { RichNoteBody } from './RichNote';
 import ActivityComments from './ActivityComments';
-import { NOTE_MD_MAX, noteMarkdownToText, plainToMarkdown } from '@/lib/crm-note-format';
+import { NOTE_IMAGES_MAX, NOTE_MD_MAX, noteMarkdownToText, plainToMarkdown } from '@/lib/crm-note-format';
 import type { Mentionable } from '@/lib/crm-mentions';
 import CallSummaryBlock, { type CallSummaryState } from './CallSummaryBlock';
 import CallFollowupBlock from './CallFollowupBlock';
@@ -846,30 +847,28 @@ export default function Timeline({
    * dentro del email. Mismas reglas que la imagen de la firma: PNG, JPG, GIF o WebP de hasta 1 MB.
    */
   async function uploadBodyImage(file: File): Promise<UploadResult | null> {
-    setEmailError(null);
-    if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
-      setEmailError(errorText('email_image_type'));
-      return null;
-    }
-    if (file.size > 1024 * 1024) {
-      setEmailError(errorText('email_image_too_large'));
-      return null;
-    }
-    if ((bodyRef.current.match(/!\[[^\]\n]*\]\([^()\s]+\)/g) ?? []).length >= EMAIL_BODY_IMAGES_MAX) {
-      setEmailError(errorText('email_images_max'));
-      return null;
-    }
-    const form = new FormData();
-    form.append('file', file);
-    form.append('recordType', recordType);
-    form.append('recordId', recordId);
-    const res = await fetch('/api/crm/emails/images', { method: 'POST', body: form }).catch(() => null);
-    const data = (await res?.json().catch(() => null)) as { url?: string; filename?: string; error?: string } | null;
-    if (!res?.ok || !data?.url) {
-      setEmailError(errorText(data?.error));
-      return null;
-    }
-    return { url: data.url, filename: data.filename ?? file.name, image: true };
+    return uploadRecordImage(file, bodyRef.current, EMAIL_BODY_IMAGES_MAX, 'email_images_max', setEmailError);
+  }
+  /**
+   * Una imagen pegada, soltada o elegida en una nota (como en HubSpot): queda guardada para este registro, con las
+   * mismas reglas que las del email, y se ve en la nota solo para quien ve el registro.
+   */
+  async function uploadNoteImage(file: File): Promise<UploadResult | null> {
+    return uploadRecordImage(file, bodyRef.current, NOTE_IMAGES_MAX, 'note_images_max', setEmailError);
+  }
+  async function uploadRecordImage(
+    file: File,
+    current: string,
+    max: number,
+    maxCode: string,
+    setError: (message: string | null) => void,
+  ): Promise<UploadResult | null> {
+    setError(null);
+    if (!emailKind) return null;
+    const done = await uploadImage(file, { type: emailKind, id: recordId }, current, max, maxCode);
+    if (done.ok) return done.result;
+    setError(errorText(done.error));
+    return null;
   }
   /** El botón Insertar imagen: la deja al final del cuerpo. */
   async function insertBodyImage(file: File | undefined) {
@@ -1342,6 +1341,9 @@ export default function Timeline({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editSubject, setEditSubject] = useState('');
   const [editBody, setEditBody] = useState('');
+  const editBodyRef = useRef(editBody);
+  editBodyRef.current = editBody;
+  const [editError, setEditError] = useState<string | null>(null);
   const [assocId, setAssocId] = useState<string | null>(null);
   const [assoc, setAssoc] = useState<AssocDraft>(EMPTY_ASSOC);
   const [assocError, setAssocError] = useState<string | null>(null);
@@ -1386,9 +1388,15 @@ export default function Timeline({
   function startEdit(item: TimelineItem) {
     setAssocId(null);
     setEditingId(item.id);
+    setEditError(null);
     setEditSubject(item.subject);
     // Una nota de antes (texto plano) se abre en el editor con formato tal como se leía.
     setEditBody(item.type === 'note' && item.body_format !== 'md' ? plainToMarkdown(item.body) : item.body);
+  }
+
+  /** Una imagen en la nota que se edita: las mismas reglas que en una nota nueva, con el aviso debajo del editor. */
+  async function uploadEditImage(file: File): Promise<UploadResult | null> {
+    return uploadRecordImage(file, editBodyRef.current, NOTE_IMAGES_MAX, 'note_images_max', setEditError);
   }
 
   async function saveEdit(item: TimelineItem) {
@@ -1680,6 +1688,7 @@ export default function Timeline({
             onSubmit={() => wrapRef.current?.querySelector<HTMLFormElement>('.tl-composer')?.requestSubmit()}
             onEscape={closeComposer}
             autoFocus
+            onUpload={emailKind ? uploadNoteImage : undefined}
           />
         ) : composing === 'email' ? (
           // El cuerpo del email, con formato como en HubSpot: negrita, cursiva, listas y links con texto.
@@ -2167,12 +2176,14 @@ export default function Timeline({
               onSubmit={() => void saveEdit(item)}
               onEscape={() => setEditingId(null)}
               autoFocus
+              onUpload={emailKind ? uploadEditImage : undefined}
             />
           ) : MENTION_TYPES.has(item.type) && mentionables.length > 1 ? (
             <MentionTextarea className="textarea" rows={3} value={editBody} onChange={setEditBody} people={mentionables} placeholder={t('tasks.form.body')} maxLength={5000} aria-label={t('tasks.form.body')} />
           ) : (
             <textarea className="textarea" rows={3} value={editBody} onChange={(e) => setEditBody(e.target.value)} placeholder={t('tasks.form.body')} aria-label={t('tasks.form.body')} maxLength={5000} />
           )}
+          {editError && <p className="form-error" role="alert">{editError}</p>}
           <div className="form-actions">
             <button type="button" className="btn btn-solid btn-small" disabled={busyId === item.id} onClick={() => saveEdit(item)}>
               {t('common.save')}

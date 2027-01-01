@@ -193,7 +193,15 @@
     "viewed": "Visto",
     "viewedFile": "Visto: {path}",
     "seen": "{n} de {total} {total, plural, one {archivo visto} other {archivos vistos}}",
-    "changedSince": "cambios nuevos desde que lo viste"
+    "changedSince": "cambios nuevos desde que lo viste",
+    "more": {
+      "up": "Mostrar {n} líneas de arriba",
+      "down": "Mostrar {n} líneas de abajo",
+      "all": "Mostrar {n, plural, one {la línea oculta} other {las # líneas ocultas}}",
+      "rest": "Mostrar más líneas",
+      "loading": "Cargando las líneas…",
+      "error": "No se pudieron cargar las líneas. Probá de nuevo."
+    }
   },
   "settings": {
     "title": "Ajustes de Crew",

@@ -47,7 +47,8 @@ import { useTrackLive } from './useTrackLive';
 import { useReleases } from './useReleases';
 import type { TrackUiLabels } from './ui-labels';
 import type { TrackCycleRow, TrackStatusRow } from '@/lib/db';
-import type { CommentReaction } from '@/lib/track-ux';
+import type { CommentReaction, IssueReaction } from '@/lib/track-ux';
+import IssueReactions from './IssueReactions';
 import type {
   IssueParentSummary,
   ProjectMember,
@@ -193,6 +194,8 @@ interface IssueDetailClientProps {
   initialActivities: TrackIssueActivityWithAuthor[];
   initialRelations: TrackIssueRelationWithTarget[];
   initialReactions?: CommentReaction[];
+  /** Reacciones en el issue mismo (debajo de la descripción). */
+  initialIssueReactions?: IssueReaction[];
   /** Si la persona recibe los avisos del issue. */
   initialSubscribed: boolean;
   /** Si el issue está en sus favoritos (estrella). */
@@ -281,6 +284,8 @@ function isTypingTarget(el: EventTarget | null): boolean {
   return Boolean(node && (node.isContentEditable || node.closest?.('input, textarea, select, dialog, [role="dialog"]')));
 }
 
+const NO_ISSUE_REACTIONS: IssueReaction[] = [];
+
 /**
  * Página del issue al estilo Linear: breadcrumb proyecto › padre › issue,
  * título grande editable, descripción con el editor, sub-issues con progreso,
@@ -304,6 +309,7 @@ export default function IssueDetailClient({
   initialActivities,
   initialRelations,
   initialReactions = [],
+  initialIssueReactions = NO_ISSUE_REACTIONS,
   initialSubscribed,
   initialFavorite = false,
   initialDuplicateMark = null,
@@ -1731,6 +1737,7 @@ export default function IssueDetailClient({
 
           {/* Debajo de la descripción, como Linear: + sub-issues, adjuntar y el resto en "…". */}
           <div className="track-issue-tools" role="toolbar" aria-label={tx('tools.more')}>
+            <IssueReactions key={issue.id} issueId={issue.id} userId={userId} initial={initialIssueReactions} />
             {childStore.issues.length === 0 && (
               <button
                 type="button"
