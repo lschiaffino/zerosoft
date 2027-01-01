@@ -1,0 +1,92 @@
+/* Docs › Presentar (components/docs/DocsPresent.tsx): pantalla entera, una diapositiva por tramo entre divisores.
+   Solo tokens del tema (--bg, --ink, --line, --dim): anda en los cinco aspectos, claro y oscuro. */
+
+.docs-present {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  outline: none;
+  /* Deslizar de lado es nuestro; el desplazamiento vertical de una diapositiva larga sigue siendo del navegador. */
+  touch-action: pan-y;
+}
+
+.docs-present-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  /* margin-block auto en el hijo: centrada si entra, desde arriba y con scroll si es larga. */
+  padding: clamp(24px, 6vh, 72px) 0;
+}
+
+.docs-present-body,
+.docs-present-cover {
+  width: min(100% - 96px, 960px);
+  margin: auto;
+}
+
+/* .docs-present delante: le gana a .dbv (help.css) sin depender del orden de las hojas. */
+.docs-present .docs-present-body {
+  --docs-text: clamp(1.125rem, 0.9rem + 0.9vw, 1.625rem);
+  --docs-leading: 1.5;
+  font-size: var(--docs-text);
+  line-height: var(--docs-leading);
+  overflow-wrap: anywhere;
+}
+.docs-present .docs-present-body > h2 { font-size: 2.2em; line-height: 1.08; margin: 0 0 0.3em; }
+.docs-present .docs-present-body > h3 { font-size: 1.6em; line-height: 1.12; margin: 0.4em 0 0.2em; }
+.docs-present .docs-present-body > h4 { font-size: 1.25em; line-height: 1.2; margin: 0.4em 0 0.1em; }
+.docs-present .docs-present-body > :first-child { margin-top: 0; }
+.docs-present .docs-present-body :is(img, video) { max-height: 62vh; width: auto; max-width: 100%; }
+
+.docs-present-cover { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.docs-present-icon { display: inline-flex; font-size: 88px; line-height: 1; }
+.docs-present-title {
+  margin: 0;
+  font-family: var(--font-signage);
+  font-stretch: var(--signage-stretch);
+  font-weight: var(--signage-weight);
+  font-size: clamp(2.5rem, 1.6rem + 4vw, 5rem);
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.docs-present-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.docs-present-btn { min-width: 40px; min-height: 40px; }
+.docs-present-btn:disabled { opacity: 0.35; }
+.docs-present-count {
+  min-width: 64px;
+  text-align: center;
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875rem;
+  color: var(--dim);
+}
+.docs-present-spacer { flex: 1 1 auto; }
+
+@media (max-width: 720px) {
+  .docs-present-body,
+  .docs-present-cover { width: calc(100% - 40px); }
+  .docs-present-bar { padding-inline: 8px; }
+  .docs-present-icon { font-size: 64px; }
+  .docs-present .docs-present-body > h2 { font-size: 1.8em; }
+}
+
+@media print {
+  .docs-present { display: none; }
+}

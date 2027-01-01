@@ -26,6 +26,7 @@ import enMessages from '../../messages/en/assistant.json';
 import esMessages from '../../messages/es/assistant.json';
 import ptMessages from '../../messages/pt/assistant.json';
 import { cardTime, readTool, writeTool, type AssistantTool, type ToolCtx } from './registry';
+import { chatMoreTools } from './tools-chat-more';
 
 const MESSAGES = { en: enMessages, es: esMessages, pt: ptMessages } as const;
 
@@ -554,4 +555,6 @@ export const chatActionTools: AssistantTool[] = [
     prepare: async (ctx, input: z.infer<typeof linesInput>) => prepareLines(ctx, input),
     execute: async (ctx, raw) => executeLines(ctx, raw),
   }),
+  // Acciones en tanda, detalle de un chat y actividad por día (lib/assistant/tools-chat-more.ts).
+  ...chatMoreTools,
 ];

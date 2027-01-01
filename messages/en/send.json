@@ -195,7 +195,8 @@
     "agreementHelp": "People read this text and click \"I agree\" before they see anything. Their email and the time they agreed show in the visits. Leave it empty to not ask.",
     "agreementPlaceholder": "By clicking \"I agree\" you agree to keep this material confidential and not share it with anyone outside your company.",
     "agreementCount": "{count} of {max} characters",
-    "tagAgreement": "Agreement"
+    "tagAgreement": "Agreement",
+    "watermarkDefault": "On by default for new links, from Send settings."
   },
   "visits": {
     "loadError": "The numbers didn't load.",
@@ -322,7 +323,7 @@
   },
   "settings": {
     "title": "Send settings",
-    "desc": "The brand people see when they open a link.",
+    "desc": "What people see when they open your links.",
     "brandName": "Company name",
     "logoUrl": "Logo URL",
     "logoHelp": "A public image at an https:// address, ideally a transparent PNG. The viewer loads it without sending which link was opened.",
@@ -332,7 +333,19 @@
     "siteUrl": "Website",
     "save": "Save",
     "saved": "Saved",
-    "adminsOnly": "Only admins can change this."
+    "adminsOnly": "Only admins can change this.",
+    "cardTitle": "Your contact card",
+    "cardDesc": "Shown on the links you create, after the visitor passes the link's steps. Your name comes from your account.",
+    "cardEnabled": "Show my contact card on my links",
+    "cardEnabledHelp": "Visitors open it from a Contact button in the viewer.",
+    "cardTagline": "Title or tagline",
+    "cardTaglinePlaceholder": "Head of sales at Acme",
+    "cardPhone": "Phone",
+    "cardLinkedin": "LinkedIn profile",
+    "cardShowEmail": "Show my email",
+    "newLinksTitle": "New links",
+    "defaultWatermark": "Add a watermark to new links",
+    "defaultWatermarkHelp": "Each new link starts with the watermark on (the visitor's email, date and time on every page). Whoever creates the link can turn it off. Existing links don't change."
   },
   "viewer": {
     "metaTitle": "Shared document",
@@ -395,7 +408,13 @@
     "zoom": "Zoom",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "zoomReset": "Fit to width"
+    "zoomReset": "Fit to width",
+    "contact": "Contact",
+    "contactAria": "Contact {name}",
+    "contactEmail": "Email",
+    "contactPhone": "Phone",
+    "contactLinkedin": "LinkedIn",
+    "contactLinkedinOpen": "Open profile"
   },
   "errors": {
     "generic": "Something went wrong. Try again.",
@@ -451,7 +470,10 @@
     "too_many_entries": "The list has more than 500 entries.",
     "invalid_button_label": "Write the button text, up to 40 characters.",
     "invalid_button_url": "The button needs a web address, like https://acme.com/demo.",
-    "agreement_too_long": "The agreement is too long. Keep it under 5,000 characters."
+    "agreement_too_long": "The agreement is too long. Keep it under 5,000 characters.",
+    "invalid_phone": "That phone number doesn't look right. Use digits, spaces, +, - and parentheses.",
+    "invalid_linkedin": "Use a LinkedIn address, like linkedin.com/in/your-name.",
+    "invalid_tagline": "The tagline can have up to 80 characters."
   },
   "analytics": {
     "title": "Analytics",

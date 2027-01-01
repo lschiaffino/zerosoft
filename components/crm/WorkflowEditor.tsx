@@ -36,8 +36,8 @@ import {
   DEFAULT_ACTIVITY_VALUE,
   MAX_ACTIVITY_DAYS,
   type ActivityCriteriaType,
-  isLeadTrigger,
-  isTicketTrigger,
+  triggerObject,
+  CRITERIA_ENTITIES,
   isDelayEvent,
   listEntityFor,
   LIST_WAIT_EVENT,
@@ -212,8 +212,9 @@ export default function WorkflowEditor({
   // Asistente: inscribir también los registros que ya cumplen los criterios (W3).
   const [enrollExisting, setEnrollExisting] = useState(false);
 
-  const ticketFlow = triggers.some((x) => isTicketTrigger(x.type));
-  const leadFlow = !ticketFlow && triggers.some((x) => isLeadTrigger(x.type));
+  // Un workflow de tickets o de leads: por sus disparadores, también "cumple los criterios" sobre tickets o leads.
+  const ticketFlow = triggers.some((x) => triggerObject(x) === 'ticket');
+  const leadFlow = !ticketFlow && triggers.some((x) => triggerObject(x) === 'lead');
   const ctx: Ctx = {
     lists,
     filterLists,
@@ -919,7 +920,7 @@ function TriggerConfig({
               disabled={!ctx.canEdit}
               data-testid="workflow-criteria-entity"
             >
-              {ENTITIES.map((en) => (
+              {CRITERIA_ENTITIES.map((en) => (
                 <option key={en} value={en}>
                   {t(`entities.${en}`)}
                 </option>
