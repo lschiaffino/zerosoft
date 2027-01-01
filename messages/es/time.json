@@ -197,6 +197,7 @@
     "too_long": "Una entrada no puede pasar de 24 horas.",
     "in_use": "Esta tarea tiene horas. Archivala.",
     "duplicate": "Ya hay uno con ese nombre.",
+    "client_archived": "Hay un cliente archivado con ese nombre. Restauralo en Ajustes para usarlo.",
     "unauthorized": "Tu sesión terminó. Volvé a entrar.",
     "rate_limited": "Demasiados cambios seguidos. Esperá un minuto.",
     "not_assigned": "No estás en el equipo de este proyecto. Pedile a un dueño o admin que te sume.",
