@@ -1995,6 +1995,17 @@
       "closed": "Chat con {name} cerrado.",
       "undo": "Deshacer"
     },
+    "ephemeral": {
+      "label": "Mensajes temporales",
+      "off": "Desactivados",
+      "day": "24 horas",
+      "week": "7 días",
+      "quarter": "90 días",
+      "helpOn": "Los mensajes nuevos de este chat desaparecen {span} después de mandarse, acá y en WhatsApp. Los destacados se quedan en zerosoft.",
+      "helpOff": "Activados, los mensajes nuevos desaparecen para los dos después del tiempo que elijas. Los que ya se mandaron se quedan.",
+      "unsupported": "El servidor de WhatsApp de esta línea no puede cambiarlo. Cambialo desde el teléfono.",
+      "saved": "Mensajes temporales actualizados."
+    },
     "tone": {
       "label": "Tono de notificación",
       "help": "Suena cuando llega un mensaje acá con la pestaña atrás. Solo en este navegador.",

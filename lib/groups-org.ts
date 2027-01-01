@@ -12,6 +12,7 @@ import {
   GroupsError,
   createGroups,
   getChat,
+  getChatRow,
   getNumberRow,
   groupContext,
   groupsBaseUrl,
@@ -26,6 +27,7 @@ import {
   type ChatDto,
   type ChatFilter,
   type ChatQuery,
+  type ChatRow,
   type CreateGroupResult,
   type CreateGroupRow,
   type PropertyFilter,
@@ -63,6 +65,9 @@ export function publicUrl(url: string, origin?: string | null): string {
 }
 
 export async function updateGroupSettings(ws: string, chatId: string, input: GroupSettingsInput, origin?: string | null): Promise<ChatDto> {
+  // Un chat 1:1 solo tiene los mensajes temporales (como "Mensajes temporales" en la info del contacto de WhatsApp).
+  const row = await getChatRow(ws, chatId);
+  if (row && row.kind !== 'group') return updateChatEphemeral(ws, row, input);
   const { chat, provider } = await groupContext(ws, chatId);
   if (chat.left_at) throw new GroupsError('group_left');
   const patch: GroupSettingsPatch = {};
@@ -130,6 +135,32 @@ export async function updateGroupSettings(ws: string, chatId: string, input: Gro
   if (patch.ephemeral !== undefined && patch.ephemeral !== Number(chat.ephemeral ?? 0)) await linesOwnGroupEvent(chat, { t: 'ephemeral', by: me, v: patch.ephemeral }, at).catch(() => false);
   if (picture !== undefined) await linesOwnGroupEvent(chat, { t: 'icon', by: me }, at).catch(() => false);
   return (await getChat(ws, chatId)) as ChatDto;
+}
+
+/**
+ * Mensajes temporales de un chat 1:1: salen a WhatsApp (caps.chatEphemeral), quedan en el chat y dejan el aviso
+ * "Activaste los mensajes temporales…". Lo que se mande después desaparece a su tiempo (lib/wa-ephemeral.ts).
+ * Errores: invalid_ephemeral, unsupported (el servidor de WhatsApp de la línea no sabe), not_connected, send_failed.
+ */
+async function updateChatEphemeral(ws: string, chat: ChatRow, input: GroupSettingsInput): Promise<ChatDto> {
+  if (input.announce !== undefined || input.locked !== undefined || input.picture !== undefined || input.ephemeral === undefined) throw new GroupsError('invalid_input');
+  const e = Number(input.ephemeral);
+  if (!(EPHEMERAL_OPTIONS as readonly number[]).includes(e)) throw new GroupsError('invalid_ephemeral');
+  const number = await getNumberRow(ws, chat.number_id);
+  if (!number) throw new GroupsError('not_found', 404);
+  const provider = providerFor(number);
+  if (!provider.caps.chatEphemeral || !provider.setChatEphemeral) throw new GroupsError('unsupported', 400);
+  if (e === Number(chat.ephemeral ?? 0)) return (await getChat(ws, chat.id)) as ChatDto;
+  try {
+    await provider.setChatEphemeral(chat.provider_chat_id, e);
+  } catch (err) {
+    const code = providerErrorCode(err);
+    throw new GroupsError(code, code === 'unsupported' ? 400 : code === 'not_connected' ? 409 : 502);
+  }
+  await getDb().prepare('UPDATE groups_chats SET ephemeral = ?, updated_at = ? WHERE id = ? AND user_id = ?').run(e, nowIso(), chat.id, ws);
+  const { linesOwnGroupEvent } = await import('./wa-group-system');
+  await linesOwnGroupEvent(chat, { t: 'ephemeral', by: { p: 'me' }, v: e }).catch(() => false);
+  return (await getChat(ws, chat.id)) as ChatDto;
 }
 
 // ======================================================================

@@ -367,6 +367,14 @@ Evolution (`tsc --noEmit` y `vitest`, sin base) sobre el código con los parches
   que maneja todas las instancias) en el header `X-Api-Key` a un servidor de terceros. El parche saltea ese paso salvo
   `ZS_LICENSE_TRY_GLOBAL_API_KEY=true`: se activa solo con `EVOLUTION_OPERATOR_EMAIL` o desde `/manager/login`.
   Llega con `2.4.0-zs3`.
+- `0029-chat-ephemeral.patch`: mensajes temporales en un chat 1:1. Evolution solo los cambiaba en grupos
+  (`/group/toggleEphemeral`). Suma `POST /chat/toggleEphemeral/{instance}` con `{ number, expiration }` (segundos: 0,
+  86400, 604800 o 7776000; mismo `apikey` que el resto de `/chat`), que manda el `EPHEMERAL_SETTING` como el teléfono
+  (`disappearingMessagesInChat` de Baileys) y responde `{ success, expiration, key }`. Además, lo que sale a un 1:1
+  con los mensajes temporales prendidos lleva `contextInfo.expiration`, como desde el teléfono (antes salía sin él y
+  no desaparecía). Baileys no guarda el temporizador por chat: se recuerda cuando cambia (desde acá, el teléfono o el
+  contacto) y, después de un reinicio, se lee del último mensaje guardado del chat. Un Evolution sin el parche
+  responde 404 y zerosoft avisa que se cambia desde el teléfono. Llega con `2.4.0-zs4`.
 
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)

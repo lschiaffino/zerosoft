@@ -142,6 +142,8 @@ interface FakeState {
   sent: FakeSent[];
   /** Asuntos de grupos que llegaron por webhook (para chatInfo). */
   chatNames?: Map<string, string>;
+  /** Mensajes temporales de los chats 1:1 (segundos), como los dejó la app (tests). */
+  chatEphemeral?: Map<string, number>;
   /** Libreta de contactos del servidor (por teléfono o "lid:<dígitos>"). */
   directory?: Map<string, FakeContact>;
   /** Cada archivar o desarchivar que pidió la app, con su mensaje de referencia (tests). */
@@ -288,6 +290,11 @@ function stateFor(numberId: string): FakeState {
     store.set(numberId, s);
   }
   return s;
+}
+
+/** Los mensajes temporales de un chat 1:1 del número falso (tests); undefined si la app nunca los cambió. */
+export function fakeChatEphemeral(numberId: string, chatId: string): number | undefined {
+  return stateFor(numberId).chatEphemeral?.get(chatId);
 }
 
 /** Lo que mandó el número falso (tests). */
@@ -960,6 +967,11 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       if (patch.announce !== undefined) g.announce = patch.announce;
       if (patch.locked !== undefined) g.locked = patch.locked;
       if (patch.ephemeral !== undefined) g.ephemeral = patch.ephemeral;
+    },
+    async setChatEphemeral(chatId, seconds) {
+      requireConnected();
+      if (chatId.endsWith('@g.us')) throw new ProviderError('not_found', 404);
+      (s.chatEphemeral ??= new Map()).set(chatId, seconds);
     },
     async setGroupPicture(groupId, image) {
       requireConnected();

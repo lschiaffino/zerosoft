@@ -1995,6 +1995,17 @@
       "closed": "Conversa com {name} fechada.",
       "undo": "Desfazer"
     },
+    "ephemeral": {
+      "label": "Mensagens temporárias",
+      "off": "Desativadas",
+      "day": "24 horas",
+      "week": "7 dias",
+      "quarter": "90 dias",
+      "helpOn": "As mensagens novas desta conversa desaparecem {span} depois de enviadas, aqui e no WhatsApp. As favoritas ficam no zerosoft.",
+      "helpOff": "Ativadas, as mensagens novas desaparecem para os dois depois do tempo que você escolher. As já enviadas ficam.",
+      "unsupported": "O servidor de WhatsApp desta linha não consegue mudar isso. Mude pelo celular.",
+      "saved": "Mensagens temporárias atualizadas."
+    },
     "tone": {
       "label": "Tom de notificação",
       "help": "Toca quando chega uma mensagem aqui com a aba em segundo plano. Só neste navegador.",

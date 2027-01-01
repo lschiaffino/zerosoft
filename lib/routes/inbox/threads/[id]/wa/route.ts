@@ -161,6 +161,16 @@ export async function POST(req: Request, ctx: Ctx) {
   // { action: 'groupInfo', name?, description? } cambia el nombre o la descripción del grupo en WhatsApp.
   // { action: 'leave' } sale del grupo en WhatsApp; el chat queda de solo lectura (lib/inbox/wa-group-members.ts).
   // { action: 'groupSettings', announce?, locked?, ephemeral?, picture? } cambia los ajustes y la foto del grupo.
+  // { action: 'ephemeral', ephemeral } los mensajes temporales de un chat 1:1.
+  if (b?.action === 'ephemeral') {
+    const limitedE = await limitByIp(req, 'inbox-group-members', 60, 60).catch(() => null);
+    if (limitedE) return limitedE;
+    const seconds = (b as { ephemeral?: unknown }).ephemeral;
+    return withOwner(async (owner) => {
+      const { updateChatEphemeralThread } = await import('@/lib/inbox/wa-group-members');
+      return iJson(await updateChatEphemeralThread(owner, id, seconds));
+    });
+  }
   if (b?.action === 'members' || b?.action === 'invite' || b?.action === 'inviteSend' || b?.action === 'groupInfo' || b?.action === 'leave' || b?.action === 'groupSettings') {
     const limitedM = await limitByIp(req, 'inbox-group-members', 60, 60).catch(() => null);
     if (limitedM) return limitedM;

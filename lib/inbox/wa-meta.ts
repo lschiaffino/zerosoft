@@ -22,7 +22,7 @@ import { listAccounts, nowIso, type AccountRow, type ThreadRow } from './core';
 import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from '../wa-presence-write';
 import { InboxError, type MessageReaction, type ParticipantDto, type WaDetailsDto, type WaMessageMeta } from './types';
 import { cleanLids, reportedLids, resolveLidMembers } from '../wa-lid-members';
-import { waProviderFor } from './whatsapp';
+import { waCapsFor, waProviderFor } from './whatsapp';
 import { inboxScope, learnFromChatInfo } from './wa-names';
 import type { WaPersonCard } from '../wa-person';
 import { reactorName, reactorPhone, type WaReactor } from '../wa-reactions';
@@ -477,6 +477,8 @@ export async function waDetails(owner: string, thread: ThreadRow, account: Accou
     blocked: !!info.blocked,
     phone,
     ...(thread.kind === 'group' ? { settings: (await import('./wa-group-members')).groupSettingsOf(thread, account) } : {}),
+    // Un chat 1:1: los mensajes temporales y si el servidor de WhatsApp de la cuenta los cambia.
+    ...(thread.kind === 'dm' ? { ephemeral: { seconds: info.ephemeral ?? 0, supported: !!waCapsFor(account)?.chatEphemeral } } : {}),
   };
 }
 

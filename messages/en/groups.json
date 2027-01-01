@@ -1995,6 +1995,17 @@
       "closed": "Chat with {name} closed.",
       "undo": "Undo"
     },
+    "ephemeral": {
+      "label": "Disappearing messages",
+      "off": "Off",
+      "day": "24 hours",
+      "week": "7 days",
+      "quarter": "90 days",
+      "helpOn": "New messages in this chat disappear {span} after they are sent, here and on WhatsApp. Starred messages stay in zerosoft.",
+      "helpOff": "When on, new messages disappear for both of you after the time you pick. Messages already sent stay.",
+      "unsupported": "This line's WhatsApp server can't change it. Change it from the phone.",
+      "saved": "Disappearing messages updated."
+    },
     "tone": {
       "label": "Notification tone",
       "help": "Plays when a message arrives here with the tab in the background. Only in this browser.",

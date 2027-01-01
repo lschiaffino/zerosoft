@@ -33,6 +33,7 @@ import { phoneLabel } from '@/components/inbox/wa/util';
 import { chatLabel } from './wa/format';
 import { MuteDialog } from './wa/lazy-dialogs';
 import ChatToneSelect from './wa/ChatToneSelect';
+import ChatEphemeralSelect from './wa/ChatEphemeralSelect';
 import { isMutedForever, muteUntil, type MuteChoice } from '@/lib/mute';
 import { longWhen } from '@/lib/when-presets';
 
@@ -127,6 +128,7 @@ export default function ChatDetails({
   const t = useTranslations('groups');
   const tsheet = useTranslations('groups.wa.contactSheet');
   const errText = useErrorText();
+  const tEph = useTranslations('groups.wa.ephemeral');
   const router = useRouter();
   const locale = useLocale();
   const inbox = useGroupsInbox();
@@ -460,6 +462,25 @@ export default function ChatDetails({
       </section>
 
       <ChatToneSelect chatId={chat.id} muted={chat.muted} variant="lines" />
+
+      {/* Un chat 1:1: los mensajes temporales, como en la info del contacto de WhatsApp (los de un grupo están en sus ajustes). */}
+      {!isGroup && (
+        <ChatEphemeralSelect
+          variant="lines"
+          value={chat.ephemeral}
+          supported={!!caps.chatEphemeral}
+          onSave={async (ephemeral) => {
+            const res = await api<ChatDto>(`/api/groups/chats/${chat.id}/group`, { body: { action: 'settings', ephemeral } });
+            if (!res.data) {
+              showToast(errText(res.error), true);
+              return false;
+            }
+            onChange(res.data);
+            showToast(tEph('saved'));
+            return true;
+          }}
+        />
+      )}
 
       <section className="gr-detail-section">
         <label className="ui-switch">
