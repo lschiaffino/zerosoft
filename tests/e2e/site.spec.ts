@@ -162,3 +162,32 @@ test('el 404 lleva el cero en el medio y sigue pudiendo volver al inicio', async
   await expect(page.locator('.nf-art pre')).toBeVisible();
   await expect(page.locator('.nf-hero a.btn-primary')).toBeInViewport();
 });
+
+test('la bajada de cada producto no deja una palabra sola en el último renglón', async ({ page }) => {
+  // "La alternativa open source a / Periskope": el nombre del competidor quedaba solo abajo.
+  const cases = [
+    [1280, '/es/products/lines'],
+    [1280, '/pt/products/crm'],
+    [390, '/es/products/chat'],
+    [390, '/pt/products/hiring'],
+  ] as const;
+  for (const [width, path] of cases) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    const lastLineWords = await page.locator('.pd-tagline').evaluate((e) => {
+      const tops = new Map<number, number>();
+      for (const n of [...e.childNodes].filter((c) => c.nodeType === Node.TEXT_NODE)) {
+        for (const m of (n.textContent ?? '').matchAll(/\S+/g)) {
+          const r = document.createRange();
+          r.setStart(n, m.index!);
+          r.setEnd(n, m.index! + m[0].length);
+          const top = Math.round(r.getBoundingClientRect().top);
+          tops.set(top, (tops.get(top) ?? 0) + 1);
+        }
+      }
+      const lines = [...tops.entries()].sort((a, b) => a[0] - b[0]);
+      return lines.length > 1 ? lines[lines.length - 1][1] : Infinity;
+    });
+    expect(lastLineWords, `${path} ${width}`).toBeGreaterThan(1);
+  }
+});
