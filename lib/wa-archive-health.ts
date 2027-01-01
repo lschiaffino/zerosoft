@@ -42,7 +42,7 @@ export const ACTIVE_MS = 24 * 60 * 60_000;
 export const PUSH_FAIL_CHATS = 3;
 
 /** Motivos de wa_archive_push que no son fallas (no había que mandar nada, o ya se avisa por archive_sync_error). */
-const NOT_FAILURES = ['', 'gone', 'superseded', 'unsupported', 'superseded_by_phone', 'by_send', 'not_connected', 'app_state_unavailable'];
+const NOT_FAILURES = ['', 'no_reference', 'gone', 'superseded', 'unsupported', 'superseded_by_phone', 'by_send', 'not_connected', 'app_state_unavailable'];
 
 const table = (app: ArchiveApp) => (app === 'inbox' ? 'inbox_accounts' : 'groups_numbers');
 
@@ -116,9 +116,13 @@ export async function noteArchiveEvents(
   }
 }
 
-/** Chats de la línea con archivados de acá que fallaron varias veces en las últimas 24 h. */
-export async function pushFailureCount(app: ArchiveApp, accountId: string, now = Date.now()): Promise<number> {
-  const since = new Date(now - 86_400_000).toISOString();
+/**
+ * Chats de la línea con archivados de acá que fallaron varias veces en las últimas 24 h, y después de la última
+ * vinculación: lo que falló antes de volver a escanear el QR ya no dice nada de la línea nueva.
+ */
+export async function pushFailureCount(app: ArchiveApp, accountId: string, now = Date.now(), linkedAt?: string | null): Promise<number> {
+  const linked = ms(linkedAt);
+  const since = new Date(Math.max(now - 86_400_000, Number.isFinite(linked) ? linked : 0)).toISOString();
   const marks = NOT_FAILURES.map(() => '?').join(', ');
   const join = app === 'inbox' ? 'JOIN inbox_threads c ON c.id = p.chat_id AND c.account_id = ?' : 'JOIN groups_chats c ON c.id = p.chat_id AND c.number_id = ?';
   const r = (await getDb()
@@ -198,7 +202,9 @@ export async function runArchiveHealth(
         }
         const next = decideHealth({
           verdict,
-          pushFailures: await pushFailureCount(app, row.id, now).catch(() => 0),
+          // Solo Inbox tiene la hora real de la última vinculación (linked_at); en Lines `linked` es status_since, que se mueve
+          // con cada reconexión (y volver a vincular ya borra la marca: clearArchiveSyncError).
+          pushFailures: await pushFailureCount(app, row.id, now, app === 'inbox' ? row.linked : null).catch(() => 0),
           lastEventAt: row.last_archive_event_at,
           lastInboundAt: row.wa_last_inbound_at,
           linkedAt: row.linked,

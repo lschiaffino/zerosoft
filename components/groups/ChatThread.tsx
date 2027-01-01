@@ -3121,6 +3121,8 @@ export default function ChatThread(props: ThreadProps) {
         viewOnce: Boolean(m.media!.viewOnce),
         starred: (m.meta as Record<string, unknown>).starred === true,
         forwardable: !m.deletedAt && messageActions(m, props.caps, viewer).forward,
+        reactable: m.direction !== 'note' && !m.deletedAt && !isTempId(m.id),
+        reaction: m.reactions.find((r) => r.fromMe)?.emoji ?? '',
       };
     });
   const viewerIndex = viewerAt ? viewerItems.findIndex((v) => v.id === viewerAt) : -1;
@@ -4190,6 +4192,11 @@ export default function ChatThread(props: ThreadProps) {
             if (m) void toggleStar(m);
           }}
           onForward={(id) => window.setTimeout(() => selection.startForward(id), 0)}
+          onReact={(id, emoji) => {
+            const m = messages.find((x) => x.id === id);
+            if (m) void react(m, emoji);
+          }}
+          quickEmojis={[...new Set([...QUICK_EMOJIS, props.ticketEmoji].filter((e): e is string => Boolean(e)))]}
         />
       )}
       {photoOpen && chat.pictureUrl && (

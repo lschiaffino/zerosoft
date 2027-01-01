@@ -10,6 +10,8 @@ import PrivateRecord from './PrivateRecord';
 import { TicketNameLink } from './TicketsPreview';
 import type { CustomCell, CustomColumn } from './customFieldViews';
 import { RecordSelectionProvider, SelectAllHead, SelectableRow } from './RecordSelection';
+import TicketSlaStatus from './TicketSlaStatus';
+import type { SlaGoalState } from '@/lib/crm-ticket-sla-shared';
 
 /** Un asociado del ticket: con link, o "Registro privado" si quien mira no lo ve. */
 export type TicketRef = { href: string; label: string } | { private: true } | null;
@@ -33,6 +35,8 @@ export interface TicketTableRow {
   lastActivity: string | null;
   created: string;
   closed: string | null;
+  /** La meta de SLA que más urge (vencida o por vencer primero), con su texto; null sin SLA. */
+  sla?: { state: SlaGoalState; label: string } | null;
   custom: Record<string, CustomCell>;
 }
 
@@ -73,6 +77,7 @@ export default function TicketsTable({ rows, locale, customColumns, viewCols, vi
     { id: 'lastActivity', label: t('tickets.columns.lastActivity') },
     { id: 'created', label: t('tickets.columns.created') },
     { id: 'closed', label: t('tickets.columns.closed'), defaultVisible: false },
+    { id: 'sla', label: t('ticketSla.column'), defaultVisible: false },
     ...customColumns.map((c) => ({ id: c.id, label: c.label, defaultVisible: false })),
   ];
   const cols = useTableColumns({ entity: 'tickets', columns: columnDefs, storageKey: 'zs-tickets-columns', first: 'name', viewCols, viewFreeze });
@@ -132,6 +137,14 @@ export default function TicketsTable({ rows, locale, customColumns, viewCols, vi
         return date(r.created);
       case 'closed':
         return date(r.closed);
+      case 'sla':
+        return r.sla ? (
+          <span data-testid="ticket-row-sla" data-sla={r.sla.state.status}>
+            <TicketSlaStatus state={r.sla.state} locale={locale} label={r.sla.label} dueLabel={t('ticketSla.due')} />
+          </span>
+        ) : (
+          empty
+        );
       default: {
         const cell = r.custom[id];
         if (!cell?.text) return empty;

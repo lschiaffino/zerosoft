@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { previewKind, withoutPollMark } from '@/components/groups/wa/preview-kind';
+import { messageMeta } from '@/lib/inbox/wa-meta';
 
 describe('previewKind: el ícono de la fila de la lista, igual en Lines e Inbox', () => {
   it('usa el tipo que manda el servidor', () => {
@@ -12,6 +13,18 @@ describe('previewKind: el ícono de la fila de la lista, igual en Lines e Inbox'
   it('un video que se reproduce solo es un GIF', () => {
     expect(previewKind('video', '[gif]')).toBe('gif');
     expect(previewKind('video', '[video]')).toBe('video');
+  });
+
+  it('un mensaje de video (el redondo) es videoNote, como lo manden Lines o Inbox', () => {
+    expect(previewKind('videoNote', '[video]')).toBe('videoNote');
+    expect(previewKind('videoNote', '')).toBe('videoNote');
+  });
+
+  it('Inbox guarda el mensaje de video como videoNote; uno de ver una vez o un video común no', () => {
+    const ev = (info: Record<string, unknown>) => ({ type: 'message', media: { url: '', type: 'video/mp4', name: '', info: { kind: 'video', ...info } } }) as unknown as Parameters<typeof messageMeta>[0];
+    expect(messageMeta(ev({ round: true, duration: 6 })).kind).toBe('videoNote');
+    expect(messageMeta(ev({ round: true, viewOnce: true })).kind).toBe('');
+    expect(messageMeta(ev({ duration: 6 })).kind).toBe('');
   });
 
   it('sin tipo, sale del marcador guardado', () => {

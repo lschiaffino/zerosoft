@@ -398,7 +398,7 @@ export interface DrillSegment {
   /** Reportes propios: el valor de cada dimensión del segmento (null = sin valor). */
   keys?: Array<string | null>;
   /** Reportes propios: mostrar un objeto asociado en vez del principal. */
-  object?: 'deal' | 'contact' | 'company' | null;
+  object?: DrillRecordObject | null;
 }
 
 export interface TileCategory {
@@ -445,7 +445,9 @@ export type TileResult =
       sum: number | null;
     };
 
-export type DrillObject = 'deal' | 'contact' | 'company' | 'activity';
+export type DrillObject = 'deal' | 'contact' | 'company' | 'ticket' | 'activity';
+/** Objetos cuyos registros puede listar el detalle de un reporte propio (las actividades no cambian de objeto). */
+export type DrillRecordObject = Exclude<DrillObject, 'activity'>;
 
 export interface DrillRow {
   id: string;
@@ -477,5 +479,5 @@ export const drillSegmentSchema = z.object({
   category: z.string().max(80).nullish(),
   series: z.string().max(80).nullish(),
   keys: z.array(z.string().max(500).nullable()).max(2).optional(),
-  object: z.enum(['deal', 'contact', 'company']).nullish(),
+  object: z.enum(['deal', 'contact', 'company', 'ticket']).nullish(),
 });

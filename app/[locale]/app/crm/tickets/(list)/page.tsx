@@ -30,6 +30,7 @@ import { indexAssocFilters } from '@/components/crm/indexAssocFilters';
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
 import { listFilterModel } from '@/lib/crm-filter-http';
 import { optionHelpersFor } from '@/lib/crm-property-options';
+import { firstResponses, getTicketSlaPolicy, hasSlaPolicy, SLA_FILTERS, SLA_GOALS, ticketSla, type SlaGoalState } from '@/lib/crm-ticket-sla';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,6 +87,10 @@ export default async function TicketsPage(props: {
   const owner = ownerParam === 'me' ? realUserId(user) : ownerParam;
   const status = pick(TICKET_STAGE_KINDS, state.status);
   const priority = pick(CRM_TICKET_PRIORITIES, state.priority);
+  // SLAs (Ajustes › Ventas): el filtro "SLA" y la columna aparecen cuando el workspace tiene alguno.
+  const slaPolicy = await getTicketSlaPolicy(user.id);
+  const slaOn = hasSlaPolicy(slaPolicy);
+  const slaFilter = slaOn ? pick(SLA_FILTERS, state.sla) : undefined;
   const sort = pick(SORTS, state.sort) ?? 'newest';
   // "Miembro de la lista": las listas estáticas de tickets que la persona ve (otra id no filtra).
   const staticLists = (await listsForViewer(viewer, scope, 'tickets')).filter((l) => l.kind === 'static');
@@ -138,11 +143,12 @@ export default async function TicketsPage(props: {
       list: listId,
       status: status ?? '',
       priority: priority ?? '',
+      sla: slaFilter ?? '',
       filters: filtersParam,
       sort: sort === 'newest' ? '' : sort,
     }).filter(([, v]) => v),
   );
-  const hasFilters = !!(q || chosenPipeline || stageId || owner || status || priority || listId || advancedCount) || views.activeKey !== views.defaultKey;
+  const hasFilters = !!(q || chosenPipeline || stageId || owner || status || priority || slaFilter || listId || advancedCount) || views.activeKey !== views.defaultKey;
   // Lo que guarda la vista: su estado con el filtro avanzado tal como se aplica.
   const viewState: Record<string, string> = { ...state };
   if (filtersParam) viewState.filters = filtersParam;
@@ -187,7 +193,17 @@ export default async function TicketsPage(props: {
   const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: ownerName, timeZone };
   const refOf = (id: string | null, label: string | null | undefined, isPrivate: unknown, path: string): TicketRef =>
     id && label ? { href: `/app/crm/${path}/${id}`, label } : isPrivate ? { private: true } : null;
-  const tableRows = (rows: TicketListRow[]): TicketTableRow[] =>
+  /** La meta que más urge: una vencida, si no la que vence antes entre las abiertas, si no la de cierre. */
+  const now = Date.now();
+  const slaOf = (r: TicketListRow, responses: Map<string, string>): TicketTableRow['sla'] => {
+    const sla = ticketSla({ ...r, first_response_at: responses.get(r.id) ?? null }, slaPolicy, now);
+    const goals = SLA_GOALS.map((g) => sla[g]).filter((x): x is SlaGoalState => !!x);
+    const open = goals.filter((x) => x.status === 'overdue' || x.status === 'due_soon' || x.status === 'on_track');
+    const rank = { overdue: 0, due_soon: 1, on_track: 2, missed: 3, met: 4 } as const;
+    const best = [...(open.length ? open : goals)].sort((a, b) => rank[a.status] - rank[b.status] || a.dueAt.localeCompare(b.dueAt))[0];
+    return best ? { state: best, label: t(`ticketSla.status.${best.status}`) } : null;
+  };
+  const tableRows = (rows: TicketListRow[], responses: Map<string, string> = new Map()): TicketTableRow[] =>
     rows.map((r) => ({
       id: r.id,
       name: r.name,
@@ -211,6 +227,7 @@ export default async function TicketsPage(props: {
       lastActivity: r.last_activity_at,
       created: r.created_at,
       closed: r.closed_at,
+      sla: slaOn ? slaOf(r, responses) : null,
       custom: customCells(access.visible, parseCustom(redactCustomJson(r.custom, access.hidden)), cellCtx),
     }));
 
@@ -218,7 +235,7 @@ export default async function TicketsPage(props: {
   // Tickets en pantalla, en orden: la vista previa los recorre con ‹ › y j / k.
   let previewIds: string[] = [];
   if (view === 'board') {
-    const board = await listTicketsForBoard(user.id, { pipelineId: pipeline?.id, q: q || undefined, owner: owner || undefined, priority, listId: listId || undefined, ownerScope: scope, ...advanced });
+    const board = await listTicketsForBoard(user.id, { pipelineId: pipeline?.id, q: q || undefined, owner: owner || undefined, priority, sla: slaFilter, slaPolicy, listId: listId || undefined, ownerScope: scope, ...advanced });
     const columns: TicketBoardColumn[] = board.map((s) => ({
       id: s.id,
       name: s.name,
@@ -244,6 +261,8 @@ export default async function TicketsPage(props: {
       owner: owner || undefined,
       status,
       priority,
+      sla: slaFilter,
+      slaPolicy,
       listId: listId || undefined,
       ownerScope: scope,
       ...advanced,
@@ -253,6 +272,7 @@ export default async function TicketsPage(props: {
     });
     const pages = Math.max(Math.ceil(total / PAGE_SIZE), 1);
     previewIds = rows.map((r) => r.id);
+    const responses = slaOn ? await firstResponses(user.id, previewIds) : new Map<string, string>();
     body =
       rows.length === 0 ? (
         hasFilters ? (
@@ -262,7 +282,7 @@ export default async function TicketsPage(props: {
         )
       ) : (
         <>
-          <TicketsTable rows={tableRows(rows)} locale={locale} customColumns={customColumns(access.visible)} viewCols={state.cols} viewFreeze={state.freeze === '1' ? true : undefined} canExport={canExportCrm(user)} lists={staticLists.map((l) => ({ id: l.id, name: l.name }))} total={total} />
+          <TicketsTable rows={tableRows(rows, responses)} locale={locale} customColumns={customColumns(access.visible)} viewCols={state.cols} viewFreeze={state.freeze === '1' ? true : undefined} canExport={canExportCrm(user)} lists={staticLists.map((l) => ({ id: l.id, name: l.name }))} total={total} />
           <CrmPager pathname="/app/crm/tickets" query={query} page={Math.min(page, pages)} pages={pages} total={total} locale={locale} />
         </>
       );
@@ -331,6 +351,17 @@ export default async function TicketsPage(props: {
               value: priority ?? '',
               options: [{ value: '', label: t('tickets.allPriorities') }, ...CRM_TICKET_PRIORITIES.map((p) => ({ value: p, label: priorityLabel(p) }))],
             },
+            ...(slaOn
+              ? [
+                  {
+                    param: 'sla',
+                    testId: 'tickets-filter-sla',
+                    label: t('ticketSla.column'),
+                    value: slaFilter ?? '',
+                    options: [{ value: '', label: t('ticketSla.filterAll') }, ...SLA_FILTERS.map((x) => ({ value: x, label: t(`ticketSla.filter.${x}`) }))],
+                  },
+                ]
+              : []),
             {
               param: 'owner',
                     testId: 'tickets-filter-owner',

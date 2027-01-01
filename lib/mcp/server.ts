@@ -229,13 +229,21 @@ export const DIRECT_TOOLS: DirectTool[] = [
   {
     name: 'update_doc_page',
     title: 'Update a Docs page',
-    description: 'Rename a Docs page or replace its content. markdown replaces the whole body: read the page first with get_doc_page and send it back edited.',
+    description:
+      'Rename a Docs page or change its content. For small edits use replace: exact text found inside one block and swapped, so blocks keep their formatting, comments and place. markdown replaces the whole body: read the page first with get_doc_page and send it back edited.',
     op: 'v1.docs.pages.update',
     inputSchema: obj(
       {
         id: str('Page id.'),
         title: str('New title.', { maxLength: 300 }),
         markdown: str('New full content in Markdown.', { maxLength: 400000 }),
+        replace: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 50,
+          description: 'Find and replace, in order. Each find must appear exactly once (add surrounding words to make it unique) unless all is true. If one fails, nothing changes. Not together with markdown.',
+          items: obj({ find: str('Exact text on the page.', { minLength: 1, maxLength: 5000 }), with: str('Replacement text.', { maxLength: 20000 }), all: { type: 'boolean', description: 'Replace every match.' } }, ['find', 'with']),
+        },
         icon: { type: ['string', 'null'], description: 'An emoji, or null to remove it.' },
       },
       ['id'],

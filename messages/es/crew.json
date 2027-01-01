@@ -322,7 +322,8 @@
     "growUp": "Sumar la línea de arriba",
     "growDown": "Sumar la línea de abajo",
     "single": "Solo una línea",
-    "shift": "Arrastrá el + por varias líneas, o Shift + clic en otro +, para anotar un rango."
+    "shift": "Arrastrá el + por varias líneas, o Shift + clic en otro +, para anotar un rango.",
+    "hold": "Dejá el dedo sobre el + y deslizalo por otras líneas para anotar un rango."
   },
   "keys": {
     "title": "Claves del modelo",
