@@ -10,6 +10,7 @@ import { ingestHistoryChats, ingestWhatsappEvents, scheduleWhatsappBackfill, waP
 import { safeEqual } from '../groups-provider';
 import { limitWebhookByIp } from '../rate-limit';
 import { readTextCapped } from '../safe-fetch';
+import { withinBudget } from '../webhook-budget';
 
 // Las tandas del historial (al vincular) pasan de 2 MB: con ese tope el gateway recibía 413 y, tras sus reintentos,
 // las descartaba. 4 MB entra en el límite del cuerpo de una función.
@@ -49,22 +50,30 @@ export async function handleInboxWebhook(req: Request, id: string, secret: strin
   const event = String((body as { event?: unknown } | null)?.event ?? '').toLowerCase().replace(/_/g, '.');
   // Historial que WhatsApp manda al vincular (MESSAGES_SET): sin avisos ni no leídos.
   const history = event === 'messages.set';
-  // CHATS_SET: los chats del historial entran a la lista aunque no tengan mensajes todavía.
-  const chats = event === 'chats.set' ? await ingestHistoryChats(account, (body as { data?: unknown }).data) : 0;
-  const events = provider.parseWebhook(body);
-  const result = await ingestWhatsappEvents(account, events, { history });
-  // Una línea que recibe en tandas atrasadas (lib/wa-delivery-delay.ts): se anota solo si algo cambió.
-  if (!history) {
-    const { noteInboundBatch } = await import('../wa-delivery-delay');
-    await noteInboundBatch('inbox', account, events);
-    // Avisos de archivado del teléfono: la prueba de que esa dirección anda (lib/wa-archive-health.ts), una vez por hora.
-    if (events.some((e) => e.type === 'archive')) {
-      const { noteArchiveEvents } = await import('../wa-archive-health');
-      await noteArchiveEvents('inbox', account);
+  // El trabajo con la base, con tope de espera (lib/webhook-budget.ts): si la base anda lenta se contesta 202 y
+  // sigue en segundo plano, en vez de cortarse a los 60 s y que WhatsApp lo reintente 10 veces.
+  const work = (async () => {
+    // CHATS_SET: los chats del historial entran a la lista aunque no tengan mensajes todavía.
+    const chats = event === 'chats.set' ? await ingestHistoryChats(account, (body as { data?: unknown }).data) : 0;
+    const events = provider.parseWebhook(body);
+    const result = await ingestWhatsappEvents(account, events, { history });
+    // Una línea que recibe en tandas atrasadas (lib/wa-delivery-delay.ts): se anota solo si algo cambió.
+    if (!history) {
+      const { noteInboundBatch } = await import('../wa-delivery-delay');
+      await noteInboundBatch('inbox', account, events);
+      // Avisos de archivado del teléfono: la prueba de que esa dirección anda (lib/wa-archive-health.ts), una vez por hora.
+      if (events.some((e) => e.type === 'archive')) {
+        const { noteArchiveEvents } = await import('../wa-archive-health');
+        await noteArchiveEvents('inbox', account);
+      }
     }
-  }
-  // Llegó una tanda del historial: la importación desde el servidor corre cuando termine de llegar.
-  if (history || event === 'chats.set') await scheduleWhatsappBackfill(account.id).catch(() => null);
+    // Llegó una tanda del historial: la importación desde el servidor corre cuando termine de llegar.
+    if (history || event === 'chats.set') await scheduleWhatsappBackfill(account.id).catch(() => null);
+    return { chats, result };
+  })();
+  const run = await withinBudget(work, `inbox ${account.id}`);
+  if (!run.done) return NextResponse.json({ ok: true, queued: true }, { status: 202 });
+  const { chats, result } = run.value;
   // Un mensaje que no se pudo guardar: 500 para que el servidor de WhatsApp lo reintente (lo ya guardado no se duplica).
   if (result.failed) return NextResponse.json({ ok: false, chats, ...result }, { status: 500 });
   return NextResponse.json({ ok: true, chats, ...result });

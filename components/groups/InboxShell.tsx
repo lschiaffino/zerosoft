@@ -1,5 +1,6 @@
 'use client';
 
+import { LeavingRows } from '@/lib/leaving-rows';
 import { matchesChatName } from '@/lib/chat-search-rank';
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -575,6 +576,8 @@ export default function InboxShell({
   const listInflight = useRef<string | null>(null);
   /** Llegó otro aviso mientras esa relectura estaba en curso: al terminar se lee una vez más (puede haber cambiado algo después). */
   const listAgain = useRef(false);
+  /** Chats recién sacados de la lista: una relectura vieja no los vuelve a poner (lib/leaving-rows.ts). */
+  const leaving = useRef(new LeavingRows()).current;
   const moreAbort = useRef<AbortController | null>(null);
   const activeList = lists.find((l) => l.id === listId) ?? null;
 
@@ -736,6 +739,7 @@ export default function InboxShell({
       listAbort.current = ctrl;
       listInflight.current = url;
       if (!silent) setError(false);
+      const started = Date.now();
       const r = await fetchIfChanged<ListData>(url, L.etagUrl === url ? L.etag : null, ctrl.signal);
       if (listAbort.current === ctrl) {
         listInflight.current = null;
@@ -755,10 +759,11 @@ export default function InboxShell({
         return;
       }
       setError(false);
+      const away = leaving.hiddenFor(key, started);
       if (r.state === 'same') return;
       L.etag = r.etag;
       L.etagUrl = url;
-      const data = r.data;
+      const data = away.size ? { ...r.data, rows: r.data.rows.filter((x) => !away.has(x.id)) } : r.data;
       const prev = L.shown === key ? L.rows : [];
       // En "no leídos", el chat abierto sigue en la lista aunque ya se haya leído.
       let kept = 0;
@@ -774,7 +779,7 @@ export default function InboxShell({
       // las del fondo quedan como estaban y el cursor sigue siendo el de ellas.
       const ids = new Set(data.rows.map((x) => x.id));
       const covered = size + (data.pinned ?? 0) + kept;
-      const tail = data.next !== null && prev.length > covered ? prev.slice(covered).filter((x) => !ids.has(x.id)) : [];
+      const tail = data.next !== null && prev.length > covered ? prev.slice(covered).filter((x) => !ids.has(x.id) && !away.has(x.id)) : [];
       showRows(key, reuseRows(prev, tail.length ? [...data.rows, ...tail] : data.rows), tail.length ? L.next : data.next, data.pinned ?? 0);
       setImports((cur) => (JSON.stringify(cur) === JSON.stringify(data.imports ?? []) ? cur : (data.imports ?? [])));
       if (data.archived) setArchivedInfo((cur) => (cur.total === data.archived!.total && cur.unread === data.archived!.unread ? cur : data.archived!));
@@ -786,7 +791,7 @@ export default function InboxShell({
       setHubspotOn(data.hubspot === true);
       if (typeof data.unreadChats === 'number') setUnreadTotal(data.unreadChats);
     },
-    [showRows],
+    [showRows, leaving],
   );
   const loadRef = useRef(load);
   loadRef.current = load;
@@ -1035,6 +1040,8 @@ export default function InboxShell({
   useWaShortcuts({
     search: () => searchRef.current?.focus(),
     newChat: () => setNewChat(true),
+    // Grupo nuevo de WhatsApp Web: la misma página que "Grupo nuevo" del panel de chat nuevo (NewChatDialog).
+    newGroup: () => router.push('/app/lines/list?new=1'),
     nextChat: () => go(1),
     prevChat: () => go(-1),
   });
@@ -1147,6 +1154,7 @@ export default function InboxShell({
     const ahead = optimisticChatPatch(body);
     if (ahead) setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, ...ahead } : r)));
     const res = await api(`/api/groups/chats/${c.id}`, { method: 'PATCH', body });
+    leaving.settle([c.id], Boolean(res.data));
     if (!res.data) showToast(errText(res.error), true);
     void load(true);
     return Boolean(res.data);
@@ -1203,15 +1211,23 @@ export default function InboxShell({
    * instante y Archivados suma uno; Deshacer lo deja como estaba.
    */
   async function snoozeChat(c: ChatDto, iso: string) {
+    if (!archivedView) leaving.mark([c.id], live.current.shown);
     setRows((rs) => (archivedView ? rs.map((r) => (r.id === c.id ? { ...r, archived: true, snoozedUntil: iso } : r)) : rs.filter((r) => r.id !== c.id)));
     if (!c.archived) setArchivedInfo((cur) => ({ total: cur.total + 1, unread: cur.unread + (c.unread > 0 ? 1 : 0) }));
     const res = await api(`/api/groups/chats/${c.id}`, { method: 'PATCH', body: { snoozedUntil: iso } });
+    leaving.settle([c.id], Boolean(res.data));
     void load(true);
     if (!res.data) {
       showToast(errText(res.error), true);
       return;
     }
-    showToast(t('snooze.done', { when: longWhen(iso, locale) }), false, { label: t('swipe.undo'), onClick: () => void rowAction(c, { snoozedUntil: null }) });
+    showToast(t('snooze.done', { when: longWhen(iso, locale) }), false, {
+      label: t('swipe.undo'),
+      onClick: () => {
+        leaving.forget([c.id]);
+        void rowAction(c, { snoozedUntil: null });
+      },
+    });
   }
 
   /** Silenciar por lo elegido en el cuadro, con Deshacer (vuelve a como estaba). */
@@ -1234,12 +1250,19 @@ export default function InboxShell({
     // Sale de la lista al instante (como Inbox y WhatsApp): archivar espera a WhatsApp y la fila no se queda a la vista.
     // Si falla, la recarga de rowAction la trae de vuelta.
     if (archivedView === c.archived) {
+      leaving.mark([c.id], live.current.shown);
       setRows((rs) => rs.filter((r) => r.id !== c.id));
       const d = c.archived ? -1 : 1;
       setArchivedInfo((cur) => ({ total: Math.max(0, cur.total + d), unread: Math.max(0, cur.unread + (c.unread > 0 ? d : 0)) }));
     }
     void rowAction(c, { archived: !c.archived }).then(() =>
-      showToast(c.archived ? t('wa.unarchived') : t('wa.archived'), false, { label: t('swipe.undo'), onClick: () => void rowAction(c, { archived: c.archived }) }),
+      showToast(c.archived ? t('wa.unarchived') : t('wa.archived'), false, {
+        label: t('swipe.undo'),
+        onClick: () => {
+          leaving.forget([c.id]);
+          void rowAction(c, { archived: c.archived });
+        },
+      }),
     );
   }
 

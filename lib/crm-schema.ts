@@ -465,8 +465,10 @@ export const listFilterSchema = z.object({
 
 export const listCreateSchema = z.object({
   name,
-  /** Objeto de la lista (como los segmentos de HubSpot); no cambia después de crearla. */
-  entity: z.enum(['contacts', 'companies', 'deals', 'tickets', 'leads']).optional(),
+  /** Objeto de la lista (como los segmentos de HubSpot), o `obj:<id>` para un objeto propio; no cambia después de crearla. */
+  entity: z
+    .union([z.enum(['contacts', 'companies', 'deals', 'tickets', 'leads']), z.string().regex(/^obj:[A-Za-z0-9-]{1,64}$/)])
+    .optional(),
   kind: z.enum(['static', 'dynamic']).optional(),
   filter: listFilterSchema.optional(),
   /** Carpeta de la lista (lib/crm-list-folders.ts); null = sin carpeta. */

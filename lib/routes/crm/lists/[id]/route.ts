@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { redactRowsFor, sessionFieldViewer } from '@/lib/crm-field-perms';
-import { deleteList, updateList } from '@/lib/crm';
-import { canSeeList, hiddenListFields, listForViewer, visibleListEntity, withoutHiddenRules } from '@/lib/crm-list-access';
+import { deleteList, listKeyOf, updateList } from '@/lib/crm';
+import { canSeeList, hiddenListFields, listForViewer, visibleListKey, withoutHiddenRules } from '@/lib/crm-list-access';
 import { folderExists } from '@/lib/crm-list-folders';
 import { listUpdateSchema } from '@/lib/crm-schema';
 import { crmError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
@@ -30,6 +30,8 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
     deals: await redactRowsFor(viewer, 'deals', detail.deals),
     tickets: await redactRowsFor(viewer, 'tickets', detail.tickets),
     leads: await redactRowsFor(viewer, 'leads', detail.leads),
+    // Los registros de un objeto propio, sin las propiedades de ese objeto que la persona no ve.
+    records: detail.records.length ? await redactRowsFor(viewer, listKeyOf(detail.list), detail.records) : [],
   });
 }
 
@@ -43,7 +45,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   if (!parsed.success) return invalidBody(parsed.error);
 
   const viewer = sessionFieldViewer(user);
-  const entity = await visibleListEntity(viewer, params.id);
+  const entity = await visibleListKey(viewer, params.id);
   if (!entity) return notFound();
   // Sin reglas sobre campos que la persona tiene ocultos (no se adivinan valores con una lista).
   const filter = withoutHiddenRules(parsed.data.filter, await hiddenListFields(viewer, entity));

@@ -464,7 +464,8 @@ describe('Books estado de cuenta y portal', () => {
     expect(usd.closing).toBe(11000);
     expect(usd.entries.map((e) => e.balance)).toEqual([11000]);
     expect(usd.outstanding.reduce((a2, d) => a2 + d.due, 0)).toBe(11000);
-    const aged = await aging(a.ws, 'receivables', '2026-12-31');
+    // La anulación lleva la fecha de hoy: el corte tiene que ser posterior a hoy, no un día fijo (falló el 2027-01-01).
+    const aged = await aging(a.ws, 'receivables', '2100-12-31');
     expect(aged.rows.find((r) => r.contactId === c)!.total).toBe(usd.closing);
     expect(JSON.stringify(st)).not.toContain('ajena');
   });

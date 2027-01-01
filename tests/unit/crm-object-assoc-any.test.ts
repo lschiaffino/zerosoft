@@ -166,6 +166,6 @@ describe('registros de objetos propios asociados con cualquier objeto', () => {
 
   it('ficha: los registros muestran leads, tickets y otros objetos; los leads, sus objetos propios', () => {
     expect(defaultRecordLayout('obj:abc').right).toEqual(['contacts', 'companies', 'deals', 'leads', 'tickets', 'objects']);
-    expect(defaultRecordLayout('leads').right).toEqual(['contact', 'company', 'deal', 'objects']);
+    expect(defaultRecordLayout('leads').right).toEqual(['contact', 'company', 'deal', 'objects', 'workflows']);
   });
 });

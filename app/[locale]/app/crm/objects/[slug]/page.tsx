@@ -7,6 +7,7 @@ import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
+import { listsForViewer } from '@/lib/crm-list-access';
 import { getObjectBySlug, listRecords, objectEntity } from '@/lib/crm-objects';
 import { countFilterRules, OWNER_ME, OWNER_UNASSIGNED, serializeFilterModel } from '@/lib/crm-filter-model';
 import { assocLabelOptions, listAssociationLabels, objectLabelPair } from '@/lib/crm-assoc-labels';
@@ -83,6 +84,10 @@ export default async function ObjectRecordsPage(props: {
     optionHelpersFor(user.id, t),
     getUserTimeZone(),
   ]);
+  // "Miembro de la lista": las listas estáticas de este objeto que la persona ve.
+  const staticLists = (await listsForViewer(sessionFieldViewer(user), scope, 'records'))
+    .filter((l) => l.kind === 'static' && l.entity === entity)
+    .map((l) => ({ value: l.id, label: l.name }));
   // Las etiquetas de asociación: las de este objeto en todos sus vínculos y, con registros de otro objeto, también las de ese.
   const labelsOf = (objectId: string) => assocLabelOptions(objectLabelPair(objectId), labelRows, () => '');
   const ownLabels = labelsOf(object.id);
@@ -113,6 +118,9 @@ export default async function ObjectRecordsPage(props: {
     { key: 'created', label: t('objects.created'), type: 'date', group: ownGroup },
     { key: 'updated', label: t('filters.field.updated'), type: 'date', group: ownGroup },
     ...customFilterFields(defs, owners, t('filters.groupCustom')),
+    ...(staticLists.length
+      ? [{ key: 'list', label: t('listFilters.fields.list'), type: 'select' as const, group: t('filters.groupActivity'), options: staticLists, ops: ['is', 'isnot'] }]
+      : []),
     ...assoc.fields,
   ];
   const advanced = await objectListFilterFor(sessionFieldViewer(user), object.id, rawFilters, {
