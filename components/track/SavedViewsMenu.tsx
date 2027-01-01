@@ -36,6 +36,8 @@ interface SavedViewsMenuProps {
    * admin; sin Slack conectado, la opción va deshabilitada con un link a conectarlo.
    */
   channels?: ViewChannels;
+  /** Exporta a CSV lo que se ve (Linear lo tiene en ⌘K y en el menú de la vista). Sin esto, no aparece. */
+  onExport?: () => void;
   /** Abre el menú al montar (sidebar › team › Views). */
   defaultOpen?: boolean;
   /** Vistas de listas que no son de un team: sin favoritas ni por defecto; se comparten con el workspace. */
@@ -74,6 +76,7 @@ export default function SavedViewsMenu({
   isSlack,
   onToggleSlack,
   channels,
+  onExport,
   defaultOpen = false,
   personal = false,
   shareable = !personal,
@@ -392,6 +395,22 @@ export default function SavedViewsMenu({
                 </>
               )}
             </>
+          )}
+          {onExport && (
+            <div className="track-saved-views-foot">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm track-saved-views-export"
+                onClick={() => {
+                  setOpen(false);
+                  button.current?.focus();
+                  onExport();
+                }}
+                data-testid="track-view-export"
+              >
+                {t('exportCsv')}
+              </button>
+            </div>
           )}
         </div>
       )}

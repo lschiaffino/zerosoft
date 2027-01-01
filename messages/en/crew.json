@@ -128,6 +128,18 @@
     "cancel": "Cancel task",
     "rerun": "Run again",
     "rerunning": "Starting…",
+    "failure": {
+      "retry": "Try again",
+      "retryHint": "Runs this round again on the same branch, from the changes earlier rounds left. It counts as a follow-up.",
+      "fix": {
+        "envs": "Open repository environments",
+        "spend": "Open spend limit",
+        "keys": "Open model keys",
+        "github": "Open GitHub accounts",
+        "terminal": "Look at the terminal",
+        "changes": "Look at the changes"
+      }
+    },
     "nav": {
       "label": "Tasks in the list",
       "prev": "Previous task",

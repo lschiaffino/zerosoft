@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
-import { listMessages, listThreads, upsertThread, type AccountRow } from '@/lib/inbox/core';
+import { clearDraftIf, listMessages, listThreads, saveDraft, upsertThread, type AccountRow } from '@/lib/inbox/core';
 import { connectWhatsapp, ingestWhatsappEvents } from '@/lib/inbox/whatsapp';
 import { deleteForEveryone, editOwnMessage, forwardMessage, hideMessage, markChatReadOnWhatsapp, reactToMessage, sendWaMessage, sendWaReply, starMessage, unhideMessage } from '@/lib/inbox/wa-actions';
 import { linkPreviewOf } from '@/lib/groups-provider-bridge';
@@ -306,5 +306,18 @@ describe('detalles de la pantalla', () => {
     g.onPointerMove(ev(100));
     g.onPointerUp(ev(100));
     expect(onSwipe).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('el borrador al mandar', () => {
+  it('mandar borra el borrador de ese mensaje, pero no el del próximo que ya se escribió mientras salía', async () => {
+    const { th } = await chatWith('15550002031', 'Hola');
+    await saveDraft(owner, th.id, 'Primero');
+    await sendWaMessage(owner, th.id, 'Primero');
+    expect((await getThreadRow(owner, th.id))!.draft).toBe('');
+    // Mientras salía uno (leído con el borrador "Uno"), se escribió y guardó el próximo: ese queda.
+    await saveDraft(owner, th.id, 'Lo que sigo escribiendo');
+    await clearDraftIf(owner, th.id, 'Uno');
+    expect((await getThreadRow(owner, th.id))!.draft).toBe('Lo que sigo escribiendo');
   });
 });

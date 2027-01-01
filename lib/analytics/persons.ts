@@ -5,7 +5,8 @@
  */
 import { getDb } from '../db';
 import { likeContains } from '../track-views';
-import { cohortSql, filtersSql, type Arg } from './sql-build';
+import { filtersSql, type Arg } from './sql-build';
+import { cohortSqlFor } from './cohort-refs';
 import { toLiveEvent } from './query';
 import { deleteRecordingsOf } from './replay';
 import { cohortDefinitionSchema, type CohortDefinition, type LiveEvent, type PersonRow, type PropertyFilter } from './types';
@@ -55,7 +56,7 @@ export async function listPersons(projectId: string, opts: PersonsQuery = {}, no
     args.push(likeContains(q), likeContains(q));
   }
   if (opts.cohort) {
-    const sub = cohortSql(projectId, opts.cohort, now, opts.cohortId ?? undefined);
+    const sub = await cohortSqlFor(projectId, opts.cohort, now, opts.cohortId ?? undefined);
     parts.push(`p.id IN (${sub.sql})`);
     args.push(...sub.args);
   }
@@ -74,7 +75,7 @@ export async function listPersons(projectId: string, opts: PersonsQuery = {}, no
 }
 
 export async function countPersons(projectId: string, cohort: CohortDefinition, now = Date.now(), cohortId?: string): Promise<number> {
-  const sub = cohortSql(projectId, cohort, now, cohortId);
+  const sub = await cohortSqlFor(projectId, cohort, now, cohortId);
   const row = (await getDb().prepare(`SELECT COUNT(*) AS n FROM (${sub.sql})`).get(...sub.args)) as { n: number } | undefined;
   return Number(row?.n ?? 0);
 }
@@ -99,18 +100,22 @@ export async function personCohorts(projectId: string, personId: string, now = D
     .prepare('SELECT id, name, definition FROM analytics_cohorts WHERE project_id = ? ORDER BY name COLLATE NOCASE, id LIMIT ?')
     .all(projectId, PERSON_COHORTS_CHECKED + 1)) as Array<{ id: string; name: string; definition: string }>;
   const cohorts: PersonCohort[] = [];
-  for (const r of rows.slice(0, PERSON_COHORTS_CHECKED)) {
-    let raw: unknown = {};
+  const defs = new Map<string, CohortDefinition>();
+  for (const r of rows) {
     try {
-      raw = JSON.parse(String(r.definition ?? '{}'));
+      const def = cohortDefinitionSchema.safeParse(JSON.parse(String(r.definition ?? '{}')));
+      if (def.success) defs.set(String(r.id), def.data);
     } catch {
-      continue;
+      // Una definición rota no entra.
     }
-    const def = cohortDefinitionSchema.safeParse(raw);
-    if (!def.success) continue;
-    const sub = cohortSql(projectId, def.data, now, r.id);
+  }
+  for (const r of rows.slice(0, PERSON_COHORTS_CHECKED)) {
+    const def = defs.get(String(r.id));
+    if (!def) continue;
+    // Las cohortes de adentro salen del mismo mapa: no se vuelven a leer.
+    const sub = await cohortSqlFor(projectId, def, now, r.id, defs);
     const hit = await db.prepare(`SELECT 1 AS ok WHERE ? IN (${sub.sql})`).get(personId, ...sub.args);
-    if (hit) cohorts.push({ id: String(r.id), name: String(r.name), static: def.data.type === 'static' });
+    if (hit) cohorts.push({ id: String(r.id), name: String(r.name), static: def.type === 'static' });
   }
   return { cohorts, truncated: rows.length > PERSON_COHORTS_CHECKED };
 }

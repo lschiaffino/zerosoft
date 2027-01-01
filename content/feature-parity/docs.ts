@@ -591,7 +591,7 @@ const parity: ProductParity = {
       id: 'page-tree',
       area: 'ux',
       label: { en: 'Nested page tree with drag to nest and reorder', es: 'Árbol de páginas con arrastrar para anidar y reordenar', pt: 'Árvore de páginas com arrastar para aninhar e reordenar' },
-      detail: { en: 'Keyboard alternative for moving pages', es: 'Con alternativa de teclado para mover páginas', pt: 'Com alternativa de teclado para mover páginas' },
+      detail: { en: 'Keyboard alternative for moving pages. The / between breadcrumb segments lists the pages next to that one, to move sideways without the sidebar', es: 'Con alternativa de teclado para mover páginas. La / entre las partes del breadcrumb lista las páginas de al lado, para moverse sin abrir el sidebar', pt: 'Com alternativa de teclado para mover páginas. A / entre as partes do breadcrumb lista as páginas ao lado, para navegar sem abrir o sidebar' },
       status: 'have',
       competitorHas: true,
       weight: 2,

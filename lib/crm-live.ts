@@ -139,25 +139,34 @@ export async function listSignature(
  */
 export async function crmListSignature(viewer: FieldViewer, scope: OwnerScope, listId: string, db: Db = getDb()): Promise<string | null> {
   const { listForViewer } = await import('./crm-list-access');
-  const { listEntityOf } = await import('./crm-list-shared');
+  const { listEntityOf, listKeyOf } = await import('./crm-list-shared');
   const detail = await listForViewer(viewer, listId, scope);
   if (!detail) return null;
   const { list } = detail;
   const entity = listEntityOf(list);
-  const shown = { contacts: detail.members, companies: detail.companies, deals: detail.deals, tickets: detail.tickets, leads: detail.leads }[entity];
+  const shown = {
+    contacts: detail.members,
+    companies: detail.companies,
+    deals: detail.deals,
+    tickets: detail.tickets,
+    leads: detail.leads,
+    records: detail.records,
+  }[entity];
   const ids = shown.map((r) => r.id);
-  // Tickets: no tienen firma de índice propia; sus filas ya vienen con el alcance y los asociados enmascarados.
+  // Tickets y registros de objetos propios: no tienen firma de índice propia; sus filas ya vienen con el alcance.
   const rows =
     entity === 'tickets'
-      ? await ticketRowsPrint(viewer, detail.tickets, db)
-      : await listSignature(viewer, scope, entity, { ids, rowsOnly: true }, db);
+      ? await listRowsPrint(viewer, 'tickets', detail.tickets, db)
+      : entity === 'records'
+        ? await listRowsPrint(viewer, listKeyOf(list), detail.records, db)
+        : await listSignature(viewer, scope, entity, { ids, rowsOnly: true }, db);
   return hash([list.name, list.kind, list.filter, list.folder_id ?? '', detail.memberCount, ids, rows]);
 }
 
-/** Las filas de tickets de una lista, sin campos ocultos ni columnas de ruido. */
-async function ticketRowsPrint<T extends { custom: string }>(viewer: FieldViewer, tickets: T[], db: Db): Promise<string[]> {
-  const hidden = isUnrestricted(viewer) ? new Set<string>() : await hiddenFieldsFor(viewer, 'tickets', db);
-  return tickets.map((r) => rowPrint(redactRow(r, hidden) as unknown as Record<string, unknown>));
+/** Las filas de una lista (tickets o registros de un objeto propio, `obj:<id>`), sin campos ocultos ni columnas de ruido. */
+async function listRowsPrint<T extends { custom: string }>(viewer: FieldViewer, fieldEntity: string, rows: T[], db: Db): Promise<string[]> {
+  const hidden = isUnrestricted(viewer) ? new Set<string>() : await hiddenFieldsFor(viewer, fieldEntity, db);
+  return rows.map((r) => rowPrint(redactRow(r, hidden) as unknown as Record<string, unknown>));
 }
 
 /**

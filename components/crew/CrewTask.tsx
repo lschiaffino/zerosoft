@@ -14,6 +14,7 @@ import DiffView from './DiffView';
 import { viewedKey } from '@/lib/crew/diff-viewed';
 import type { LastRound } from '@/lib/crew/last-round';
 import { followDraftKey, readFollowDraft, writeFollowDraft } from '@/lib/crew/follow-draft';
+import { FIX_HREF, failureHelp } from '@/lib/crew/failure';
 import PrFeedback from './PrFeedback';
 import PrDialog, { type PrSubmit } from './PrDialog';
 import TaskGroup from './TaskGroup';
@@ -225,6 +226,49 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
     setFollowModel(next.model);
     stick.current = true;
   };
+
+  // Volver a intentar una ronda que falló: el mismo pedido (ya trae las notas y lo del PR que salieron con él) y el mismo
+  // modelo, en la misma rama y desde lo que dejaron las rondas anteriores. Es un seguimiento más (cuenta para el tope).
+  // Lo que estaba escrito para el seguimiento siguiente (texto y notas) pasa a la ronda nueva en vez de perderse.
+  const retryRound = async () => {
+    if (busy !== null || !task.currentPrompt) return;
+    const nextRound = task.round + 1;
+    writeFollowDraft(followDraftKey(initial.id, nextRound), followUp);
+    try {
+      if (notes.length) window.localStorage.setItem(`crew-notes:${initial.id}:${nextRound}`, JSON.stringify(notes));
+    } catch {
+      // Sin almacenamiento: quedan en la página mientras siga abierta.
+    }
+    const r = await act('retry', `/api/crew/tasks/${task.id}/follow-up`, { method: 'POST', json: { prompt: task.currentPrompt, model: task.model } });
+    const next = (r?.data as { task?: FullTask } | undefined)?.task;
+    if (!next) {
+      // No arrancó: lo copiado a la ronda nueva se borra (si no, aparecería en el próximo seguimiento).
+      writeFollowDraft(followDraftKey(initial.id, nextRound), '');
+      try {
+        window.localStorage.removeItem(`crew-notes:${initial.id}:${nextRound}`);
+      } catch {
+        // Nada que borrar.
+      }
+      return;
+    }
+    writeFollowDraft(followKey, '');
+    try {
+      window.localStorage.removeItem(notesKey);
+    } catch {
+      // Nada que borrar.
+    }
+    setTurns(next.turns);
+    setLog('');
+    setDiff(null);
+    setDiffError('');
+    setScope('all');
+    setTab('terminal');
+    setFollowModel(next.model);
+    stick.current = true;
+  };
+  const failure = task.error ? failureHelp(task.error) : null;
+  const canRetry = Boolean(failure?.retry) && task.status === 'failed' && canFollowUp(task);
+  const fixHref = failure?.fix ? FIX_HREF[failure.fix] : undefined;
 
   // Abrir el PR o subirle los cambios: primero el diálogo con el título y la descripción (o el mensaje del commit).
   const openPrDialog = () => {
@@ -545,9 +589,27 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
       </dl>
       {task.group && <TaskGroup group={task.group} currentId={task.id} currentStatus={task.status} />}
       {task.error && (
-        <p className="cw-failure" role="status" data-testid="crew-task-error">
-          {errorText(task.error)}
-        </p>
+        <div className="cw-failure" role="status" data-testid="crew-failure" data-code={task.error}>
+          <p data-testid="crew-task-error">{errorText(task.error)}</p>
+          {task.mine && (canRetry || failure?.fix) ? (
+            <div className="cw-failure-actions">
+              {fixHref ? (
+                <Link href={fixHref} className="btn" data-testid="crew-failure-fix">
+                  {t(`task.failure.fix.${failure!.fix}`)}
+                </Link>
+              ) : failure?.fix === 'terminal' || failure?.fix === 'changes' ? (
+                <button type="button" className="btn" onClick={() => setTab(failure.fix as Tab)} data-testid="crew-failure-fix">
+                  {t(`task.failure.fix.${failure.fix}`)}
+                </button>
+              ) : null}
+              {canRetry && (
+                <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => void retryRound()} title={t('task.failure.retryHint')} data-testid="crew-failure-retry">
+                  {busy === 'retry' ? t('task.rerunning') : t('task.failure.retry')}
+                </button>
+              )}
+            </div>
+          ) : null}
+        </div>
       )}
       {task.mine && (
         <label className="ui-check cw-share">
