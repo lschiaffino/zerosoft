@@ -61,6 +61,7 @@ import * as r_track_issues_id_github_63187a from "@/lib/routes/track/issues/[id]
 import * as r_track_issues_id_insights_1b4adc from "@/lib/routes/track/issues/[id]/insights/route";
 import * as r_track_issues_id_links_c9b0db from "@/lib/routes/track/issues/[id]/links/route";
 import * as r_track_issues_id_move_c9b802 from "@/lib/routes/track/issues/[id]/move/route";
+import * as r_track_issues_id_reactions_dfa5a1 from "@/lib/routes/track/issues/[id]/reactions/route";
 import * as r_track_issues_id_relations_76637c from "@/lib/routes/track/issues/[id]/relations/route";
 import * as r_track_issues_id_reminder_f8c364 from "@/lib/routes/track/issues/[id]/reminder/route";
 import * as r_track_issues_id_snooze_4bc173 from "@/lib/routes/track/issues/[id]/snooze/route";
@@ -202,6 +203,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/issues/[id]/insights": r_track_issues_id_insights_1b4adc,
   "/api/track/issues/[id]/links": r_track_issues_id_links_c9b0db,
   "/api/track/issues/[id]/move": r_track_issues_id_move_c9b802,
+  "/api/track/issues/[id]/reactions": r_track_issues_id_reactions_dfa5a1,
   "/api/track/issues/[id]/relations": r_track_issues_id_relations_76637c,
   "/api/track/issues/[id]/reminder": r_track_issues_id_reminder_f8c364,
   "/api/track/issues/[id]/snooze": r_track_issues_id_snooze_4bc173,
