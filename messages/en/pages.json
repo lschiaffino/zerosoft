@@ -4650,7 +4650,7 @@
     "notesMcpTitle": "MCP server",
     "notesMcpDesc": "Model Context Protocol endpoint. Tools: search_notes, read_note, list_notebooks, list_tasks, create_note and update_note.",
     "docsMcpTitle": "MCP server",
-    "docsMcpDesc": "Model Context Protocol over streamable HTTP (JSON-RPC). Methods: initialize, tools/list, tools/call. Tools: search, fetch_page, create_page, update_page, replace_text, list_databases, get_database, query_database, get_row, create_row, update_row, list_comments, add_comment. Write tools need docs:write.",
+    "docsMcpDesc": "Model Context Protocol over streamable HTTP (JSON-RPC). Methods: initialize, tools/list, tools/call. Tools: search, fetch_page, create_page, update_page, replace_text, list_versions, restore_version, list_databases, get_database, query_database, get_row, create_row, update_row, list_comments, add_comment. Write tools need docs:write.",
     "paramDocsParent": "Only pages inside this page id (root for top-level pages).",
     "paramDocsTitle": "Page title.",
     "paramDocsMarkdown": "Content in Markdown (headings, lists, to-dos, quotes, code, tables).",
