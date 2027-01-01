@@ -23,7 +23,7 @@ import { optimisticChatPatch, revertOf, type OptimisticChat } from '@/lib/groups
 import { onPageReturn } from '@/lib/page-return-client';
 import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/wa-live-client';
 import { syncPinned, type PinDuration } from '@/lib/wa-pins';
-import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
+import { isOffline, isTempId, linesDraftStorage, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
 import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, restoreLinesPreviews, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
 import EditHistory from './wa/EditHistory';
 import PhoneCopy from './wa/PhoneCopy';
@@ -512,10 +512,10 @@ export default function ChatThread(props: ThreadProps) {
   // Desde el clic en otro chat hasta que se abre, este composer queda en pausa.
   const leaving = useLeavingChat(props.chat.id);
 
-  // Borrador por chat: lo escrito no se pierde al cambiar de chat a mitad de camino.
+  // Borrador por chat: lo escrito no se pierde al cambiar de chat a mitad de camino, ni al cerrar la pestaña.
   useEffect(() => {
     try {
-      const saved = window.sessionStorage.getItem(draftKey);
+      const saved = linesDraftStorage()?.getItem(draftKey);
       if (saved) setText(saved);
     } catch {
       // Sin storage: sin borradores.
@@ -523,8 +523,9 @@ export default function ChatThread(props: ThreadProps) {
   }, [draftKey]);
   useEffect(() => {
     try {
-      if (text) window.sessionStorage.setItem(draftKey, text);
-      else window.sessionStorage.removeItem(draftKey);
+      const store = linesDraftStorage();
+      if (text) store?.setItem(draftKey, text);
+      else store?.removeItem(draftKey);
     } catch {
       // Sin storage: sin borradores.
     }
@@ -1331,8 +1332,9 @@ export default function ChatThread(props: ThreadProps) {
       } else {
         try {
           const key = linesDraftKey(me, chatId);
-          const now = window.sessionStorage.getItem(key) ?? '';
-          window.sessionStorage.setItem(key, now.trim() ? `${undoable}\n${now}` : undoable);
+          const store = linesDraftStorage();
+          const now = store?.getItem(key) ?? '';
+          store?.setItem(key, now.trim() ? `${undoable}\n${now}` : undoable);
         } catch {
           // Sin storage: sin borradores.
         }
