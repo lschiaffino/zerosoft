@@ -514,7 +514,7 @@
   "footer": {
     "colExplore": "Explorar",
     "tagline": "Hecho de ceros.",
-    "copyright": "© 2026 zerosoft.ai",
+    "copyright": "© {year} zerosoft.ai",
     "colProduct": "Producto",
     "colResources": "Recursos",
     "colCompany": "Empresa",
@@ -537,7 +537,7 @@
     "freeTools": "Herramientas gratis",
     "allTools": "Todas las herramientas",
     "oss": "Open source bajo AGPLv3. Las funciones Enterprise de /ee van con licencia comercial.",
-    "starCta": "Danos una estrella en GitHub",
+    "starCta": "Estrella en GitHub",
     "feedback": "Feedback",
     "videos": "Videos",
     "desktopApp": "App de escritorio",

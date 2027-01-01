@@ -514,7 +514,7 @@
   "footer": {
     "colExplore": "Explorar",
     "tagline": "Feito de zeros.",
-    "copyright": "© 2026 zerosoft.ai",
+    "copyright": "© {year} zerosoft.ai",
     "colProduct": "Produto",
     "colResources": "Recursos",
     "colCompany": "Empresa",
@@ -537,7 +537,7 @@
     "freeTools": "Ferramentas grátis",
     "allTools": "Todas as ferramentas",
     "oss": "Open source sob AGPLv3. Recursos Enterprise em /ee sob licença comercial.",
-    "starCta": "Dê uma estrela no GitHub",
+    "starCta": "Estrela no GitHub",
     "feedback": "Feedback",
     "videos": "Vídeos",
     "desktopApp": "App de desktop",
