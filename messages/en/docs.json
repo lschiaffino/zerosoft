@@ -2133,6 +2133,7 @@
     "prev": "Previous slide",
     "next": "Next slide",
     "fullscreen": "Full screen",
-    "close": "Stop presenting"
+    "close": "Stop presenting",
+    "fromHere": "Present from here"
   }
 }

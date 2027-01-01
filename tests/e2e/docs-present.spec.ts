@@ -98,6 +98,28 @@ test('Docs: present a page from the page menu, step through the slides and exit 
   expect(saved.content.map((b) => b.id)).toEqual(BLOCKS('').map((b) => b.id));
 });
 
+test('Docs: Present from here in the block menu opens the slide that holds the block', async ({ page, request }) => {
+  const id = await pageWith(request, `From here ${uid()}`);
+  await page.goto(`/en/app/docs/${id}`, { waitUntil: 'networkidle' });
+  // El toggle (bloque 4) está en la tercera diapositiva de cuatro.
+  await page.locator('.docs-blocks .docs-editable', { hasText: 'Details' }).hover();
+  await page.locator('.docs-block-outer[data-bi="4"] .docs-block-grip').click();
+  await page.locator('.docs-block-menu').getByTestId('docs-bmenu-present').click();
+  const deck = page.getByTestId('docs-present');
+  await expect(deck).toBeVisible();
+  await expect(page.getByTestId('docs-present-count')).toContainText('3 / 4');
+  await expect(deck.getByRole('link', { name: 'the report' })).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('docs-present-count')).toContainText('2 / 4');
+  await page.keyboard.press('Escape');
+  await expect(deck).toBeHidden();
+
+  // El menú de la página sigue arrancando en la portada.
+  await page.getByRole('button', { name: 'Page options' }).click();
+  await page.getByTestId('docs-present-open').click();
+  await expect(page.getByTestId('docs-present-count')).toContainText('1 / 4');
+});
+
 test('Docs: someone with view access can present the page too', async ({ browser, request }) => {
   const title = `Shared deck ${uid()}`;
   const id = await pageWith(request, title);

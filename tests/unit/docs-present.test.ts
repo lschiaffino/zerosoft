@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { slideCount, splitSlides, stepSlide } from '@/lib/docs-present';
+import { slideCount, slideOfBlock, splitSlides, stepSlide } from '@/lib/docs-present';
 import type { DocsBlock } from '@/lib/docs-types';
 
 const p = (id: string, content: string, extra: Partial<DocsBlock> = {}): DocsBlock => ({ id, type: 'paragraph', content, ...extra });
@@ -40,6 +40,29 @@ describe('splitSlides', () => {
     expect(splitSlides([])).toEqual([]);
     expect(splitSlides([p('e', ''), hr('d')])).toEqual([]);
     expect(slideCount([])).toBe(1);
+  });
+});
+
+describe('slideOfBlock', () => {
+  const blocks = [p('e0', ''), p('a', 'A'), hr('d1'), p('b', 'B'), { id: 't', type: 'toggle', content: 'T' } as DocsBlock, p('tc', 'Inside', { indent: 1 }), hr('d2'), p('c', 'C'), p('e9', '')];
+
+  it('opens the slide that holds the block, nested ones included (the cover is 0)', () => {
+    expect(slideOfBlock(blocks, 'a')).toBe(1);
+    expect(slideOfBlock(blocks, 'b')).toBe(2);
+    expect(slideOfBlock(blocks, 'tc')).toBe(2);
+    expect(slideOfBlock(blocks, 'c')).toBe(3);
+  });
+
+  it('opens the next slide from a divider or a trimmed empty line, and the last one at the end', () => {
+    expect(slideOfBlock(blocks, 'e0')).toBe(1);
+    expect(slideOfBlock(blocks, 'd1')).toBe(2);
+    expect(slideOfBlock(blocks, 'd2')).toBe(3);
+    expect(slideOfBlock(blocks, 'e9')).toBe(3);
+  });
+
+  it('falls back to the cover for an unknown block or an empty page', () => {
+    expect(slideOfBlock(blocks, 'nope')).toBe(0);
+    expect(slideOfBlock([hr('d')], 'd')).toBe(0);
   });
 });
 

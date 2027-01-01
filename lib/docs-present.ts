@@ -41,6 +41,23 @@ function trimEmpty(slide: DocsBlock[]): DocsBlock[] {
   return slide.slice(start, end);
 }
 
+/**
+ * "Presentar desde acá" (menú del bloque): el índice de la diapositiva, con la portada como 0, donde está el bloque.
+ * Un divisor o un párrafo vacío que se recortó abre la diapositiva siguiente (o la última si no hay). 0 si no está.
+ */
+export function slideOfBlock(blocks: DocsBlock[], blockId: string): number {
+  const pos = blocks.findIndex((b) => b.id === blockId);
+  if (pos === -1) return 0;
+  const slides = splitSlides(blocks);
+  const at = new Map(blocks.map((b, i) => [b.id, i]));
+  for (const [i, slide] of slides.entries()) {
+    const first = at.get(slide[0].id) ?? 0;
+    const last = at.get(slide[slide.length - 1].id) ?? 0;
+    if (pos <= last || first >= pos) return i + 1;
+  }
+  return slides.length;
+}
+
 /** Número de diapositivas contando la portada. */
 export function slideCount(slides: DocsBlock[][]): number {
   return slides.length + 1;

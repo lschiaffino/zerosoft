@@ -2133,6 +2133,7 @@
     "prev": "Slide anterior",
     "next": "Próximo slide",
     "fullscreen": "Tela cheia",
-    "close": "Parar de apresentar"
+    "close": "Parar de apresentar",
+    "fromHere": "Apresentar daqui"
   }
 }

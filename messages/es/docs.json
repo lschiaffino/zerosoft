@@ -2133,6 +2133,7 @@
     "prev": "Diapositiva anterior",
     "next": "Diapositiva siguiente",
     "fullscreen": "Pantalla completa",
-    "close": "Dejar de presentar"
+    "close": "Dejar de presentar",
+    "fromHere": "Presentar desde acá"
   }
 }

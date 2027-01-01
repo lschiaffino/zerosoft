@@ -154,6 +154,7 @@ import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './
 import EmojiShortcodePopover from './EmojiShortcodePopover';
 import DocsFindBar from './DocsFindBar';
 import DocsPresent from './DocsPresent';
+import { slideOfBlock } from '@/lib/docs-present';
 import { replaceAll, replaceOne, type DocsReplaceField } from '@/lib/docs-replace';
 import { loadDocsEmoji } from '@/lib/docs-emoji';
 import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
@@ -674,6 +675,8 @@ export default function DocsEditor({
   const [menuOpen, setMenuOpen] = useState(false);
   /** Modo presentación (⌘⌥P o el menú de la página): components/docs/DocsPresent.tsx. */
   const [presenting, setPresenting] = useState(false);
+  /** Diapositiva con la que arranca (0 = portada; "Presentar desde acá" en el menú del bloque). */
+  const [presentStart, setPresentStart] = useState(0);
   const [coverOpen, setCoverOpen] = useState(false);
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Guardado pendiente (debounce): se ejecuta ya si el usuario sale de la página. */
@@ -4484,8 +4487,10 @@ export default function DocsEditor({
       if (e.target instanceof Element && e.target.closest('dialog, [role="dialog"]')) return;
       e.preventDefault();
       // ⌘⌥P / Ctrl+Alt+P: presentar la página, como Notion.
-      if (e.code === 'KeyP') setPresenting(true);
-      else applyAllTogglesRef.current();
+      if (e.code === 'KeyP') {
+        setPresentStart(0);
+        setPresenting(true);
+      } else applyAllTogglesRef.current();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -4670,6 +4675,14 @@ export default function DocsEditor({
                         : () => {
                             const url = `${window.location.origin}${window.location.pathname}#${block.id}`;
                             void navigator.clipboard?.writeText(url).catch(() => {});
+                          }
+                    }
+                    onPresentFromHere={
+                      embedded
+                        ? undefined
+                        : () => {
+                            setPresentStart(slideOfBlock(blocks, block.id));
+                            setPresenting(true);
                           }
                     }
                     onInsertBelow={() => insertBlock(index, 'paragraph')}
@@ -5181,6 +5194,7 @@ export default function DocsEditor({
                     aria-keyshortcuts={IS_MAC ? 'Meta+Alt+P' : 'Control+Alt+P'}
                     onClick={() => {
                       setMenuOpen(false);
+                      setPresentStart(0);
                       setPresenting(true);
                     }}
                   >
@@ -5296,6 +5310,7 @@ export default function DocsEditor({
           locale={locale}
           // Desde el menú el ítem ya no existe: el foco vuelve al botón •••.
           fallbackFocus={() => menuBtnRef.current}
+          startAt={presentStart}
           onClose={() => setPresenting(false)}
         />
       )}

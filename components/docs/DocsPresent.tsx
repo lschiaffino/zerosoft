@@ -40,6 +40,7 @@ export default function DocsPresent({
   people,
   locale,
   fallbackFocus,
+  startAt = 0,
   onClose,
 }: {
   title: string;
@@ -51,12 +52,14 @@ export default function DocsPresent({
   locale?: string;
   /** Dónde va el foco al salir si lo que lo tenía al abrir ya no está (el ítem del menú). */
   fallbackFocus?: () => HTMLElement | null;
+  /** Diapositiva inicial (0 = portada): "Presentar desde acá" (lib/docs-present.ts slideOfBlock). */
+  startAt?: number;
   onClose: () => void;
 }) {
   const t = useTranslations('docs');
   const slides = useMemo(() => splitSlides(blocks), [blocks]);
   const count = slideCount(slides);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(startAt);
   const at = Math.min(index, count - 1);
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
