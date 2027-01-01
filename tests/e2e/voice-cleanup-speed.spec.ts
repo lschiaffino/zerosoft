@@ -3,7 +3,7 @@ import { switchLook } from './helpers/look';
 
 /**
  * Ajustes de Voice › Velocidad de la limpieza: rápida por defecto, se guarda "Esperar a la IA" y se
- * ve bien en los cinco aspectos, claro y oscuro, a 1280 y a 390 (sin scroll de costado, control de 40 px).
+ * ve bien en los cinco aspectos, claro y oscuro, a 1280 y a 390 (sin scroll de costado, control de 40 px en el teléfono).
  */
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 
@@ -37,7 +37,8 @@ test('cleanup speed: fast by default, saves "wait for the AI", fits every look',
           const sel = page.getByTestId('voice-cleanup-speed');
           await sel.scrollIntoViewIfNeeded();
           const box = (await sel.boundingBox())!;
-          expect(box.height).toBeGreaterThanOrEqual(40);
+          // Táctil y angosto: 40 px (styles/ui.css); con mouse, los campos de la app miden 36.
+          expect(box.height).toBeGreaterThanOrEqual(width < 1024 ? 40 : 36);
           expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
           expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
           await page.screenshot({ path: testInfo.outputPath(`speed-${look}-${theme}-${width}.png`) });
