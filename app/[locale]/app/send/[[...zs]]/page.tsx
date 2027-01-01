@@ -14,6 +14,7 @@ import DocumentDetail from '@/components/send/DocumentDetail';
 import SpacesList from '@/components/send/SpacesList';
 import SpaceDetail from '@/components/send/SpaceDetail';
 import SendSettings from '@/components/send/SendSettings';
+import { getContactCard } from '@/lib/send/contact-card';
 import SendAnalytics from '@/components/send/SendAnalytics';
 import { SendContactPage, SendContactsList } from '@/components/send/SendContacts';
 import { getContact, listContacts } from '@/lib/send/contacts';
@@ -105,7 +106,7 @@ export default async function SendPage(props: Props) {
       if (id) notFound();
       return <SendAnalytics locale={locale} actor={actor} sp={sp} />;
     case 'settings':
-      return <SendSettings initial={await getBranding(actor.ws)} admin={actor.admin} />;
+      return <SendSettings initial={await getBranding(actor.ws)} admin={actor.admin} initialCard={await getContactCard(actor.ws, actor.person)} />;
     default:
       notFound();
   }

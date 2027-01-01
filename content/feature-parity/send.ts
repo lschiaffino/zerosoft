@@ -28,7 +28,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'DocSend',
-  lastReviewed: '2026-12-26',
+  lastReviewed: '2027-01-01',
   areas: [
     { id: 'content', label: loc(['Content', 'Contenido', 'Conteúdo']) },
     { id: 'links', label: loc(['Links', 'Links', 'Links']) },
@@ -115,7 +115,13 @@ const parity: ProductParity = {
     row('embed', 'links', ['Embed a link on a website', 'Incrustar un link en un sitio', 'Incorporar um link em um site'], 'missing', {
       detail: ['The viewer refuses to load inside another site, on purpose for now', 'El visor no carga dentro de otro sitio, a propósito por ahora', 'O visor não carrega dentro de outro site, de propósito por enquanto'],
     }),
-    row('contact-card', 'links', ['Contact card and contact the owner', 'Tarjeta de contacto y contactar al dueño', 'Cartão de contato e contatar o dono'], 'missing'),
+    row('contact-card', 'links', ['Contact card and contact the owner', 'Tarjeta de contacto y contactar al dueño', 'Cartão de contato e contatar o dono'], 'have', {
+      detail: [
+        'Each person turns it on in Send settings: name and photo from the account, title, phone, LinkedIn and email if they choose. Shown on their links after the steps',
+        'Cada persona la prende en los ajustes de Send: nombre y foto de la cuenta, cargo, teléfono, LinkedIn y el email si quiere. Sale en sus links después de los pasos',
+        'Cada pessoa liga nos ajustes do Send: nome e foto da conta, cargo, telefone, LinkedIn e o email se quiser. Aparece nos seus links depois das etapas',
+      ],
+    }),
     row('view-as-visitor', 'links', ['See it as a visitor', 'Verlo como visitante', 'Ver como visitante'], 'partial', {
       detail: ['A preview of a document\'s pages, not of a space; to see the gates, open the link in a private window', 'Una vista previa de las páginas de un documento, no de un espacio; para ver los pasos, abrí el link en una ventana privada', 'Uma prévia das páginas de um documento, não de um espaço; para ver as etapas, abra o link em uma janela privada'],
     }),
