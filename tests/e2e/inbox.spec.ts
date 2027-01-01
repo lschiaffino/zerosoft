@@ -154,6 +154,53 @@ test('llega un mensaje, se responde con Enter y se marca hecho con E (y Z lo des
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
+test('archivar rápido con E: una relectura que salió antes de que el servidor confirme no vuelve a poner el chat', async ({ page, request }) => {
+  const errors = watchErrors(page);
+  const acc = await linkWhatsapp(request);
+  const tag = uid();
+  const names = [1, 2, 3].map((n) => `Rápido${n} ${tag}`);
+  for (const name of names) await inbound(request, acc, { phone: phone(), name, body: `Hola ${name}` });
+  await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+  for (const name of names) await expect(page.locator('.ib-item', { hasText: name })).toBeVisible();
+  // El servidor tarda en confirmar el archivado, y mientras tanto la lista se relee (aviso en vivo, consulta periódica).
+  await page.route('**/api/inbox/threads', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  // Nunca vuelve a aparecer uno archivado (se mira cada 50 ms en la página, para ver también un parpadeo).
+  await page.evaluate((tagText) => {
+    const w = window as unknown as { __flicker: string[]; __gone: Set<string> };
+    w.__flicker = [];
+    w.__gone = new Set();
+    const tick = () => {
+      const now = new Set([...document.querySelectorAll('.ib-item')].map((e) => e.textContent ?? '').filter((t) => t.includes(tagText)).map((t) => t.match(/Rápido\d/)![0]));
+      for (const g of w.__gone) if (now.has(g)) w.__flicker.push(g);
+      for (const n of ['Rápido1', 'Rápido2', 'Rápido3']) if (!now.has(n)) w.__gone.add(n);
+    };
+    window.setInterval(tick, 50);
+  }, tag);
+  const first = page.locator('.ib-item', { hasText: tag }).first();
+  await first.locator('.ib-row-btn').focus();
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('e');
+    await page.evaluate(() => window.dispatchEvent(new Event('zs:inbox-changed')));
+    await page.waitForTimeout(250);
+  }
+  await expect(page.locator('.ib-item', { hasText: tag })).toHaveCount(0);
+  // Ya confirmado: otra relectura tampoco los trae, y en ningún momento volvieron.
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => window.dispatchEvent(new Event('zs:inbox-changed')));
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.ib-item', { hasText: tag })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __flicker: string[] }).__flicker)).toEqual([]);
+  // Los tres quedaron fuera de la bandeja de verdad (no solo en pantalla).
+  await page.unroute('**/api/inbox/threads');
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.locator('.ib-item', { hasText: tag })).toHaveCount(0);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
 test('posponer con H, recordatorio con F y la vista de pospuestos', async ({ page, request }) => {
   const acc = await linkWhatsapp(request);
   const name = `Bruno ${uid()}`;

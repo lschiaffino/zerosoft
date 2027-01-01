@@ -439,7 +439,10 @@
       "replace": "Substituir",
       "replaceAll": "Substituir tudo",
       "replaced": "{count, plural, =0 {Nada substituído} one {1 substituição} other {# substituições}}"
-    }
+    },
+    "siblings": "Páginas em {title}",
+    "siblingsEmpty": "Não há outras páginas aqui",
+    "siblingsError": "Não foi possível carregar as páginas. Tente de novo"
   },
   "database": {
     "database": "Banco de dados",

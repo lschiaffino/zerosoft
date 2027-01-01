@@ -389,7 +389,7 @@ export async function canSeeActivityRefs(
 /** Ids (del workspace) que el viewer ve; descarta el resto. Para acciones en lote. */
 export async function visibleIds(
   workspaceId: string,
-  table: RecordTable | 'crm_tickets' | 'crm_leads',
+  table: RecordTable | 'crm_tickets' | 'crm_leads' | 'crm_object_records',
   ids: string[],
   scope: OwnerScope | undefined,
   db: Db = getDb(),

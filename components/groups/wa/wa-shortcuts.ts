@@ -20,6 +20,7 @@ export type WaShortcut =
   | 'search'
   | 'searchChat'
   | 'newChat'
+  | 'newGroup'
   | 'nextChat'
   | 'prevChat'
   | 'emoji'
@@ -36,6 +37,8 @@ const WITH_SHIFT: Record<string, WaShortcut> = {
   KeyE: 'archive',
   KeyP: 'pin',
   KeyF: 'searchChat',
+  // Grupo nuevo, como en WhatsApp Web (Ctrl+Alt+N sin Shift es el chat nuevo).
+  KeyN: 'newGroup',
   Tab: 'prevChat',
 };
 
@@ -98,6 +101,7 @@ export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut | 'editLast' | 'se
   { id: 'search', keys: ['Ctrl', 'Alt', '/'] },
   { id: 'searchChat', keys: ['Ctrl', 'Alt', '⇧', 'F'] },
   { id: 'newChat', keys: ['Ctrl', 'Alt', 'N'] },
+  { id: 'newGroup', keys: ['Ctrl', 'Alt', '⇧', 'N'] },
   { id: 'unread', keys: ['Ctrl', 'Alt', '⇧', 'U'] },
   { id: 'pin', keys: ['Ctrl', 'Alt', '⇧', 'P'] },
   { id: 'archive', keys: ['Ctrl', 'Alt', '⇧', 'E'] },
