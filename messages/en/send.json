@@ -195,7 +195,8 @@
     "agreementHelp": "People read this text and click \"I agree\" before they see anything. Their email and the time they agreed show in the visits. Leave it empty to not ask.",
     "agreementPlaceholder": "By clicking \"I agree\" you agree to keep this material confidential and not share it with anyone outside your company.",
     "agreementCount": "{count} of {max} characters",
-    "tagAgreement": "Agreement"
+    "tagAgreement": "Agreement",
+    "watermarkDefault": "On by default for new links, from Send settings."
   },
   "visits": {
     "loadError": "The numbers didn't load.",
@@ -341,7 +342,10 @@
     "cardTaglinePlaceholder": "Head of sales at Acme",
     "cardPhone": "Phone",
     "cardLinkedin": "LinkedIn profile",
-    "cardShowEmail": "Show my email"
+    "cardShowEmail": "Show my email",
+    "newLinksTitle": "New links",
+    "defaultWatermark": "Add a watermark to new links",
+    "defaultWatermarkHelp": "Each new link starts with the watermark on (the visitor's email, date and time on every page). Whoever creates the link can turn it off. Existing links don't change."
   },
   "viewer": {
     "metaTitle": "Shared document",

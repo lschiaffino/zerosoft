@@ -159,7 +159,13 @@ const parity: ProductParity = {
       weight: 2,
       detail: ['Email, date and time, drawn on the server on every page and in downloads. No custom text, IP, position, color or transparency, On video, only the email over the player, and download is turned off', 'Email, fecha y hora, dibujados en el servidor en cada página y en las descargas. Sin texto libre, IP, posición, color ni transparencia, En video, solo el email sobre el reproductor, y la descarga se apaga', 'Email, data e hora, desenhados no servidor em cada página e nos downloads. Sem texto livre, IP, posição, cor nem transparência, Em vídeo, só o email sobre o player, e o download fica desligado'],
     }),
-    row('watermark-default', 'access', ['Default watermark for the account', 'Watermark por defecto de la cuenta', 'Marca d\'água padrão da conta'], 'missing'),
+    row('watermark-default', 'access', ['Default watermark for the account', 'Watermark por defecto de la cuenta', 'Marca d\'água padrão da conta'], 'partial', {
+      detail: [
+        'An admin turns the watermark on for new links in Send settings; whoever creates a link can turn it off. It defaults the switch only: there is no custom text or style to set, which DocSend\'s default includes',
+        'Un admin prende el watermark para los links nuevos en los ajustes de Send; quien arma un link lo puede apagar. Define solo el interruptor: no hay texto ni estilo propios para fijar, que el default de DocSend sí trae',
+        'Um admin liga a marca d\'água para os links novos nos ajustes do Send; quem cria um link pode desligar. Define só o interruptor: não há texto nem estilo próprios para fixar, que o padrão do DocSend traz',
+      ],
+    }),
     row('screenshot-protection', 'access', ['Screenshot protection', 'Protección contra capturas', 'Proteção contra prints'], 'missing', {
       detail: ['A web page can\'t stop a screenshot, and we say so where it matters', 'Una página web no puede frenar una captura, y lo decimos donde importa', 'Uma página web não pode impedir um print, e dizemos isso onde importa'],
     }),
@@ -213,8 +219,8 @@ const parity: ProductParity = {
     row('visit-map', 'analytics', ['Visit map', 'Mapa de visitas', 'Mapa de visitas'], 'missing'),
     row('contacts-page', 'analytics', ['A page per contact, across documents', 'Una página por contacto, entre documentos', 'Uma página por contato, entre documentos'], 'partial', {
       detail: [
-        'Contacts lists every email that opened a link, with search; each has a page with the documents they opened and their latest 100 visits, and a link to the CRM contact when verified. No archiving, editing or signed documents on it yet',
-        'Contactos lista cada email que abrió un link, con búsqueda; cada uno tiene una página con los documentos que abrió y sus últimas 100 visitas, y un link al contacto del CRM si se verificó. Todavía sin archivar, editar ni documentos firmados',
+        'Contacts lists the latest 500 emails that opened a document you can see, with search; each has a page with the documents they opened and their latest 100 visits, and a link to the CRM contact when verified. No archiving, editing or signed documents on it yet',
+        'Contactos lista los últimos 500 emails que abrieron un documento que podés ver, con búsqueda; cada uno tiene una página con los documentos que abrió y sus últimas 100 visitas, y un link al contacto del CRM si se verificó. Todavía sin archivar, editar ni documentos firmados',
         'Contatos lista cada email que abriu um link, com busca; cada um tem uma página com os documentos que abriu e as últimas 100 visitas, e um link para o contato do CRM quando verificado. Ainda sem arquivar, editar nem documentos assinados',
       ],
     }),
@@ -339,7 +345,11 @@ const parity: ProductParity = {
     row('zapier', 'platform', ['Zapier and IFTTT', 'Zapier e IFTTT', 'Zapier e IFTTT'], 'missing'),
     row('browser-email-addins', 'platform', ['Chrome, Gmail and Outlook add-ins', 'Complementos de Chrome, Gmail y Outlook', 'Complementos de Chrome, Gmail e Outlook'], 'missing'),
     row('mcp', 'platform', ['MCP server', 'Servidor MCP', 'Servidor MCP'], 'partial', {
-      detail: ['Reads documents, spaces, links and numbers (CSV too), shares a Docs page, creates or duplicates a space, renames documents and changes who sees them, and deletes documents, links and spaces. Making, renaming or changing a link, editing a space, replacing a file and the brand stay on the web', 'Lee documentos, espacios, links y números (también en CSV), comparte una página de Docs, crea o duplica un espacio, renombra documentos y cambia quién los ve, y borra documentos, links y espacios. Crear, renombrar o cambiar un link, editar un espacio, reemplazar un archivo y la marca quedan en la web', 'Lê documentos, espaços, links e números (também em CSV), compartilha uma página do Docs, cria ou duplica um espaço, renomeia documentos e muda quem os vê, e apaga documentos, links e espaços. Criar, renomear ou mudar um link, editar um espaço, substituir um arquivo e a marca ficam na web'],
+      detail: [
+        'Reads documents, spaces, links, live readers and numbers (CSV too), shares a Docs page, creates or duplicates a space, renames documents, edits their internal note and changes who sees them, and deletes documents, links and spaces. Making or changing a link, editing a space or its access, replacing a file, the brand, the default watermark and the contact card stay on the web',
+        'Lee documentos, espacios, links, quién está leyendo y números (también en CSV), comparte una página de Docs, crea o duplica un espacio, renombra documentos, edita su nota interna y cambia quién los ve, y borra documentos, links y espacios. Crear o cambiar un link, editar un espacio o su acceso, reemplazar un archivo, la marca, el watermark por defecto y la tarjeta de contacto quedan en la web',
+        'Lê documentos, espaços, links, quem está lendo e números (também em CSV), compartilha uma página do Docs, cria ou duplica um espaço, renomeia documentos, edita a nota interna e muda quem os vê, e apaga documentos, links e espaços. Criar ou mudar um link, editar um espaço ou seu acesso, substituir um arquivo, a marca, a marca d\'água padrão e o cartão de contato ficam na web',
+      ],
     }),
     row('subteams', 'platform', ['Sub-teams and folder access', 'Subequipos y acceso por carpeta', 'Subequipes e acesso por pasta'], 'missing'),
     row('transfer', 'platform', ['Transfer someone\'s content', 'Transferir el contenido de alguien', 'Transferir o conteúdo de alguém'], 'partial', {

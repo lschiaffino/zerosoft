@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useLocale } from 'next-intl';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import EmptyState from '@/components/ui/EmptyState';
-import type { LinkDto } from '@/lib/send/core';
+import type { LinkDto, SendLinkDefaults } from '@/lib/send/core';
 import LinkDialog from './LinkDialog';
 import { api, useDate, useErrorText, useToast } from './ui';
 
@@ -15,12 +15,14 @@ export default function LinksPanel({
   setLinks,
   createUrl,
   templates,
+  linkDefaults,
   canCreate,
 }: {
   links: LinkDto[];
   setLinks: (fn: (x: LinkDto[]) => LinkDto[]) => void;
   createUrl: string;
   templates: Array<{ id: string; name: string }>;
+  linkDefaults: SendLinkDefaults;
   canCreate: boolean;
 }) {
   const t = useTranslations('send.link');
@@ -131,6 +133,7 @@ export default function LinksPanel({
         link={editing && editing !== 'new' ? editing : null}
         createUrl={createUrl}
         templates={templates}
+        defaults={linkDefaults}
         onClose={() => setEditing(null)}
         onSaved={(link, created) => {
           setLinks((x) => (created ? [link, ...x] : x.map((i) => (i.id === link.id ? { ...link, visits: i.visits, visitors: i.visitors } : i))));
