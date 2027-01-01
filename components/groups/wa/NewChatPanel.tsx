@@ -43,6 +43,8 @@ export interface NewChatPanelProps {
   actions: NewChatAction[];
   /** Crear un grupo acá mismo (Inbox): con esto, la acción `group` abre la elección de participantes. */
   createGroup?: (name: string, phones: string[]) => Promise<string | null>;
+  /** Abrir directo en "Agregar participantes" (Ctrl+Alt+Shift+N, el grupo nuevo de WhatsApp Web). Solo si se puede crear un grupo (createGroup). */
+  startInGroup?: boolean;
 }
 
 type Mode = 'chat' | 'pick' | 'name';
@@ -60,7 +62,7 @@ type Option =
  * Esc cierra. En el teléfono ocupa la pantalla.
  */
 export default function NewChatPanel(props: NewChatPanelProps) {
-  const { open, onClose, sourceKey, load, onPick, onPhone, canStart, header, notice, actions, createGroup } = props;
+  const { open, onClose, sourceKey, load, onPick, onPhone, canStart, header, notice, actions, createGroup, startInGroup } = props;
   const t = useTranslations('inboxWa.newChat');
   const tw = useTranslations('groups.wa');
   const uid = useId().replace(/:/g, '');
@@ -91,7 +93,7 @@ export default function NewChatPanel(props: NewChatPanelProps) {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
-      setMode('chat');
+      setMode(startInGroup ? 'pick' : 'chat');
       setText('');
       setQuery('');
       setError('');
@@ -103,7 +105,7 @@ export default function NewChatPanel(props: NewChatPanelProps) {
       requestAnimationFrame(() => inputRef.current?.focus());
     }
     if (!open && d.open) d.close();
-  }, [open]);
+  }, [open, startInGroup]);
 
   // La búsqueda espera a que se deje de escribir.
   useEffect(() => {
