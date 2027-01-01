@@ -55,7 +55,7 @@ import { ASSOC_FILTER_KEYS, MAX_LIST_GROUPS, OBJECT_ASSOC_ID, OWNER_UNASSIGNED, 
 export { ASSOC_FILTER_KEYS, type AssocFilterKind } from './crm-filter-model';
 import { assertUniqueCustom, hasDuplicateValues, isUniqueEntity } from './crm-unique';
 import { trashRecords } from './crm-trash';
-import { isCoreListEntity, listEntityOf, type ListEntity } from './crm-list-shared';
+import { isCoreListEntity, listEntityOf, listKeyOf, listObjectIdOf, type ListEntity, type ListKey } from './crm-list-shared';
 import { changedFields } from './crm-workflow-rules';
 import { nextRepeatDue, type TaskRepeat } from './crm-task-repeat';
 import { cleanPriority, storeTaskStatus, taskStatusOf, type TaskPriority, type TaskStatus } from './tasks-shared';
@@ -114,6 +114,7 @@ import {
   type CrmCustomFieldType,
   type CrmDealRow,
   type CrmLeadRow,
+  type CrmObjectRecordRow,
   type CrmTicketRow,
   type CrmEmailRow,
   type CrmListRow,
@@ -4088,7 +4089,17 @@ export async function countDueTasks(userId: string, ownerScope: OwnerScope | und
 // ============================================================
 
 // El objeto de una lista (contactos, empresas o deals): lib/crm-list-shared.ts.
-export { LIST_ENTITIES, isCoreListEntity, listEntityOf, type CoreListEntity, type ListEntity } from './crm-list-shared';
+export {
+  LIST_ENTITIES,
+  isCoreListEntity,
+  isObjectListKey,
+  listEntityOf,
+  listKeyOf,
+  listObjectIdOf,
+  type CoreListEntity,
+  type ListEntity,
+  type ListKey,
+} from './crm-list-shared';
 
 /** Tabla y alias SQL de los registros de cada objeto de lista. */
 const LIST_RECORD_TABLE = {
@@ -4097,6 +4108,7 @@ const LIST_RECORD_TABLE = {
   deals: { table: 'crm_deals', alias: 'd' },
   tickets: { table: 'crm_tickets', alias: 't' },
   leads: { table: 'crm_leads', alias: 'l' },
+  records: { table: 'crm_object_records', alias: 'r' },
 } as const satisfies Record<ListEntity, { table: string; alias: string }>;
 
 /** Tabla de los registros de cada objeto de lista (para chequear visibilidad en las rutas). */
@@ -4106,6 +4118,7 @@ export const LIST_ENTITY_TABLE = {
   deals: 'crm_deals',
   tickets: 'crm_tickets',
   leads: 'crm_leads',
+  records: 'crm_object_records',
 } as const satisfies Record<ListEntity, string>;
 
 /**
@@ -4137,6 +4150,14 @@ export const LEAD_LIST_FIELDS: Record<string, AdvancedFieldDef> = {
   owner: { expr: 'l.owner_id', type: 'select', owner: true },
   created: { expr: 'l.created_at', type: 'date', date: 'utc' },
   convertedAt: { expr: 'l.converted_at', type: 'date' },
+};
+
+/** Propiedades que admite el filtro de una lista dinámica de un objeto propio (alias r); ver recordRuleFields. */
+export const OBJECT_RECORD_LIST_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 'r.name', type: 'text' },
+  owner: { expr: 'r.owner_id', type: 'select', owner: true },
+  created: { expr: 'r.created_at', type: 'date', date: 'utc' },
+  updated: { expr: 'r.updated_at', type: 'date', date: 'utc' },
 };
 
 /**
@@ -4201,21 +4222,35 @@ export function parseListFilter(json: string): ListFilterJson {
 }
 
 /**
- * WHERE de una lista dinámica sobre el alias de su objeto (c, co o d), con
- * los tipos de los campos propios de ese objeto y el alcance de quien mira.
+ * WHERE de una lista dinámica sobre el alias de su objeto (c, co, d, t, l o
+ * r), con los tipos de los campos propios de ese objeto y el alcance de quien
+ * mira. `key` es crm_lists.entity: el objeto de fábrica o `obj:<id>`.
  * Con `scoreRules` (quien mira tiene campos ocultos), las reglas por score
  * comparan el total que esa persona ve.
  */
 async function dynamicListWhere(
   userId: string,
-  entity: ListEntity,
+  key: ListKey,
   filter: ListFilterJson,
   ownerScope?: OwnerScope,
   scoreRules?: VisibleScoreRules,
 ): Promise<{ where: string; args: Array<string | number> }> {
+  const entity = listEntityOf({ entity: key });
   const customTypes = listFilterRules(filter).some((r) => r.f.startsWith('custom:'))
-    ? Object.fromEntries((await listCustomFields(userId, entity)).map((d) => [d.name, filterTypeFor(d.type)]))
+    ? Object.fromEntries((await listCustomFields(userId, key)).map((d) => [d.name, filterTypeFor(d.type)]))
     : undefined;
+  if (entity === 'records') {
+    // Registros de un objeto propio: los de ese objeto, búsqueda por nombre, sus propiedades y el alcance por owner.
+    const where: string[] = ['r.user_id = ?', 'r.object_id = ?'];
+    const args: Array<string | number> = [userId, listObjectIdOf({ entity: key }) ?? ''];
+    if (filter.q) {
+      where.push(`r.name LIKE ? ESCAPE '\\'`);
+      args.push(`%${escapeLike(filter.q)}%`);
+    }
+    appendAdvancedFilters(where, args, 'r', OBJECT_RECORD_LIST_FIELDS, listFilterInput(filter), customTypes, filter.match ?? 'all');
+    appendOwnerScope(where, args, 'r', ownerScope);
+    return { where: where.join(' AND '), args };
+  }
   if (entity === 'companies') {
     return buildCompanyWhere(userId, { q: filter.q, filters: listFilterInput(filter), filtersMatch: filter.match, customTypes, ownerScope });
   }
@@ -4254,17 +4289,17 @@ async function dynamicListWhere(
 
 async function countDynamicList(
   userId: string,
-  entity: ListEntity,
+  key: ListKey,
   filter: ListFilterJson,
   ownerScope?: OwnerScope,
   scoreRules?: VisibleScoreRules,
 ): Promise<number> {
-  const { where, args } = await dynamicListWhere(userId, entity, filter, ownerScope, scoreRules);
-  const { table, alias } = LIST_RECORD_TABLE[entity];
+  const { where, args } = await dynamicListWhere(userId, key, filter, ownerScope, scoreRules);
+  const { table, alias } = LIST_RECORD_TABLE[listEntityOf({ entity: key })];
   return ((await getDb().prepare(`SELECT COUNT(*) AS c FROM ${table} ${alias} WHERE ${where}`).get(...args)) as { c: number }).c;
 }
 
-/** Miembros de una lista estática: contactos en crm_list_members, empresas y deals en crm_list_records. */
+/** Miembros de una lista estática: contactos en crm_list_members, los demás objetos (también los propios) en crm_list_records. */
 function staticMembersFrom(entity: ListEntity): string {
   const { table, alias } = LIST_RECORD_TABLE[entity];
   return entity === 'contacts'
@@ -4293,7 +4328,7 @@ export async function listLists(
       if (list.kind === 'dynamic') {
         // Las reglas por score solo existen en contactos.
         const rules = ent === 'contacts' ? scoreRules : undefined;
-        return { ...list, memberCount: await countDynamicList(userId, ent, parseListFilter(list.filter), ownerScope, rules) };
+        return { ...list, memberCount: await countDynamicList(userId, listKeyOf(list), parseListFilter(list.filter), ownerScope, rules) };
       }
       // Estáticas: cuenta solo los registros que la persona ve (como la lista misma).
       const { alias } = LIST_RECORD_TABLE[ent];
@@ -4321,8 +4356,13 @@ export interface ListDetail {
   tickets: ListTicketRow[];
   /** Leads de una lista de leads (vacío en las demás). */
   leads: ListLeadRow[];
+  /** Registros de una lista de un objeto propio (vacío en las demás). */
+  records: ListObjectRecordRow[];
   memberCount: number;
 }
+
+/** Registro de un objeto propio en una lista: la fila con su owner por nombre. */
+export type ListObjectRecordRow = CrmObjectRecordRow & { owner_name: string | null };
 
 /**
  * Ticket o lead de una lista: la fila con su etapa (y el pipeline del ticket)
@@ -4353,7 +4393,7 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
   let args: Array<string | number>;
   if (list.kind === 'dynamic') {
     const rules = entity === 'contacts' ? scoreRules : undefined;
-    const w = await dynamicListWhere(userId, entity, parseListFilter(list.filter), ownerScope, rules);
+    const w = await dynamicListWhere(userId, listKeyOf(list), parseListFilter(list.filter), ownerScope, rules);
     from = `${table} ${alias}`;
     where = w.where;
     args = w.args;
@@ -4364,7 +4404,20 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
     args = [id, userId, ...sc.args];
   }
   const memberCount = ((await db.prepare(`SELECT COUNT(*) AS n FROM ${from} WHERE ${where}`).get(...args)) as { n: number }).n;
-  const empty: ListDetail = { list, members: [], companies: [], deals: [], tickets: [], leads: [], memberCount };
+  const empty: ListDetail = { list, members: [], companies: [], deals: [], tickets: [], leads: [], records: [], memberCount };
+  if (entity === 'records') {
+    const rows = (await db
+      .prepare(
+        `SELECT r.*, u.name AS owner_name
+         FROM ${from}
+         LEFT JOIN users u ON u.id = r.owner_id
+         WHERE ${where}
+         ORDER BY r.created_at DESC, r.rowid DESC
+         LIMIT ${LIST_DETAIL_CAP}`,
+      )
+      .all(...args)) as ListObjectRecordRow[];
+    return { ...empty, records: rows };
+  }
   if (entity === 'tickets') {
     const rows = (await db
       .prepare(
@@ -4443,7 +4496,8 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
 
 export interface ListInput {
   name?: string;
-  entity?: ListEntity;
+  /** El objeto de fábrica o `obj:<id>` (un objeto propio del workspace, ya validado). */
+  entity?: ListKey;
   kind?: 'static' | 'dynamic';
   filter?: ListFilterJson;
   /** Carpeta (ya validada contra el workspace); null = sin carpeta. */
@@ -4499,21 +4553,29 @@ export async function deleteList(userId: string, id: string): Promise<boolean> {
 
 /** Objeto de una lista estática del workspace (null si no existe o es dinámica). */
 export async function staticListEntity(userId: string, listId: string, db: Db = getDb()): Promise<ListEntity | null> {
+  const key = await staticListKey(userId, listId, db);
+  return key ? listEntityOf({ entity: key }) : null;
+}
+
+/** Clave del objeto de una lista estática del workspace (`obj:<id>` en un objeto propio); null si no existe o es dinámica. */
+async function staticListKey(userId: string, listId: string, db: Db): Promise<ListKey | null> {
   const row = (await db
     .prepare("SELECT entity FROM crm_lists WHERE id = ? AND user_id = ? AND kind = 'static'")
     .get(listId, userId)) as { entity: string } | undefined;
-  return row ? listEntityOf(row) : null;
+  return row ? listKeyOf(row) : null;
 }
 
-/** De estos ids, los registros del workspace del objeto dado (descarta el resto). */
-async function ownedRecordIds(userId: string, entity: ListEntity, ids: string[], db: Db): Promise<string[]> {
+/** De estos ids, los registros del workspace del objeto de la lista (descarta el resto; en un objeto propio, los de otro objeto también). */
+async function ownedRecordIds(userId: string, key: ListKey, ids: string[], db: Db): Promise<string[]> {
+  const entity = listEntityOf({ entity: key });
   if (entity === 'contacts') return ownedContactIds(userId, ids, db);
   const unique = [...new Set(ids)];
   if (!unique.length) return [];
   const { table } = LIST_RECORD_TABLE[entity];
+  const objectId = listObjectIdOf({ entity: key });
   const rows = (await db
-    .prepare(`SELECT id FROM ${table} WHERE user_id = ? AND id IN (${unique.map(() => '?').join(',')})`)
-    .all(userId, ...unique)) as Array<{ id: string }>;
+    .prepare(`SELECT id FROM ${table} WHERE user_id = ?${objectId ? ' AND object_id = ?' : ''} AND id IN (${unique.map(() => '?').join(',')})`)
+    .all(userId, ...(objectId ? [objectId] : []), ...unique)) as Array<{ id: string }>;
   const ok = new Set(rows.map((r) => r.id));
   return unique.filter((x) => ok.has(x));
 }
@@ -4529,9 +4591,10 @@ export async function addListMembers(
   recordIds: string[],
 ): Promise<number> {
   const db = getDb();
-  const entity = await staticListEntity(userId, listId, db);
-  if (!entity) return 0;
-  recordIds = await ownedRecordIds(userId, entity, recordIds, db);
+  const key = await staticListKey(userId, listId, db);
+  if (!key) return 0;
+  const entity = listEntityOf({ entity: key });
+  recordIds = await ownedRecordIds(userId, key, recordIds, db);
   if (!recordIds.length) return 0;
   await ensureMigrated();
   const tx = await getClient().transaction();
@@ -4589,7 +4652,7 @@ export async function recordInList(userId: string, listId: string, entity: ListE
   if (!list || listEntityOf(list) !== entity) return false;
   const { table, alias } = LIST_RECORD_TABLE[entity];
   if (list.kind === 'dynamic') {
-    const w = await dynamicListWhere(userId, entity, parseListFilter(list.filter));
+    const w = await dynamicListWhere(userId, listKeyOf(list), parseListFilter(list.filter));
     return !!(await db.prepare(`SELECT 1 FROM ${table} ${alias} WHERE ${w.where} AND ${alias}.id = ? LIMIT 1`).get(...w.args, recordId));
   }
   return !!(await db.prepare(`SELECT 1 FROM ${staticMembersFrom(entity)} WHERE m.list_id = ? AND ${alias}.user_id = ? AND ${alias}.id = ? LIMIT 1`).get(listId, userId, recordId));

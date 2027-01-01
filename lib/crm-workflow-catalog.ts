@@ -8,7 +8,7 @@ import { ACTIVITY_FIELD, LIST_FIELD, branchPathsMissing, parseActivityValue, cre
  * Puro: sin DB ni React, así se testea solo.
  */
 
-export const TRIGGER_GROUPS: Array<{ key: 'criteria' | 'contacts' | 'companies' | 'deals' | 'tickets' | 'email' | 'other'; types: TriggerType[] }> = [
+export const TRIGGER_GROUPS: Array<{ key: 'criteria' | 'contacts' | 'companies' | 'deals' | 'tickets' | 'leads' | 'email' | 'other'; types: TriggerType[] }> = [
   // W3: inscribir por criterios (como "When filter criteria is met" de HubSpot).
   { key: 'criteria', types: ['criteria_met'] },
   { key: 'contacts', types: ['contact_created', 'contact_updated', 'form_submitted', 'score_changed'] },
@@ -16,6 +16,8 @@ export const TRIGGER_GROUPS: Array<{ key: 'criteria' | 'contacts' | 'companies' 
   { key: 'deals', types: ['deal_created', 'deal_updated', 'deal_stage_changed', 'deal_won', 'deal_lost', 'quote_accepted'] },
   // Workflows de tickets (como los de HubSpot Service Hub).
   { key: 'tickets', types: ['ticket_created', 'ticket_updated', 'ticket_stage_changed', 'ticket_closed'] },
+  // Workflows de leads (como los "Lead-based workflows" de HubSpot).
+  { key: 'leads', types: ['lead_created', 'lead_updated', 'lead_stage_changed', 'lead_qualified', 'lead_disqualified'] },
   { key: 'email', types: ['email_received', 'email_opened', 'email_clicked', 'meeting_booked'] },
   { key: 'other', types: ['task_due', 'manual'] },
 ];
