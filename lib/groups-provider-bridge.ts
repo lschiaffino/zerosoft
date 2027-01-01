@@ -2042,7 +2042,7 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
       return { ...(requestId ? { requestId } : {}), ...(used ? { anchorId: used } : {}) };
     },
     /** /chat/archiveChat (Evolution v2): el cuerpo lo arma evolutionArchiveBody. */
-    async archiveChat(chatId, archive, last, altId) {
+    async archiveChat(chatId, archive, last, altId, activity) {
       // Un 1:1 puede estar repartido en Evolution entre sus dos ids (lid y teléfono): lo que llega y lo que se manda
       // desde el teléfono queda con el id del chat, y lo que mandamos nosotros por número, con el teléfono. Evolution
       // busca "el último mensaje" solo bajo el id pedido: si el más nuevo está bajo el otro, la orden sale con una
@@ -2071,7 +2071,14 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
       const appState = (err: unknown) =>
         err instanceof ProviderError && err.httpStatus === 409 ? new ProviderError('app_state_unavailable', 409) : err;
       try {
-        await api(`/chat/archiveChat/${instance}`, 'POST', other ? evolutionArchiveBody(chatId, archive, other) : { chat: chatId, archive });
+        // Sin mensaje propio que mandar, va la última actividad del chat: si Evolution tampoco tiene uno, con el parche 0027
+        // archiva con un rango sin mensajes (sin el parche, el campo se ignora).
+        const lastActivity = !last && Number.isFinite(activity) && (activity as number) > 0 ? Math.floor(activity as number) : 0;
+        await api(
+          `/chat/archiveChat/${instance}`,
+          'POST',
+          other ? evolutionArchiveBody(chatId, archive, other) : { chat: chatId, archive, ...(lastActivity ? { lastActivity } : {}) },
+        );
       } catch (err) {
         const e = appState(err);
         if (!last || e !== err) throw e;

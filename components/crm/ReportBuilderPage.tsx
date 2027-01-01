@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import type { SessionUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { listPipelinesWithStages } from '@/lib/crm';
+import { listTicketPipelines } from '@/lib/crm-tickets';
 import { listEditableDashboards, listReportOwners } from '@/lib/crm-dashboards';
 import { sessionViewer } from '@/lib/crm-dashboards-session';
 import { builderCustomFields } from '@/lib/crm-custom-reports';
@@ -24,11 +25,12 @@ export default async function ReportBuilderPage({
 }) {
   const t = await getTranslations({ locale, namespace: 'crm' });
   const scope = await sessionScope(user);
-  const [customFields, dashboards, owners, pipelines, settings] = await Promise.all([
+  const [customFields, dashboards, owners, pipelines, ticketPipelines, settings] = await Promise.all([
     builderCustomFields(sessionFieldViewer(user)),
     listEditableDashboards(sessionViewer(user)),
     listReportOwners(user, scope),
     listPipelinesWithStages(user.id, scope),
+    listTicketPipelines(user.id),
     getCrmSettings(user.id),
   ]);
   return (
@@ -48,6 +50,7 @@ export default async function ReportBuilderPage({
         dashboards={dashboards}
         people={owners.map((o) => ({ id: o.id, name: o.name || o.email }))}
         pipelines={pipelines.map((p) => ({ id: p.id, name: p.name, stages: p.stages.map((s) => ({ id: s.id, name: s.name })) }))}
+        ticketPipelines={ticketPipelines.map((p) => ({ id: p.id, name: p.name, stages: p.stages.map((s) => ({ id: s.id, name: s.name })) }))}
         locale={locale}
         baseCurrency={settings.baseCurrency}
       />

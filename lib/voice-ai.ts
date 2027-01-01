@@ -146,10 +146,21 @@ export function cleanupModelId(): string {
 /** Frases de hasta este largo se limpian por reglas en el modo rápido (la app de escritorio). */
 export const FAST_RULES_MAX_WORDS = 16;
 
-/** En el modo rápido, la limpieza con IA espera como mucho esto y si no, reglas. */
+/**
+ * En el modo rápido, la limpieza con IA espera como mucho esto y si no, reglas.
+ * Haiku tarda en contestar algo más de medio segundo y escribe del orden de 150
+ * tokens por segundo; un dictado devuelve casi tantos tokens como dijo (unos 1,5
+ * por palabra en español). 1,2 s fijos más 10 ms por palabra le dan margen a un
+ * dictado normal y cortan el que se cuelga: antes eran 2 s más 15 ms por palabra
+ * hasta 6 s, y la limpieza podía tardar varias veces lo que la transcripción.
+ */
+export const FAST_CLEANUP_BASE_MS = 1200;
+export const FAST_CLEANUP_PER_WORD_MS = 10;
+export const FAST_CLEANUP_MAX_MS = 4000;
+
 export function fastCleanupTimeoutMs(raw: string): number {
   const words = raw.trim().split(/\s+/).filter(Boolean).length;
-  return Math.min(6000, 2000 + words * 15);
+  return Math.min(FAST_CLEANUP_MAX_MS, FAST_CLEANUP_BASE_MS + words * FAST_CLEANUP_PER_WORD_MS);
 }
 
 /** Cuatro o más cosas seguidas con comas y una "y" al final: una enumeración que la IA puede pasar a lista. */
@@ -188,8 +199,8 @@ export async function cleanupDictation(opts: {
   /** Idioma que dio la transcripción (las reglas lo usan para las muletillas). */
   language?: string;
   /**
-   * Modo rápido (la app de escritorio espera el texto para pegarlo): frases
-   * cortas por reglas, la IA con un tope de tiempo y sin reintentos.
+   * Modo rápido (por defecto, ajuste cleanupSpeed): frases cortas por reglas,
+   * la IA con un tope de tiempo corto y sin reintentos.
    */
   fast?: boolean;
   /**

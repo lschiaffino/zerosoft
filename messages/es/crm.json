@@ -4697,6 +4697,7 @@
       "contacts": "Contactos",
       "companies": "Empresas",
       "deals": "Deals",
+      "tickets": "Tickets",
       "activities": "Actividades",
       "tasks": "Tareas"
     },
@@ -4705,6 +4706,7 @@
       "contact": "Contacto",
       "company": "Empresa",
       "deal": "Deal",
+      "ticket": "Ticket",
       "activity": "Actividad"
     },
     "viz": "Visualización",
@@ -4813,6 +4815,19 @@
         "forecastCategory": "Categoría de forecast",
         "closeDate": "Fecha de cierre",
         "closedAt": "Cerrado el",
+        "created": "Fecha de creación"
+      },
+      "ticket": {
+        "name": "Nombre del ticket",
+        "pipeline": "Pipeline",
+        "stage": "Etapa",
+        "priority": "Prioridad",
+        "source": "Origen",
+        "owner": "Responsable",
+        "open": "Abierto",
+        "hoursToFirstResponse": "Tiempo hasta la primera respuesta (horas)",
+        "hoursToClose": "Tiempo hasta el cierre (horas)",
+        "closedAt": "Fecha de cierre",
         "created": "Fecha de creación"
       },
       "activity": {
@@ -6639,7 +6654,8 @@
       "objects": {
         "deal": "Deals",
         "contact": "Contactos",
-        "company": "Empresas"
+        "company": "Empresas",
+        "ticket": "Tickets"
       },
       "close": "Cerrar",
       "empty": "No hay registros.",
@@ -7968,5 +7984,41 @@
       "lead": "lead",
       "ticket": "ticket"
     }
+  },
+  "ticketSla": {
+    "title": "SLAs de tickets",
+    "desc": "Cuánto tiempo tiene el equipo para responder un ticket y para cerrarlo, según la prioridad. Cada ticket muestra cuándo vence cada meta y si se cumplió.",
+    "goal": {
+      "response": "Tiempo hasta la primera respuesta",
+      "close": "Tiempo hasta el cierre"
+    },
+    "status": {
+      "on_track": "En curso",
+      "due_soon": "Vence pronto",
+      "overdue": "Vencido",
+      "met": "Cumplido",
+      "missed": "Incumplido"
+    },
+    "flag": {
+      "overdue": "SLA vencido",
+      "due_soon": "SLA por vencer"
+    },
+    "due": "Vence",
+    "column": "SLA",
+    "filterAll": "Cualquier SLA",
+    "filter": {
+      "overdue": "SLA vencido",
+      "due_soon": "SLA por vencer"
+    },
+    "units": {
+      "minutes": "minutos",
+      "hours": "horas",
+      "days": "días"
+    },
+    "unitLabel": "unidad",
+    "hint": "Dejá una casilla vacía para no tener meta. El tiempo corre desde que se crea el ticket, las 24 horas. La primera respuesta es el primer email o la primera llamada saliente registrada en el ticket. Una meta vence pronto cuando le queda una cuarta parte del tiempo.",
+    "invalid": "Cada tiempo tiene que ser un número mayor que cero y de un año como mucho.",
+    "save": "Guardar SLAs",
+    "saved": "SLAs guardados."
   }
 }

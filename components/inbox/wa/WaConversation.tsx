@@ -1000,8 +1000,11 @@ const WaConversation = forwardRef<
           viewOnce: Boolean(m.meta?.viewOnce),
           starred: Boolean(m.starred),
           forwardable: canForwardMsg(m),
+          // Como "Reaccionar" en el menú del mensaje: no en un grupo del que se salió.
+          reactable: !left && !isTempId(m.id),
+          reaction: (m.reactions ?? []).find((r) => r.by === 'me')?.emoji ?? '',
         })),
-    [messages, names, avatars, group, name, thread.avatar, thread.id, w],
+    [messages, names, avatars, group, name, thread.avatar, thread.id, w, left],
   );
   const viewerIndex = viewerAt ? viewerItems.findIndex((v) => v.id === viewerAt) : -1;
 
@@ -1934,6 +1937,11 @@ const WaConversation = forwardRef<
             if (m) void act(m, { action: m.starred ? 'unstar' : 'star' });
           }}
           onForward={(id) => window.setTimeout(() => selection.startForward(id), 0)}
+          onReact={(id, emoji) => {
+            const m = messages.find((x) => x.id === id);
+            if (m) void react(m, emoji);
+          }}
+          quickEmojis={QUICK}
         />
       )}
       <ContactPicker open={contactOpen} chatId={thread.id} onClose={() => setContactOpen(false)} source={contactSource} />

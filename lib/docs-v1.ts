@@ -39,6 +39,8 @@ const MESSAGES: Record<string, string> = {
   invalid_parent: 'The parent comment is not on that page.',
   database_full: 'The database has the maximum number of rows.',
   invalid_input: 'Invalid request body.',
+  no_match: 'The text to replace is not on the page (the match is exact, inside one block). Nothing was changed.',
+  multiple_matches: 'The text to replace appears more than once. Add more context or pass all: true. Nothing was changed.',
 };
 
 export function docsV1Error(err: unknown): NextResponse {

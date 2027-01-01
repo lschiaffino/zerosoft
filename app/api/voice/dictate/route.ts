@@ -12,9 +12,10 @@ export const maxDuration = 60;
  * Dictado: multipart con audio, context (email|chat|note|other), sourceApp
  * durationMs y capture (mic | desktop, la app de escritorio). Transcribe, limpia con IA (o por reglas si no hay IA) y lo
  * guarda en el historial. Devuelve { text, raw, ai, aiError, session, timings }.
- * fast=1 (la app de escritorio, que pega el texto apenas llega): frases cortas
- * por reglas, la IA con tope de tiempo y el historial y el consumo guardados
- * después de contestar. El audio se lee mientras se mira la sesión, y los
+ * fast=1 (la app de escritorio, que pega el texto apenas llega): el historial y
+ * el consumo se guardan después de contestar. La limpieza es rápida (frases
+ * cortas por reglas, la IA con tope de tiempo) salvo que el ajuste cleanupSpeed
+ * diga 'complete'. El audio se lee mientras se mira la sesión, y los
  * ajustes, el diccionario y las cuotas se piden mientras termina de llegar.
  * Server-Timing dice dónde se fue el tiempo.
  */
@@ -57,6 +58,11 @@ export async function POST(req: NextRequest) {
       `save;dur=${t.saveMs}`,
       `total;dur=${Date.now() - t0}`,
     ].join(', ');
+    // Una línea por dictado, sin texto ni datos de la persona: con esto se mide en los logs de Vercel
+    // cuánto tarda la transcripción contra la limpieza (vercel logs -q "voice dictate timing").
+    console.info(
+      `[voice] dictate timing ${JSON.stringify({ transcribeMs: t.transcribeMs, cleanupMs: t.cleanupMs, setupMs: t.setupMs, totalMs: Date.now() - t0, words: res.raw.trim() ? res.raw.trim().split(/\s+/).length : 0, ai: res.ai, aiError: res.aiError, fast: fields.get('fast') === '1' })}`,
+    );
     return NextResponse.json(res, { status: 201, headers: { 'server-timing': timing } });
   } catch (err) {
     return voiceErrorResponse(err);

@@ -719,6 +719,24 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ticket-priority.priority-low { color: var(--dim); }
 .ticket-priority.priority-high { color: var(--warn-ink); }
 .ticket-priority.priority-urgent { color: var(--bad-ink); }
+/* SLAs del ticket: el estado con color de texto (sin fondo) y la fecha límite debajo. */
+.ticket-sla { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ticket-sla-state, .ticket-sla-flag { font-weight: 500; white-space: nowrap; }
+.ticket-sla-due { font-size: 0.75rem; white-space: nowrap; }
+.sla-overdue, .sla-missed { color: var(--bad-ink); }
+.sla-due_soon { color: var(--warn-ink); }
+.sla-met { color: var(--ok-ink); }
+.sla-on_track { color: var(--ink-2); }
+/* Ajustes › SLAs de tickets: plazo y unidad juntos en cada celda. */
+.ticket-sla-cell { display: inline-flex; gap: 6px; align-items: center; }
+.ticket-sla-value { width: 72px; padding: 4px 6px; }
+.ticket-sla-unit { width: auto; }
+.ticket-sla-actions { margin-top: 8px; }
+@media (max-width: 640px) {
+  .ticket-sla-table th[scope='row'] { white-space: nowrap; }
+  .ticket-sla-cell { flex-wrap: wrap; }
+  .ticket-sla-value { width: 64px; }
+}
 .ticket-description { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
 /* Convertir sin pipelines: el aviso y el botón para crear uno, en lugar del formulario. */
 .lead-convert-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }

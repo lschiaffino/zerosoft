@@ -55,6 +55,11 @@ test('una tarea que falló lleva a donde se arregla y se vuelve a intentar en la
   const retry = card.getByTestId('crew-failure-retry');
   await expect(retry).toBeVisible();
   expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  // Qué hace "Volver a intentar" se lee en la tarjeta, no solo en un tooltip.
+  const hint = card.getByTestId('crew-failure-hint');
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText('same branch');
+  await expect(retry).toHaveAttribute('aria-describedby', 'cw-failure-hint');
   await page.screenshot({ path: test.info().outputPath('crew-failure-1280-light.png') });
 
   // Lo que estaba escrito para el seguimiento pasa a la ronda nueva.
@@ -94,6 +99,7 @@ test('una tarea que falló lleva a donde se arregla y se vuelve a intentar en la
       await expect(b).toBeVisible();
       expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(40);
     }
+    await expect(c.getByTestId('crew-failure-hint')).toBeVisible();
     expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     if (look === 'current') {
       await c.scrollIntoViewIfNeeded();

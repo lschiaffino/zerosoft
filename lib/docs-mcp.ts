@@ -19,7 +19,9 @@ import {
   getRow,
   listComments,
   listDatabases,
+  listVersions,
   queryRows,
+  restoreVersion,
   searchPages,
   updatePage,
   updateRow,
@@ -105,6 +107,63 @@ const TOOLS: ToolDef[] = [
         ...(typeof a.markdown === 'string' ? { markdown: a.markdown } : {}),
         ...(typeof a.append === 'string' ? { appendMarkdown: a.append } : {}),
       });
+      return { id: page.id, title: page.title, url: page.url, updatedAt: page.updatedAt };
+    },
+  },
+  {
+    name: 'replace_text',
+    title: 'Replace text in a page',
+    description:
+      'Finds exact text in a page and replaces it, without rewriting the rest: blocks keep their formatting, comments and place. Each find must appear exactly once (copy enough surrounding text to make it unique) unless all is true. Matches are inside one block (paragraph, heading, list item, caption or table cell) and skip page links, dates and equations. If any find fails, nothing changes.',
+    scope: 'docs:write',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      required: ['pageId', 'edits'],
+      properties: {
+        pageId: { type: 'string' },
+        edits: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 50,
+          items: {
+            type: 'object',
+            required: ['find', 'with'],
+            properties: { find: { type: 'string', minLength: 1 }, with: { type: 'string' }, all: { type: 'boolean', description: 'Replace every match' } },
+          },
+        },
+      },
+    },
+    run: async (ctx, a) => {
+      const edits = (Array.isArray(a.edits) ? a.edits : [])
+        .slice(0, 50)
+        .map((e) => values(e))
+        .filter((e): e is Record<string, unknown> => Boolean(e && typeof e.find === 'string' && e.find && typeof e.with === 'string'))
+        .map((e) => ({ find: str(e.find, 5000)!, with: str(e.with, 20_000)!, all: e.all === true }));
+      if (!edits.length) throw new DocsPlatformError('invalid_input:edits needs find and with', 400);
+      const page = await updatePage(ctx.actor, str(a.pageId, 100) ?? '', { textEdits: edits });
+      return { id: page.id, replaced: page.replaced ?? 0, updatedAt: page.updatedAt };
+    },
+  },
+  {
+    name: 'list_versions',
+    title: 'List page versions',
+    description: 'Lists the saved versions of a page (newest first) with when, how (auto, manual, restore) and who. Use it with restore_version to undo an edit.',
+    scope: 'docs:read',
+    readOnly: true,
+    inputSchema: { type: 'object', required: ['pageId'], properties: { pageId: { type: 'string' } } },
+    run: async (ctx, a) => ({ versions: await listVersions(ctx.actor, str(a.pageId, 100) ?? '') }),
+  },
+  {
+    name: 'restore_version',
+    title: 'Restore a page version',
+    description:
+      'Returns a page to a saved version (title, icon and content), like History › Restore in Docs. The current state is saved as a version first, so it can be undone. Databases and synced blocks come back as they were in that version.',
+    scope: 'docs:write',
+    readOnly: false,
+    inputSchema: { type: 'object', required: ['pageId', 'versionId'], properties: { pageId: { type: 'string' }, versionId: { type: 'string', description: 'From list_versions' } } },
+    run: async (ctx, a) => {
+      const page = await restoreVersion(ctx.actor, str(a.pageId, 100) ?? '', str(a.versionId, 100) ?? '');
       return { id: page.id, title: page.title, url: page.url, updatedAt: page.updatedAt };
     },
   },

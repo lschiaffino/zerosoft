@@ -94,9 +94,10 @@ export async function dictate(args: {
   /** No guardar en el historial (p. ej. una prueba). */
   save?: boolean;
   /**
-   * Modo rápido (la app de escritorio pega el texto apenas llega): limpieza
-   * corta por reglas o con tope de tiempo, y el historial y el consumo se
-   * guardan con `later` después de contestar.
+   * La app de escritorio pega el texto apenas llega: el historial y el consumo
+   * se guardan con `later` después de contestar. Cuánto se espera a la IA no
+   * depende de esto sino del ajuste cleanupSpeed (rápido por defecto, también
+   * en la web).
    */
   fast?: boolean;
   later?: (job: () => Promise<unknown>) => void;
@@ -127,7 +128,7 @@ export async function dictate(args: {
   const tone = dictationTone(settings, context);
   // raw: la transcripción tal cual, solo con los reemplazos y snippets del diccionario.
   const cleaned = tone
-    ? await cleanupDictation({ workspaceId: args.owner.workspaceId, raw: tr.text, context, tone, dictionary, useAi: settings.aiCleanup, depth: settings.cleanupDepth, language: tr.language, fast: args.fast, quota: prepared.aiQuota, later: defer })
+    ? await cleanupDictation({ workspaceId: args.owner.workspaceId, raw: tr.text, context, tone, dictionary, useAi: settings.aiCleanup, depth: settings.cleanupDepth, language: tr.language, fast: settings.cleanupSpeed !== 'complete', quota: prepared.aiQuota, later: defer })
     : { text: applyDictionary(tr.text.replace(/\s+/g, ' ').trim(), dictionary), ai: false, aiError: null };
   const t3 = Date.now();
   const timings = (saveMs: number): DictateTimings => ({ setupMs: t1 - t0, transcribeMs: t2 - t1, cleanupMs: t3 - t2, saveMs, totalMs: t3 - t0 + saveMs });
