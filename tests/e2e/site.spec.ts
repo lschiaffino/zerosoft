@@ -157,8 +157,70 @@ test('los ceros de las apps se leen sobre el pie en tinta, en claro y en oscuro'
   }
 });
 
+test('el pie lleva el año en curso y sus grupos no dejan huecos ni scroll de costado', async ({ page }) => {
+  for (const locale of ['es', 'pt', 'en']) {
+    for (const width of [1280, 1024, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${locale}/changelog`);
+      const footer = page.locator('.site-footer');
+      // "© 2026" seguía en el pie el 1 de enero de 2027: el año sale del render.
+      await expect(footer.getByTestId('footer-copyright')).toContainText(String(new Date().getUTCFullYear()));
+      const m = await page.evaluate(() => {
+        const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+        const groups = [...document.querySelectorAll('.footer-group')].map((g) => g.getBoundingClientRect());
+        return {
+          scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          gh: box('.footer-gh').height,
+          groups: groups.map((g) => ({ top: Math.round(g.top), left: Math.round(g.left) })),
+        };
+      });
+      const label = `${locale} ${width}`;
+      expect(m.scroll, label).toBeLessThanOrEqual(0);
+      // El botón de GitHub en un renglón (en es se partía en tres en la columna de la marca).
+      expect(m.gh, label).toBeLessThan(44);
+      expect(m.groups, label).toHaveLength(3);
+      if (width < 1180) {
+        // Angosto: Explorar y Herramientas gratis van lado a lado, no apilados en una columna.
+        expect(m.groups[1].top, label).toBe(m.groups[0].top);
+        expect(m.groups[1].left, label).toBeGreaterThan(m.groups[0].left);
+      } else {
+        expect(m.groups[1].left, label).toBe(m.groups[0].left);
+      }
+    }
+  }
+});
+
 test('el 404 lleva el cero en el medio y sigue pudiendo volver al inicio', async ({ page }) => {
   await page.goto('/es/esta-pagina-no-existe');
   await expect(page.locator('.nf-art pre')).toBeVisible();
   await expect(page.locator('.nf-hero a.btn-primary')).toBeInViewport();
+});
+
+test('la bajada de cada producto no deja una palabra sola en el último renglón', async ({ page }) => {
+  // "La alternativa open source a / Periskope": el nombre del competidor quedaba solo abajo.
+  const cases = [
+    [1280, '/es/products/lines'],
+    [1280, '/pt/products/crm'],
+    [390, '/es/products/chat'],
+    [390, '/pt/products/hiring'],
+  ] as const;
+  for (const [width, path] of cases) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    const lastLineWords = await page.locator('.pd-tagline').evaluate((e) => {
+      const tops = new Map<number, number>();
+      for (const n of [...e.childNodes].filter((c) => c.nodeType === Node.TEXT_NODE)) {
+        for (const m of (n.textContent ?? '').matchAll(/\S+/g)) {
+          const r = document.createRange();
+          r.setStart(n, m.index!);
+          r.setEnd(n, m.index! + m[0].length);
+          const top = Math.round(r.getBoundingClientRect().top);
+          tops.set(top, (tops.get(top) ?? 0) + 1);
+        }
+      }
+      const lines = [...tops.entries()].sort((a, b) => a[0] - b[0]);
+      return lines.length > 1 ? lines[lines.length - 1][1] : Infinity;
+    });
+    expect(lastLineWords, `${path} ${width}`).toBeGreaterThan(1);
+  }
 });

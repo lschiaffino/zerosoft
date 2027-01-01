@@ -8,6 +8,8 @@ import { boardItemPath, boardPath } from '@/lib/board-paths';
 import { getBoardPerson } from '@/lib/board-session';
 import { absoluteBoardUrl } from '@/lib/board-urls';
 import { isProductKey } from '@/lib/product-taxonomy';
+import { changelogPageCount, changelogPagePath, parseChangelogPage } from '@/lib/changelog-pagination';
+import { notFound } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,10 +32,12 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
 /** Changelog dentro del board (feedback.zerosoft.ai/changelog). */
 export default async function BoardChangelogPage(props: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ product?: string }>;
+  searchParams: Promise<{ product?: string; page?: string | string[] }>;
 }) {
   const { locale } = await props.params;
-  const { product } = await props.searchParams;
+  const { product, page: rawPage } = await props.searchParams;
+  const page = parseChangelogPage(rawPage);
+  if (page === null) notFound();
   setRequestLocale(locale);
   const [ctx, person, t, entries] = await Promise.all([
     getBoardContext(locale),
@@ -43,6 +47,8 @@ export default async function BoardChangelogPage(props: {
   ]);
   const filter = isProductKey(product) ? product : null;
   const base = boardPath(locale, ctx.onSurface, '/changelog');
+  // Una página de más da 404 antes de empezar a mandar HTML.
+  if (page > changelogPageCount(filter ? entries.filter((e) => e.products.includes(filter)).length : entries.length)) notFound();
 
   return (
     <>
@@ -63,6 +69,8 @@ export default async function BoardChangelogPage(props: {
           filter={filter}
           filterHref={(p) => (p ? `${base}?product=${p}` : base)}
           itemHref={(id, title) => boardItemPath(locale, ctx.onSurface, id, title)}
+          page={page}
+          pageHref={(n) => changelogPagePath(base, n, filter)}
         />
       </main>
     </>

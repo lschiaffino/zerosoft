@@ -405,8 +405,8 @@
     }
   },
   "auth": {
-    "title": "Sign in to zerosoft",
-    "sub": "Sign in with Google or with a code we send to your email. There is no password to create.",
+    "title": "Sign in or create your account",
+    "sub": "With Google or with a code we send to your email. If it's your first time, this creates your account. There is no password.",
     "google": "Continue with Google",
     "legal": "By signing in you agree to the <terms>Terms</terms> and <privacy>Privacy</privacy>.",
     "desktopHint": "Continue signing in from your browser. The app comes back here on its own.",
@@ -514,7 +514,7 @@
   "footer": {
     "colExplore": "Explore",
     "tagline": "Made of zeros.",
-    "copyright": "© 2026 zerosoft.ai",
+    "copyright": "© {year} zerosoft.ai",
     "colProduct": "Product",
     "colResources": "Resources",
     "colCompany": "Company",

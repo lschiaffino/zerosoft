@@ -405,8 +405,8 @@
     }
   },
   "auth": {
-    "title": "Entre na zerosoft",
-    "sub": "Entre com o Google ou com um código que enviamos para o seu email. Não tem senha para criar.",
+    "title": "Entre ou crie sua conta",
+    "sub": "Com o Google ou com um código que enviamos para o seu email. Se é a sua primeira vez, assim a conta é criada. Não tem senha.",
     "google": "Continuar com Google",
     "legal": "Ao entrar, você aceita os <terms>Termos</terms> e a <privacy>Privacidade</privacy>.",
     "desktopHint": "Continue o login no seu navegador. O app volta aqui sozinho.",
@@ -514,7 +514,7 @@
   "footer": {
     "colExplore": "Explorar",
     "tagline": "Feito de zeros.",
-    "copyright": "© 2026 zerosoft.ai",
+    "copyright": "© {year} zerosoft.ai",
     "colProduct": "Produto",
     "colResources": "Recursos",
     "colCompany": "Empresa",
@@ -537,7 +537,7 @@
     "freeTools": "Ferramentas grátis",
     "allTools": "Todas as ferramentas",
     "oss": "Open source sob AGPLv3. Recursos Enterprise em /ee sob licença comercial.",
-    "starCta": "Dê uma estrela no GitHub",
+    "starCta": "Estrela no GitHub",
     "feedback": "Feedback",
     "videos": "Vídeos",
     "desktopApp": "App de desktop",

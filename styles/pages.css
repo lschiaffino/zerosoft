@@ -530,6 +530,9 @@
   line-height: 1.12;
   color: var(--brand-gray-2);
   max-width: 22ch;
+  /* Renglones parejos: 78 de 198 bajadas (33 apps × 3 idiomas × 1280/390) dejaban una
+     palabra sola abajo, casi siempre el nombre del competidor ("… a / Periskope"). */
+  text-wrap: balance;
 }
 
 /* Índice de secciones del producto (ProductSectionNav): una fila de links;

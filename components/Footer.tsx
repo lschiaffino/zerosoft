@@ -51,59 +51,68 @@ export default async function Footer({ locale }: { locale: string }) {
           </ul>
         </div>
 
-        <div className="footer-col">
-          <h4>{t('colExplore')}</h4>
-          <ul>
-            <li>
-              <Link href="/products">{t('allProducts')}</Link>
-            </li>
-            <li>
-              <Link href="/compare">{t('compare')}</Link>
-            </li>
-            <li>
-              <Link href="/software">{t('directory')}</Link>
-            </li>
-          </ul>
-          {/* Las herramientas que más se buscan, con link propio desde todo el sitio (antes solo el hub /tools las enlazaba). */}
-          <h4>{t('freeTools')}</h4>
-          <ul data-testid="footer-tools">
-            {FOOTER_TOOLS.map((slug) => (
-              <li key={slug}>
-                <Link href={`/tools/${slug}`}>{tt(`items.${slug}.name`)}</Link>
+        {/* Tres grupos en una columna en desktop (una columna más apretaba la marca). En pantallas
+            angostas la columna se disuelve (display: contents) y cada grupo toma su celda: apilados
+            dejaban un hueco de ~400 px al lado, frente a la lista corta de Desarrolladores. */}
+        <div className="footer-col footer-col-stack" data-testid="footer-col-stack">
+          <div className="footer-group">
+            <h4>{t('colExplore')}</h4>
+            <ul>
+              <li>
+                <Link href="/products">{t('allProducts')}</Link>
               </li>
-            ))}
-            <li>
-              <Link href="/tools">{t('allTools')}</Link>
-            </li>
-          </ul>
-          {/* La app de escritorio, debajo de Explorar (una columna más apretaba la marca): cada link cuenta el clic y baja el instalador (lib/desktop-os.ts). */}
-          <h4>{t('colDownload')}</h4>
-          <ul data-testid="footer-download">
-            <li>
-              <Link href="/download">{t('desktopApp')}</Link>
-            </li>
-            <li>
-              <a href={downloadHref('footer', { os: 'mac-arm', locale })} rel="nofollow">
-                {t('dlMacArm')}
-              </a>
-            </li>
-            <li>
-              <a href={downloadHref('footer', { os: 'mac-intel', locale })} rel="nofollow">
-                {t('dlMacIntel')}
-              </a>
-            </li>
-            <li>
-              <a href={downloadHref('footer', { os: 'win', locale })} rel="nofollow">
-                {t('dlWin')}
-              </a>
-            </li>
-            <li>
-              <a href={`${GITHUB_URL}/releases`} target="_blank" rel="noreferrer">
-                {t('dlAll')}
-              </a>
-            </li>
-            <li className="footer-note">{t('dlLinux')}</li>
-          </ul>
+              <li>
+                <Link href="/compare">{t('compare')}</Link>
+              </li>
+              <li>
+                <Link href="/software">{t('directory')}</Link>
+              </li>
+            </ul>
+          </div>
+          {/* Las herramientas que más se buscan, con link propio desde todo el sitio (antes solo el hub /tools las enlazaba). */}
+          <div className="footer-group">
+            <h4>{t('freeTools')}</h4>
+            <ul data-testid="footer-tools">
+              {FOOTER_TOOLS.map((slug) => (
+                <li key={slug}>
+                  <Link href={`/tools/${slug}`}>{tt(`items.${slug}.name`)}</Link>
+                </li>
+              ))}
+              <li>
+                <Link href="/tools">{t('allTools')}</Link>
+              </li>
+            </ul>
+          </div>
+          {/* La app de escritorio: cada link cuenta el clic y baja el instalador (lib/desktop-os.ts). */}
+          <div className="footer-group">
+            <h4>{t('colDownload')}</h4>
+            <ul data-testid="footer-download">
+              <li>
+                <Link href="/download">{t('desktopApp')}</Link>
+              </li>
+              <li>
+                <a href={downloadHref('footer', { os: 'mac-arm', locale })} rel="nofollow">
+                  {t('dlMacArm')}
+                </a>
+              </li>
+              <li>
+                <a href={downloadHref('footer', { os: 'mac-intel', locale })} rel="nofollow">
+                  {t('dlMacIntel')}
+                </a>
+              </li>
+              <li>
+                <a href={downloadHref('footer', { os: 'win', locale })} rel="nofollow">
+                  {t('dlWin')}
+                </a>
+              </li>
+              <li>
+                <a href={`${GITHUB_URL}/releases`} target="_blank" rel="noreferrer">
+                  {t('dlAll')}
+                </a>
+              </li>
+              <li className="footer-note">{t('dlLinux')}</li>
+            </ul>
+          </div>
         </div>
 
         <div className="footer-col">
@@ -147,7 +156,8 @@ export default async function Footer({ locale }: { locale: string }) {
 
       <ZeroRule className="footer-rule" />
       <div className="footer-bottom">
-        <span>{t('copyright')}</span>
+        {/* El año sale del render, no del texto: "© 2026" seguía ahí el 1 de enero de 2027. */}
+        <span data-testid="footer-copyright">{t('copyright', { year: new Date().getUTCFullYear() })}</span>
         <span className="footer-oss">
           <Icon name="code" size={14} />
           <a href={`${GITHUB_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer">

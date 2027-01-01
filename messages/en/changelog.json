@@ -1,6 +1,7 @@
 {
   "metaTitle": "Changelog: every release, app by app",
-  "metaDescription": "Everything that shipped on zerosoft.ai, app by app and release by release.",
+  "metaDescription": "Every release of zerosoft's open-source apps, newest first: CRM, Track, Docs, Inbox and the rest. Written from the commit history, with an Atom feed.",
+  "metaTitlePage": "Changelog, page {page}: older releases",
   "label": "Changelog",
   "title": "What's new.",
   "titleDim": "Only what actually shipped.",
@@ -60,5 +61,9 @@
     "delete": "Delete",
     "deleteConfirm": "Delete this entry? The ideas it closed stay launched, without a link."
   },
-  "empty": "No releases for this product yet."
+  "empty": "No releases for this product yet.",
+  "pagesLabel": "Changelog pages",
+  "newer": "Newer releases",
+  "older": "Older releases",
+  "pageOf": "Page {page} of {pages}"
 }

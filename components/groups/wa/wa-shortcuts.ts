@@ -102,8 +102,23 @@ function modalOpen(): boolean {
   }
 }
 
+/**
+ * Velocidad de la nota de voz que suena, como WhatsApp Web: Shift+. la sube y Shift+, la baja (1× → 1.5× → 2×).
+ * Con el foco en un campo de texto no cuenta: ahí Shift+. escribe ">" (y una cita al principio del mensaje).
+ * Devuelve +1, -1 o 0.
+ */
+export function voiceSpeedStep(e: KeyLike & { target?: EventTarget | null }): -1 | 0 | 1 {
+  if (!e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return 0;
+  const step = e.code === 'Period' ? 1 : e.code === 'Comma' ? -1 : 0;
+  if (!step) return 0;
+  const el = e.target as (HTMLElement & { isContentEditable?: boolean }) | null | undefined;
+  const tag = el?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return 0;
+  return step;
+}
+
 /** Las teclas de cada atajo, para la ayuda (en Mac también sirve Cmd+Ctrl). */
-export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut | 'editLast' | 'sendDone'; keys: string[] }> = [
+export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut | 'editLast' | 'sendDone' | 'voiceFaster' | 'voiceSlower'; keys: string[] }> = [
   { id: 'nextChat', keys: ['Ctrl', 'Alt', 'Tab'] },
   { id: 'prevChat', keys: ['Ctrl', 'Alt', '⇧', 'Tab'] },
   { id: 'search', keys: ['Ctrl', 'Alt', '/'] },
@@ -122,6 +137,9 @@ export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut | 'editLast' | 'se
   { id: 'stickers', keys: ['Ctrl', 'Alt', 'S'] },
   // Sin Ctrl+Alt: con el campo del mensaje vacío (lib/wa-edit-last.ts).
   { id: 'editLast', keys: ['↑'] },
+  // Sin Ctrl+Alt y fuera del campo del mensaje: la nota de voz que suena (voiceSpeedStep).
+  { id: 'voiceFaster', keys: ['⇧', '.'] },
+  { id: 'voiceSlower', keys: ['⇧', ','] },
   // Con el foco en el campo: manda y cierra el chat (en Inbox, lo marca hecho). No es de WhatsApp Web: como el
   // "Enviar y archivar" de Front y el ⌘⌥Enter del correo de Inbox.
   { id: 'sendDone', keys: ['Ctrl', 'Alt', 'Enter'] },
