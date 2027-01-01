@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-31',
+  lastReviewed: '2027-01-01',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -275,6 +275,13 @@ const parity: ProductParity = {
         '1×, 1.5× and 2× (the choice is kept and applies to every voice note), the waveform WhatsApp sends, and an audio resumes where you left it in this browser. Voice notes in a row play one after another until a message of another kind, as on WhatsApp. Tested with the fake provider',
         '1×, 1,5× y 2× (queda elegida y vale para todas las notas de voz), la forma de onda que manda WhatsApp, y un audio sigue donde lo dejaste en este navegador. Las notas de voz seguidas suenan una detrás de otra hasta un mensaje de otro tipo, como en WhatsApp. Probado con el proveedor falso',
         '1×, 1,5× e 2× (a escolha fica e vale para todas as mensagens de voz), a forma de onda que o WhatsApp envia, e um áudio continua de onde você parou neste navegador. Mensagens de voz seguidas tocam uma depois da outra até uma mensagem de outro tipo, como no WhatsApp. Testado com o provedor simulado',
+      ],
+    }),
+    row('wa-emoji-picker', 'inbox', ['Emoji panel like WhatsApp: every emoji, skin tones, search in your language', 'Panel de emojis como WhatsApp: todos los emojis, tonos de piel, búsqueda en tu idioma', 'Painel de emojis como o WhatsApp: todos os emojis, tons de pele, busca no seu idioma'], 'have', {
+      detail: [
+        'The full Unicode set by WhatsApp category (pointing hands, people, jobs and families included), with recents first. Hands and people carry the tone mark: right click or a long press opens their six skin tones above the emoji, and the one you pick stays for the rest, like WhatsApp; the button next to search picks it at once. Search finds words in English, Spanish and Portuguese. The same in the reaction picker and the photo editor',
+        'El conjunto completo de Unicode por categoría de WhatsApp (con las manos que señalan, personas, oficios y familias), con los recientes primero. Manos y personas llevan la marca de tonos: clic derecho o dejarlo apretado abre sus seis tonos de piel arriba del emoji, y el que elegís queda para los demás, como WhatsApp; el botón al lado de la búsqueda lo elige de una vez. La búsqueda encuentra palabras en inglés, español y portugués. Lo mismo en el selector de reacciones y en el editor de fotos',
+        'O conjunto completo do Unicode por categoria do WhatsApp (com as mãos que apontam, pessoas, profissões e famílias), com os recentes primeiro. Mãos e pessoas têm a marca de tons: clique direito ou segurar abre os seis tons de pele acima do emoji, e o que você escolhe fica para os outros, como no WhatsApp; o botão ao lado da busca escolhe de uma vez. A busca encontra palavras em inglês, espanhol e português. O mesmo no seletor de reações e no editor de fotos',
       ],
     }),
     row('wa-stickers', 'inbox', ['Stickers and GIFs: see, send, favorites', 'Stickers y GIF: verlos, mandarlos, favoritos', 'Figurinhas e GIFs: ver, enviar, favoritas'], 'partial', {

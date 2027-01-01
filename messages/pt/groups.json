@@ -2356,6 +2356,8 @@
     "emojiSearch": "Buscar emoji",
     "emojiResults": "Resultados",
     "emojiNone": "Nenhum emoji encontrado",
+    "skinTone": "Tom de pele",
+    "skinTones": { "0": "Padrão", "1": "Claro", "2": "Médio-claro", "3": "Médio", "4": "Médio-escuro", "5": "Escuro" },
     "sendFiles": "{n, plural, one {Enviar # arquivo} other {Enviar # arquivos}}",
     "importNothingNew": "Já estava tudo importado ({chats, plural, one {# conversa} other {# conversas}}).",
     "online": "online",

@@ -2356,6 +2356,8 @@
     "emojiSearch": "Buscar emoji",
     "emojiResults": "Resultados",
     "emojiNone": "No hay emojis con esa búsqueda",
+    "skinTone": "Tono de piel",
+    "skinTones": { "0": "Predeterminado", "1": "Claro", "2": "Claro medio", "3": "Medio", "4": "Oscuro medio", "5": "Oscuro" },
     "sendFiles": "{n, plural, one {Mandar # archivo} other {Mandar # archivos}}",
     "importNothingNew": "Ya estaba todo importado ({chats, plural, one {# chat} other {# chats}}).",
     "online": "en línea",
