@@ -7,7 +7,7 @@
  */
 import type { MessageDto } from '@/lib/groups';
 import { withTimeout } from '@/lib/conditional-fetch';
-import { LINES_DRAFT_PREFIX, UNSENT_LINES_KEY, isOffline, isTempId, localPreviews, offlineOutbox, sendQueueFor, tempIdFor, unsentStore, uploadProgress, type Unsent, type UnsentMedia } from '@/lib/optimistic-send';
+import { LINES_DRAFT_PREFIX, UNSENT_LINES_KEY, isOffline, linesDraftStorage, mirrorLinesDraft, isTempId, localPreviews, offlineOutbox, sendQueueFor, tempIdFor, unsentStore, uploadProgress, type Unsent, type UnsentMedia } from '@/lib/optimistic-send';
 import { dropOutboxFile, loadOutboxFile, storeOutboxFile } from '@/lib/offline-files';
 import { uploadWithProgress, type UploadedFile } from './wa/attachments';
 
@@ -24,12 +24,13 @@ export function cidOf(m: Pick<MessageDto, 'meta'>): string | undefined {
 export const unsentLines = unsentStore<MessageDto>(UNSENT_LINES_KEY, { persist: 'local' });
 
 /**
- * El borrador de un chat de Lines en esta pestaña, de esta persona. Otra persona que entre en la misma pestaña (o el
- * mismo navegador) no ve ni manda lo que escribió la anterior; además se borran al cerrar sesión (clearOfflineData).
+ * El borrador de un chat de Lines en este navegador, de esta persona (en `linesDraftStorage`). Otra persona que entre
+ * en el mismo navegador no ve ni manda lo que escribió la anterior; además se borran al cerrar sesión (clearOfflineData).
  */
 export const linesDraftKey = (me: string, chatId: string) => {
   const key = `${LINES_DRAFT_PREFIX}${me}:${chatId}`;
   migrateDraft(me, chatId, key);
+  mirrorLinesDraft(key);
   return key;
 };
 
@@ -39,13 +40,14 @@ export const linesDraftKey = (me: string, chatId: string) => {
  * ya está (me) y la clave nueva todavía no tiene nada.
  */
 function migrateDraft(me: string, chatId: string, key: string): void {
-  if (!me || typeof sessionStorage === 'undefined') return;
+  const store = me ? linesDraftStorage() : null;
+  if (!store) return;
   try {
     const old = `${LINES_DRAFT_PREFIX}${chatId}`;
-    const text = sessionStorage.getItem(old);
+    const text = store.getItem(old);
     if (text === null) return;
-    if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, text);
-    sessionStorage.removeItem(old);
+    if (!store.getItem(key)) store.setItem(key, text);
+    store.removeItem(old);
   } catch {
     // Sin almacenamiento: nada que mover.
   }
