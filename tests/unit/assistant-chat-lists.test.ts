@@ -33,6 +33,12 @@ const owner = (u: { id: string }) => ({ ...u, role: 'owner', apps: '*' }) as unk
 // Centinela fuera del hexadecimal: no aparece por casualidad en un id.
 const SENTINEL = 'zorzal-8812';
 
+/** Estos casos no piden carpetas que no existen: la respuesta no es la de error, y así se lee con su tipo. */
+function ok<T extends object>(r: T): Exclude<T, { error: string }> {
+  expect(r).not.toHaveProperty('error');
+  return r as Exclude<T, { error: string }>;
+}
+
 async function inboxWorld(label: string, chats: number) {
   const u = await makeUser(label);
   const acc = await createAccount(u.id, { kind: 'whatsapp', provider: 'fake', label: 'WhatsApp' });
@@ -54,20 +60,20 @@ describe('inbox_chats', () => {
     await applyThreadAction(w.u.id, [w.ids[2], w.ids[3]], { action: 'addFolder', folderId: folder.id });
     const ctx = toolCtx(owner(w.u), 'es');
 
-    const all = await inboxChats(ctx, { state: 'inbox', limit: 2 });
+    const all = ok(await inboxChats(ctx, { state: 'inbox', limit: 2 }));
     expect(all.counts?.inbox).toBe(4);
     expect(all.counts?.archived).toBe(2);
     expect(all.chats).toHaveLength(2);
     expect(all.next).toBeTruthy();
-    const more = await inboxChats(ctx, { state: 'inbox', limit: 2, cursor: all.next ?? undefined });
+    const more = ok(await inboxChats(ctx, { state: 'inbox', limit: 2, cursor: all.next ?? undefined }));
     expect(more.chats?.map((c: { id: string }) => c.id)).not.toEqual(all.chats?.map((c: { id: string }) => c.id));
 
-    const archived = await inboxChats(ctx, { state: 'archived', limit: 10 });
+    const archived = ok(await inboxChats(ctx, { state: 'archived', limit: 10 }));
     expect(archived.chats?.map((c: { id: string }) => c.id).sort()).toEqual(w.ids.slice(0, 2).sort());
 
-    const inFolder = await inboxChats(ctx, { folder: 'clientes', limit: 10 });
+    const inFolder = ok(await inboxChats(ctx, { folder: 'clientes', limit: 10 }));
     expect(inFolder.counts?.folder).toBe(2);
-    const noFolder = await inboxChats(ctx, { state: 'nofolder', limit: 0 });
+    const noFolder = ok(await inboxChats(ctx, { state: 'nofolder', limit: 0 }));
     expect(noFolder.counts?.nofolder).toBe(2);
     expect(noFolder.chats).toBeUndefined();
 
@@ -82,10 +88,10 @@ describe('inbox_chats', () => {
     await addMember(team, b.u.id, 'member');
     // b dentro del workspace de a: ve su propia Inbox, no la de a.
     const asB = { ...a.u, actingUser: b.u, role: 'member', apps: '*' } as unknown as SessionUser;
-    const r = await inboxChats(toolCtx(asB, 'es'), { limit: 50 });
+    const r = ok(await inboxChats(toolCtx(asB, 'es'), { limit: 50 }));
     expect(r.counts?.inbox).toBe(5);
     expect(r.chats?.every((c: { id: string }) => b.ids.includes(c.id))).toBe(true);
-    const mine = await inboxChats(toolCtx(owner(a.u), 'es'), { limit: 50 });
+    const mine = ok(await inboxChats(toolCtx(owner(a.u), 'es'), { limit: 50 }));
     expect(mine.counts?.inbox).toBe(3);
     expect(mine.chats?.some((c: { id: string }) => b.ids.includes(c.id))).toBe(false);
   });
@@ -118,11 +124,11 @@ describe('lines_chats', () => {
       ]);
     }
     const ctx = toolCtx(owner(ws), 'es');
-    const before = await linesChats(ctx, { limit: 2 });
+    const before = ok(await linesChats(ctx, { limit: 2 }));
     expect(before.counts?.open).toBe(3);
     expect(before.chats).toHaveLength(2);
     expect(before.next).toBe('2');
-    const rest = await linesChats(ctx, { limit: 2, cursor: '2' });
+    const rest = ok(await linesChats(ctx, { limit: 2, cursor: '2' }));
     expect(rest.chats).toHaveLength(1);
     expect(rest.next).toBeNull();
     expect(JSON.stringify(before)).not.toContain(SENTINEL);
@@ -130,7 +136,7 @@ describe('lines_chats', () => {
     const { getDb } = await import('@/lib/db');
     const first = (await listChats(ws.id, ws.id)).rows[0];
     await getDb().prepare('UPDATE groups_chats SET archived_at = ? WHERE id = ?').run(new Date().toISOString(), first.id);
-    const after = await linesChats(ctx, { state: 'archived', limit: 10 });
+    const after = ok(await linesChats(ctx, { state: 'archived', limit: 10 }));
     expect(after.counts?.open).toBe(2);
     expect(after.counts?.archived).toBe(1);
     expect(after.chats?.map((c: { id: string }) => c.id)).toEqual([first.id]);
@@ -142,7 +148,7 @@ describe('lines_chats', () => {
     const { setLineAccess } = await import('@/lib/groups-lines');
     await setLineAccess(ws.id, line.id, { visibility: 'restricted', personIds: [] });
     const as = { ...ws, actingUser: outsider, role: 'member', apps: '*' } as unknown as SessionUser;
-    const hidden = await linesChats(toolCtx(as, 'es'), { limit: 10 });
+    const hidden = ok(await linesChats(toolCtx(as, 'es'), { limit: 10 }));
     expect(hidden.counts?.open).toBe(0);
     expect(hidden.counts?.archived).toBe(0);
     expect(hidden.chats).toEqual([]);
