@@ -810,6 +810,11 @@ tr:hover .cell-quick { opacity: 0.8; }
 .member-result-empty { padding: 10px 12px; font-size: 12px; }
 
 .list-members { display: flex; flex-direction: column; }
+/* Teléfono: con pocas columnas (un objeto propio) los 900px de .crm-table iban enteros a la
+   primera columna, que es fija y tapaba el resto (también el botón de sacar). */
+@media (max-width: 640px) {
+  .list-members .crm-table { min-width: max-content; }
+}
 
 /* === F3: contacts & shell === */
 

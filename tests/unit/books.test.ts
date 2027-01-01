@@ -435,7 +435,8 @@ describe('books documents: emisión, inmutabilidad, cobros y notas de crédito',
     expect(after!.creditedTotal).toBe(6050);
     expect(after!.amountDue).toBe(6050);
     expect(after!.status).toBe('partial');
-    const tax = await taxReport(a.ws, '2026-01-01', '2026-12-31');
+    // La nota de crédito sale con la fecha de hoy: el rango llega más allá de hoy (con un fin fijo falló el 2027-01-01).
+    const tax = await taxReport(a.ws, '2026-01-01', '2100-12-31');
     const row = tax.rows.find((r) => r.rateBps === 2100)!;
     expect(row.salesNet).toBe(10000 - 5000);
     expect(row.salesTax).toBe(2100 - 1050);
@@ -449,7 +450,8 @@ describe('books documents: emisión, inmutabilidad, cobros y notas de crédito',
     expect((await profitAndLoss(b.ws, '2026-05-01', '2026-05-31')).totalIncome).toBe(7000);
     const v = await voidDocument(b, d.id, 'error');
     expect(v.status).toBe('void');
-    expect((await profitAndLoss(b.ws, '2026-01-01', '2026-12-31')).totalIncome).toBe(0);
+    // El asiento que revierte lleva la fecha de la anulación (hoy): el rango llega más allá de hoy.
+    expect((await profitAndLoss(b.ws, '2026-01-01', '2100-12-31')).totalIncome).toBe(0);
     await expectCode(voidDocument(b, d.id), 'already_void');
   });
 

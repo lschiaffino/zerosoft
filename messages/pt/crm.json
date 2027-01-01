@@ -850,18 +850,21 @@
       "companies": "Empresas",
       "deals": "Negócios",
       "tickets": "Tickets",
-      "leads": "Leads"
+      "leads": "Leads",
+      "records": "Objeto personalizado"
     },
     "addCompanies": "Adicionar empresas",
     "addDeals": "Adicionar negócios",
     "addTickets": "Adicionar tickets",
     "addLeads": "Adicionar leads",
+    "addRecords": "Adicionar registros",
     "company": "Empresa",
     "pipeline": "Pipeline",
     "staticEmptyCompanies": "Busque empresas acima para adicioná-las.",
     "staticEmptyDeals": "Busque negócios acima para adicioná-los.",
     "staticEmptyTickets": "Busque tickets acima para adicioná-los.",
-    "staticEmptyLeads": "Busque leads acima para adicioná-los."
+    "staticEmptyLeads": "Busque leads acima para adicioná-los.",
+    "staticEmptyRecords": "Busque registros acima para adicioná-los."
   },
   "workflows": {
     "title": "Workflows",
@@ -895,7 +898,12 @@
       "ticket_created": "Ticket criado",
       "ticket_updated": "Propriedade do ticket alterada",
       "ticket_stage_changed": "Etapa do ticket alterada",
-      "ticket_closed": "Ticket fechado"
+      "ticket_closed": "Ticket fechado",
+      "lead_created": "Lead criado",
+      "lead_updated": "Propriedade do lead alterada",
+      "lead_stage_changed": "Etapa do lead alterada",
+      "lead_qualified": "Lead qualificado",
+      "lead_disqualified": "Lead desqualificado"
     },
     "actionTypes": {
       "send_email": "Enviar e-mail",
@@ -990,7 +998,8 @@
       "other": "Outros",
       "companies": "Empresas",
       "criteria": "Critérios",
-      "tickets": "Tickets"
+      "tickets": "Tickets",
+      "leads": "Leads"
     },
     "templates": {
       "copy": {
@@ -1060,13 +1069,14 @@
       "contact": "Contato",
       "company": "Empresa",
       "deal": "Deal",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lead": "Lead"
     },
     "toContact": "O contato do registro",
     "toOther": "Outro endereço",
     "toAddress": "Endereço",
     "toAddressHint": "Um email fixo ou uma variável com um email do contato.",
-    "variablesHint": "Aceita variáveis do contato, da empresa e do deal, e nos workflows de tickets as do ticket: ticket.name, ticket.priority, ticket.source e ticket.custom.chave, entre chaves duplas.",
+    "variablesHint": "Aceita variáveis do contato, da empresa e do deal; nos workflows de tickets as do ticket (ticket.name, ticket.priority, ticket.source, ticket.custom.chave) e nos de leads as do lead (lead.name, lead.source, lead.custom.chave), entre chaves duplas.",
     "taskTitle": "Título da tarefa",
     "owner": "Responsável",
     "ownerDefault": "O dono do registro",
@@ -4375,6 +4385,7 @@
       "daysSinceActivity": "Dias desde a última atividade",
       "list": "Está na lista",
       "createdDate": "Data de criação",
+      "updatedDate": "Data da última atualização",
       "tag": "Tag",
       "status": "Status"
     }
