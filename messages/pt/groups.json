@@ -26,7 +26,7 @@
   },
   "drafts": {
     "pageTitle": "Rascunhos",
-    "desc": "As conversas em que você escreveu algo e não enviou, nesta aba. Enviar ou apagar o campo tira da lista.",
+    "desc": "As conversas em que você escreveu algo e não enviou, salvas neste computador. Enviar ou apagar o campo tira da lista.",
     "open": "Abrir",
     "openLabel": "Abrir a conversa com {name}",
     "discard": "Descartar",
