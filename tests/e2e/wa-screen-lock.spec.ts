@@ -142,12 +142,14 @@ test('Lines: turn screen lock on from Settings, lock it, unlock it with the PIN'
   // Poner el PIN no deja abierta la carpeta de chats bloqueados.
   expect(((await (await request.get('/api/groups/chat-lock')).json()) as { unlocked: boolean }).unlocked).toBe(false);
 
-  // El candado de la lista tapa la pantalla; Esc no la destapa.
+  // El candado de la lista tapa la pantalla; Esc no la destapa, tampoco dos seguidos (Chrome cierra el modal con el
+  // segundo: se vuelve a abrir).
   await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
   await page.getByTestId('screen-lock-now').click({ timeout: 120_000 });
   await expectLocked(page);
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('screen-lock')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expectLocked(page);
 
   // Un PIN mal da error y deja el campo vacío.
   await unlock(page, '0000');

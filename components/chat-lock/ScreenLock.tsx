@@ -175,6 +175,15 @@ export default function ScreenLock({ app, initialLocked }: { app: LockApp; initi
         aria-labelledby={titleId}
         data-testid="screen-lock"
         onCancel={(e) => e.preventDefault()}
+        // Chrome cierra igual un modal con un segundo Esc seguido (sin otro gesto en el medio): si sigue bloqueada, se
+        // vuelve a abrir (mientras tanto la tapa de abajo no deja ver nada).
+        onClose={() => {
+          const d = dialogRef.current;
+          if (lockedRef.current && d && !d.open) {
+            d.showModal();
+            inputRef.current?.focus();
+          }
+        }}
       >
         {locked && (
           <form
