@@ -193,7 +193,15 @@
     "viewed": "Viewed",
     "viewedFile": "Viewed: {path}",
     "seen": "{n} of {total} {total, plural, one {file} other {files}} viewed",
-    "changedSince": "new changes since you viewed it"
+    "changedSince": "new changes since you viewed it",
+    "more": {
+      "up": "Show {n} lines above",
+      "down": "Show {n} lines below",
+      "all": "Show {n, plural, one {the hidden line} other {the # hidden lines}}",
+      "rest": "Show more lines",
+      "loading": "Loading lines…",
+      "error": "Couldn't load the lines. Try again."
+    }
   },
   "settings": {
     "title": "Crew settings",
@@ -277,7 +285,10 @@
     "plan_too_small": "You need at least two parts with a request.",
     "file_changed": "The file changed in the workspace since you opened it (the agent may have edited it). Reload it to see the new version.",
     "file_not_found": "That file is not in the workspace anymore.",
-    "preview_not_configured": "The private preview is not set up on this server yet. An admin has to add the preview domain."
+    "preview_not_configured": "The private preview is not set up on this server yet. An admin has to add the preview domain.",
+    "group_too_few": "You need at least two finished parts with changes.",
+    "group_base_differs": "The parts started from different commits of the base branch, so they can’t be joined here. Open their pull requests separately.",
+    "no_new_changes": "The pull request already has everything the parts changed."
   },
   "follow": {
     "label": "Keep going",
@@ -594,7 +605,22 @@
     "progress": "{done} of {total} done",
     "part": "Part {n} of {total}",
     "loading": "Loading the parts…",
-    "loadError": "Could not load the other parts."
+    "loadError": "Could not load the other parts.",
+    "join": "Join in one pull request",
+    "joinHint": "Puts the changes of the {n} finished parts on one branch and opens a single pull request. Each part keeps its own branch.",
+    "joinTitle": "Join the parts in one pull request",
+    "joinParts": "Parts that go in",
+    "joinLeft": "Left out (failed, canceled or without changes)",
+    "joinBodyHint": "Crew adds the list of parts and their branches at the end.",
+    "joinOpen": "Open pull request",
+    "joinOpening": "Opening…",
+    "conflictTitle": "Two parts changed the same lines",
+    "conflictHelp": "Nothing was opened. Send a follow-up to one of these parts so it leaves those lines alone, or open their pull requests separately.",
+    "conflictFile": "{path}: parts {parts}",
+    "prLink": "Pull request #{n} with parts {parts}",
+    "push": "Push the parts’ new changes",
+    "pushing": "Pushing…",
+    "pushed": "Pushed to the pull request."
   },
   "plan": {
     "open": "Split into tasks",

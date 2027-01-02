@@ -29,6 +29,8 @@ import {
   textStyleExtension,
   textStyleMark,
   TRACK_MARKDOWN_MAX,
+  underlineExtension,
+  escapeUnderline,
   unescapeEntities,
   type TextFont,
   type TextSize,
@@ -56,6 +58,7 @@ const editorMd = new Marked({
       },
     }),
     textStyleExtension() as never,
+    underlineExtension() as never,
     {
       name: 'issueRef',
       level: 'inline',
@@ -172,8 +175,7 @@ function cleanText(s: string): string {
 
 /** Escapa lo que markdown leería como formato dentro de un texto. */
 export function escapeInline(text: string): string {
-  return text
-    .replace(/\\/g, '\\\\')
+  return escapeUnderline(text.replace(/\\/g, '\\\\'))
     .replace(/\*/g, '\\*')
     .replace(/`/g, '\\`')
     .replace(/~~/g, '\\~\\~')
@@ -284,6 +286,10 @@ function inlineNode(n: RtNode): string {
     case 'DEL':
     case 'STRIKE':
       return wrapMark('~~', inlineMd(kids(n)));
+    case 'U':
+    case 'INS':
+      // Un `+` en la punta se escapa: si no, `+++` se leería como otra marca (o como colapsable al principio de línea).
+      return wrapMark('++', inlineMd(kids(n)).replace(/^(\s*)\+/, '$1\\+').replace(/(^|[^\\])\+(\s*)$/, '$1\\+$2'));
     case 'CODE':
     case 'KBD':
     case 'SAMP':
@@ -572,11 +578,11 @@ export function blockRuleFor(prefix: string): BlockRule | null {
   return null;
 }
 
-export type InlineRule = { tag: 'strong' | 'em' | 's' | 'code'; start: number; text: string };
+export type InlineRule = { tag: 'strong' | 'em' | 's' | 'u' | 'code'; start: number; text: string };
 
 /**
  * Formato en línea al cerrar el marcador, como en Linear: **negrita**,
- * *itálica* o _itálica_, ~~tachado~~ y `código`. `before` es el texto del
+ * *itálica* o _itálica_, ~~tachado~~, ++subrayado++ y `código`. `before` es el texto del
  * nodo hasta el cursor; devuelve dónde empieza el marcador y el contenido.
  */
 export function inlineRuleFor(before: string): InlineRule | null {
@@ -586,6 +592,8 @@ export function inlineRuleFor(before: string): InlineRule | null {
   if (m) return { tag: 's', start: m.index, text: m[1] };
   m = /`([^`]+)`$/.exec(before);
   if (m) return { tag: 'code', start: m.index, text: m[1] };
+  m = /(^|[^\w+])\+\+([^+\s](?:[^+]*[^+\s])?)\+\+$/.exec(before);
+  if (m) return { tag: 'u', start: m.index + m[1].length, text: m[2] };
   m = /(^|[^*\w])\*([^*\s](?:[^*]*[^*\s])?)\*$/.exec(before);
   if (m) return { tag: 'em', start: m.index + m[1].length, text: m[2] };
   m = /(^|[^_\w])_([^_\s](?:[^_]*[^_\s])?)_$/.exec(before);

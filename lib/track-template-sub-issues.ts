@@ -2,7 +2,7 @@
  * Track — sub-issues de una plantilla de issue (como en Linear): la plantilla
  * guarda una lista de sub-issues y, al crear un issue con ella, se crean
  * también como hijos del issue nuevo. Cada uno lleva su título, descripción,
- * prioridad, asignado y estimación; el project, el cycle y los milestones los
+ * estado, prioridad, asignado y estimación (sin estado, el de entrada del team); el project, el cycle y los milestones los
  * hereda del padre (como un sub-issue creado a mano desde el issue).
  */
 import type { TrackIssueTemplateRow } from './schema/types';
@@ -12,6 +12,7 @@ import { TEMPLATE_SUB_ISSUES_MAX, templateSubIssueSchema } from './track-schema'
 export interface TemplateSubIssue {
   title: string;
   description?: string;
+  statusId?: string | null;
   priority?: 'none' | 'urgent' | 'high' | 'medium' | 'low' | null;
   assigneeId?: string | null;
   estimate?: number | null;
@@ -42,6 +43,7 @@ export function subIssuesJson(list: TemplateSubIssue[] | undefined): string {
     (list ?? []).slice(0, TEMPLATE_SUB_ISSUES_MAX).map((s) => ({
       title: s.title.trim(),
       ...(s.description?.trim() ? { description: s.description.trim() } : {}),
+      ...(s.statusId ? { statusId: s.statusId } : {}),
       ...(s.priority && s.priority !== 'none' ? { priority: s.priority } : {}),
       ...(s.assigneeId ? { assigneeId: s.assigneeId } : {}),
       ...(s.estimate != null ? { estimate: s.estimate } : {}),
@@ -58,11 +60,12 @@ export interface SubIssueParent {
   plan_milestone_id?: string | null;
 }
 
-/** El alta de cada sub-issue (el asignado lo valida quien crea: lib/track-template-apply.ts). */
+/** El alta de cada sub-issue (el estado y el asignado los valida quien crea: lib/track-template-apply.ts). */
 export function subIssuePayloads(template: Pick<TrackIssueTemplateRow, 'sub_issues'>, parent: SubIssueParent): IssueCreatePayload[] {
   return parseTemplateSubIssues(template.sub_issues).map((s) => ({
     title: s.title,
     ...(s.description ? { description: [{ type: 'text', text: s.description }] } : {}),
+    ...(s.statusId ? { statusId: s.statusId } : {}),
     ...(s.priority && s.priority !== 'none' ? { priority: s.priority } : {}),
     assigneeId: s.assigneeId ?? null,
     estimate: s.estimate ?? null,
