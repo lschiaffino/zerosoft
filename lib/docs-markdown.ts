@@ -35,57 +35,130 @@ function escapeMd(text: string): string {
   return text.replace(/([\\`*_[\]])/g, '\\$1');
 }
 
+/** Código en línea: el texto tal cual (sin escapes, que adentro no valen) y un cerco más largo que cualquier ` del texto. */
+function codeSpan(text: string): string {
+  if (!text) return '';
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((r) => r.length));
+  const fence = '`'.repeat(longest + 1);
+  const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+type InlineTok = { kind: 'text'; s: string } | { kind: 'open' | 'close'; mark: string };
+
+/**
+ * Markdown no abre ni cierra una marca junto a un espacio (`**hola **` se ve
+ * con asteriscos): los espacios del borde pasan afuera y las marcas que quedan
+ * vacías se van.
+ */
+function tidyMarks(toks: InlineTok[]): string {
+  let changed = true;
+  for (let pass = 0; changed && pass < 50; pass++) {
+    changed = false;
+    for (let i = 0; i < toks.length; i++) {
+      const t = toks[i];
+      const next = toks[i + 1];
+      const prev = toks[i - 1];
+      if (t.kind === 'open' && next?.kind === 'text') {
+        const ws = /^\s+/.exec(next.s)?.[0];
+        if (ws) {
+          next.s = next.s.slice(ws.length);
+          toks.splice(i, 0, { kind: 'text', s: ws });
+          changed = true;
+          i++;
+        }
+      } else if (t.kind === 'close' && prev?.kind === 'text') {
+        const ws = /\s+$/.exec(prev.s)?.[0];
+        if (ws) {
+          prev.s = prev.s.slice(0, -ws.length);
+          toks.splice(i + 1, 0, { kind: 'text', s: ws });
+          changed = true;
+        }
+      }
+    }
+    // Texto vacío entre medio y marcas sin nada adentro.
+    for (let i = toks.length - 1; i >= 0; i--) {
+      const t = toks[i];
+      if (t.kind === 'text' && !t.s) {
+        toks.splice(i, 1);
+        changed = true;
+      }
+    }
+    for (let i = 0; i < toks.length - 1; i++) {
+      const a = toks[i];
+      const b = toks[i + 1];
+      if (a.kind === 'open' && b.kind === 'close' && a.mark === b.mark) {
+        toks.splice(i, 2);
+        changed = true;
+        i = Math.max(-1, i - 2);
+      }
+    }
+  }
+  return toks.map((t) => (t.kind === 'text' ? t.s : t.mark)).join('');
+}
+
+const MARKS: Record<string, string> = { strong: '**', b: '**', em: '*', i: '*', s: '~~', strike: '~~', del: '~~' };
+
 /** HTML-lite en línea → Markdown en línea. */
 export function inlineHtmlToMd(html: string): string {
   if (!html) return '';
-  let out = '';
+  const toks: InlineTok[] = [];
+  const text = (s: string) => {
+    const last = toks[toks.length - 1];
+    if (last?.kind === 'text') last.s += s;
+    else toks.push({ kind: 'text', s });
+  };
   const re = /<(\/?)([a-z]+)([^>]*)>|([^<]+)/gi;
   const linkStack: string[] = [];
   // Ecuación en línea: $LaTeX$ (el texto del span es el mismo LaTeX y se saltea).
   let inTex = false;
+  // Código en línea: se junta el texto y sale entero al cerrar.
+  let code: string | null = null;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html))) {
     if (m[4] !== undefined) {
-      if (!inTex) out += escapeMd(decodeEntities(m[4]));
+      if (code !== null) code += decodeEntities(m[4]);
+      else if (!inTex) text(escapeMd(decodeEntities(m[4])));
       continue;
     }
     const closing = m[1] === '/';
     const tag = m[2].toLowerCase();
+    if (code !== null) {
+      // Un código en línea no tiene renglones: el salto queda como espacio.
+      if (tag === 'br') code += ' ';
+      else if (tag === 'code' && closing) {
+        text(codeSpan(code));
+        code = null;
+      }
+      continue;
+    }
     if (tag === 'span') {
       const tex = /data-tex="([^"]*)"/i.exec(m[3])?.[1];
       if (!closing && tex !== undefined) {
-        out += `$${decodeEntities(tex)}$`;
+        text(`$${decodeEntities(tex)}$`);
         inTex = true;
       } else if (closing) inTex = false;
       continue;
     }
+    const mark = MARKS[tag];
+    if (mark) {
+      toks.push({ kind: closing ? 'close' : 'open', mark });
+      continue;
+    }
     switch (tag) {
-      case 'strong':
-      case 'b':
-        out += '**';
-        break;
-      case 'em':
-      case 'i':
-        out += '_';
-        break;
-      case 's':
-      case 'strike':
-      case 'del':
-        out += '~~';
-        break;
       case 'code':
-        out += '`';
+        if (!closing) code = '';
         break;
       case 'br':
-        out += '  \n';
+        text('  \n');
         break;
       case 'a': {
         if (!closing) {
           const href = /href="([^"]*)"/i.exec(m[3])?.[1] ?? '';
           linkStack.push(decodeEntities(href));
-          out += '[';
+          text('[');
         } else {
-          out += `](${linkStack.pop() ?? ''})`;
+          text(`](${linkStack.pop() ?? ''})`);
         }
         break;
       }
@@ -94,7 +167,24 @@ export function inlineHtmlToMd(html: string): string {
         break;
     }
   }
-  return out;
+  if (code !== null) text(codeSpan(code));
+  return tidyMarks(toks);
+}
+
+/** Un renglón de texto que empieza como lista, título o cita se escapa, para que siga siendo texto. */
+function escapeLineStarts(md: string): string {
+  return md
+    .split('\n')
+    .map((l) =>
+      l
+        // 1. / 1)  → lista numerada
+        .replace(/^(\s*)(\d{1,9})([.)])(?=\s|$)/, '$1$2\\$3')
+        // - / +  → lista; # … ###### → título; > → cita
+        .replace(/^(\s*)(?=[-+](?:\s|$)|#{1,6}(?:\s|$)|>)/, '$1\\')
+        // --- o === solos → separador o subrayado de título
+        .replace(/^(\s*)(?=(?:=+|-+)\s*$)/, '$1\\'),
+    )
+    .join('\n');
 }
 
 function tableToMd(header: string[], rows: string[][]): string {
@@ -117,6 +207,8 @@ export function blocksToMarkdown(input: DocsBlock[], title?: string, opts: Block
   const numbers = listNumbers(blocks);
   const LISTISH = new Set(['bulleted_list_item', 'numbered_list_item', 'todo', 'toggle']);
   let prevType: string | null = null;
+  // Texto de un bloque: si un renglón empieza como lista o título, se escapa.
+  const body = (html: string) => escapeLineStarts(inlineHtmlToMd(html));
   blocks.forEach((b, i) => {
     // Hijos (Tab): dos espacios por nivel, pegados al bloque de arriba.
     const depth = blockIndent(b);
@@ -132,22 +224,22 @@ export function blocksToMarkdown(input: DocsBlock[], title?: string, opts: Block
       }
       case 'bulleted_list_item':
       case 'toggle':
-        text = `- ${inlineHtmlToMd(b.content)}`;
+        text = `- ${body(b.content)}`;
         break;
       case 'numbered_list_item':
-        text = `${numbers[i] || 1}. ${inlineHtmlToMd(b.content)}`;
+        text = `${numbers[i] || 1}. ${body(b.content)}`;
         break;
       case 'todo':
-        text = `- [${b.checked ? 'x' : ' '}] ${inlineHtmlToMd(b.content)}`;
+        text = `- [${b.checked ? 'x' : ' '}] ${body(b.content)}`;
         break;
       case 'quote':
-        text = inlineHtmlToMd(b.content)
+        text = body(b.content)
           .split('\n')
           .map((l) => `> ${l}`)
           .join('\n');
         break;
       case 'callout':
-        text = inlineHtmlToMd(b.content)
+        text = body(b.content)
           .split('\n')
           .map((l, n) => `> ${n === 0 && b.icon ? `${b.icon} ` : ''}${l}`)
           .join('\n');
@@ -202,7 +294,7 @@ export function blocksToMarkdown(input: DocsBlock[], title?: string, opts: Block
         break;
       }
       default:
-        text = inlineHtmlToMd(b.content);
+        text = body(b.content);
     }
     prevType = b.type;
     if (!text.trim()) return;
