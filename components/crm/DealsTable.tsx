@@ -165,7 +165,7 @@ export default function DealsTable({
     source: H('source', t('deals.table.source')),
     closeDate: H('closeDate', t('deals.table.closeDate'), { asc: 'close_date', desc: 'close_date_desc', className: 'num cell-date' }),
     age: H('age', t('deals.table.age'), { className: 'num' }),
-    timeInStage: H('timeInStage', tStage('timeInStage'), { className: 'num' }),
+    timeInStage: H('timeInStage', tStage('timeInStage'), { asc: 'time_in_stage_asc', desc: 'time_in_stage', className: 'num' }),
     contacts: H('contacts', t('deals.table.contacts'), { className: 'num' }),
     company: H('company', t('deals.detail.company')),
     tags: H('tags', t('tags.column')),

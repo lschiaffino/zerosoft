@@ -1,6 +1,8 @@
 {
   "timeInStage": "Time in stage",
   "days": "{n, plural, =0 {Today} one {# day} other {# days}}",
+  "sortLongest": "Time in stage (longest)",
+  "sortShortest": "Time in stage (shortest)",
   "cmdk": {
     "recentRecords": "Recently viewed",
     "contact": "Contact",

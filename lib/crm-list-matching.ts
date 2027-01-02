@@ -18,6 +18,7 @@ import { listViewContext, sessionViewViewer } from './crm-views';
 import { SAVED_VIEW_PARAM, resolveViewState, type ViewQuery } from './crm-views-shared';
 import { isExtraSort, thenBySort } from './crm-list-sort';
 import { getUserTimeZone } from './user-tz';
+import { TIME_IN_STAGE_SORTS } from './crm-stage-time';
 import { OPTION_VALUE_RE } from './crm-property-options-shared';
 import {
   ACTIVITY_DATE_SORTS,
@@ -42,7 +43,7 @@ const MAX_QUERY = 20_000;
 
 const CONTACT_SORTS = ['newest', 'oldest', 'name', 'name_desc', 'email', 'email_desc', 'score', 'score_asc', ...ACTIVITY_DATE_SORTS, ...CONTACT_PROP_SORTS];
 const COMPANY_SORTS = ['newest', 'oldest', 'name', 'name_desc', ...ACTIVITY_DATE_SORTS];
-const DEAL_SORTS = ['newest', 'oldest', 'amount', 'amount_asc', 'close_date', 'close_date_desc', ...ACTIVITY_DATE_SORTS];
+const DEAL_SORTS = ['newest', 'oldest', 'amount', 'amount_asc', 'close_date', 'close_date_desc', ...TIME_IN_STAGE_SORTS, ...ACTIVITY_DATE_SORTS];
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const day = (v: string | undefined) => (v && DAY.test(v) ? v : undefined);
