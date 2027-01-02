@@ -995,6 +995,10 @@ export default function DocsEditor({
 
   useEffect(() => {
     if (!menuOpen) return;
+    // El menú de la página es largo: no pasa del borde de abajo de la ventana y se desplaza adentro (si no, en una
+    // ventana baja "Mover a la papelera" queda fuera de la pantalla y no se puede tocar).
+    const pageMenu = menuRef.current?.querySelector<HTMLElement>('.docs-page-menu');
+    if (pageMenu) pageMenu.style.maxHeight = `${Math.max(160, window.innerHeight - pageMenu.getBoundingClientRect().top - 8)}px`;
     menuRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
     const onClick = (e: MouseEvent) => {
       if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
