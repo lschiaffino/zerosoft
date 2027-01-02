@@ -4063,7 +4063,9 @@
     "title": "CRM: Add a Recently viewed list on the CRM home and in Cmd+K",
     "description": "HubSpot lists the records you opened lately on the home page and at the top of its search (https://knowledge.hubspot.com/get-started/hubspot-home). The CRM here has no recent-records memory: Cmd+K starts empty (lib/cmdk-context.ts) and the CRM landing page lists nothing by recency. Going back to the deal you were just on is the most common move on a call. First scope: store the last 20 records opened per person and show them as the default Cmd+K suggestions.",
     "product": "crm",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2027-01-02-crm-home-recently-viewed"
   },
   {
     "title": "CRM: Let people mark an email address as bounced and restore it",
