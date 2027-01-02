@@ -8,7 +8,9 @@ import CrmIcon, { type CrmIconName } from './CrmIcon';
 import { useCrmPersonId } from './CrmViewer';
 import { isQueuedResponse, announceQueued } from '@/lib/offline-queue';
 import type { Mentionable } from '@/lib/crm-mentions';
-import { NOTE_MD_MAX, noteMarkdownToText } from '@/lib/crm-note-format';
+import { NOTE_IMAGES_MAX, NOTE_MD_MAX, noteMarkdownToText } from '@/lib/crm-note-format';
+import { isImageRecordType, uploadRecordImage } from '@/lib/crm-record-image-upload';
+import type { UploadResult } from '@/components/track/RichEditor';
 import NoteEditor from './RichNote';
 import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
 import { formatSendAt } from './ScheduledEmails';
@@ -66,6 +68,18 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const firstRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const bodyRef = useRef(body);
+  bodyRef.current = body;
+
+  /** Una imagen pegada, soltada o elegida en la nota: se guarda para el registro, como en la ficha. */
+  async function uploadNoteImage(file: File): Promise<UploadResult | null> {
+    setError(null);
+    if (!isImageRecordType(type)) return null;
+    const done = await uploadRecordImage(file, { type, id }, bodyRef.current, NOTE_IMAGES_MAX, 'note_images_max');
+    if (done.ok) return done.result;
+    setError(done.error && t.has(`errors.${done.error}`) ? t(`errors.${done.error}` as 'errors.generic') : t('errors.generic'));
+    return null;
+  }
   const formRef = useRef<HTMLFormElement>(null);
   // Personas para @mencionar en la nota (se piden la primera vez que se abre una nota).
   const [people, setPeople] = useState<Mentionable[] | null>(null);
@@ -279,6 +293,7 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
                 onSubmit={() => formRef.current?.requestSubmit()}
                 onEscape={close}
                 autoFocus
+                onUpload={isImageRecordType(type) ? uploadNoteImage : undefined}
               />
               {body.length > NOTE_MD_MAX && <p className="ui-error">{t('timeline.noteTooLong')}</p>}
             </div>

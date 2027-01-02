@@ -343,29 +343,36 @@ section:not(:where(.app-frame *)) { padding-top: clamp(72px, 8vw, 112px); paddin
   font-size: 2rem;
   letter-spacing: -0.02em;
   margin: 10px 0 14px;
+  text-wrap: balance;
 }
 
+/* pretty: sin una palabra sola en el último renglón ("crear." quedaba huérfana). */
 .auth-card .auth-sub {
   font-size: 0.95rem;
   line-height: 1.6;
   color: var(--ink-2);
   margin-bottom: 34px;
+  text-wrap: pretty;
 }
 
+/* Misma altura y letra que el campo de email y "Mandame un código" de abajo (.btn):
+   en mono y 48 px se veía como de otra pantalla. */
 .btn-google {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  padding: 14px;
+  min-height: 40px;
+  padding: 0 16px;
   border: 1px solid var(--ink);
   border-radius: var(--r-sm);
   background: var(--ink);
   color: var(--bg);
-  font-family: var(--mono);
-  font-size: 13px;
-  letter-spacing: 0.04em;
+  font-family: var(--font-ui);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
   transition: background 0.3s var(--ease), color 0.3s var(--ease);
 }

@@ -21,6 +21,9 @@ export async function api<T = Record<string, unknown>>(url: string, init: Reques
 }
 
 const KNOWN_ERRORS = new Set([
+  'group_too_few',
+  'group_base_differs',
+  'no_new_changes',
   'plan_too_small',
   'no_pr',
   'preview_not_configured',

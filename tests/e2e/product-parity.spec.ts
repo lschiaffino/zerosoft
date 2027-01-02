@@ -69,6 +69,11 @@ test('Pulse no publica porcentaje en /products, /compare ni en su comparación',
   const cmp = page.locator('table tbody tr', { hasText: 'PostHog' });
   await expect(cmp).toContainText('Not comparable');
   expect(await cmp.textContent()).not.toMatch(/\d%/);
+  // Como en la tabla del inicio: una app Próximamente no muestra porcentaje (Agents decía 98%).
+  const soon = page.locator('table tbody tr', { hasText: 'Intercom Fin' });
+  await expect(soon).toContainText('Coming soon');
+  expect(await soon.textContent()).not.toMatch(/\d%/);
+  await expect(page.locator('table tbody tr', { hasText: 'Linear' })).toContainText(/\d%/);
   await page.goto('/en/compare/zerosoft-vs-posthog');
   expect(await page.locator('.cmp-glance').textContent()).not.toMatch(/\d%/);
   await expect(page.locator('.cmp-scope-note')).toContainText('not comparable');

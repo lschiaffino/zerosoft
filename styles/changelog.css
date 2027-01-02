@@ -97,7 +97,15 @@
 }
 .cl-cta-body { margin-top: 8px; color: var(--brand-on-ink-2); font-size: 16px; line-height: 1.55; }
 
+/* Páginas del changelog: más nuevas a la izquierda, anteriores a la derecha. */
+.cl-pager { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-top: 40px; padding-left: 180px; }
+.cl-pager > :last-child { justify-self: end; }
+.cl-pager .btn { min-height: 40px; }
+.cl-pager-status { font-size: 13px; color: var(--brand-gray-2); white-space: nowrap; }
+
 @media (max-width: 860px) {
+  .cl-pager { padding-left: 0; grid-template-columns: 1fr 1fr; }
+  .cl-pager-status { grid-column: 1 / -1; grid-row: 1; justify-self: center; }
   .cl-toolbar { margin-bottom: 32px; }
   .cl-count { display: none; }
   .cl-entry { grid-template-columns: minmax(0, 1fr); row-gap: 8px; padding: 28px 0; }

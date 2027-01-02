@@ -1,6 +1,8 @@
+import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { pick } from '@/content/changelog';
 import type { UnifiedChangelogEntry } from '@/lib/changelog';
+import { changelogPage } from '@/lib/changelog-pagination';
 import { PRODUCT_KEYS, type ProductKey } from '@/lib/product-taxonomy';
 import ProductMark from '@/components/site/ProductMark';
 import EmptyState from '@/components/ui/EmptyState';
@@ -20,6 +22,7 @@ function dateParts(iso: string, locale: string) {
  * cada cambio lleva la marca y el nombre de su app.
  * Las entradas de la base traen el cuerpo en HTML ya sanitizado
  * (lib/changelog.ts) y los ítems que cerraron.
+ * Va paginada (lib/changelog-pagination.ts): una página que no existe da 404.
  */
 export default async function ChangelogList({
   locale,
@@ -27,6 +30,8 @@ export default async function ChangelogList({
   filter,
   filterHref,
   itemHref,
+  page = 1,
+  pageHref,
 }: {
   locale: string;
   entries: UnifiedChangelogEntry[];
@@ -34,6 +39,10 @@ export default async function ChangelogList({
   /** Link del filtro (null = todos). */
   filterHref: (product: ProductKey | null) => string;
   itemHref: (id: string, title: string) => string;
+  /** Página actual (1 = las más nuevas). */
+  page?: number;
+  /** Link de cada página (con el filtro puesto). */
+  pageHref: (page: number) => string;
 }) {
   const t = await getTranslations({ locale, namespace: 'changelog' });
   const tp = await getTranslations({ locale, namespace: 'feedbackBoard.product' });
@@ -42,6 +51,8 @@ export default async function ChangelogList({
   const visible = entries
     .map((e) => ({ ...e, items: filter ? e.items.filter((i) => i.product === filter) : e.items }))
     .filter((e) => !filter || e.products.includes(filter));
+  const current = changelogPage(visible, page);
+  if (!current) notFound();
 
   return (
     <>
@@ -69,7 +80,7 @@ export default async function ChangelogList({
         <EmptyState title={t('empty')} action={{ label: t('filterAll'), href: filterHref(null) }} quiet />
       ) : (
         <ol className="cl-list">
-          {visible.map((e) => {
+          {current.items.map((e) => {
             const d = dateParts(e.date, locale);
             return (
               <li key={e.id} id={e.id} className="cl-entry">
@@ -116,6 +127,26 @@ export default async function ChangelogList({
             );
           })}
         </ol>
+      )}
+
+      {current.pages > 1 && (
+        <nav className="cl-pager" aria-label={t('pagesLabel')}>
+          {current.page > 1 ? (
+            <a className="btn btn-secondary" href={pageHref(current.page - 1)} rel="prev">
+              {t('newer')}
+            </a>
+          ) : (
+            <span />
+          )}
+          <span className="cl-pager-status">{t('pageOf', { page: current.page, pages: current.pages })}</span>
+          {current.page < current.pages ? (
+            <a className="btn btn-secondary" href={pageHref(current.page + 1)} rel="next">
+              {t('older')}
+            </a>
+          ) : (
+            <span />
+          )}
+        </nav>
       )}
     </>
   );

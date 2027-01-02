@@ -58,6 +58,8 @@ const DocsBlockMenu = forwardRef<
     /** Imagen, video, audio, PDF o archivo: elegir otro archivo para el mismo bloque. */
     onReplace?: () => void;
     onCopyLink?: () => void;
+    /** Presentar la página desde la diapositiva de este bloque (como Notion). */
+    onPresentFromHere?: () => void;
     onInsertBelow: () => void;
     onComment?: () => void;
     onMoveUp: () => void;
@@ -84,6 +86,7 @@ const DocsBlockMenu = forwardRef<
     if (p.onMoveTo) list.push({ id: 'move', label: t('editor.blockMenu.moveTo'), hint: '', run: () => setSub('move') });
     list.push({ id: 'duplicate', label: t('editor.blockMenu.duplicate'), hint: `${MOD}D`, run: p.onDuplicate });
     if (p.onCopyLink) list.push({ id: 'copy', label: t('editor.blockMenu.copyLink'), run: p.onCopyLink });
+    if (p.onPresentFromHere) list.push({ id: 'present', label: t('present.fromHere'), run: p.onPresentFromHere });
     list.push({ id: 'below', label: t('editor.blockMenu.insertBelow'), run: p.onInsertBelow });
     if (p.onComment) list.push({ id: 'comment', label: t('editor.blockMenu.comment'), hint: `${MOD}⇧M`, run: p.onComment });
     list.push({ id: 'up', label: t('editor.blockMenu.moveUp'), hint: `${MOD}⇧↑`, disabled: !p.canMoveUp, run: p.onMoveUp });

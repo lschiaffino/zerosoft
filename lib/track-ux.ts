@@ -187,6 +187,38 @@ export async function toggleReaction(commentId: string, userId: string, emoji: s
   return true;
 }
 
+/** Reacción en el issue mismo (debajo de la descripción, como en Linear). */
+export interface IssueReaction {
+  emoji: string;
+  user_id: string;
+  user_name: string | null;
+}
+
+export async function listIssueOwnReactions(issueId: string): Promise<IssueReaction[]> {
+  return (await getDb()
+    .prepare(
+      `SELECT r.emoji, r.user_id, COALESCE(u.name, u.email) AS user_name
+       FROM track_issue_reactions r
+       JOIN users u ON u.id = r.user_id
+       WHERE r.issue_id = ?
+       ORDER BY r.created_at ASC, r.rowid ASC`,
+    )
+    .all(issueId)) as IssueReaction[];
+}
+
+/** Pone o saca la reacción de la persona en el issue; devuelve si quedó puesta. */
+export async function toggleIssueReaction(issueId: string, userId: string, emoji: string): Promise<boolean> {
+  const db = getDb();
+  const del = await db
+    .prepare('DELETE FROM track_issue_reactions WHERE issue_id = ? AND user_id = ? AND emoji = ?')
+    .run(issueId, userId, emoji);
+  if (del.changes > 0) return false;
+  await db
+    .prepare('INSERT OR IGNORE INTO track_issue_reactions (issue_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?)')
+    .run(issueId, userId, emoji, nowIso());
+  return true;
+}
+
 export async function getComment(
   issueId: string,
   commentId: string,

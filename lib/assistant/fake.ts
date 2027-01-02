@@ -185,6 +185,10 @@ export function fakeAssistantStep(info: FakeCallInfo): FakeStep {
     const to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
     return { tool: 'crm_list_deals', input: { closeFrom: from, closeTo: to } };
   }
+  if (/^how many (?:crm )?contacts(?: do i have)?\??$/i.test(last)) {
+    if (!can.includes('crm')) return { text: 'I cannot use CRM in this workspace.' };
+    return { tool: 'crm_contacts', input: {} };
+  }
   const issues = /^how many (?:open )?issues(?: (?:are there )?in ([\w-]+))?\??$/i.exec(last);
   if (issues) {
     if (!can.includes('track')) return { text: 'I cannot use Track in this workspace.' };

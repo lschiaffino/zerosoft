@@ -639,8 +639,8 @@
         "d": "Link a group to a company or contact and its latest messages and open tickets show up there."
       },
       "f7": {
-        "t": "Agents and Flow",
-        "d": "An agent from Agents can answer in a chat, and Flow reacts to messages and tickets or sends a WhatsApp."
+        "t": "Automated with Flow",
+        "d": "Flow reacts to new messages and tickets, and can send a WhatsApp to a chat."
       },
       "f8": {
         "t": "Official API or your gateway",
