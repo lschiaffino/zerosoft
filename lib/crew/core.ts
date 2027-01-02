@@ -12,10 +12,11 @@
  * en las acciones de la persona. Nada por tick: el cron y el stream solo leen hasta que algo cambia, y cada cambio se
  * toma con un compare-and-set.
  */
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { getDb } from '../db';
 import { open } from '../secret-box';
-import { branchExists, listIssues, openPullRequest, pushToBranch, readIssue, repoFiles, repoInfo } from './github';
+import { branchExists, listIssues, openPullRequest, pushToBranch, readFileAt, readIssue, repoFiles, repoInfo } from './github';
+import { isRepoPath } from './files';
 import { collectRun, crewFake, keySourceFor, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
 import { workspaceModelKeys } from './keys';
 import { assertBudget, recordUsage, taskCost } from './spend';
@@ -23,6 +24,7 @@ import { readPrFeedback } from './pr-feedback';
 import { notifyTaskSettled } from './notify';
 import { taskMatch, taskQuery } from './task-search';
 import { lastRound, type LastRound, type StoredResult } from './last-round';
+import { mergeParts, type MergeResult } from './merge3';
 import { aiEnabled, aiGenerateObject, AiError } from '../ai';
 import { z } from 'zod';
 import {
@@ -48,6 +50,7 @@ import {
   isBranchName,
   isRepoName,
   modelFor,
+  parsePatch,
   parseTurns,
   prBodyFor,
   redact,
@@ -72,6 +75,8 @@ import {
   cleanPlan,
   fakePlan,
   groupPartPrompt,
+  groupPrBody,
+  type GroupPrDto,
   planInstructions,
   planPrompt,
 } from './types';
@@ -387,6 +392,23 @@ export async function getDiff(
   // Mientras corre una ronda, lo guardado es de la anterior: no hay "última ronda" que mostrar todavía.
   const last = isActive(row.status) ? null : lastRound(res, Number(row.round) || 0);
   return { patch: res.patch, truncated: res.patch_truncated === 1, files, lastRound: last };
+}
+
+/**
+ * Un archivo del diff tal como estaba en el commit base (`path` es la ruta vieja si se renombró), para mostrar las
+ * líneas sin cambios entre bloques. Solo quien creó la tarea, con su cuenta de GitHub, y solo archivos que están en el
+ * diff. Nada se escribe: ni en la base ni en GitHub.
+ */
+export async function taskBaseFile(actor: CrewActor, id: string, path: string): Promise<{ path: string; text: string }> {
+  const row = await readable(actor, id, true);
+  if (!isRepoPath(path) || !/^[0-9a-f]{40}$/.test(row.base_sha)) throw new CrewError('not_found', 404);
+  const res = (await db().prepare('SELECT patch FROM crew_task_results WHERE task_id = ? AND workspace_id = ?').get(row.id, actor.ws)) as { patch: string } | undefined;
+  const inDiff = parsePatch(res?.patch ?? '').some((f) => !f.binary && f.status !== 'added' && (f.oldPath || f.path) === path);
+  if (!inDiff) throw new CrewError('not_found', 404);
+  const conn = await ownConnection(actor, row);
+  const text = await readFileAt(open(conn.token), row.repo, row.base_sha, path);
+  if (text === null) throw new CrewError('not_found', 404);
+  return { path, text };
 }
 
 /** ⌘K: las tareas que ve la persona y coinciden (lib/crew/task-search), las que coinciden en el título primero. */
@@ -1016,6 +1038,102 @@ export async function createTaskGroup(actor: CrewActor, input: GroupInput): Prom
   return tasks;
 }
 
+// ---------- El PR que junta las partes de un grupo ----------
+
+interface GroupRow {
+  id: string;
+  branch: string;
+  pr_url: string;
+  pr_number: number;
+  pr_sha: string;
+  merged_key: string;
+  parts: string;
+  updated_at: string;
+}
+
+function groupPrDto(r: GroupRow): GroupPrDto {
+  let parts: number[] = [];
+  try {
+    parts = (JSON.parse(r.parts) as unknown[]).filter((n): n is number => Number.isInteger(n));
+  } catch {
+    parts = [];
+  }
+  return { url: r.pr_url, number: Number(r.pr_number), branch: r.branch, parts, updatedAt: r.updated_at };
+}
+
+async function loadGroupRow(actor: CrewActor, groupId: string): Promise<GroupRow | undefined> {
+  return (await db()
+    .prepare('SELECT id, branch, pr_url, pr_number, pr_sha, merged_key, parts, updated_at FROM crew_groups WHERE id = ? AND workspace_id = ? AND person_id = ?')
+    .get(groupId, actor.ws, actor.person)) as GroupRow | undefined;
+}
+
+/** El PR que junta las partes, si quien mira es quien repartió el pedido y ya lo abrió. Solo lectura. */
+export async function groupPr(actor: CrewActor, groupId: string): Promise<GroupPrDto | null> {
+  if (!groupId || groupId.length > 64) return null;
+  const row = await loadGroupRow(actor, groupId);
+  return row ? groupPrDto(row) : null;
+}
+
+export type GroupPrResult = { ok: true; pr: GroupPrDto } | { ok: false; conflicts: MergeResult['conflicts'] };
+
+/**
+ * Junta en un solo PR los cambios de las partes terminadas de un pedido repartido, con el token de quien lo repartió
+ * (solo ella): un merge de 3 vías por archivo contra el commit base (lib/crew/merge3). Si dos partes cambiaron las
+ * mismas líneas, no abre nada y devuelve esos archivos. Con el PR ya abierto, sube lo nuevo de las partes como un
+ * commit más, sin forzar la rama. Las partes siguen con su rama y su PR propio. Una escritura al abrir y una por
+ * subida; `merged_key` evita subir un commit sin cambios.
+ */
+export async function openGroupPr(actor: CrewActor, groupId: string, opts: { title?: string; body?: string; draft?: boolean } = {}): Promise<GroupPrResult> {
+  if (typeof groupId !== 'string' || !groupId || groupId.length > 64) throw new CrewError('not_found', 404);
+  const rows = (await db()
+    .prepare(`SELECT ${COLS} FROM crew_tasks t LEFT JOIN users u ON u.id = t.person_id WHERE t.workspace_id = ? AND t.person_id = ? AND t.group_id = ? AND t.group_id <> '' ORDER BY t.group_part ASC`)
+    .all(actor.ws, actor.person, groupId)) as TaskRow[];
+  if (!rows.length) throw new CrewError('not_found', 404);
+  if (rows.some((r) => isActive(r.status))) throw new CrewError('still_running', 409);
+  const ready = rows.filter((r) => r.status === 'done' && Number(r.files_changed) > 0 && /^[0-9a-f]{40}$/.test(r.base_sha));
+  if (ready.length < 2) throw new CrewError('group_too_few', 409);
+  // Las partes arrancan casi juntas, pero si la rama base se movió en el medio no parten del mismo commit.
+  const baseSha = ready[0].base_sha;
+  if (ready.some((r) => r.base_sha !== baseSha)) throw new CrewError('group_base_differs', 409);
+  const first = ready[0];
+  const conn = await ownConnection(actor, first);
+  const token = open(conn.token);
+  const parts = await Promise.all(ready.map(async (r) => ({ part: Number(r.group_part) || 0, files: await savedFiles(r.id, actor.ws) })));
+  const merged = await mergeParts(parts, (path) => readFileAt(token, first.repo, baseSha, path));
+  if (merged.conflicts.length) return { ok: false, conflicts: merged.conflicts };
+  if (!merged.files.length) throw new CrewError('no_changes', 400);
+  const key = createHash('sha256').update(JSON.stringify(merged.files.map((f) => [f.path, f.status, f.mode, f.content]))).digest('hex');
+  const included = ready.map((r) => Number(r.group_part) || 0);
+  const existing = await loadGroupRow(actor, groupId);
+  const title = first.group_title || first.title;
+  if (existing) {
+    if (existing.merged_key === key) throw new CrewError('no_new_changes', 409);
+    const pushed = await pushToBranch(token, { repo: first.repo, baseSha, branch: existing.branch, parentSha: existing.pr_sha, message: `Update from the parts: ${clip(title, 100)}`, files: merged.files });
+    await db()
+      .prepare('UPDATE crew_groups SET pr_sha = ?, merged_key = ?, parts = ?, updated_at = ? WHERE id = ? AND workspace_id = ? AND person_id = ? AND pr_sha = ?')
+      .run(pushed.sha, key, JSON.stringify(included), nowIso(), groupId, actor.ws, actor.person, existing.pr_sha);
+    return { ok: true, pr: groupPrDto((await loadGroupRow(actor, groupId))!) };
+  }
+  const branch = branchFor(title, groupId);
+  const body = groupPrBody({
+    title,
+    text: opts.body,
+    parts: ready.map((r) => ({ part: Number(r.group_part) || 0, title: r.title, branch: r.branch })),
+    left: rows.filter((r) => !ready.includes(r)).map((r) => ({ part: Number(r.group_part) || 0, title: r.title })),
+    baseBranch: first.base_branch,
+    branch,
+  });
+  const pr = await openPullRequest(token, { repo: first.repo, baseBranch: first.base_branch, baseSha, branch, title: cleanPrTitle(opts.title) || clip(title, 120), body, files: merged.files, draft: opts.draft === true });
+  const ts = nowIso();
+  await db()
+    .prepare(
+      `INSERT INTO crew_groups (id, workspace_id, person_id, branch, pr_url, pr_number, pr_sha, merged_key, parts, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+    )
+    .run(groupId, actor.ws, actor.person, branch, pr.url, pr.number, pr.sha, key, JSON.stringify(included), ts, ts);
+  return { ok: true, pr: groupPrDto((await loadGroupRow(actor, groupId))!) };
+}
+
 /** Una persona sale del workspace: sus tareas (y sus VMs) se van con ella. */
 export async function removePersonTasks(ws: string, person: string): Promise<void> {
   const rows = (await db()
@@ -1025,4 +1143,5 @@ export async function removePersonTasks(ws: string, person: string): Promise<voi
   await db().prepare('DELETE FROM crew_task_results WHERE task_id IN (SELECT id FROM crew_tasks WHERE workspace_id = ? AND person_id = ?)').run(ws, person);
   await db().prepare('DELETE FROM crew_tasks WHERE workspace_id = ? AND person_id = ?').run(ws, person);
   await db().prepare('DELETE FROM crew_prefs WHERE workspace_id = ? AND person_id = ?').run(ws, person);
+  await db().prepare('DELETE FROM crew_groups WHERE workspace_id = ? AND person_id = ?').run(ws, person);
 }

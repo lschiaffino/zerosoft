@@ -307,6 +307,42 @@ export function textStyleExtension() {
   };
 }
 
+/**
+ * Subrayado: `++texto++`, la misma marca que los correos de Inbox (lib/inbox/email-format.ts). Empieza como palabra
+ * (no adentro de "C++" ni de "a++b++") y el texto no empieza ni termina con espacio. Sale como <u>.
+ */
+const UNDERLINE_AT = /^\+\+(?=[^\s+])((?:\\.|[^\\\n])*?(?:\\.|[^\s\\]))\+\+(?!\+)/;
+/** Dónde puede empezar un subrayado: `++` al principio o después de algo que no es letra, número ni `+`. */
+const UNDERLINE_START = /(^|[^\w+\\])\+\+(?=[^\s+])/;
+
+/** Extensión de marked para `++subrayado++` → <u>. */
+export function underlineExtension() {
+  return {
+    name: 'underline',
+    level: 'inline' as const,
+    start(src: string) {
+      const m = UNDERLINE_START.exec(src);
+      return m ? m.index + m[1].length : undefined;
+    },
+    tokenizer(this: { lexer: { inlineTokens: (s: string) => Tokens.Generic[] } }, src: string, tokens: Tokens.Generic[]) {
+      const m = UNDERLINE_AT.exec(src);
+      if (!m) return undefined;
+      // Pegado a una palabra ("a++b++"): no es subrayado.
+      const prev = tokens.length ? String(tokens[tokens.length - 1].raw ?? '').slice(-1) : '';
+      if (prev && /[\w+\\]/.test(prev)) return undefined;
+      return { type: 'underline', raw: m[0], tokens: this.lexer.inlineTokens(m[1]) };
+    },
+    renderer(this: { parser: { parseInline: (t: Tokens.Generic[]) => string } }, token: Tokens.Generic) {
+      return `<u>${this.parser.parseInline(token.tokens ?? [])}</u>`;
+    },
+  };
+}
+
+/** Lo de `escapeInline` para el subrayado: un `++` de texto que se leería como marca queda escapado. */
+export function escapeUnderline(text: string): string {
+  return text.replace(/(^|[^\w+])\+\+(?=[^\s+])/g, '$1\\+\\+');
+}
+
 // Contador de checkboxes del render en curso (para tildarlos desde la lectura).
 let taskIndex = 0;
 let interactiveTasks = false;
@@ -327,6 +363,7 @@ const md = new Marked({
       },
     }),
     textStyleExtension() as never,
+    underlineExtension() as never,
     {
       // ZER-12 (o @ZER-12) → referencia a issue; el cliente le pone estado y link.
       name: 'issueRef',

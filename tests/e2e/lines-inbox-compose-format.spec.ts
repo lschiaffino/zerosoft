@@ -124,9 +124,16 @@ async function flow(page: Page, sentTag: string) {
   await fmt(page, 'quote').click();
   await expect(field).toHaveValue('> pan\n> leche');
 
-  // Lo que sale va con el formato de WhatsApp y la burbuja lo pinta en negrita.
+  // Algo que ya tiene una parte en negrita: toda en negrita, sin asteriscos sueltos adentro.
+  await field.fill('hola *mundo* chau');
+  await field.selectText();
+  await fmt(page, 'bold').click();
+  await expect(field).toHaveValue('*hola mundo chau*');
+
+  // Lo que sale va con el formato de WhatsApp y la burbuja lo pinta en negrita. Elegir solo parte de la palabra
+  // toma la palabra entera: WhatsApp no pinta media palabra ("listo fm*t12*3" salía con los asteriscos).
   await field.fill(`listo ${sentTag}`);
-  await choose(field, sentTag);
+  await choose(field, sentTag.slice(2, -2));
   await field.press('ControlOrMeta+b');
   await expect(field).toHaveValue(`listo *${sentTag}*`);
   await field.press('Enter');

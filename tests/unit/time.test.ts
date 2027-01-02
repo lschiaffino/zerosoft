@@ -7,6 +7,7 @@ import {
   billableCents,
   cellPlan,
   entriesCsv,
+  findClientByName,
   formatMinutes,
   isIsoDate,
   liveMinutes,
@@ -148,6 +149,17 @@ describe('Time: reglas puras', () => {
     );
     const line = csv.split('\r\n')[1];
     expect(line).toBe(`2026-11-10,Ana,,"Web, v2",'=cmd(),"say ""hi""",1.50,Yes,15.00`);
+  });
+
+  it('encuentra el cliente con el mismo nombre que el servidor daría por duplicado', () => {
+    const list = [
+      { id: 'a', name: 'Acme Corp' },
+      { id: 'b', name: 'Globex' },
+    ];
+    expect(findClientByName(list, '  acme   CORP ')?.id).toBe('a');
+    expect(findClientByName(list, 'Acme')).toBeNull();
+    expect(findClientByName(list, '   ')).toBeNull();
+    expect(findClientByName([], 'Acme Corp')).toBeNull();
   });
 });
 
