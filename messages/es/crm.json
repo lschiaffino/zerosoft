@@ -1576,8 +1576,9 @@
       "archive": "Archivar",
       "confirmArchive": "¿Archivarla? Los valores se guardan.",
       "archived": "Propiedades archivadas ({count})",
-      "archivedHelp": "Las propiedades archivadas salen de las fichas, tablas, filtros y formularios. Sus valores se guardan: al restaurarla vuelven a verse.",
+      "archivedHelp": "Las propiedades archivadas salen de las fichas, tablas, filtros y formularios. Sus valores se guardan: al restaurarla vuelven a verse. A los 90 días en el archivo, la propiedad se borra para siempre.",
       "archivedOn": "archivada el {date, date, medium}",
+      "purgesOn": "se borra para siempre el {date, date, medium}",
       "restore": "Restaurar",
       "purge": "Borrar definitivamente",
       "confirmPurge": "¿Borrarla definitivamente?"

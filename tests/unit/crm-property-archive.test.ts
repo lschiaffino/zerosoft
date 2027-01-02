@@ -11,7 +11,7 @@ import { createContact, createCustomField, listCustomFields } from '@/lib/crm';
 import { getDb } from '@/lib/db';
 import { MEMBER_SUBJECT, listFieldPermissions, setFieldPermissions } from '@/lib/crm-field-perms';
 import { listConditions } from '@/lib/crm-property-conditions';
-import { customFieldUsage, listArchivedProperties } from '@/lib/crm-property-archive';
+import { archivePurgeAt, customFieldUsage, listArchivedProperties, purgeExpiredArchivedProperties } from '@/lib/crm-property-archive';
 import { matchesPropertyFilter, NO_GROUP, propertiesCsv, propertyGroups } from '@/lib/crm-property-list';
 import type { SessionUser } from '@/lib/session';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
@@ -108,6 +108,42 @@ describe('archivar y restaurar propiedades', () => {
     expect((await archivedRoute.DELETE(req('DELETE'), params(tier.id))).status).toBe(204);
     expect(await listArchivedProperties(w.owner.id)).toEqual([]);
     expect((await archivedRoute.POST(req('POST'), params(tier.id))).status).toBe(404);
+  });
+
+  it('a los 90 días en el archivo se borra para siempre, en todos los workspaces; lo más nuevo queda', async () => {
+    const a = await workspaceWithMember('parch3');
+    const b = await workspaceWithMember('parch4');
+    const old = await createCustomField(a.owner.id, { entity: 'contacts', name: 'legacy', label: 'Legacy', type: 'text' });
+    const recent = await createCustomField(a.owner.id, { entity: 'contacts', name: 'recent', label: 'Recent', type: 'text' });
+    const otherOld = await createCustomField(b.owner.id, { entity: 'deals', name: 'legacy', label: 'Legacy', type: 'number' });
+    const ana = await createContact(a.owner.id, { firstName: 'Ana', custom: { legacy: 'x' } });
+    for (const [w, f] of [[a, old], [a, recent], [b, otherOld]] as const) {
+      session.user = asOwner(w.owner);
+      expect((await archiveRoute.POST(req('POST'), params(f.id))).status).toBe(200);
+    }
+    const now = new Date('2027-04-01T12:00:00Z');
+    const setArchivedAt = (id: string, iso: string) =>
+      getDb().prepare('UPDATE crm_custom_fields_archived SET archived_at = ? WHERE id = ?').run(iso.slice(0, 19).replace('T', ' '), id);
+    await setArchivedAt(old.id, '2026-12-31T11:00:00Z'); // 91 días antes
+    await setArchivedAt(otherOld.id, '2026-12-01T00:00:00Z');
+    await setArchivedAt(recent.id, '2027-01-02T12:00:00Z'); // 89 días antes
+
+    // La fecha de la purga se muestra en la lista: archived_at + 90 días.
+    const listed = await listArchivedProperties(a.owner.id);
+    expect(listed.find((p) => p.id === recent.id)?.purgeAt).toBe('2027-04-02T12:00:00.000Z');
+    expect(archivePurgeAt('2027-01-02 12:00:00')).toBe('2027-04-02T12:00:00.000Z');
+    expect(archivePurgeAt('not a date')).toBe('');
+
+    expect(await purgeExpiredArchivedProperties(now)).toBeGreaterThanOrEqual(2);
+    expect((await listArchivedProperties(a.owner.id)).map((p) => p.id)).toEqual([recent.id]);
+    expect(await listArchivedProperties(b.owner.id)).toEqual([]);
+    // Como borrar a mano: los valores quedan en el registro, y una segunda corrida no borra nada más.
+    const row = (await getDb().prepare('SELECT custom FROM crm_contacts WHERE id = ?').get(ana.id)) as { custom: string };
+    expect(JSON.parse(row.custom)).toMatchObject({ legacy: 'x' });
+    expect(await purgeExpiredArchivedProperties(now)).toBe(0);
+    session.user = asOwner(a.owner);
+    expect((await archivedRoute.POST(req('POST'), params(old.id))).status).toBe(404);
+    expect((await archivedRoute.POST(req('POST'), params(recent.id))).status).toBe(200);
   });
 });
 

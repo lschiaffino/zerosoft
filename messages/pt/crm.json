@@ -1576,8 +1576,9 @@
       "archive": "Arquivar",
       "confirmArchive": "Arquivar? Os valores ficam guardados.",
       "archived": "Propriedades arquivadas ({count})",
-      "archivedHelp": "As propriedades arquivadas saem dos registros, tabelas, filtros e formulários. Os valores ficam guardados: ao restaurar, voltam a aparecer.",
+      "archivedHelp": "As propriedades arquivadas saem dos registros, tabelas, filtros e formulários. Os valores ficam guardados: ao restaurar, voltam a aparecer. Após 90 dias no arquivo, a propriedade é excluída para sempre.",
       "archivedOn": "arquivada em {date, date, medium}",
+      "purgesOn": "excluída para sempre em {date, date, medium}",
       "restore": "Restaurar",
       "purge": "Excluir de vez",
       "confirmPurge": "Excluir de vez?"

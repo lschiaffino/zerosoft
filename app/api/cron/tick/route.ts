@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { retryDueWebhooks } from '@/lib/webhooks';
 import { fireDueTasks } from '@/lib/crm';
 import { purgeExpiredTrash } from '@/lib/crm-trash';
+import { purgeExpiredArchivedProperties } from '@/lib/crm-property-archive';
 import { purgeExpiredSiteDomains } from '@/lib/docs-site';
 import { processFlowQueue } from '@/lib/flow-worker';
 import { pruneFlowRuns } from '@/lib/flow';
@@ -213,6 +214,8 @@ export async function GET(req: NextRequest) {
   const forms = await import('@/lib/forms/responses').then((m) => m.purgeFormsRetention()).catch(() => null);
   // Papelera del CRM: lo borrado hace más de 90 días se descarta para siempre.
   const trashPurged = await purgeExpiredTrash().catch(() => null);
+  // Archivo de propiedades del CRM: lo archivado hace más de 90 días se borra para siempre.
+  const archivedPropertiesPurged = await purgeExpiredArchivedProperties().catch(() => null);
   // Papelera de las limpiezas por retención e inactividad (lib/soft-delete.ts): lo vencido se purga con sus archivos.
   const softDeletedPurged = await import('@/lib/soft-delete').then((m) => m.purgeDueSoftDeleted()).catch(() => null);
   // Push de Lines y Talk: los avisos guardan texto del mensaje; lo no pedido en 24 h se borra.
@@ -277,6 +280,6 @@ export async function GET(req: NextRequest) {
     .catch(() => null);
   // Pedidos del asistente que no llegaron a su issue de GitHub (solo con BACKLOG_GITHUB_*).
   const backlogIssues = await syncPendingBacklogIssues({ limit: 20 }).catch(() => null);
-  return NextResponse.json({ waArchiveHealth, shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, peopleTaskReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, crmActivityCriteria, crmScheduledEmails, taskDigests, crmDashboardEmails, socialReports, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackInitiativeReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
+  return NextResponse.json({ waArchiveHealth, shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, peopleTaskReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, crmActivityCriteria, crmScheduledEmails, taskDigests, crmDashboardEmails, socialReports, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackInitiativeReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, archivedPropertiesPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
     docsDomainsPurged, linkPreviewsPruned, flowPruned, flow, emailSync, outlookSync, sequences, voice, scoring, agentKnowledge, agentAlerts, agentQuality, agentRedacted, robots, ideas, backlogIssues });
 }
