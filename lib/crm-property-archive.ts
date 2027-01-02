@@ -9,6 +9,9 @@
  * las fichas, el import o la API tiene que acordarse de filtrarla) y queda en
  * crm_custom_fields_archived con su definición, sus permisos por campo y sus
  * reglas de lógica condicional.
+ *
+ * Como en HubSpot, el archivo guarda una propiedad 90 días: pasado ese plazo
+ * el tick por hora la borra para siempre (purgeExpiredArchivedProperties).
  */
 import { getDb, type Db } from './db';
 import type { CrmCustomFieldRow } from './schema/types';
@@ -16,6 +19,7 @@ import { deleteCustomField } from './crm';
 import { syncCalcState } from './crm-calc';
 import { getObject } from './crm-objects';
 import { hasDuplicateValues, isUniqueEntity } from './crm-unique';
+import { ARCHIVE_RETENTION_DAYS } from './crm-property-list';
 
 export interface ArchivedProperty {
   id: string;
@@ -25,6 +29,14 @@ export interface ArchivedProperty {
   type: string;
   group: string;
   archivedAt: string;
+  /** Cuándo la borra para siempre la purga automática (ISO). */
+  purgeAt: string;
+}
+
+/** archived_at (SQLite 'YYYY-MM-DD HH:MM:SS' en UTC, o ISO) → fecha de la purga en ISO; '' si no se entiende. */
+export function archivePurgeAt(archivedAt: string): string {
+  const t = new Date(archivedAt.includes('T') ? archivedAt : `${archivedAt.replace(' ', 'T')}Z`).getTime();
+  return Number.isNaN(t) ? '' : new Date(t + ARCHIVE_RETENTION_DAYS * 86_400_000).toISOString();
 }
 
 interface ArchivedRow {
@@ -55,7 +67,7 @@ export async function listArchivedProperties(workspaceId: string, db: Db = getDb
     .all(workspaceId)) as ArchivedRow[];
   return rows.map((r) => {
     const def = parseJson<Partial<CrmCustomFieldRow>>(r.row, {});
-    return { id: r.id, entity: r.entity, name: r.name, label: r.label, type: r.type, group: def.group_name ?? '', archivedAt: r.archived_at };
+    return { id: r.id, entity: r.entity, name: r.name, label: r.label, type: r.type, group: def.group_name ?? '', archivedAt: r.archived_at, purgeAt: archivePurgeAt(r.archived_at) };
   });
 }
 
@@ -152,6 +164,17 @@ export async function purgeArchivedField(workspaceId: string, id: string, db: Db
   if (!row) return null;
   await db.prepare('DELETE FROM crm_custom_fields_archived WHERE id = ? AND user_id = ?').run(id, workspaceId);
   return row;
+}
+
+/**
+ * Borra para siempre las propiedades archivadas hace más de ARCHIVE_RETENTION_DAYS,
+ * de todos los workspaces (lo corre el tick por hora). Igual que borrar del archivo
+ * a mano: se va la definición con sus permisos y reglas guardados. Un DELETE por
+ * fecha: dos ticks a la vez no borran nada dos veces. Devuelve cuántas borró.
+ */
+export async function purgeExpiredArchivedProperties(now: Date = new Date(), db: Db = getDb()): Promise<number> {
+  const cutoff = new Date(now.getTime() - ARCHIVE_RETENTION_DAYS * 86_400_000).toISOString().slice(0, 19).replace('T', ' ');
+  return (await db.prepare('DELETE FROM crm_custom_fields_archived WHERE archived_at < ?').run(cutoff)).changes;
 }
 
 const USAGE_TABLES: Record<string, string> = {

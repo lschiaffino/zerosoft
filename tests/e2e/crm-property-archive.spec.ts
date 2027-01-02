@@ -106,6 +106,9 @@ for (const phone of [false, true]) {
       await page.reload({ waitUntil: 'networkidle' });
       await expect(item(page, 'seats')).toHaveCount(0);
       await openArchive(page);
+      // El archivo dice cuándo se borra para siempre: a los 90 días de archivarla.
+      const purgeAt = Date.parse((await row.getByTestId('cf-archived-purge').getAttribute('data-purge-at')) ?? '');
+      expect(Math.round((purgeAt - Date.now()) / 86_400_000)).toBe(90);
       await row.getByTestId('cf-restore').click();
       await expect(item(page, 'seats')).toHaveCount(1);
       await expect(item(page, 'seats').getByTestId('cf-usage')).toHaveAttribute('data-count', '1');

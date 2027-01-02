@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { CRM_CUSTOM_FIELD_TYPES, type CrmCustomFieldRow } from '@/lib/schema/types';
 import { fieldCurrency, fieldSlug, UNIQUE_FIELD_ENTITIES, UNIQUE_FIELD_TYPES } from '@/lib/crm-custom-fields';
-import { matchesPropertyFilter, NO_GROUP, propertiesCsv, propertyGroups } from '@/lib/crm-property-list';
+import { ARCHIVE_RETENTION_DAYS, matchesPropertyFilter, NO_GROUP, propertiesCsv, propertyGroups } from '@/lib/crm-property-list';
 import type { ArchivedProperty } from '@/lib/crm-property-archive';
 import { useSyncedState } from './useSyncedState';
 
@@ -179,7 +179,7 @@ export default function CustomFieldsPanel({
       setFields((prev) => prev.filter((f) => f.id !== id));
       if (field) {
         setArchived((prev) => [
-          { id, entity: field.entity, name: field.name, label: field.label, type: field.type, group: field.group_name ?? '', archivedAt: new Date().toISOString() },
+          { id, entity: field.entity, name: field.name, label: field.label, type: field.type, group: field.group_name ?? '', archivedAt: new Date().toISOString(), purgeAt: new Date(Date.now() + ARCHIVE_RETENTION_DAYS * 86_400_000).toISOString() },
           ...prev.filter((a) => a.id !== id),
         ]);
       }
@@ -663,6 +663,11 @@ export default function CustomFieldsPanel({
                   <span className="muted cf-archived-meta">
                     {ENTITIES.length > 1 ? `${entityLabel(a.entity)} · ` : ''}
                     {t('settings.propList.archivedOn', { date: new Date(a.archivedAt.includes('T') ? a.archivedAt : `${a.archivedAt.replace(' ', 'T')}Z`) })}
+                    {a.purgeAt ? (
+                      <span data-testid="cf-archived-purge" data-purge-at={a.purgeAt}>
+                        {` · ${t('settings.propList.purgesOn', { date: new Date(a.purgeAt) })}`}
+                      </span>
+                    ) : null}
                   </span>
                   {confirmPurgeId === a.id ? (
                     <span className="cell-actions confirm">

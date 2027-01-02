@@ -4,6 +4,9 @@
  * puro: lo usan el panel (cliente) y los tests.
  */
 
+/** Días que el archivo guarda una propiedad antes de borrarla para siempre (como HubSpot). */
+export const ARCHIVE_RETENTION_DAYS = 90;
+
 export interface PropertyListField {
   id: string;
   entity: string;

@@ -1576,8 +1576,9 @@
       "archive": "Archive",
       "confirmArchive": "Archive it? Values are kept.",
       "archived": "Archived properties ({count})",
-      "archivedHelp": "Archived properties leave records, tables, filters and forms. Their values are kept: restore one and they show again.",
+      "archivedHelp": "Archived properties leave records, tables, filters and forms. Their values are kept: restore one and they show again. After 90 days in the archive a property is deleted for good.",
       "archivedOn": "archived {date, date, medium}",
+      "purgesOn": "deleted for good on {date, date, medium}",
       "restore": "Restore",
       "purge": "Delete for good",
       "confirmPurge": "Delete it for good?"
