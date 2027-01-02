@@ -621,8 +621,10 @@ export interface GroupsProvider {
    * `activity`: la última actividad del chat en segundos, para cuando no hay
    * ningún mensaje de referencia (Evolution con el parche 0027 arma un rango
    * sin mensajes con esa hora).
+   * `opts.forceRange`: mandar el rango solo con la hora (la del último mensaje, o `activity`), sin la clave de un
+   * mensaje: para un envío que el teléfono no tomó con la referencia (parche 0029 de infra/evolution).
    */
-  archiveChat?(chatId: string, archive: boolean, last?: ArchiveRef, altId?: string, activity?: number): Promise<void>;
+  archiveChat?(chatId: string, archive: boolean, last?: ArchiveRef, altId?: string, activity?: number, opts?: { forceRange?: boolean }): Promise<void>;
   /**
    * ¿La línea puede leer y mandar cambios de archivado? Lectura barata del estado de app-state del gateway, sin mandar
    * nada a WhatsApp (Evolution con el parche 0010 de infra/evolution: POST /chat/appState). null si el gateway no lo

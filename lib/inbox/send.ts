@@ -18,6 +18,7 @@ import { captionMentions } from './wa-media';
 import { wireMimetype, type MediaKind } from '../groups-media';
 import { applyAutoReminder } from './auto-remind';
 import type { ArchiveSource } from '../archive-events';
+import { runWithSendOrigin } from '../send-origin';
 
 async function deliver(account: AccountRow, thread: ThreadRow, text: string, clientId?: string, mentions: string[] = [], uploads: EmailUpload[] = [], email: EmailSendOpts = {}): Promise<void> {
   if (thread.channel === 'whatsapp') await sendWhatsappText(account, thread, text, { ...(clientId ? { clientId } : {}), ...(mentions.length ? { mentions } : {}) });
@@ -237,6 +238,10 @@ async function sendChain(id: string, now: Date, deadline: number, out: { sent: n
 
 /** "Enviar ya" de una secuencia: su primera parte sin mandar sale ahora y las siguientes siguen con sus esperas. */
 export async function sendScheduledNow(id: string, now = new Date(), deadline = Date.now() + 45_000): Promise<{ sent: number; failed: number }> {
+  return runWithSendOrigin({ via: 'scheduled' }, () => sendScheduledNowInner(id, now, deadline));
+}
+
+async function sendScheduledNowInner(id: string, now: Date, deadline: number): Promise<{ sent: number; failed: number }> {
   const out = { sent: 0, failed: 0 };
   await sendChain(id, now, deadline, out, true);
   return out;
@@ -244,6 +249,11 @@ export async function sendScheduledNow(id: string, now = new Date(), deadline = 
 
 /** Programados que vencieron: se mandan (los muy atrasados quedan como "no salió" para decidir a mano). */
 export async function sendDueScheduled(now = new Date(), deadline = Date.now() + 30_000): Promise<{ sent: number; failed: number; missed: number }> {
+  // Lo que sale de acá avisa como "scheduled" a los webhooks de enviado (lib/send-origin.ts).
+  return runWithSendOrigin({ via: 'scheduled' }, () => sendDueScheduledInner(now, deadline));
+}
+
+async function sendDueScheduledInner(now: Date, deadline: number): Promise<{ sent: number; failed: number; missed: number }> {
   const db = getDb();
   const nowS = now.toISOString();
   const out = { sent: 0, failed: 0, missed: 0 };

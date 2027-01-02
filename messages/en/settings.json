@@ -206,6 +206,8 @@
       "groups_member_joined": "Member joined a group (Lines)",
       "groups_member_left": "Member left a group (Lines)",
       "groups_poll_voted": "Poll vote (Lines)",
+      "groups_reaction_received": "Reaction received (Lines)",
+      "groups_reaction_sent": "Reaction sent (Lines)",
       "talk_message_posted": "Message in a channel (Talk)",
       "page_created": "Page created (Docs)",
       "page_updated": "Page edited (Docs)",
