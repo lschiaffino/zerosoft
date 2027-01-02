@@ -174,11 +174,12 @@ export async function runDataQualityAlerts(now: Date = new Date(), db: Db = getD
 
       const snap = snaps.get(ws);
       if (!snap) {
+        // La cuenta antes de guardar: una base vacía por un error haría pasar todo por nuevo.
+        const base = await countIssues(ws, db, now);
         const claimed = await db
-          .prepare("INSERT INTO crm_dq_snapshots (workspace_id, counts, checked_at) VALUES (?, '{}', ?) ON CONFLICT(workspace_id) DO NOTHING")
-          .run(ws, nowIso);
+          .prepare('INSERT INTO crm_dq_snapshots (workspace_id, counts, checked_at) VALUES (?, ?, ?) ON CONFLICT(workspace_id) DO NOTHING')
+          .run(ws, JSON.stringify(base), nowIso);
         if (!claimed.changes) continue;
-        await db.prepare('UPDATE crm_dq_snapshots SET counts = ? WHERE workspace_id = ?').run(JSON.stringify(await countIssues(ws, db, now)), ws);
         run.workspaces++;
         run.baselines++;
         continue;
