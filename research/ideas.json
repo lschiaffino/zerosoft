@@ -2788,13 +2788,17 @@
     "title": "Docs: Present a page as slides from a heading outline",
     "description": "Notion graduated presentation mode out of beta on paid plans in 3.4 (https://www.notion.com/releases). Docs has no full-screen presentation of a page. Teams run weekly reviews from a page and would not need a second tool. First scope: a Present action in the page menu that splits blocks at each H1 or divider, steps with arrow keys, and exits with Esc.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2027-01-01-1630-docs-present"
   },
   {
     "title": "Docs: Show sibling pages when hovering a breadcrumb segment",
     "description": "Notion's April 2026 release lets you hover any breadcrumb item to see its sibling pages, including pages in databases (https://www.notion.com/releases/2026-04-24). Docs renders the ancestor trail as plain links (components/docs/DocsEditor.tsx, docs-breadcrumb). Moving sideways in a wiki then needs the sidebar. First scope: a menu on each segment that lists the siblings from the page tree, with keyboard support.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-31-1340-docs-breadcrumb-siblings"
   },
   {
     "title": "Docs: Add a Markdown endpoint to read and write a page body in the public API",
@@ -4617,13 +4621,17 @@
     "title": "Docs: Search inside database blocks with Cmd+F",
     "description": "Notion's in-page find (Cmd+F) is listed among its essential shortcuts at https://www.notion.com/help/keyboard-shortcuts. Our find bar in components/docs/DocsFindBar.tsx covers titles, block text and simple table cells, but skips database blocks (components/docs/DocsDatabaseBlock.tsx). A team that keeps a task list as a database inside a page cannot find a row by name without leaving the bar. A first scope is to match the rendered cells of the visible view and show how many rows the current filters hide.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-31-1300-docs-find-database"
   },
   {
     "title": "Docs: Replace text in the open page from the find bar",
     "description": "Notion's find box has a Replace option that swaps one match or all of them, as described in https://www.notionapps.com/blog/notion-find-replace-guide. Our find bar (components/docs/DocsFindBar.tsx) only highlights and steps through matches. A team renaming a product or a client across a long page has to retype every occurrence. A first scope is a second input with Replace and Replace all for text blocks, saved through the same path as typing so undo and page history keep working.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-31-0500-docs-find-replace"
   },
   {
     "title": "Docs: Add a match-case option to the find bar",
