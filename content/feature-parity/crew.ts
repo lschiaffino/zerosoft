@@ -24,7 +24,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-31',
+  lastReviewed: '2027-01-01',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -106,9 +106,9 @@ const parity: ProductParity = {
     }),
     row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'partial', {
       detail: [
-        'Split into tasks: a model reads the request and the repo file list and proposes 2 to 6 parts; you edit them and each runs in parallel on its own branch, with a group view. It does not merge the results yet',
-        'Repartir en tareas: un modelo lee el pedido y la lista de archivos del repo y propone de 2 a 6 partes; las editás y cada una corre en paralelo en su rama, con una vista del grupo. Todavía no junta los resultados',
-        'Dividir em tarefas: um modelo lê o pedido e a lista de arquivos do repo e propõe de 2 a 6 partes; você edita e cada uma roda em paralelo no seu branch, com uma visão do grupo. Ainda não junta os resultados',
+        'Split into tasks: a model reads the request and the repo file list and proposes 2 to 6 parts; you edit them and each runs in parallel on its own branch, with a group view. When they finish, one click joins their changes in a single pull request (a 3-way merge that stops and names the files if two parts changed the same lines). Orca’s coordinator is an agent that stays alive and integrates the work itself',
+        'Repartir en tareas: un modelo lee el pedido y la lista de archivos del repo y propone de 2 a 6 partes; las editás y cada una corre en paralelo en su rama, con una vista del grupo. Al terminar, un clic junta sus cambios en un solo pull request (un merge de 3 vías que frena y nombra los archivos si dos partes cambiaron las mismas líneas). El coordinador de Orca es un agente que sigue vivo e integra el trabajo él mismo',
+        'Dividir em tarefas: um modelo lê o pedido e a lista de arquivos do repo e propõe de 2 a 6 partes; você edita e cada uma roda em paralelo no seu branch, com uma visão do grupo. Ao terminar, um clique junta as mudanças em um único pull request (um merge de 3 vias que para e mostra os arquivos se duas partes mudaram as mesmas linhas). O coordenador do Orca é um agente que continua vivo e integra o trabalho sozinho',
       ],
     }),
     row('needs-you', 'tasks', ['Notice when an agent needs you', 'Aviso cuando un agente te necesita', 'Aviso quando um agente precisa de você'], 'have', {
