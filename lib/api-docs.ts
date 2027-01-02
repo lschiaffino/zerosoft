@@ -3847,9 +3847,10 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     params: [
       { name: 'url', type: 'string', required: true, descriptionKey: 'paramInboxWebhookUrl' },
       { name: 'events', type: 'string[]', descriptionKey: 'paramInboxWebhookEvents' },
+      { name: 'excludeOwnApiKey', type: 'boolean', descriptionKey: 'paramInboxWebhookExcludeOwn' },
     ],
-    request: { url: 'https://agent.example.com/zerosoft', events: ['inbox.message.received'] },
-    response: { data: { id: 'wh_1', url: 'https://agent.example.com/zerosoft', events: ['inbox.message.received'], secret: 'whsec_…' } },
+    request: { url: 'https://agent.example.com/zerosoft', events: ['inbox.message.received', 'inbox.message.sent'], excludeOwnApiKey: true },
+    response: { data: { id: 'wh_1', url: 'https://agent.example.com/zerosoft', events: ['inbox.message.received', 'inbox.message.sent'], excludeOwnApiKey: true, secret: 'whsec_…' } },
     responseStatus: 201,
   },
   {
@@ -3860,7 +3861,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     titleKey: 'inboxWebhooksListTitle',
     descKey: 'inboxWebhooksListDesc',
     scope: 'inbox:read',
-    response: { data: [{ id: 'wh_1', url: 'https://agent.example.com/zerosoft', events: ['inbox.message.received'], active: true, createdAt: '2026-12-30T03:00:00.000Z', lastDelivery: { status: 'delivered', responseCode: 200, at: '2026-12-30T03:05:00.000Z' } }], events: ['inbox.message.received'] },
+    response: { data: [{ id: 'wh_1', url: 'https://agent.example.com/zerosoft', events: ['inbox.message.received', 'inbox.message.sent'], active: true, excludeOwnApiKey: true, createdAt: '2026-12-30T03:00:00.000Z', lastDelivery: { status: 'delivered', responseCode: 200, at: '2026-12-30T03:05:00.000Z' } }], events: ['inbox.message.received', 'inbox.message.sent', 'inbox.reaction.received', 'inbox.reaction.sent'] },
     responseStatus: 200,
   },
   {
