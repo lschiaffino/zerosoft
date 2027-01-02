@@ -49,10 +49,15 @@ export function nameFromDomain(domain: string): string {
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
 
+/** Como el HTML: fuera de Unicode, 0 o surrogate → U+FFFD (fromCodePoint tira RangeError). */
+function fromCodePointSafe(cp: number): string {
+  return cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff) ? String.fromCodePoint(cp) : '\uFFFD';
+}
+
 export function decodeEntities(s: string): string {
   return s
-    .replace(/&#x([0-9a-f]+);/gi, (_m, h: string) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_m, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_m, h: string) => fromCodePointSafe(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_m, n: string) => fromCodePointSafe(Number(n)))
     .replace(/&([a-z#0-9]+);/gi, (m, k: string) => ENTITIES[k.toLowerCase()] ?? m);
 }
 
