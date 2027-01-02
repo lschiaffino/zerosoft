@@ -2107,6 +2107,7 @@
     "editor": {
       "todo": "Lista de tareas",
       "strike": "Tachado",
+      "underline": "Subrayado",
       "uploading": "Subiendo {name}…",
       "uploadError": "No se pudo subir {name}.",
       "hint": "Markdown. / inserta bloques, @ menciona personas e issues, # enlaza un issue. Pegá o soltá imágenes.",

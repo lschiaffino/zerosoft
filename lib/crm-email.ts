@@ -458,7 +458,7 @@ const RICH_STYLES: Record<string, string> = {
 /** Color, tamaño y tipografía de un tramo ([texto]{color=red size=large font=georgia}) en el email: los de la lista, legibles sobre blanco, o un color libre (#rrggbb). */
 const EMAIL_TEXT_COLORS: Record<string, string> = { red: '#c62828', orange: '#b45309', green: '#0c7a3d', blue: '#1d4ed8', purple: '#7c3aed', gray: '#6b7280' };
 const EMAIL_TEXT_SIZES: Record<string, string> = { small: '12px', large: '18px' };
-const RICH_TAGS = ['p', 'br', 'span', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'blockquote', 'a', 'h1', 'h2', 'h3', 'pre', 'code', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td'];
+const RICH_TAGS = ['p', 'br', 'span', 'strong', 'em', 'u', 'del', 'ul', 'ol', 'li', 'blockquote', 'a', 'h1', 'h2', 'h3', 'pre', 'code', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td'];
 
 /**
  * Markdown del composer con formato (negrita, cursiva, listas, links con texto, citas) → HTML del email.
