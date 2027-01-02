@@ -3816,14 +3816,18 @@ function needsBookFirst(ev: InboundEvent): boolean {
 export async function applyPhoneArchive(number: Pick<NumberRow, 'id' | 'user_id'>, chatId: string, archived: boolean): Promise<boolean> {
   const db = getDb();
   const chat = await findPhoneChat(number, chatId);
-  const { isArchiveEcho, isStaleUnarchive, keptUnarchiveCause, releaseKeptLater, traceArchive } = await import('./wa-archive-sync');
+  const { isArchiveEcho, isStaleUnarchive, keptUnarchiveCause, noteArchiveConfirmed, releaseKeptLater, traceArchive } = await import('./wa-archive-sync');
   if (chat?.hidden_at) return traceArchive('lines', chatId, archived, 'hidden');
   if (!chat) {
     // El chat todavía no está o vino por un lid sin teléfono conocido: se aplica cuando aparece (lib/wa-archive-pending.ts).
     await import('./wa-archive-pending').then((m) => m.rememberPhoneArchive('lines', number.id, chatId, archived)).catch(() => null);
     return traceArchive('lines', chatId, archived, 'not_found');
   }
-  if (!!chat.archived_at === archived) return traceArchive('lines', chatId, archived, 'same');
+  if (!!chat.archived_at === archived) {
+    // El teléfono quedó igual que acá: si fue por un envío nuestro, quedó tomado (verifyArchivePushes no lo reintenta).
+    await noteArchiveConfirmed('lines', chat.id, archived);
+    return traceArchive('lines', chatId, archived, 'same');
+  }
   if (await isStaleUnarchive('lines', number.id, archived)) return traceArchive('lines', chatId, archived, 'stale');
   // "Mantener archivado": el desarchivado que WhatsApp hace por un mensaje se ignora (lo re-archivamos); el que hizo la
   // persona en el teléfono apaga la marca, pasados unos segundos (lib/wa-archive-sync.ts, keptUnarchiveCause).
