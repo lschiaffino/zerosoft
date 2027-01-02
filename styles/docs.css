@@ -425,7 +425,9 @@
   font-variant-numeric: tabular-nums;
 }
 .docs-action-menu-wrap { position: relative; }
-.docs-page-menu { position: absolute; top: calc(100% + 4px); right: 0; width: 240px; }
+/* max-height la pone DocsEditor al abrir (hasta el borde de abajo de la ventana): lo que no entra se desplaza adentro. */
+.docs-page-menu { position: absolute; top: calc(100% + 4px); right: 0; width: 240px; overflow-y: auto; overscroll-behavior: contain; }
+.docs-page-menu > * { flex-shrink: 0; }
 
 .docs-banner {
   display: flex;
