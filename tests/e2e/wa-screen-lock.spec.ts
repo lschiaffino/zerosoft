@@ -1,6 +1,8 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
 import { switchLook } from './helpers/look';
+import { e2eDb } from './helpers/db';
+import { waLinkIp } from './helpers/wa-link';
 
 /**
  * Bloqueo de pantalla de Lines e Inbox, como "Bloqueo de la app" de WhatsApp Web (components/chat-lock/ScreenLock.tsx):
@@ -16,7 +18,7 @@ import { switchLook } from './helpers/look';
 
 test.describe.configure({ timeout: 480_000 });
 
-ownWorkspace('wa-screen-lock');
+const email = ownWorkspace('wa-screen-lock');
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
 const PIN = '4826';
@@ -36,6 +38,40 @@ function watchErrors(page: Page): string[] {
 async function ensurePin(request: APIRequestContext) {
   const r = await request.post('/api/groups/chat-lock', { data: { action: 'setPin', pin: PIN } });
   expect(r.ok() || r.status() === 409, await r.text()).toBe(true);
+}
+
+const uid = () => Math.random().toString(36).slice(2, 8);
+const jid = () => `54911${Math.floor(10_000_000 + Math.random() * 89_999_999)}@s.whatsapp.net`;
+const dm = (chatId: string) => ({ type: 'message', chatId, isGroup: false, fromMe: false, senderPhone: chatId.replace(/@.*/, ''), senderName: `Contact ${uid()}`, providerMessageId: `e2e-${uid()}`, body: 'Hi there', timestamp: new Date().toISOString() });
+
+/**
+ * Un chat en Lines (número falso) y otro en Inbox (WhatsApp falso vinculado), una vez por archivo: sin chats las
+ * dos apps muestran la bienvenida en lugar de la lista (y su fila del buscador, donde va el candado).
+ */
+let seeded = false;
+async function seedChats(request: APIRequestContext) {
+  if (seeded) return;
+  const created = await request.post('/api/groups/numbers', { data: { provider: 'fake', name: `Lock ${uid()}` } });
+  expect(created.ok(), await created.text()).toBe(true);
+  const { id } = (await created.json()) as { id: string };
+  await request.post(`/api/groups/numbers/${id}/connect`, { data: { action: 'connect' } });
+  await expect.poll(async () => ((await (await request.get(`/api/groups/numbers/${id}/connect`)).json()) as { status: string }).status, { timeout: 20_000 }).toBe('connected');
+  const { webhookUrl } = (await (await request.get(`/api/groups/numbers/${id}`)).json()) as { webhookUrl: string };
+  expect((await request.post(new URL(webhookUrl).pathname, { data: { events: [dm(jid())] } })).ok()).toBe(true);
+
+  expect((await request.post('/api/inbox/whatsapp', waLinkIp())).ok()).toBe(true);
+  await expect.poll(async () => ((await (await request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 20_000 }).toBe('connected');
+  const db = e2eDb();
+  try {
+    const rows = (await db.execute({ sql: "SELECT a.id, a.webhook_secret FROM inbox_accounts a JOIN users u ON u.id = a.owner_id WHERE a.kind = 'whatsapp' AND u.email = ?", args: [email] })).rows as unknown as Array<{ id: string; webhook_secret: string }>;
+    const acc = rows[0];
+    expect((await request.post(`/api/inbox/webhook/${acc.id}/${acc.webhook_secret}`, { data: { events: [dm(jid())] } })).ok()).toBe(true);
+  } finally {
+    db.close();
+  }
+  // El resumen del día va arriba de la lista: cerrado por hoy.
+  await request.post('/api/inbox/brief', { data: { action: 'dismiss', day: new Date().toLocaleDateString('en-CA') } });
+  seeded = true;
 }
 
 async function setScreenLock(request: APIRequestContext, value: 'off' | '1' | '15' | '60') {
@@ -80,6 +116,7 @@ test.afterEach(async ({ request }) => {
 test('Lines: turn screen lock on from Settings, lock it, unlock it with the PIN', async ({ page, request }) => {
   const errors = watchErrors(page);
   await warm(request);
+  await seedChats(request);
   await setScreenLock(request, 'off');
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/en/app/lines/settings?tab=appearance', { waitUntil: 'networkidle' });
@@ -138,6 +175,7 @@ test('Lines: turn screen lock on from Settings, lock it, unlock it with the PIN'
 test('Inbox: the same lock, after the idle time and when the page opens after it', async ({ page, request }) => {
   const errors = watchErrors(page);
   await warm(request);
+  await seedChats(request);
   await ensurePin(request);
   await setScreenLock(request, '1');
   await page.setViewportSize({ width: 1280, height: 860 });
@@ -182,6 +220,7 @@ test('Inbox: the same lock, after the idle time and when the page opens after it
 
 test('the lock screen and the setting: five looks, light and dark, 1280 and 390', async ({ page, request, baseURL }) => {
   await warm(request);
+  await seedChats(request);
   await ensurePin(request);
   await setScreenLock(request, '15');
   for (const [i, look] of LOOKS.entries()) {
