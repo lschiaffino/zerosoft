@@ -1963,6 +1963,7 @@
     "email_image_too_large": "A imagem pode ter até 1 MB.",
     "email_image_type": "Use uma imagem PNG, JPG, GIF ou WebP.",
     "email_images_max": "Um email leva até 5 imagens no corpo.",
+    "note_images_max": "Uma nota leva até 10 imagens.",
     "attachment_not_found": "Um dos arquivos anexados não está mais neste registro. Remova-o e anexe de novo.",
     "attachment_unavailable": "Um dos arquivos anexados não pôde ser lido. Tente de novo.",
     "too_many_contacts": "Este ticket já tem o máximo de contatos (50).",

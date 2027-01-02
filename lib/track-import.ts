@@ -1393,13 +1393,18 @@ async function ensureTemplate(ctx: WriteCtx, tpl: LinearTemplateItem): Promise<v
     const id = await getExternalId(ctx.ws, ctx.src, 'label', extId);
     if (id) labels.push({ id });
   }
-  const state = tpl.stateLinearId ? refs.states.get(tpl.stateLinearId) : undefined;
   const priority = (p: LinearTemplateItem['priority']) => (p === 'none' ? null : p);
 
   for (const projectId of projectIds) {
     const project = await getProject(projectId);
     if (!project) continue;
-    const statusId = state ? ((await statusesOf(ctx, projectId)).find((s) => s.name.toLowerCase() === state.name.toLowerCase())?.id ?? null) : null;
+    const statuses = await statusesOf(ctx, projectId);
+    // Los estados de Linear pasan por nombre al team de Track (el de la plantilla y el de cada sub-issue).
+    const statusOf = (linearId: string | null) => {
+      const st = linearId ? refs.states.get(linearId) : undefined;
+      return st ? (statuses.find((s) => s.name.toLowerCase() === st.name.toLowerCase())?.id ?? null) : null;
+    };
+    const statusId = statusOf(tpl.stateLinearId);
     const payload = {
       name: tpl.name,
       title: tpl.title,
@@ -1412,6 +1417,7 @@ async function ensureTemplate(ctx: WriteCtx, tpl: LinearTemplateItem): Promise<v
       subIssues: tpl.subIssues.map((s) => ({
         title: s.title,
         description: s.description || undefined,
+        statusId: statusOf(s.stateLinearId),
         priority: priority(s.priority),
         assigneeId: memberOf(s.assigneeLinearId),
         estimate: s.estimate,

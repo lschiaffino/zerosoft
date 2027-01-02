@@ -687,9 +687,9 @@ const parity: ProductParity = {
     }),
     row('wa-voice-notes', 'whatsapp', ['Voice notes: speed, waveform, resume, play in a row', 'Notas de voz: velocidad, forma de onda, seguir, una detrás de otra', 'Notas de voz: velocidade, forma de onda, continuar, uma depois da outra'], 'have', {
       detail: [
-        '1×, 1.5× and 2× (the choice is kept and applies to every voice note), the waveform WhatsApp sends, and an audio resumes where you left it in this browser. Voice notes in a row play one after another until a message of another kind, as on WhatsApp. Tested with the fake provider',
-        '1×, 1,5× y 2× (queda elegida y vale para todas las notas de voz), la forma de onda que manda WhatsApp, y un audio sigue donde lo dejaste en este navegador. Las notas de voz seguidas suenan una detrás de otra hasta un mensaje de otro tipo, como en WhatsApp. Probado con el proveedor falso',
-        '1×, 1,5× e 2× (a escolha fica e vale para todas as mensagens de voz), a forma de onda que o WhatsApp envia, e um áudio continua de onde você parou neste navegador. Mensagens de voz seguidas tocam uma depois da outra até uma mensagem de outro tipo, como no WhatsApp. Testado com o provedor simulado',
+        '1×, 1.5× and 2× (the choice is kept and applies to every voice note), the waveform WhatsApp sends, and an audio resumes where you left it in this browser. Voice notes in a row play one after another until a message of another kind, as on WhatsApp. While one plays, Shift+. speeds it up and Shift+, slows it down, like WhatsApp Web. Tested with the fake provider',
+        '1×, 1,5× y 2× (queda elegida y vale para todas las notas de voz), la forma de onda que manda WhatsApp, y un audio sigue donde lo dejaste en este navegador. Las notas de voz seguidas suenan una detrás de otra hasta un mensaje de otro tipo, como en WhatsApp. Mientras suena, Shift+. la acelera y Shift+, la frena, como en WhatsApp Web. Probado con el proveedor falso',
+        '1×, 1,5× e 2× (a escolha fica e vale para todas as mensagens de voz), a forma de onda que o WhatsApp envia, e um áudio continua de onde você parou neste navegador. Mensagens de voz seguidas tocam uma depois da outra até uma mensagem de outro tipo, como no WhatsApp. Enquanto toca, Shift+. acelera e Shift+, desacelera, como no WhatsApp Web. Testado com o provedor simulado',
       ],
     }),
     row('wa-video-pip', 'whatsapp', ['Picture in picture for videos', 'Imagen en imagen para videos', 'Imagem em imagem para vídeos'], 'have', {

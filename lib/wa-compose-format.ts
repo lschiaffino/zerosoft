@@ -7,6 +7,8 @@
  * Puro: recibe el texto y la selección y devuelve qué tramo reemplazar, con qué, y dónde queda la selección. Volver
  * a aplicar lo mismo lo saca (como en WhatsApp).
  */
+import { parseWa, type WaNode } from '@/components/groups/wa/rich';
+
 export type WaFormat = 'bold' | 'italic' | 'strike' | 'mono' | 'code' | 'bullets' | 'numbers' | 'quote';
 
 export const WA_FORMATS: readonly WaFormat[] = ['bold', 'italic', 'strike', 'mono', 'code', 'bullets', 'numbers', 'quote'];
@@ -64,6 +66,12 @@ function wrap(text: string, a: number, b: number, mark: string, block: boolean):
   while (s < e && /\s/.test(text[s])) s++;
   while (e > s && /\s/.test(text[e - 1])) e--;
   if (s === e) return null;
+  // WhatsApp no pinta media palabra ("hola*mundo*" sale con los asteriscos): si lo elegido empieza o termina
+  // adentro de una palabra, toma la palabra entera. El ``` de bloque sí va donde se eligió.
+  if (!block) {
+    while (s > 0 && WORD.test(text[s - 1])) s--;
+    while (e < text.length && WORD.test(text[e])) e++;
+  }
   // En un renglón solo (sin saltos) para los de palabras: WhatsApp no los cruza de un renglón a otro.
   const inner = text.slice(s, e);
   if (!block && inner.includes('\n')) return multiline(text, s, e, mark);
@@ -76,7 +84,36 @@ function wrap(text: string, a: number, b: number, mark: string, block: boolean):
     const bare = inner.slice(n, -n);
     return { from: s, to: e, insert: bare, selStart: s, selEnd: s + bare.length };
   }
-  return { from: s, to: e, insert: `${mark}${inner}${mark}`, selStart: s + n, selEnd: e + n };
+  const flat = block ? inner : unwrapSame(inner, mark);
+  return { from: s, to: e, insert: `${mark}${flat}${mark}`, selStart: s + n, selEnd: s + n + flat.length };
+}
+
+/** Letra, número o acento combinado: lo que WhatsApp toma como parte de una palabra al lado de un marcador. */
+const WORD = /[\p{L}\p{N}\p{M}]/u;
+
+const MARK_OF: Record<Exclude<WaNode, string>['kind'], string> = { b: '*', i: '_', s: '~', code: '`', pre: '```' };
+
+/**
+ * Lo elegido sin los tramos que ya tienen este mismo formato ("hola *mundo* chau" → "hola mundo chau"): WhatsApp
+ * no anida una negrita adentro de otra, y "*hola *mundo* chau*" salía con asteriscos sueltos. Los otros formatos
+ * quedan como estaban.
+ */
+function unwrapSame(inner: string, mark: string): string {
+  const nodes = parseWa(inner);
+  const has = (list: WaNode[]): boolean =>
+    list.some((x) => typeof x !== 'string' && (MARK_OF[x.kind] === mark || (x.kind !== 'code' && x.kind !== 'pre' && has(x.children))));
+  // Sin un tramo de este formato, el texto tal cual (nada que reescribir).
+  if (!has(nodes)) return inner;
+  const walk = (list: WaNode[]): string =>
+    list
+      .map((x) => {
+        if (typeof x === 'string') return x;
+        const m = MARK_OF[x.kind];
+        const body = x.kind === 'code' || x.kind === 'pre' ? (x.children as string[]).join('') : walk(x.children);
+        return m === mark ? body : `${m}${body}${m}`;
+      })
+      .join('');
+  return walk(nodes);
 }
 
 /** Negrita (o cursiva, tachado, código) en varios renglones: cada renglón con texto por separado, como WhatsApp. */

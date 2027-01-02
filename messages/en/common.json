@@ -405,8 +405,8 @@
     }
   },
   "auth": {
-    "title": "Sign in to zerosoft",
-    "sub": "Sign in with Google or with a code we send to your email. There is no password to create.",
+    "title": "Sign in or create your account",
+    "sub": "With Google or with a code we send to your email. If it's your first time, this creates your account. There is no password.",
     "google": "Continue with Google",
     "legal": "By signing in you agree to the <terms>Terms</terms> and <privacy>Privacy</privacy>.",
     "desktopHint": "Continue signing in from your browser. The app comes back here on its own.",
@@ -514,7 +514,7 @@
   "footer": {
     "colExplore": "Explore",
     "tagline": "Made of zeros.",
-    "copyright": "© 2026 zerosoft.ai",
+    "copyright": "© {year} zerosoft.ai",
     "colProduct": "Product",
     "colResources": "Resources",
     "colCompany": "Company",
@@ -733,9 +733,9 @@
       "label": "Developers",
       "title": "A real API.",
       "titleDim": "And signed webhooks.",
-      "p": "Create a key in settings and use Link, CRM, Cal, Track, Docs, Chat, Agents and more over REST. Subscribe to events and verify every delivery with an HMAC signature.",
+      "p": "Create a key in settings and use Link, CRM, Cal, Track, Docs, Forms, Sign and more over REST. Subscribe to events and verify every delivery with an HMAC signature.",
       "b1t": "REST API v1",
-      "b1": "Links; CRM contacts, companies, deals, tasks, pipelines, products and quotes; Cal event types and bookings; and messages to your agents.",
+      "b1": "Links; CRM contacts, companies, deals, tasks, pipelines, products and quotes; and Cal event types and bookings.",
       "b2t": "Personal API keys",
       "b2": "Scoped zs_… keys, shown once and stored hashed. 100 requests per minute.",
       "b3t": "Webhooks",

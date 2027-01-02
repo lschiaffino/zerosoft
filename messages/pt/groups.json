@@ -26,7 +26,7 @@
   },
   "drafts": {
     "pageTitle": "Rascunhos",
-    "desc": "As conversas em que você escreveu algo e não enviou, nesta aba. Enviar ou apagar o campo tira da lista.",
+    "desc": "As conversas em que você escreveu algo e não enviou, salvas neste computador. Enviar ou apagar o campo tira da lista.",
     "open": "Abrir",
     "openLabel": "Abrir a conversa com {name}",
     "discard": "Descartar",
@@ -2140,6 +2140,8 @@
       "gifs": "Painel de GIFs",
       "stickers": "Painel de figurinhas",
       "editLast": "Editar sua última mensagem (com o campo da mensagem vazio)",
+      "voiceFaster": "Mensagem de voz mais rápida (enquanto toca)",
+      "voiceSlower": "Mensagem de voz mais lenta (enquanto toca)",
       "sendDone": "Enviar e fechar a conversa",
       "sendDoneInbox": "Enviar e marcar a conversa como feita",
       "mac": "No Mac, Ctrl+Option ou Cmd+Ctrl."

@@ -12,6 +12,7 @@ import { api, StatusMark, useAgo, useErrorText, useUsd } from './ui';
 import { ModelField, useModelName } from './ModelField';
 import DiffView from './DiffView';
 import { viewedKey } from '@/lib/crew/diff-viewed';
+import { sourceLines, type ContextSource } from '@/lib/crew/diff-context';
 import type { LastRound } from '@/lib/crew/last-round';
 import { followDraftKey, readFollowDraft, writeFollowDraft } from '@/lib/crew/follow-draft';
 import { FIX_HREF, failureHelp } from '@/lib/crew/failure';
@@ -399,6 +400,12 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
     ) : null;
 
   const notesOn = canFollowUp(task);
+  /** Un archivo del diff como estaba en el commit base, para las líneas sin cambios entre bloques (solo la dueña). */
+  const loadBaseFile = async (f: { oldPath: string }): Promise<ContextSource> => {
+    const r = await api<{ file: { text: string } }>(`/api/crew/tasks/${task.id}/diff?path=${encodeURIComponent(f.oldPath)}`);
+    if (!r.ok) throw new Error(r.data.error ?? 'error');
+    return { side: 'old', lines: sourceLines(r.data.file.text) };
+  };
   const canPr = task.mine && task.status === 'done' && task.filesChanged > 0 && !task.prUrl;
   const canPush = canPushPr(task);
   const actions = task.mine ? (
@@ -786,6 +793,7 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
                   onNotes={notesOn ? changeNotes : undefined}
                   viewedKey={viewedKey('task', initial.id)}
                   only={scope === 'last' && diff.lastRound ? diff.lastRound.changed : undefined}
+                  loadFile={task.mine ? loadBaseFile : undefined}
                 />
               )}
             </>
