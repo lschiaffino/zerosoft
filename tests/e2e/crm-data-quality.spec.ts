@@ -1,5 +1,6 @@
 import { expect, test, type Browser } from '@playwright/test';
 import { PHONE, check, setTheme, settle } from './responsive-audit';
+import { waitForHydrated } from './helpers/hydration';
 
 /**
  * CRM › Calidad de datos (lib/crm-data-quality.ts): un admin llega desde
@@ -224,6 +225,8 @@ test('calidad de datos: avisarme de problemas nuevos, prender y apagar, y en los
   await expect(toggle).toBeVisible({ timeout: 60_000 });
   await expect(toggle).toHaveAttribute('role', 'switch');
   await expect(toggle).not.toBeChecked();
+  // Antes de hidratar el clic cambia el checkbox pero no llega a guardarse.
+  await waitForHydrated(toggle);
   await toggle.check();
   await expect.poll(read, { timeout: 60_000 }).toEqual({ inbox: true, email: false });
   await expect(toggle).toBeEnabled();
@@ -233,6 +236,7 @@ test('calidad de datos: avisarme de problemas nuevos, prender y apagar, y en los
   await expect(page.getByTestId('crm-dq-alerts-toggle')).toBeChecked();
   await page.goto('/en/app/crm/settings?tab=notifications', { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('crm-notify-dataQuality-inbox')).toBeChecked();
+  await waitForHydrated(page.getByTestId('crm-notify-dataQuality-email'));
   await page.getByTestId('crm-notify-dataQuality-email').check();
   await page.locator('[data-setting="crm-notifications"] button[type="submit"]').click();
   await expect.poll(read, { timeout: 60_000 }).toEqual({ inbox: true, email: true });
@@ -241,6 +245,7 @@ test('calidad de datos: avisarme de problemas nuevos, prender y apagar, y en los
   await page.goto('/en/app/crm/data-quality', { waitUntil: 'domcontentloaded' });
   const again = page.getByTestId('crm-dq-alerts-toggle');
   await expect(again).toBeChecked();
+  await waitForHydrated(again);
   await again.focus();
   await page.keyboard.press('Space');
   await expect.poll(read, { timeout: 60_000 }).toEqual({ inbox: false, email: false });
@@ -261,6 +266,7 @@ test('calidad de datos: avisarme de problemas nuevos, prender y apagar, y en los
         await expect(p.locator('html')).toHaveAttribute('data-look', look);
         // En la primera vuelta se prende, para ver el switch en los dos estados.
         if (i === 0 && !phone) {
+          await waitForHydrated(p.getByTestId('crm-dq-alerts-toggle'));
           await p.getByTestId('crm-dq-alerts-toggle').check();
           await expect(p.getByTestId('crm-dq-alerts-toggle')).toBeEnabled();
         }
