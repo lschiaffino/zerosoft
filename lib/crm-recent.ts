@@ -2,7 +2,8 @@
  * Registros del CRM vistos hace poco (⌘K en el CRM sin tipear, como "Recently viewed" de Salesforce, que en HubSpot
  * piden hace años: su buscador solo recuerda lo abierto desde la búsqueda). El navegador guarda solo los ids
  * (components/crm/recentRecords.ts): abrir un registro no escribe en la base. Al mostrarlos se resuelven acá, con el
- * acceso de ese momento: el workspace de la sesión, la visibilidad por owner/equipo y los pipelines ocultos. Lo
+ * acceso de ese momento: el workspace de la sesión, la visibilidad por owner/equipo y los pipelines ocultos. También
+ * tickets y leads. Lo
  * borrado o lo que la persona ya no ve no sale.
  */
 import { getDb } from './db';
@@ -52,6 +53,23 @@ export async function listRecentCrmRecords(workspaceId: string, refs: readonly C
       const meta = r.amount != null ? `${r.currency ?? ''} ${r.amount}`.trim() : '';
       found.set(`deal:${r.id}`, { kind: 'deal', id: r.id, label: r.name ?? '', meta });
     }
+  }
+
+  // Tickets y leads: el nombre y la etapa, con la misma visibilidad por owner/equipo que su ficha.
+  for (const [kind, table, stages] of [
+    ['ticket', 'crm_tickets', 'crm_ticket_stages'],
+    ['lead', 'crm_leads', 'crm_lead_stages'],
+  ] as const) {
+    const list = ids(kind);
+    if (!list.length) continue;
+    const s = scopeAnd('x', scope);
+    const rows = (await db
+      .prepare(
+        `SELECT x.id, x.name, st.name AS stage FROM ${table} x LEFT JOIN ${stages} st ON st.id = x.stage_id AND st.user_id = x.user_id
+         WHERE x.user_id = ? AND x.id IN (${marks(list.length)})${s.sql}`,
+      )
+      .all(workspaceId, ...list, ...s.args)) as Array<{ id: string; name: string | null; stage: string | null }>;
+    for (const r of rows) found.set(`${kind}:${r.id}`, { kind, id: r.id, label: r.name ?? '', meta: r.stage ?? '' });
   }
 
   return wanted.map((r) => found.get(`${r.kind}:${r.id}`)).filter((r): r is CrmRecentRow => Boolean(r && r.label));
