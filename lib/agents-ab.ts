@@ -162,14 +162,16 @@ export async function startAbTest(row: AgentRow, versionId: string, percent: num
 export async function stopAbTest(row: AgentRow, personId: string, promote: boolean): Promise<AbResult> {
   const test = parseAbTest(row.ab_test);
   if (!test) return { ok: false, error: 'not_found' };
-  await getDb().prepare('UPDATE agents SET ab_test = NULL, updated_at = ? WHERE id = ? AND user_id = ?').run(new Date().toISOString(), row.id, row.user_id);
-  const { recordAgentChange } = await import('./agents');
-  await recordAgentChange(row.user_id, row.id, personId, 'ab_stopped', { version: test.versionNumber, promoted: promote });
+  // Primero B en vivo: si no se puede (una página o un robot que ya no está),
+  // el test sigue corriendo en vez de perderse con A en vivo.
   if (promote) {
     const { restoreVersion } = await import('./agents-versions');
     const res = await restoreVersion(row.user_id, row.id, test.versionId, personId);
     if (!res.ok) return { ok: false, error: res.error };
   }
+  await getDb().prepare('UPDATE agents SET ab_test = NULL, updated_at = ? WHERE id = ? AND user_id = ?').run(new Date().toISOString(), row.id, row.user_id);
+  const { recordAgentChange } = await import('./agents');
+  await recordAgentChange(row.user_id, row.id, personId, 'ab_stopped', { version: test.versionNumber, promoted: promote });
   return { ok: true, test: null };
 }
 
