@@ -364,6 +364,7 @@ const PATHS: string[] = [
   "/api/chat/widgets/[id]/rules",
   "/api/chat/widgets/[id]/sla",
   "/api/crew/groups",
+  "/api/crew/groups/pr",
   "/api/crew/issues",
   "/api/crew/plan",
   "/api/crew/prefs",

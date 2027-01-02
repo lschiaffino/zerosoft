@@ -362,6 +362,7 @@ const templateTitle = z.string().max(500).transform(normalizeTemplateTitle);
 export const templateSubIssueSchema = z.object({
   title: z.string().trim().min(1).max(500),
   description: z.string().trim().max(20_000).optional(),
+  statusId: id.nullish(),
   priority: issuePriority.nullish(),
   assigneeId: id.nullish(),
   estimate: z.number().int().min(0).max(1000).nullish(),

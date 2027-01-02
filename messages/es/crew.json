@@ -285,7 +285,10 @@
     "plan_too_small": "Hacen falta al menos dos partes con pedido.",
     "file_changed": "El archivo cambió en el workspace desde que lo abriste (puede que lo haya editado el agente). Recargalo para ver la versión nueva.",
     "file_not_found": "Ese archivo ya no está en el workspace.",
-    "preview_not_configured": "La vista previa privada todavía no está configurada en este servidor. Un admin tiene que agregar el dominio de la vista previa."
+    "preview_not_configured": "La vista previa privada todavía no está configurada en este servidor. Un admin tiene que agregar el dominio de la vista previa.",
+    "group_too_few": "Hacen falta al menos dos partes terminadas con cambios.",
+    "group_base_differs": "Las partes arrancaron de commits distintos de la rama base y no se pueden juntar acá. Abrí sus pull requests por separado.",
+    "no_new_changes": "El pull request ya tiene todo lo que cambiaron las partes."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -602,7 +605,22 @@
     "progress": "{done} de {total} listas",
     "part": "Parte {n} de {total}",
     "loading": "Cargando las partes…",
-    "loadError": "No se pudieron cargar las otras partes."
+    "loadError": "No se pudieron cargar las otras partes.",
+    "join": "Juntar en un pull request",
+    "joinHint": "Pone los cambios de las {n} partes terminadas en una rama y abre un solo pull request. Cada parte sigue con su rama.",
+    "joinTitle": "Juntar las partes en un pull request",
+    "joinParts": "Partes que entran",
+    "joinLeft": "Quedan afuera (fallaron, se cancelaron o no tienen cambios)",
+    "joinBodyHint": "Crew suma al final la lista de partes con sus ramas.",
+    "joinOpen": "Abrir pull request",
+    "joinOpening": "Abriendo…",
+    "conflictTitle": "Dos partes cambiaron las mismas líneas",
+    "conflictHelp": "No se abrió nada. Mandale un seguimiento a una de estas partes para que no toque esas líneas, o abrí sus pull requests por separado.",
+    "conflictFile": "{path}: partes {parts}",
+    "prLink": "Pull request #{n} con las partes {parts}",
+    "push": "Subir lo nuevo de las partes",
+    "pushing": "Subiendo…",
+    "pushed": "Listo, quedó en el pull request."
   },
   "plan": {
     "open": "Repartir en varias tareas",

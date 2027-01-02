@@ -123,6 +123,40 @@ describe('vistas de Linear: fechas, agrupado, orden', () => {
     expect(linearDateValue('soon')).toBeNull();
   });
 
+  it('una fecha "es" o "no es" un día (Hoy, Ayer, una fecha) pasa a is / is not', () => {
+    const out = convertLinearFilter(
+      {
+        and: [
+          { dueDate: { eq: 'P0D' } },
+          { createdAt: { eq: '-P1D' } },
+          { updatedAt: { neq: '2026-12-31T00:00:00.000Z' } },
+        ],
+      },
+      resolver(),
+    );
+    expect(out.dropped).toBe(0);
+    expect(out.rules).toEqual([
+      { field: 'due', op: 'is', values: ['today'] },
+      { field: 'created', op: 'is', values: ['-1d'] },
+      { field: 'updated', op: 'is_not', values: ['2026-12-31'] },
+    ]);
+    expect(normalizeFilter({ match: out.match, rules: out.rules }).rules).toEqual(out.rules);
+    // Igual en un OR arriba, cada parte una regla.
+    expect(convertLinearFilter({ or: [{ dueDate: { eq: 'P0D' } }, { priority: { eq: 1 } }] }, resolver()).rules).toEqual([
+      { field: 'due', op: 'is', values: ['today'] },
+      { field: 'priority', op: 'is', values: ['urgent'] },
+    ]);
+  });
+
+  it('lo que una regla de fecha no expresa se cuenta y no se adivina', () => {
+    // Track compara un solo día por regla: un OR de días del mismo campo no se junta.
+    const merged = convertLinearFilter({ priority: { eq: 1 }, or: [{ dueDate: { eq: 'P0D' } }, { dueDate: { eq: '-P1D' } }] }, resolver());
+    expect(merged.rules).toEqual([{ field: 'priority', op: 'is', values: ['urgent'] }]);
+    expect(merged.dropped).toBe(1);
+    expect(convertLinearFilter({ dueDate: { in: ['P0D', 'P1D'] } }, resolver()).dropped).toBe(1);
+    expect(convertLinearFilter({ dueDate: { eq: 'pronto' } }, resolver()).dropped).toBe(1);
+  });
+
   it('agrupado, orden, layout y completados', () => {
     expect(linearGrouping('workflowState', 'team')).toBe('status');
     expect(linearGrouping('project', 'workspace')).toBe('plan');

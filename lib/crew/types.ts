@@ -422,6 +422,27 @@ export function prBodyFor(r: { prompt: string; agent: string; branch: string; ba
   return lines.join('\n');
 }
 
+/** El PR que junta las partes de un pedido repartido (solo lo ve quien lo creó). `parts`: los números de parte que entraron. */
+export interface GroupPrDto {
+  url: string;
+  number: number;
+  branch: string;
+  parts: number[];
+  updatedAt: string;
+}
+
+/**
+ * La descripción del PR que junta las partes: el texto de la dueña (o el título del pedido), la lista de las partes
+ * que entraron con su rama, y las que quedaron afuera. En inglés, como el resto de lo que Crew escribe en GitHub.
+ */
+export function groupPrBody(r: { title: string; text?: string; parts: Array<{ part: number; title: string; branch: string }>; left: Array<{ part: number; title: string }>; baseBranch: string; branch: string }): string {
+  const text = cleanPrBody(r.text);
+  const lines = [text || clip(r.title, 300), '', 'Parts:', ...r.parts.map((p) => `- Part ${p.part}: ${clip(p.title, 200)} (\`${p.branch}\`)`)];
+  if (r.left.length) lines.push('', 'Left out (failed, canceled or without changes):', ...r.left.map((p) => `- Part ${p.part}: ${clip(p.title, 200)}`));
+  lines.push('', `Joined by Crew (zerosoft) from ${r.parts.length} agents working in parallel, branch \`${r.branch}\` from \`${r.baseBranch}\`.`);
+  return lines.join('\n');
+}
+
 /** Lo que entra en el texto de un PR o de un commit que escribe (o revisa) la dueña. */
 export const PR_TEXT = {
   title: 120,
