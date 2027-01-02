@@ -7370,7 +7370,8 @@
       "approval": "Pedem uma aprovação a você ou respondem a sua",
       "documentView": "Alguém abre um documento ou assiste a um vídeo que você mandou",
       "sequence": "Uma sequência sua é pausada",
-      "follow": "Atividade num registro que você segue"
+      "follow": "Atividade num registro que você segue",
+      "dataQuality": "Aparecem problemas novos de qualidade de dados no workspace (admins)"
     }
   },
   "attribution": {
@@ -7824,7 +7825,12 @@
       "failed": "{rows} linhas, {errors} mensagens",
       "errorFile": "Arquivo de erros"
     },
-    "none": "Nenhum"
+    "none": "Nenhum",
+    "alerts": {
+      "label": "Me avisar de problemas novos",
+      "help": "Uma vez por hora, se um tipo de problema ou os duplicados crescerem, você recebe um aviso com quantos são novos. Também por email se ativar em Configurações do CRM › Avisos.",
+      "error": "Não foi possível salvar o aviso. Tente de novo."
+    }
   },
   "meetingInvite": {
     "toggle": "Enviar convite de calendário",

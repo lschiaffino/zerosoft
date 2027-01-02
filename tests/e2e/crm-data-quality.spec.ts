@@ -202,3 +202,75 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
   }
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+/**
+ * Avisarme de problemas nuevos: el admin lo prende desde la página (empieza apagado), queda prendido al volver y en
+ * Ajustes del CRM › Avisos, donde suma el email; lo apaga con el teclado y se apagan la bandeja y el email.
+ * Después el switch en los cinco aspectos: claro a 1280 y oscuro a 390, sin scroll lateral.
+ */
+test('calidad de datos: avisarme de problemas nuevos, prender y apagar, y en los cinco aspectos', async ({ browser, baseURL }) => {
+  test.setTimeout(420_000);
+  const email = `dq-alerts-${uid()}@crm-dq-e2e.test`;
+  const setup = await contextFor(browser, baseURL!, email, false, 'light');
+  await ok(setup.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'Data quality alerts', locale: 'en', apps: ['crm'] } }));
+  await setup.request.post('/api/tours', { data: { kind: 'off', off: true } });
+  type Prefs = { prefs: Record<string, { inbox: boolean; email: boolean }> };
+  const read = async () => (await ok<Prefs>(setup.request.get('/api/crm/notify-prefs'))).prefs.dataQuality;
+  expect(await read()).toEqual({ inbox: false, email: false });
+
+  const page = await setup.newPage();
+  await page.goto('/en/app/crm/data-quality', { waitUntil: 'domcontentloaded' });
+  const toggle = page.getByTestId('crm-dq-alerts-toggle');
+  await expect(toggle).toBeVisible({ timeout: 60_000 });
+  await expect(toggle).toHaveAttribute('role', 'switch');
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect.poll(read, { timeout: 60_000 }).toEqual({ inbox: true, email: false });
+  await expect(toggle).toBeEnabled();
+
+  // Al volver sigue prendido, y en Ajustes del CRM › Avisos también; el email se suma desde ahí.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('crm-dq-alerts-toggle')).toBeChecked();
+  await page.goto('/en/app/crm/settings?tab=notifications', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('crm-notify-dataQuality-inbox')).toBeChecked();
+  await page.getByTestId('crm-notify-dataQuality-email').check();
+  await page.locator('[data-setting="crm-notifications"] button[type="submit"]').click();
+  await expect.poll(read, { timeout: 60_000 }).toEqual({ inbox: true, email: true });
+
+  // Apagarlo con el teclado apaga los dos canales.
+  await page.goto('/en/app/crm/data-quality', { waitUntil: 'domcontentloaded' });
+  const again = page.getByTestId('crm-dq-alerts-toggle');
+  await expect(again).toBeChecked();
+  await again.focus();
+  await page.keyboard.press('Space');
+  await expect.poll(read, { timeout: 60_000 }).toEqual({ inbox: false, email: false });
+  await expect(again).not.toBeChecked();
+  await setup.close();
+
+  const errors: string[] = [];
+  for (const [i, look] of LOOKS.entries()) {
+    for (const phone of [false, true]) {
+      const theme = phone ? 'dark' : 'light';
+      const ctx = await contextFor(browser, baseURL!, email, phone, theme);
+      try {
+        await ok(ctx.request.put('/api/profile/look', { data: { look } }));
+        const p = await ctx.newPage();
+        p.on('pageerror', (e) => errors.push(`${p.url()} pageerror ${e.message}`));
+        await p.goto('/en/app/crm/data-quality', { waitUntil: 'domcontentloaded' });
+        await settle(p);
+        await expect(p.locator('html')).toHaveAttribute('data-look', look);
+        // En la primera vuelta se prende, para ver el switch en los dos estados.
+        if (i === 0 && !phone) {
+          await p.getByTestId('crm-dq-alerts-toggle').check();
+          await expect(p.getByTestId('crm-dq-alerts-toggle')).toBeEnabled();
+        }
+        await expect(p.getByTestId('crm-dq-alerts')).toBeVisible();
+        await check(p, `crm dq alerts ${look} ${theme} ${phone ? 390 : 1280}`, { tap: phone });
+        if (SHOTS) await p.screenshot({ path: `${SHOTS}/crm-dq-alerts-${look}-${theme}-${phone ? 390 : 1280}.png` });
+      } finally {
+        await ctx.close();
+      }
+    }
+  }
+  expect(errors, errors.join('\n')).toEqual([]);
+});

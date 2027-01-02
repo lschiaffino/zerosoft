@@ -104,6 +104,8 @@ export async function GET(req: NextRequest) {
   const dueTasks = await fireDueTasks();
   // CRM: email diario con las tareas del día (desde las 8 locales; claim por persona y día).
   const taskDigests = await import('@/lib/crm-task-digest').then((m) => m.runTaskDigests()).catch(() => null);
+  // CRM: aviso a los admins suscritos cuando crecen los problemas de calidad de datos (claim por workspace).
+  const crmDataQualityAlerts = await import('@/lib/crm-data-quality-alerts').then((m) => m.runDataQualityAlerts()).catch(() => null);
   // CRM: dashboards por email (diario, semanal o mensual; claim por fila; cada destinatario con su visibilidad).
   const crmDashboardEmails = await import('@/lib/crm-dashboard-schedules')
     .then((m) => m.runDashboardSchedules({ budgetMs: 20_000 }))
@@ -277,6 +279,6 @@ export async function GET(req: NextRequest) {
     .catch(() => null);
   // Pedidos del asistente que no llegaron a su issue de GitHub (solo con BACKLOG_GITHUB_*).
   const backlogIssues = await syncPendingBacklogIssues({ limit: 20 }).catch(() => null);
-  return NextResponse.json({ waArchiveHealth, shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, peopleTaskReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, crmActivityCriteria, crmScheduledEmails, taskDigests, crmDashboardEmails, socialReports, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackInitiativeReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
+  return NextResponse.json({ waArchiveHealth, shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, peopleTaskReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, crmActivityCriteria, crmScheduledEmails, taskDigests, crmDataQualityAlerts, crmDashboardEmails, socialReports, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackInitiativeReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
     docsDomainsPurged, linkPreviewsPruned, flowPruned, flow, emailSync, outlookSync, sequences, voice, scoring, agentKnowledge, agentAlerts, agentQuality, agentRedacted, robots, ideas, backlogIssues });
 }

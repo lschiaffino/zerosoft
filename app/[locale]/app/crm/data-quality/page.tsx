@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
-import { isWorkspaceAdmin, requireUser } from '@/lib/session';
+import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { DQ_KINDS, DQ_LIST_MAX, formattingIssues, hasAutoFix, isLowUsage, isUnused, propertyUsage, type DqIssue, type DqKind } from '@/lib/crm-data-quality';
 import { findDuplicateContacts } from '@/lib/crm-contact-email';
 import { findDuplicateCompanies } from '@/lib/crm-company-merge';
@@ -10,6 +10,8 @@ import { getUserTimeZone } from '@/lib/user-tz';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import DataQualityFix from '@/components/crm/DataQualityFix';
+import DataQualityAlertToggle from '@/components/crm/DataQualityAlertToggle';
+import { getCrmNotifyPrefs } from '@/lib/crm-notify-prefs';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,13 +45,14 @@ export default async function CrmDataQualityPage(props: DataQualityPageProps) {
 
   const tabParam = typeof sp.tab === 'string' ? sp.tab : '';
   const tab: Tab = (TABS as readonly string[]).includes(tabParam) ? (tabParam as Tab) : 'formatting';
-  const [issues, properties, dupContacts, dupCompanies, imports, timeZone] = await Promise.all([
+  const [issues, properties, dupContacts, dupCompanies, imports, timeZone, notify] = await Promise.all([
     formattingIssues(user.id),
     propertyUsage(user.id),
     findDuplicateContacts(user.id),
     findDuplicateCompanies(user.id),
     sessionImportViewer(user).then((v) => listImportHistory(v, 20)),
     getUserTimeZone(),
+    getCrmNotifyPrefs(realUserId(user)),
   ]);
   const badImports = imports.filter((i) => !i.undoneAt && (i.failedRows > 0 || i.errors > 0));
   const unused = properties.filter(isUnused);
@@ -85,6 +88,8 @@ export default async function CrmDataQualityPage(props: DataQualityPageProps) {
   return (
     <div className="ui-page crm-list-page crm-dq-page">
       <PageHeader title={t('title')} description={t('description')} />
+
+      <DataQualityAlertToggle initial={notify.dataQuality.inbox || notify.dataQuality.email} />
 
       <div className="stat-cards crm-dq-cards" data-testid="crm-dq-summary">
         <Link href="/app/crm/data-quality" className="panel stat-card crm-dq-card" data-testid="crm-dq-card-formatting">

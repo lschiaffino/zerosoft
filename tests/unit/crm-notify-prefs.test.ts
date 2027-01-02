@@ -18,6 +18,7 @@ import {
   crmNotifyPrefsDiff,
   defaultCrmNotifyPrefs,
   mergeCrmNotifyPrefs,
+  OPT_IN_EVENTS,
   OWN_EMAIL_EVENTS,
 } from '@/lib/crm-notify-prefs-shared';
 import { createCrmNotification, crmNotifyAllows, getCrmNotifyPrefs, setCrmNotifyPrefs } from '@/lib/crm-notify-prefs';
@@ -54,15 +55,16 @@ const assignedTo = (personId: string, recordId: string) =>
   >;
 
 describe('avisos del CRM: preferencias (puro)', () => {
-  it('por defecto todo a la bandeja; email solo en los eventos que ya mandaban el suyo', () => {
+  it('por defecto todo a la bandeja (salvo los que hay que pedir); email solo en los eventos que ya mandaban el suyo', () => {
     const d = defaultCrmNotifyPrefs();
     expect(Object.keys(d)).toEqual([...CRM_NOTIFY_EVENTS]);
     for (const e of CRM_NOTIFY_EVENTS) {
       expect(Object.keys(d[e])).toEqual([...CRM_NOTIFY_CHANNELS]);
-      expect(d[e].inbox).toBe(true);
+      expect(d[e].inbox).toBe(!OPT_IN_EVENTS.has(e));
       expect(d[e].email).toBe(OWN_EMAIL_EVENTS.has(e));
     }
     expect([...OWN_EMAIL_EVENTS].sort()).toEqual(['mention', 'taskDue']);
+    expect([...OPT_IN_EVENTS]).toEqual(['dataQuality']);
   });
 
   it('merge ignora eventos, canales y valores que no existen; el diff guarda solo lo distinto', () => {
@@ -175,7 +177,7 @@ describe('avisos del CRM: /api/crm/notify-prefs', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { prefs: Record<string, { inbox: boolean; email: boolean }>; events: string[] };
     expect(body.events).toEqual([...CRM_NOTIFY_EVENTS]);
-    for (const e of CRM_NOTIFY_EVENTS) expect(body.prefs[e]).toEqual({ inbox: true, email: true });
+    for (const e of CRM_NOTIFY_EVENTS) expect(body.prefs[e]).toEqual({ inbox: !OPT_IN_EVENTS.has(e), email: true });
     expect((await put({ nope: { email: true } })).status).toBe(400);
     expect((await put({ quote: { sms: true } })).status).toBe(400);
     expect((await put({ quote: { email: 'yes' } })).status).toBe(400);

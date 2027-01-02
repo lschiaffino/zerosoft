@@ -5,8 +5,10 @@
  * Por defecto todo llega a la bandeja, como antes. Por email, lo que ya
  * mandaba su email (las menciones y los recordatorios de tareas); el resto,
  * si la persona lo prende, llega con un email corto con el mismo texto.
+ * Los avisos de calidad de datos (problemas nuevos en el workspace) son solo
+ * para admins y empiezan apagados: se prenden desde CRM › Calidad de datos.
  */
-export const CRM_NOTIFY_EVENTS = ['assigned', 'mention', 'taskDue', 'form', 'quote', 'approval', 'documentView', 'sequence', 'follow'] as const;
+export const CRM_NOTIFY_EVENTS = ['assigned', 'mention', 'taskDue', 'form', 'quote', 'approval', 'documentView', 'sequence', 'follow', 'dataQuality'] as const;
 export type CrmNotifyEvent = (typeof CRM_NOTIFY_EVENTS)[number];
 
 export const CRM_NOTIFY_CHANNELS = ['inbox', 'email'] as const;
@@ -17,9 +19,15 @@ export type CrmNotifyPrefs = Record<CrmNotifyEvent, Record<CrmNotifyChannel, boo
 /** Eventos que ya mandan su propio email (con su texto y su link). */
 export const OWN_EMAIL_EVENTS: ReadonlySet<CrmNotifyEvent> = new Set(['mention', 'taskDue']);
 
+/** Eventos que empiezan apagados en los dos canales (hay que pedirlos). */
+export const OPT_IN_EVENTS: ReadonlySet<CrmNotifyEvent> = new Set(['dataQuality']);
+
+/** Eventos solo para admins del workspace (la pantalla de avisos no se los muestra al resto). */
+export const ADMIN_ONLY_EVENTS: ReadonlySet<CrmNotifyEvent> = new Set(['dataQuality']);
+
 export function defaultCrmNotifyPrefs(): CrmNotifyPrefs {
   const out = {} as CrmNotifyPrefs;
-  for (const e of CRM_NOTIFY_EVENTS) out[e] = { inbox: true, email: OWN_EMAIL_EVENTS.has(e) };
+  for (const e of CRM_NOTIFY_EVENTS) out[e] = OPT_IN_EVENTS.has(e) ? { inbox: false, email: false } : { inbox: true, email: OWN_EMAIL_EVENTS.has(e) };
   return out;
 }
 
