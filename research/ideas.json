@@ -4762,5 +4762,43 @@
     "product": "analytics",
     "kind": "idea",
     "parity": "audit"
+  },
+  {
+    "title": "Board: Sort the board list by name, creation or last update",
+    "description": "Miro lets you order the boards on your dashboard by last opened, last modified, creation date, name and owner (https://help.miro.com/hc/en-us), and Excalidraw+ lists scenes by name and date (https://plus.excalidraw.com/changelog). Our list in components/board/BoardList.tsx only ordered by last update with starred first and gave no way to change it. With 30 boards a team looks for one by name or wants the oldest first. First scope: a Sort by menu with recently updated, recently created and name A to Z, remembered per browser.",
+    "product": "board",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2027-01-02-1215-board-list-sort"
+  },
+  {
+    "title": "Board: Switch the board list between cards and a compact table",
+    "description": "Miro's dashboard has a list view with columns for name, owner, last opened and space (https://help.miro.com/hc/en-us). Our list (components/board/BoardList.tsx) is only a grid of thumbnail cards, which wastes space once a workspace has dozens of boards and hides who edited last. A small team that keeps many retro and planning boards wants to scan names and dates quickly. First scope: a cards/table toggle remembered per browser, with name, folder, last editor, created and updated columns, and the same row menu.",
+    "product": "board",
+    "kind": "idea"
+  },
+  {
+    "title": "Board: Filter the board list by starred, shared or restricted",
+    "description": "Miro's dashboard filters boards by owner, space and shared with me (https://help.miro.com/hc/en-us). Our list has folders and search by name or content but no filter by state (components/board/BoardList.tsx, lib/boards.ts listBoards). Someone who wants to review which boards are open to guests has to open them one by one. First scope: chips for Starred, Shared link and Restricted that combine with the folder view and the search.",
+    "product": "board",
+    "kind": "idea"
+  },
+  {
+    "title": "Board: Select several boards to move, star or delete together",
+    "description": "Miro lets you select multiple boards on the dashboard to move, duplicate or delete them in one go (https://help.miro.com/hc/en-us). In our list every action (components/board/BoardList.tsx, RowMenu) works on one board at a time, so tidying 20 old workshop boards into a folder is 20 dialogs. It matters after a quarter of workshops, when the list fills up. First scope: a checkbox on each card, a selection bar with Move to folder, Star and Delete (to the trash, with undo), keyboard friendly.",
+    "product": "board",
+    "kind": "idea"
+  },
+  {
+    "title": "Board: Copy the board link and download the scene from the list menu",
+    "description": "Excalidraw+ shows a copy link action on each scene in the dashboard (https://plus.excalidraw.com/changelog) and Miro has Copy board link in the card menu (https://help.miro.com/hc/en-us). Our card menu (components/board/BoardList.tsx) has rename, star, duplicate, move and delete only; to share or back up a board you must open it first. Teams paste board links in chat all day. First scope: Copy link (respecting the board's access) and Download .excalidraw in the row menu, with a confirmation toast.",
+    "product": "board",
+    "kind": "idea"
+  },
+  {
+    "title": "Board: Add a Recently opened view to the list and Cmd+K",
+    "description": "Miro's dashboard opens on Recent, ordered by when you last opened each board (https://help.miro.com/hc/en-us). We only store updated_at (lib/boards-schema.ts), so a board you read every day but never edit sinks to the bottom of the list. For a small team the board they open daily is often a reference one. First scope: record last opened per person, a Recently opened sort and a section at the top of the Cmd+K results.",
+    "product": "board",
+    "kind": "idea"
   }
 ]

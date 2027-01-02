@@ -443,6 +443,12 @@
     "done": "{count, plural, one {Se importó # pizarra} other {Se importaron # pizarras}}",
     "tooMany": "El archivo tiene demasiados elementos (hasta 50.000) o pasa el tamaño máximo."
   },
+  "sort": {
+    "label": "Ordenar por",
+    "updated": "Modificadas hace poco",
+    "created": "Creadas hace poco",
+    "name": "Nombre (A a Z)"
+  },
   "search": {
     "label": "Buscar pizarras",
     "placeholder": "Buscar por nombre o contenido",

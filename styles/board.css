@@ -1098,3 +1098,7 @@ section.board-templates { padding: 0; }
   background: var(--bg);
   color: var(--brand-gray-1);
 }
+
+/* Orden de la lista */
+.board-sort { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--brand-gray-1); }
+.board-sort select.select { max-width: 100%; }

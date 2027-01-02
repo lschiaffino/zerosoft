@@ -1,6 +1,7 @@
 'use client';
 
 import { starredFirst } from '@/lib/board-stars-order';
+import { BOARD_SORTS, parseBoardListSort, sortBoards, type BoardListSort } from '@/lib/board-sort';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -31,6 +32,8 @@ function localStore(): Storage | null {
 }
 /** Plantillas plegadas o abiertas: se recuerda por navegador. */
 const TEMPLATES_KEY = 'board.templates.collapsed';
+/** Orden de la lista: se recuerda por navegador. */
+const SORT_KEY = 'board.list.sort';
 const SEARCH_DEBOUNCE_MS = 250;
 
 /** Qué se ve: todas, una carpeta o la papelera. */
@@ -102,16 +105,27 @@ export default function BoardList({
   const promptInput = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
   const [templatesCollapsed, setTemplatesCollapsed] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [sort, setSort] = useState<BoardListSort>('updated');
   const fileRef = useRef<HTMLInputElement>(null);
   const started = useRef(false);
 
   useEffect(() => {
     try {
       setTemplatesCollapsed(window.localStorage.getItem(TEMPLATES_KEY) === '1');
+      setSort(parseBoardListSort(window.localStorage.getItem(SORT_KEY)));
     } catch {
       // Sin storage: quedan abiertas.
     }
   }, []);
+
+  function changeSort(next: BoardListSort) {
+    setSort(next);
+    try {
+      window.localStorage.setItem(SORT_KEY, next);
+    } catch {
+      // Sin storage: vale solo para esta visita.
+    }
+  }
 
   function toggleTemplates(open: boolean) {
     setTemplatesCollapsed(!open);
@@ -526,7 +540,7 @@ export default function BoardList({
   );
 
   const folder = view.kind === 'folder' ? folders.find((f) => f.id === view.id) ?? null : null;
-  const shown = searchingNow ? (results ?? []) : starredFirst(view.kind === 'folder' ? boards.filter((b) => b.folder_id === view.id) : boards, starred);
+  const shown = searchingNow ? (results ?? []) : starredFirst(sortBoards(view.kind === 'folder' ? boards.filter((b) => b.folder_id === view.id) : boards, sort), starred);
   const folderName = (id: string | null | undefined) => (id ? folders.find((f) => f.id === id)?.name ?? null : null);
   const localShown = view.kind === 'folder' ? localBoards.filter((b) => b.folderId === view.id) : localBoards;
 
@@ -573,7 +587,7 @@ export default function BoardList({
               aria-label={t('list.rename')}
             />
           ) : (
-            <Link href={`/app/board/${b.id}`} className="board-card-name">
+            <Link href={`/app/board/${b.id}`} className="board-card-name" data-testid="board-card-name">
               {b.name}
             </Link>
           )}
@@ -624,6 +638,18 @@ export default function BoardList({
             data-testid="board-search"
           />
         </label>
+        {!searchingNow && view.kind !== 'trash' && boards.length > 1 && (
+          <label className="board-sort">
+            <span>{t('sort.label')}</span>
+            <select className="select" value={sort} onChange={(e) => changeSort(parseBoardListSort(e.target.value))} data-testid="board-sort">
+              {BOARD_SORTS.map((key) => (
+                <option key={key} value={key}>
+                  {t(`sort.${key}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <nav className="board-folders" aria-label={t('folders.title')}>
           <button type="button" className="board-folder-tab" aria-current={view.kind === 'all' && !searchingNow ? 'page' : undefined} onClick={() => setViewAndUrl({ kind: 'all' })}>
             {t('folders.all')}
