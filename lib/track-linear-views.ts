@@ -15,7 +15,7 @@
  * un AND sobre campos distintos, "cycle activo", milestones, SLA...) no se
  * inventa: se cuenta en `dropped` y la vista se importa con el resto.
  */
-import { NONE_VALUE, type FilterMatch, type FilterRule } from './track-filter';
+import { fieldKind, NONE_VALUE, type FilterMatch, type FilterRule } from './track-filter';
 import { clip, linearStateCategory, normalizeDate } from './track-import-map';
 import type { ListLayout } from './track-issue-list';
 import type { IssueGroupBy, IssueSort } from './track-views';
@@ -296,7 +296,9 @@ function conditionToRules(field: string, value: unknown, r: LinearViewResolver, 
     for (const [k, c] of Object.entries(value)) {
       // Track compara "antes de" y "después de" sin incluir el día: lte y gte corren un día.
       const shift = k === 'lte' ? 1 : k === 'gte' ? -1 : 0;
-      const op = k === 'lt' || k === 'lte' ? 'before' : k === 'gt' || k === 'gte' ? 'after' : null;
+      // eq / neq: un día calendario (Hoy, Ayer o una fecha), como el "is / is not" de Track.
+      const op =
+        k === 'lt' || k === 'lte' ? 'before' : k === 'gt' || k === 'gte' ? 'after' : k === 'eq' ? 'is' : k === 'neq' ? 'is_not' : null;
       const day = op ? linearDateValue(c, shift) : null;
       if (!op || !day) return null;
       rules.push({ field: target, op, values: [day] });
@@ -343,7 +345,8 @@ function mergeOr(parts: unknown[], r: LinearViewResolver, q: { text: string }): 
     if (!rules || rules.length !== 1) return null;
     const rule = rules[0];
     const values = rule.op === 'empty' ? [NONE_VALUE] : rule.op === 'is' ? rule.values : null;
-    if (!values || rule.field === 'relation' || rule.field === 'hierarchy') return null;
+    // Una regla de fecha compara un solo día: "hoy o ayer" no entra en una regla.
+    if (!values || rule.field === 'relation' || rule.field === 'hierarchy' || fieldKind(rule.field) === 'date') return null;
     if (merged && merged.field !== rule.field) return null;
     const prev: string[] = merged ? merged.values : [];
     merged = { field: rule.field, op: 'is', values: [...new Set([...prev, ...values])] };

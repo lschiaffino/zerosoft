@@ -41,15 +41,15 @@ export async function templateIssueProps(template: TrackIssueTemplateRow, projec
   return props;
 }
 
-/** Al guardar la plantilla: cada asignado de sus sub-issues tiene que poder ser asignado en el team. */
+/** Al guardar la plantilla: el estado de cada sub-issue es del team y su asignado puede ser asignado ahí. */
 export async function invalidSubIssueRefs(
   project: TrackProjectRow,
-  subIssues: Array<{ assigneeId?: string | null }> | undefined,
+  subIssues: Array<{ statusId?: string | null; assigneeId?: string | null }> | undefined,
   ownerId: string,
 ): ReturnType<typeof validateIssueRefs> {
   for (const s of subIssues ?? []) {
-    if (!s.assigneeId) continue;
-    const invalid = await validateIssueRefs(project, { assigneeId: s.assigneeId }, { ownerId });
+    if (!s.assigneeId && !s.statusId) continue;
+    const invalid = await validateIssueRefs(project, { statusId: s.statusId ?? null, assigneeId: s.assigneeId ?? null }, { ownerId });
     if (invalid) return invalid;
   }
   return null;
@@ -57,7 +57,7 @@ export async function invalidSubIssueRefs(
 
 /**
  * Crea los sub-issues de la plantilla bajo `parent` (lib/track-template-sub-issues.ts).
- * Un asignado que ya no está en el team queda sin asignar. Devuelve los creados.
+ * Un asignado que ya no está en el team queda sin asignar, y un estado que ya no existe, sin poner. Devuelve los creados.
  */
 export async function createTemplateSubIssues(args: {
   template: TrackIssueTemplateRow;
@@ -79,6 +79,8 @@ export async function createTemplateSubIssues(args: {
   const created: TrackIssueWithStatus[] = [];
   for (const payload of payloads) {
     if (payload.assigneeId && (await validateIssueRefs(project, { assigneeId: payload.assigneeId }, { ownerId }))) payload.assigneeId = null;
+    // Un estado borrado después de guardar la plantilla: el sub-issue entra con el de entrada del team.
+    if (payload.statusId && (await validateIssueRefs(project, { statusId: payload.statusId }, { ownerId }))) payload.statusId = null;
     created.push(await createIssue(project.id, creatorId, payload, { source: args.source ?? 'app' }));
   }
   return created;

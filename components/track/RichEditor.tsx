@@ -874,7 +874,8 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
       }
       const rect = r.getBoundingClientRect();
       const w = wrap.getBoundingClientRect();
-      const width = onCommentRef.current ? 264 : 228;
+      // Ancho aproximado de la barra (un botón más desde el subrayado), para centrarla sin salirse.
+      const width = onCommentRef.current ? 298 : 262;
       // Arriba de la selección (como Linear); si no entra en la pantalla, abajo.
       setToolbar({
         top: rect.top - 40 < 0 ? rect.bottom - w.top + 6 : rect.top - w.top - 40,
@@ -885,10 +886,11 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     return () => document.removeEventListener('selectionchange', onSel);
   }, []);
 
-  function format(kind: 'bold' | 'italic' | 'strike' | 'code' | 'link') {
+  function format(kind: 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'link') {
     rootRef.current?.focus();
     if (kind === 'bold') exec('bold');
     else if (kind === 'italic') exec('italic');
+    else if (kind === 'underline') exec('underline');
     else if (kind === 'strike') exec('strikeThrough');
     else if (kind === 'code') {
       const r = caretRange();
@@ -1109,7 +1111,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
         }
       }
       const r = caretRange();
-      if (!inCode && r && r.startContainer.nodeType === 3 && '*_~`'.includes(native.data) && !r.startContainer.parentElement?.closest('code')) {
+      if (!inCode && r && r.startContainer.nodeType === 3 && '*_~`+'.includes(native.data) && !r.startContainer.parentElement?.closest('code')) {
         const node = r.startContainer as Text;
         const rule = inlineRuleFor(node.data.slice(0, r.startOffset));
         if (rule) {
@@ -1366,8 +1368,9 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
       e.preventDefault();
       format('code');
     } else if (!e.shiftKey && key === 'u') {
-      // Sin subrayado: markdown no lo tiene.
+      // Subrayado: se guarda como ++texto++ (lib/track-markdown.ts).
       e.preventDefault();
+      format('underline');
     } else if (!e.shiftKey && key === 'k' && !caretRange()?.collapsed) {
       // Con texto elegido ⌘K hace un link (sin abrir la paleta), como en Linear.
       e.preventDefault();
@@ -1514,6 +1517,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
             [
               ['bold', 'bold', 'Meta+B', () => format('bold')],
               ['italic', 'italic', 'Meta+I', () => format('italic')],
+              ['underline', 'underline', 'Meta+U', () => format('underline')],
               ['strike', 'strike', 'Meta+Shift+X', () => format('strike')],
               ['slash.bullet', 'list', undefined, () => blockFromBar({ kind: 'bullet' })],
               ['slash.numbered', 'numbered', undefined, () => blockFromBar({ kind: 'numbered' })],
@@ -1774,6 +1778,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
               [
                 ['bold', 'bold', 'Meta+B'],
                 ['italic', 'italic', 'Meta+I'],
+                ['underline', 'underline', 'Meta+U'],
                 ['strike', 'strike', 'Meta+Shift+X'],
                 ['code', 'code', 'Meta+E'],
                 ['link', 'link', 'Meta+K'],

@@ -208,6 +208,17 @@ export function entriesCsv(
 }
 
 /** Nombre limpio: una línea, sin espacios de más, acotado. */
+/**
+ * El cliente que ya tiene ese nombre (mismas reglas que el servidor: espacios
+ * colapsados y sin distinguir mayúsculas), para reusarlo en vez de crear un
+ * duplicado que el servidor rechaza.
+ */
+export function findClientByName<T extends { name: string }>(clients: readonly T[], raw: unknown): T | null {
+  const name = cleanName(raw).toLowerCase();
+  if (!name) return null;
+  return clients.find((c) => cleanName(c.name).toLowerCase() === name) ?? null;
+}
+
 export function cleanName(raw: unknown, max = MAX_NAME): string {
   return String(raw ?? '')
     .replace(/[\r\n\t]+/g, ' ')
