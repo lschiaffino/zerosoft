@@ -279,6 +279,15 @@ describe('WhatsApp → zerosoft', () => {
     expect(archives).toEqual([{ chat: gid, archive: true }]);
   });
 
+  it('Evolution: forceRange manda el rango solo con la hora del mensaje más nuevo, sin clave (parche 0029)', async () => {
+    const lid = '204700000005211@lid';
+    const pn = '5491100005211@s.whatsapp.net';
+    const archives = evolutionWith({ [pn]: [{ id: 'OUT4', fromMe: true, ts: 1_800_000_200 }] });
+    const p = evolutionProvider({ baseUrl: 'https://evo.example.test', apiKey: 'k', session: 'zs' });
+    await p.archiveChat!(lid, true, { id: 'R3', fromMe: false, timestamp: 1_800_000_150 }, pn, 1_800_000_100, { forceRange: true });
+    expect(archives).toEqual([{ chat: lid, archive: true, lastActivity: 1_800_000_200, forceRange: true }]);
+  });
+
   it('Evolution: un grupo no busca por otro id', async () => {
     const gid = '120363000000005208@g.us';
     const archives = evolutionWith({});
