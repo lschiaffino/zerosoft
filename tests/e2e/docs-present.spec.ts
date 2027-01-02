@@ -120,6 +120,48 @@ test('Docs: Present from here in the block menu opens the slide that holds the b
   await expect(page.getByTestId('docs-present-count')).toContainText('1 / 4');
 });
 
+test('Docs: a database slide presented from the editor keeps its person column with names', async ({ page, request }) => {
+  const { rows: members } = (await (await request.get('/api/docs/members')).json()) as { rows: Array<{ id: string; name?: string | null; email: string }> };
+  const me = members[0];
+  const name = me.name?.trim() || me.email;
+  const T = '2026-01-01T00:00:00.000Z';
+  const doc = (await (await request.post('/api/docs/pages', { data: { title: `People ${uid()}` } })).json()) as { id: string };
+  const saved = await request.patch(`/api/docs/pages/${doc.id}`, {
+    data: {
+      content: [
+        {
+          id: 'db',
+          type: 'database',
+          content: '',
+          db: {
+            title: 'Tasks',
+            properties: [
+              { id: 'n', name: 'Name', type: 'title' },
+              { id: 'who', name: 'Owner', type: 'person' },
+            ],
+            rows: [{ id: 'r1', values: { n: 'Write the plan', who: [me.id] }, created_at: T, updated_at: T }],
+            views: [{ id: 'v', name: '', type: 'table' }],
+          },
+        },
+      ],
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Page options' }).click();
+  await page.getByTestId('docs-present-open').click();
+  const deck = page.getByTestId('docs-present');
+  await expect(deck).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('docs-present-count')).toContainText('2 / 2');
+  const table = deck.getByTestId('docs-database-readonly');
+  await expect(table).toContainText('Write the plan');
+  // Antes la columna de personas desaparecía de la diapositiva (el editor no pasaba los nombres).
+  await expect(table).toContainText('Owner');
+  await expect(table).toContainText(name);
+  await shot(page, 'people-1280');
+});
+
 test('Docs: someone with view access can present the page too', async ({ browser, request }) => {
   const title = `Shared deck ${uid()}`;
   const id = await pageWith(request, title);

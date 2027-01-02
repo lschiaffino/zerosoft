@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { slideCount, slideOfBlock, splitSlides, stepSlide } from '@/lib/docs-present';
+import { presentNeedsPeople, slideCount, slideOfBlock, splitSlides, stepSlide } from '@/lib/docs-present';
 import type { DocsBlock } from '@/lib/docs-types';
 
 const p = (id: string, content: string, extra: Partial<DocsBlock> = {}): DocsBlock => ({ id, type: 'paragraph', content, ...extra });
@@ -74,5 +74,28 @@ describe('stepSlide', () => {
     expect(stepSlide(1, Infinity, 3)).toBe(2);
     expect(stepSlide(2, -Infinity, 3)).toBe(0);
     expect(stepSlide(0, 1, 1)).toBe(0);
+  });
+});
+
+describe('presentNeedsPeople', () => {
+  const dbBlock = (id: string, types: string[], extra: Partial<DocsBlock> = {}): DocsBlock =>
+    ({
+      id,
+      type: 'database',
+      content: '',
+      db: { title: 'Tasks', properties: [{ id: 'n', name: 'Name', type: 'title' }, ...types.map((t, i) => ({ id: `p${i}`, name: t, type: t }))], rows: [], views: [{ id: 'v', name: '', type: 'table' }] },
+      ...extra,
+    }) as unknown as DocsBlock;
+
+  it('asks for names when a database, even a nested one, has person columns', () => {
+    expect(presentNeedsPeople([p('a', 'Intro'), dbBlock('db', ['person'])])).toBe(true);
+    expect(presentNeedsPeople([dbBlock('db', ['created_by'], { indent: 1 })])).toBe(true);
+    expect(presentNeedsPeople([dbBlock('db', ['last_edited_by'])])).toBe(true);
+  });
+
+  it('skips pages without databases, databases without people and linked views', () => {
+    expect(presentNeedsPeople([p('a', 'Intro'), hr('d')])).toBe(false);
+    expect(presentNeedsPeople([dbBlock('db', ['select', 'date'])])).toBe(false);
+    expect(presentNeedsPeople([dbBlock('db', ['person'], { linked: { page_id: 'x', block_id: 'y' } } as Partial<DocsBlock>)])).toBe(false);
   });
 });

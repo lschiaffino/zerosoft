@@ -5311,6 +5311,7 @@ export default function DocsEditor({
           pageId={page.id}
           blocks={blocks}
           fileHref={fileHref}
+          membersUrl={membersUrl}
           locale={locale}
           // Desde el menú el ítem ya no existe: el foco vuelve al botón •••.
           fallbackFocus={() => menuBtnRef.current}
