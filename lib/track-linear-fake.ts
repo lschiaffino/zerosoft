@@ -395,7 +395,7 @@ export function linearFakeWorkspace(token: string, now = Date.now()): Record<str
           assigneeId: 'u-ana',
           labelIds: ['l-bug'],
           subIssues: [
-            { title: 'Reproduce the bug', priority: 1, assigneeId: 'u-ana' },
+            { title: 'Reproduce the bug', priority: 1, assigneeId: 'u-ana', stateId: 's-prog' },
             { templateData: { title: 'Add a regression test', estimate: 2, description: 'Cover the case in CI.' } },
           ],
         }),

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { LIMITS, type DiffNote, type PrFeedback as Feedback, type WorkspaceDto } from '@/lib/crew/types';
 import DiffView from './DiffView';
 import { viewedKey } from '@/lib/crew/diff-viewed';
+import { sourceLines } from '@/lib/crew/diff-context';
 import PrFeedback from './PrFeedback';
 import { api, useErrorText } from './ui';
 
@@ -95,7 +96,19 @@ export function ChangesTab({ ws, visible, sendToAgent }: { ws: WorkspaceDto; vis
       {diff && diff.patch && (
         <>
           <p className="ui-help">{notes.length ? tn('notes.pending', { n: notes.length }) : t('changes.notesHint')}</p>
-          <DiffView patch={diff.patch} truncated={diff.truncated} notes={notes} onNotes={changeNotes} viewedKey={viewedKey('ws', ws.id)} />
+          <DiffView
+            patch={diff.patch}
+            truncated={diff.truncated}
+            notes={notes}
+            onNotes={changeNotes}
+            viewedKey={viewedKey('ws', ws.id)}
+            loadFile={async (f) => {
+              // En la VM está el archivo de ahora: las líneas sin cambios son las mismas, con la numeración nueva.
+              const r = await api<{ file: { kind: string; text?: string } }>(`/api/crew/workspaces/${ws.id}/files?path=${encodeURIComponent(f.path)}`);
+              if (!r.ok || r.data.file.kind !== 'text' || typeof r.data.file.text !== 'string') throw new Error(r.data.error ?? 'error');
+              return { side: 'new', lines: sourceLines(r.data.file.text) };
+            }}
+          />
         </>
       )}
     </div>

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ClientDto, ProjectDto } from '@/lib/time/core';
+import { findClientByName } from '@/lib/time/types';
 import { api, minutesToHoursInput, parseMoney, TimeDialog, useErrorText } from './ui';
 
 const NEW_CLIENT = '__new__';
@@ -29,11 +30,16 @@ export default function ProjectForm({
   const [code, setCode] = useState(project?.code ?? '');
   const [clientId, setClientId] = useState(project?.clientId ?? '');
   const [clientName, setClientName] = useState('');
+  // El cliente nuevo ya guardado: si después falla el proyecto, sigue en el select
+  // y le llega a la lista al guardar el reintento.
+  const [createdClient, setCreatedClient] = useState<ClientDto | null>(null);
   const [billable, setBillable] = useState(project?.billable ?? true);
   const [rate, setRate] = useState(project?.rateCents != null ? (project.rateCents / 100).toFixed(2) : '');
   const [budget, setBudget] = useState(minutesToHoursInput(project?.budgetMinutes ?? null));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const allClients = createdClient && !clients.some((c) => c.id === createdClient.id) ? [...clients, createdClient] : clients;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -48,17 +54,29 @@ export default function ProjectForm({
     let newClient: ClientDto | null = null;
     let cid: string | null = clientId || null;
     if (clientId === NEW_CLIENT) {
-      const c = await api<{ item: ClientDto }>('/api/time/clients', {
-        method: 'POST',
-        json: { name: clientName },
-      });
-      if (!c.ok) {
+      // Un nombre que ya existe usa ese cliente: el servidor rechaza el duplicado.
+      const existing = findClientByName(allClients, clientName);
+      if (existing?.archived) {
         setBusy(false);
-        setError(errorText(c.data.error));
+        setError(errorText('client_archived'));
         return;
       }
-      newClient = c.data.item;
-      cid = newClient.id;
+      if (existing) {
+        cid = existing.id;
+      } else {
+        const c = await api<{ item: ClientDto }>('/api/time/clients', {
+          method: 'POST',
+          json: { name: clientName },
+        });
+        if (!c.ok) {
+          setBusy(false);
+          setError(errorText(c.data.error));
+          return;
+        }
+        newClient = c.data.item;
+        cid = newClient.id;
+        setCreatedClient(newClient);
+      }
       setClientId(cid);
       setClientName('');
     }
@@ -84,10 +102,10 @@ export default function ProjectForm({
       setError(errorText(r.data.error));
       return;
     }
-    onSaved(r.data.project, newClient);
+    onSaved(r.data.project, newClient ?? createdClient);
   };
 
-  const activeClients = clients.filter((c) => !c.archived || c.id === project?.clientId);
+  const activeClients = allClients.filter((c) => !c.archived || c.id === project?.clientId);
 
   return (
     <TimeDialog open={open} title={project ? t('projects.editTitle') : t('projects.new')} onClose={onClose} testId="time-project-dialog">
