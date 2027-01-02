@@ -2139,6 +2139,7 @@
       "emoji": "Emoji panel",
       "gifs": "GIF panel",
       "stickers": "Sticker panel",
+      "lockApp": "Lock the screen (with screen lock on)",
       "editLast": "Edit your last message (with the message field empty)",
       "voiceFaster": "Faster voice message (while it plays)",
       "voiceSlower": "Slower voice message (while it plays)",

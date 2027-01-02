@@ -10,6 +10,9 @@ import { ChatStyleProvider } from '@/components/chat-style/ChatStyle';
 import { getChatDisplay, getChatStyle, type ChatStyle } from '@/lib/chat-style';
 import { DEFAULT_DISPLAY } from '@/lib/chat-display';
 import { getCurrentUser, realUserId } from '@/lib/session';
+import { cookies } from 'next/headers';
+import ScreenLock from '@/components/chat-lock/ScreenLock';
+import { SCREEN_LOCK_COOKIE, lockedAtLoad } from '@/components/chat-lock/screen-lock-core';
 import '@/styles/groups.css';
 import '@/styles/groups-wa.css';
 import '@/styles/wa-pairing.css';
@@ -28,6 +31,7 @@ import '@/styles/wa-starred.css';
 import '@/styles/wa-shared-goto.css';
 import '@/styles/wa-mark-all-read.css';
 import '@/styles/wa-first-up.css';
+import '@/styles/screen-lock.css';
 
 /** Instalable en iOS desde "Agregar a inicio" (el manifest de la suite sale de app/manifest.ts). */
 export const metadata: Metadata = {
@@ -45,6 +49,8 @@ export default async function GroupsLayout(props: { children: ReactNode; params:
   const user = await getCurrentUser();
   const chatStyle: ChatStyle = user ? await getChatStyle(realUserId(user)) : 'whatsapp';
   const chatDisplay = user ? await getChatDisplay(realUserId(user)) : DEFAULT_DISPLAY;
+  // Bloqueo de pantalla (components/chat-lock/screen-lock-core.ts): si quedó bloqueada, la página ya sale tapada.
+  const screenLocked = lockedAtLoad((await cookies()).get(SCREEN_LOCK_COOKIE)?.value, chatDisplay.screenLock);
   return (
     <ClientMessages locale={locale} namespaces={['groups', 'inboxWa', 'waCommon', 'inbox.zero']}>
       <ChatStyleProvider initial={chatStyle} initialDisplay={chatDisplay}>
@@ -59,6 +65,7 @@ export default async function GroupsLayout(props: { children: ReactNode; params:
           <AppTour tour="lines" />
         </Suspense>
         {props.children}
+        {user && <ScreenLock app="lines" initialLocked={screenLocked} />}
       </ChatStyleProvider>
     </ClientMessages>
   );

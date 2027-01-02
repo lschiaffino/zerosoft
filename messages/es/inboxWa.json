@@ -675,6 +675,33 @@
       "generic": "Algo salió mal. Probá de nuevo."
     }
   },
+  "screenLock": {
+    "title": "Pantalla bloqueada",
+    "body": "Escribí tu PIN para volver a usar Lines e Inbox.",
+    "pin": "PIN",
+    "unlock": "Desbloquear",
+    "forgot": "¿Olvidaste el PIN?",
+    "logOut": "Cerrar sesión",
+    "lockNow": "Bloquear pantalla",
+    "lockNowTitle": "Bloquear pantalla (Ctrl+Alt+L)",
+    "settingsTitle": "Bloqueo de pantalla",
+    "settingsHelp": "Como el bloqueo de la app de WhatsApp Web: Lines e Inbox tapan la pantalla después de un rato sin uso y se vuelven a abrir con el PIN de tus chats bloqueados. Vale para esta cuenta en las dos apps, en todos los navegadores que uses. Sirve para que nadie cerca de tu compu vea tus chats.",
+    "after": "Bloquear después de",
+    "options": {
+      "off": "Apagado",
+      "1": "1 minuto",
+      "15": "15 minutos",
+      "60": "1 hora"
+    },
+    "changePin": "Cambiar PIN",
+    "saved": "Guardado. Vale para Lines e Inbox.",
+    "error": "No se pudo guardar. Probá de nuevo.",
+    "errors": {
+      "wrong_pin": "PIN incorrecto.",
+      "rate_limited": "Demasiados intentos. Esperá unos minutos y probá de nuevo.",
+      "generic": "Algo salió mal. Probá de nuevo."
+    }
+  },
   "searchKinds": {
     "label": "Buscar por tipo",
     "kinds": {

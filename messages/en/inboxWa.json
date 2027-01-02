@@ -675,6 +675,33 @@
       "generic": "Something went wrong. Try again."
     }
   },
+  "screenLock": {
+    "title": "Screen locked",
+    "body": "Enter your PIN to use Lines and Inbox again.",
+    "pin": "PIN",
+    "unlock": "Unlock",
+    "forgot": "Forgot your PIN?",
+    "logOut": "Log out",
+    "lockNow": "Lock screen",
+    "lockNowTitle": "Lock screen (Ctrl+Alt+L)",
+    "settingsTitle": "Screen lock",
+    "settingsHelp": "Like app lock in WhatsApp Web: Lines and Inbox cover the screen after a while without use, and open again with the PIN of your locked chats. It applies to this account in both apps, on every browser you use. It keeps people near your computer from seeing your chats.",
+    "after": "Lock after",
+    "options": {
+      "off": "Off",
+      "1": "1 minute",
+      "15": "15 minutes",
+      "60": "1 hour"
+    },
+    "changePin": "Change PIN",
+    "saved": "Saved. It applies to Lines and Inbox.",
+    "error": "It could not be saved. Try again.",
+    "errors": {
+      "wrong_pin": "Wrong PIN.",
+      "rate_limited": "Too many tries. Wait a few minutes and try again.",
+      "generic": "Something went wrong. Try again."
+    }
+  },
   "searchKinds": {
     "label": "Search by type",
     "kinds": {

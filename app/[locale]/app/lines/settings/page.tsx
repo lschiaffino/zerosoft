@@ -26,6 +26,7 @@ import PlatformSettingsLink from '@/components/app/PlatformSettingsLink';
 import SettingsTabs from '@/components/ui/SettingsTabs';
 import ChatStyleSection from '@/components/chat-style/ChatStyleSection';
 import DisplaySection from '@/components/chat-style/DisplaySection';
+import ScreenLockSection from '@/components/chat-lock/ScreenLockSection';
 import NumbersSettings, { type LinesScope } from '@/components/groups/NumbersSettings';
 import { getWorkspaceMode } from '@/lib/home';
 import InternalContactsPanel from '@/components/groups/InternalContacts';
@@ -209,6 +210,7 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
       <div className="ui-fields">
         <ChatStyleSection />
         <DisplaySection />
+        <ScreenLockSection app="lines" />
       </div>
     );
   else

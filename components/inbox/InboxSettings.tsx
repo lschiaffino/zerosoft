@@ -17,6 +17,7 @@ import { formatPhone } from './wa/util';
 import type { InboxStateDto } from './InboxApp';
 import ChatStyleSection from '@/components/chat-style/ChatStyleSection';
 import DisplaySection from '@/components/chat-style/DisplaySection';
+import ScreenLockSection from '@/components/chat-lock/ScreenLockSection';
 import { useRefetchOnReturn } from '@/lib/use-refetch-on-return';
 import AutoRepliesPanel from '@/components/groups/AutoRepliesPanel';
 import ChatLinkPanel from '@/components/groups/ChatLinkPanel';
@@ -846,6 +847,7 @@ export default function InboxSettings({
       <InboxPushSection />
       <ChatStyleSection variant="inbox" />
       <DisplaySection variant="inbox" />
+      <ScreenLockSection app="inbox" variant="inbox" />
       <FoldersSection folders={state.folders} onChange={() => void reload()} />
       <SnippetsSection snippets={state.snippets} onChange={() => void reload()} />
       {/* Catálogo de productos, como el de WhatsApp Business (se manda desde Adjuntar › Catálogo). */}

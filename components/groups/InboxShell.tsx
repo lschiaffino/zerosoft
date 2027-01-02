@@ -46,6 +46,7 @@ import { isMutedForever, muteUntil, type MuteChoice } from '@/lib/mute';
 import { MuteDialog } from './wa/lazy-dialogs';
 import { ScheduledAllButton, useWhenLabels } from './Scheduled';
 import { StarredAllButton, jumpToLoadedMessage, unstarLinesMessage } from './wa/StarredAll';
+import ScreenLockButton from '@/components/chat-lock/ScreenLockButton';
 import { MarkAllReadBar } from './wa/MarkAllRead';
 import LinesZeroDialog from './wa/LinesZeroDialog';
 import { useMessageCue } from './wa/useMessageCue';
@@ -2193,6 +2194,8 @@ export default function InboxShell({
             >
               <CheckIcon size={20} />
             </button>
+            {/* Con el bloqueo de pantalla prendido, el candado la bloquea ahora (components/chat-lock/ScreenLock.tsx). */}
+            <ScreenLockButton className="wa-icon-btn wa-filter-btn" />
             </div>
             {/* Mientras se busca, los filtros por tipo del buscador de WhatsApp (Fotos, Videos, Links, Audio, Documentos). */}
             {(kindFocus.focused || debounced !== '' || searchKind) && !archivedView && !deletedView && (

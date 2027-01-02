@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { DEFAULT_DISPLAY, DISPLAY_OPTIONS, SIGNATURE_MAX, WALLPAPER_COLORS, cleanSignatureName, isDefaultDisplay, signatureOf, type ChatDisplay, type DisplayChoice } from '@/lib/chat-display';
+import { DISPLAY_OPTIONS, SIGNATURE_MAX, WALLPAPER_COLORS, cleanSignatureName, isDefaultDisplay, resetDisplay, signatureOf, type ChatDisplay, type DisplayChoice } from '@/lib/chat-display';
 import Avatar from '@/components/groups/wa/Avatar';
 import LinkPreview from '@/components/groups/wa/LinkPreview';
 import { ImageView } from '@/components/groups/wa/MediaParts';
@@ -189,7 +189,7 @@ export default function DisplaySection({ variant = 'ui' }: { variant?: 'ui' | 'i
             {t('title')}
           </h2>
           {!isDefaultDisplay(display) && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pick(DEFAULT_DISPLAY)}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pick(resetDisplay(display))}>
               {t('reset')}
             </button>
           )}
