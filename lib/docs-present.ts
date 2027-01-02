@@ -1,4 +1,5 @@
 import type { DocsBlock } from './docs-types';
+import { normalizeDatabase } from './docs-database';
 
 /**
  * Modo presentación de Docs (como Notion): los divisores de primer nivel parten la página en diapositivas.
@@ -66,4 +67,14 @@ export function slideCount(slides: DocsBlock[][]): number {
 /** Siguiente índice con los extremos fijos (no da la vuelta, como Notion y Keynote). */
 export function stepSlide(index: number, delta: number, count: number): number {
   return Math.min(Math.max(index + delta, 0), Math.max(count - 1, 0));
+}
+
+const PERSON_TYPES = new Set(['person', 'created_by', 'last_edited_by']);
+
+/**
+ * Hay una base con columnas de personas: sin los nombres (`people`), el render de solo lectura las saca.
+ * Desde el editor nadie los pasa, así que la presentación los pide (las vistas enlazadas no se muestran).
+ */
+export function presentNeedsPeople(blocks: DocsBlock[]): boolean {
+  return blocks.some((b) => b.type === 'database' && !b.linked && normalizeDatabase(b).properties.some((p) => PERSON_TYPES.has(p.type)));
 }

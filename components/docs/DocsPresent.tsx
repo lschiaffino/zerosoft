@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { DocsBlock } from '@/lib/docs-types';
-import { slideCount, splitSlides, stepSlide } from '@/lib/docs-present';
+import { presentNeedsPeople, slideCount, splitSlides, stepSlide } from '@/lib/docs-present';
+import { peopleMap, useDbMembers } from './database/useDbMembers';
 import DocsBlocksView from './DocsBlocksView';
 import DocsGlyph from './DocsGlyphs';
 import DocsPageIcon from './DocsPageIcon';
@@ -38,6 +39,7 @@ export default function DocsPresent({
   blocks,
   fileHref,
   people,
+  membersUrl,
   locale,
   fallbackFocus,
   startAt = 0,
@@ -49,6 +51,11 @@ export default function DocsPresent({
   blocks: DocsBlock[];
   fileHref?: (blockId: string, opts?: { download?: boolean }) => string;
   people?: Record<string, string>;
+  /**
+   * De dónde traer los nombres si no llega `people` (desde el editor): sin ellos las columnas de personas
+   * de las bases no se muestran. Es la misma pedida que hacen las bases de la página (queda en caché).
+   */
+  membersUrl?: string | null;
   locale?: string;
   /** Dónde va el foco al salir si lo que lo tenía al abrir ya no está (el ítem del menú). */
   fallbackFocus?: () => HTMLElement | null;
@@ -58,6 +65,9 @@ export default function DocsPresent({
 }) {
   const t = useTranslations('docs');
   const slides = useMemo(() => splitSlides(blocks), [blocks]);
+  const needsPeople = !people && !!membersUrl && presentNeedsPeople(blocks);
+  const members = useDbMembers(needsPeople ? membersUrl ?? null : null);
+  const shownPeople = useMemo(() => people ?? (members.length ? peopleMap(members) : undefined), [people, members]);
   const count = slideCount(slides);
   const [index, setIndex] = useState(startAt);
   const at = Math.min(index, count - 1);
@@ -182,7 +192,7 @@ export default function DocsPresent({
             blocks={slide}
             pageId={pageId}
             fileHref={fileHref}
-            people={people}
+            people={shownPeople}
             locale={locale}
             syncedNoAccess={t('editor.synced.noAccess')}
             className="docs-prose docs-present-body"
