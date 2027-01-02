@@ -1,4 +1,26 @@
 {
   "showInChat": "Show in chat",
-  "showInChatItem": "Show {name} in the chat"
+  "showInChatItem": "Show {name} in the chat",
+  "trackIssues": {
+    "title": "Track",
+    "none": "No linked issues.",
+    "create": "Create issue",
+    "link": "Link issue",
+    "team": "Team",
+    "issueTitle": "Title",
+    "identifier": "Issue ID",
+    "createSubmit": "Create",
+    "linkSubmit": "Link",
+    "cancel": "Cancel",
+    "unlink": "Unlink {id}",
+    "alreadyLinked": "This chat is already linked to that issue.",
+    "notFound": "No issue with that ID in your workspace.",
+    "invalidId": "Write an ID like WEB-12.",
+    "noTeam": "Pick a team you have access to.",
+    "noTeams": "You have no Track teams yet.",
+    "error": "Something went wrong. Try again.",
+    "loadError": "Couldn't load the linked issues.",
+    "retry": "Retry",
+    "help": "The issue gets the last messages, and the chat counts as a customer request in Track."
+  }
 }

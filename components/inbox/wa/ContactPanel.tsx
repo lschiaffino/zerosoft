@@ -24,6 +24,7 @@ import ChatToneSelect from '@/components/groups/wa/ChatToneSelect';
 import { useInboxPersonSheet } from './person-sheet';
 import InboxHubspotCard from './InboxHubspotCard';
 import InboxCrm from './InboxCrm';
+import WaChatTrackIssues from '@/components/track/WaChatTrackIssues';
 import { GroupDescriptionEdit } from './GroupInfoEdit';
 import GroupNameInline, { type RenameResult } from '@/components/groups/wa/GroupNameInline';
 import { GroupPhoto, GroupSettingsCard, canEditGroupInfo } from './GroupSettings';
@@ -558,6 +559,8 @@ export default function ContactPanel({
                       <>
                         <InboxCrm key={thread.id} threadId={thread.id} onError={onError} />
                         {!group && <InboxHubspotCard threadId={thread.id} />}
+                        {/* Issues de Track del chat, como en Lines. */}
+                        <WaChatTrackIssues key={`track-${thread.id}`} endpoint={`/api/inbox/threads/${thread.id}/track`} sectionClass="ib-wa-card" titleClass="ib-wa-card-title" />
                       </>
                     ),
                   },

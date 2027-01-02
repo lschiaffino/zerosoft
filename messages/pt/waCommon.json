@@ -1,4 +1,26 @@
 {
   "showInChat": "Mostrar na conversa",
-  "showInChatItem": "Mostrar {name} na conversa"
+  "showInChatItem": "Mostrar {name} na conversa",
+  "trackIssues": {
+    "title": "Track",
+    "none": "Nenhum issue vinculado.",
+    "create": "Criar issue",
+    "link": "Vincular issue",
+    "team": "Team",
+    "issueTitle": "Título",
+    "identifier": "ID do issue",
+    "createSubmit": "Criar",
+    "linkSubmit": "Vincular",
+    "cancel": "Cancelar",
+    "unlink": "Desvincular {id}",
+    "alreadyLinked": "Este chat já está vinculado a esse issue.",
+    "notFound": "Não há um issue com esse ID no seu workspace.",
+    "invalidId": "Escreva um ID como WEB-12.",
+    "noTeam": "Escolha um team ao qual você tem acesso.",
+    "noTeams": "Você ainda não tem teams no Track.",
+    "error": "Algo deu errado. Tente de novo.",
+    "loadError": "Não foi possível carregar os issues vinculados.",
+    "retry": "Tentar de novo",
+    "help": "O issue leva as últimas mensagens, e o chat conta como pedido de cliente no Track."
+  }
 }

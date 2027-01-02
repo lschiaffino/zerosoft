@@ -11,6 +11,9 @@ import dynamic from 'next/dynamic';
 import { useState, type ComponentProps } from 'react';
 import { useTranslations } from 'next-intl';
 import { whenShown } from './wa/lazy-dialogs';
+// El CSS de Track en el panel (components/track/WaChatTrackIssues.tsx) va con el chat, no con el panel diferido: un CSS
+// que llega con la precarga frena cada render hasta que baja y lo escrito en el composer no aparece (lines-slow-css).
+import '@/styles/wa-track.css';
 import type DetailsPanel from './ChatDetails';
 
 const loadDetails = () => import('./ChatDetails');

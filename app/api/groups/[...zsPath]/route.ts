@@ -25,6 +25,7 @@ import * as m19 from '@/lib/routes/groups/tickets/[id]/route';
 import * as m20 from '@/lib/routes/groups/webhooks/[id]/route';
 import * as m21 from '@/lib/routes/groups/webhooks/deliveries/[id]/route';
 import * as m22 from '@/lib/routes/groups/quick-replies/[id]/media/route';
+import * as m23 from '@/lib/routes/groups/chats/[id]/track/route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -53,6 +54,7 @@ const d = createDispatcher('zsPath', [
   { pattern: 'webhooks/[id]', mod: m20 }, // lib/routes/groups/webhooks/[id]
   { pattern: 'webhooks/deliveries/[id]', mod: m21 }, // lib/routes/groups/webhooks/deliveries/[id]
   { pattern: 'quick-replies/[id]/media', mod: m22 }, // lib/routes/groups/quick-replies/[id]/media
+  { pattern: 'chats/[id]/track', mod: m23 }, // lib/routes/groups/chats/[id]/track
 ]);
 
 export const GET = d.GET;
