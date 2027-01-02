@@ -1281,14 +1281,17 @@ export async function allIssuesWhere(
     args.push(...advanced.args);
   }
   if (options.topLevel) where.push('i.parent_id IS NULL');
-  // Completados: ninguno, o solo los tocados en la última semana (como Linear).
+  // Completados: ninguno, o solo los terminados en la última semana (como Linear): desde que entraron al status
+  // terminado, no desde la última edición (un label cambiado hoy no trae de vuelta uno cerrado hace meses). Los que
+  // nacieron en ese status (imports, sin fecha de cierre) siguen con updated_at. Igual que completedSince().
   if (options.completed === 'none' || options.completed === 'week') {
     const open = "(i.status_id IS NULL OR i.status_id NOT IN (SELECT ds.id FROM track_statuses ds WHERE ds.category IN ('done', 'cancelled')))";
     if (options.completed === 'none') where.push(open);
     else {
       const today = options.today ?? new Date().toISOString().slice(0, 10);
       const cutoff = new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
-      where.push(`(${open} OR i.updated_at >= ?)`);
+      const since = 'CASE WHEN julianday(i.status_changed_at) > julianday(i.created_at) THEN i.status_changed_at ELSE i.updated_at END';
+      where.push(`(${open} OR ${since} >= ?)`);
       args.push(cutoff);
     }
   }

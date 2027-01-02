@@ -191,18 +191,28 @@ export function remapToCanonical<T extends { status_id: string | null; status_na
   });
 }
 
+/**
+ * Desde cuándo cuenta un terminado para "la última semana": desde que entró a su status (status_changed_at), no
+ * desde su última edición. Si nació en ese status (un import, que no trae la fecha de cierre) o no hay dato, desde
+ * updated_at como antes. Mismo criterio que el SQL de allIssuesWhere.
+ */
+export function completedSince(i: { created_at?: string | null; updated_at: string; status_changed_at?: string | null }): string {
+  const changed = i.status_changed_at ? Date.parse(i.status_changed_at) : NaN;
+  const created = i.created_at ? Date.parse(i.created_at) : NaN;
+  if (Number.isFinite(changed) && (!Number.isFinite(created) || changed > created)) return new Date(changed).toISOString();
+  return i.updated_at;
+}
+
 /** "Completed issues": todos, los terminados en la última semana o ninguno. */
-export function filterCompleted<T extends { status_category: string | null; updated_at: string }>(
-  issues: T[],
-  window: CompletedWindowValue,
-  today: string,
-): T[] {
+export function filterCompleted<
+  T extends { status_category: string | null; updated_at: string; created_at?: string | null; status_changed_at?: string | null },
+>(issues: T[], window: CompletedWindowValue, today: string): T[] {
   if (window === 'all') return issues;
   const cutoff = new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
   return issues.filter((i) => {
     const done = i.status_category === 'done' || i.status_category === 'cancelled';
     if (!done) return true;
-    return window === 'week' && i.updated_at.slice(0, 10) >= cutoff;
+    return window === 'week' && completedSince(i).slice(0, 10) >= cutoff;
   });
 }
 
