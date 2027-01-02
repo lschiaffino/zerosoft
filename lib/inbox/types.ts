@@ -288,6 +288,8 @@ export interface WaDetailsDto {
   phone?: string;
   /** Grupo: sus ajustes (quién escribe, quién edita, mensajes temporales) y lo que la cuenta puede cambiar. */
   settings?: GroupSettingsDto;
+  /** Chat 1:1: los mensajes temporales (segundos, 0 apagados) y si el servidor de WhatsApp de la cuenta los cambia. */
+  ephemeral?: { seconds: number; supported: boolean };
 }
 
 export interface MessageReaction {

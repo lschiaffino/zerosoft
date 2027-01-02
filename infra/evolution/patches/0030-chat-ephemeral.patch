@@ -1,0 +1,191 @@
+diff --git a/src/api/controllers/chat.controller.ts b/src/api/controllers/chat.controller.ts
+index 69d5be7..f1250b3 100644
+--- a/src/api/controllers/chat.controller.ts
++++ b/src/api/controllers/chat.controller.ts
+@@ -1,6 +1,7 @@
+ import {
+   ArchiveChatDto,
+   BlockUserDto,
++  ChatEphemeralDto,
+   DecryptPollVoteDto,
+   DeleteMessage,
+   FetchHistoryDto,
+@@ -59,6 +60,13 @@ export class ChatController {
+     return await instance.appStateInfo();
+   }
+ 
++  // zerosoft (patch 0029): disappearing messages in a 1:1 chat (only the Baileys channel).
++  public async toggleChatEphemeral({ instanceName }: InstanceDto, data: ChatEphemeralDto) {
++    const instance = this.waMonitor.waInstances[instanceName];
++    if (typeof instance?.toggleChatEphemeral !== 'function') throw new BadRequestException('Disappearing messages are not available here');
++    return await instance.toggleChatEphemeral(data);
++  }
++
+   // zerosoft: only the Baileys channel has on-demand history.
+   public async fetchHistory({ instanceName }: InstanceDto, data: FetchHistoryDto) {
+     const instance = this.waMonitor.waInstances[instanceName];
+diff --git a/src/api/dto/chat.dto.ts b/src/api/dto/chat.dto.ts
+index 0520346..03dbd7f 100644
+--- a/src/api/dto/chat.dto.ts
++++ b/src/api/dto/chat.dto.ts
+@@ -103,6 +103,13 @@ export class FetchHistoryDto {
+   anchor?: { id: string; fromMe?: boolean; timestamp: number; participant?: string };
+ }
+ 
++// zerosoft (patch 0029): POST /chat/toggleEphemeral/{instance}, disappearing messages in a 1:1 chat.
++export class ChatEphemeralDto {
++  number: string;
++  // Seconds (0 turns them off). WhatsApp offers 24 hours, 7 days and 90 days.
++  expiration: number;
++}
++
+ // zerosoft: the per-person receipts of one of our messages in a group (patch 0014).
+ export class MessageReceiptsDto {
+   id: string;
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index ea4a85e..7f789df 100644
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -5,6 +5,7 @@ import {
+   BlockUserDto,
+   DeleteMessage,
+   FetchHistoryDto,
++  ChatEphemeralDto,
+   MessageReceiptsDto,
+   getBase64FromMediaMessageDto,
+   LastMessage,
+@@ -1789,6 +1790,9 @@ export class BaileysStartupService extends ChannelStartupService {
+               messageStubType: proto.WebMessageInfo.StubType.CHANGE_EPHEMERAL_SETTING,
+               messageStubParameters: [String(Number(editedMessage.ephemeralExpiration ?? 0) || 0)],
+             });
++            // zerosoft (patches/0029): what we send to this chat from now on carries the new timer.
++            this.zsRememberEphemeral(received.key.remoteJid, Number(editedMessage.ephemeralExpiration ?? 0) || 0);
++            if (received.key.remoteJidAlt) this.zsRememberEphemeral(received.key.remoteJidAlt, Number(editedMessage.ephemeralExpiration ?? 0) || 0);
+           }
+ 
+           if ((type !== 'notify' && type !== 'append') || editedMessage || !received?.message) {
+@@ -3254,7 +3258,9 @@ export class BaileysStartupService extends ChannelStartupService {
+           linkPreview,
+           quoted,
+           options?.messageId ?? null,
+-          undefined,
++          // zerosoft (patches/0029): with disappearing messages on in this chat, the message disappears too, as
++          // when it is sent from the phone (contextInfo.expiration).
++          (await this.zsChatEphemeral(sender)) || undefined,
+           contextInfo,
+           additionalNodes,
+         );
+@@ -6976,6 +6982,52 @@ export class BaileysStartupService extends ChannelStartupService {
+     }
+   }
+ 
++  // zerosoft (patches/0029): disappearing messages in 1:1 chats. WhatsApp keeps the timer per chat and Baileys does not
++  // store it: it is remembered here when it changes (from here, the phone or the contact) and, after a restart, read
++  // from the last stored message of the chat (contextInfo.expiration; none means off).
++  private zsEphemeral = new Map<string, number>();
++
++  private zsRememberEphemeral(jid: string | null | undefined, seconds: number) {
++    if (!jid || isJidGroup(jid)) return;
++    this.zsEphemeral.set(jid, Math.max(0, Math.floor(seconds) || 0));
++    if (this.zsEphemeral.size > 20000) this.zsEphemeral.delete(this.zsEphemeral.keys().next().value as string);
++  }
++
++  private async zsChatEphemeral(jid: string): Promise<number> {
++    if (!jid || isJidGroup(jid)) return 0;
++    const known = this.zsEphemeral.get(jid);
++    if (known !== undefined) return known;
++    let seconds = 0;
++    try {
++      const rows = (await this.prismaRepository.$queryRaw`
++        SELECT "contextInfo"->>'expiration' AS "expiration" FROM "Message"
++        WHERE "instanceId" = ${this.instanceId}
++          AND ("key"->>'remoteJid' = ${jid} OR "key"->>'remoteJidAlt' = ${jid})
++          AND "messageType" NOT IN ('protocolMessage', 'reactionMessage')
++        ORDER BY "messageTimestamp" DESC
++        LIMIT 1
++      `) as any[];
++      seconds = Math.max(0, Math.floor(Number(rows?.[0]?.expiration ?? 0)) || 0);
++    } catch (error) {
++      this.logger.warn(`zerosoft ephemeral: stored timer not readable (${error?.message ?? error})`);
++    }
++    this.zsRememberEphemeral(jid, seconds);
++    return seconds;
++  }
++
++  public async toggleChatEphemeral(data: ChatEphemeralDto) {
++    const jid = createJid(data.number);
++    if (isJidGroup(jid)) throw new BadRequestException('Use /group/toggleEphemeral for a group');
++    const expiration = Math.max(0, Math.floor(Number(data.expiration)) || 0);
++    try {
++      const sent = await this.client.sendMessage(jid, { disappearingMessagesInChat: expiration });
++      this.zsRememberEphemeral(jid, expiration);
++      return { success: true, expiration, key: sent?.key ?? null };
++    } catch (error) {
++      throw new BadRequestException('Error updating setting', error?.toString?.() ?? String(error));
++    }
++  }
++
+   public async toggleEphemeral(update: GroupToggleEphemeralDto) {
+     try {
+       await this.client.groupToggleEphemeral(update.groupJid, update.expiration);
+diff --git a/src/api/routes/chat.router.ts b/src/api/routes/chat.router.ts
+index 19b7dc8..92ff67c 100644
+--- a/src/api/routes/chat.router.ts
++++ b/src/api/routes/chat.router.ts
+@@ -2,6 +2,7 @@ import { RouterBroker } from '@api/abstract/abstract.router';
+ import {
+   ArchiveChatDto,
+   BlockUserDto,
++  ChatEphemeralDto,
+   DecryptPollVoteDto,
+   DeleteMessage,
+   FetchHistoryDto,
+@@ -27,6 +28,7 @@ import { Contact, Message, MessageUpdate } from '@prisma/client';
+ import {
+   archiveChatSchema,
+   blockUserSchema,
++  chatEphemeralSchema,
+   contactValidateSchema,
+   decryptPollVoteSchema,
+   deleteMessageSchema,
+@@ -121,6 +123,17 @@ export class ChatRouter extends RouterBroker {
+ 
+         return res.status(HttpStatus.OK).json(response);
+       })
++      // zerosoft (patch 0029): disappearing messages in a 1:1 chat.
++      .post(this.routerPath('toggleEphemeral'), ...guards, async (req, res) => {
++        const response = await this.dataValidate<ChatEphemeralDto>({
++          request: req,
++          schema: chatEphemeralSchema,
++          ClassRef: ChatEphemeralDto,
++          execute: (instance, data) => chatController.toggleChatEphemeral(instance, data),
++        });
++
++        return res.status(HttpStatus.CREATED).json(response);
++      })
+       .post(this.routerPath('fetchHistory'), ...guards, async (req, res) => {
+         const response = await this.dataValidate<FetchHistoryDto>({
+           request: req,
+diff --git a/src/validate/chat.schema.ts b/src/validate/chat.schema.ts
+index b1c02f4..3d962e8 100644
+--- a/src/validate/chat.schema.ts
++++ b/src/validate/chat.schema.ts
+@@ -138,6 +138,18 @@ export const fetchHistorySchema: JSONSchema7 = {
+   ...isNotEmpty('remoteJid'),
+ };
+ 
++// zerosoft (patch 0029): POST /chat/toggleEphemeral/{instance}
++export const chatEphemeralSchema: JSONSchema7 = {
++  $id: v4(),
++  type: 'object',
++  properties: {
++    number: { type: 'string', maxLength: 100 },
++    expiration: { type: 'integer', enum: [0, 86400, 604800, 7776000] },
++  },
++  required: ['number', 'expiration'],
++  ...isNotEmpty('number'),
++};
++
+ export const messageReceiptsSchema: JSONSchema7 = {
+   $id: v4(),
+   type: 'object',

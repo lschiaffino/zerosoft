@@ -17,6 +17,7 @@ import { noticeFromProtocol, noticeFromStub, noticePerson } from './wa-system-no
 import { readTextCapped, safeFetch, UnsafeUrlError } from './safe-fetch';
 import { gatewayReason, mediaWireOf, wireMessage, type MediaWire } from './wa-media-wire';
 import { linkHqOf } from './wa-link-thumb';
+import { cleanExpiration } from './wa-ephemeral-core';
 import { evolutionForward, forwardScoreOf } from './wa-forward';
 import { groupAddressing, waMentionPayload, type MentionGroup } from './wa-mention-jids';
 import { receiptTime, type GatewayReceipt } from './wa-receipts';
@@ -947,6 +948,8 @@ interface BaileysContent {
   forwarded?: boolean;
   /** contextInfo.forwardingScore: cuántas veces se reenvió. */
   forwardScore?: number;
+  /** contextInfo.expiration: en cuántos segundos desaparece (mensajes temporales). */
+  expiresIn?: number;
   link?: LinkPreview;
   /** Ids mencionados (dígitos de teléfono o lid). */
   mentions?: string[];
@@ -1024,6 +1027,9 @@ export function baileysContent(raw: Json, topContext?: unknown): BaileysContent 
     }
     const mentions = mentionIds(ctx.mentionedJid ?? top.mentionedJid);
     if (mentions.length) out.mentions = mentions;
+    // Mensaje temporal: WhatsApp pone la duración del chat en cada mensaje (lib/wa-ephemeral.ts).
+    const expiration = cleanExpiration(ctx.expiration ?? top.expiration);
+    if (expiration) out.expiresIn = expiration;
     return out;
   };
   if (typeof message.conversation === 'string') return withCtx({ body: message.conversation });
@@ -1342,6 +1348,7 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
     ...(content.waEvent ? { waEvent: content.waEvent } : {}),
     ...(content.forwarded ? { forwarded: true } : {}),
     ...(content.forwarded && content.forwardScore ? { forwardingScore: content.forwardScore } : {}),
+    ...(content.expiresIn ? { expiresIn: content.expiresIn } : {}),
     ...(content.link ? { link: content.link } : {}),
     ...(content.mentions?.length ? { mentions: content.mentions } : {}),
     ...(senderLid ? { senderLid } : {}),
@@ -2399,6 +2406,18 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
       if (patch.announce !== undefined) await api(path, 'POST', { action: patch.announce ? 'announcement' : 'not_announcement' });
       if (patch.locked !== undefined) await api(path, 'POST', { action: patch.locked ? 'locked' : 'unlocked' });
       if (patch.ephemeral !== undefined) await api(`/group/toggleEphemeral/${instance}${q(groupId)}`, 'POST', { expiration: patch.ephemeral });
+    },
+    /**
+     * /chat/toggleEphemeral (parche 0030 de infra/evolution): los mensajes temporales de un chat 1:1, como desde el
+     * teléfono. Un Evolution sin el parche responde 404: 'unsupported'.
+     */
+    async setChatEphemeral(chatId, seconds) {
+      try {
+        await api(`/chat/toggleEphemeral/${instance}`, 'POST', { number: chatId, expiration: seconds });
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 404) throw new ProviderError('unsupported', 404);
+        throw err;
+      }
     },
     async setGroupPicture(groupId, image) {
       // Evolution cambia la foto pero no tiene cómo sacarla.

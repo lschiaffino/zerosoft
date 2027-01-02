@@ -79,6 +79,11 @@ export interface ProviderCaps {
   calls: boolean;
   /** Mensajes temporales en grupos (Evolution sí, WAHA no lo expone). */
   ephemeral: boolean;
+  /**
+   * Mensajes temporales en un chat 1:1 (setChatEphemeral). Evolution con el parche 0030 de infra/evolution (sin él
+   * responde 404 y la app avisa que se cambia desde el teléfono); WAHA y la Cloud API no.
+   */
+  chatEphemeral?: boolean;
   /** Encuestas nativas de WhatsApp (la Cloud API de Meta no las tiene). */
   polls: boolean;
   /**
@@ -123,10 +128,10 @@ export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, pollVote: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
   waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true, pairing: true, profile: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
-  evolution: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
-  managed: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
+  evolution: { chatEphemeral: true, archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
+  managed: { chatEphemeral: true, archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true, profile: true },
   sample: { events: true, groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
-  fake: { archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true, pairing: true, profile: true },
+  fake: { chatEphemeral: true, archiveSync: true, events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true, pairing: true, profile: true },
 };
 
 export type ConnectStatus = 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -276,6 +281,11 @@ export type InboundEvent =
       forwarded?: boolean;
       /** Cuántas veces se reenvió (contextInfo.forwardingScore), si WhatsApp lo dijo. */
       forwardingScore?: number;
+      /**
+       * Mensaje temporal: en cuántos segundos desaparece desde que se mandó (contextInfo.expiration). Solo si el
+       * chat tenía los mensajes temporales prendidos (lib/wa-ephemeral.ts).
+       */
+      expiresIn?: number;
       /** Vista previa del link que mandó WhatsApp con el texto (título, descripción, miniatura). */
       link?: LinkPreview;
       /** Datos de presentación: nota de voz, duración, ubicación, contacto compartido. */
@@ -771,6 +781,11 @@ export interface GroupsProvider {
   forwardMessage(toChatId: string, fromChatId: string, providerMessageId: string): Promise<SendResult>;
   /** Solo admins escriben, solo admins editan, mensajes temporales. */
   updateGroupSettings(groupId: string, patch: GroupSettingsPatch): Promise<void>;
+  /**
+   * Mensajes temporales de un chat 1:1 (caps.chatEphemeral): `seconds` de EPHEMERAL_OPTIONS, 0 los apaga. Un gateway
+   * que no sabe (Evolution sin el parche 0030) tira ProviderError('unsupported').
+   */
+  setChatEphemeral?(chatId: string, seconds: number): Promise<void>;
   /** Foto del grupo desde una URL pública (null la saca). */
   setGroupPicture(groupId: string, image: { url: string; mimetype: string } | null): Promise<void>;
   /** Entra al grupo con el código o link de invitación. */

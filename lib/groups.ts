@@ -92,6 +92,7 @@ import { pinActive } from './wa-pins';
 import { ackApplies } from './wa-ack';
 import { lastReactionField, nextLastReaction, type LastReactionDto } from './wa-reaction-preview';
 import { appendEditHistorySql, parseEditHistory, type EditVersion } from './wa-edit-history';
+import { expiryAt } from './wa-ephemeral-core';
 
 export { mediaKind, propertyText };
 
@@ -2319,10 +2320,12 @@ export interface InsertMessage {
   poll?: PollInput | null;
   /** Id que puso la pantalla al mandar (único por chat): un reintento del mismo envío devuelve este mensaje. */
   clientId?: string | null;
+  /** Mensaje temporal de WhatsApp: cuándo desaparece (lib/wa-ephemeral.ts). */
+  expiresAt?: string | null;
 }
 
 const MESSAGE_COLS = `id, user_id, chat_id, number_id, provider_message_id, direction, sender_phone, sender_name,
-         author_id, author_kind, body, media_url, media_type, media_name, reply_to_id, status, error, created_at, forwarded, meta, poll, client_id`;
+         author_id, author_kind, body, media_url, media_type, media_name, reply_to_id, status, error, created_at, forwarded, meta, poll, client_id, expires_at`;
 
 /** Los valores de un mensaje nuevo, en el orden de MESSAGE_COLS menos chat_id y reply_to_id (que pueden salir de una subconsulta). */
 function messageValues(id: string, m: Omit<InsertMessage, 'chatId' | 'replyToId'>) {
@@ -2341,7 +2344,7 @@ function messageValues(id: string, m: Omit<InsertMessage, 'chatId' | 'replyToId'
       m.media?.type ?? '',
       (m.media?.name ?? '').slice(0, 200),
     ] as Array<string | number | null>,
-    tail: [m.status, m.error ?? '', m.createdAt ?? nowIso(), m.forwarded ? 1 : 0, JSON.stringify(m.meta ?? {}), m.poll ? JSON.stringify(m.poll) : '', m.clientId ?? null] as Array<string | number | null>,
+    tail: [m.status, m.error ?? '', m.createdAt ?? nowIso(), m.forwarded ? 1 : 0, JSON.stringify(m.meta ?? {}), m.poll ? JSON.stringify(m.poll) : '', m.clientId ?? null, m.expiresAt ?? null] as Array<string | number | null>,
   };
 }
 
@@ -2350,7 +2353,7 @@ function messageInsert(id: string, m: InsertMessage): BatchStatement {
   const v = messageValues(id, m);
   return {
     sql: `INSERT OR IGNORE INTO groups_messages (${MESSAGE_COLS})
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
     args: [...v.head, m.chatId, ...v.mid, m.replyToId ?? null, ...v.tail],
   };
 }
@@ -2497,7 +2500,7 @@ async function saveInbound(
     {
       sql: `INSERT OR IGNORE INTO groups_messages (${MESSAGE_COLS})
        VALUES (?, ?, (SELECT id FROM groups_chats WHERE number_id = ? AND provider_chat_id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-         ${m.replyToProviderId ? '(SELECT id FROM groups_messages WHERE number_id = ? AND provider_message_id = ?)' : 'NULL'}, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+         ${m.replyToProviderId ? '(SELECT id FROM groups_messages WHERE number_id = ? AND provider_message_id = ?)' : 'NULL'}, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
       args: [...v.head, number.id, chat.providerChatId, ...v.mid, ...(m.replyToProviderId ? [number.id, m.replyToProviderId] : []), ...v.tail],
     },
     ...(m.direction === 'out' ? [unarchiveMark(at, 'c.id = (SELECT chat_id FROM groups_messages WHERE id = ?)', [id], true)] : []),
@@ -2747,6 +2750,8 @@ export async function sendMessage(
       forwarded: input.forwarded,
       poll,
       clientId: input.clientId || null,
+      // Con los mensajes temporales prendidos en el chat, desaparece como en WhatsApp (lib/wa-ephemeral.ts).
+      expiresAt: status === 'failed' ? null : (expiryAt(at, chat.ephemeral) ?? null),
       ...(Object.keys(meta).length ? { meta } : {}),
     }),
     // Si el eco del webhook (el mismo id del proveedor) llegó antes, ya guardó este mensaje como mandado "desde el
@@ -2963,6 +2968,7 @@ async function sendMediaMessage(
     createdAt: at,
     forwarded: input.forwarded,
     clientId: input.clientId || null,
+    expiresAt: expiryAt(at, chat.ephemeral) ?? null,
     meta: { media: info, ...(input.clientId ? { cid: input.clientId } : {}), ...(forward ? { fwd: forward.score } : {}), ...(mentions.length ? { mentions } : {}) },
   });
   if (!reserved) {
@@ -3536,6 +3542,8 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
             forwarded: ev.forwarded,
             meta,
             poll: ev.poll && ev.poll.options.length >= 2 ? ev.poll : null,
+            // Mensaje temporal: desaparece a la hora que dice WhatsApp (lib/wa-ephemeral.ts).
+            expiresAt: expiryAt(at, ev.expiresIn) ?? null,
           },
           // Una encuesta que llega de WhatsApp: "📊 Pregunta", como la que se manda desde Lines (antes quedaba vacía).
           ev.poll && ev.poll.options.length >= 2 ? pollPreview(ev.poll) : previewOf(body.slice(0, 8000), media?.type ?? '', (media?.name ?? '').slice(0, 200), meta ?? {}),

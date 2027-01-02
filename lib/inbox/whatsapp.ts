@@ -9,6 +9,7 @@
  * un QR, a los segundos queda conectado y nada sale a WhatsApp.
  */
 import { fakeProvider, fakeProviderAllowed } from '../groups-provider-fake';
+import { expiryAt } from '../wa-ephemeral-core';
 import { deleteManagedInstance, managedEnv, managedProvider, newManagedInstance, queueManagedDelete, validManagedConfig, type ManagedEnv } from '../groups-provider-managed';
 import { cleanPushName } from '../groups-provider-bridge';
 import { META_AI_JID, PROVIDER_CAPS, ProviderError, type ProviderCaps, type MediaRef, isBotJid, isLidJid, lidDigits, phoneDigits, type ConnectState, type GroupsProvider, type InboundEvent } from '../groups-provider';
@@ -319,6 +320,8 @@ async function ingestMessage(account: AccountRow, e: MessageEvent, history: bool
     status: e.fromMe ? (e.status ?? 'sent') : '',
     sentAt: e.timestamp,
     history: history || e.history,
+    // Mensaje temporal: desaparece a la hora que dice WhatsApp (lib/wa-ephemeral.ts).
+    expiresAt: expiryAt(e.timestamp, e.expiresIn) ?? null,
   });
   onSaved();
   // Ya estaba guardado sin la clave del archivo (llegó antes de que se guardara, o de otra vía) y ahora vino con ella

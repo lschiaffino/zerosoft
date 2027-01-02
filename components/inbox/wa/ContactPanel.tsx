@@ -21,6 +21,7 @@ import { api, longWhen } from '../api';
 import { chatName, formatPhone } from './util';
 import PhoneCopy from '@/components/groups/wa/PhoneCopy';
 import ChatToneSelect from '@/components/groups/wa/ChatToneSelect';
+import ChatEphemeralSelect from '@/components/groups/wa/ChatEphemeralSelect';
 import { useInboxPersonSheet } from './person-sheet';
 import InboxHubspotCard from './InboxHubspotCard';
 import InboxCrm from './InboxCrm';
@@ -107,6 +108,7 @@ export default function ContactPanel({
   const tedit = useTranslations('inboxWa.groupEdit');
   const tdet = useTranslations('groups.wa.details');
   const tteam = useTranslations('inbox.team');
+  const teph = useTranslations('groups.wa.ephemeral');
   const locale = useLocale();
   const group = thread.kind === 'group';
   const name = chatName(thread, w('group'));
@@ -431,6 +433,24 @@ export default function ContactPanel({
           )}
           {/* El correo no suena (components/inbox/InboxApp.tsx → useMessageCue): el tono es solo de WhatsApp. */}
           {thread.channel === 'whatsapp' && <ChatToneSelect chatId={thread.id} muted={muted} variant="inbox" />}
+          {/* Un chat 1:1: los mensajes temporales, como en la info del contacto de WhatsApp (los de un grupo están en sus ajustes). */}
+          {!group && thread.channel === 'whatsapp' && wa?.ephemeral && (
+            <ChatEphemeralSelect
+              variant="inbox"
+              value={wa.ephemeral.seconds}
+              supported={wa.ephemeral.supported}
+              onSave={async (ephemeral) => {
+                const r = await api<{ ephemeral: number }>(`/api/inbox/threads/${thread.id}/wa`, { method: 'POST', json: { action: 'ephemeral', ephemeral } });
+                if (!r.ok) {
+                  onError(r.data.error ?? 'generic');
+                  return false;
+                }
+                onToast(teph('saved'));
+                onChanged();
+                return true;
+              }}
+            />
+          )}
           {group &&
             thread.channel === 'whatsapp' &&
             (thread.leftAt ? (

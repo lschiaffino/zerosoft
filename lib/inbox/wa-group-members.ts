@@ -251,6 +251,35 @@ export async function updateGroupSettingsThread(
   return { settings: groupSettingsOf(fresh, account), avatar: fresh.avatar_url ? `/api/inbox/avatar/${fresh.id}?v=${avatarVersion(fresh.avatar_url)}` : '' };
 }
 
+/**
+ * Mensajes temporales de un chat 1:1, como en la info del contacto de WhatsApp: salen a WhatsApp, quedan en la info
+ * del chat y dejan el aviso en el chat. Lo que se mande después desaparece a su tiempo (lib/wa-ephemeral.ts).
+ * Errores: invalid_input, not_a_dm (400), unsupported (el servidor no sabe), not_connected (409), send_failed (502).
+ */
+export async function updateChatEphemeralThread(owner: string, threadId: string, raw: unknown): Promise<{ ephemeral: number }> {
+  const seconds = Number(raw);
+  if (typeof raw !== 'number' || !(EPHEMERAL_OPTIONS as readonly number[]).includes(seconds)) throw new InboxError('invalid_input', 400);
+  const thread = (await getDb().prepare('SELECT * FROM inbox_threads WHERE id = ? AND owner_id = ? AND removed_at IS NULL').get(threadId, owner)) as ThreadRow | undefined;
+  if (!thread || thread.channel !== 'whatsapp') throw new InboxError('not_found', 404);
+  if (thread.kind !== 'dm') throw new InboxError('not_a_dm', 400);
+  const account = (await listAccounts(owner)).find((a) => a.id === thread.account_id);
+  if (!account || account.status !== 'connected') throw new InboxError('not_connected', 409);
+  const provider = waProviderFor(account);
+  if (!provider.caps.chatEphemeral || !provider.setChatEphemeral) throw new InboxError('unsupported', 400);
+  if ((parseThreadInfo(thread.info).ephemeral ?? 0) === seconds) return { ephemeral: seconds };
+  try {
+    await provider.setChatEphemeral(thread.external_id, seconds);
+  } catch (err) {
+    if (err instanceof ProviderError && err.code === 'not_connected') throw new InboxError('not_connected', 409);
+    if (err instanceof ProviderError && err.code === 'unsupported') throw new InboxError('unsupported', 400);
+    throw new InboxError('send_failed', 502);
+  }
+  const { addInboxGroupEvent, applyInboxSettings } = await import('../wa-group-system');
+  await applyInboxSettings(thread.id, { ephemeral: seconds });
+  await addInboxGroupEvent(thread, { t: 'ephemeral', by: { p: 'me' }, v: seconds }, nowIso()).catch(() => false);
+  return { ephemeral: seconds };
+}
+
 /** Los ajustes del grupo para el panel: lo guardado, el rol de la cuenta y lo que deja hacer el servidor. */
 export function groupSettingsOf(thread: Pick<ThreadRow, 'info'>, account: AccountRow): GroupSettingsDto {
   const info = parseThreadInfo(thread.info);

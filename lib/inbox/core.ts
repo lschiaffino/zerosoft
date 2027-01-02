@@ -29,6 +29,7 @@ import { MUTE_ALWAYS } from '../mute';
 import { pinActive, pinActiveSql } from '../wa-pins';
 import { mediaOf } from '../saved-reply-media';
 import { lastReactionField } from '../wa-reaction-preview';
+import { expiryAt, inboxThreadEphemeral } from '../wa-ephemeral-core';
 import {
   InboxError,
   LIMITS,
@@ -413,6 +414,11 @@ export interface NewMessage {
   forwarded?: boolean;
   /** Tipo para la vista previa de la lista (voice, location, contact, poll…); si no, el de la media. */
   kind?: string;
+  /**
+   * WhatsApp, mensaje temporal: cuándo desaparece (lib/wa-ephemeral.ts). Sin valor, lo mío que sale en vivo a un
+   * chat con los mensajes temporales prendidos toma el temporizador del chat (addMessage).
+   */
+  expiresAt?: string | null;
   /** Propio que llegó de otro dispositivo (un correo mandado desde Gmail): avisa como "device", no como la app. */
   viaDevice?: boolean;
 }
@@ -424,7 +430,7 @@ export interface NewMessage {
  * "recordame si no contesta" (contestó). Devuelve false si ya estaba.
  */
 const NEW_MESSAGE_COLS = `id, owner_id, thread_id, external_id, from_me, sender_name, sender_handle, subject, body, email_to, email_cc,
-         email_message_id, media_type, media_name, media_ref, reply_to, status, sent_at, created_at, meta, forwarded, client_id`;
+         email_message_id, media_type, media_name, media_ref, reply_to, status, sent_at, created_at, meta, forwarded, client_id, expires_at`;
 
 /** Los valores de un mensaje nuevo después de thread_id, en el orden de NEW_MESSAGE_COLS. */
 function messageTail(m: NewMessage, sentAt: string): Array<string | number> {
@@ -448,10 +454,11 @@ function messageTail(m: NewMessage, sentAt: string): Array<string | number> {
     (m.meta ?? '').slice(0, 40_000),
     m.forwarded ? 1 : 0,
     m.clientId ?? null,
+    m.expiresAt ?? null,
   ] as Array<string | number>;
 }
 
-const MESSAGE_TAIL_MARKS = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?';
+const MESSAGE_TAIL_MARKS = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?';
 
 /**
  * Lo que un mensaje nuevo le cambia a su chat en la lista (`where` elige el
@@ -593,6 +600,10 @@ function ownOrigin(m: NewMessage): SendOrigin {
 export async function addMessage(thread: ThreadRow, m: NewMessage): Promise<boolean> {
   const sentAt = validIso(m.sentAt) ?? nowIso();
   const id = newId('ibm');
+  // Lo que sale desde acá a un chat de WhatsApp con los mensajes temporales prendidos desaparece como en WhatsApp.
+  if (m.expiresAt === undefined && outgoingLive(m) && thread.channel === 'whatsapp' && m.status !== 'failed') {
+    m = { ...m, expiresAt: expiryAt(sentAt, inboxThreadEphemeral(thread.info)) ?? null };
+  }
   const origin = m.fromMe && !m.history ? ownOrigin(m) : null;
   const res = await dbBatch([
     {
