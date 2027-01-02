@@ -59,7 +59,7 @@
   gap: 4px;
 }
 
-/* Sub-issues de la plantilla: una fila por sub-issue (título, prioridad, asignado, quitar). */
+/* Sub-issues de la plantilla: una fila por sub-issue (título, estado, prioridad, asignado, quitar). */
 .track-template-sub-list {
   list-style: none;
   margin: 0;
@@ -70,7 +70,7 @@
 
 .track-template-sub {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 130px) minmax(0, 160px) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 130px) minmax(0, 120px) minmax(0, 150px) auto;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -155,14 +155,34 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* En el teléfono: el título arriba a lo ancho, prioridad y asignado debajo. */
+  /* En el teléfono: el título con quitar al lado; estado y prioridad debajo, y el asignado a lo ancho. */
   .track-template-sub {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title title remove'
+      'status priority .'
+      'assignee assignee .';
     padding-bottom: 6px;
     border-bottom: 1px solid var(--line);
   }
 
   .track-template-sub-title {
-    grid-column: 1 / -1;
+    grid-area: title;
+  }
+
+  .track-template-sub-status {
+    grid-area: status;
+  }
+
+  .track-template-sub-priority {
+    grid-area: priority;
+  }
+
+  .track-template-sub-assignee {
+    grid-area: assignee;
+  }
+
+  .track-template-sub-remove {
+    grid-area: remove;
   }
 }

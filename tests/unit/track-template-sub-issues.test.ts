@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { getDb } from '@/lib/db';
 import { addMember, createTeam, removeMember } from '@/lib/teams';
-import { createProject } from '@/lib/track-data';
+import { createProject, listStatuses } from '@/lib/track-data';
 import { createTemplate, getTemplate } from '@/lib/track-templates';
 import { formFieldsSchema } from '@/lib/track-forms';
 import { parseTemplateSubIssues, subIssuePayloads, subIssuesJson } from '@/lib/track-template-sub-issues';
@@ -141,6 +141,39 @@ describe('Track: sub-issues en plantillas de issue', () => {
     session.user = s.as.owner;
     const parent = (await (await issuesRoute.POST(req('POST', { title: 'Release', templateId: tpl.id }), params(s.project.id))).json()) as { id: string };
     expect((await children(parent.id)).map((c) => [c.title, c.assignee_id])).toEqual([['Review', null]]);
+    session.user = null;
+  });
+
+  it('cada sub-issue puede empezar en un estado del team (como en Linear); sin estado, el de entrada', async () => {
+    const s = await setup();
+    const statuses = await listStatuses(s.project.id);
+    const started = statuses.find((x) => x.category === 'in_progress')!;
+    const foreign = (await listStatuses(s.other.id)).find((x) => x.category === 'in_progress')!;
+    expect(JSON.parse(subIssuesJson([{ title: 'A', statusId: started.id }, { title: 'B', statusId: null }]))).toEqual([{ title: 'A', statusId: started.id }, { title: 'B' }]);
+    expect(subIssuePayloads({ sub_issues: JSON.stringify([{ title: 'A', statusId: started.id }]) }, { id: 'p', plan_id: null, cycle_id: null, milestone_id: null })[0].statusId).toBe(started.id);
+
+    session.user = s.as.owner;
+    // Un estado de otro team no se guarda, ni al crear ni al editar.
+    const bad = await templatesRoute.POST(req('POST', { name: 'Bad', subIssues: [{ title: 'X', statusId: foreign.id }] }), params(s.project.id));
+    expect(bad.status).toBe(400);
+    const res = await templatesRoute.POST(req('POST', { name: 'Flow', subIssues: [{ title: 'Spike', statusId: started.id }, { title: 'Ship' }] }), params(s.project.id));
+    expect(res.status).toBe(201);
+    const tpl = (await res.json()) as { id: string };
+    expect((await templateRoute.PATCH(req('PATCH', { subIssues: [{ title: 'Y', statusId: foreign.id }] }), params(tpl.id))).status).toBe(400);
+
+    const parent = (await (await issuesRoute.POST(req('POST', { title: 'Checkout', templateId: tpl.id }), params(s.project.id))).json()) as { id: string; status_id: string };
+    const rows = (await getDb().prepare('SELECT title, status_id FROM track_issues WHERE parent_id = ? ORDER BY identifier').all(parent.id)) as Array<{ title: string; status_id: string }>;
+    expect(rows).toEqual([
+      { title: 'Spike', status_id: started.id },
+      { title: 'Ship', status_id: parent.status_id },
+    ]);
+
+    // Si el estado se borra después, el sub-issue igual se crea, con el de entrada.
+    await getDb().prepare('DELETE FROM track_statuses WHERE id = ?').run(started.id);
+    const again = (await (await issuesRoute.POST(req('POST', { title: 'Again', templateId: tpl.id }), params(s.project.id))).json()) as { id: string; status_id: string };
+    const kids = (await getDb().prepare('SELECT status_id FROM track_issues WHERE parent_id = ?').all(again.id)) as Array<{ status_id: string }>;
+    expect(kids).toHaveLength(2);
+    expect(kids.every((k) => k.status_id === again.status_id)).toBe(true);
     session.user = null;
   });
 

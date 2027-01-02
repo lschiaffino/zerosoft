@@ -311,7 +311,7 @@ function TemplateForm({
           onChange={(e) => setEstimate(e.target.value)}
         />
       </div>
-      {!isForm && <TemplateSubIssuesEditor idPrefix={prefix} value={subIssues} onChange={setSubIssues} members={members} />}
+      {!isForm && <TemplateSubIssuesEditor idPrefix={prefix} value={subIssues} onChange={setSubIssues} statuses={statuses} members={members} />}
       <FormFieldsEditor idPrefix={prefix} value={formFields} onChange={setFormFields} />
       {!isForm && (
         <label className="ui-check">

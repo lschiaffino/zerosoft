@@ -1,4 +1,5 @@
 import { expect, test, type APIResponse, type Page } from '@playwright/test';
+import { switchLook } from './helpers/look';
 
 /** Track: plantillas de issue con sub-issues (como en Linear). */
 
@@ -21,6 +22,11 @@ async function openTemplates(page: Page, projectId: string) {
   }).toPass({ timeout: 45_000 });
 }
 
+interface Status {
+  id: string;
+  category: string;
+}
+
 async function noSideScroll(page: Page) {
   const { scroll, inner } = await page.evaluate(() => ({ scroll: document.scrollingElement!.scrollWidth, inner: window.innerWidth }));
   expect(scroll).toBeLessThanOrEqual(inner + 1);
@@ -29,6 +35,7 @@ async function noSideScroll(page: Page) {
 test('ajustes: agregar, ordenar y quitar sub-issues de una plantilla', async ({ page, request }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   const project = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Subs ${uid()}` } }));
+  const { rows: statuses } = await ok<{ rows: Status[] }>(request.get(`/api/track/projects/${project.id}/statuses`));
   await openTemplates(page, project.id);
 
   await page.getByTestId('track-new-template').first().click();
@@ -44,6 +51,11 @@ test('ajustes: agregar, ordenar y quitar sub-issues de una plantilla', async ({ 
   await expect(titles.nth(1)).toBeFocused();
   await titles.nth(1).fill('Build');
   await form.getByTestId('track-template-sub-priority').first().selectOption('high');
+  // Estado del sub-issue (como en Linear): cualquiera del team; sin elegir, el de entrada.
+  const statusSelect = form.getByTestId('track-template-sub-status').nth(1);
+  const inProgress = statuses.find((s) => s.category === 'in_progress')!;
+  await statusSelect.selectOption(inProgress.id);
+  await expect(statusSelect).toHaveValue(inProgress.id);
   await titles.nth(1).press('Enter');
   await titles.nth(2).fill('Drop me');
   await form.getByTestId('track-template-sub-remove').nth(2).click();
@@ -54,11 +66,16 @@ test('ajustes: agregar, ordenar y quitar sub-issues de una plantilla', async ({ 
   const row = page.getByTestId('track-template').filter({ hasText: 'Feature' });
   await expect(row.getByTestId('track-template-sub-count')).toBeVisible();
   const rows = await ok<{ rows: Array<{ name: string; sub_issues: string }> }>(request.get(`/api/track/projects/${project.id}/templates`));
-  expect(JSON.parse(rows.rows.find((r) => r.name === 'Feature')!.sub_issues)).toEqual([{ title: 'Design', priority: 'high' }, { title: 'Build' }]);
+  expect(JSON.parse(rows.rows.find((r) => r.name === 'Feature')!.sub_issues)).toEqual([
+    { title: 'Design', priority: 'high' },
+    { title: 'Build', statusId: inProgress.id },
+  ]);
 
-  // Editar: Esc cierra el formulario sin guardar.
+  // Editar: el estado guardado vuelve al formulario; Esc lo cierra sin guardar.
   await row.getByRole('button', { name: 'Edit' }).click();
   await expect(form.getByTestId('track-template-sub')).toHaveCount(2);
+  await expect(form.getByTestId('track-template-sub-status').nth(1)).toHaveValue(inProgress.id);
+  await expect(form.getByTestId('track-template-sub-status').first()).toHaveValue('');
   await form.getByTestId('track-template-sub-title').first().press('Escape');
   await expect(form).toHaveCount(0);
 });
@@ -136,4 +153,38 @@ test('oscuro a 390px: editor de sub-issues y alta rápida sin scroll lateral', a
   await noSideScroll(page);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+});
+
+test('390 en los cinco aspectos: estado, prioridad y asignado del sub-issue entran sin scroll lateral', async ({ page, request }) => {
+  test.slow();
+  const project = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Subs L ${uid()}` } }));
+  const { rows: statuses } = await ok<{ rows: Status[] }>(request.get(`/api/track/projects/${project.id}/statuses`));
+  const inProgress = statuses.find((s) => s.category === 'in_progress')!;
+  await ok(
+    request.post(`/api/track/projects/${project.id}/templates`, {
+      data: { name: 'Onboarding', subIssues: [{ title: 'Create the accounts for the new teammate and share the credentials', statusId: inProgress.id, priority: 'high' }] },
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    for (const look of ['current', 'lines', 'classic', 'liquid', 'retro']) {
+      await switchLook(page, look);
+      await openTemplates(page, project.id);
+      await page.getByTestId('track-template').first().getByRole('button', { name: 'Edit' }).click();
+      const sub = page.getByTestId('track-template-sub').first();
+      await expect(sub.getByTestId('track-template-sub-status')).toHaveValue(inProgress.id);
+      await sub.scrollIntoViewIfNeeded();
+      // Cada control entra entero en la fila, y la fila en la pantalla.
+      const row = (await sub.boundingBox())!;
+      for (const id of ['track-template-sub-title', 'track-template-sub-status', 'track-template-sub-priority', 'track-template-sub-assignee', 'track-template-sub-remove']) {
+        const box = (await sub.getByTestId(id).boundingBox())!;
+        expect(box.x, id).toBeGreaterThanOrEqual(row.x - 1);
+        expect(box.x + box.width, id).toBeLessThanOrEqual(Math.min(row.x + row.width, 390) + 1);
+      }
+      await page.screenshot({ path: shot(`editor-390-${look}`) });
+      await noSideScroll(page);
+    }
+  } finally {
+    await switchLook(page, 'current');
+  }
 });
