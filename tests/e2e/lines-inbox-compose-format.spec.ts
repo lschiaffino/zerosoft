@@ -130,6 +130,20 @@ async function flow(page: Page, sentTag: string) {
   await fmt(page, 'bold').click();
   await expect(field).toHaveValue('*hola mundo chau*');
 
+  // Negrita sobre una palabra de adentro se la saca solo a esa, como en un editor de texto (antes anidaba:
+  // "*hola *mundo* chau*"); la palabra queda elegida y otra vez la pone, en un solo tramo. ⌘/Ctrl+Z vuelve atrás.
+  await choose(field, 'mundo');
+  await fmt(page, 'bold').click();
+  await expect(field).toHaveValue('*hola* mundo *chau*');
+  await expect.poll(() => field.evaluate((el) => { const a = el as HTMLTextAreaElement; return a.value.slice(a.selectionStart, a.selectionEnd); })).toBe('mundo');
+  await field.press('ControlOrMeta+b');
+  await expect(field).toHaveValue('*hola mundo chau*');
+  await choose(field, 'chau');
+  await field.press('ControlOrMeta+b');
+  await expect(field).toHaveValue('*hola mundo* chau');
+  await field.press('ControlOrMeta+z');
+  await expect(field).toHaveValue('*hola mundo chau*');
+
   // Lo que sale va con el formato de WhatsApp y la burbuja lo pinta en negrita. Elegir solo parte de la palabra
   // toma la palabra entera: WhatsApp no pinta media palabra ("listo fm*t12*3" salía con los asteriscos).
   await field.fill(`listo ${sentTag}`);
