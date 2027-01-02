@@ -7,7 +7,7 @@
  * Puro: recibe el texto y la selección y devuelve qué tramo reemplazar, con qué, y dónde queda la selección. Volver
  * a aplicar lo mismo lo saca (como en WhatsApp).
  */
-import { parseWa, type WaNode } from '@/components/groups/wa/rich';
+import { parseWa, plainWa, type WaNode } from '@/components/groups/wa/rich';
 
 export type WaFormat = 'bold' | 'italic' | 'strike' | 'mono' | 'code' | 'bullets' | 'numbers' | 'quote';
 
@@ -76,16 +76,99 @@ function wrap(text: string, a: number, b: number, mark: string, block: boolean):
   const inner = text.slice(s, e);
   if (!block && inner.includes('\n')) return multiline(text, s, e, mark);
   const n = mark.length;
+  if (!block) {
+    // Los tramos con este formato en el renglón, como los ve la burbuja.
+    const ls = text.lastIndexOf('\n', s - 1) + 1;
+    const nl = text.indexOf('\n', e);
+    const spans = spansOf(text.slice(ls, nl === -1 ? text.length : nl), mark, ls);
+    // Lo elegido cae adentro de uno: se le saca el formato solo a eso, como en un editor de texto
+    // ("*hola mundo*" y elegir "mundo" → "*hola* mundo"). Antes se anidaba: "*hola *mundo**".
+    const host = spans.find((x) => x.open + n <= s && e <= x.close - n);
+    if (host) return unformatPart(text, s, e, host, n);
+    // Lo elegido empieza o termina adentro de uno: se extiende a todo el tramo, y queda todo con formato.
+    for (const x of spans) {
+      if (x.open < e && x.close > s && !(s <= x.open && x.close <= e)) {
+        s = Math.min(s, x.open);
+        e = Math.max(e, x.close);
+      }
+    }
+    // Pegado a otro tramo con este formato (solo espacios entre medio): se juntan en uno, sin "*hola* *mundo*".
+    for (const x of [...spans].reverse()) if (x.close <= s && /^[ \t]+$/.test(text.slice(x.close, s))) s = x.open;
+    for (const x of spans) if (x.open >= e && /^[ \t]+$/.test(text.slice(e, x.open))) e = x.close;
+    const nodes = parseWa(text.slice(s, e));
+    const one = nodes.length === 1 && typeof nodes[0] !== 'string' && MARK_OF[nodes[0].kind] === mark;
+    const any = spans.some((x) => s <= x.open && x.close <= e);
+    // Todo lo elegido es un solo tramo con este formato ("*mañana*" con los marcadores): se saca.
+    if (one) {
+      const bare = text.slice(s + n, e - n);
+      return { from: s, to: e, insert: bare, selStart: s, selEnd: s + bare.length };
+    }
+    // Hay tramos con este formato adentro (y algo más): todo queda con formato, sin anidar.
+    if (any) {
+      const flat = unwrapSame(text.slice(s, e), mark);
+      return { from: s, to: e, insert: `${mark}${flat}${mark}`, selStart: s + n, selEnd: s + n + flat.length };
+    }
+  }
+  const inner2 = text.slice(s, e);
   // Ya tiene el formato (los marcadores justo afuera o justo adentro de lo elegido): se saca.
   if (text.slice(s - n, s) === mark && text.slice(e, e + n) === mark && s - n >= 0) {
-    return { from: s - n, to: e + n, insert: inner, selStart: s - n, selEnd: e - n };
+    return { from: s - n, to: e + n, insert: inner2, selStart: s - n, selEnd: e - n };
   }
-  if (inner.length > 2 * n && inner.startsWith(mark) && inner.endsWith(mark)) {
-    const bare = inner.slice(n, -n);
+  if (inner2.length > 2 * n && inner2.startsWith(mark) && inner2.endsWith(mark)) {
+    const bare = inner2.slice(n, -n);
     return { from: s, to: e, insert: bare, selStart: s, selEnd: s + bare.length };
   }
-  const flat = block ? inner : unwrapSame(inner, mark);
+  const flat = block ? inner2 : unwrapSame(inner2, mark);
   return { from: s, to: e, insert: `${mark}${flat}${mark}`, selStart: s + n, selEnd: s + n + flat.length };
+}
+
+/** Dónde está cada tramo con el marcador `mark` en `line` ([open, close), con los marcadores), desde `base`. */
+function spansOf(line: string, mark: string, base: number): Array<{ open: number; close: number }> {
+  const out: Array<{ open: number; close: number }> = [];
+  // El largo en el texto de un nodo (el parser no pierde nada: los textos son tramos tal cual).
+  const size = (x: WaNode): number => {
+    if (typeof x === 'string') return x.length;
+    const m = MARK_OF[x.kind].length;
+    const body = x.kind === 'code' || x.kind === 'pre' ? (x.children as string[]).join('').length : x.children.reduce((t, c) => t + size(c), 0);
+    return 2 * m + body;
+  };
+  const walk = (list: WaNode[], at: number) => {
+    for (const x of list) {
+      const len = size(x);
+      if (typeof x !== 'string') {
+        if (MARK_OF[x.kind] === mark) out.push({ open: at, close: at + len });
+        if (x.kind !== 'code' && x.kind !== 'pre') walk(x.children, at + MARK_OF[x.kind].length);
+      }
+      at += len;
+    }
+  };
+  walk(parseWa(line), base);
+  return out;
+}
+
+/**
+ * Sacarle el formato a [s, e), que está adentro del tramo `host`: lo de antes y lo de después siguen con formato.
+ * Si partirlo dejaría marcadores que WhatsApp no pinta ("*hola,*mundo", o un _ partido al medio), se le saca el
+ * formato a todo el tramo: mejor eso que asteriscos sueltos en el mensaje.
+ */
+function unformatPart(text: string, s: number, e: number, host: { open: number; close: number }, n: number): FormatEdit {
+  const mark = text.slice(host.open, host.open + n);
+  // Lo de un costado, con el formato y sin espacios del lado de adentro.
+  const piece = (p: string) => {
+    const core = p.trim();
+    if (!core) return p;
+    return `${/^\s*/.exec(p)![0]}${mark}${core}${mark}${/\s*$/.exec(p)![0]}`;
+  };
+  const before = piece(text.slice(host.open + n, s));
+  const mid = text.slice(s, e);
+  const after = piece(text.slice(e, host.close - n));
+  const insert = before + mid + after;
+  const old = text.slice(host.open, host.close);
+  // Tiene que verse igual sin los marcadores, y lo elegido ya sin este formato.
+  const ok = plainWa(insert) === plainWa(old) && !spansOf(insert, mark, 0).some((x) => x.open < before.length + mid.length && x.close > before.length);
+  if (ok) return { from: host.open, to: host.close, insert, selStart: host.open + before.length, selEnd: host.open + before.length + mid.length };
+  const bare = text.slice(host.open + n, host.close - n);
+  return { from: host.open, to: host.close, insert: bare, selStart: s - n, selEnd: e - n };
 }
 
 /** Letra, número o acento combinado: lo que WhatsApp toma como parte de una palabra al lado de un marcador. */
