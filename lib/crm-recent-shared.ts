@@ -1,5 +1,5 @@
 /** Tipos y parseo de los registros vistos hace poco (sin base: también los usa el navegador). Ver lib/crm-recent.ts. */
-export const CRM_RECENT_KINDS = ['contact', 'company', 'deal'] as const;
+export const CRM_RECENT_KINDS = ['contact', 'company', 'deal', 'ticket', 'lead'] as const;
 export type CrmRecentKind = (typeof CRM_RECENT_KINDS)[number];
 export interface CrmRecentRef {
   kind: CrmRecentKind;

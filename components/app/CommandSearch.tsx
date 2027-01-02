@@ -720,7 +720,7 @@ export default function CommandSearch({
   // los abiertos en otros dispositivos.
   useEffect(() => {
     if (open && inCrm && userId && workspaceId) {
-      // En el CRM, sin tipear, primero los contactos, empresas y deals abiertos hace poco en este navegador, con el
+      // En el CRM, sin tipear, primero los contactos, empresas, deals, tickets y leads abiertos hace poco en este navegador, con el
       // acceso de ahora (lo borrado o lo que ya no se ve no sale).
       const r = recentRecordsParam(userId, workspaceId);
       if (!r) {
@@ -755,7 +755,7 @@ export default function CommandSearch({
     };
   }, [open, inTrack, inCrm, userId, workspaceId]);
 
-  // Abrir la ficha de un contacto, una empresa o un deal la anota como vista (solo en este navegador, sin pedidos).
+  // Abrir la ficha de un contacto, una empresa, un deal, un ticket o un lead la anota como vista (solo en este navegador, sin pedidos).
   useEffect(() => {
     if (!userId || !workspaceId) return;
     const ref = crmRecordFromPath(pathname);

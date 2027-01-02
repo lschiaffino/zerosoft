@@ -2025,6 +2025,7 @@
       "forecastCategory": "Forecast category",
       "lostReason": "Closed lost reason",
       "closedAt": "Closed date",
+      "timeInStage": "Time in stage (days)",
       "dealStatus": "Deal status",
       "pipeline": "Pipeline"
     },

@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createCompany, createContact, createDeal, createPipeline, createStage } from '@/lib/crm';
 import { setMemberVisibility } from '@/lib/crm-visibility';
+import { createTicket } from '@/lib/crm-tickets';
+import { createLead } from '@/lib/crm-leads';
 import { parseRecentRefs, CRM_RECENT_MAX } from '@/lib/crm-recent';
 import { crmRecordFromPath, parseStored, pushRecentRecord, recentRecordCmdkItems } from '@/components/crm/recentRecords';
 import type { SessionUser } from '@/lib/session';
@@ -30,11 +32,13 @@ beforeEach(() => {
 });
 
 describe('crmRecordFromPath', () => {
-  it('contact, company and deal pages are records; new, duplicates and lists are not', () => {
+  it('contact, company, deal, ticket and lead pages are records; new, duplicates and lists are not', () => {
     expect(crmRecordFromPath('/app/crm/contacts/abc-1')).toEqual({ kind: 'contact', id: 'abc-1' });
     expect(crmRecordFromPath('/app/crm/companies/c_2/')).toEqual({ kind: 'company', id: 'c_2' });
     expect(crmRecordFromPath('/app/crm/deals/d3')).toEqual({ kind: 'deal', id: 'd3' });
-    for (const p of ['/app/crm/contacts/new', '/app/crm/companies/duplicates', '/app/crm/deals', '/app/crm/contacts/a/b', '/app/crm/leads/x', '/app/track/issues/x', '/app/crm/deals/a%20b']) {
+    expect(crmRecordFromPath('/app/crm/tickets/t4')).toEqual({ kind: 'ticket', id: 't4' });
+    expect(crmRecordFromPath('/app/crm/leads/l5')).toEqual({ kind: 'lead', id: 'l5' });
+    for (const p of ['/app/crm/contacts/new', '/app/crm/companies/duplicates', '/app/crm/deals', '/app/crm/tickets', '/app/crm/leads/board', '/app/crm/contacts/a/b', '/app/crm/objects/x', '/app/track/issues/x', '/app/crm/deals/a%20b']) {
       expect(crmRecordFromPath(p)).toBeNull();
     }
   });
@@ -55,7 +59,7 @@ describe('the list in the browser', () => {
   it('a broken or foreign value reads as empty', () => {
     expect(parseStored('not json')).toEqual([]);
     expect(parseStored(null)).toEqual([]);
-    expect(parseStored(JSON.stringify(['contact:a', 'evil:<x>', 5, 'deal:b']))).toEqual(['contact:a', 'deal:b']);
+    expect(parseStored(JSON.stringify(['contact:a', 'evil:<x>', 5, 'deal:b', 'ticket:t', 'lead:l']))).toEqual(['contact:a', 'deal:b', 'ticket:t', 'lead:l']);
   });
 
   it('palette rows: name, kind and detail, and the record link', () => {
@@ -63,22 +67,28 @@ describe('the list in the browser', () => {
       [
         { kind: 'deal', id: 'd1', label: 'Big deal', meta: 'USD 100' },
         { kind: 'company', id: 'c1', label: 'Acme', meta: '' },
+        { kind: 'ticket', id: 't1', label: 'Login broken', meta: 'New' },
+        { kind: 'lead', id: 'l1', label: 'Inbound lead', meta: '' },
       ],
-      (k) => ({ contact: 'Contact', company: 'Company', deal: 'Deal' })[k],
+      (k) => ({ contact: 'Contact', company: 'Company', deal: 'Deal', ticket: 'Ticket', lead: 'Lead' })[k],
     );
     expect(rows).toEqual([
       { group: 'crmRecent', label: 'Big deal', meta: 'Deal · USD 100', href: '/app/crm/deals/d1' },
       { group: 'crmRecent', label: 'Acme', meta: 'Company', href: '/app/crm/companies/c1' },
+      { group: 'crmRecent', label: 'Login broken', meta: 'Ticket · New', href: '/app/crm/tickets/t1' },
+      { group: 'crmRecent', label: 'Inbound lead', meta: 'Lead', href: '/app/crm/leads/l1' },
     ]);
   });
 });
 
 describe('parseRecentRefs', () => {
   it('keeps valid refs in order, drops garbage and repeats', () => {
-    expect(parseRecentRefs('deal:x,contact:y,deal:x,lead:z,contact:,company:a:b,company:ok, contact:"1"')).toEqual([
+    expect(parseRecentRefs('deal:x,contact:y,deal:x,lead:z,contact:,company:a:b,company:ok, contact:"1",ticket:t,object:o')).toEqual([
       { kind: 'deal', id: 'x' },
       { kind: 'contact', id: 'y' },
+      { kind: 'lead', id: 'z' },
       { kind: 'company', id: 'ok' },
+      { kind: 'ticket', id: 't' },
     ]);
   });
 });
@@ -124,5 +134,33 @@ describe('GET /api/crm/recent', () => {
     // Sin la app del CRM: prohibido.
     session.user = asMember(w.owner, w.member, 'member', ['track']);
     expect((await get(refs)).status).toBe(403);
+  });
+
+  it('tickets and leads: name and stage, with the same owner visibility as their pages', async () => {
+    const w = await workspaceWithMember('crm-recent-tl');
+    const ws = w.owner.id;
+    const ticket = await createTicket(ws, { name: 'Recent ticket', ownerId: w.member.id });
+    const ownersTicket = await createTicket(ws, { name: 'Owner ticket', ownerId: ws });
+    const lead = await createLead(ws, { name: 'Recent lead', ownerId: w.member.id });
+    const ownersLead = await createLead(ws, { name: 'Owner lead', ownerId: ws });
+    const refs = `lead:${lead.id},ticket:${ticket.id},ticket:${ownersTicket.id},lead:${ownersLead.id},ticket:missing`;
+
+    session.user = asOwner(w.owner);
+    const all = await get(refs);
+    expect(all.status).toBe(200);
+    expect(all.body.rows!.map((r) => `${r.kind}:${r.label}`)).toEqual(['lead:Recent lead', 'ticket:Recent ticket', 'ticket:Owner ticket', 'lead:Owner lead']);
+    // El dato de la derecha es la etapa en la que está.
+    for (const r of all.body.rows!) expect(r.meta).not.toBe('');
+
+    // Con "solo los propios", la persona ve solo los suyos; otra del equipo, ninguno.
+    await setMemberVisibility(ws, 'mine');
+    session.user = asMember(w.owner, w.member);
+    expect((await get(refs)).body.rows!.map((r) => r.id)).toEqual([lead.id, ticket.id]);
+    session.user = asMember(w.owner, w.friend);
+    expect((await get(refs)).body.rows).toEqual([]);
+
+    // Otro workspace: nada, aunque pida los ids.
+    session.user = asOwner(w.stranger);
+    expect((await get(refs)).body.rows).toEqual([]);
   });
 });

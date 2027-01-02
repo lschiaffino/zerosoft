@@ -1,10 +1,14 @@
 {
   "timeInStage": "Tiempo en la etapa",
   "days": "{n, plural, =0 {Hoy} one {# día} other {# días}}",
+  "sortLongest": "Tiempo en la etapa (más largo)",
+  "sortShortest": "Tiempo en la etapa (más corto)",
   "cmdk": {
     "recentRecords": "Vistos hace poco",
     "contact": "Contacto",
     "company": "Empresa",
-    "deal": "Deal"
+    "deal": "Deal",
+    "ticket": "Ticket",
+    "lead": "Lead"
   }
 }

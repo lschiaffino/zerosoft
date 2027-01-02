@@ -2025,6 +2025,7 @@
       "forecastCategory": "Categoría de forecast",
       "lostReason": "Motivo de pérdida",
       "closedAt": "Fecha de cierre real",
+      "timeInStage": "Tiempo en la etapa (días)",
       "dealStatus": "Estado del deal",
       "pipeline": "Pipeline"
     },

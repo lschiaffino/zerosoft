@@ -239,6 +239,7 @@ export function dealFilterFields(
     { key: 'created', label: t('filters.field.created'), type: 'date', group },
     { key: 'updated', label: t('filters.field.updated'), type: 'date', group },
     { key: 'closedAt', label: t('filters.field.closedAt'), type: 'date', group },
+    { key: 'timeInStage', label: t('filters.field.timeInStage'), type: 'number', group },
     ...customFilterFields(opts.customDefs, opts.owners, t('filters.groupCustom')),
     ...activityFields(t),
     ...listField(t, opts.staticLists),

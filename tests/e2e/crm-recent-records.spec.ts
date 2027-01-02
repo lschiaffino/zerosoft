@@ -4,7 +4,7 @@ import { setTheme } from './responsive-audit';
 import { switchLook } from './helpers/look';
 
 /**
- * CRM › ⌘K sin tipear: "Recently viewed" arriba, con los contactos, empresas y deals abiertos hace poco en este
+ * CRM › ⌘K sin tipear: "Recently viewed" arriba, con los contactos, empresas, deals, tickets y leads abiertos hace poco en este
  * navegador (el más nuevo primero), con el tipo y un dato a la derecha. Enter abre la ficha. Lo que no es una ficha
  * (Nuevo contacto) no entra. A 1280 claro y a 390 oscuro, en los cinco aspectos, sin scroll lateral.
  */
@@ -100,4 +100,47 @@ test('⌘K in the CRM lists the records opened recently, newest first', async ({
   } finally {
     await switchLook(page, 'current', request);
   }
+});
+
+test('⌘K Recently viewed also lists tickets and leads, with their stage', async ({ page, context, request }) => {
+  test.setTimeout(240_000);
+  page.setDefaultTimeout(60_000);
+  const tag = uid();
+  const ticket = await ok<{ id: string }>(request.post('/api/crm/tickets', { data: { name: `Recent ticket ${tag}` } }));
+  const lead = await ok<{ id: string }>(request.post('/api/crm/leads', { data: { name: `Recent lead ${tag}` } }));
+  const baseURL = test.info().project.use.baseURL as string;
+
+  await page.setViewportSize(DESKTOP);
+  await setTheme(context, baseURL, 'light');
+  for (const path of [`tickets/${ticket.id}`, `leads/${lead.id}`]) {
+    await page.goto(`/en/app/crm/${path}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('main')).toBeVisible(NAV);
+  }
+  await page.goto('/en/app/crm/tickets', { waitUntil: 'networkidle' });
+
+  await openPalette(page);
+  const list = page.locator('#cmdk-listbox');
+  await expect(list.getByText('Recently viewed', { exact: true })).toBeVisible(NAV);
+  const recent = list.getByRole('option').filter({ hasText: tag });
+  await expect(recent).toHaveCount(2, NAV);
+  // El lead es el último abierto: va primero. A la derecha, el tipo y la etapa.
+  await expect(recent.nth(0)).toContainText(`Recent lead ${tag}`);
+  await expect(recent.nth(0)).toContainText('Lead ·');
+  await expect(recent.nth(1)).toContainText(`Recent ticket ${tag}`);
+  await expect(recent.nth(1)).toContainText('Ticket ·');
+  await test.info().attach('recent-tickets-leads-1280-light', { body: await page.screenshot(), contentType: 'image/png' });
+
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/en/app/crm/tickets/${ticket.id}`), NAV);
+
+  // A 390 oscuro: se lee y no hay scroll lateral.
+  await page.setViewportSize(PHONE);
+  await setTheme(context, baseURL, 'dark');
+  await page.goto('/en/app/crm/leads', { waitUntil: 'networkidle' });
+  await openPalette(page);
+  await expect(page.locator('#cmdk-listbox').getByRole('option').filter({ hasText: tag }).first()).toContainText(`Recent ticket ${tag}`, NAV);
+  await noHorizontalScroll(page);
+  await test.info().attach('recent-tickets-leads-390-dark', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.keyboard.press('Escape');
 });
