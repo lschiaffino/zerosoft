@@ -4,6 +4,7 @@
  */
 import { getDb } from './db';
 import { ChatCollabError, teamBelongsTo } from './chat-collab';
+import { clipText } from './chat-clip';
 
 export interface ChatSnoozeOption {
   id: string;
@@ -31,7 +32,7 @@ export async function listSnoozeOptions(workspaceId: string, userId: string | nu
 }
 
 export async function createSnoozeOption(workspaceId: string, input: Record<string, unknown>): Promise<ChatSnoozeOption> {
-  const label = typeof input.label === 'string' ? input.label.trim().slice(0, 60) : '';
+  const label = typeof input.label === 'string' ? clipText(input.label.trim(), 60) : '';
   const minutes = Number(input.minutes);
   if (!label) throw new ChatCollabError('missing_name');
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_SNOOZE_MINUTES) throw new ChatCollabError('invalid_input');
