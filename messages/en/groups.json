@@ -1,5 +1,6 @@
 {
   "sidebar": {
+    "status": "Status",
     "inbox": "Inbox",
     "groups": "Groups",
     "tickets": "Tickets",

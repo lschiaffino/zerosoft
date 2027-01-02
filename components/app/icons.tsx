@@ -86,6 +86,7 @@ export type IconName =
   | 'bug'
   | 'sql'
   | 'live'
+  | 'status'
   | 'people'
   | 'timeoff'
   | 'orgchart'
@@ -440,6 +441,17 @@ const PATHS: Record<IconName, ReactNode> = {
   live: (
     <>
       <path d="M2 12h4l3-7 4 14 3-7h6" />
+    </>
+  ),
+  // Estados de WhatsApp: el anillo cortado alrededor de un punto.
+  status: (
+    <>
+      <path d="M12 3a9 9 0 0 1 6.4 2.6" />
+      <path d="M20.6 9.5a9 9 0 0 1-.9 7.5" />
+      <path d="M16.5 19.8a9 9 0 0 1-9 0" />
+      <path d="M4.3 17a9 9 0 0 1-.9-7.5" />
+      <path d="M5.6 5.6A9 9 0 0 1 9 3.5" />
+      <circle cx="12" cy="12" r="3.5" />
     </>
   ),
   talk: (

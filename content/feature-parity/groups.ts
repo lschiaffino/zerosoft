@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2027-01-01',
+  lastReviewed: '2027-01-02',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -275,6 +275,14 @@ const parity: ProductParity = {
         '1×, 1.5× and 2× (the choice is kept and applies to every voice note), the waveform WhatsApp sends, and an audio resumes where you left it in this browser. Voice notes in a row play one after another until a message of another kind, as on WhatsApp. While one plays, Shift+. speeds it up and Shift+, slows it down, like WhatsApp Web. Tested with the fake provider',
         '1×, 1,5× y 2× (queda elegida y vale para todas las notas de voz), la forma de onda que manda WhatsApp, y un audio sigue donde lo dejaste en este navegador. Las notas de voz seguidas suenan una detrás de otra hasta un mensaje de otro tipo, como en WhatsApp. Mientras suena, Shift+. la acelera y Shift+, la frena, como en WhatsApp Web. Probado con el proveedor falso',
         '1×, 1,5× e 2× (a escolha fica e vale para todas as mensagens de voz), a forma de onda que o WhatsApp envia, e um áudio continua de onde você parou neste navegador. Mensagens de voz seguidas tocam uma depois da outra até uma mensagem de outro tipo, como no WhatsApp. Enquanto toca, Shift+. acelera e Shift+, desacelera, como no WhatsApp Web. Testado com o provedor simulado',
+      ],
+    }),
+    row('wa-status', 'inbox', ['WhatsApp Status (stories)', 'Estados de WhatsApp (historias)', 'Status do WhatsApp (histórias)'], 'partial', {
+      competitorHas: true,
+      detail: [
+        'Like Status in WhatsApp Web: the status updates (text, photo and video) of your contacts arrive from WhatsApp and stay 24 hours. Status in the sidebar lists Recent (with something unseen, a ring per update) and Viewed; a click opens the full screen viewer with progress bars, pause, previous and next (also the arrow keys) and Esc to close. What you saw stays seen. The + posts a text status with a background color from a line. Missing: posting a photo or video, replies and reactions to a status, muting contacts, and the list of who saw yours. Tested with simulated WhatsApp data; not yet tried with real WhatsApp. The same in Inbox',
+        'Como Estados de WhatsApp Web: los estados (texto, foto y video) de tus contactos llegan de WhatsApp y quedan 24 horas. Estados en el sidebar muestra Recientes (con algo sin ver, un anillo por estado) y Vistos; un clic abre el visor a pantalla completa con barras de avance, pausa, anterior y siguiente (también con las flechas) y Esc para cerrar. Lo que viste queda visto. El + publica un estado de texto con color de fondo desde una línea. Falta: publicar foto o video, responder y reaccionar a un estado, silenciar contactos y ver quién vio el tuyo. Probado con datos simulados de WhatsApp; todavía no con WhatsApp real. Lo mismo en Inbox',
+        'Como Status no WhatsApp Web: os status (texto, foto e vídeo) dos seus contatos chegam do WhatsApp e ficam 24 horas. Status na barra lateral mostra Recentes (com algo não visto, um anel por status) e Vistos; um clique abre o visualizador em tela cheia com barras de progresso, pausa, anterior e próximo (também com as setas) e Esc para fechar. O que você viu fica visto. O + publica um status de texto com cor de fundo a partir de uma linha. Falta: publicar foto ou vídeo, responder e reagir a um status, silenciar contatos e ver quem viu o seu. Testado com dados simulados do WhatsApp; ainda não com o WhatsApp real. O mesmo no Inbox',
       ],
     }),
     row('wa-emoji-picker', 'inbox', ['Emoji panel like WhatsApp: every emoji, skin tones, search in your language', 'Panel de emojis como WhatsApp: todos los emojis, tonos de piel, búsqueda en tu idioma', 'Painel de emojis como o WhatsApp: todos os emojis, tons de pele, busca no seu idioma'], 'have', {

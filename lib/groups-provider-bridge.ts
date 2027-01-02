@@ -1215,11 +1215,50 @@ export function eventEditEvent(m: Json, chatId: string): InboundEvent | null | u
   return { type: 'event_edit', chatId, eventProviderMessageId: target, waEvent, ...at };
 }
 
+/** Fondo ARGB de WhatsApp (número sin signo o string) → #rrggbb; '' si no se puede leer. */
+export function argbToHex(raw: unknown): string {
+  const n = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : typeof raw === 'number' ? raw : NaN;
+  if (!Number.isFinite(n) || n < 0 || n > 0xffffffff) return '';
+  return `#${(Math.floor(n) & 0xffffff).toString(16).padStart(6, '0')}`;
+}
+
+/**
+ * Un mensaje de "status@broadcast" (un estado de WhatsApp) → story. Texto (con su fondo), foto o video con su pie; el
+ * borrado de un estado llega como revoke. Lo demás (reacciones a un estado, stubs) no se guarda.
+ */
+export function evolutionStoryEvents(m: Json, id: string): InboundEvent[] {
+  const key = (m.key ?? {}) as Json;
+  const fromMe = key.fromMe === true;
+  const participant = pnJid(String(key.participant ?? m.participant ?? ''), key.participantAlt, key.participantPn, m.participantPn);
+  const authorPhone = fromMe ? '' : phoneDigits(participant);
+  const authorLid = fromMe ? '' : firstLid(key.participant, m.participant, key.participantAlt, key.participantLid, m.participantLid);
+  if (!fromMe && !authorPhone && !authorLid) return [];
+  const raw = (m.message ?? {}) as Json;
+  const content = baileysContent(raw, m.contextInfo);
+  const ts = Number(m.messageTimestamp);
+  const timestamp = Number.isFinite(ts) && ts > 0 ? new Date(ts > 1e12 ? ts : ts * 1000).toISOString() : undefined;
+  const base = { type: 'story' as const, chatId: 'status@broadcast', providerMessageId: id, fromMe, authorPhone, ...(authorLid ? { authorLid } : {}), authorName: fromMe ? '' : cleanPushName(m.pushName), ...(timestamp ? { timestamp } : {}) };
+  if (content.protocol?.kind === 'revoke') return [{ ...base, providerMessageId: content.protocol.target, kind: 'text', body: '', revoked: true }];
+  if (content.protocol || content.reaction) return [];
+  if (content.media) {
+    const kind = content.media.info.kind === 'video' || content.media.type.startsWith('video/') ? 'video' : content.media.info.kind === 'image' || content.media.type.startsWith('image/') ? 'image' : null;
+    if (!kind) return [];
+    const media = inboundEvolutionMedia(content.media, id, 'status@broadcast', fromMe);
+    return [{ ...base, kind, body: content.body.slice(0, 2000), media: { type: media.type, ...(media.fetchRef ? { fetchRef: media.fetchRef } : {}) } }];
+  }
+  if (!content.body) return [];
+  const ext = (unwrapBaileys(raw).message.extendedTextMessage ?? {}) as Json;
+  const bg = argbToHex(ext.backgroundArgb);
+  return [{ ...base, kind: 'text', body: content.body.slice(0, 2000), ...(bg ? { bg } : {}) }];
+}
+
 export function evolutionMessageEvents(m: Json, history = false): InboundEvent[] {
   const key = (m.key ?? {}) as Json;
   // Chats con id "@lid": se usa el id con teléfono cuando Evolution lo da.
   const chatId = pnJid(String(key.remoteJid ?? ''), key.remoteJidAlt, key.senderPn, m.senderPn, m.remoteJidAlt);
   const id = String(key.id ?? '');
+  // Los estados (historias de 24 h): van a lib/wa-statuses.ts, nunca a un chat. Los del historial no (ya pueden haber vencido).
+  if (chatId === 'status@broadcast' && id) return history ? [] : evolutionStoryEvents(m, id);
   if (!chatId || !id || chatId === 'status@broadcast' || /@(broadcast|newsletter)$/.test(chatId)) return [];
   const isGroup = isGroupJid(chatId);
   const fromMe = key.fromMe === true;
@@ -2337,6 +2376,11 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
       }
     },
     fetchMedia: (ref, maxBytes) => evolutionMedia(api, instance, ref, maxBytes, slowApi),
+    // Un estado de texto para todos los contactos (Evolution arma la lista desde su base de contactos).
+    async postTextStatus(text, bg) {
+      const r = (await api(`/message/sendStatus/${instance}`, 'POST', { type: 'text', content: text, backgroundColor: bg, font: 1, allContacts: true })) as Json;
+      return { providerMessageId: String(((r.key ?? {}) as Json).id ?? '') };
+    },
     async listGroups(): Promise<GroupInfo[]> {
       const rows = (await api(`/group/fetchAllGroups/${instance}?getParticipants=false`)) as Json[];
       return (Array.isArray(rows) ? rows : [])

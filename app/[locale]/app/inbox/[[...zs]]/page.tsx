@@ -19,6 +19,7 @@ import { fleetActorOf } from '@/lib/fleet/api';
 import { feedCursor } from '@/lib/fleet/core';
 import { listMessages, listSessions, markRead } from '@/lib/fleet/sessions';
 import InboxContacts from '@/components/inbox/InboxContacts';
+import InboxStatus from '@/components/inbox/InboxStatus';
 import InboxShared from '@/components/inbox/InboxShared';
 import { loadInternalSet } from '@/lib/internal-contacts';
 import { roleAtLeast } from '@/lib/teams';
@@ -31,13 +32,13 @@ type Props = { params: Promise<{ locale: string; zs?: string[] }>; searchParams:
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { locale, zs = [] } = await props.params;
   const t = await getTranslations({ locale, namespace: 'inbox' });
-  const title = zs[0] === 'settings' ? t('settings.title') : zs[0] === 'analytics' ? t('analytics.title') : zs[0] === 'contacts' ? t('nav.contacts') : zs[0] === 'shared' ? t('nav.shared') : zs[0] === 'v' && isInboxView(zs[1]) ? t(`views.${zs[1]}`) : t('views.inbox');
+  const title = zs[0] === 'settings' ? t('settings.title') : zs[0] === 'analytics' ? t('analytics.title') : zs[0] === 'contacts' ? t('nav.contacts') : zs[0] === 'status' ? t('nav.status') : zs[0] === 'shared' ? t('nav.shared') : zs[0] === 'v' && isInboxView(zs[1]) ? t(`views.${zs[1]}`) : t('views.inbox');
   return { title: `${title} · Inbox` };
 }
 
 /**
  * Inbox en una sola ruta: /app/inbox (?t=<chat>&new=1), /app/inbox/v/<vista>,
- * /app/inbox/f/<carpeta>, /app/inbox/analytics, /app/inbox/contacts y /app/inbox/settings. Todo es de la persona de la
+ * /app/inbox/f/<carpeta>, /app/inbox/analytics, /app/inbox/contacts, /app/inbox/status y /app/inbox/settings. Todo es de la persona de la
  * sesión (su id real), sin importar el workspace activo.
  *
  * Esta página arma la primera pantalla. Después, pasar de una vista o carpeta
@@ -55,6 +56,8 @@ export default async function InboxPage(props: Props) {
   if (section === 'analytics') return <InboxAnalytics locale={locale} owner={owner} workspace={user.id} search={{ days: sp.days, from: sp.from, to: sp.to }} />;
   // Contactos: las personas de tus WhatsApp, una vez cada una (lib/inbox/contacts.ts).
   if (section === 'contacts') return <InboxContacts locale={locale} owner={owner} />;
+  // Estados: las historias de 24 h de los contactos de tus WhatsApp (lib/wa-statuses.ts).
+  if (section === 'status') return <InboxStatus locale={locale} owner={owner} />;
   // Compartidos conmigo: hilos que compañeros del workspace compartieron con la persona (lib/inbox/team.ts).
   if (section === 'shared') {
     const { sharedWithMe } = await import('@/lib/inbox/team');

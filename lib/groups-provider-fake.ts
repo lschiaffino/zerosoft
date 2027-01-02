@@ -162,6 +162,8 @@ interface FakeState {
   withheld?: Map<string, InboundEvent[]>;
   /** Cada pedido de historial que hizo la app (tests). */
   historyRequests?: FakeHistoryRequest[];
+  /** Estados de texto propios publicados (postTextStatus). */
+  statuses?: Array<{ id: string; text: string; bg: string }>;
   /** Confirmaciones por persona de cada mensaje propio en un grupo (fake_receipts). */
   receipts?: Map<string, GatewayReceipt[]>;
   /** Gateway sin el parche 0014: messageReceipts devuelve null. */
@@ -878,6 +880,13 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
     async fetchMedia(ref) {
       return fakeMedia(ref.providerMessageId);
     },
+    /** Un estado de texto propio: no sale a ningún lado; queda anotado para los tests. */
+    async postTextStatus(text, bg) {
+      requireConnected();
+      const providerMessageId = `fake-status-${randomUUID()}`;
+      (s.statuses ??= []).push({ id: providerMessageId, text, bg });
+      return { providerMessageId };
+    },
     listTemplates: async () => [],
     async listGroups() {
       requireConnected();
@@ -1084,7 +1093,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
           return [];
         }
         if (t === 'fake_evolution') return parseEvolutionWebhook((e as { body?: unknown }).body);
-        return ['message', 'reaction', 'status', 'participants', 'group', 'notice', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'event_response', 'event_edit', 'contact', 'presence', 'archive', 'read', 'missing', 'pin'].includes(String(t))
+        return ['message', 'reaction', 'status', 'participants', 'group', 'notice', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'event_response', 'event_edit', 'contact', 'presence', 'archive', 'read', 'missing', 'pin', 'story'].includes(String(t))
           ? [e as InboundEvent]
           : [];
       });

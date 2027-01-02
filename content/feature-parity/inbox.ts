@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2027-01-01',
+  lastReviewed: '2027-01-02',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -578,6 +578,14 @@ const parity: ProductParity = {
         'Like Starred messages in WhatsApp Web: the star next to the search opens the starred messages of every chat, the last starred first, with a filter. A click opens the chat at that message; the star on each row unstars it. The same in Lines',
         'Como Mensajes destacados de WhatsApp Web: la estrella junto al buscador abre los destacados de todos los chats, lo último destacado primero, con un filtro. Un clic abre el chat en ese mensaje; la estrella de cada fila le quita el destacado. Lo mismo en Lines',
         'Como Mensagens favoritas do WhatsApp Web: a estrela ao lado da busca abre as favoritas de todas as conversas, a última favoritada primeiro, com um filtro. Um clique abre a conversa nessa mensagem; a estrela de cada linha desfavorita. O mesmo no Lines',
+      ],
+    }),
+    row('wa-status', 'whatsapp', ['WhatsApp Status (stories)', 'Estados de WhatsApp (historias)', 'Status do WhatsApp (histórias)'], 'partial', {
+      competitorHas: true,
+      detail: [
+        'Like Status in WhatsApp Web: the status updates (text, photo and video) of your contacts arrive from WhatsApp and stay 24 hours. Status in the sidebar lists Recent (with something unseen, a ring per update) and Viewed; a click opens the full screen viewer with progress bars, pause, previous and next (also the arrow keys) and Esc to close. What you saw stays seen. The + posts a text status with a background color from one of your WhatsApp accounts. Missing: posting a photo or video, replies and reactions to a status, muting contacts, and the list of who saw yours. Tested with simulated WhatsApp data; not yet tried with real WhatsApp. The same in Lines',
+        'Como Estados de WhatsApp Web: los estados (texto, foto y video) de tus contactos llegan de WhatsApp y quedan 24 horas. Estados en el sidebar muestra Recientes (con algo sin ver, un anillo por estado) y Vistos; un clic abre el visor a pantalla completa con barras de avance, pausa, anterior y siguiente (también con las flechas) y Esc para cerrar. Lo que viste queda visto. El + publica un estado de texto con color de fondo desde una de tus cuentas de WhatsApp. Falta: publicar foto o video, responder y reaccionar a un estado, silenciar contactos y ver quién vio el tuyo. Probado con datos simulados de WhatsApp; todavía no con WhatsApp real. Lo mismo en Lines',
+        'Como Status no WhatsApp Web: os status (texto, foto e vídeo) dos seus contatos chegam do WhatsApp e ficam 24 horas. Status na barra lateral mostra Recentes (com algo não visto, um anel por status) e Vistos; um clique abre o visualizador em tela cheia com barras de progresso, pausa, anterior e próximo (também com as setas) e Esc para fechar. O que você viu fica visto. O + publica um status de texto com cor de fundo a partir de uma das suas contas de WhatsApp. Falta: publicar foto ou vídeo, responder e reagir a um status, silenciar contatos e ver quem viu o seu. Testado com dados simulados do WhatsApp; ainda não com o WhatsApp real. O mesmo no Lines',
       ],
     }),
     row('wa-message-actions', 'whatsapp', ['Reply, react, forward, copy, edit, delete, star, pin, select, report', 'Responder, reaccionar, reenviar, copiar, editar, borrar, destacar, fijar, seleccionar, reportar', 'Responder, reagir, encaminhar, copiar, editar, apagar, favoritar, fixar, selecionar, denunciar'], 'partial', {
