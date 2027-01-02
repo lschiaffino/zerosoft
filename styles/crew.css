@@ -223,6 +223,16 @@
 .cw-diff-scope .cw-seg .btn[aria-pressed='true'],
 .cw-diff-scope .cw-seg .btn[aria-pressed='true']:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .cw-diff-reverted { margin: 0; overflow-wrap: anywhere; }
+/* Usar en tu máquina: un panel en línea arriba del diff. Los comandos cortan donde haga falta (sin scroll lateral a 390). */
+.cw-local { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 12px; }
+.cw-local-panel { box-sizing: border-box; width: 100%; max-width: 720px; display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-1, 3px); background: var(--bg-soft); }
+.cw-local-panel .ui-help { margin: 0; overflow-wrap: anywhere; }
+.cw-local-panel .cw-actions { flex-wrap: wrap; }
+.cw-local-cmd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cw-local-cmd .btn { flex: none; }
+.cw-local-cmd code { flex: 1 1 auto; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-1, 3px); background: var(--bg); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.cw-local-status:empty { display: none; }
+@media (hover: none), (pointer: coarse), (max-width: 640px) { .cw-local .btn { --btn-h: 40px; min-height: 40px; } }
 /* Rango de una nota: el canal de números de las líneas de una nota guardada va en el gris de lo elegido, y las que se
    están eligiendo, más marcadas (sin filetes de color). El + de las otras líneas del rango no se fuerza a la vista
    (quedarían pegados). Los botones para sumar líneas van arriba del texto. */

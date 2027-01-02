@@ -652,5 +652,23 @@
     "lastHint": "Solo los archivos que cambió el último seguimiento.",
     "none": "El último seguimiento no cambió ningún archivo.",
     "reverted": "{n, plural, one {# archivo volvió a como estaba en la rama base:} other {# archivos volvieron a como estaban en la rama base:}}"
+  },
+  "local": {
+    "toggle": "Usar en tu máquina",
+    "lead": "Llevate estos cambios a tu copia del repo, sobre {base}.",
+    "download": "Bajar .patch",
+    "copyPatch": "Copiar patch",
+    "applyLead": "Después corré esto desde la carpeta raíz del repo:",
+    "copy": "Copiar",
+    "copyCmd": "Copiar el comando {cmd}",
+    "branchLead": "O traé la rama de GitHub y pasate a ella:",
+    "binary": "{n, plural, one {# archivo binario no viene en el patch:} other {# archivos binarios no vienen en el patch:}}",
+    "redacted": "En este diff se taparon algunos secretos, así que esas líneas no se aplican tal cual.",
+    "tooBigBranch": "Este diff es demasiado grande para exportarlo entero. Traé la rama:",
+    "tooBigPr": "Este diff es demasiado grande para exportarlo entero. Abrí un pull request para tener la rama.",
+    "copiedPatch": "Patch copiado.",
+    "copiedCmd": "Comando copiado.",
+    "copyFailed": "No se pudo copiar. Seleccioná el texto y copialo vos.",
+    "behind": "La rama de GitHub todavía no tiene la última ronda. Subila al pull request primero, o usá el patch."
   }
 }

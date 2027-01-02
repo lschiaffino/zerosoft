@@ -19,6 +19,7 @@ import { FIX_HREF, failureHelp } from '@/lib/crew/failure';
 import PrFeedback from './PrFeedback';
 import PrDialog, { type PrSubmit } from './PrDialog';
 import TaskGroup from './TaskGroup';
+import PatchExport from './PatchExport';
 import { newTaskKey, newTasksAfter, readTaskNav, readTaskNavDone, taskNavKey, taskNeighbors } from '@/lib/crew/task-nav';
 import { markTaskSeen, markTaskUnread, readSeen, unreadKey } from '@/lib/crew/task-seen';
 
@@ -765,6 +766,7 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
                   )}
                 </div>
               )}
+              <PatchExport patch={diff.patch} truncated={diff.truncated} branch={task.branch} baseBranch={task.baseBranch} pushed={!!task.prUrl} behind={!!task.prUrl && task.round > task.prRound} />
               {notesOn && (
                 <div className="cw-notes-bar" role="status" data-testid="crew-notes-bar">
                   <span className="ui-help">{notes.length ? t('notes.pending', { n: notes.length }) : t('notes.hint')}</span>

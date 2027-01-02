@@ -24,7 +24,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2027-01-01',
+  lastReviewed: '2027-01-02',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -138,6 +138,13 @@ const parity: ProductParity = {
     row('open-pr', 'review', ['Open a pull request from the app', 'Abrir un pull request desde la app', 'Abrir um pull request pelo app'], 'have', {
       weight: 2,
       detail: ['Commit, branch and PR created with your GitHub account from the server', 'Commit, rama y PR creados con tu cuenta de GitHub desde el servidor', 'Commit, branch e PR criados com sua conta do GitHub a partir do servidor'],
+    }),
+    row('local-patch', 'review', ['Take the changes to your own computer', 'Llevarte los cambios a tu máquina', 'Levar as mudanças para o seu computador'], 'have', {
+      detail: [
+        'Download or copy the diff as a .patch with its git apply command, or, once the PR is open, copy the command that gets the branch and switches to it',
+        'Bajá o copiá el diff como .patch con su comando git apply o, con el PR abierto, copiá el comando que trae la rama y te pasa a ella',
+        'Baixe ou copie o diff como .patch com o comando git apply ou, com o PR aberto, copie o comando que traz o branch e muda para ele',
+      ],
     }),
     row('diff-notes', 'review', ['Notes on diff lines sent back to the agent', 'Notas en líneas del diff que vuelven al agente', 'Notas em linhas do diff enviadas de volta ao agente'], 'have', {
       weight: 2,

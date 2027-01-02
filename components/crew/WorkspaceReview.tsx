@@ -7,6 +7,7 @@ import DiffView from './DiffView';
 import { viewedKey } from '@/lib/crew/diff-viewed';
 import { sourceLines } from '@/lib/crew/diff-context';
 import PrFeedback from './PrFeedback';
+import PatchExport from './PatchExport';
 import { api, useErrorText } from './ui';
 
 type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };
@@ -95,6 +96,7 @@ export function ChangesTab({ ws, visible, sendToAgent }: { ws: WorkspaceDto; vis
       {diff && !diff.files.length && !loading && <p className="cw-review-empty">{t('changes.emptyBody')}</p>}
       {diff && diff.patch && (
         <>
+          <PatchExport patch={diff.patch} truncated={diff.truncated} branch={ws.branch} baseBranch={ws.baseBranch} pushed={!!ws.prUrl} />
           <p className="ui-help">{notes.length ? tn('notes.pending', { n: notes.length }) : t('changes.notesHint')}</p>
           <DiffView
             patch={diff.patch}
