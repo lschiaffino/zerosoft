@@ -72,6 +72,8 @@ import * as r_groups_search_kind_efe132 from "@/app/api/groups/search-kind/route
 import * as r_groups_sent_383fb0 from "@/app/api/groups/sent/route";
 import * as r_groups_settings_767928 from "@/app/api/groups/settings/route";
 import * as r_groups_starred_17231e from "@/app/api/groups/starred/route";
+import * as r_groups_status_9fbf62 from "@/app/api/groups/status/route";
+import * as r_groups_status_id_media_b79278 from "@/app/api/groups/status/[id]/media/route";
 import * as r_groups_stickers_1d09e1 from "@/app/api/groups/stickers/route";
 import * as r_groups_table_c8bd49 from "@/app/api/groups/table/route";
 import * as r_groups_tasks_17f029 from "@/app/api/groups/tasks/route";
@@ -160,6 +162,8 @@ export const routes: Record<string, unknown> = {
   "/api/groups/sent": r_groups_sent_383fb0,
   "/api/groups/settings": r_groups_settings_767928,
   "/api/groups/starred": r_groups_starred_17231e,
+  "/api/groups/status": r_groups_status_9fbf62,
+  "/api/groups/status/[id]/media": r_groups_status_id_media_b79278,
   "/api/groups/stickers": r_groups_stickers_1d09e1,
   "/api/groups/table": r_groups_table_c8bd49,
   "/api/groups/tasks": r_groups_tasks_17f029,
