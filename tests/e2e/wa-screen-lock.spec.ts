@@ -43,6 +43,22 @@ async function setScreenLock(request: APIRequestContext, value: 'off' | '1' | '1
   expect(r.ok(), await r.text()).toBe(true);
 }
 
+/**
+ * La cookie del bloqueo escrita como la escribe la app (document.cookie, sin dominio): con addCookies quedaría otra
+ * cookie del mismo nombre al lado, y la app leería la vieja.
+ */
+async function setLockCookie(page: Page, value: string) {
+  if (!page.url().startsWith('http')) await page.goto('/robots.txt');
+  await page.evaluate(([name, v]) => {
+    document.cookie = `${name}=${v}; Path=/; Max-Age=86400; SameSite=Lax`;
+  }, [COOKIE, value]);
+}
+
+/** Con next dev las rutas compilan en el primer pedido: que no sea el de la pantalla. */
+async function warm(request: APIRequestContext) {
+  for (const url of ['/api/groups/chat-lock', '/api/inbox/chat-lock', '/api/chat-style']) expect((await request.get(url, { timeout: 180_000 })).ok(), url).toBe(true);
+}
+
 async function unlock(page: Page, pin: string) {
   const lock = page.getByTestId('screen-lock');
   await lock.getByTestId('screen-lock-pin').fill(pin);
@@ -63,6 +79,7 @@ test.afterEach(async ({ request }) => {
 
 test('Lines: turn screen lock on from Settings, lock it, unlock it with the PIN', async ({ page, request }) => {
   const errors = watchErrors(page);
+  await warm(request);
   await setScreenLock(request, 'off');
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/en/app/lines/settings?tab=appearance', { waitUntil: 'networkidle' });
@@ -70,10 +87,13 @@ test('Lines: turn screen lock on from Settings, lock it, unlock it with the PIN'
   await expect(section).toBeVisible({ timeout: 120_000 });
   await expect(section.locator('[data-option="screenLock-off"]')).toHaveAttribute('aria-pressed', 'true');
 
-  // Sin PIN, prenderlo lo pide primero; Esc cierra sin prender nada.
-  await section.locator('[data-option="screenLock-15"]').click();
+  // Sin PIN, prenderlo lo pide primero; Esc cierra sin prender nada. (El primer clic puede llegar antes de que la
+  // página termine de cargar con next dev: se repite hasta que abre.)
   const dialog = page.getByTestId('chat-lock-pin-dialog');
-  await expect(dialog).toBeVisible();
+  await expect(async () => {
+    await section.locator('[data-option="screenLock-15"]').click();
+    await expect(dialog).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 90_000 });
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(section.locator('[data-option="screenLock-off"]')).toHaveAttribute('aria-pressed', 'true');
@@ -117,14 +137,15 @@ test('Lines: turn screen lock on from Settings, lock it, unlock it with the PIN'
   expect(errors).toEqual([]);
 });
 
-test('Inbox: the same lock, after the idle time and when the page opens after it', async ({ page, request, baseURL }) => {
+test('Inbox: the same lock, after the idle time and when the page opens after it', async ({ page, request }) => {
   const errors = watchErrors(page);
+  await warm(request);
   await ensurePin(request);
   await setScreenLock(request, '1');
   await page.setViewportSize({ width: 1280, height: 860 });
 
   // Abierta después de un rato sin uso: tapada desde el servidor.
-  await page.context().addCookies([{ name: COOKIE, value: String(Date.now() - 5 * 60_000), url: baseURL! }]);
+  await setLockCookie(page, String(Date.now() - 5 * 60_000));
   await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
   await expectLocked(page);
   await unlock(page, PIN);
@@ -162,6 +183,7 @@ test('Inbox: the same lock, after the idle time and when the page opens after it
 });
 
 test('the lock screen and the setting: five looks, light and dark, 1280 and 390', async ({ page, request, baseURL }) => {
+  await warm(request);
   await ensurePin(request);
   await setScreenLock(request, '15');
   for (const [i, look] of LOOKS.entries()) {
@@ -173,7 +195,7 @@ test('the lock screen and the setting: five looks, light and dark, 1280 and 390'
         await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
         const name = `${look}-${theme}-${width}`;
         for (const app of ['lines', 'inbox'] as const) {
-          await page.context().addCookies([{ name: COOKIE, value: 'L', url: baseURL! }]);
+          await setLockCookie(page, 'L');
           await page.goto(app === 'lines' ? '/en/app/lines/inbox' : '/en/app/inbox', { waitUntil: 'networkidle' });
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
           await expectLocked(page);
