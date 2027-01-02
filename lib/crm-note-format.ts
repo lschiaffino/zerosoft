@@ -95,6 +95,8 @@ export function noteMarkdownToText(markdown: string): string {
     .replace(/\*\*([^*\n]+)\*\*/g, '$1')
     .replace(/__([^_\n]+)__/g, '$1')
     .replace(/~~([^~\n]+)~~/g, '$1')
+    // ++subrayado++ (como palabra: "C++" queda).
+    .replace(/(^|[^\w+])\+\+(?=[^\s+])([^\n]*?[^\s])\+\+(?!\+)/g, '$1$2')
     .replace(/(^|[^\w*])\*([^*\n]+)\*(?=[^\w*]|$)/g, '$1$2')
     .replace(/(^|[^\w])_([^_\n]+)_(?=[^\w]|$)/g, '$1$2')
     .replace(/`([^`\n]*)`/g, '$1')
