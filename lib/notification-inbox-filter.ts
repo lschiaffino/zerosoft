@@ -187,6 +187,7 @@ export type InboxReason =
   | 'approval'
   | 'pulse'
   | 'view'
+  | 'reaction'
   | 'other';
 
 /** Tipos que siempre son Priority, de cualquier app. */
@@ -252,6 +253,8 @@ export function inboxReason(n: ReasonInput): InboxReason {
       return 'view';
     case 'track_pulse':
       return 'pulse';
+    case 'reaction':
+      return n.source_type === 'track_issue' ? 'reaction' : 'other';
     default:
       return n.source_type === 'track_plan' ? 'project' : 'other';
   }

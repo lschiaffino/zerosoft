@@ -878,6 +878,8 @@ export default async function AppLayout(
                 commentedOn: tTrack.raw('activity.commentedOn') as string,
                 changedStatus: tTrack.raw('activity.changedStatus') as string,
                 updatedIssue: tTrack.raw('activity.updatedIssue') as string,
+                reactedTo: tTrack.raw('activity.reactedTo') as string,
+                reactedToMany: tTrack.raw('activity.reactedToMany') as string,
                 reminderFor: tTrack.raw('inboxSnooze.reminderFor') as string,
                 planUpdate: tPlanning.raw('notify.planUpdate') as string,
                 planComment: tPlanning.raw('notify.planComment') as string,

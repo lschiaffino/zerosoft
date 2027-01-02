@@ -347,9 +347,9 @@ const parity: ProductParity = {
       area: 'collaboration',
       label: { en: 'Emoji reactions on the issue', es: 'Reacciones con emoji en el issue', pt: 'Reações com emoji no issue' },
       detail: {
-        en: 'A reaction button in the bar under the description; each emoji shows as a chip with its count and who reacted, and a click on your own takes it back. Missing compared with Linear: a notification to the creator when someone reacts, and custom emoji',
-        es: 'Un botón de reacciones en la barra debajo de la descripción; cada emoji queda como un chip con su cuenta y quién reaccionó, y un clic en la propia la saca. Falta frente a Linear: el aviso al creador cuando alguien reacciona, y emojis propios',
-        pt: 'Um botão de reações na barra abaixo da descrição; cada emoji aparece como um chip com a contagem e quem reagiu, e um clique na sua a tira. Falta em relação ao Linear: o aviso ao criador quando alguém reage, e emojis próprios',
+        en: 'A reaction button in the bar under the description; each emoji shows as a chip with its count and who reacted, and a click on your own takes it back. The creator gets one inbox notice that groups who reacted (never for their own, and taking a reaction back and adding it again does not repeat it). Missing compared with Linear: custom emoji',
+        es: 'Un botón de reacciones en la barra debajo de la descripción; cada emoji queda como un chip con su cuenta y quién reaccionó, y un clic en la propia la saca. Quien lo creó recibe un aviso en la bandeja que junta a quienes reaccionaron (nunca por las propias, y sacar y volver a poner una reacción no lo repite). Falta frente a Linear: emojis propios',
+        pt: 'Um botão de reações na barra abaixo da descrição; cada emoji aparece como um chip com a contagem e quem reagiu, e um clique na sua a tira. Quem o criou recebe um aviso na caixa de entrada que junta quem reagiu (nunca pelas próprias, e tirar e pôr de novo uma reação não o repete). Falta em relação ao Linear: emojis próprios',
       },
       status: 'partial',
       competitorHas: true,

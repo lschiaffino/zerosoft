@@ -229,7 +229,9 @@
     "deleteComment": "Excluir",
     "deleteCommentConfirm": "Excluir este comentário? Não é possível desfazer.",
     "edited": "editado",
-    "updatedIssue": "{actor} atualizou {identifier}"
+    "updatedIssue": "{actor} atualizou {identifier}",
+    "reactedTo": "{actor} reagiu {emoji} a {identifier}",
+    "reactedToMany": "{actor} e mais {count} reagiram {emoji} a {identifier}"
   },
   "relations": {
     "title": "Relações",
@@ -442,7 +444,9 @@
       "project": "{actor} publicou uma atualização do projeto",
       "approval": "Aguarda sua aprovação",
       "pulse": "Resumo das atualizações do que você segue",
-      "view": "Entrou na visualização {view}"
+      "view": "Entrou na visualização {view}",
+      "reaction": "{actor} reagiu {emoji}",
+      "reactionMany": "{actor} e mais {count} reagiram {emoji}"
     },
     "unsubscribeIssue": "Deixar de seguir o issue",
     "subscribeIssue": "Seguir o issue",

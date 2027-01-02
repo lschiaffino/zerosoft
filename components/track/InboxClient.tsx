@@ -146,6 +146,7 @@ const REASON_ICON: Record<InboxReason, TrackIconName> = {
   approval: 'check',
   pulse: 'plans',
   view: 'views',
+  reaction: 'smile',
   other: 'bell',
 };
 
@@ -412,6 +413,8 @@ export default function InboxClient({ locale, labels, children }: InboxClientPro
     commentedOn: labels.commentedOn,
     changedStatus: labels.changedStatus,
     updatedIssue: labels.updatedIssue,
+    reactedTo: tr.raw('activity.reactedTo') as string,
+    reactedToMany: tr.raw('activity.reactedToMany') as string,
     reminderFor: tr.raw('inboxSnooze.reminderFor') as string,
     planUpdate: tp.raw('notify.planUpdate') as string,
     planComment: tp.raw('notify.planComment') as string,
@@ -455,6 +458,11 @@ export default function InboxClient({ locale, labels, children }: InboxClientPro
     else if (reason === 'status' && meta.newStatus) text = ti('reason.statusTo', { actor, status: meta.newStatus });
     // Bloqueos: el texto guardado dice qué issue (o solo que pasó, si no ve ese team).
     else if (reason === 'unblocked' || reason === 'blocked') text = n.body || ti(`reason.${reason}`);
+    // Reacciones al issue (lib/track-reaction-notify.ts): un aviso junta a todos los que reaccionaron.
+    else if (reason === 'reaction') {
+      const count = Number(meta.others) || 0;
+      text = ti(count > 0 ? 'reason.reactionMany' : 'reason.reaction', { actor, emoji: meta.emoji || '', count });
+    }
     else text = ti(`reason.${reason}`, { actor, agent: meta.agentName || labels.someone, view: meta.viewName || '' });
     const aboutIssue = Boolean(n.issue || meta.issueIdentifier);
     return VIA_SUBSCRIPTION.has(reason) && aboutIssue ? `${text} · ${ti('why.subscribed')}` : text;

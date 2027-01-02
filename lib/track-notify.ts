@@ -182,6 +182,11 @@ export function describeItem(item: TrackMailItem, locale: TrackMailLocale): stri
       return fill(a.changedStatus, vars);
     case 'issue_update':
       return fill(a.updatedIssue, vars);
+    case 'reaction': {
+      // Reacciones al issue (lib/track-reaction-notify.ts), agrupadas en un aviso.
+      const count = Number(meta.others) || 0;
+      return fill(count > 0 ? a.reactedToMany : a.reactedTo, { ...vars, emoji: String(meta.emoji ?? ''), count: String(count) });
+    }
     case 'track_reminder':
       if (meta.kind === 'due_tomorrow') return fill(m.dueTomorrow, vars);
       if (meta.kind === 'due_today') return fill(m.dueToday, vars);
