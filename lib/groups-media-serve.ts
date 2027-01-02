@@ -22,7 +22,7 @@ import { groupsError } from '@/lib/groups-http';
  * bajamos del lado del servidor y la pasamos al navegador (las credenciales
  * nunca salen). `guard(chatId)`: null si la persona ve el chat; si no, la respuesta (404).
  */
-export async function serveMessageMedia(req: Request, ws: string, id: string, guard: (chatId: string) => Promise<NextResponse | null>): Promise<NextResponse> {
+export async function serveMessageMedia(req: Request, ws: string, id: string, guard: (chatId: string) => Promise<NextResponse | null>): Promise<Response> {
   const msg = await getMessageRow(ws, id);
   // ?link=1: la imagen grande de la vista previa del link que mandó WhatsApp (guardada al llegar el mensaje).
   if (msg && new URL(req.url).searchParams.get('link') === '1') {

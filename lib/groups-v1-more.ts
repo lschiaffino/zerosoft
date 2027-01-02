@@ -9,7 +9,7 @@
 import { NextResponse } from 'next/server';
 import { apiError, type ApiKeyAuth } from '@/lib/api-auth';
 import { getMessageRow } from '@/lib/groups';
-import { canSeeChat } from '@/lib/groups-access';
+import { canSeeChat, type GroupsViewer } from '@/lib/groups-access';
 import { imageSize, parseMediaKind } from '@/lib/groups-media';
 import { runMessageAction, runMessageDelete, type MessageActor } from '@/lib/groups-message-actions';
 import { v1Error, v1Json, v1Viewer } from '@/lib/groups-v1';
@@ -27,11 +27,11 @@ function actor(auth: ApiKeyAuth): MessageActor {
 }
 
 /** El mensaje existe y la key ve su chat; si no, 404 (no se distingue "no existe" de "no lo ves"). */
-async function v1Message(auth: ApiKeyAuth, id: string) {
+async function v1Message(auth: ApiKeyAuth, id: string): Promise<{ res: NextResponse } | { viewer: GroupsViewer }> {
   const msg = await getMessageRow(auth.user.id, id);
   const viewer = await v1Viewer(auth);
-  if (!msg || !(await canSeeChat(viewer, msg.chat_id))) return { res: apiError(404, 'not_found', 'Message not found.') } as const;
-  return { viewer } as const;
+  if (!msg || !(await canSeeChat(viewer, msg.chat_id))) return { res: apiError(404, 'not_found', 'Message not found.') };
+  return { viewer };
 }
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -71,7 +71,7 @@ export async function groupsMessageDeleteV1(auth: ApiKeyAuth, id: string): Promi
 }
 
 /** GET /api/v1/groups/messages/:id/media : el archivo del mensaje (?download=1 lo baja siempre como archivo). */
-export async function groupsMessageMediaV1(req: Request, auth: ApiKeyAuth, id: string): Promise<NextResponse> {
+export async function groupsMessageMediaV1(req: Request, auth: ApiKeyAuth, id: string): Promise<Response> {
   const { serveMessageMedia } = await import('@/lib/groups-media-serve');
   const viewer = await v1Viewer(auth);
   return serveMessageMedia(req, auth.user.id, id, async (chatId) => ((await canSeeChat(viewer, chatId)) ? null : apiError(404, 'not_found', 'Message not found.')));
