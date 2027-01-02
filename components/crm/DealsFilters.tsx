@@ -9,6 +9,7 @@ import QuickFilterPicker from './QuickFilterPicker';
 import ExportViewButton from './ExportViewButton';
 import { quickFiltersFor } from '@/lib/crm-quick-filters';
 import { ACTIVITY_DATE_SORTS, type ActivityDateSort } from '@/lib/crm-activity-dates';
+import type { TimeInStageSort } from '@/lib/crm-stage-time';
 import { sortColumn, type ExtraSort } from '@/lib/crm-list-sort';
 
 interface CustomFieldOption {
@@ -48,7 +49,7 @@ interface DealsFiltersProps {
   custom: Record<string, string>;
   /** Query param `filters` crudo (advanced filter builder); se preserva al navegar. */
   advanced?: string;
-  sort: 'newest' | 'oldest' | 'amount' | 'amount_asc' | 'close_date' | 'close_date_desc' | ActivityDateSort | ExtraSort;
+  sort: 'newest' | 'oldest' | 'amount' | 'amount_asc' | 'close_date' | 'close_date_desc' | TimeInStageSort | ActivityDateSort | ExtraSort;
   /** "Después por" (otro orden que desempata `sort`; '' = ninguno). */
   sort2?: string;
   stages: Array<{ id: string; name: string }>;
@@ -103,6 +104,7 @@ export default function DealsFilters({
   layout = 'table',
 }: DealsFiltersProps) {
   const t = useTranslations('crm');
+  const tStage = useTranslations('crmStage');
   const router = useRouter();
   const pathname = usePathname();
   const [search, setSearch] = useState(q);
@@ -329,6 +331,8 @@ export default function DealsFilters({
     { value: 'amount_asc', label: t('deals.sortAmountAsc') },
     { value: 'close_date', label: t('deals.sortCloseDate') },
     { value: 'close_date_desc', label: t('deals.sortCloseDesc') },
+    { value: 'time_in_stage', label: tStage('sortLongest') },
+    { value: 'time_in_stage_asc', label: tStage('sortShortest') },
     ...ACTIVITY_DATE_SORTS.map((v) => ({ value: v, label: t(`activityDates.sort.${v}`) })),
     ...extraSorts,
   ];

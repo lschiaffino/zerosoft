@@ -5,7 +5,7 @@
  */
 import { shiftReminder } from './crm-tasks-shared';
 import { recordStageEntry, undoStageEntry } from './crm-stage-history';
-import { stageEnteredSql } from './crm-stage-time';
+import { stageEnteredSql, timeInStageDaysSql, timeInStageOrderSql, type TimeInStageSort } from './crm-stage-time';
 import { closeDateAfterMove, closeDateAutoOf, closeDateClearOnReopenOf, closedOnCreate, stageKind, todayIn } from './crm-deal-close';
 import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds, workspaceEditRule } from './crm-refs';
 import { activityBodyText, plainToMarkdown, sanitizeNoteMarkdown, type NoteFormat } from './crm-note-format';
@@ -2057,7 +2057,7 @@ export interface DealFilter {
   filterEnv?: FilterEnv & { strictCustom?: boolean };
   customTypes?: Record<string, FilterFieldType>;
   ownerScope?: OwnerScope;
-  sort?: 'newest' | 'oldest' | 'amount' | 'amount_asc' | 'close_date' | 'close_date_desc' | ActivityDateSort | ExtraSort;
+  sort?: 'newest' | 'oldest' | 'amount' | 'amount_asc' | 'close_date' | 'close_date_desc' | TimeInStageSort | ActivityDateSort | ExtraSort;
   /** "Después por": desempata `sort` (otro valor de los mismos; el de la misma columna no cuenta). */
   sort2?: string;
   page?: number;
@@ -2126,6 +2126,8 @@ const DEAL_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
   },
   closeDate: { expr: 'd.close_date', type: 'date', date: 'day' },
   closedAt: { expr: 'd.closed_at', type: 'date' },
+  // Días en la etapa actual, como la columna; vacío en los cerrados (HubSpot "Time in current stage").
+  timeInStage: { expr: timeInStageDaysSql('d'), type: 'number' },
   ...activityDateAdvFields('d'),
 };
 
@@ -2489,6 +2491,8 @@ const DEAL_ORDER: Record<Exclude<NonNullable<DealFilter['sort']>, ExtraSort>, st
   amount_asc: 'd.amount ASC, d.id',
   close_date: "d.close_date IS NULL, d.close_date ASC, d.id",
   close_date_desc: "d.close_date IS NULL, d.close_date DESC, d.id",
+  time_in_stage: timeInStageOrderSql('d', true),
+  time_in_stage_asc: timeInStageOrderSql('d', false),
   ...activityDateOrders('d'),
 };
 

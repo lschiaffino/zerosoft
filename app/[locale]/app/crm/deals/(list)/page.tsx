@@ -44,7 +44,7 @@ import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import { getCurrencyContext } from '@/lib/crm-currency';
 import { convertAmount, formatMoney } from '@/lib/crm-money';
 import { dbTimestamp, dealIdleDays } from '@/lib/crm-rotting';
-import { stageDays } from '@/lib/crm-stage-time';
+import { stageDays, TIME_IN_STAGE_SORTS } from '@/lib/crm-stage-time';
 import { COMMON_CURRENCIES } from '@/lib/crm-constants';
 import { listOptionSets, optionHelpersWith } from '@/lib/crm-property-options';
 import { FORECAST_CATEGORIES } from '@/lib/crm-forecast';
@@ -70,6 +70,7 @@ const DEAL_SORTS = [
   'amount_asc',
   'close_date',
   'close_date_desc',
+  ...TIME_IN_STAGE_SORTS,
   ...ACTIVITY_DATE_SORTS,
 ] as const;
 type DealSort = (typeof DEAL_SORTS)[number] | ExtraSort;
