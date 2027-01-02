@@ -38,7 +38,8 @@ async function seed(request: APIRequestContext) {
   await ok(request.patch(`/api/track/issues/${old.id}`, { data: { statusId: done.id } }));
   // Terminado hace 40 días; la edición de hoy (prioridad) deja updated_at en hoy.
   const longAgo = new Date(Date.now() - 40 * 86_400_000).toISOString();
-  await sql('UPDATE track_issues SET status_changed_at = ? WHERE id = ?', [longAgo, old.id]);
+  const created = new Date(Date.now() - 60 * 86_400_000).toISOString();
+  await sql('UPDATE track_issues SET status_changed_at = ?, created_at = ? WHERE id = ?', [longAgo, created, old.id]);
   await ok(request.patch(`/api/track/issues/${old.id}`, { data: { priority: 'high' } }));
   const [row] = await sql('SELECT status_changed_at, updated_at FROM track_issues WHERE id = ?', [old.id]);
   expect(String(row.status_changed_at)).toBe(longAgo);
