@@ -1,7 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import TzDependent from '@/components/app/TzDependent';
 import { Link } from '@/i18n/navigation';
-import { requireUser } from '@/lib/session';
+import { realUserId, requireUser } from '@/lib/session';
+import CrmRecentViewed from '@/components/crm/CrmRecentViewed';
 import { workspaceTeamId } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
@@ -133,6 +134,8 @@ export default async function CrmOverviewPage(
           <span className="stat-label">{t('overview.tasksToday')}</span>
         </div>
       </div>
+
+      <CrmRecentViewed userId={realUserId(user)} workspaceId={user.id} />
 
       <div className="overview-grid">
         <section className="panel">
