@@ -110,8 +110,9 @@ export function markdownToBlocks(md: string, opts: MarkdownToBlocksOptions): Doc
           break;
         case 'table': {
           const t = tok as Tokens.Table;
-          const rows = [t.header.map((c) => c.text), ...t.rows.map((r) => r.map((c) => c.text))].slice(0, 200);
-          push({ type: 'table', content: '', rows: rows.map((r) => r.slice(0, 20)), header_row: true }, indent);
+          // Las celdas traen Markdown en línea (negrita, links, código): van como HTML-lite, no como texto con asteriscos.
+          const rows = [t.header, ...t.rows].slice(0, 200).map((r) => r.slice(0, 20).map((c) => inline(c.text)));
+          push({ type: 'table', content: '', rows, header_row: true, cells: 'html' }, indent);
           break;
         }
         case 'html': {
