@@ -6,7 +6,7 @@
 export const APP_SECTIONS = {
   sign: ['new', 'envelopes', 'templates', 'settings'],
   send: ['new', 'documents', 'spaces', 'contacts', 'analytics', 'settings'],
-  inbox: ['v', 'f', 'agents', 'analytics', 'contacts', 'shared', 'settings'],
+  inbox: ['v', 'f', 'agents', 'analytics', 'contacts', 'status', 'shared', 'settings'],
   calls: ['call', 'upcoming', 'deals', 'ask', 'analytics', 'settings'],
   fleet: ['chats', 'prs', 'deploys', 'settings'],
   time: ['projects', 'approvals', 'reports', 'settings'],
@@ -31,7 +31,7 @@ export function isAppSection(app: keyof typeof APP_SECTIONS, section: string | u
 const NO_ID: Record<keyof typeof APP_SECTIONS, readonly string[]> = {
   sign: ['new', 'settings'],
   send: ['new', 'analytics', 'settings'],
-  inbox: ['analytics', 'contacts', 'settings'],
+  inbox: ['analytics', 'contacts', 'status', 'settings'],
   calls: ['upcoming', 'deals', 'ask', 'analytics', 'settings'],
   fleet: ['prs', 'deploys', 'settings'],
   time: ['approvals', 'reports', 'settings'],

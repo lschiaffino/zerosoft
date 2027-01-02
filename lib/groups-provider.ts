@@ -311,6 +311,29 @@ export type InboundEvent =
    * (lib/wa-phone-read.ts).
    */
   | { type: 'read'; chatId: string; read: boolean }
+  /**
+   * Un estado de WhatsApp (una historia de 24 h, "status@broadcast"): de un contacto o propio (desde el teléfono).
+   * `revoked`: lo borró quien lo publicó (`providerMessageId` es el del estado). lib/wa-statuses.ts.
+   */
+  | {
+      type: 'story';
+      /** Siempre "status@broadcast". */
+      chatId: string;
+      providerMessageId: string;
+      fromMe: boolean;
+      /** Teléfono (dígitos) de quien lo publicó; '' si solo vino su lid (va en authorLid) o es propio. */
+      authorPhone: string;
+      authorLid?: string;
+      authorName: string;
+      kind: 'text' | 'image' | 'video';
+      /** El texto o el pie de la foto o el video. */
+      body: string;
+      /** Fondo de un estado de texto (#rrggbb). */
+      bg?: string;
+      media?: { type: string; fetchRef?: MediaRef };
+      timestamp?: string;
+      revoked?: boolean;
+    }
   /** El contacto escribe, graba un audio, está en línea o se fue (Evolution: PRESENCE_UPDATE). */
   | { type: 'presence'; chatId: string; who: string; state: 'composing' | 'recording' | 'available' | 'unavailable' | 'paused' }
   | {
@@ -751,6 +774,11 @@ export interface GroupsProvider {
   listTemplates(): Promise<Template[]>;
   /** Baja un archivo recibido (solo los proveedores que lo dejan, con tope de tamaño). */
   fetchMedia?(ref: MediaRef, maxBytes: number): Promise<FetchedMedia>;
+  /**
+   * Publica un estado de texto propio para todos los contactos (Evolution: POST /message/sendStatus). Solo Evolution
+   * y el falso. `bg`: fondo #rrggbb.
+   */
+  postTextStatus?(text: string, bg: string): Promise<{ providerMessageId: string }>;
   listGroups(): Promise<GroupInfo[]>;
   createGroup(name: string, phones: string[]): Promise<GroupInfo>;
   participants(groupId: string): Promise<Participant[]>;

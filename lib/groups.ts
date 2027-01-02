@@ -3747,6 +3747,10 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         // Un mensaje de sistema de WhatsApp (código de seguridad, mensajes temporales, link de invitación…): lib/wa-group-system.ts.
         const { linesNotice } = await import('./wa-group-system');
         if (!(await linesNotice(number, ev))) res.ignored++;
+      } else if (ev.type === 'story') {
+        // Un estado de WhatsApp (historia de 24 h): va a Estados, no a un chat (lib/wa-statuses.ts).
+        const { storeStory } = await import('./wa-statuses');
+        if (!(await storeStory('lines', { accountId: number.id, scopeId: ws }, ev))) res.ignored++;
       } else if (ev.type === 'call') {
         const { ingestCall } = await import('./groups-inbox');
         await ingestCall(number, ev);

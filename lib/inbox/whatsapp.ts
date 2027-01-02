@@ -589,6 +589,12 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
         case 'presence':
           await storePresence(account, e);
           break;
+        case 'story': {
+          // Un estado de WhatsApp (historia de 24 h): va a Estados, no a un chat (lib/wa-statuses.ts).
+          const { storeStory } = await import('../wa-statuses');
+          await storeStory('inbox', { accountId: account.id, scopeId: account.owner_id }, e);
+          break;
+        }
         case 'poll_vote': {
           // Un voto por persona; el propio (también el eco de uno mandado desde acá) no cuenta dos veces (lib/inbox/wa-polls.ts).
           const { ingestInboxVote } = await import('./wa-polls');

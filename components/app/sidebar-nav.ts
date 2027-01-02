@@ -208,6 +208,8 @@ export interface SidebarLabels {
     drafts?: string;
     /** Enviados (los chats donde escribiste, por tu último mensaje). Opcional, como drafts. */
     sent?: string;
+    /** Estados de WhatsApp. Opcional, como drafts. */
+    status?: string;
   };
   /** analytics: opcional (los tests viejos arman labels sin esta clave). */
   voice: { meetings: string; dictation: string; newMeeting: string; analytics?: string };
@@ -302,7 +304,7 @@ export interface SidebarLabels {
   /** Send (DocSend): documentos con links y espacios. */
   send: { documents: string; spaces: string; newDocument: string; analytics: string; contacts?: string };
   /** Inbox (personal): WhatsApp y Gmail. */
-  inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; drafts?: string; sent?: string; done: string; compose: string; analytics: string; contacts: string };
+  inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; drafts?: string; sent?: string; done: string; compose: string; analytics: string; contacts: string; status?: string };
   /** Calls (Gong): biblioteca, próximas, deals, preguntas. */
   calls: { library: string; upcoming: string; deals: string; ask: string; newCall: string; analytics: string };
   /** Time (Harvest): hoja de horas, proyectos y reportes. */
@@ -974,6 +976,8 @@ export function buildNav(
             ...(labels.groups.sent ? [{ href: '/app/lines/sent', label: labels.groups.sent, active: at('/app/lines/sent'), icon: 'check' as const }] : []),
             { href: '/app/lines/list', label: labels.groups.groups, active: at('/app/lines/list'), icon: 'groups' },
             { href: '/app/lines/contacts', label: labels.groups.contacts, active: at('/app/lines/contacts'), icon: 'contacts' },
+            // Los estados de WhatsApp (historias de 24 h) de los contactos de las líneas.
+            ...(labels.groups.status ? [{ href: '/app/lines/status', label: labels.groups.status, active: at('/app/lines/status'), icon: 'status' as const }] : []),
             { href: '/app/lines/tickets', label: labels.groups.tickets, active: at('/app/lines/tickets'), icon: 'tasks' },
             { href: '/app/lines/tasks', label: labels.groups.tasks, active: at('/app/lines/tasks'), icon: 'myTasks' },
             { href: '/app/lines/templates', label: labels.groups.templates, active: at('/app/lines/templates'), icon: 'templates' },
@@ -1189,6 +1193,8 @@ export function buildNav(
             // Sacados de Inbox vive adentro de Archivados (components/inbox/RemovedList.tsx).
             { href: '/app/inbox/v/archived', label: l.done, active: view('done') || view('archived') || view('removed'), icon: 'archive' },
             { href: '/app/inbox/contacts', label: l.contacts, active: at('/app/inbox/contacts'), icon: 'contacts' },
+            // Los estados de WhatsApp (historias de 24 h) de los contactos de tus cuentas.
+            ...(l.status ? [{ href: '/app/inbox/status', label: l.status, active: at('/app/inbox/status'), icon: 'status' as const }] : []),
             // Hilos que compañeros del workspace compartieron con la persona (lib/inbox/team.ts).
             ...(l.shared ? [{ href: '/app/inbox/shared', label: l.shared, active: at('/app/inbox/shared'), icon: 'groups' as const }] : []),
           ],
