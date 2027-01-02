@@ -1,0 +1,48 @@
+/* Bloqueo de pantalla de Lines e Inbox (components/chat-lock/ScreenLock.tsx): tapa todo, opaco, con el PIN al medio. */
+.zs-screen-lock-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: var(--bg);
+}
+dialog.zs-screen-lock {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: var(--bg);
+  overflow: auto;
+}
+dialog.zs-screen-lock[open] { display: flex; align-items: center; justify-content: center; }
+dialog.zs-screen-lock::backdrop { background: var(--bg); }
+.zs-screen-lock-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(320px, calc(100vw - 48px));
+  padding: 24px 0;
+  text-align: center;
+}
+.zs-screen-lock-icon { display: inline-flex; color: var(--wa-text-2, var(--brand-gray-2)); }
+.zs-screen-lock-title { margin: 0; font-size: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
+.zs-screen-lock-body { margin: 0; color: var(--wa-text-2, var(--brand-gray-2)); overflow-wrap: anywhere; }
+.zs-screen-lock-field { width: 100%; }
+.zs-screen-lock-field .input { width: 100%; text-align: center; }
+.zs-screen-lock-submit { width: 100%; justify-content: center; }
+.zs-screen-lock-forgot { margin: 4px 0 0; font-size: 0.875rem; color: var(--wa-text-2, var(--brand-gray-2)); }
+.zs-screen-lock-inner .ui-error { margin: 0; }
+@media (max-width: 767px) {
+  .zs-screen-lock-field .input,
+  .zs-screen-lock-submit { min-height: 44px; font-size: 16px; }
+}
+
+/* Ajustes › Bloqueo de pantalla */
+.zs-screen-lock-settings .wa-display-row { margin-top: 12px; }
+.zs-screen-lock-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

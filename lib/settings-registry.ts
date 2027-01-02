@@ -172,7 +172,12 @@ const LINES_DEFS: SettingDef[] = [
   { id: 'lines-availability', area: 'groups', page: linesTab('assignment'), href: lines('assignment'), title: 'groups:assign.availability', kw: { en: 'away, available, out of office', es: 'ausente, disponible, fuera de la oficina', pt: 'ausente, disponível, fora do escritório' } },
   { id: 'lines-chat-style', area: 'groups', page: linesTab('appearance'), href: lines('appearance'), title: 'inboxWa:chatStyle.title', desc: 'inboxWa:chatStyle.help', anchor: 'chat-style', kw: CHAT_STYLE_KW() },
   { id: 'lines-chat-display', area: 'groups', page: linesTab('appearance'), href: lines('appearance'), title: 'inboxWa:display.title', anchor: 'chat-display', kw: CHAT_DISPLAY_KW() },
+  { id: 'lines-screen-lock', area: 'groups', page: linesTab('appearance'), href: lines('appearance'), title: 'inboxWa:screenLock.settingsTitle', desc: 'inboxWa:screenLock.settingsHelp', anchor: 'screen-lock', kw: SCREEN_LOCK_KW() },
 ];
+
+function SCREEN_LOCK_KW(): SettingDef['kw'] {
+  return { en: 'screen lock, lock screen, PIN, lock after, privacy', es: 'bloqueo de pantalla, bloquear pantalla, PIN, bloquear después de, privacidad', pt: 'bloqueio de tela, bloquear tela, PIN, bloquear depois de, privacidade' };
+}
 
 function CHAT_STYLE_KW(): SettingDef['kw'] {
   return { en: 'whatsapp look, bubbles, chat theme', es: 'estilo whatsapp, burbujas, tema del chat', pt: 'estilo whatsapp, balões, tema do chat' };
@@ -199,6 +204,7 @@ const INBOX_DEFS: SettingDef[] = [
   { id: 'inbox-notifications', area: 'inbox', href: INBOX, title: 'inbox:settings.push.title', kw: { en: 'push, alerts, new message, phone, desktop', es: 'push, avisos, notificaciones, mensaje nuevo, teléfono', pt: 'push, alertas, avisos, mensagem nova, celular' } },
   { id: 'inbox-chat-style', area: 'inbox', href: INBOX, title: 'inboxWa:chatStyle.title', desc: 'inboxWa:chatStyle.help', anchor: 'chat-style', kw: CHAT_STYLE_KW() },
   { id: 'inbox-chat-display', area: 'inbox', href: INBOX, title: 'inboxWa:display.title', anchor: 'chat-display', kw: CHAT_DISPLAY_KW() },
+  { id: 'inbox-screen-lock', area: 'inbox', href: INBOX, title: 'inboxWa:screenLock.settingsTitle', desc: 'inboxWa:screenLock.settingsHelp', anchor: 'screen-lock', kw: SCREEN_LOCK_KW() },
   { id: 'inbox-folders', area: 'inbox', href: INBOX, title: 'inbox:folders.title', kw: { en: 'labels, organize', es: 'carpetas, etiquetas, organizar', pt: 'pastas, etiquetas, organizar' } },
   { id: 'inbox-snippets', area: 'inbox', href: INBOX, title: 'inbox:settings.snippets.title', kw: { en: 'quick replies, canned responses, templates', es: 'respuestas rápidas, plantillas', pt: 'respostas rápidas, modelos' } },
   { id: 'inbox-catalog', area: 'inbox', href: INBOX, title: 'groups:wa.catalog.title', desc: 'groups:wa.catalog.introInbox', kw: { en: 'catalog, products, prices, WhatsApp Business', es: 'catálogo, productos, precios, WhatsApp Business', pt: 'catálogo, produtos, preços, WhatsApp Business' } },

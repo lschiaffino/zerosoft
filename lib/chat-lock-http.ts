@@ -6,6 +6,7 @@
  * POST { action }:
  * - setPin { pin, current? }: pone o cambia el PIN (4 a 12 dígitos; para cambiarlo, el actual).
  * - unlock { pin }: abre "Chats bloqueados" en este navegador (cookie httpOnly, lib/chat-lock.ts UNLOCK_MS).
+ * - verify { pin }: solo compara el PIN (el bloqueo de pantalla); no abre la carpeta.
  * - relock: la cierra.
  * - lock { ids } / unlockChats { ids }: bloquea o desbloquea chats. Bloquear pide PIN puesto; desbloquear, la
  *   carpeta abierta.
@@ -84,6 +85,12 @@ export async function chatLockPost(req: Request, ctx: ChatLockCtx): Promise<Next
       case 'unlock': {
         await verifyPin(ctx.personId, pin);
         return await withCookie(ctx, NextResponse.json({ ok: true }));
+      }
+      case 'verify': {
+        // El bloqueo de pantalla (components/chat-lock/ScreenLock.tsx): solo compara el PIN, con los mismos intentos,
+        // y no abre "Chats bloqueados".
+        await verifyPin(ctx.personId, pin);
+        return NextResponse.json({ ok: true });
       }
       case 'relock': {
         await closeUnlock(ctx.personId, await unlockToken());

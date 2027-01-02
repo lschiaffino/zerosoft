@@ -23,6 +23,11 @@ export const DISPLAY_OPTIONS = {
   undoSend: ['off', '5', '10', '20', '30'],
   /** Firma: lo que la persona manda sale con su nombre arriba, en negrita ("*Ana:*"), para que el cliente sepa quién responde. */
   signature: ['off', 'on'],
+  /**
+   * Bloqueo de pantalla, como "Bloqueo de la app" de WhatsApp Web (Ajustes › Privacidad): minutos sin usar Lines o
+   * Inbox hasta que se tapan y piden el PIN de los chats bloqueados (components/chat-lock/ScreenLock.tsx).
+   */
+  screenLock: ['off', '1', '15', '60'],
 } as const;
 
 type Options = typeof DISPLAY_OPTIONS;
@@ -52,6 +57,7 @@ export const DEFAULT_DISPLAY: ChatDisplay = {
   wallpaperColor: 'default',
   undoSend: 'off',
   signature: 'off',
+  screenLock: 'off',
   groupAvatars: true,
   signatureName: '',
   enterSends: true,
@@ -136,8 +142,18 @@ export function patchDisplay(current: ChatDisplay, patch: unknown): ChatDisplay 
   return cleanDisplay({ ...current, ...(patch as Record<string, unknown>) });
 }
 
+/** Lo que no es de la vista y "Restablecer" no toca: el bloqueo de pantalla es un ajuste de privacidad. */
+export const DISPLAY_KEEP_ON_RESET = ['screenLock'] as const;
+
 export function isDefaultDisplay(d: ChatDisplay): boolean {
-  return (Object.keys(DEFAULT_DISPLAY) as Array<keyof ChatDisplay>).every((k) => d[k] === DEFAULT_DISPLAY[k]);
+  return (Object.keys(DEFAULT_DISPLAY) as Array<keyof ChatDisplay>).every(
+    (k) => (DISPLAY_KEEP_ON_RESET as readonly string[]).includes(k) || d[k] === DEFAULT_DISPLAY[k],
+  );
+}
+
+/** "Restablecer" de la visualización: todo a lo de entrada menos lo que no es de la vista. */
+export function resetDisplay(d: ChatDisplay): ChatDisplay {
+  return { ...DEFAULT_DISPLAY, screenLock: d.screenLock };
 }
 
 /** Escala de texto: los mismos tokens de styles/groups-wa.css por un factor. */

@@ -17,7 +17,7 @@ export async function GET() {
 }
 
 /**
- * { style?: 'whatsapp' | 'zerosoft', display?: { textSize?, density?, linkPreviews?, mediaSize?, bubbleWidth?, wallpaper?, wallpaperColor?, undoSend?, signature?, signatureName?, groupAvatars?, enterSends?, spellCheck?, emojiReplace? } }.
+ * { style?: 'whatsapp' | 'zerosoft', display?: { textSize?, density?, linkPreviews?, mediaSize?, bubbleWidth?, wallpaper?, wallpaperColor?, undoSend?, signature?, screenLock?, signatureName?, groupAvatars?, enterSends?, spellCheck?, emojiReplace? } }.
  * `display` es un cambio parcial: lo que no viene queda como estaba y lo que no es válido se ignora. La firma
  * prendida sin nombre toma el primer nombre de la cuenta (lo devuelve en `display`).
  */

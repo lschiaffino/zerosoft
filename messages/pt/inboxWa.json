@@ -675,6 +675,33 @@
       "generic": "Algo deu errado. Tente de novo."
     }
   },
+  "screenLock": {
+    "title": "Tela bloqueada",
+    "body": "Digite seu PIN para voltar a usar o Lines e o Inbox.",
+    "pin": "PIN",
+    "unlock": "Desbloquear",
+    "forgot": "Esqueceu o PIN?",
+    "logOut": "Sair",
+    "lockNow": "Bloquear tela",
+    "lockNowTitle": "Bloquear tela (Ctrl+Alt+L)",
+    "settingsTitle": "Bloqueio de tela",
+    "settingsHelp": "Como o bloqueio do app do WhatsApp Web: o Lines e o Inbox cobrem a tela depois de um tempo sem uso e abrem de novo com o PIN das suas conversas trancadas. Vale para esta conta nos dois apps, em todos os navegadores que você usar. Serve para ninguém perto do seu computador ver suas conversas.",
+    "after": "Bloquear depois de",
+    "options": {
+      "off": "Desligado",
+      "1": "1 minuto",
+      "15": "15 minutos",
+      "60": "1 hora"
+    },
+    "changePin": "Mudar PIN",
+    "saved": "Salvo. Vale para o Lines e o Inbox.",
+    "error": "Não foi possível salvar. Tente de novo.",
+    "errors": {
+      "wrong_pin": "PIN incorreto.",
+      "rate_limited": "Tentativas demais. Espere alguns minutos e tente de novo.",
+      "generic": "Algo deu errado. Tente de novo."
+    }
+  },
   "searchKinds": {
     "label": "Pesquisar por tipo",
     "kinds": {

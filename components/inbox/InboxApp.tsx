@@ -24,6 +24,7 @@ import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
 import InboxFirstUp from './InboxFirstUp';
 import { StarredAllButton } from '@/components/groups/wa/StarredAll';
+import ScreenLockButton from '@/components/chat-lock/ScreenLockButton';
 import { SearchKindChips, SearchKindResults, useSearchKindFocus, type KindLoader } from '@/components/groups/wa/SearchKinds';
 import { SEARCH_KIND_PAGE, inboxKindQuery, linksIn, plainSnippet, type SearchKind } from '@/lib/wa-search-kinds';
 import ClearChatDialog from '@/components/groups/wa/ClearChatDialog';
@@ -1955,6 +1956,8 @@ export default function InboxApp(props: {
             />
             {/* La agenda del día (los calendarios conectados en Cal): components/inbox/InboxAgenda.tsx. */}
             <AgendaButton />
+            {/* Con el bloqueo de pantalla prendido, el candado la bloquea ahora (lo mismo que en Lines). */}
+            <ScreenLockButton className="btn btn-ghost btn-sm ib-agenda-btn" iconSize={18} />
             </div>
           )}
           {/* Mientras se busca, los filtros por tipo del buscador de WhatsApp (Fotos, Videos, Links, Audio, Documentos). */}

@@ -28,7 +28,8 @@ export type WaShortcut =
   | 'stickers'
   | 'profile'
   | 'settings'
-  | 'deleteChat';
+  | 'deleteChat'
+  | 'lockApp';
 
 type KeyLike = Pick<KeyboardEvent, 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey' | 'code'> & {
   getModifierState?: (key: string) => boolean;
@@ -58,6 +59,8 @@ const NO_SHIFT: Record<string, WaShortcut> = {
   Comma: 'settings',
   // Borrar el chat abierto, con su confirmación (Ctrl+Alt+Backspace en WhatsApp Web).
   Backspace: 'deleteChat',
+  // Bloquear la app, como WhatsApp Web (Ctrl+Alt+L), con el bloqueo de pantalla prendido (components/chat-lock/ScreenLock.tsx).
+  KeyL: 'lockApp',
 };
 
 /** Qué atajo de WhatsApp Web es esta tecla, o null. */
@@ -135,6 +138,7 @@ export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut | 'editLast' | 'se
   { id: 'emoji', keys: ['Ctrl', 'Alt', 'E'] },
   { id: 'gifs', keys: ['Ctrl', 'Alt', 'G'] },
   { id: 'stickers', keys: ['Ctrl', 'Alt', 'S'] },
+  { id: 'lockApp', keys: ['Ctrl', 'Alt', 'L'] },
   // Sin Ctrl+Alt: con el campo del mensaje vacío (lib/wa-edit-last.ts).
   { id: 'editLast', keys: ['↑'] },
   // Sin Ctrl+Alt y fuera del campo del mensaje: la nota de voz que suena (voiceSpeedStep).
