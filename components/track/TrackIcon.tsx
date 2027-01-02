@@ -47,6 +47,7 @@ export type TrackIconName =
   | 'quote'
   | 'image'
   | 'strike'
+  | 'underline'
   | 'numbered'
   | 'divider'
   | 'table'
@@ -121,6 +122,7 @@ const PATHS: Record<TrackIconName, ReactNode> = {
   quote: <path d="M5 6v12M10 8h10M10 12h10M10 16h7" />,
   image: <path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 8.5h.01" />,
   strike: <path d="M4 12h16M16 6.5A4 4 0 0 0 12 5c-2.5 0-4 1.3-4 3M8 17.5A4 4 0 0 0 12 19c2.5 0 4-1.3 4-3" />,
+  underline: <path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14" />,
   numbered: <path d="M10 6h10M10 12h10M10 18h10M4 5h2v4M4 9h3M4 15h3l-3 4h3" />,
   divider: <path d="M3 12h18M7 7h10M7 17h10" />,
   table: <path d="M3 5h18v14H3zM3 10h18M3 15h18M10 5v14" />,

@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import type { TrackStatusRow } from '@/lib/db';
 import type { ProjectMember } from '@/lib/track-data';
 import { TEMPLATE_SUB_ISSUES_MAX } from '@/lib/track-schema';
 import type { TemplateSubIssue } from '@/lib/track-template-sub-issues';
@@ -25,25 +26,28 @@ export function fromDraftSubIssues(list: DraftSubIssue[]): TemplateSubIssue[] {
     .map(({ key: _key, ...s }) => ({
       ...s,
       title: s.title.trim(),
+      statusId: s.statusId || null,
       priority: s.priority && s.priority !== 'none' ? s.priority : null,
       assigneeId: s.assigneeId || null,
     }));
 }
 
 /**
- * Sub-issues de una plantilla (como en Linear): título, prioridad y asignado
- * de cada uno; se crean con el issue. La descripción y la estimación que
- * vengan por la API se conservan al editar.
+ * Sub-issues de una plantilla (como en Linear): título, estado, prioridad y
+ * asignado de cada uno; se crean con el issue. La descripción y la estimación
+ * que vengan por la API se conservan al editar.
  */
 export default function TemplateSubIssuesEditor({
   idPrefix,
   value,
   onChange,
+  statuses,
   members,
 }: {
   idPrefix: string;
   value: DraftSubIssue[];
   onChange: (next: DraftSubIssue[]) => void;
+  statuses: TrackStatusRow[];
   members: ProjectMember[];
 }) {
   const t = useTranslations('track');
@@ -84,6 +88,20 @@ export default function TemplateSubIssuesEditor({
                   }}
                   data-testid="track-template-sub-title"
                 />
+                <select
+                  className="select track-template-sub-status"
+                  value={s.statusId ?? ''}
+                  aria-label={t('templates.status')}
+                  onChange={(e) => patch(i, { statusId: e.target.value || null })}
+                  data-testid="track-template-sub-status"
+                >
+                  <option value="">{t('templates.unset')}</option>
+                  {statuses.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name}
+                    </option>
+                  ))}
+                </select>
                 <select
                   className="select track-template-sub-priority"
                   value={s.priority && s.priority !== 'none' ? s.priority : ''}
