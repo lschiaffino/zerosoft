@@ -104,6 +104,15 @@ import * as r_v1_groups_tickets_id_8ab2e7 from "@/lib/routes/v1/groups/tickets/[
 import * as r_v1_groups_uploads_446c4e from "@/app/api/v1/groups/uploads/route";
 import * as r_v1_hiring_candidates_f1a49e from "@/app/api/v1/hiring/candidates/route";
 import * as r_v1_hiring_jobs_f69627 from "@/app/api/v1/hiring/jobs/route";
+import * as r_v1_inbox_accounts_cf0ac5 from "@/app/api/v1/inbox/accounts/route";
+import * as r_v1_inbox_messages_id_c712f0 from "@/lib/routes/v1/inbox/messages/[id]/route";
+import * as r_v1_inbox_messages_id_actions_dd2ee4 from "@/lib/routes/v1/inbox/messages/[id]/actions/route";
+import * as r_v1_inbox_messages_id_media_d49f27 from "@/lib/routes/v1/inbox/messages/[id]/media/route";
+import * as r_v1_inbox_threads_64086d from "@/app/api/v1/inbox/threads/route";
+import * as r_v1_inbox_threads_id_f56011 from "@/lib/routes/v1/inbox/threads/[id]/route";
+import * as r_v1_inbox_threads_id_actions_537549 from "@/lib/routes/v1/inbox/threads/[id]/actions/route";
+import * as r_v1_inbox_threads_id_messages_0dfe7a from "@/lib/routes/v1/inbox/threads/[id]/messages/route";
+import * as r_v1_inbox_threads_id_presence_722138 from "@/lib/routes/v1/inbox/threads/[id]/presence/route";
 import * as r_v1_inbox_webhooks_2378eb from "@/app/api/v1/inbox/webhooks/route";
 import * as r_v1_inbox_webhooks_id_10f3af from "@/lib/routes/v1/inbox/webhooks/[id]/route";
 import * as r_v1_inbox_webhooks_id_test_bbc328 from "@/lib/routes/v1/inbox/webhooks/[id]/test/route";
@@ -258,6 +267,15 @@ export const routes: Record<string, unknown> = {
   "/api/v1/groups/uploads": r_v1_groups_uploads_446c4e,
   "/api/v1/hiring/candidates": r_v1_hiring_candidates_f1a49e,
   "/api/v1/hiring/jobs": r_v1_hiring_jobs_f69627,
+  "/api/v1/inbox/accounts": r_v1_inbox_accounts_cf0ac5,
+  "/api/v1/inbox/messages/[id]": r_v1_inbox_messages_id_c712f0,
+  "/api/v1/inbox/messages/[id]/actions": r_v1_inbox_messages_id_actions_dd2ee4,
+  "/api/v1/inbox/messages/[id]/media": r_v1_inbox_messages_id_media_d49f27,
+  "/api/v1/inbox/threads": r_v1_inbox_threads_64086d,
+  "/api/v1/inbox/threads/[id]": r_v1_inbox_threads_id_f56011,
+  "/api/v1/inbox/threads/[id]/actions": r_v1_inbox_threads_id_actions_537549,
+  "/api/v1/inbox/threads/[id]/messages": r_v1_inbox_threads_id_messages_0dfe7a,
+  "/api/v1/inbox/threads/[id]/presence": r_v1_inbox_threads_id_presence_722138,
   "/api/v1/inbox/webhooks": r_v1_inbox_webhooks_2378eb,
   "/api/v1/inbox/webhooks/[id]": r_v1_inbox_webhooks_id_10f3af,
   "/api/v1/inbox/webhooks/[id]/test": r_v1_inbox_webhooks_id_test_bbc328,

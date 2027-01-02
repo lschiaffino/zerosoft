@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /** POST /api/v1/inbox/threads/:id/actions { action, until? } : Hecho, leído, fijar, archivar o posponer. */
 export async function POST(req: Request, ctx: Ctx) {
-  const blocked = inboxDelegatedBlock();
+  const blocked = inboxDelegatedBlock({ personalKeyOk: true });
   if (blocked) return blocked;
   const auth = await requireApiUser(req, 'inbox:write');
   if ('res' in auth) return auth.res;
