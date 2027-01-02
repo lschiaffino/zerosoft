@@ -1,6 +1,7 @@
 // Generado por scripts/mcp-catalog.mjs: no editar a mano.
 import * as r_groups_access_93aa29 from "@/app/api/groups/access/route";
 import * as r_groups_analytics_c1c04f from "@/app/api/groups/analytics/route";
+import * as r_groups_archive_history_1f438e from "@/app/api/groups/archive-history/route";
 import * as r_groups_assignments_47dac0 from "@/app/api/groups/assignments/route";
 import * as r_groups_audit_a56d7c from "@/app/api/groups/audit/route";
 import * as r_groups_auto_replies_c29d51 from "@/app/api/groups/auto-replies/route";
@@ -89,6 +90,7 @@ import * as r_groups_upload_42f9d0 from "@/app/api/groups/upload/route";
 export const routes: Record<string, unknown> = {
   "/api/groups/access": r_groups_access_93aa29,
   "/api/groups/analytics": r_groups_analytics_c1c04f,
+  "/api/groups/archive-history": r_groups_archive_history_1f438e,
   "/api/groups/assignments": r_groups_assignments_47dac0,
   "/api/groups/audit": r_groups_audit_a56d7c,
   "/api/groups/auto-replies": r_groups_auto_replies_c29d51,

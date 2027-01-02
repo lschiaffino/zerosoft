@@ -490,9 +490,9 @@ async function executeLines(ctx: ToolCtx, raw: Record<string, unknown>) {
         // Como en la app, también el mismo chat en las otras líneas que mostró la tarjeta, si la persona las sigue viendo.
         const { patchChatAs } = await import('../groups-chat-ops');
         const patch = p.do === 'close' ? ({ status: 'closed' } as const) : { archived: true };
-        await patchChatAs(ctx.workspaceId, { id: ctx.personId }, p.chatId, patch);
+        await patchChatAs(ctx.workspaceId, { id: ctx.personId, source: 'assistant' }, p.chatId, patch);
         for (const other of (p.alsoIds ?? []).filter((x) => x !== p.chatId).slice(0, 20)) {
-          if (await canSeeChat(viewer, other)) await patchChatAs(ctx.workspaceId, { id: ctx.personId }, other, patch).catch(() => null);
+          if (await canSeeChat(viewer, other)) await patchChatAs(ctx.workspaceId, { id: ctx.personId, source: 'assistant' }, other, patch).catch(() => null);
         }
       } else if (p.do === 'ticket') {
         const { createTicket } = await import('../groups-tickets');

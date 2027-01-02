@@ -600,7 +600,7 @@ export async function bulkChats(
         updated++;
         continue;
       }
-      await patchChatAs(ws, { id: actor }, id, patch);
+      await patchChatAs(ws, { id: actor, source: 'bulk' }, id, patch);
       updated++;
     } catch (err) {
       // Una persona que no es del workspace falla igual en todos: se corta.

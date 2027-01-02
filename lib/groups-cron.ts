@@ -63,6 +63,8 @@ export async function wakeSnoozedChats(now = new Date()): Promise<number> {
   // "Mantener archivado" gana: el chat vuelve como no leído pero sigue en Archivados (acá y en el teléfono).
   for (const r of rows) if (!r.keep_archived) byWs.set(r.user_id, [...(byWs.get(r.user_id) ?? []), r.id]);
   if (byWs.size) {
+    const { recordArchiveEvents } = await import('./archive-events');
+    for (const [ws, ids] of byWs) await recordArchiveEvents('lines', ws, ids, false, 'snooze', null, now);
     const { queueAndFlushArchivePush } = await import('./wa-archive-sync');
     for (const [ws, ids] of byWs) await queueAndFlushArchivePush('lines', ws, ids, false, now).catch(() => null);
   }

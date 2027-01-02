@@ -64,6 +64,7 @@ import { nameOrPhone } from '@/components/inbox/wa/util';
 import { plainWa } from './wa/rich';
 import { previewKind, withoutPollMark } from './wa/preview-kind';
 import { PREVIEW_KIND_ICON } from './wa/PreviewKindIcon';
+import ArchiveHistoryDialog from './wa/ArchiveHistoryDialog';
 import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, Lock, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
 import { MessageMenu, type MenuItem } from './ThreadParts';
 import type { ImportStatus } from '@/lib/groups-import';
@@ -326,6 +327,8 @@ export default function InboxShell({
   const locale = useLocale();
   const [imports, setImports] = useState<ImportStatus[]>([]);
   const [archivedView, setArchivedView] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const tc = useTranslations('waCommon');
   // "Chats bloqueados" (como WhatsApp): la carpeta que pide el PIN de la persona (lib/chat-lock.ts).
   const [lockedView, setLockedView] = useState(false);
   const [lockedTotal, setLockedTotal] = useState(0);
@@ -2383,6 +2386,21 @@ export default function InboxShell({
               <h3>{t('wa.archivedTitle')}</h3>
             </div>
           )}
+          {/* Historial de archivado (lib/archive-events.ts): adentro de Archivados, siempre. */}
+          {archivedView && !deletedView && !debounced && (
+            <button type="button" className="wa-archived-row" onClick={() => setHistoryOpen(true)} data-testid="lines-archive-history-entry">
+              <span className="wa-archived-icon">
+                <ClockIcon size={20} />
+              </span>
+              <span className="wa-archived-label">{tc('archiveHistory.entry')}</span>
+            </button>
+          )}
+          <ArchiveHistoryDialog
+            open={historyOpen}
+            endpoint="/api/groups/archive-history"
+            onClose={() => setHistoryOpen(false)}
+            testIdPrefix="lines-archive-history"
+          />
           {/* "Eliminados": adentro de Archivados, solo si hay alguno. */}
           {archivedView && !deletedView && !debounced && hiddenTotal > 0 && (
             <button type="button" className="wa-archived-row wa-deleted-row" onClick={() => setDeletedView(true)} data-testid="lines-deleted-entry">

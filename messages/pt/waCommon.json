@@ -1,4 +1,33 @@
 {
   "showInChat": "Mostrar na conversa",
-  "showInChatItem": "Mostrar {name} na conversa"
+  "showInChatItem": "Mostrar {name} na conversa",
+  "archiveHistory": {
+    "entry": "Histórico de arquivamento",
+    "title": "Histórico de arquivamento",
+    "close": "Fechar",
+    "filter": "De onde",
+    "allSources": "Todos os lugares",
+    "empty": "Nada arquivado ainda desde que o histórico começou.",
+    "error": "Não foi possível carregar o histórico. Tente de novo daqui a pouco.",
+    "noName": "Sem nome",
+    "archived": "Arquivada",
+    "unarchived": "Desarquivada",
+    "more": "Carregar mais",
+    "source": {
+      "app": "Aqui",
+      "bulk": "Várias de uma vez",
+      "assistant": "Assistente",
+      "snooze": "Adiar",
+      "phone": "Celular",
+      "auto": "Automático",
+      "api": "API",
+      "mcp": "MCP"
+    },
+    "delivery": {
+      "sent": "No WhatsApp",
+      "pending": "Enviando ao WhatsApp",
+      "failed": "Não chegou ao WhatsApp",
+      "skipped": "Nada para enviar"
+    }
+  }
 }

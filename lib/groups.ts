@@ -11,6 +11,7 @@ import { randomBytes, randomUUID } from 'crypto';
 import { after } from 'next/server';
 import { dbBatch, getDb, type BatchStatement } from './db';
 import { reArchiveKept, sendUnarchiveMark, snoozeWakeMark } from './wa-archive-sync';
+import { recordArchiveEvents, type ArchiveSource } from './archive-events';
 import { pokeLive } from './wa-live';
 import { transientError } from './transient-error';
 import { fetchStateOf, logMediaFailure, mediaErrorKind } from './wa-media-wire';
@@ -1745,7 +1746,7 @@ async function assertWorkspacePerson(ws: string, personId: string): Promise<void
  * Cambia un chat. `actor` (la persona que lo hace, o null si es el sistema)
  * queda en el historial de asignación y cierre, y decide a quién se avisa.
  */
-export async function updateChat(ws: string, id: string, patch: ChatPatch, actor: string | null = null): Promise<ChatDto> {
+export async function updateChat(ws: string, id: string, patch: ChatPatch, actor: string | null = null, source: ArchiveSource = 'app'): Promise<ChatDto> {
   const row = await getChatRow(ws, id);
   if (!row) throw new GroupsError('not_found', 404);
   const db = getDb();
@@ -1890,6 +1891,9 @@ export async function updateChat(ws: string, id: string, patch: ChatPatch, actor
   // Archivar o desarchivar también se manda a WhatsApp (después de responder, con reintentos: lib/wa-archive-sync.ts).
   // "Eliminar chat" (hidden) saca el archivado solo acá: en el teléfono el chat queda como estaba.
   if (archivedNext !== undefined && patch.hidden === undefined && archivedNext !== !!row.archived_at) {
+    // Historial de archivado (lib/archive-events.ts).
+    const why: ArchiveSource = patch.archived === undefined && patch.snoozedUntil !== undefined && source === 'app' ? 'snooze' : source;
+    await recordArchiveEvents('lines', ws, [id], archivedNext, why, actor);
     const { requestArchivePush } = await import('./wa-archive-sync');
     await requestArchivePush('lines', ws, [id], archivedNext);
   }
@@ -3884,6 +3888,7 @@ export async function applyPhoneArchive(number: Pick<NumberRow, 'id' | 'user_id'
   }
   if (await isArchiveEcho('lines', chat.id, archived)) return traceArchive('lines', chatId, archived, 'echo');
   traceArchive('lines', chatId, archived, 'applied');
+  await import('./archive-events').then((m) => m.recordArchiveEvents('lines', number.user_id, [chat.id], archived, 'phone')).catch(() => null);
   const now = nowIso();
   await db
     .prepare(

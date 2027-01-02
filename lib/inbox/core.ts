@@ -16,6 +16,7 @@ import { open, seal } from '../secret-box';
 import { chatNameHit, chatNameRank, isNameHit, type SearchRank } from '../chat-search-rank';
 import { hasFilters, parseSearch, threadIdsMatching } from './message-search';
 import { reArchiveKept, sendUnarchiveMark, snoozeWakeMark } from '../wa-archive-sync';
+import { recordArchiveEvents, type ArchiveSource } from '../archive-events';
 import { readHiddenInWhatsapp } from '../wa-privacy';
 import { publicLink } from '../wa-link-thumb';
 import { delayNotice, restartableProvider } from '../wa-delivery-delay';
@@ -1698,7 +1699,7 @@ export function futureIso(raw: string, now: Date): string {
 const SNOOZE_ARCHIVED = '(snoozed_until IS NOT NULL AND snooze_archived = 1)';
 
 /** Una acción sobre uno o varios chats (todos de la persona; los ajenos se ignoran). Devuelve los ids que cambiaron. */
-export async function applyThreadAction(owner: string, ids: string[], a: ThreadAction, now = new Date()): Promise<string[]> {
+export async function applyThreadAction(owner: string, ids: string[], a: ThreadAction, now = new Date(), source: ArchiveSource = 'app'): Promise<string[]> {
   const db = getDb();
   const nowS = nowIso(now);
   const folderRow = a.action === 'addFolder' || a.action === 'removeFolder' ? await getFolderRow(owner, a.folderId) : null;
@@ -1823,7 +1824,27 @@ export async function applyThreadAction(owner: string, ids: string[], a: ThreadA
       .prepare(`SELECT id FROM inbox_threads WHERE owner_id = ? AND channel = 'whatsapp' AND ${moved} AND id IN (${marks})`)
       .all(owner, ...unique)) as Array<{ id: string }>).map((r) => r.id);
   }
+  // Historial de archivado (lib/archive-events.ts): solo los chats que de verdad cambian de lado.
+  const archiveWant = a.action === 'archive' || a.action === 'done' ? true : a.action === 'unarchive' || a.action === 'undone' ? false : null;
+  const archiveFlips =
+    archiveWant === null
+      ? []
+      : ((await db
+          .prepare(`SELECT id FROM inbox_threads WHERE owner_id = ? AND id IN (${marks}) AND ${archiveWant ? 'archived_at IS NULL AND done_at IS NULL' : '(archived_at IS NOT NULL OR done_at IS NOT NULL)'}`)
+          .all(owner, ...unique)) as Array<{ id: string }>).map((r) => r.id);
   await db.prepare(`UPDATE inbox_threads SET ${sql}, updated_at = ? WHERE owner_id = ? AND id IN (${marks})`).run(...extra, nowS, owner, ...unique);
+  if (archiveWant !== null && archiveFlips.length) {
+    // 'undone' saca de Hecho: solo cuenta si el chat quedó fuera de Archivados.
+    const flipped =
+      archiveWant || !archiveFlips.length
+        ? archiveFlips
+        : ((await db
+            .prepare(`SELECT id FROM inbox_threads WHERE owner_id = ? AND id IN (${archiveFlips.map(() => '?').join(',')}) AND archived_at IS NULL AND done_at IS NULL`)
+            .all(owner, ...archiveFlips)) as Array<{ id: string }>).map((r) => r.id);
+    await recordArchiveEvents('inbox', owner, flipped, archiveWant, source, null, now);
+  }
+  if (toArchive.length) await recordArchiveEvents('inbox', owner, toArchive.map((r) => r.id), true, source === 'app' ? 'auto' : source, null, now);
+  if (snoozePush.length) await recordArchiveEvents('inbox', owner, snoozePush, a.action === 'snooze', source === 'app' ? 'snooze' : source, null, now);
   if (toArchive.length) {
     const { requestArchivePush } = await import('../wa-archive-sync');
     await requestArchivePush('inbox', owner, toArchive.map((r) => r.id), true);

@@ -240,8 +240,8 @@ export type ClassifyOutcome = 'labeled' | 'none' | 'skipped';
 export async function classifyThread(owner: string, threadId: string, classify: AiLabelClassifier, now = new Date()): Promise<ClassifyOutcome> {
   const db = getDb();
   const t = (await db
-    .prepare(`SELECT id, account_id, channel, kind, title, handle, external_id, pinned_at FROM inbox_threads WHERE id = ? AND owner_id = ? AND channel IN ${LABEL_CHANNELS} AND removed_at IS NULL`)
-    .get(threadId, owner)) as Pick<ThreadRow, 'id' | 'account_id' | 'channel' | 'kind' | 'title' | 'handle' | 'external_id' | 'pinned_at'> | undefined;
+    .prepare(`SELECT id, account_id, channel, kind, title, handle, external_id, pinned_at, done_at, archived_at FROM inbox_threads WHERE id = ? AND owner_id = ? AND channel IN ${LABEL_CHANNELS} AND removed_at IS NULL`)
+    .get(threadId, owner)) as Pick<ThreadRow, 'id' | 'account_id' | 'channel' | 'kind' | 'title' | 'handle' | 'external_id' | 'pinned_at' | 'done_at' | 'archived_at'> | undefined;
   if (!t) return 'skipped';
   // Las etiquetas por IA de la persona, menos las que sacó a mano de este hilo.
   const folders = ((await db
@@ -304,6 +304,7 @@ export async function classifyThread(owner: string, threadId: string, classify: 
       if (skip) {
         const { requestArchivePush } = await import('../wa-archive-sync');
         await requestArchivePush('inbox', owner, [threadId], true).catch(() => null);
+        if (!t.done_at && !t.archived_at) await import('../archive-events').then((m) => m.recordArchiveEvents('inbox', owner, [threadId], true, 'auto'));
       }
     } else {
       const account = (await db.prepare('SELECT * FROM inbox_accounts WHERE id = ? AND owner_id = ?').get(t.account_id, owner)) as unknown as AccountRow | undefined;

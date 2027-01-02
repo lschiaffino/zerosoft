@@ -30,6 +30,7 @@ import ClearChatDialog from '@/components/groups/wa/ClearChatDialog';
 import { MarkAllReadBar } from '@/components/groups/wa/MarkAllRead';
 import { snippetParts } from '@/components/groups/wa/rich';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
+import ArchiveHistoryDialog from '@/components/groups/wa/ArchiveHistoryDialog';
 import { ArchiveIcon, ArrowLeft, Ban, Bell, Chevron, ClockIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, Lock, MuteIcon, PinIcon, ReadIcon, Search, Trash, UnreadIcon, VipIcon, WindowIcon } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
@@ -207,6 +208,8 @@ export default function InboxApp(props: {
   agentsRow?: AgentsRowProps | null;
 }) {
   const t = useTranslations('inbox');
+  const tc = useTranslations('waCommon');
+  const [historyOpen, setHistoryOpen] = useState(false);
   const w = useTranslations('inboxWa');
   const gw = useTranslations('groups.wa');
   const { style: chatStyle } = useChatStyle();
@@ -2068,6 +2071,14 @@ export default function InboxApp(props: {
             <span>{t('list.archivedBack')}</span>
           </Link>
         )}
+        {/* Historial de archivado (lib/archive-events.ts): adentro de Archivados, siempre. */}
+        {view === 'archived' && !q && !folder && (
+          <button type="button" className="ib-archived-entry" onClick={() => setHistoryOpen(true)} data-testid="inbox-archive-history-entry">
+            <ClockIcon size={20} />
+            <span>{tc('archiveHistory.entry')}</span>
+          </button>
+        )}
+        <ArchiveHistoryDialog open={historyOpen} endpoint="/api/inbox/archive-history" onClose={() => setHistoryOpen(false)} testIdPrefix="inbox-archive-history" />
         {/* Sacados de Inbox: adentro de Archivados, arriba y solo si hay alguno (abajo quedaría detrás de cientos de archivados). */}
         {view === 'archived' && !q && !folder && (state.counts.removed ?? 0) > 0 && (
           <Link href={viewHref('removed')} prefetch={false} className="ib-archived-entry ib-removed-entry" data-testid="inbox-removed-entry">

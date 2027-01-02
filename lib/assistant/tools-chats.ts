@@ -580,7 +580,7 @@ export const chatTools: AssistantTool[] = [
                   : p.do === 'folder'
                     ? { action: 'addFolder', folderId: p.folderId! }
                     : { action: p.do };
-            await applyThreadAction(owner, [p.threadId], a);
+            await applyThreadAction(owner, [p.threadId], a, undefined, 'assistant');
           }
           done++;
         } catch (err) {

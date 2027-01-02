@@ -426,6 +426,7 @@ export async function applyPhoneArchive(account: AccountRow, chatId: string, arc
   }
   if (await isArchiveEcho('inbox', t.id, archived)) return traceArchive('inbox', chatId, archived, 'echo');
   traceArchive('inbox', chatId, archived, 'applied');
+  await import('../archive-events').then((m) => m.recordArchiveEvents('inbox', account.owner_id, [t.id], archived, 'phone')).catch(() => null);
   // Desarchivar desde el teléfono un chat "hecho" acá lo vuelve a la bandeja (antes quedaba en Archivados).
   if (!archived) await getDb().prepare('UPDATE inbox_threads SET done_at = NULL WHERE id = ?').run(t.id);
   await getDb()
