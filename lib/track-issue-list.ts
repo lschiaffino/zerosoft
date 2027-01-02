@@ -191,8 +191,11 @@ export function remapToCanonical<T extends { status_id: string | null; status_na
   });
 }
 
-/** "Completed issues": todos, los terminados en la última semana o ninguno. */
-export function filterCompleted<T extends { status_category: string | null; updated_at: string }>(
+/**
+ * "Completed issues": todos, los terminados en la última semana o ninguno. La semana cuenta desde que el issue
+ * entró a su status terminado (status_changed_at), no desde su última edición; sin ese dato, desde updated_at.
+ */
+export function filterCompleted<T extends { status_category: string | null; updated_at: string; status_changed_at?: string | null }>(
   issues: T[],
   window: CompletedWindowValue,
   today: string,
@@ -202,7 +205,7 @@ export function filterCompleted<T extends { status_category: string | null; upda
   return issues.filter((i) => {
     const done = i.status_category === 'done' || i.status_category === 'cancelled';
     if (!done) return true;
-    return window === 'week' && i.updated_at.slice(0, 10) >= cutoff;
+    return window === 'week' && (i.status_changed_at ?? i.updated_at).slice(0, 10) >= cutoff;
   });
 }
 
