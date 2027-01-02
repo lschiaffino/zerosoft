@@ -165,15 +165,18 @@ export function nextSendSlot(from: Date, cfg: ScheduleConfig): Date {
   return from;
 }
 
-/** Espera de N días (hábiles si aplica) manteniendo la hora local. */
+/**
+ * Espera de N días (hábiles si aplica) manteniendo la hora local, también si en el medio cambia el horario de verano
+ * (N × 24 h corría el envío una hora y, cerca del cierre de la ventana, lo pasaba al día siguiente).
+ */
 export function addWaitDays(from: Date, days: number, cfg: ScheduleConfig): Date {
   const n = Math.max(0, Math.floor(days));
   if (n === 0) return from;
-  if (!cfg.businessDays) return new Date(from.getTime() + n * 86_400_000);
   const tz = isValidTimezone(cfg.timezone) ? cfg.timezone : 'UTC';
   const p = localParts(from, tz);
   let day: { y: number; m: number; d: number; weekday: number } = { ...p };
-  let left = n;
+  if (!cfg.businessDays) day = addLocalDays(day, n);
+  let left = cfg.businessDays ? n : 0;
   while (left > 0) {
     day = addLocalDays(day, 1);
     if (!isWeekend(day.weekday)) left -= 1;
