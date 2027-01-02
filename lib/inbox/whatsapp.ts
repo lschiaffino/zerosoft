@@ -405,7 +405,7 @@ function needsBookFirst(e: InboundEvent): boolean {
  */
 export async function applyPhoneArchive(account: AccountRow, chatId: string, archived: boolean): Promise<boolean> {
   const t = await findPhoneThread(account, chatId);
-  const { isArchiveEcho, isStaleUnarchive, keptUnarchiveCause, releaseKeptLater, traceArchive } = await import('../wa-archive-sync');
+  const { isArchiveEcho, isStaleUnarchive, keptUnarchiveCause, noteArchiveConfirmed, releaseKeptLater, traceArchive } = await import('../wa-archive-sync');
   if (!t) {
     // El chat todavía no está (llega después con el historial) o vino por un lid sin teléfono conocido: queda anotado
     // y se aplica cuando aparece (lib/wa-archive-pending.ts).
@@ -413,7 +413,11 @@ export async function applyPhoneArchive(account: AccountRow, chatId: string, arc
     return traceArchive('inbox', chatId, archived, 'not_found');
   }
   // En Inbox, archivado es "archivado" o "hecho" (la misma vista y el mismo botón, y así se manda a WhatsApp).
-  if ((!!t.archived_at || !!t.done_at) === archived) return traceArchive('inbox', chatId, archived, 'same');
+  if ((!!t.archived_at || !!t.done_at) === archived) {
+    // El teléfono quedó igual que acá: si fue por un envío nuestro, quedó tomado (verifyArchivePushes no lo reintenta).
+    await noteArchiveConfirmed('inbox', t.id, archived);
+    return traceArchive('inbox', chatId, archived, 'same');
+  }
   if (await isStaleUnarchive('inbox', account.id, archived)) return traceArchive('inbox', chatId, archived, 'stale');
   // "Mantener archivado": el desarchivado que WhatsApp hace por un mensaje se ignora (lo re-archivamos); el que hizo la
   // persona en el teléfono apaga la marca, pasados unos segundos (lib/wa-archive-sync.ts, keptUnarchiveCause).
@@ -576,7 +580,14 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           break;
         }
         case 'reaction':
-          await storeReaction(account, e.chatId, e.targetProviderMessageId, { emoji: e.emoji, by: e.fromMe ? 'me' : e.senderPhone || e.senderName || '?', name: e.fromMe ? '' : e.senderName, at: e.at || nowIso() });
+          await storeReaction(
+            account,
+            e.chatId,
+            e.targetProviderMessageId,
+            { emoji: e.emoji, by: e.fromMe ? 'me' : e.senderPhone || e.senderName || '?', name: e.fromMe ? '' : e.senderName, at: e.at || nowIso() },
+            // La propia que llega acá salió del teléfono (la de acá ya quedó guardada y su eco no cambia nada).
+            { owner: account.owner_id, fromMe: e.fromMe, ...(e.fromMe ? { origin: { via: 'phone' as const } } : {}) },
+          );
           break;
         case 'presence':
           await storePresence(account, e);

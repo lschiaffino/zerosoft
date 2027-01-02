@@ -1695,7 +1695,9 @@
       "groups_chat_closed": "Chat fechado",
       "groups_member_joined": "Membro entrou em um grupo",
       "groups_member_left": "Membro saiu de um grupo",
-      "groups_poll_voted": "Voto em uma enquete"
+      "groups_poll_voted": "Voto em uma enquete",
+      "groups_reaction_received": "Reação recebida",
+      "groups_reaction_sent": "Reação enviada (pela linha)"
     },
     "addWebhook": "Adicionar webhook",
     "secretOnce": "Segredo de assinatura, mostrado uma vez:",

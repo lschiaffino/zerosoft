@@ -1695,7 +1695,9 @@
       "groups_chat_closed": "Chat closed",
       "groups_member_joined": "Member joined a group",
       "groups_member_left": "Member left a group",
-      "groups_poll_voted": "Poll vote"
+      "groups_poll_voted": "Poll vote",
+      "groups_reaction_received": "Reaction received",
+      "groups_reaction_sent": "Reaction sent (from the line)"
     },
     "addWebhook": "Add webhook",
     "secretOnce": "Signing secret, shown only once:",

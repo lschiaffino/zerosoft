@@ -1,6 +1,6 @@
 /**
  * Mensajes temporales en chats 1:1 de WhatsApp, en Lines y en Inbox: prenderlos y apagarlos sale a WhatsApp (el
- * pedido a Evolution, parche 0029) y deja el aviso; lo que llega con contextInfo.expiration y lo que sale desde acá
+ * pedido a Evolution, parche 0030) y deja el aviso; lo que llega con contextInfo.expiration y lo que sale desde acá
  * con el temporizador prendido se guarda con su vencimiento, y el cron lo borra (los destacados se quedan). Con el
  * WhatsApp falso y datos inventados.
  */

@@ -23,6 +23,7 @@ import { chatKey, lineRefs, siblingsByKey, type SiblingRow } from './groups-same
 import { collapseSameChats, dedupeLineMessages, firstBy, mergedUnread } from './same-chat';
 import { open, seal } from './secret-box';
 import { emitEventSoon } from './events';
+import { currentSendOrigin, type SendOrigin } from './send-origin';
 import { mediaOf, storeSavedMedia, type SavedMedia } from './saved-reply-media';
 import { deleteOwnedUploads } from './uploads';
 import {
@@ -2785,6 +2786,7 @@ export async function sendMessage(
     await emitEventSoon(ws, 'groups.message.sent', {
       message: { id: row.id, body: row.body, authorId: actor, authorKind: input.authorKind ?? 'person', status, createdAt: at, ...(poll ? { poll } : {}) },
       chat: chatEventInfo(chat),
+      ...sentOriginFields(),
     });
   }
   return toMessageDto(row);
@@ -3018,6 +3020,7 @@ async function sendMediaMessage(
         media: { url: await externalMediaUrl(media.url), type: media.mimetype, name: media.filename, kind },
       },
       chat: chatEventInfo(chat),
+      ...sentOriginFields(),
     });
     // Audio, nota de voz y sticker no llevan texto en WhatsApp: va aparte, después del archivo.
     if (!captioned && body.trim()) {
@@ -3111,6 +3114,7 @@ export async function retryMessage(ws: string, actor: string | null, messageId: 
     await emitEventSoon(ws, 'groups.message.sent', {
       message: { id: saved.id, body: saved.body, authorId: actor, authorKind: saved.author_kind, status, createdAt: saved.created_at },
       chat: chatEventInfo(chat),
+      ...sentOriginFields(),
     });
   }
   return toMessageDto(saved);
@@ -3132,6 +3136,29 @@ async function settleOutgoing(rowId: string, numberId: string, providerId: strin
   }
 }
 
+/**
+ * Desde dónde salió lo propio, para groups.message.sent y groups.reaction.sent (lib/send-origin.ts): la app, la API
+ * (con qué key), el MCP, el asistente o el teléfono. Un bot lo usa para no contestarse a sí mismo.
+ */
+function sentOriginFields(o: SendOrigin = currentSendOrigin()): { direction: 'out'; sentVia: SendOrigin['via']; apiKeyId: string | null; client?: string } {
+  return { direction: 'out', sentVia: o.via, apiKeyId: o.key ?? null, ...(o.client ? { client: o.client } : {}) };
+}
+
+function reactionEvent(
+  msg: MessageRow,
+  chat: ChatRow,
+  r: { emoji: string; fromMe: boolean; by: string | null; byName: string | null; at: string },
+  extra: Record<string, unknown>,
+) {
+  return {
+    reaction: { ...r, removed: r.emoji === '' },
+    message: { id: msg.id, direction: msg.direction },
+    direction: r.fromMe ? 'out' : 'in',
+    ...extra,
+    chat: chatEventInfo(chat),
+  };
+}
+
 export async function reactToMessage(ws: string, actor: string, messageId: string, emoji: string): Promise<MessageDto> {
   const msg = await getMessageRow(ws, messageId);
   if (!msg || msg.direction === 'note' || msg.direction === 'system') throw new GroupsError('not_found', 404);
@@ -3146,7 +3173,11 @@ export async function reactToMessage(ws: string, actor: string, messageId: strin
     throw new GroupsError(providerErrorCode(err), 502);
   }
   const at = new Date().toISOString();
-  if (await applyReaction(msg, { emoji: clean, by: actor, fromMe: true, at })) await recordLastReaction(msg, { emoji: clean, by: 'me', name: '', at });
+  if (await applyReaction(msg, { emoji: clean, by: actor, fromMe: true, at })) {
+    await recordLastReaction(msg, { emoji: clean, by: 'me', name: '', at });
+    // Una vez por cambio: el eco del teléfono deja la misma y applyReaction no la vuelve a contar.
+    await emitEventSoon(ws, 'groups.reaction.sent', reactionEvent(msg, chat, { emoji: clean, fromMe: true, by: null, byName: null, at }, { authorId: actor, ...sentOriginFields() }));
+  }
   if (clean) await maybeTicketFromReaction(ws, msg, clean, actor);
   return toMessageDto((await getMessageRow(ws, messageId)) as MessageRow);
 }
@@ -3607,6 +3638,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
             await emitEventSoon(ws, 'groups.message.sent', {
               message: { id: row.id, body: row.body, authorId: null, authorKind: 'phone', status: row.status, createdAt: at },
               chat: chatEventInfo(chat),
+              ...sentOriginFields({ via: 'phone' }),
             });
             return;
           }
@@ -3626,6 +3658,19 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
           continue;
         }
         await recordLastReaction(msg, { emoji: ev.emoji, by: ev.fromMe ? 'me' : ev.senderPhone || ev.senderName || '?', name: ev.fromMe ? '' : ev.senderName ?? '', at: ev.at || new Date().toISOString() });
+        // Una reacción nueva, cambiada o sacada (applyReaction ya descartó el eco y los reintentos). La propia que
+        // llega acá salió del teléfono.
+        {
+          const chat = await getChatRow(ws, msg.chat_id);
+          const reaction = { emoji: ev.emoji, fromMe: ev.fromMe, by: ev.fromMe ? null : ev.senderPhone || null, byName: ev.fromMe ? null : ev.senderName || null, at: ev.at || new Date().toISOString() };
+          if (chat) {
+            await emitEventSoon(
+              ws,
+              ev.fromMe ? 'groups.reaction.sent' : 'groups.reaction.received',
+              reactionEvent(msg, chat, reaction, ev.fromMe ? { authorId: null, ...sentOriginFields({ via: 'phone' }) } : {}),
+            );
+          }
+        }
         if (ev.emoji) await maybeTicketFromReaction(ws, msg, ev.emoji, null);
       } else if (ev.type === 'poll_vote') {
         // Un voto por persona (el último reemplaza al anterior); el de la línea, también el eco de uno mandado desde
@@ -3824,14 +3869,18 @@ function needsBookFirst(ev: InboundEvent): boolean {
 export async function applyPhoneArchive(number: Pick<NumberRow, 'id' | 'user_id'>, chatId: string, archived: boolean): Promise<boolean> {
   const db = getDb();
   const chat = await findPhoneChat(number, chatId);
-  const { isArchiveEcho, isStaleUnarchive, keptUnarchiveCause, releaseKeptLater, traceArchive } = await import('./wa-archive-sync');
+  const { isArchiveEcho, isStaleUnarchive, keptUnarchiveCause, noteArchiveConfirmed, releaseKeptLater, traceArchive } = await import('./wa-archive-sync');
   if (chat?.hidden_at) return traceArchive('lines', chatId, archived, 'hidden');
   if (!chat) {
     // El chat todavía no está o vino por un lid sin teléfono conocido: se aplica cuando aparece (lib/wa-archive-pending.ts).
     await import('./wa-archive-pending').then((m) => m.rememberPhoneArchive('lines', number.id, chatId, archived)).catch(() => null);
     return traceArchive('lines', chatId, archived, 'not_found');
   }
-  if (!!chat.archived_at === archived) return traceArchive('lines', chatId, archived, 'same');
+  if (!!chat.archived_at === archived) {
+    // El teléfono quedó igual que acá: si fue por un envío nuestro, quedó tomado (verifyArchivePushes no lo reintenta).
+    await noteArchiveConfirmed('lines', chat.id, archived);
+    return traceArchive('lines', chatId, archived, 'same');
+  }
   if (await isStaleUnarchive('lines', number.id, archived)) return traceArchive('lines', chatId, archived, 'stale');
   // "Mantener archivado": el desarchivado que WhatsApp hace por un mensaje se ignora (lo re-archivamos); el que hizo la
   // persona en el teléfono apaga la marca, pasados unos segundos (lib/wa-archive-sync.ts, keptUnarchiveCause).

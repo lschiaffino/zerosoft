@@ -80,7 +80,7 @@ export interface ProviderCaps {
   /** Mensajes temporales en grupos (Evolution sí, WAHA no lo expone). */
   ephemeral: boolean;
   /**
-   * Mensajes temporales en un chat 1:1 (setChatEphemeral). Evolution con el parche 0029 de infra/evolution (sin él
+   * Mensajes temporales en un chat 1:1 (setChatEphemeral). Evolution con el parche 0030 de infra/evolution (sin él
    * responde 404 y la app avisa que se cambia desde el teléfono); WAHA y la Cloud API no.
    */
   chatEphemeral?: boolean;
@@ -631,8 +631,10 @@ export interface GroupsProvider {
    * `activity`: la última actividad del chat en segundos, para cuando no hay
    * ningún mensaje de referencia (Evolution con el parche 0027 arma un rango
    * sin mensajes con esa hora).
+   * `opts.forceRange`: mandar el rango solo con la hora (la del último mensaje, o `activity`), sin la clave de un
+   * mensaje: para un envío que el teléfono no tomó con la referencia (parche 0029 de infra/evolution).
    */
-  archiveChat?(chatId: string, archive: boolean, last?: ArchiveRef, altId?: string, activity?: number): Promise<void>;
+  archiveChat?(chatId: string, archive: boolean, last?: ArchiveRef, altId?: string, activity?: number, opts?: { forceRange?: boolean }): Promise<void>;
   /**
    * ¿La línea puede leer y mandar cambios de archivado? Lectura barata del estado de app-state del gateway, sin mandar
    * nada a WhatsApp (Evolution con el parche 0010 de infra/evolution: POST /chat/appState). null si el gateway no lo
@@ -781,7 +783,7 @@ export interface GroupsProvider {
   updateGroupSettings(groupId: string, patch: GroupSettingsPatch): Promise<void>;
   /**
    * Mensajes temporales de un chat 1:1 (caps.chatEphemeral): `seconds` de EPHEMERAL_OPTIONS, 0 los apaga. Un gateway
-   * que no sabe (Evolution sin el parche 0029) tira ProviderError('unsupported').
+   * que no sabe (Evolution sin el parche 0030) tira ProviderError('unsupported').
    */
   setChatEphemeral?(chatId: string, seconds: number): Promise<void>;
   /** Foto del grupo desde una URL pública (null la saca). */
