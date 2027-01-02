@@ -20,10 +20,13 @@ export { EMAIL_BODY_IMAGES_MAX } from './crm-email-attachments-shared';
 /** Tope de cada imagen del cuerpo: el mismo que el de la firma. */
 export const EMAIL_BODY_IMAGE_MAX_BYTES = SIGNATURE_IMAGE_MAX_BYTES;
 
-export type EmailImageRecord = { type: 'contact' | 'company' | 'deal' | 'ticket'; id: string };
+/** Registros con imágenes propias: los que mandan email y, solo para sus notas, leads y registros de objetos propios. */
+export type EmailImageRecord = { type: 'contact' | 'company' | 'deal' | 'ticket' | 'lead' | 'objectRecord'; id: string };
 
-const RECORD_TYPES = new Set(['contact', 'company', 'deal', 'ticket']);
+const RECORD_TYPES = new Set(['contact', 'company', 'deal', 'ticket', 'lead', 'objectRecord']);
 const TABLE = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' } as const;
+/** Los que tienen owner: se ven según su owner (lib/crm-visibility.ts, canSeeOwnedRow). */
+const OWNED_TABLE = { ticket: 'crm_tickets', lead: 'crm_leads', objectRecord: 'crm_object_records' } as const;
 /** Lo más ancho que se muestra una imagen del cuerpo (un email mide unos 600 px). */
 const SHOW_MAX_W = 560;
 const SHOW_MAX_H = 1600;
@@ -37,14 +40,15 @@ export class EmailImageError extends Error {
   }
 }
 
+/** El prefijo del scope va en minúsculas (lib/files/store.ts): el registro de un objeto propio es `object`. */
 function scopeOf(record: EmailImageRecord): string {
-  return `crm-email-${record.type}:${record.id}`;
+  return `crm-email-${record.type === 'objectRecord' ? 'object' : record.type}:${record.id}`;
 }
 
 /** ¿El registro existe en el workspace y la persona lo ve? */
 export async function canSeeEmailImageRecord(workspaceId: string, record: EmailImageRecord, scope: OwnerScope | undefined): Promise<boolean> {
   if (!RECORD_TYPES.has(record.type) || !record.id) return false;
-  if (record.type === 'ticket') return canSeeOwnedRow(workspaceId, 'crm_tickets', record.id, scope);
+  if (record.type === 'ticket' || record.type === 'lead' || record.type === 'objectRecord') return canSeeOwnedRow(workspaceId, OWNED_TABLE[record.type], record.id, scope);
   const exists = await getDb().prepare(`SELECT 1 AS one FROM ${TABLE[record.type]} WHERE id = ? AND user_id = ?`).get(record.id, workspaceId);
   return !!exists && (await canSeeEntity(workspaceId, record.type, record.id, scope));
 }

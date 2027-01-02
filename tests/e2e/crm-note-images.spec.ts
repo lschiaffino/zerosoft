@@ -115,7 +115,7 @@ test('contacto: una captura pegada queda en la nota, se ve al recargar y se suma
   }
 });
 
-test('lo que no es imagen no se sube y avisa; el lead, sin imágenes guardadas para el registro, no sube nada', async ({ browser, baseURL }) => {
+test('lo que no es imagen no se sube y avisa; en el ticket una imagen sí entra', async ({ browser, baseURL }) => {
   const ws = await workspace(browser, baseURL!, 'reject');
   const page = await ws.ctx.newPage();
   try {
@@ -135,17 +135,94 @@ test('lo que no es imagen no se sube y avisa; el lead, sin imágenes guardadas p
     expect((await up).status()).toBe(201);
     await expect(composer.locator('.form-error')).toHaveCount(0);
     await expect.poll(() => editor.locator('img').evaluate(loaded)).toBe(true);
-
-    // Lead: pegar una imagen no la sube (el lead no guarda imágenes propias); la nota sigue escribiéndose.
-    await page.goto(`/en/app/crm/leads/${ws.lead.id}?tab=activity`, { waitUntil: 'networkidle' });
-    const lead = await openNoteComposer(page);
-    uploads = 0;
-    await pasteFile(lead.editor, png());
-    await lead.editor.pressSequentially(`Lead note ${ws.tag}`);
-    await expect(lead.editor).toContainText(`Lead note ${ws.tag}`);
-    expect(uploads).toBe(0);
   } finally {
     await ws.ctx.close();
+  }
+});
+
+test('lead y registro de un objeto propio: la captura pegada queda en la nota, se ve al recargar y otro workspace no la abre', async ({ browser, baseURL }) => {
+  const ws = await workspace(browser, baseURL!, 'owned');
+  const obj = await ok<{ id: string; slug: string }>(ws.ctx.request.post('/api/crm/objects', { data: { singular: `Vehicle ${ws.tag}`, plural: `Vehicles ${ws.tag}`, primaryLabel: 'Plate' } }));
+  const rec = await ok<{ id: string }>(ws.ctx.request.post(`/api/crm/objects/${obj.id}/records`, { data: { name: `AB-${ws.tag}` } }));
+  const stranger = await workspace(browser, baseURL!, 'owned-other');
+  const page = await ws.ctx.newPage();
+  try {
+    for (const [label, path] of [
+      ['lead', `/en/app/crm/leads/${ws.lead.id}?tab=activity`],
+      ['object', `/en/app/crm/objects/${obj.slug}/${rec.id}?tab=activity`],
+    ] as const) {
+      await page.goto(path, { waitUntil: 'networkidle' });
+      const { composer, editor } = await openNoteComposer(page);
+      await editor.pressSequentially(`Photo ${label} ${ws.tag} `);
+      const up = uploadDone(page);
+      await pasteFile(editor, png());
+      const upRes = await up;
+      expect(upRes.status(), label).toBe(201);
+      const { url } = (await upRes.json()) as { url: string };
+      await expect.poll(() => editor.locator('img').evaluate(loaded), label).toBe(true);
+      const posted = page.waitForResponse((r) => r.url().endsWith('/api/crm/activities') && r.request().method() === 'POST');
+      await composer.getByTestId('timeline-composer-submit').click();
+      const saved = (await (await posted).json()) as { body: string; body_format: string };
+      expect(saved.body_format, label).toBe('md');
+      expect(saved.body, label).toContain(`](${url})`);
+      const shown = () => panel(page).getByTestId('crm-timeline-item').filter({ hasText: `Photo ${label} ${ws.tag}` }).getByTestId('timeline-item-body').locator('img');
+      await expect.poll(() => shown().evaluate(loaded), label).toBe(true);
+      await page.reload({ waitUntil: 'networkidle' });
+      await expect.poll(() => shown().evaluate(loaded), label).toBe(true);
+      // La imagen es del registro: quien lo ve la abre; otro workspace, no.
+      expect((await ws.ctx.request.get(url)).status(), label).toBe(200);
+      expect((await stranger.ctx.request.get(url)).status(), label).toBeGreaterThanOrEqual(400);
+      // Subir para un registro de otro workspace: como si no existiera.
+      const foreign = await stranger.ctx.request.post(IMAGES, {
+        multipart: { file: { name: 'x.png', mimeType: 'image/png', buffer: Buffer.from(PNG_B64, 'base64') }, recordType: label === 'lead' ? 'lead' : 'objectRecord', recordId: label === 'lead' ? ws.lead.id : rec.id },
+      });
+      expect(foreign.status(), label).toBe(404);
+    }
+  } finally {
+    await ws.ctx.close();
+    await stranger.ctx.close();
+  }
+});
+
+test('la nota con imagen de un lead y de un objeto propio en los cinco aspectos: claro a 1280 y oscuro a 390', async ({ browser, baseURL }) => {
+  test.setTimeout(600_000);
+  for (const phone of [false, true]) {
+    const theme = phone ? 'dark' : 'light';
+    const ws = await workspace(browser, baseURL!, phone ? 'owned390' : 'owned1280', phone);
+    try {
+      const obj = await ok<{ id: string; slug: string }>(ws.ctx.request.post('/api/crm/objects', { data: { singular: `Vehicle ${ws.tag}`, plural: `Vehicles ${ws.tag}`, primaryLabel: 'Plate' } }));
+      const rec = await ok<{ id: string }>(ws.ctx.request.post(`/api/crm/objects/${obj.id}/records`, { data: { name: `AB-${ws.tag}` } }));
+      const records = [
+        { label: 'lead', type: 'lead', id: ws.lead.id, ref: { leadId: ws.lead.id }, path: `/en/app/crm/leads/${ws.lead.id}?tab=activity` },
+        { label: 'object', type: 'objectRecord', id: rec.id, ref: { objectRecordId: rec.id }, path: `/en/app/crm/objects/${obj.slug}/${rec.id}?tab=activity` },
+      ] as const;
+      for (const r of records) {
+        const img = await ok<{ url: string }>(
+          ws.ctx.request.post(IMAGES, { multipart: { file: { name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(PNG_B64, 'base64') }, recordType: r.type, recordId: r.id } }),
+        );
+        await ok(ws.ctx.request.post('/api/crm/activities', { data: { type: 'note', body: `Saved ${r.label} ${ws.tag}\n\n![wide](${img.url})`, bodyFormat: 'md', ...r.ref } }));
+      }
+      await ws.ctx.addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+      const page = await ws.ctx.newPage();
+      for (const look of LOOKS) {
+        await switchLook(page, look, ws.ctx.request);
+        for (const r of records) {
+          const label = `${look} ${theme} ${phone ? 390 : 1280} ${r.label}`;
+          await page.goto(r.path, { waitUntil: 'networkidle' });
+          await expect(page.locator('html')).toHaveAttribute('data-look', look);
+          const shown = panel(page).getByTestId('crm-timeline-item').filter({ hasText: `Saved ${r.label} ${ws.tag}` }).getByTestId('timeline-item-body').locator('img');
+          await expect.poll(() => shown.evaluate(loaded), `${label}: la imagen de la nota no carga`).toBe(true);
+          const view = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+          expect(view.scroll, `${label}: la página scrollea de costado`).toBeLessThanOrEqual(view.client);
+          const box = (await shown.boundingBox())!;
+          expect(box.x + box.width, `${label}: la imagen se sale por la derecha`).toBeLessThanOrEqual(view.client + 1);
+          await shown.scrollIntoViewIfNeeded();
+          if (SHOTS) await page.screenshot({ path: `${SHOTS}/crm-note-image-${r.label}-${phone ? 390 : 1280}-${look}-${theme}.png` });
+        }
+      }
+    } finally {
+      await ws.ctx.close();
+    }
   }
 });
 

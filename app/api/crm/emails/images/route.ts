@@ -7,11 +7,12 @@ import { canSeeEmailImageRecord, EmailImageError, saveEmailBodyImage, type Email
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const RECORD_TYPES = ['contact', 'company', 'deal', 'ticket'] as const;
+const RECORD_TYPES = ['contact', 'company', 'deal', 'ticket', 'lead', 'objectRecord'] as const;
 
 /**
- * Sube una imagen para el cuerpo de un email que se escribe desde una ficha (multipart: `file`, `recordType` y
- * `recordId`; PNG, JPG, GIF o WebP de hasta 1 MB) y devuelve { url, filename }. Va en el cuerpo como `![texto](url)`
+ * Sube una imagen para el cuerpo de un email o de una nota que se escribe desde una ficha (multipart: `file`,
+ * `recordType` y `recordId`; PNG, JPG, GIF o WebP de hasta 1 MB) y devuelve { url, filename }. Leads y registros de
+ * objetos propios no mandan email: solo la usan sus notas. Va en el cuerpo como `![texto](url)`
  * (con bodyFormat 'md' en POST /api/crm/emails) y viaja dentro del email. La imagen es de ese registro: la abre
  * desde la app solo quien lo ve. Un registro que la persona no ve responde 404.
  */

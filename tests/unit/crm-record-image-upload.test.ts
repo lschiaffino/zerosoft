@@ -9,9 +9,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('crm-record-image-upload', () => {
   it('knows which records keep their own images', () => {
-    expect(['contact', 'company', 'deal', 'ticket'].every(isImageRecordType)).toBe(true);
-    expect(isImageRecordType('lead')).toBe(false);
-    expect(isImageRecordType('objectRecord')).toBe(false);
+    expect(['contact', 'company', 'deal', 'ticket', 'lead', 'objectRecord'].every(isImageRecordType)).toBe(true);
+    expect(isImageRecordType('object')).toBe(false);
+    expect(isImageRecordType('task')).toBe(false);
   });
 
   it('counts markdown images, not links', () => {

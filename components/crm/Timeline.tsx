@@ -13,7 +13,7 @@ import { replyRecipients, resolveRecipients } from '@/lib/crm-email-recipients';
 import { forwardBody, forwardSubject } from '@/lib/crm-email-forward';
 import { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES, EMAIL_BODY_IMAGES_MAX } from '@/lib/crm-email-attachments-shared';
 import type { UploadResult } from '@/components/track/RichEditor';
-import { uploadRecordImage as uploadImage } from '@/lib/crm-record-image-upload';
+import { isImageRecordType, uploadRecordImage as uploadImage } from '@/lib/crm-record-image-upload';
 import { FOLLOW_UP_DEFAULT, FOLLOW_UP_OPTIONS, followUpDueDate, isFollowUpOption, type FollowUpOption } from '@/lib/crm-followup';
 import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
 import EmailThread from './EmailThread';
@@ -342,6 +342,8 @@ export default function Timeline({
   const recordKind = recordType === 'contact' || recordType === 'company' || recordType === 'deal' ? recordType : null;
   // Las fichas con el composer de email completo (adjuntos, enviar más tarde, borradores, insertar link): también el ticket.
   const emailKind = recordKind ?? (recordType === 'ticket' ? ('ticket' as const) : null);
+  // Las que guardan imágenes propias en sus notas (y en el email, si lo mandan): todas, también leads y objetos propios.
+  const imageKind = isImageRecordType(recordType) ? recordType : null;
   const hasAssociated = recordType === 'company' || recordType === 'deal';
   const tabs: TimelineTab[] = ['all', 'note', ...(canEmail ? (['email'] as const) : []), 'call', 'task', 'meeting'];
 
@@ -864,8 +866,8 @@ export default function Timeline({
     setError: (message: string | null) => void,
   ): Promise<UploadResult | null> {
     setError(null);
-    if (!emailKind) return null;
-    const done = await uploadImage(file, { type: emailKind, id: recordId }, current, max, maxCode);
+    if (!imageKind) return null;
+    const done = await uploadImage(file, { type: imageKind, id: recordId }, current, max, maxCode);
     if (done.ok) return done.result;
     setError(errorText(done.error));
     return null;
@@ -1688,7 +1690,7 @@ export default function Timeline({
             onSubmit={() => wrapRef.current?.querySelector<HTMLFormElement>('.tl-composer')?.requestSubmit()}
             onEscape={closeComposer}
             autoFocus
-            onUpload={emailKind ? uploadNoteImage : undefined}
+            onUpload={imageKind ? uploadNoteImage : undefined}
           />
         ) : composing === 'email' ? (
           // El cuerpo del email, con formato como en HubSpot: negrita, cursiva, listas y links con texto.
@@ -2176,7 +2178,7 @@ export default function Timeline({
               onSubmit={() => void saveEdit(item)}
               onEscape={() => setEditingId(null)}
               autoFocus
-              onUpload={emailKind ? uploadEditImage : undefined}
+              onUpload={imageKind ? uploadEditImage : undefined}
             />
           ) : MENTION_TYPES.has(item.type) && mentionables.length > 1 ? (
             <MentionTextarea className="textarea" rows={3} value={editBody} onChange={setEditBody} people={mentionables} placeholder={t('tasks.form.body')} maxLength={5000} aria-label={t('tasks.form.body')} />
