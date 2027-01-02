@@ -115,9 +115,14 @@ function atomLink(block: string): string {
     if (gt < 0) break;
     links.push(block.slice(i, gt + 1));
   }
+  // XML admite el valor entre comillas dobles o simples.
+  const attr = (l: string, name: string) => {
+    const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(l);
+    return m ? (m[1] ?? m[2]) : undefined;
+  };
   for (const l of links) {
-    const href = /href\s*=\s*"([^"]*)"/i.exec(l)?.[1];
-    const rel = /rel\s*=\s*"([^"]*)"/i.exec(l)?.[1] ?? 'alternate';
+    const href = attr(l, 'href');
+    const rel = attr(l, 'rel') ?? 'alternate';
     if (href && rel === 'alternate') return decodeEntities(href);
   }
   return '';
