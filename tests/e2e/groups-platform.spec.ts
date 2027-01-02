@@ -102,6 +102,17 @@ test('mensaje recurrente: se arma en Envíos, muestra las próximas corridas, se
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
+test('mensaje recurrente con cron del 29/2: muestra los próximos bisiestos', async ({ page, request }) => {
+  const errors = watchErrors(page);
+  await fakeNumber(request);
+  await page.goto('/en/app/lines/broadcasts/new?repeat=1', { waitUntil: 'networkidle' });
+  await page.getByRole('combobox', { name: /^Repeats/ }).selectOption('cron');
+  await page.getByLabel('Cron expression').fill('0 9 29 2 *');
+  await expect(page.getByText(/^Next: /)).toContainText('Feb 29, 2028');
+  await expect(page.getByText(/^Next: /)).toContainText('Feb 29, 2032');
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
 test('encuesta desde el chat con resultados que llegan por webhook', async ({ page, request }) => {
   const n = await fakeNumber(request);
   const gid = `1203638${Date.now()}@g.us`;
