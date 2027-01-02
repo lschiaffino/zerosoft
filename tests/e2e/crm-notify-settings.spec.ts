@@ -43,7 +43,9 @@ test('CRM: avisos por evento y canal, guardar, link desde Ajustes › Avisos, y 
   await expect(page).toHaveURL(/\/app\/crm\/settings\?tab=notifications/);
   const table = page.getByTestId('crm-notify-prefs');
   await expect(table).toBeVisible();
-  await expect(table.locator('tbody tr')).toHaveCount(9);
+  // Nueve eventos para todos más el de calidad de datos, que solo ve un admin (el owner lo es).
+  await expect(table.locator('tbody tr')).toHaveCount(10);
+  await expect(page.getByTestId('crm-notify-dataQuality-inbox')).not.toBeChecked();
 
   const quoteEmail = page.getByTestId('crm-notify-quote-email');
   const followInbox = page.getByTestId('crm-notify-follow-inbox');

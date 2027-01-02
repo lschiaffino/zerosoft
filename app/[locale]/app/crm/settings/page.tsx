@@ -560,7 +560,7 @@ export default async function CrmSettingsPage(props: {
     );
   } else if (tab === 'notifications') {
     // Los avisos son de cada persona (no del workspace): los de quien está logueado.
-    body = <NotifyPrefsPanel initial={await getCrmNotifyPrefs(realUserId(user))} />;
+    body = <NotifyPrefsPanel initial={await getCrmNotifyPrefs(realUserId(user))} admin={admin} />;
   } else if (tab === 'integrations') {
     // Gmail es personal: el de la persona logueada (no el del dueño del workspace).
     const gmail = await getIntegration(realUserId(user), 'gmail');

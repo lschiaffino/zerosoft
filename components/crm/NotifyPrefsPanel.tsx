@@ -3,14 +3,15 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import FormSection from '@/components/ui/FormSection';
-import { CRM_NOTIFY_CHANNELS, CRM_NOTIFY_EVENTS, type CrmNotifyPrefs } from '@/lib/crm-notify-prefs-shared';
+import { ADMIN_ONLY_EVENTS, CRM_NOTIFY_CHANNELS, CRM_NOTIFY_EVENTS, type CrmNotifyPrefs } from '@/lib/crm-notify-prefs-shared';
 
 /**
  * Ajustes del CRM › Avisos: por evento (te asignaron un registro, te
  * mencionaron, vence una tarea…) si te llega a la bandeja de avisos y si te
  * llega por email. Son de cada persona; se guardan con /api/crm/notify-prefs.
+ * Los eventos solo de admins (calidad de datos) no se le muestran al resto.
  */
-export default function NotifyPrefsPanel({ initial }: { initial: CrmNotifyPrefs }) {
+export default function NotifyPrefsPanel({ initial, admin = false }: { initial: CrmNotifyPrefs; admin?: boolean }) {
   const t = useTranslations('crm');
   const [prefs, setPrefs] = useState<CrmNotifyPrefs>(initial);
 
@@ -46,7 +47,7 @@ export default function NotifyPrefsPanel({ initial }: { initial: CrmNotifyPrefs 
             </tr>
           </thead>
           <tbody>
-            {CRM_NOTIFY_EVENTS.map((e) => (
+            {CRM_NOTIFY_EVENTS.filter((e) => admin || !ADMIN_ONLY_EVENTS.has(e)).map((e) => (
               <tr key={e} data-event={e}>
                 <th scope="row">{t(`notifyPrefs.events.${e}`)}</th>
                 {CRM_NOTIFY_CHANNELS.map((c) => (

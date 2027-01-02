@@ -149,5 +149,6 @@
   "crewTaskDone": "{title} está lista para revisar",
   "crewTaskFailed": "{title} falló",
   "crewWsWaiting": "{name}: el agente te espera",
-  "crewWsDone": "{name}: el agente terminó"
+  "crewWsDone": "{name}: el agente terminó",
+  "crmDataQualityNew": "{count} problemas nuevos de calidad de datos en el CRM"
 }

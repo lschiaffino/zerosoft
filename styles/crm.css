@@ -4305,6 +4305,9 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
 .crm-dq-card:hover { border-color: var(--ink); }
 .crm-dq-card:focus-visible { outline: 2px solid var(--chrome-focus); outline-offset: 2px; }
 .crm-dq-tabs { margin-bottom: 20px; }
+/* Avisarme de problemas nuevos: el switch con su ayuda debajo, alineada con el texto del switch. */
+.crm-dq-alerts { margin: -4px 0 20px; }
+.crm-dq-alerts-help { margin: 4px 0 0 42px; max-width: 72ch; }
 .crm-dq-tab-count { margin-left: 6px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .crm-dq-section .ui-help { margin: 0 0 16px; max-width: 70ch; }
 .crm-dq-section .cell-sub { display: block; }

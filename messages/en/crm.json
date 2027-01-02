@@ -7370,7 +7370,8 @@
       "approval": "An approval is requested from you or answered",
       "documentView": "Someone opens a document or watches a video you sent",
       "sequence": "A sequence of yours pauses",
-      "follow": "Activity on a record you follow"
+      "follow": "Activity on a record you follow",
+      "dataQuality": "New data quality issues appear in the workspace (admins)"
     }
   },
   "attribution": {
@@ -7824,7 +7825,12 @@
       "failed": "{rows} rows, {errors} messages",
       "errorFile": "Error file"
     },
-    "none": "None"
+    "none": "None",
+    "alerts": {
+      "label": "Alert me about new issues",
+      "help": "Once an hour, if a kind of issue or the duplicates grow, you get a notification with how many are new. Email too if you turn it on in CRM settings › Notifications.",
+      "error": "Couldn’t save the alert. Try again."
+    }
   },
   "meetingInvite": {
     "toggle": "Send a calendar invitation",
