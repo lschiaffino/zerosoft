@@ -10,6 +10,7 @@ import { aiKnowledgeFilterSql } from './docs-access';
 import { mergeVisitorMetadata, type VisitorContextPatch } from './chat-visitor-context';
 import type { ChatAttributeDef } from './chat-attributes';
 import { isReservedVisitorKey } from './chat-visitor-key';
+import { clipText } from './chat-clip';
 import type {
   ChatAssignmentRuleRow,
   ChatCannedResponseRow,
@@ -461,7 +462,7 @@ export interface ChatVisitorWithStats extends ChatVisitorRow {
 export function cleanVisitorIdentity(email: unknown, name: unknown): { email: string | null; name: string | null } {
   const e = typeof email === 'string' ? email.trim().slice(0, 254) : '';
   // eslint-disable-next-line no-control-regex
-  const n = typeof name === 'string' ? name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120) : '';
+  const n = typeof name === 'string' ? clipText(name.replace(/[\u0000-\u001f\u007f]/g, '').trim(), 120) : '';
   return {
     email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e.toLowerCase() : null,
     name: n || null,
@@ -488,7 +489,7 @@ export function visitorFormAnswers(widget: Pick<ChatWidgetRow, 'fields'>, raw: u
   for (const def of defs as ChatFieldDef[]) {
     if (!def || typeof def.id !== 'string') continue;
     const v = values[def.id];
-    const value = typeof v === 'string' ? v.trim().slice(0, 1000) : '';
+    const value = typeof v === 'string' ? clipText(v.trim(), 1000) : '';
     if (!value) continue;
     const label = typeof def.name === 'string' && def.name.trim() ? def.name.trim() : def.id;
     result.entries.push({ id: def.id, label, value });
