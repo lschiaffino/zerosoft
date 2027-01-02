@@ -93,4 +93,4 @@ A lista completa, área por área, está em [/compare/zerosoft-vs-linear](/compa
 
 O Linear Standard custa US$ 8 por usuário por mês: um time de dez paga US$ 960 por ano. O Track no seu servidor custa $0; o core é AGPLv3 com todas as funções. No zerosoft Cloud você começa com um plano gratuito e depois paga pelo uso. Assentos não são cobrados, então colocar mais alguém no time não muda a fatura.
 
-Para comparar no dia a dia, leia [Track vs Linear](/blog/zerosoft-track-vs-linear), e para planejar depois da mudança, [como usar os ciclos no Track](/blog/ciclos-en-track). E se um dia você quiser sair, o Track exporta os issues em CSV na mesma aba onde você importou.
+Para comparar no dia a dia, leia [Track vs Linear](/blog/zerosoft-track-vs-linear), e para planejar depois da mudança, [como usar os ciclos no Track](/blog/ciclos-en-track). Para acompanhar quanto cada equipe leva para terminar o que começa, veja [o guia de cycle time por equipe](/blog/cycle-time-por-equipo-en-track). E se um dia você quiser sair, o Track exporta os issues em CSV na mesma aba onde você importou.

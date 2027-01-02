@@ -1,12 +1,13 @@
 ---
-title: "Como migrar do Pipedrive para o CRM do zerosoft"
+title: "Como exportar dados do Pipedrive e migrar para o CRM"
 description: "Como exportar seus dados do Pipedrive (Excel ou CSV) e levar pessoas, organizações, negócios, pipelines e atividades para o CRM com seu token de API."
 date: "2026-10-31"
+updated: "2027-01-02"
 author: "zerosoft"
 tags: ["crm", "pipedrive", "migração", "guia"]
 ---
 
-Se o seu time trabalha no Pipedrive, o que mais pesa numa mudança é o pipeline: os negócios em aberto, a etapa de cada um e o histórico de ligações e notas que explica o porquê. O [CRM](/products/crm) do zerosoft puxa tudo isso direto da API do Pipedrive, com uma prévia antes de gravar qualquer coisa. A seguir, o que vem campo a campo, o que fica para trás e os passos exatos.
+Se o seu time trabalha no Pipedrive, o que mais pesa numa mudança é o pipeline: os negócios em aberto, a etapa de cada um e o histórico de ligações e notas que explica o porquê. O [CRM](/products/crm) do zerosoft puxa tudo isso direto da API do Pipedrive, com uma prévia antes de gravar qualquer coisa. A seguir, o que vem campo a campo, o que fica para trás e os passos exatos. Se você só precisa tirar seus dados do Pipedrive para Excel ou CSV, vá direto para "Como exportar seus dados do Pipedrive": ali estão os três caminhos e onde o arquivo fica.
 
 ## O que você precisa
 

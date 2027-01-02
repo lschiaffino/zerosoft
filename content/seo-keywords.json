@@ -3,6 +3,8 @@
   "keywords": [
     { "query": "migrate from linear", "locale": "en", "product": "track", "priority": 1, "target": "/blog/migrar-de-linear-a-track" },
     { "query": "migrar de linear", "locale": "es", "product": "track", "priority": 1, "target": "/blog/migrar-de-linear-a-track" },
+    { "query": "visualize cycle time trend per team", "locale": "en", "product": "track", "priority": 2, "target": "/blog/cycle-time-por-equipo-en-track" },
+    { "query": "cycle time por equipo", "locale": "es", "product": "track", "priority": 2, "target": "/blog/cycle-time-por-equipo-en-track" },
     { "query": "calendly alternative open source", "locale": "en", "product": "cal", "priority": 1, "target": "/compare/calendly-alternative" },
     { "query": "migrate from calendly", "locale": "en", "product": "cal", "priority": 1, "target": "/blog/migrar-de-calendly-a-cal" },
     { "query": "migrar de calendly", "locale": "es", "product": "cal", "priority": 1, "target": "/blog/migrar-de-calendly-a-cal" },
@@ -12,6 +14,7 @@
     { "query": "alternativa a hubspot gratis", "locale": "es", "product": "crm", "priority": 1, "target": "/compare/hubspot-alternative" },
     { "query": "migrate from pipedrive", "locale": "en", "product": "crm", "priority": 1, "target": "/blog/migrar-de-pipedrive-a-crm" },
     { "query": "migrar de pipedrive", "locale": "es", "product": "crm", "priority": 2, "target": "/blog/migrar-de-pipedrive-a-crm" },
+    { "query": "como exportar datos de pipedrive", "locale": "es", "product": "crm", "priority": 2, "target": "/blog/migrar-de-pipedrive-a-crm" },
     { "query": "notion alternative open source", "locale": "en", "product": "docs", "priority": 1, "target": "/compare/notion-alternative" },
     { "query": "export notion to markdown", "locale": "en", "product": "docs", "priority": 2, "target": "/blog/migrar-de-notion-a-docs" },
     { "query": "evernote alternative open source", "locale": "en", "product": "notes", "priority": 1, "target": "/compare/evernote-alternative" },

@@ -93,4 +93,4 @@ The full list, area by area, is at [/compare/zerosoft-vs-linear](/compare/zeroso
 
 Linear Standard costs $8 per user per month, so a team of ten pays $960 a year. Track on your own server costs $0; the core is AGPLv3 with every feature. On zerosoft Cloud you start on a free plan and then pay for usage. Seats aren't charged, so adding someone to the team doesn't change the bill.
 
-For a day-to-day comparison, read [Track vs Linear](/blog/zerosoft-track-vs-linear), and to plan once you've moved, [how cycles work in Track](/blog/ciclos-en-track). And if you ever want to leave, Track exports issues to CSV from the same tab you imported in.
+For a day-to-day comparison, read [Track vs Linear](/blog/zerosoft-track-vs-linear), and to plan once you've moved, [how cycles work in Track](/blog/ciclos-en-track). To track how long each team takes to finish what it starts, see [the guide to cycle time per team](/blog/cycle-time-por-equipo-en-track). And if you ever want to leave, Track exports issues to CSV from the same tab you imported in.
