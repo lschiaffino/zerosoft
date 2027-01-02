@@ -50,6 +50,8 @@ export const WEBHOOK_EVENTS = [
   'groups.member.joined',
   'groups.member.left',
   'groups.poll.voted',
+  'groups.reaction.received',
+  'groups.reaction.sent',
   'issue.created',
   'issue.updated',
   'issue.status_changed',

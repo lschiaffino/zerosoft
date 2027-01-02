@@ -15,6 +15,7 @@ import type { Operation } from './catalog';
 import { isComingSoon } from '../products';
 import { credentialAllows, personCanUseApp, resolvePerson, type McpCaller, type ResolvedPerson } from './caller';
 import { runAsDelegated } from './identity';
+import { mcpCredentialKey, runWithSendOrigin, type SendOrigin } from '../send-origin';
 import { ROUTE_TABLE } from './route-table.generated';
 import { refusedByFieldPolicy } from './field-policy';
 import { REDACTED, scrubForPath, scrubLooseText } from './scrub';
@@ -362,11 +363,15 @@ export async function invokeOperation(outer: Request, caller: McpCaller, op: Ope
       if (!handler) throw new OperationError('invalid_arguments', 'This operation is not available.');
       const inner = new NextRequest(url, { method: op.method, headers, body: init, signal: abort.signal });
       const ctx: RouteContext = { params: Promise.resolve(route.params) };
-      const run = runAsDelegated(person.identity(url.pathname), async () => {
-        const out = await handler(inner, ctx);
-        if (!out) throw new Error('empty_response');
-        return out as Response;
-      });
+      // Lo que la operación mande sale como "mcp" (o "assistant", el del panel) con esta credencial (lib/send-origin.ts).
+      const origin: SendOrigin = { via: caller.kind === 'session' ? 'assistant' : 'mcp', key: mcpCredentialKey(caller), client: caller.clientName || undefined };
+      const run = runWithSendOrigin(origin, () =>
+        runAsDelegated(person.identity(url.pathname), async () => {
+          const out = await handler(inner, ctx);
+          if (!out) throw new Error('empty_response');
+          return out as Response;
+        }),
+      );
       res = await Promise.race([run, deadline]);
     } catch (err) {
       if (err instanceof OperationError) {

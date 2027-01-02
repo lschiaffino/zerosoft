@@ -5,6 +5,7 @@
  * tampoco siendo admin del workspace.
  */
 import { parseEditHistory } from '../wa-edit-history';
+import { currentSendOrigin, type SendOrigin } from '../send-origin';
 import { resolveFrom, sendAsAddresses } from './send-as';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { dbBatch, getDb, type BatchStatement } from '../db';
@@ -412,6 +413,8 @@ export interface NewMessage {
   forwarded?: boolean;
   /** Tipo para la vista previa de la lista (voice, location, contact, poll…); si no, el de la media. */
   kind?: string;
+  /** Propio que llegó de otro dispositivo (un correo mandado desde Gmail): avisa como "device", no como la app. */
+  viaDevice?: boolean;
 }
 
 /**
@@ -565,9 +568,21 @@ function noteNewest(thread: ThreadRow, m: NewMessage, sentAt: string): void {
  * Webhooks personales de Inbox (lib/inbox/webhooks.ts): un mensaje de otro que entra en vivo avisa a los de la dueña.
  * Después de responder; nunca frena ni rompe la ingesta.
  */
-function notifyInboxWebhooks(thread: ThreadRow, id: string, m: NewMessage, sentAt: string): void {
-  if (m.fromMe || m.history) return;
-  void import('./webhooks').then((w) => w.emitInboxMessageLater(thread, id, m, sentAt)).catch(() => null);
+function notifyInboxWebhooks(thread: ThreadRow, id: string, m: NewMessage, sentAt: string, sent?: SendOrigin | 'echo'): void {
+  if (m.history) return;
+  if (!m.fromMe) {
+    void import('./webhooks').then((w) => w.emitInboxMessageLater(thread, id, m, sentAt)).catch(() => null);
+    return;
+  }
+  // Propio: una sola vez por mensaje (inbox.message.sent). Lo mandado desde acá avisa al guardarlo; lo que llega del
+  // teléfono espera un momento por si era el eco de un envío de acá (lib/inbox/webhooks.ts).
+  if (!sent) return;
+  void import('./webhooks').then((w) => w.emitInboxSentLater(thread, id, m, sentAt, sent)).catch(() => null);
+}
+
+/** Desde dónde salió un propio guardado por addMessage (lib/send-origin.ts). */
+function ownOrigin(m: NewMessage): SendOrigin {
+  return m.viaDevice ? { via: 'device' } : currentSendOrigin();
 }
 
 /**
@@ -578,6 +593,7 @@ function notifyInboxWebhooks(thread: ThreadRow, id: string, m: NewMessage, sentA
 export async function addMessage(thread: ThreadRow, m: NewMessage): Promise<boolean> {
   const sentAt = validIso(m.sentAt) ?? nowIso();
   const id = newId('ibm');
+  const origin = m.fromMe && !m.history ? ownOrigin(m) : null;
   const res = await dbBatch([
     {
       sql: `INSERT INTO inbox_messages (${NEW_MESSAGE_COLS})
@@ -589,9 +605,21 @@ export async function addMessage(thread: ThreadRow, m: NewMessage): Promise<bool
     ...unarchiveMark(m, sentAt, id, true),
     // Solo si el mensaje entró: uno repetido no existe con este id.
     threadTouch(m, sentAt, 'id = ? AND EXISTS (SELECT 1 FROM inbox_messages WHERE id = ?)', [thread.id, id], true),
+    // Propio en vivo: desde dónde salió, para los webhooks de enviado.
+    ...(origin ? [{ sql: 'UPDATE inbox_messages SET sent_via = ?, sent_key = ? WHERE id = ?', args: [origin.via, origin.key ?? '', id] }] : []),
   ]);
-  if (res[0].changes === 0) return false;
-  notifyInboxWebhooks(thread, id, m, sentAt);
+  if (res[0].changes === 0) {
+    // Ganó el eco del teléfono (ya guardado, en este chat o en el del lid): queda anotado que salió de acá, y el
+    // aviso que espera ese eco lo manda con esto (una sola vez).
+    if (origin && m.externalId) {
+      await getDb()
+        .prepare("UPDATE inbox_messages SET sent_via = ?, sent_key = ? WHERE owner_id = ? AND external_id = ? AND from_me = 1 AND sent_via IN ('', 'phone')")
+        .run(origin.via, origin.key ?? '', thread.owner_id, m.externalId)
+        .catch(() => null);
+    }
+    return false;
+  }
+  notifyInboxWebhooks(thread, id, m, sentAt, origin ?? undefined);
   // "Mantener archivado": WhatsApp lo saca de Archivados en el teléfono con este mensaje; se vuelve a archivar
   // (una vez por chat cada 20 s, después de responder; lib/wa-archive-sync.ts). Nunca falla.
   if (!m.history && thread.channel === 'whatsapp' && thread.keep_archived === 1) await reArchiveKept('inbox', thread.id);
@@ -641,7 +669,7 @@ export async function addMessageToChat(
   const added = res[2].changes > 0;
   if (added && !m.history && thread.channel === 'whatsapp' && thread.keep_archived === 1) await reArchiveKept('inbox', thread.id);
   if (added) noteNewest(thread, m, sentAt);
-  if (added) notifyInboxWebhooks(thread, id, m, sentAt);
+  if (added) notifyInboxWebhooks(thread, id, m, sentAt, 'echo');
   return { thread, added, id };
 }
 
