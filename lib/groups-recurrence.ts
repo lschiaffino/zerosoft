@@ -180,13 +180,16 @@ function slotsFor(rule: RecurrenceRule, day: LocalDay, cron: CronSpec | null): n
   return day.d === target ? [at] : [];
 }
 
-/** Próxima corrida estrictamente después de `after` (null si no hay en ~13 meses). */
+/** Días que mira nextRun: 8 años, para que un 29 de febrero llegue al próximo bisiesto (aun salteando 2100). */
+const SEARCH_DAYS = 366 * 8 + 1;
+
+/** Próxima corrida estrictamente después de `after` (null si no hay en 8 años). */
 export function nextRun(rule: RecurrenceRule, timezone: string, after: Date): Date | null {
   const tz = isValidTimezone(timezone) ? timezone : 'UTC';
   const cron = rule.freq === 'cron' ? parseCron(rule.cron) : null;
   const start = localParts(after, tz);
   let day: LocalDay = { y: start.y, m: start.m, d: start.d, weekday: start.weekday };
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < SEARCH_DAYS; i++) {
     for (const minutes of slotsFor(rule, day, cron)) {
       const at = zonedTime(day.y, day.m, day.d, minutes, tz);
       if (at.getTime() > after.getTime()) return at;
