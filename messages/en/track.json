@@ -2103,6 +2103,7 @@
     "editor": {
       "todo": "Checklist",
       "strike": "Strikethrough",
+      "underline": "Underline",
       "uploading": "Uploading {name}…",
       "uploadError": "Couldn’t upload {name}.",
       "hint": "Markdown. / inserts blocks, @ mentions people and issues, # links an issue. Paste or drop images.",

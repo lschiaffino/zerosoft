@@ -330,8 +330,10 @@ describe('track import de Linear: workspace entero', () => {
     expect(bug).toMatchObject({ title: 'Bug: ', priority: 'high', estimate: 1, status_id: todo.id, assignee_id: u.id, is_default: 0 });
     expect(bug.description).toBe('## Steps\n\n1. Open the app\n\nExpected and actual result.');
     expect(JSON.parse(bug.labels).map((l: { name: string }) => l.name)).toEqual(['Bug']);
+    // El estado de cada sub-issue pasa por nombre (In Progress en Linear → In Progress del team).
+    const inProgress = (await listStatuses(eng.id)).find((s) => s.name === 'In Progress')!;
     expect(parseTemplateSubIssues(bug.sub_issues)).toEqual([
-      { title: 'Reproduce the bug', priority: 'urgent', assigneeId: u.id },
+      { title: 'Reproduce the bug', statusId: inProgress.id, priority: 'urgent', assigneeId: u.id },
       { title: 'Add a regression test', description: 'Cover the case in CI.', estimate: 2 },
     ]);
     const feature = engTemplates.find((t) => t.name === 'Feature')!;
@@ -343,6 +345,7 @@ describe('track import de Linear: workspace entero', () => {
     const parent = await createIssue(eng.id, u.id, { title: 'Bug: login loops', description: [] }, { source: 'app' });
     const kids = await createTemplateSubIssues({ template: bug, project, parent, creatorId: u.id, ownerId: u.id });
     expect(kids.map((k) => k.title)).toEqual(['Reproduce the bug', 'Add a regression test']);
+    expect(kids.map((k) => k.status_id)).toEqual([inProgress.id, parent.status_id]);
     expect(kids.every((k) => k.parent_id === parent.id)).toBe(true);
 
     // Reimportar: ninguna plantilla nueva.

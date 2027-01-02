@@ -40,7 +40,7 @@ describe('plantillas de Linear → items del import', () => {
         type: 'issue',
         templateData: {
           subIssues: [
-            { title: 'QA', priority: 1, assigneeId: 'u1' },
+            { title: 'QA', priority: 1, assigneeId: 'u1', stateId: 's-todo' },
             { templateData: JSON.stringify({ title: 'Docs', description: 'Write them', estimate: 1 }) },
             { title: '   ' },
             'garbage',
@@ -50,8 +50,8 @@ describe('plantillas de Linear → items del import', () => {
       teamExt,
     )!;
     expect(item.subIssues).toEqual([
-      { title: 'QA', description: '', priority: 'urgent', assigneeLinearId: 'u1', estimate: null },
-      { title: 'Docs', description: 'Write them', priority: 'none', assigneeLinearId: null, estimate: 1 },
+      { title: 'QA', description: '', priority: 'urgent', stateLinearId: 's-todo', assigneeLinearId: 'u1', estimate: null },
+      { title: 'Docs', description: 'Write them', priority: 'none', stateLinearId: null, assigneeLinearId: null, estimate: 1 },
     ]);
     const many = linearTemplateToItem({ id: 't4', name: 'Many', type: 'issue', templateData: { children: Array.from({ length: 40 }, (_, i) => ({ title: `Step ${i}` })) } }, teamExt)!;
     expect(many.subIssues).toHaveLength(25);
