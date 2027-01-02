@@ -1,7 +1,7 @@
 import { after, NextRequest } from 'next/server';
 import { z } from 'zod';
 import { cJson, crewLimit, parseBody, withCrew } from '@/lib/crew/http';
-import { createTask, listTasks, startTask } from '@/lib/crew/core';
+import { createTask, groupPr, listTasks, startTask } from '@/lib/crew/core';
 import { CREW_AGENTS, CrewError, LIMITS } from '@/lib/crew/types';
 import { crewIssueFor, startIssueForCrew } from '@/lib/crew-track';
 import { runnerState } from '@/lib/crew/runner';
@@ -14,14 +14,18 @@ export const maxDuration = 300;
 /**
  * GET: tus tareas y las compartidas de tu workspace con un repo que también ves (sin tokens ni claves). Con
  * `?issue=<id o identificador de Track>`, solo las que salieron de ese issue, si lo ves en Track (404 si no). Con `?group=<id>`,
- * las partes de un pedido repartido.
+ * las partes de un pedido repartido y el PR que las junta, si es tuyo.
  */
 export async function GET(req: NextRequest) {
   return withCrew(async ({ actor, user }) => {
     const ref = req.nextUrl.searchParams.get('issue');
     // Con `?group=<id>`: las partes de un pedido repartido por el coordinador que ves, en orden.
     const group = req.nextUrl.searchParams.get('group');
-    if (group !== null) return cJson({ tasks: group && group.length <= 64 ? await listTasks(actor, { groupId: group }) : [] });
+    // Con el grupo va el PR que junta las partes, si quien mira lo abrió (solo lo ve ella).
+    if (group !== null) {
+      const ok = group && group.length <= 64;
+      return cJson({ tasks: ok ? await listTasks(actor, { groupId: group }) : [], groupPr: ok ? await groupPr(actor, group) : null });
+    }
     if (ref === null) return cJson({ tasks: await listTasks(actor) });
     const issue = await crewIssueFor(user, ref);
     if (!issue) throw new CrewError('issue_not_found', 404);

@@ -2103,6 +2103,7 @@
     "editor": {
       "todo": "Lista de tarefas",
       "strike": "Riscado",
+      "underline": "Sublinhado",
       "uploading": "Enviando {name}…",
       "uploadError": "Não foi possível enviar {name}.",
       "hint": "Markdown. / insere blocos, @ menciona pessoas e issues, # vincula um issue. Cole ou solte imagens.",

@@ -639,8 +639,8 @@
         "d": "Vinculá un grupo a una empresa o contacto y ahí aparecen sus últimos mensajes y tickets abiertos."
       },
       "f7": {
-        "t": "Agents y Flow",
-        "d": "Un agente de Agents puede responder en un chat, y Flow reacciona a mensajes y tickets o manda un WhatsApp."
+        "t": "Automatizado con Flow",
+        "d": "Flow reacciona a mensajes nuevos y tickets, y puede mandar un WhatsApp a un chat."
       },
       "f8": {
         "t": "API oficial o tu gateway",
