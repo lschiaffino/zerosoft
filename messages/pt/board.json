@@ -443,6 +443,12 @@
     "done": "{count, plural, one {# quadro importado} other {# quadros importados}}",
     "tooMany": "O arquivo tem elementos demais (até 50.000) ou passa do tamanho máximo."
   },
+  "sort": {
+    "label": "Ordenar por",
+    "updated": "Modificados recentemente",
+    "created": "Criados recentemente",
+    "name": "Nome (A a Z)"
+  },
   "search": {
     "label": "Buscar quadros",
     "placeholder": "Buscar por nome ou conteúdo",

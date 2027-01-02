@@ -443,6 +443,12 @@
     "done": "{count, plural, one {# board imported} other {# boards imported}}",
     "tooMany": "The file has too many elements (up to 50,000) or is larger than the size limit."
   },
+  "sort": {
+    "label": "Sort by",
+    "updated": "Recently updated",
+    "created": "Recently created",
+    "name": "Name (A to Z)"
+  },
   "search": {
     "label": "Search boards",
     "placeholder": "Search by name or content",
