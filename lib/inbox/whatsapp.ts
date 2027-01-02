@@ -43,6 +43,7 @@ import { transientError } from '../transient-error';
 import { headerWebhookTarget, type WebhookTarget } from '../wa-webhook-secret';
 import { isOwnChat, routeSelfChat } from '../wa-self-chat';
 import { appendEditHistorySql } from '../wa-edit-history';
+import { ackAlreadyApplied, rememberAck } from '../wa-ack-dedupe';
 
 function appBase(): string {
   return (process.env.NEXTAUTH_URL ?? 'http://localhost:3000').replace(/\/$/, '');
@@ -530,6 +531,8 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           break;
         }
         case 'status': {
+          // Una tilde igual o más baja que otra ya aplicada a ese mensaje no va a la base (lib/wa-ack-dedupe.ts).
+          if (ackAlreadyApplied(`inbox:${account.id}`, e.providerMessageId, e.status, !!e.played)) break;
           // Las tildes no vuelven atrás (llega "entregado" después de "leído").
           const rank = "CASE status WHEN 'read' THEN 3 WHEN 'delivered' THEN 2 WHEN 'sent' THEN 1 ELSE 0 END";
           const next = { sent: 1, delivered: 2, read: 3, failed: 0 }[e.status] ?? 0;
@@ -574,6 +577,8 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
                  AND last_status IS NOT ${ofThread('status')}`,
             )
             .run(e.providerMessageId, account.owner_id, e.providerMessageId, account.id, e.providerMessageId, e.providerMessageId);
+          // Solo si la tilde entró: sin cambios puede ser un mensaje que todavía no está guardado.
+          if (ticked.changes > 0) rememberAck(`inbox:${account.id}`, e.providerMessageId, e.status);
           break;
         }
         case 'reaction':
