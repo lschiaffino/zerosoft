@@ -54,6 +54,8 @@ export interface PushRow {
   /** El estado pedido antes del último (para reconocer su eco). */
   prev_archived: number | null;
   prev_at: string | null;
+  confirmed_at?: string | null;
+  verify_step?: number;
 }
 
 type Attempt =
@@ -92,7 +94,7 @@ export async function queueArchivePush(app: ArchiveApp, scopeId: string, chatIds
         `INSERT INTO wa_archive_push (app, chat_id, scope_id, archived, version, requested_at, attempts, next_at, done_at, last_error)
          VALUES (?, ?, ?, ?, 1, ?, 0, ?, NULL, '')
          ON CONFLICT(app, chat_id) DO UPDATE SET prev_archived = wa_archive_push.archived, prev_at = wa_archive_push.requested_at,
-           archived = excluded.archived, scope_id = excluded.scope_id, version = wa_archive_push.version + 1,
+           archived = excluded.archived, scope_id = excluded.scope_id, version = wa_archive_push.version + 1, confirmed_at = NULL, verify_step = 0,
            requested_at = excluded.requested_at, attempts = 0, next_at = excluded.next_at, done_at = NULL, last_error = ''`,
       )
       .run(app, id, scopeId, archived ? 1 : 0, at, at);
@@ -140,7 +142,7 @@ export function sendUnarchiveMark(app: ArchiveApp, chatWhere: string, whereArgs:
     sql: `INSERT INTO wa_archive_push (app, chat_id, scope_id, archived, version, requested_at, attempts, next_at, done_at, last_error)
        ${from} AND ${chatWhere}
        ON CONFLICT(app, chat_id) DO UPDATE SET prev_archived = wa_archive_push.archived, prev_at = wa_archive_push.requested_at,
-         archived = 0, scope_id = excluded.scope_id, version = wa_archive_push.version + 1, requested_at = excluded.requested_at,
+         archived = 0, scope_id = excluded.scope_id, version = wa_archive_push.version + 1, confirmed_at = NULL, verify_step = 0, requested_at = excluded.requested_at,
          attempts = 0, next_at = excluded.next_at, claimed_until = NULL, done_at = excluded.done_at, last_error = excluded.last_error`,
     args: [at, at, at, UNARCHIVED_BY_SEND, ...whereArgs],
   };
@@ -163,7 +165,7 @@ export function snoozeWakeMark(app: ArchiveApp, chatWhere: string, whereArgs: Ar
     sql: `INSERT INTO wa_archive_push (app, chat_id, scope_id, archived, version, requested_at, attempts, next_at, done_at, last_error)
        ${from} AND ${chatWhere}
        ON CONFLICT(app, chat_id) DO UPDATE SET prev_archived = wa_archive_push.archived, prev_at = wa_archive_push.requested_at,
-         archived = 0, scope_id = excluded.scope_id, version = wa_archive_push.version + 1, requested_at = excluded.requested_at,
+         archived = 0, scope_id = excluded.scope_id, version = wa_archive_push.version + 1, confirmed_at = NULL, verify_step = 0, requested_at = excluded.requested_at,
          attempts = 0, next_at = excluded.next_at, claimed_until = NULL, done_at = NULL, last_error = ''`,
     args: [at, at, ...whereArgs],
   };
@@ -198,7 +200,7 @@ export async function queueKeepArchived(app: ArchiveApp, chatId: string, now = n
       `INSERT INTO wa_archive_push (app, chat_id, scope_id, archived, version, requested_at, attempts, next_at, done_at, last_error)
        ${from}
        ON CONFLICT(app, chat_id) DO UPDATE SET prev_archived = wa_archive_push.archived, prev_at = wa_archive_push.requested_at,
-         archived = 1, scope_id = excluded.scope_id, version = wa_archive_push.version + 1, requested_at = excluded.requested_at,
+         archived = 1, scope_id = excluded.scope_id, version = wa_archive_push.version + 1, confirmed_at = NULL, verify_step = 0, requested_at = excluded.requested_at,
          attempts = 0, next_at = excluded.next_at, claimed_until = NULL, done_at = NULL, last_error = ''
        WHERE NOT (wa_archive_push.done_at IS NULL AND wa_archive_push.archived = 1)`,
     )
@@ -401,6 +403,8 @@ export async function paceDelay(app: ArchiveApp, scopeId: string, t: number): Pr
 /** Cron: los pedidos que esperan su reintento (y los que no se mandaron en el momento). */
 export async function runArchivePushes(opts: { limit?: number; deadline?: number } = {}, now = new Date()): Promise<{ sent: number; failed: number }> {
   const db = getDb();
+  // Los que el teléfono no confirmó vuelven a la cola con otra forma (verifyArchivePushes).
+  await verifyArchivePushes({}, now.getTime()).catch(() => 0);
   const rows = (await db
     .prepare('SELECT app, chat_id FROM wa_archive_push WHERE done_at IS NULL AND next_at <= ? ORDER BY next_at LIMIT ?')
     .all(now.toISOString(), Math.max(1, Math.min(opts.limit ?? 100, 500)))) as Array<{ app: ArchiveApp; chat_id: string }>;
@@ -415,6 +419,71 @@ export async function runArchivePushes(opts: { limit?: number; deadline?: number
   // Lo terminado hace más de una semana ya no sirve ni para el eco.
   await db.prepare('DELETE FROM wa_archive_push WHERE done_at IS NOT NULL AND done_at < ?').run(iso(now.getTime() - 7 * 86_400_000));
   return { sent, failed };
+}
+
+/** Sin confirmación del teléfono en este tiempo, el envío se toma como no tomado y se prueba otra forma. */
+export const VERIFY_AFTER_MS = 10 * 60_000;
+/** Más viejo que esto ya no se reintenta (el estado pudo cambiar a mano en el teléfono). */
+export const VERIFY_WITHIN_MS = 6 * 60 * 60_000;
+/** Solo en líneas donde el teléfono confirmó algo en este tiempo: sin esa prueba, no llegar la confirmación no dice nada. */
+export const VERIFY_PROOF_MS = 7 * 86_400_000;
+/** Pasos extra: 1 = el otro id del 1:1 (o el rango si no hay otro), 2 = el rango con la hora. */
+export const VERIFY_MAX_STEP = 2;
+
+/**
+ * El teléfono avisó el mismo estado que pedimos (un "ya está así"): el envío quedó tomado. Nunca lanza.
+ */
+export async function noteArchiveConfirmed(app: ArchiveApp, chatId: string, archived: boolean, now = Date.now()): Promise<void> {
+  try {
+    await getDb()
+      .prepare(
+        `UPDATE wa_archive_push SET confirmed_at = ? WHERE app = ? AND chat_id = ? AND archived = ? AND done_at IS NOT NULL
+           AND sent_count > 0 AND confirmed_at IS NULL`,
+      )
+      .run(iso(now), app, chatId, archived ? 1 : 0);
+  } catch {
+    // Solo sirve para verifyArchivePushes: si falla, ese envío no se reintenta con otra forma.
+  }
+}
+
+/**
+ * Cron: envíos que salieron bien pero el teléfono no confirmó en VERIFY_AFTER_MS (pasa con un 1:1 que WhatsApp tiene
+ * guardado por número mientras los mensajes llegan por lid, o con una referencia que el teléfono no reconoce: responde
+ * bien y descarta el cambio sin avisar). Se vuelven a mandar, uno por vez y con el ritmo de siempre, con la forma del
+ * paso siguiente (attempt). Solo en líneas donde el teléfono sí confirmó algo hace poco, y como mucho VERIFY_MAX_STEP
+ * veces por pedido: un pedido nuevo del mismo chat vuelve a empezar.
+ */
+export async function verifyArchivePushes(opts: { limit?: number } = {}, now = Date.now()): Promise<number> {
+  const db = getDb();
+  const rows = (await db
+    .prepare(
+      `SELECT p.app, p.chat_id, p.version, p.verify_step FROM wa_archive_push p
+        WHERE p.done_at IS NOT NULL AND p.last_error = '' AND p.sent_count > 0 AND p.confirmed_at IS NULL
+          AND p.verify_step < ? AND p.done_at < ? AND p.done_at > ?
+          AND EXISTS (SELECT 1 FROM wa_archive_push q WHERE q.app = p.app AND q.scope_id = p.scope_id AND q.confirmed_at > ?)
+        ORDER BY p.done_at LIMIT ?`,
+    )
+    .all(VERIFY_MAX_STEP, iso(now - VERIFY_AFTER_MS), iso(now - VERIFY_WITHIN_MS), iso(now - VERIFY_PROOF_MS), Math.max(1, Math.min(opts.limit ?? 20, 100)))) as Array<{
+    app: ArchiveApp;
+    chat_id: string;
+    version: number;
+    verify_step: number;
+  }>;
+  let queued = 0;
+  for (const r of rows) {
+    const res = await db
+      .prepare(
+        `UPDATE wa_archive_push SET verify_step = verify_step + 1, done_at = NULL, attempts = 0, next_at = ?, claimed_until = NULL
+          WHERE app = ? AND chat_id = ? AND version = ? AND confirmed_at IS NULL AND done_at IS NOT NULL`,
+      )
+      .run(iso(now), r.app, r.chat_id, r.version);
+    if (res.changes > 0) {
+      queued++;
+      // eslint-disable-next-line no-console
+      console.info(`[wa-archive] ${r.app} push not confirmed, retry step ${Number(r.verify_step) + 1}`);
+    }
+  }
+  return queued;
 }
 
 /**
@@ -508,20 +577,28 @@ async function attempt(row: PushRow): Promise<Attempt> {
   // Una sola orden por chat. Antes se mandaba también con el otro id del mismo 1:1 (teléfono ↔ lid), y WhatsApp
   // recibía dos cambios para dos "chats" que son el mismo: el 14/11 desvinculó todos los dispositivos de la cuenta
   // 30 s después de un par así. El otro id solo se usa si el principal falla.
-  const [main, alt] = await archiveJids(target.contacts, target.chatJid);
+  const [first, second] = await archiveJids(target.contacts, target.chatJid);
+  // Un envío que el teléfono no tomó (verifyArchivePushes) se vuelve a mandar con otra forma: primero con el otro id
+  // del mismo 1:1 (el teléfono puede tener el chat guardado por número aunque los mensajes lleguen por lid), después
+  // con un rango armado solo con la hora del último mensaje (sin la clave de un mensaje que el teléfono no reconoce).
+  const step = Math.max(0, Math.min(2, Number(row.verify_step) || 0));
+  const swap = step === 1 && !!second;
+  const main = swap ? second : first;
+  const alt = swap ? first : second;
+  const forceRange = step === 2 || (step === 1 && !second);
   const ref = await target.ref(main);
   let altRef: ArchiveRef | undefined;
   try {
     try {
       // El otro id del mismo 1:1 va de dato: el último mensaje puede estar guardado bajo cualquiera de los dos.
-      await provider.archiveChat(main, want, ref, alt || undefined, target.activity);
+      await provider.archiveChat(main, want, ref, alt || undefined, target.activity, forceRange ? { forceRange: true } : undefined);
       await target.setSyncError('').catch(() => null);
-      return { kind: 'sent', sent: JSON.stringify({ jid: main, archive: want, ts: ref?.timestamp ?? null }) };
+      return { kind: 'sent', sent: JSON.stringify({ jid: main, archive: want, ts: ref?.timestamp ?? null, ...(step ? { step, ...(forceRange ? { range: true } : {}) } : {}) }) };
     } catch (err) {
       if (isAppStateError(err)) throw err;
       if (!alt) throw err;
       altRef = await target.ref(alt);
-      await provider.archiveChat(alt, want, altRef, main, target.activity);
+      await provider.archiveChat(alt, want, altRef, main, target.activity, forceRange ? { forceRange: true } : undefined);
       await target.setSyncError('').catch(() => null);
       return { kind: 'sent', sent: JSON.stringify({ jid: alt, archive: want, ts: ref?.timestamp ?? null, mainFailed: true }) };
     }

@@ -367,6 +367,11 @@ Evolution (`tsc --noEmit` y `vitest`, sin base) sobre el código con los parches
   que maneja todas las instancias) en el header `X-Api-Key` a un servidor de terceros. El parche saltea ese paso salvo
   `ZS_LICENSE_TRY_GLOBAL_API_KEY=true`: se activa solo con `EVOLUTION_OPERATOR_EMAIL` o desde `/manager/login`.
   Llega con `2.4.0-zs3`.
+- `0029-archive-force-range.patch`: `/chat/archiveChat` acepta `forceRange: true` con `lastActivity`: archiva con
+  un rango armado solo con esa hora, sin buscar ni mandar la clave de un mensaje (`zsRange: 'forced'`). Lo usa
+  zerosoft para reintentar un archivado que el teléfono no confirmó (lib/wa-archive-sync.ts, verifyArchivePushes):
+  WhatsApp responde bien y descarta el cambio sin avisar cuando no reconoce la referencia o tiene el chat con el
+  otro id del 1:1. Llega con `2.4.0-zs4`.
 
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
@@ -404,7 +409,7 @@ nada. Lo explica `lib/wa-webhook-secret.ts`.
 
 ## Pasar a 2.4.0 (paso del dueño)
 
-La imagen `2.4.0-zs3` (con los parches hasta 0027) se publica sola al mergear, pero Railway sigue con la anterior (al 29/12, la última publicada
+La imagen `2.4.0-zs4` (con los parches hasta 0029) se publica sola al mergear, pero Railway sigue con la anterior (al 29/12, la última publicada
 es `2.3.7-zs33`; confirmar cuál corre con `railway deployment list -s evolution --json`, `meta.image`). Antes de
 cambiarla:
 
@@ -435,10 +440,10 @@ cambiarla:
    ```sh
    railway api 'mutation($s:String!,$e:String!,$i:String!){ serviceInstanceUpdate(serviceId:$s, environmentId:$e, input:{source:{image:$i}}) }' \
      --raw-var s=4e324b38-1e4d-4e0d-8828-2d4ad8cfa2d5 --raw-var e=bcdcdd24-76d3-425f-af92-5892df0343b8 \
-     --raw-var i=ghcr.io/lschiaffino/zerosoft-evolution:2.4.0-zs3
+     --raw-var i=ghcr.io/lschiaffino/zerosoft-evolution:2.4.0-zs4
    railway api 'mutation($s:String!,$e:String!){ serviceInstanceDeployV2(serviceId:$s, environmentId:$e) }' \
      --raw-var s=4e324b38-1e4d-4e0d-8828-2d4ad8cfa2d5 --raw-var e=bcdcdd24-76d3-425f-af92-5892df0343b8
-   railway deployment list -s evolution --json   # meta.image tiene que decir 2.4.0-zs3
+   railway deployment list -s evolution --json   # meta.image tiene que decir 2.4.0-zs4
    ```
 
 5. **Después:** activar la licencia si no se activó sola; mirar que cada línea siga `open`, que lleguen mensajes y

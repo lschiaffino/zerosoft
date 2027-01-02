@@ -10,7 +10,8 @@
  * Server-only.
  */
 import { hasScope, type ApiScope } from './api-scopes';
-import { GroupsError, CHAT_FILTERS, getChat, listChats, listLabels, listMessages, sendMessage, type ChatFilter } from './groups';
+import { GroupsError, CHAT_FILTERS, getChat, getMessageRow, listChats, listLabels, listMessages, sendMessage, type ChatFilter } from './groups';
+import { roleAtLeast } from './teams';
 import { canSeeChat, maskChat, maskMessage, maskTicket, ticketsForViewer, type GroupsViewer } from './groups-access';
 import { patchChatAs } from './groups-chat-ops';
 import { recordAudit } from './groups-audit';
@@ -44,6 +45,18 @@ async function visibleChat(ctx: McpContext, chatId: unknown): Promise<string> {
   const id = str(chatId, 100);
   if (!id || !(await canSeeChat(ctx.viewer, id))) throw new GroupsError('not_found', 404);
   return id;
+}
+
+/** El mensaje existe y la key ve su chat; si no, not_found (no se distingue "no existe" de "no lo ves"). */
+async function visibleMessage(ctx: McpContext, messageId: unknown): Promise<string> {
+  const id = str(messageId, 100);
+  const msg = id ? await getMessageRow(ctx.ws, id) : null;
+  if (!msg || !(await canSeeChat(ctx.viewer, msg.chat_id))) throw new GroupsError('not_found', 404);
+  return msg.id;
+}
+
+function mcpActor(ctx: McpContext) {
+  return { ws: ctx.ws, me: ctx.personId, isAdmin: roleAtLeast(ctx.viewer.role, 'admin') };
 }
 
 const TOOLS: ToolDef[] = [
@@ -130,19 +143,31 @@ const TOOLS: ToolDef[] = [
   {
     name: 'send_message',
     title: 'Send a WhatsApp message',
-    description: 'Sends a text message to a chat or group from its connected number. With note: true it saves an internal note instead (only the team sees it).',
+    description: 'Sends a message to a chat or group from its connected number: text, a reply (replyToId) or a file (media, uploaded first with POST /api/v1/groups/uploads). With note: true it saves an internal note instead (only the team sees it).',
     scope: 'groups:write',
     readOnly: false,
     inputSchema: {
       type: 'object',
-      required: ['chatId', 'body'],
-      properties: { chatId: { type: 'string' }, body: { type: 'string', maxLength: 4096 }, note: { type: 'boolean' } },
+      required: ['chatId'],
+      properties: {
+        chatId: { type: 'string' },
+        body: { type: 'string', maxLength: 4096 },
+        note: { type: 'boolean' },
+        replyToId: { type: 'string', description: 'Id of the message this one answers (quoted)' },
+        media: {
+          type: 'object',
+          description: 'A file to send (with body as its caption): the object POST /api/v1/groups/uploads returns ({ url, mimetype, filename, kind? }).',
+          properties: { url: { type: 'string' }, mimetype: { type: 'string' }, filename: { type: 'string' }, kind: { type: 'string', enum: ['image', 'video', 'audio', 'voice', 'document', 'sticker'] } },
+        },
+      },
     },
     run: async (ctx, a) => {
       const id = await visibleChat(ctx, a.chatId);
-      const body = str(a.body);
-      if (!body?.trim()) throw new GroupsError('empty_message');
-      const m = await sendMessage(ctx.ws, ctx.personId, id, { body, note: a.note === true, authorKind: 'api' });
+      const body = str(a.body) ?? '';
+      const { mediaFromBody } = await import('./groups-media-input');
+      const media = a.media ? mediaFromBody(a.media, new Request(process.env.NEXTAUTH_URL || 'https://zerosoft.ai')) : null;
+      if (!body.trim() && !media) throw new GroupsError('empty_message');
+      const m = await sendMessage(ctx.ws, ctx.personId, id, { body, note: a.note === true, replyToId: str(a.replyToId, 100) ?? null, media, authorKind: 'api' });
       return { id: m.id, status: m.status, error: m.error || undefined, createdAt: m.createdAt };
     },
   },
@@ -172,6 +197,48 @@ const TOOLS: ToolDef[] = [
       }
       const m = await sendMessage(ctx.ws, ctx.personId, id, { body: '', poll, authorKind: 'api' });
       return { id: m.id, status: m.status, error: m.error || undefined };
+    },
+  },
+  {
+    name: 'message_action',
+    title: 'React, edit, star, pin, forward or vote on a message',
+    description:
+      'Acts on a message like the message menu: react (emoji; empty removes the reaction), edit (body; your own message or note), star, unstar, pin (duration in seconds: 86400, 604800 or 2592000), unpin, hide or unhide (for you only), forward (chatIds: up to 20 chats you can see), vote (options of a poll) or rsvp (response: going, maybe or not_going).',
+    scope: 'groups:write',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      required: ['messageId', 'action'],
+      properties: {
+        messageId: { type: 'string' },
+        action: { type: 'string', enum: ['react', 'edit', 'star', 'unstar', 'pin', 'unpin', 'hide', 'unhide', 'forward', 'vote', 'rsvp'] },
+        emoji: { type: 'string', maxLength: 16 },
+        body: { type: 'string', maxLength: 4096 },
+        duration: { type: 'number' },
+        chatIds: { type: 'array', items: { type: 'string' }, maxItems: 20 },
+        options: { type: 'array', items: { type: 'string' }, maxItems: 12 },
+        response: { type: 'string', enum: ['going', 'maybe', 'not_going'] },
+      },
+    },
+    run: async (ctx, a) => {
+      const id = await visibleMessage(ctx, a.messageId);
+      const action = str(a.action, 20) ?? '';
+      if (!['react', 'edit', 'star', 'unstar', 'pin', 'unpin', 'hide', 'unhide', 'forward', 'vote', 'rsvp'].includes(action)) throw new GroupsError('invalid_action', 400);
+      const { runMessageAction } = await import('./groups-message-actions');
+      return (await runMessageAction(mcpActor(ctx), ctx.viewer, id, { ...a, action })).body;
+    },
+  },
+  {
+    name: 'delete_message',
+    title: 'Delete a message for everyone',
+    description: 'Deletes a note, or a message the number sent, for everyone in the WhatsApp chat (within the time WhatsApp allows).',
+    scope: 'groups:write',
+    readOnly: false,
+    inputSchema: { type: 'object', required: ['messageId'], properties: { messageId: { type: 'string' } } },
+    run: async (ctx, a) => {
+      const id = await visibleMessage(ctx, a.messageId);
+      const { runMessageDelete } = await import('./groups-message-actions');
+      return runMessageDelete(mcpActor(ctx), ctx.viewer, id);
     },
   },
   {
