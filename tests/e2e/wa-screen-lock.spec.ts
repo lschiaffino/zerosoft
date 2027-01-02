@@ -87,13 +87,11 @@ test('Lines: turn screen lock on from Settings, lock it, unlock it with the PIN'
   await expect(section).toBeVisible({ timeout: 120_000 });
   await expect(section.locator('[data-option="screenLock-off"]')).toHaveAttribute('aria-pressed', 'true');
 
-  // Sin PIN, prenderlo lo pide primero; Esc cierra sin prender nada. (El primer clic puede llegar antes de que la
-  // página termine de cargar con next dev: se repite hasta que abre.)
-  const dialog = page.getByTestId('chat-lock-pin-dialog');
-  await expect(async () => {
-    await section.locator('[data-option="screenLock-15"]').click();
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
-  }).toPass({ timeout: 90_000 });
+  // Sin PIN, prenderlo lo pide primero; Esc cierra sin prender nada. (El de la sección: la página tiene otro modal
+  // del PIN, el de la carpeta del sidebar.)
+  const dialog = section.getByTestId('chat-lock-pin-dialog');
+  await section.locator('[data-option="screenLock-15"]').click();
+  await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(section.locator('[data-option="screenLock-off"]')).toHaveAttribute('aria-pressed', 'true');
