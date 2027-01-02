@@ -17,6 +17,7 @@ import { quoteKind, quoteName } from '../wa-quote';
 import { nextLastReaction } from '../wa-reaction-preview';
 import { safeFetch } from '../safe-fetch';
 import { getDb } from '../db';
+import type { SendOrigin } from '../send-origin';
 import { urlsIn } from '../wa-url-end';
 import { listAccounts, nowIso, type AccountRow, type ThreadRow } from './core';
 import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from '../wa-presence-write';
@@ -148,7 +149,28 @@ async function recordInboxLastReaction(msg: ReactionTargetRow, r: { emoji: strin
   await db.prepare('UPDATE inbox_threads SET last_reaction = ? WHERE id = ? AND last_reaction IS ?').run(next, msg.thread_id, thread.last_reaction);
 }
 
-export async function storeReaction(account: Pick<AccountRow, 'id'>, chatId: string, target: string, r: { emoji: string; by: string; name: string; at?: string }): Promise<boolean> {
+/** Qué emoji tiene puesto cada uno (sin la hora): si no cambia, el eco o un reintento no es una reacción nueva. */
+function reactionSignature(list: MessageReaction[]): string {
+  return JSON.stringify(list.map((x) => [x.by, x.emoji]).sort());
+}
+
+/**
+ * Para los webhooks de reacciones (lib/inbox/webhooks.ts): quién es la dueña de la cuenta, si la reacción es propia
+ * y, si salió de acá, desde dónde (lib/send-origin.ts). Sin esto no avisa.
+ */
+export interface ReactionNotify {
+  owner: string;
+  fromMe: boolean;
+  origin?: SendOrigin;
+}
+
+export async function storeReaction(
+  account: Pick<AccountRow, 'id'>,
+  chatId: string,
+  target: string,
+  r: { emoji: string; by: string; name: string; at?: string },
+  notify?: ReactionNotify,
+): Promise<boolean> {
   const db = getDb();
   const row = (await db
     .prepare(
@@ -160,9 +182,12 @@ export async function storeReaction(account: Pick<AccountRow, 'id'>, chatId: str
   const next = applyReaction(readReactions(row.reactions), r);
   // Compare-and-set sobre el valor leído: dos reacciones a la vez no se pisan (la segunda reintenta).
   for (let i = 0; i < 3; i++) {
+    const changed = reactionSignature(next) !== reactionSignature(readReactions(row.reactions));
     const res = await db.prepare('UPDATE inbox_messages SET reactions = ? WHERE id = ? AND reactions = ?').run(JSON.stringify(next), row.id, row.reactions);
     if (res.changes) {
       await recordInboxLastReaction(row, r);
+      // Una sola vez por cambio: el eco de la propia o un reintento dejan el mismo emoji y no avisan.
+      if (notify && changed) await notifyReaction(account, row, r, notify);
       return true;
     }
     const fresh = (await db.prepare('SELECT reactions FROM inbox_messages WHERE id = ?').get(row.id)) as { reactions: string } | undefined;
@@ -171,6 +196,34 @@ export async function storeReaction(account: Pick<AccountRow, 'id'>, chatId: str
     next.splice(0, next.length, ...applyReaction(readReactions(fresh.reactions), r));
   }
   return false;
+}
+
+async function notifyReaction(
+  account: Pick<AccountRow, 'id'>,
+  row: ReactionTargetRow,
+  r: { emoji: string; by: string; name: string; at?: string },
+  n: ReactionNotify,
+): Promise<void> {
+  try {
+    const thread = (await getDb()
+      .prepare('SELECT id, owner_id, account_id, channel, kind, title, handle FROM inbox_threads WHERE id = ? AND account_id = ? AND owner_id = ?')
+      .get(row.thread_id, account.id, n.owner)) as Pick<ThreadRow, 'id' | 'owner_id' | 'account_id' | 'channel' | 'kind' | 'title' | 'handle'> | undefined;
+    if (!thread) return;
+    const { emitInboxReactionLater } = await import('./webhooks');
+    emitInboxReactionLater({
+      thread,
+      messageId: row.id,
+      messageFromMe: row.from_me === 1,
+      emoji: r.emoji,
+      fromMe: n.fromMe,
+      by: r.by,
+      name: r.name,
+      at: r.at || nowIso(),
+      ...(n.origin ? { origin: n.origin } : {}),
+    });
+  } catch {
+    // Avisar nunca rompe la reacción.
+  }
 }
 
 // ---------------------------------------------------------------------------

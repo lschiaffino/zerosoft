@@ -22,6 +22,7 @@ import { nextForwardScore, type ForwardFlag } from '../wa-forward';
 import { DEFAULT_PIN_SECONDS, pinActive, pinActiveSql, pinDuration, pinUntil } from '../wa-pins';
 import { normalizeEventDraft, type EventDraft, type WaEventInfo } from '../wa-event';
 import { appendEditHistorySql } from '../wa-edit-history';
+import { currentSendOrigin } from '../send-origin';
 
 /** WhatsApp deja editar 15 minutos y borrar para todos unas 60 horas. */
 export const EDIT_WINDOW_MS = 15 * 60_000;
@@ -166,7 +167,7 @@ export async function reactToMessage(owner: string, messageId: string, emoji: st
   } catch (err) {
     providerFail(err);
   }
-  await storeReaction(account, thread.external_id, msg.external_id, { emoji, by: 'me', name: '', at: new Date().toISOString() });
+  await storeReaction(account, thread.external_id, msg.external_id, { emoji, by: 'me', name: '', at: new Date().toISOString() }, { owner, fromMe: true, origin: currentSendOrigin() });
 }
 
 /** Editar un mensaje propio de texto (hasta 15 minutos después, como WhatsApp). */
