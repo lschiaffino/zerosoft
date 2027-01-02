@@ -1,0 +1,44 @@
+diff --git a/src/api/dto/chat.dto.ts b/src/api/dto/chat.dto.ts
+index 0520346..c954078 100644
+--- a/src/api/dto/chat.dto.ts
++++ b/src/api/dto/chat.dto.ts
+@@ -92,6 +92,9 @@ export class ArchiveChatDto {
+   archive: boolean;
+   // zerosoft: última actividad del chat (segundos), para archivar sin un mensaje de referencia.
+   lastActivity?: number;
++  // zerosoft: archivar con un rango solo con la hora (lastActivity), sin la clave de un mensaje. Para un archivado que
++  // el teléfono no tomó con la referencia (responde bien y lo descarta sin avisar).
++  forceRange?: boolean;
+ }
+ 
+ // zerosoft: POST /chat/fetchHistory/{instance}
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index ea4a85e..cf46026 100644
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -5785,6 +5785,12 @@ export class BaileysStartupService extends ChannelStartupService {
+       // Baileys acepta un messageRange armado, sin mensajes, como hace WhatsApp Web con un chat vacío.
+       const activity = zsArchiveSeconds(data.lastActivity);
+ 
++      // zerosoft: forceRange manda el rango solo con la hora, sin buscar ni mandar la clave de un mensaje.
++      if (data.forceRange && activity && number) {
++        await this.client.chatModify({ archive: data.archive, lastMessages: { lastMessageTimestamp: activity } as any }, createJid(number));
++        return { chatId: number, archived: true, zsRange: 'forced' };
++      }
++
+       if (!last_message && number) {
+         last_message = await this.getLastMessage(number).catch(() => undefined);
+       } else if (last_message) {
+diff --git a/src/validate/chat.schema.ts b/src/validate/chat.schema.ts
+index b1c02f4..f48d72f 100644
+--- a/src/validate/chat.schema.ts
++++ b/src/validate/chat.schema.ts
+@@ -111,6 +111,8 @@ export const archiveChatSchema: JSONSchema7 = {
+     archive: { type: 'boolean', enum: [true, false] },
+     // zerosoft: última actividad del chat en segundos (archivar sin un mensaje de referencia).
+     lastActivity: { type: 'integer', minimum: 1 },
++    // zerosoft: rango solo con la hora de lastActivity (ver ArchiveChatDto.forceRange).
++    forceRange: { type: 'boolean' },
+   },
+   required: ['archive'],
+ };
