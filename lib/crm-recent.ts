@@ -2,9 +2,8 @@
  * Registros del CRM vistos hace poco (⌘K en el CRM sin tipear, como "Recently viewed" de Salesforce, que en HubSpot
  * piden hace años: su buscador solo recuerda lo abierto desde la búsqueda). El navegador guarda solo los ids
  * (components/crm/recentRecords.ts): abrir un registro no escribe en la base. Al mostrarlos se resuelven acá, con el
- * acceso de ese momento: el workspace de la sesión, la visibilidad por owner/equipo y los pipelines ocultos. También
- * tickets y leads. Lo
- * borrado o lo que la persona ya no ve no sale.
+ * acceso de ese momento: el workspace de la sesión, la visibilidad por owner/equipo y los pipelines ocultos. Lo
+ * borrado o lo que la persona ya no ve no sale. Contactos, empresas, deals, tickets y leads.
  */
 import { getDb } from './db';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
