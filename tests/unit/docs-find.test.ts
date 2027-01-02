@@ -30,3 +30,18 @@ describe('findInText', () => {
     expect(pick('plan de lanzamiento, plan  de', 'plan de')).toEqual(['plan de']);
   });
 });
+
+describe('findInText with match case', () => {
+  it('keeps only matches written with the same case, still ignoring accents', () => {
+    const text = 'Apple pie, apple juice, APPLE and Ápple';
+    expect(pick(text, 'Apple')).toEqual(['Apple', 'apple', 'APPLE', 'Ápple']);
+    expect(findInText(text, 'Apple', { matchCase: true }).map(([s, e]) => text.slice(s, e))).toEqual(['Apple', 'Ápple']);
+    expect(findInText(text, 'apple', { matchCase: true }).map(([s, e]) => text.slice(s, e))).toEqual(['apple']);
+  });
+
+  it('works on letters whose lowercase changes length, and finds nothing for blank queries', () => {
+    const text = 'İstanbul and istanbul';
+    expect(findInText(text, 'İstanbul', { matchCase: true })).toEqual([[0, 8]]);
+    expect(findInText(text, '  ', { matchCase: true })).toEqual([]);
+  });
+});

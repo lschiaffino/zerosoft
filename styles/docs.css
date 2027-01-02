@@ -3049,7 +3049,7 @@ body:has(.docs-touchbar) .docs-editor { padding-bottom: 220px; }
 
 /* Buscar en la página (Cmd+F): flota arriba a la derecha, debajo de la barra de la página. */
 .docs-find-wrap { position: sticky; top: calc(var(--band-h) + 48px); z-index: 29; height: 0; display: flex; align-items: flex-start; justify-content: flex-end; padding: 0 16px; pointer-events: none; }
-.docs-find { pointer-events: auto; display: flex; align-items: center; gap: 2px; margin-top: 8px; width: min(360px, 100%); padding: 0 4px 0 0; border: 1px solid var(--ink); border-radius: var(--radius-1); background: var(--bg); color: var(--ink); }
+.docs-find { pointer-events: auto; display: flex; align-items: center; gap: 2px; margin-top: 8px; width: min(400px, 100%); padding: 0 4px 0 0; border: 1px solid var(--ink); border-radius: var(--radius-1); background: var(--bg); color: var(--ink); }
 .docs-find-input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: 0.875rem; outline: none; }
 .docs-find:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
 .docs-find-count { flex: none; min-width: 3.5em; text-align: right; font-size: 0.8125rem; color: var(--brand-gray-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -3058,8 +3058,11 @@ body:has(.docs-touchbar) .docs-editor { padding-bottom: 220px; }
 .docs-find-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .docs-find-btn:disabled { opacity: 0.35; cursor: default; }
 .docs-find-btn[aria-expanded='true'] { background: var(--ui-hover); }
+/* Coincidir mayúsculas: prendido se marca también con un borde (el fondo solo no alcanza en todos los aspectos). */
+.docs-find-case { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.01em; }
+.docs-find-case[aria-pressed='true'] { background: var(--ui-hover); box-shadow: inset 0 0 0 1px var(--ink); }
 /* Reemplazar: una segunda fila adentro del mismo recuadro. */
-.docs-find.is-replacing { flex-wrap: wrap; width: min(420px, 100%); }
+.docs-find.is-replacing { flex-wrap: wrap; width: min(440px, 100%); }
 /* Los campos ceden ancho antes de que un botón pase de fila. */
 .docs-find.is-replacing .docs-find-input { flex-basis: 0; }
 .docs-find-replace { flex: 1 0 100%; display: flex; align-items: center; gap: 2px; min-width: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); }

@@ -156,6 +156,7 @@ import DocsFindBar from './DocsFindBar';
 import DocsPresent from './DocsPresent';
 import { slideOfBlock } from '@/lib/docs-present';
 import { replaceAll, replaceOne, type DocsReplaceField } from '@/lib/docs-replace';
+import type { FindOptions } from '@/lib/docs-find';
 import { loadDocsEmoji } from '@/lib/docs-emoji';
 import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
 import { readSkinTone, withSkinTone } from '@/lib/emoji-skin';
@@ -4433,13 +4434,13 @@ export default function DocsEditor({
     };
     const canEdit = (i: number) => !noEditRef.current[i];
     return {
-      one: (field: DocsReplaceField, nth: number, ofField: number, query: string, text: string) => {
-        const res = replaceOne(titleNow.current, blocksNow.current, field, nth, ofField, query, text, canEdit);
+      one: (field: DocsReplaceField, nth: number, ofField: number, query: string, text: string, opts?: FindOptions) => {
+        const res = replaceOne(titleNow.current, blocksNow.current, field, nth, ofField, query, text, canEdit, opts);
         apply(res);
         return !!res;
       },
-      all: (query: string, text: string) => {
-        const res = replaceAll(titleNow.current, blocksNow.current, query, text, canEdit);
+      all: (query: string, text: string, opts?: FindOptions) => {
+        const res = replaceAll(titleNow.current, blocksNow.current, query, text, canEdit, opts);
         if (res.count) apply(res);
         return res.count;
       },

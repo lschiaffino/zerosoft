@@ -435,6 +435,7 @@
       "next": "Next match",
       "close": "Close",
       "toggleReplace": "Find and replace",
+      "matchCase": "Match case",
       "replacePlaceholder": "Replace with",
       "replace": "Replace",
       "replaceAll": "Replace all",

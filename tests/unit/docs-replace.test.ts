@@ -104,3 +104,22 @@ describe('replaceOne', () => {
     expect(r?.blocks[0].rows).toEqual([['old', 'new']]);
   });
 });
+
+describe('match case', () => {
+  it('replaces only the matches with the same case, in HTML, titles, tables and one by one', () => {
+    expect(replaceAllInHtml('Mark met mark and <em>MARK</em>', 'Mark', 'Ana', { matchCase: true })).toEqual({ html: 'Ana met mark and <em>MARK</em>', count: 1 });
+    const blocks: DocsBlock[] = [p('a', 'Mark wrote to mark'), { id: 't', type: 'table', content: '', rows: [['mark', 'Mark']] } as DocsBlock];
+    const r = replaceAll('Notes for Mark and mark', blocks, 'mark', 'bookmark', all, { matchCase: true });
+    expect(r.count).toBe(3);
+    expect(r.title).toBe('Notes for Mark and bookmark');
+    expect(r.blocks[0].content).toBe('Mark wrote to bookmark');
+    expect(r.blocks[1].rows).toEqual([['bookmark', 'Mark']]);
+    // La segunda "Mark" del campo con mayúscula (1 de 1): sin match case serían 2 y no coincidiría.
+    const one = replaceOne('', [p('a', 'mark, Mark')], { kind: 'content', blockId: 'a' }, 0, 1, 'Mark', 'Ana', all, { matchCase: true });
+    expect(one?.blocks[0].content).toBe('mark, Ana');
+  });
+
+  it('without the option keeps ignoring case', () => {
+    expect(replaceAllInHtml('Mark met mark', 'mark', 'Ana').count).toBe(2);
+  });
+});

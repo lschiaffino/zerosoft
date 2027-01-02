@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * Buscar en la página (Cmd+F), como Notion: sin mayúsculas ni tildes, también dentro de toggles
+ * Buscar en la página (Cmd+F), como Notion: sin mayúsculas ni tildes (o con mayúsculas, con "Aa"), también dentro de toggles
  * cerrados (se abren al llegar). Resalta con la CSS Custom Highlight API, sin tocar el DOM de los
  * bloques editables.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
-import { findInText, foldQuery } from '@/lib/docs-find';
+import { findInText, foldQuery, type FindOptions } from '@/lib/docs-find';
 import { findFields, isDatabaseField, isHiddenText } from '@/lib/docs-find-fields';
 import type { DocsReplaceField } from '@/lib/docs-replace';
 
@@ -52,7 +52,7 @@ function fieldOf(el: HTMLElement, blockId: string | null): DocsReplaceField | nu
 }
 
 /** Coincidencias en el título, el texto de cada bloque, las celdas de las tablas y las filas de las bases, en orden de la página. */
-function collect(root: HTMLElement, query: string): Match[] {
+function collect(root: HTMLElement, query: string, opts: FindOptions): Match[] {
   const out: Match[] = [];
   for (const field of findFields(root)) {
     if (out.length >= MAX) break;
@@ -76,7 +76,7 @@ function collect(root: HTMLElement, query: string): Match[] {
     const blockId = field.closest<HTMLElement>('[data-block-anchor]')?.dataset.blockAnchor ?? null;
     const where = fieldOf(field, blockId);
     const first = out.length;
-    for (const [s, e] of findInText(text, query)) {
+    for (const [s, e] of findInText(text, query, opts)) {
       if (out.length >= MAX) break;
       const range = document.createRange();
       const [sn, so] = at(s, false);
@@ -107,8 +107,8 @@ export interface DocsFindBarProps {
    * coincidencia y dice si pudo; `all` cambia todas y dice cuántas.
    */
   replace?: {
-    one: (field: DocsReplaceField, nth: number, ofField: number, query: string, text: string) => boolean;
-    all: (query: string, text: string) => number;
+    one: (field: DocsReplaceField, nth: number, ofField: number, query: string, text: string, opts?: FindOptions) => boolean;
+    all: (query: string, text: string, opts?: FindOptions) => number;
   };
 }
 
@@ -116,6 +116,8 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
   const t = useTranslations('docs.editor.find');
   const [query, setQuery] = useState(initialQuery);
   const [replaceOpen, setReplaceOpen] = useState(false);
+  /** Coincidir mayúsculas ("Aa"): busca y reemplaza solo lo escrito igual. Las tildes se siguen ignorando. */
+  const [matchCase, setMatchCase] = useState(false);
   const [replacement, setReplacement] = useState('');
   /** Cuántas cambió el último "Reemplazar todo" (se muestra hasta tocar algo más). */
   const [replaced, setReplaced] = useState<number | null>(null);
@@ -141,11 +143,11 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
   // Se busca después de pintar: los bloques ya están en el DOM con su texto.
   useLayoutEffect(() => {
     const root = rootRef.current;
-    const found = root && query ? collect(root, query) : [];
+    const found = root && query ? collect(root, query, { matchCase }) : [];
     setMatches(found);
     const wrap = wrapNext.current;
     setCurrent((c) => (!found.length ? 0 : c < found.length ? c : wrap ? 0 : found.length - 1));
-  }, [query, version, rootRef, recount]);
+  }, [query, matchCase, version, rootRef, recount]);
 
   useEffect(() => clearHighlights, []);
 
@@ -230,19 +232,19 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
       return;
     }
     setReplaced(null);
-    if (!replace.one(cur.field, cur.nth, cur.ofField, query, replacement)) {
+    if (!replace.one(cur.field, cur.nth, cur.ofField, query, replacement, { matchCase })) {
       go(1);
       return;
     }
     afterReplace();
     scrollPending.current = true;
     // Si el texto nuevo vuelve a coincidir ("gato" → "gatos"), se salta: si no, se quedaría ahí.
-    const q = foldQuery(query);
-    if (q && foldQuery(replacement).includes(q)) setCurrent((c) => c + 1);
+    const q = foldQuery(query, { matchCase });
+    if (q && foldQuery(replacement, { matchCase }).includes(q)) setCurrent((c) => c + 1);
   };
   const replaceEvery = () => {
     if (!replace || !matches.some((m) => m.field)) return;
-    const n = replace.all(query, replacement);
+    const n = replace.all(query, replacement, { matchCase });
     setReplaced(n);
     if (n) afterReplace();
   };
@@ -309,6 +311,22 @@ export default function DocsFindBar({ rootRef, version, initialQuery, focusSigna
           onClick={() => go(1)}
         >
           <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+        </button>
+        <button
+          type="button"
+          className="docs-find-btn docs-find-case"
+          aria-label={t('matchCase')}
+          title={t('matchCase')}
+          aria-pressed={matchCase}
+          data-testid="docs-find-match-case"
+          onClick={() => {
+            scrollPending.current = true;
+            setCurrent(0);
+            setReplaced(null);
+            setMatchCase((v) => !v);
+          }}
+        >
+          <span aria-hidden="true">Aa</span>
         </button>
         {replace && (
           <button

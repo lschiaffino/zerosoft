@@ -103,6 +103,40 @@ test('Docs: a page link that matches is left alone by Replace all', async ({ pag
   expect((await saved(request, id)).content[0].content).toContain(`data-page="${target}"`);
 });
 
+test('Docs: Match case finds and replaces only what is written the same way', async ({ page, request }) => {
+  const id = await pageWith(request, `Acme case ${uid()}`, BLOCKS());
+  const { bar, field } = await openReplace(page, id);
+  const count = page.getByTestId('docs-find-count');
+  await expect(count).toHaveText('1/4');
+  const toggle = bar.getByRole('button', { name: 'Match case' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+  // "acme" tal cual solo está en la negrita; el título, "Acme" y "ACME" quedan afuera.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(count).toHaveText('1/1');
+  await bar.getByRole('textbox', { name: 'Find in page' }).fill('ACME');
+  await expect(count).toHaveText('1/1');
+  await field.fill('Globex');
+  await bar.getByRole('button', { name: 'Replace all' }).click();
+  await expect(count).toHaveText('Replaced 1');
+  await expect(page.locator('.docs-table-cell[data-cell="1:0"]')).toHaveText('Globex');
+  await expect(editable(page, 'Kickoff')).toHaveText('Kickoff with Acme on Monday');
+  await expect(editable(page, 'Send').locator('strong')).toHaveText('acme');
+  await expect
+    .poll(async () => JSON.stringify((await saved(request, id)).content[2].rows), { timeout: 15_000 })
+    .toContain('Globex');
+  await shot(page, 'match-case-1280');
+
+  // Apagado vuelve a ignorar mayúsculas; el foco queda en el botón y Esc cierra la barra.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await bar.getByRole('textbox', { name: 'Find in page' }).fill('acme');
+  await expect(count).toHaveText('1/3');
+  await bar.getByRole('textbox', { name: 'Find in page' }).press('Escape');
+  await expect(bar).toBeHidden();
+});
+
 test('Docs: without edit access (locked page) Cmd+F only finds', async ({ page, request }) => {
   const id = await pageWith(request, `Locked ${uid()}`, BLOCKS());
   expect((await request.patch(`/api/docs/pages/${id}`, { data: { locked: true } })).ok()).toBeTruthy();
@@ -134,6 +168,7 @@ test('Docs: the replace row fits at 390 in the five looks, light and dark', asyn
         const row = page.getByTestId('docs-find-replace');
         for (const b of [
           bar.getByRole('button', { name: 'Find and replace' }),
+          bar.getByRole('button', { name: 'Match case' }),
           row.getByRole('button', { name: 'Replace', exact: true }),
           row.getByRole('button', { name: 'Replace all' }),
         ]) {

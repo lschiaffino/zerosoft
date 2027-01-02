@@ -435,6 +435,7 @@
       "next": "Próximo resultado",
       "close": "Fechar",
       "toggleReplace": "Localizar e substituir",
+      "matchCase": "Diferenciar maiúsculas",
       "replacePlaceholder": "Substituir por",
       "replace": "Substituir",
       "replaceAll": "Substituir tudo",

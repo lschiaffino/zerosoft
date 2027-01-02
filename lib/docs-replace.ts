@@ -5,7 +5,7 @@
  * las sugerencias pendientes no se tocan: esa coincidencia se saltea. Necesita el DOM (DOMParser).
  */
 import type { DocsBlock } from './docs-types';
-import { findInText } from './docs-find';
+import { findInText, type FindOptions } from './docs-find';
 import { htmlToFlatText, sanitizeHtml } from './docs-richtext';
 import { isRichTable } from './docs-table-cells';
 
@@ -73,9 +73,9 @@ export function replaceHtmlRange(html: string, start: number, end: number, text:
 }
 
 /** Reemplaza todas las coincidencias de un HTML-lite; `count` dice cuántas cambiaron. */
-export function replaceAllInHtml(html: string, query: string, text: string): { html: string; count: number } {
+export function replaceAllInHtml(html: string, query: string, text: string, opts: FindOptions = {}): { html: string; count: number } {
   const flat = htmlToFlatText(html);
-  const found = findInText(flat, query);
+  const found = findInText(flat, query, opts);
   let out = html;
   let count = 0;
   // De atrás para adelante: los offsets de las anteriores siguen valiendo.
@@ -89,17 +89,17 @@ export function replaceAllInHtml(html: string, query: string, text: string): { h
 }
 
 /** Lo mismo para texto plano (el título, celdas de tablas viejas). */
-export function replaceAllInText(value: string, query: string, text: string): { text: string; count: number } {
-  const found = findInText(value, query);
+export function replaceAllInText(value: string, query: string, text: string, opts: FindOptions = {}): { text: string; count: number } {
+  const found = findInText(value, query, opts);
   let out = value;
   for (let i = found.length - 1; i >= 0; i--) out = out.slice(0, found[i][0]) + text + out.slice(found[i][1]);
   return { text: out, count: found.length };
 }
 
 /** Reemplaza solo la coincidencia número `nth` (0 = la primera) del campo; null si no se puede. */
-function replaceNth(value: string, html: boolean, query: string, text: string, nth: number, expected: number): string | null {
+function replaceNth(value: string, html: boolean, query: string, text: string, nth: number, expected: number, opts: FindOptions): string | null {
   const flat = html ? htmlToFlatText(value) : value;
-  const found = findInText(flat, query);
+  const found = findInText(flat, query, opts);
   // Lo que se ve en la página no coincide con lo guardado (una ecuación pintada, p. ej.): no se adivina.
   if (found.length !== expected || !found[nth]) return null;
   const [s, e] = found[nth];
@@ -125,9 +125,10 @@ export function replaceOne(
   query: string,
   text: string,
   canEdit: (index: number) => boolean,
+  opts: FindOptions = {},
 ): ReplaceResult | null {
   if (field.kind === 'title') {
-    const next = replaceNth(title, false, query, text, nth, expected);
+    const next = replaceNth(title, false, query, text, nth, expected, opts);
     return next === null ? null : { title: next, blocks, count: 1 };
   }
   const index = blocks.findIndex((b) => b.id === field.blockId);
@@ -135,15 +136,15 @@ export function replaceOne(
   if (!block || !canEdit(index)) return null;
   let changed: DocsBlock | null = null;
   if (field.kind === 'content' && TEXT_TYPES.has(block.type)) {
-    const next = replaceNth(block.content ?? '', true, query, text, nth, expected);
+    const next = replaceNth(block.content ?? '', true, query, text, nth, expected, opts);
     if (next !== null) changed = { ...block, content: next };
   } else if (field.kind === 'caption' && block.caption) {
-    const next = replaceNth(block.caption, true, query, text, nth, expected);
+    const next = replaceNth(block.caption, true, query, text, nth, expected, opts);
     if (next !== null) changed = { ...block, caption: next };
   } else if (field.kind === 'cell' && block.type === 'table') {
     const cell = block.rows?.[field.row]?.[field.col];
     if (cell !== undefined) {
-      const next = replaceNth(cell, isRichTable(block), query, text, nth, expected);
+      const next = replaceNth(cell, isRichTable(block), query, text, nth, expected, opts);
       if (next !== null) {
         const rows = (block.rows ?? []).map((r, ri) => (ri === field.row ? r.map((c, ci) => (ci === field.col ? next : c)) : r));
         changed = { ...block, rows };
@@ -161,21 +162,22 @@ export function replaceAll(
   query: string,
   text: string,
   canEdit: (index: number) => boolean,
+  opts: FindOptions = {},
 ): ReplaceResult {
-  const t = replaceAllInText(title, query, text);
+  const t = replaceAllInText(title, query, text, opts);
   let count = t.count;
   const next = blocks.map((block, i) => {
     if (!canEdit(i)) return block;
     let out = block;
     if (TEXT_TYPES.has(block.type) && block.content) {
-      const r = replaceAllInHtml(block.content, query, text);
+      const r = replaceAllInHtml(block.content, query, text, opts);
       if (r.count) {
         out = { ...out, content: r.html };
         count += r.count;
       }
     }
     if (block.caption) {
-      const r = replaceAllInHtml(block.caption, query, text);
+      const r = replaceAllInHtml(block.caption, query, text, opts);
       if (r.count) {
         out = { ...out, caption: r.html };
         count += r.count;
@@ -186,7 +188,7 @@ export function replaceAll(
       let n = 0;
       const rows = block.rows.map((row) =>
         row.map((cell) => {
-          const r = rich ? replaceAllInHtml(cell, query, text) : (({ text: v, count: c }) => ({ html: v, count: c }))(replaceAllInText(cell, query, text));
+          const r = rich ? replaceAllInHtml(cell, query, text, opts) : (({ text: v, count: c }) => ({ html: v, count: c }))(replaceAllInText(cell, query, text, opts));
           n += r.count;
           return r.count ? r.html : cell;
         }),

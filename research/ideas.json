@@ -4629,7 +4629,9 @@
     "title": "Docs: Add a match-case option to the find bar",
     "description": "Notion's find lives under Cmd+F (https://www.notion.com/help/keyboard-shortcuts) and most editors let you turn case sensitivity on. Our find (lib/docs-find.ts) always ignores case and accents. When a page mentions both a company name and a common word, or names that differ only by an accent, a small team cannot narrow the matches. A first scope is an Aa button in the bar that turns the folding off while the bar is open.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2027-01-02-0356-docs-find-match-case"
   },
   {
     "title": "Docs: Restore a page version from the public API and MCP",
