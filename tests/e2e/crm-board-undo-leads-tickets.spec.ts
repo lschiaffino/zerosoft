@@ -56,10 +56,13 @@ async function toastFits(page: Page, toast: Locator) {
   const vw = page.viewportSize()!.width;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
+  // Mientras el toast sube (ui-rise) la caja sale de una transformación y puede
+  // medir 39.9999: se espera a que termine la animación y se tolera el redondeo.
+  await toast.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   for (const b of await toast.getByRole('button').all()) {
     const bb = (await b.boundingBox())!;
-    expect(bb.height).toBeGreaterThanOrEqual(40);
-    expect(bb.width).toBeGreaterThanOrEqual(40);
+    expect(bb.height).toBeGreaterThanOrEqual(39.99);
+    expect(bb.width).toBeGreaterThanOrEqual(39.99);
   }
 }
 
