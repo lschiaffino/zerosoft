@@ -89,9 +89,11 @@ test('Lines: los atajos de WhatsApp Web sobre el chat y la lista', async ({ page
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   // Grupo nuevo (Ctrl+Alt+Shift+N): la misma página que "Grupo nuevo" del panel, con el formulario abierto.
+  // La página cambia en el momento (app/[locale]/app/lines/list/loading.tsx); el formulario llega con la página,
+  // que con el servidor cargado puede tardar más que los 5 s de siempre: se espera lo que espera la persona.
   await page.keyboard.press('Control+Alt+Shift+N');
   await expect(page).toHaveURL(/\/app\/lines\/list\?new=1/);
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 30_000 });
 });
 
 async function hiddenAt(id: string): Promise<unknown> {

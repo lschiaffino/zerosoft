@@ -371,6 +371,25 @@ soltar, al cancelar o al desmontar. La pulsación larga no abre el menú del sis
 mouse). El e2e manda toques de verdad por CDP (`Input.dispatchTouchEvent`) en un contexto táctil a 390, y comprueba que
 la página no se movió. Base: cero escrituras (la nota sigue siendo un borrador del navegador hasta el seguimiento).
 
+### 2027-01-01: juntar las partes de un pedido repartido en un solo PR
+
+Como el coordinador de Orca, que integra lo que hicieron sus workers. En la vista del grupo, cuando ninguna parte
+corre y al menos dos terminaron con cambios, **Juntar en un pull request** abre un diálogo (título, descripción,
+borrador, qué partes entran y cuáles quedan afuera por fallar, cancelarse o no tener cambios) y el servidor arma una
+rama `crew/<pedido>-<id>` con los cambios de todas, sobre el mismo commit base, y abre un PR que lista las partes y
+sus ramas. Cada parte trae sus archivos completos; un archivo que tocó una sola pasa tal cual, y uno que tocaron
+varias se junta con un merge de 3 vías por líneas contra el commit base (`lib/crew/merge3.ts`: Myers por líneas, los
+cambios en tramos distintos entran todos; los que caen en las mismas líneas o pegados son conflicto salvo que sean
+iguales, como git). El texto base se lee con el token de la persona solo para los archivos que tocaron dos o más
+partes. Si hay conflicto no se abre ni se sube nada y el grupo lista los archivos y las partes que se pisan, para
+mandarle un seguimiento a una. Borrado en una y cambiado en otra, binarios o sin base legible: conflicto. Partes que
+arrancaron de commits base distintos: no se juntan (`group_base_differs`). Con el PR abierto, si una parte cambió
+después (un seguimiento), **Subir lo nuevo de las partes** lo suma como un commit más sin forzar la rama
+(`pushToBranch`); una huella de los archivos (`merged_key`) evita subir un commit vacío. Solo quien repartió el
+pedido lo ve y lo hace (`POST /api/crew/groups/pr`; el PR llega con `GET /api/crew/tasks?group=`). Base: una tabla
+`crew_groups`, una escritura al abrir y una por subida; nada por tick. Diferencia con Orca: allá un agente resuelve
+los conflictos; acá se frena y se avisa. Falta: resolver un conflicto con un agente y repartir un workspace.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
@@ -378,8 +397,8 @@ la página no se movió. Base: cero escrituras (la nota sigue siendo un borrador
 2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17), ~~rangos de líneas~~ (2026-12-26) y
    ~~elegir el rango arrastrando~~ (2026-12-28) y ~~con el dedo~~ (2026-12-31, pulsación larga). Pendiente: ver las
    notas en otro dispositivo antes de mandarlas.
-3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Pendiente: dispararlo solo al
-   fallar un check y esconder los hilos resueltos.
+3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Los hilos resueltos no se
+   muestran. Pendiente: dispararlo solo al fallar un check.
 4. ~~Arrancar una tarea desde un issue de GitHub o de Track~~ (Track desde el 2026-12-15, GitHub el 2026-12-20,
    workspaces el 2026-12-25).
    Pendiente: arrancar desde un comentario en el issue (va con los bots, punto 13).
@@ -397,7 +416,8 @@ la página no se movió. Base: cero escrituras (la nota sigue siendo un borrador
 10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
     Pendiente: disparar al abrirse un PR o al fallar un check, y esperar el resultado dentro del flow.
 11. ~~Coordinador que reparte el trabajo en varias tareas~~ (hecho el 2026-12-25: reparto con modelo, editable, en
-    paralelo, con vista del grupo). Pendiente: juntar los resultados en un PR y repartir workspaces.
+    paralelo, con vista del grupo) y ~~juntar los resultados en un PR~~ (2027-01-01, merge de 3 vías que frena en
+    conflicto). Pendiente: que un agente resuelva los conflictos y repartir workspaces.
 12. ~~Uso y costo por tarea y límites por workspace~~ (hecho el 2026-12-18). Pendiente: minutos de VM.
 13. **Bots desde Talk, Slack o GitHub** (pedir una tarea mencionando a Crew).
 14. ~~Editar archivos a mano en una pestaña de editor, vista previa de imágenes y Markdown~~ (2026-12-26) y ~~PDFs~~
