@@ -30,6 +30,10 @@ concurrency:
 
 jobs:
   check:
+    # Espera al plan solo para saber si la nocturna se saltea (ver "changes"); en un PR no suma al camino
+    # crítico, que es changes → build → e2e.
+    needs: changes
+    if: needs.changes.outputs.skip != 'true'
     runs-on: ubuntu-latest
     # 45: instalar ffmpeg por apt puede tardar más de 10 minutos y el build quedaba cortado a los 30.
     timeout-minutes: 45
@@ -80,10 +84,19 @@ jobs:
 
   # Qué pide este cambio (scripts/e2e-select.mjs con scripts/e2e-areas.json): qué specs de e2e y en cuántas
   # partes, y si hacen falta el build, e2e-real, la cuarentena y Docker. Fuera de un PR, todo.
+  # La nocturna se saltea entera (skip=true, nada más corre) si el push a main de ese mismo sha ya pasó o
+  # todavía corre: repetir la suite sobre el mismo commit duplicaba ~22 jobs y trababa la cola casi una hora.
+  # Si ese push falló, se canceló o no existe, la nocturna corre todo como siempre.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      # La lista de corridas del push del mismo sha (nocturna).
+      actions: read
     outputs:
+      skip: ${{ steps.plan.outputs.skip }}
       e2e: ${{ steps.plan.outputs.e2e }}
       build: ${{ steps.plan.outputs.build }}
       real: ${{ steps.plan.outputs.real }}
@@ -101,7 +114,19 @@ jobs:
           EVENT: ${{ github.event_name }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.sha }}
         run: |
+          if [ "$EVENT" = schedule ]; then
+            # Corridas de push de CI sobre este sha que pasaron o siguen en curso. Si la API falla queda vacío y corre todo.
+            same=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&per_page=20" \
+              --jq '[.workflow_runs[] | select(.status != "completed" or .conclusion == "success")] | map(.html_url) | join(" ")' || true)
+            if [ -n "$same" ]; then
+              echo "::notice::Nightly skipped: the push run of $SHA already passed or is running ($same)."
+              printf 'skip=true\nmode=none\ne2e=false\nbuild=false\nreal=false\nquarantine=false\ndocker=false\nmac=false\nshard_total=1\nshards=[1]\nspecs=\n' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo skip=false >> "$GITHUB_OUTPUT"
           list="$RUNNER_TEMP/changed.txt"
           : > "$list"
           if [ "$EVENT" = pull_request ]; then
@@ -315,13 +340,15 @@ jobs:
           REAL: ${{ needs.e2e-real.result }}
           DOCKER: ${{ needs.docker.result }}
           MAC: ${{ needs.desktop-mac.result }}
+          # Nocturna salteada (skip=true): check tampoco corre y queda bien salteado.
+          WANT_CHECK: ${{ needs.changes.outputs.skip == 'true' && 'false' || 'true' }}
           WANT_BUILD: ${{ needs.changes.outputs.build }}
           WANT_E2E: ${{ needs.changes.outputs.e2e }}
           WANT_REAL: ${{ needs.changes.outputs.real }}
           WANT_DOCKER: ${{ needs.changes.outputs.docker }}
           WANT_MAC: ${{ needs.changes.outputs.mac }}
         run: |
-          echo "check=$CHECK changes=$CHANGES build=$BUILD($WANT_BUILD) e2e=$E2E($WANT_E2E) e2e-real=$REAL($WANT_REAL) docker=$DOCKER($WANT_DOCKER) desktop-mac=$MAC($WANT_MAC)"
+          echo "check=$CHECK($WANT_CHECK) changes=$CHANGES build=$BUILD($WANT_BUILD) e2e=$E2E($WANT_E2E) e2e-real=$REAL($WANT_REAL) docker=$DOCKER($WANT_DOCKER) desktop-mac=$MAC($WANT_MAC)"
           ok=0
           # gate <job> <resultado> <pedido>: pedido → success; no pedido → skipped (o success).
           gate() {
@@ -333,7 +360,7 @@ jobs:
               echo "::error::sin plan para $1 (el job changes no dejó su salida)"; ok=1
             fi
           }
-          gate check "$CHECK" true
+          gate check "$CHECK" "$WANT_CHECK"
           gate changes "$CHANGES" true
           gate build "$BUILD" "$WANT_BUILD"
           gate e2e "$E2E" "$WANT_E2E"
@@ -346,8 +373,9 @@ jobs:
   # cierra solo cuando vuelve a pasar. Los PR no pasan por acá.
   main-status:
     name: Main status
-    needs: ci-result
-    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (needs.ci-result.result == 'success' || needs.ci-result.result == 'failure')
+    # Una nocturna salteada no probó nada: no abre ni cierra el issue (lo hace la corrida del push).
+    needs: [ci-result, changes]
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.changes.outputs.skip != 'true' && (needs.ci-result.result == 'success' || needs.ci-result.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
