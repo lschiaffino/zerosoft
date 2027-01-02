@@ -277,7 +277,8 @@ export function parseQuickTitle(input: string, today: string): QuickTitle {
         out.dueDate = addDays(today, 1);
         continue;
       }
-      if (/^\d{4}-\d{2}-\d{2}$/.test(token)) {
+      // Solo un día que existe: "@2026-02-30" queda en el título (el server solo mira el formato).
+      if (/^\d{4}-\d{2}-\d{2}$/.test(token) && addDays(token, 0) === token) {
         out.dueDate = token;
         continue;
       }
