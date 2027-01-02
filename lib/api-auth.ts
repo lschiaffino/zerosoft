@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { enterApiSendOrigin } from './send-origin';
 import { createHash } from 'crypto';
 import { nanoid } from 'nanoid';
 import { NextResponse } from 'next/server';
@@ -33,6 +34,8 @@ export interface ApiKeyAuth {
   personId: string;
   role: TeamRole;
   scopes: ApiScope[];
+  /** La API key (api_keys.id); sin ella en el MCP y los lotes. Para los webhooks de "enviado" (lib/send-origin.ts). */
+  keyId?: string;
 }
 
 /** Rol de una persona en el workspace de `ownerId` ('owner' si es el dueño). */
@@ -65,7 +68,7 @@ export async function validateApiKeyAuth(rawKey: string): Promise<ApiKeyAuth | n
   const scopes = parseScopes(row.scopes);
   if (personId === row.user_id) {
     const blocked = await blockedAppsFor({ ownerId: user.id, personId, role: 'owner', email: user.email });
-    return { user, personId, role: 'owner', scopes: scopesWithoutApps(scopes, blocked) };
+    return { user, personId, role: 'owner', scopes: scopesWithoutApps(scopes, blocked), keyId: row.id };
   }
   // La key de un miembro vale lo que hoy vale esa persona en el workspace: si
   // salió (o es guest) no sirve, y solo conserva los scopes de sus apps.
@@ -75,7 +78,7 @@ export async function validateApiKeyAuth(rawKey: string): Promise<ApiKeyAuth | n
   // La persona que creó la key está suspendida: tampoco sirve.
   if (!person || person.suspended_at) return null;
   const blocked = await blockedAppsFor({ ownerId: user.id, personId, role: access.role, email: person.email });
-  return { user, personId, role: access.role, scopes: scopesWithoutApps(scopesForApps(scopes, access.apps), blocked) };
+  return { user, personId, role: access.role, scopes: scopesWithoutApps(scopesForApps(scopes, access.apps), blocked), keyId: row.id };
 }
 
 /**
@@ -152,6 +155,8 @@ export function runWithApiAuth<T>(auth: ApiKeyAuth, fn: () => Promise<T>): Promi
  * sin ese scope recibe 403 insufficient_scope.
  */
 export async function requireApiUser(req: Request, scope: ApiScope): Promise<ApiAuth> {
+  // Antes del primer await: lo que la ruta mande después sale como "api" con esta key (lib/send-origin.ts).
+  const origin = enterApiSendOrigin();
   // Dentro de un lote (lib/crm-api-batch.ts): la key ya se validó y se contó una vez para todo el lote.
   const batch = batchAuth.getStore();
   if (batch) {
@@ -178,6 +183,7 @@ export async function requireApiUser(req: Request, scope: ApiScope): Promise<Api
     if (isComingSoon(app)) return { res: apiError(403, 'coming_soon', `${PRODUCT_CONFIG[app as ProductKey].name} is not available yet.`) };
     return { res: apiError(403, 'insufficient_scope', `This API key is missing the "${scope}" scope.`) };
   }
+  if (origin.via === 'api' && !origin.key) origin.key = auth.keyId;
   return auth;
 }
 

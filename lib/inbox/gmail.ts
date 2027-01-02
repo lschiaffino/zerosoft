@@ -242,6 +242,8 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       sentAt: m.internalDate,
       history: opts.initial || !existed,
       read: !m.labelIds.includes('UNREAD'),
+      // Un correo propio que llega por la sincronización salió de Gmail (u otro programa), no de acá.
+      ...(mine ? { viaDevice: true } : {}),
       // Los adjuntos y las imágenes del HTML (cid:): solo la referencia (parte, nombre, tipo, tamaño); el archivo se pide
       // a Gmail al bajarlo o al armar el documento del correo.
       ...(hasRefs(m, mine) ? { meta: JSON.stringify(storedRefs(m, mine)) } : {}),
