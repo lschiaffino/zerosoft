@@ -652,5 +652,23 @@
     "lastHint": "Só os arquivos que o último acompanhamento mudou.",
     "none": "O último acompanhamento não mudou nenhum arquivo.",
     "reverted": "{n, plural, one {# arquivo voltou a ficar como no branch base:} other {# arquivos voltaram a ficar como no branch base:}}"
+  },
+  "local": {
+    "toggle": "Usar no seu computador",
+    "lead": "Leve estas mudanças para a sua cópia do repo, sobre {base}.",
+    "download": "Baixar .patch",
+    "copyPatch": "Copiar patch",
+    "applyLead": "Depois rode isto na pasta raiz do repo:",
+    "copy": "Copiar",
+    "copyCmd": "Copiar o comando {cmd}",
+    "branchLead": "Ou traga o branch do GitHub e mude para ele:",
+    "binary": "{n, plural, one {# arquivo binário não vem no patch:} other {# arquivos binários não vêm no patch:}}",
+    "redacted": "Alguns segredos foram ocultados neste diff, então essas linhas não se aplicam como estão.",
+    "tooBigBranch": "Este diff é grande demais para exportar inteiro. Traga o branch:",
+    "tooBigPr": "Este diff é grande demais para exportar inteiro. Abra um pull request para ter o branch.",
+    "copiedPatch": "Patch copiado.",
+    "copiedCmd": "Comando copiado.",
+    "copyFailed": "Não foi possível copiar. Selecione o texto e copie você mesmo.",
+    "behind": "O branch no GitHub ainda não tem a última rodada. Envie para o pull request primeiro, ou use o patch."
   }
 }

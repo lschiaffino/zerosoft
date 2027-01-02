@@ -652,5 +652,23 @@
     "lastHint": "Only the files the last follow-up changed.",
     "none": "The last follow-up didn't change any files.",
     "reverted": "{n, plural, one {# file went back to how it was on the base branch:} other {# files went back to how they were on the base branch:}}"
+  },
+  "local": {
+    "toggle": "Use on your computer",
+    "lead": "Take these changes to your own copy of the repo, on {base}.",
+    "download": "Download .patch",
+    "copyPatch": "Copy patch",
+    "applyLead": "Then run this from the repo's root folder:",
+    "copy": "Copy",
+    "copyCmd": "Copy the command {cmd}",
+    "branchLead": "Or get the branch from GitHub and switch to it:",
+    "binary": "{n, plural, one {# binary file isn't in the patch:} other {# binary files aren't in the patch:}}",
+    "redacted": "Some secrets were hidden in this diff, so those lines won't apply as they are.",
+    "tooBigBranch": "This diff is too big to export whole. Get the branch instead:",
+    "tooBigPr": "This diff is too big to export whole. Open a pull request to get the branch.",
+    "copiedPatch": "Patch copied.",
+    "copiedCmd": "Command copied.",
+    "copyFailed": "Couldn't copy. Select the text and copy it yourself.",
+    "behind": "The branch on GitHub doesn't have the last round yet. Push it to the pull request first, or use the patch."
   }
 }
