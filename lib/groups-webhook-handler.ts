@@ -11,6 +11,7 @@ import { safeEqual } from './groups-provider';
 import { limitWebhookByIp } from './rate-limit';
 import { readTextCapped } from './safe-fetch';
 import { withinBudget } from './webhook-budget';
+import { gatedWebhook } from './webhook-gate';
 
 // Las tandas del historial (al vincular) pasan de 2 MB: con ese tope el gateway recibía 413 y, tras sus reintentos,
 // las descartaba. 4 MB entra en el límite del cuerpo de una función.
@@ -49,6 +50,11 @@ export async function handleGroupsWebhook(req: Request, id: string, secret: stri
   // El límite por IP va en memoria (lib/rate-limit.ts: una fila de la base por webhook era de lo que más escribía).
   const limited = limitWebhookByIp(req, 'groups-webhook', 600, 60);
   if (limited) return limited;
+  // Tope de webhooks usando la base a la vez (lib/webhook-gate.ts): una ráfaga no deja sin conexiones al resto de la app.
+  return gatedWebhook(`lines ${id}`, (keep) => handleGroupsWebhookGated(req, id, secret, keep));
+}
+
+async function handleGroupsWebhookGated(req: Request, id: string, secret: string, keep: (work: Promise<unknown>) => void): Promise<NextResponse> {
   const row = await numberFor(id, secret);
   if (!row) return new NextResponse('not found', { status: 404 });
   // Tope antes de leer (content-length) y mientras se lee (un cuerpo sin largo declarado tampoco pasa).
@@ -90,6 +96,8 @@ export async function handleGroupsWebhook(req: Request, id: string, secret: stri
     }
     return result;
   })();
+  // El lugar del tope se suelta cuando termina el trabajo, aunque se conteste 202 antes.
+  keep(work);
   const run = await withinBudget(work, `lines ${row.id}`);
   if (!run.done) return NextResponse.json({ ok: true, queued: true }, { status: 202 });
   const result = run.value;

@@ -3641,6 +3641,12 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         if (changed) await refreshChatPreview(changed);
         else res.ignored++;
       } else if (ev.type === 'status') {
+        // Una tilde igual o más baja que otra ya aplicada a ese mensaje no va a la base (lib/wa-ack-dedupe.ts).
+        const { ackAlreadyApplied, rememberAck } = await import('./wa-ack-dedupe');
+        if (ackAlreadyApplied(`lines:${number.id}`, ev.providerMessageId, ev.status, !!ev.played)) {
+          res.ignored++;
+          continue;
+        }
         // Nunca vuelve atrás (read no pasa a delivered).
         const rank: Record<string, number> = { sent: 1, delivered: 2, read: 3, failed: 4 };
         const row = (await getDb()
@@ -3666,6 +3672,8 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
             )
             .run(nowIso(), row.id);
         }
+        // Solo con el mensaje guardado: una tilde que llega antes que su mensaje tiene que poder entrar después.
+        if (row) rememberAck(`lines:${number.id}`, ev.providerMessageId, ev.status);
       } else if (ev.type === 'edit' || ev.type === 'revoke') {
         const msg = (await getDb()
           .prepare('SELECT id FROM groups_messages WHERE number_id = ? AND provider_message_id = ?')
